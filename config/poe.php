@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Support\TreeDataVersion;
-
 return [
 
     /*
@@ -11,15 +9,15 @@ return [
     | Bundled game-data version
     |--------------------------------------------------------------------------
     |
-    | Versions the decode/reference/icon/mod caches so they bust when the bundled
-    | data changes. Derived from the data's own committed stamp
-    | (public/tree/current/version.json: the extraction patch + tree content hash),
-    | so a data refresh carries its own new version - no manual bump. POE_DATA_VERSION
-    | stays only as an optional override (normally unset).
+    | Optional override for the stamp the decode/reference/icon/mod caches key on
+    | (normally unset). Without it the stamp is read at runtime from the data's own
+    | version.json - the extraction patch + the fingerprint of everything extracted
+    | (App\Support\TreeDataVersion::cacheStamp()) - so any change to the extracted
+    | data moves it, with no manual bump and no config rebuild.
     |
     */
 
-    'data_version' => env('POE_DATA_VERSION') ?: TreeDataVersion::stamp(),
+    'data_version' => env('POE_DATA_VERSION'),
 
     /*
     |--------------------------------------------------------------------------

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Jobs\WarmGameDataCache;
 use App\Pob\IconResolver;
+use App\Support\TreeDataVersion;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
@@ -20,7 +21,7 @@ test('the warm-up command builds the gem indices into the cache', function () {
 
     // Served from the cache alone: the source file is gone.
     Storage::disk('game-data')->delete('resources/poe2/ggpk/gem_scaling.json');
-    $resolver = new IconResolver(app(Repository::class), config()->string('poe.data_version'));
+    $resolver = new IconResolver(app(Repository::class), TreeDataVersion::cacheStamp());
 
     expect($resolver->gemScaling('SkillGemAlpha')['name'])->toBe('Alpha');
 });

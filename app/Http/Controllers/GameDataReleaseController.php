@@ -72,12 +72,11 @@ class GameDataReleaseController extends Controller
         $releases->activate($version);
         $releases->prune();
 
-        // poe.data_version (the cache-busting stamp for everything derived from
-        // the game data) is computed at config-load time, so a cached config
-        // would keep serving the pre-swap stamp. Rebuild it in place.
-        if (app()->configurationIsCached()) {
-            Artisan::call('config:cache');
-        }
+        // The cache stamp is read from the swapped-in version.json at runtime, but a
+        // long-running queue worker keeps the catalogues it already resolved: have
+        // every worker restart before its next job. The warm-up below runs in its
+        // own process anyway.
+        Artisan::call('queue:restart');
 
         WarmGameDataCache::dispatch();
 

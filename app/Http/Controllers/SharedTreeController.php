@@ -11,6 +11,7 @@ use App\Http\Resources\TreeSummaryResource;
 use App\Models\SharedTree;
 use App\Support\ArchivedBuild;
 use App\Support\GameEra;
+use App\Support\TreeDataVersion;
 use App\Tree\TreeSummary;
 use App\Tree\TreeSummaryBuilder;
 use Illuminate\Contracts\Cache\Repository as Cache;
@@ -297,7 +298,7 @@ class SharedTreeController extends Controller
      */
     private function summaryKey(string $slug): string
     {
-        return 'tree.summary:v'.self::SUMMARY_VERSION.':'.config()->string('poe.data_version').":{$slug}";
+        return 'tree.summary:v'.self::SUMMARY_VERSION.':'.TreeDataVersion::cacheStamp().":{$slug}";
     }
 
     /**

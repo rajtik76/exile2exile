@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Jobs\WarmGameDataCache;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
+use App\Support\TreeDataVersion;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -31,7 +32,7 @@ class WarmGameData extends Command
         $icons->warm();
         $mods->warm();
 
-        $this->info(sprintf('Game-data caches warm for %s.', config()->string('poe.data_version')));
+        $this->info(sprintf('Game-data caches warm for %s.', TreeDataVersion::cacheStamp()));
 
         return self::SUCCESS;
     }

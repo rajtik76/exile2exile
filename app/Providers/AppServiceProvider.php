@@ -17,6 +17,7 @@ use App\Pob\Source\BuildSourceRegistry;
 use App\Pob\Source\PobbinSource;
 use App\Pob\Source\RawPobCodeSource;
 use App\Pob\Uniques\PobUniqueStore;
+use App\Support\TreeDataVersion;
 use App\Tree\CachedTreeIndex;
 use App\Tree\TreeIndex;
 use Carbon\CarbonImmutable;
@@ -41,14 +42,14 @@ class AppServiceProvider extends ServiceProvider
         // versioned key) instead of re-parsed on every reference/mod search request.
         $this->app->singleton(IconResolver::class, fn ($app): IconResolver => new IconResolver(
             $app->make(Cache::class),
-            config()->string('poe.data_version'),
+            TreeDataVersion::cacheStamp(),
             $app->make(PobUniqueStore::class),
             pobGemStore: $app->make(PobGemStore::class),
         ));
 
         $this->app->singleton(ModCatalogue::class, fn ($app): ModCatalogue => new ModCatalogue(
             $app->make(Cache::class),
-            config()->string('poe.data_version'),
+            TreeDataVersion::cacheStamp(),
         ));
 
         // The loot-filter generator with its default price ladder and Exile to Exile
@@ -67,14 +68,14 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(BuildDecoder::class, fn ($app): BuildDecoder => new CachingBuildDecoder(
             $app->make(PobImport::class),
             $app->make(Cache::class),
-            config()->string('poe.data_version'),
+            TreeDataVersion::cacheStamp(),
         ));
 
         // Slim node/gem id sets for the current league, derived from the bundled
         // game data and cached (never the multi-MB source files themselves).
         $this->app->singleton(BuildReference::class, fn ($app): BuildReference => new LeagueReference(
             $app->make(Cache::class),
-            config()->string('poe.data_version'),
+            TreeDataVersion::cacheStamp(),
             'public/tree/current/data.json',
             'resources/poe2/ggpk/gems.json',
         ));
@@ -84,7 +85,7 @@ class AppServiceProvider extends ServiceProvider
         // reference sets above; never holds the multi-MB geometry.
         $this->app->singleton(TreeIndex::class, fn ($app): TreeIndex => new CachedTreeIndex(
             $app->make(Cache::class),
-            config()->string('poe.data_version'),
+            TreeDataVersion::cacheStamp(),
             'public/tree/current/data.json',
         ));
 

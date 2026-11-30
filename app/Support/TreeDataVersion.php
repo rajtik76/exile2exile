@@ -27,6 +27,19 @@ class TreeDataVersion
     }
 
     /**
+     * The stamp every derived-data cache key carries: the POE_DATA_VERSION override
+     * when set, otherwise {@see stamp()} read from version.json right now. Never taken
+     * from a cached config, so swapping the data in place (a same-patch re-extraction)
+     * moves the key without a config rebuild.
+     */
+    public static function cacheStamp(): string
+    {
+        $override = config('poe.data_version');
+
+        return is_string($override) && $override !== '' ? $override : self::stamp();
+    }
+
+    /**
      * Cache-key stamp for the committed game data: the patch the whole extraction
      * built against, joined with the fingerprint of everything it extracted (`data`:
      * the tree plus the GGPK item/gem/rune/mod JSON), so it changes whenever the

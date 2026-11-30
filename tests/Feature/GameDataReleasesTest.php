@@ -246,7 +246,9 @@ test('activating a staged release over the api swaps it live and warms its cache
         ->assertOk()
         ->assertJson(['status' => 'activated', 'version' => '4.5.5.0']);
 
-    expect(app(GameDataReleases::class)->currentVersion())->toBe('4.5.5.0');
+    expect(app(GameDataReleases::class)->currentVersion())->toBe('4.5.5.0')
+        // Long-running workers restart, so they drop catalogues keyed on the old stamp.
+        ->and(cache()->get('illuminate:queue:restart'))->not->toBeNull();
     Bus::assertDispatched(WarmGameDataCache::class);
 });
 
