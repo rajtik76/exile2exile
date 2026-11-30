@@ -7,6 +7,7 @@
 <br clear="left">
 
 
+[![Tests](https://github.com/rajtik76/exile2exile/actions/workflows/tests.yml/badge.svg)](https://github.com/rajtik76/exile2exile/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Live:** https://poe2.rajtik.com (also https://poe.rajtik.com)
