@@ -3,7 +3,7 @@
 # Shared pre-commit hook: no quality gate of its own, the checks run in pre-push
 # (`composer ci:check`).
 #
-# Owner-local checks (author identity + contract suite) are NOT tracked; they live
+# Owner-local checks (author identity) are NOT tracked; they live
 # in .git/hooks/pre-commit.local and are invoked below when present, so a fresh
 # clone runs nothing here.
 #

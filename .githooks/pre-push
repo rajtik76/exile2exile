@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 #
 # Shared pre-push gate: `composer ci:check` (static checks, vitest, Unit, Feature
-# and Browser suites), kept out of pre-commit so committing stays fast. The
-# Contract suite is not part of it. Runs for everyone.
+# and Browser suites), kept out of pre-commit so committing stays fast. Runs for
+# everyone.
+#
+# The Contract suite needs the real GGPK extract, so it is an owner-local check
+# (NOT tracked): .git/hooks/pre-push.local, invoked below when present.
 #
 # Enable once per clone:  git config core.hooksPath .githooks
 #
@@ -16,3 +19,9 @@ trap 'rm -rf "$(dirname "$PEST_BROWSER_STATE_FILE")"' EXIT
 echo "▶ run checks and tests"
 composer ci:check
 echo "✓ checks and tests passed"
+
+# --git-common-dir points at the real .git (unaffected by core.hooksPath).
+local_hook="$(git rev-parse --git-common-dir)/hooks/pre-push.local"
+if [ -x "$local_hook" ]; then
+  "$local_hook" "$@"
+fi
