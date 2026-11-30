@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Logo, PAGE_BG, PrimaryCta } from '@/components/brand';
 import { PatchStatusWidget } from '@/components/patch-status';
 import { home } from '@/routes';
-import makerWordmark from '../../images/brand/rajtmajer-wordmark.svg';
+import makerWordmark from '../../images/brand/rajtmajer-wordmark-white.svg';
 import darkTile from '../../images/landing/dark-tile.webp';
 
 /**
@@ -506,7 +506,7 @@ function Footer({ capped }: { capped: boolean }) {
                             Made by
                             <img
                                 src={makerWordmark}
-                                alt="Rajtmajer"
+                                alt="Vladislav Rajtmajer"
                                 className="h-5 w-auto"
                             />
                         </a>
