@@ -6,18 +6,24 @@
 //
 // Usage: node tree/publish.mjs   (after the extractor wrote out/tree/)
 
-import { mkdirSync, copyFileSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
+import { GGPK_OUT, TREE_PUBLIC } from '../paths.mjs';
 
 const OUT = new URL('../out/tree/', import.meta.url);
 // DATA_OUT roots the published tree in a staging release dir (same repo-relative
-// layout inside it); unset, it publishes into the repo's public/ as before.
-const PUBLIC = process.env.DATA_OUT
-  ? pathToFileURL(resolve(process.env.DATA_OUT, 'public/tree/current') + '/')
-  : new URL('../../../public/tree/current/', import.meta.url);
+// layout inside it, see paths.mjs); unset, it publishes into the repo's public/.
+const PUBLIC = pathToFileURL(`${TREE_PUBLIC}/`);
+
+// The version.json written last fingerprints the GGPK JSON build-data.mjs wrote, so
+// that must exist first. Fail before touching anything rather than halfway, which
+// would leave a published tree with no stamp.
+if (!existsSync(GGPK_OUT)) {
+  throw new Error(`${GGPK_OUT} is missing - run build-data.mjs (or the whole refresh) before publishing the tree.`);
+}
 const ASSETS = new URL('assets/', PUBLIC);
 const CENTRE = new URL('assets/centre/', PUBLIC);
 mkdirSync(fileURLToPath(ASSETS), { recursive: true });
@@ -104,14 +110,11 @@ if (!patch) {
 // with ANY extracted data the server reads - the GGPK item/gem/rune/mod JSON as well
 // as the tree. `v` alone only tracks the tree, so a same-patch re-extraction that
 // changed only items would keep serving the old caches.
-const ggpkDir = process.env.DATA_OUT
-  ? resolve(process.env.DATA_OUT, 'resources/poe2/ggpk')
-  : fileURLToPath(new URL('../../../resources/poe2/ggpk/', import.meta.url));
 const dataHash = createHash('sha256');
 dataHash.update(version);
-for (const file of readdirSync(ggpkDir).filter((name) => name.endsWith('.json')).sort()) {
+for (const file of readdirSync(GGPK_OUT).filter((name) => name.endsWith('.json')).sort()) {
   dataHash.update(file);
-  dataHash.update(readFileSync(resolve(ggpkDir, file)));
+  dataHash.update(readFileSync(resolve(GGPK_OUT, file)));
 }
 const data = dataHash.digest('hex').slice(0, 12);
 

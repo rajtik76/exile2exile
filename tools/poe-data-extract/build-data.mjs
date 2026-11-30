@@ -19,7 +19,7 @@ import {
     existsSync,
     rmSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
@@ -35,17 +35,11 @@ import {
     buildBaseImplicits,
     buildEssenceClasses,
 } from './mod-catalogue.mjs';
+import { GGPK_OUT, ICONS_OUT } from './paths.mjs';
 
 const TOOLS = fileURLToPath(new URL('./', import.meta.url));
-// DATA_OUT roots the output tree somewhere else (a staging release dir) while
-// keeping the repo-relative layout inside it; unset, outputs land in the repo.
-const ROOT = process.env.DATA_OUT
-    ? resolve(process.env.DATA_OUT)
-    : fileURLToPath(new URL('../../', import.meta.url));
 const TABLES_DIR = join(TOOLS, 'tables/English');
 const CACHE_DIR = join(TOOLS, '.cache');
-const GGPK_OUT = join(ROOT, 'resources/poe2/ggpk');
-const ICONS_OUT = join(ROOT, 'public/icons/poe2');
 
 // The patch is whatever `extract.mjs` decoded against; the CDN serves only that
 // version, which is also where the icons come from.
