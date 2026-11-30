@@ -11,10 +11,10 @@ test('the data version resolves to the published stamp patch, verbatim', functio
     expect(app(TreeDataVersion::class)->current())->toBe($raw);
 });
 
-test('the cache stamp joins the committed patch and content hash', function () {
+test('the cache stamp joins the committed patch and the extracted-data fingerprint', function () {
     $decoded = json_decode((string) file_get_contents(public_path('tree/current/version.json')), true);
 
-    expect(TreeDataVersion::stamp())->toBe("{$decoded['patch']}:{$decoded['v']}");
+    expect(TreeDataVersion::stamp())->toBe("{$decoded['patch']}:".($decoded['data'] ?? $decoded['v']));
 });
 
 test('the cache stamp falls back to dev when the file is absent', function () {

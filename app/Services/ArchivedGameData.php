@@ -49,8 +49,8 @@ class ArchivedGameData
 
         $root = $this->releases->archivePath($archive);
         $disk = Storage::build(['driver' => 'local', 'root' => $root, 'throw' => false, 'report' => false]);
-        $hash = $this->directories->treeStamp($root.'/public/tree/current')['hash'] ?? '';
-        $version = "archive:{$archive}:{$hash}";
+        $fingerprint = $this->directories->treeStamp($root.'/public/tree/current')['data'] ?? '';
+        $version = "archive:{$archive}:{$fingerprint}";
 
         return new ArchivedCatalogues(
             gameEra: $era,

@@ -28,10 +28,13 @@ class TreeDataVersion
 
     /**
      * Cache-key stamp for the committed game data: the patch the whole extraction
-     * built against, joined with the tree content hash, so it changes on any data
-     * refresh - a new patch, or a re-publish of the same patch. Read straight from
-     * the data's own stamp so the derived-data caches version themselves; no hand-set
-     * env, and thus no manual bump, is ever needed. Falls back to 'dev' when absent.
+     * built against, joined with the fingerprint of everything it extracted (`data`:
+     * the tree plus the GGPK item/gem/rune/mod JSON), so it changes whenever the
+     * extracted content or its shape does - a new patch, or a re-extraction of the
+     * same patch with a changed extractor. Data stamped before the fingerprint
+     * existed falls back to the tree-only hash `v`. Read straight from the data's own
+     * stamp so the derived-data caches version themselves; no hand-set env, and thus
+     * no manual bump, is ever needed. Falls back to 'dev' when absent.
      */
     public static function stamp(?string $path = null): string
     {
@@ -42,7 +45,7 @@ class TreeDataVersion
 
             if (is_array($decoded)) {
                 $patch = is_string($decoded['patch'] ?? null) ? $decoded['patch'] : '';
-                $hash = is_string($decoded['v'] ?? null) ? $decoded['v'] : '';
+                $hash = self::fingerprint($decoded);
                 $stamp = trim("{$patch}:{$hash}", ':');
 
                 if ($stamp !== '') {
@@ -52,6 +55,23 @@ class TreeDataVersion
         }
 
         return 'dev';
+    }
+
+    /**
+     * The extracted-data fingerprint of a decoded version.json: `data`, or the
+     * tree-only `v` for data stamped before `data` existed; '' when neither is set.
+     *
+     * @param  array<mixed>  $decoded
+     */
+    public static function fingerprint(array $decoded): string
+    {
+        foreach (['data', 'v'] as $field) {
+            if (is_string($decoded[$field] ?? null) && $decoded[$field] !== '') {
+                return $decoded[$field];
+            }
+        }
+
+        return '';
     }
 
     /** Read a `patch` string from a JSON file, or null when absent/unreadable. */

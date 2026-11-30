@@ -99,6 +99,22 @@ const patch = process.env.PATCH;
 if (!patch) {
   throw new Error('PATCH env is required (the version this data was built for); set it before running publish.mjs.');
 }
-writeFileSync(`${publicDir}version.json`, `${JSON.stringify({ v: version, patch })}\n`);
-console.log(`version stamp: ${version} (patch ${patch})`);
+
+// 5) data fingerprint. The app keys every derived-data cache on it, so it must move
+// with ANY extracted data the server reads - the GGPK item/gem/rune/mod JSON as well
+// as the tree. `v` alone only tracks the tree, so a same-patch re-extraction that
+// changed only items would keep serving the old caches.
+const ggpkDir = process.env.DATA_OUT
+  ? resolve(process.env.DATA_OUT, 'resources/poe2/ggpk')
+  : fileURLToPath(new URL('../../../resources/poe2/ggpk/', import.meta.url));
+const dataHash = createHash('sha256');
+dataHash.update(version);
+for (const file of readdirSync(ggpkDir).filter((name) => name.endsWith('.json')).sort()) {
+  dataHash.update(file);
+  dataHash.update(readFileSync(resolve(ggpkDir, file)));
+}
+const data = dataHash.digest('hex').slice(0, 12);
+
+writeFileSync(`${publicDir}version.json`, `${JSON.stringify({ v: version, data, patch })}\n`);
+console.log(`version stamp: ${version}, data ${data} (patch ${patch})`);
 console.log(`published to ${publicDir}`);

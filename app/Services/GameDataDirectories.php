@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\TreeDataVersion;
 use FilesystemIterator;
 use Illuminate\Support\Facades\File;
 use RecursiveDirectoryIterator;
@@ -53,9 +54,11 @@ class GameDataDirectories
     }
 
     /**
-     * The stamp a published tree directory carries in its version.json.
+     * The stamp a published tree directory carries in its version.json: the patch,
+     * the tree content `hash`, and the `data` fingerprint of everything extracted
+     * with it (the tree hash for data stamped before the fingerprint existed).
      *
-     * @return array{patch: string, hash: string}|null
+     * @return array{patch: string, hash: string, data: string}|null
      */
     public function treeStamp(string $treeDirectory): ?array
     {
@@ -74,7 +77,11 @@ class GameDataDirectories
 
         $hash = $decoded['v'] ?? null;
 
-        return ['patch' => $patch, 'hash' => is_string($hash) ? $hash : ''];
+        return [
+            'patch' => $patch,
+            'hash' => is_string($hash) ? $hash : '',
+            'data' => TreeDataVersion::fingerprint($decoded),
+        ];
     }
 
     private function sameBytes(string $file, string $other): bool
