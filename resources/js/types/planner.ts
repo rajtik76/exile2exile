@@ -211,6 +211,7 @@ const WEAPON_CATEGORIES = [
     'Warstaff',
     'Sceptre',
     'Wand',
+    'Talisman',
 ];
 const OFFHAND_CATEGORIES = ['Shield', 'Focii', 'Quiver'];
 
@@ -263,7 +264,7 @@ export const EQUIPMENT_SLOTS: Array<{
         label: 'Amulet',
         column: '7',
         row: '3',
-        categories: ['Amulet', 'Talisman'],
+        categories: ['Amulet'],
         cells: [1, 1],
         align: 'right',
     },

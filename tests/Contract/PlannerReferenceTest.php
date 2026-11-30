@@ -189,7 +189,7 @@ test('the search returns non-unique base types for a slot category', function ()
 /** Weapon and off-hand category sets, mirroring EQUIPMENT_SLOTS in the planner types. */
 const WEAPON_CATEGORIES = [
     'Mace', 'Axe', 'Sword', 'Claw', 'Dagger', 'Flail', 'Spear', 'Bow',
-    'Crossbow', 'Staff', 'Warstaff', 'Sceptre', 'Wand',
+    'Crossbow', 'Staff', 'Warstaff', 'Sceptre', 'Wand', 'Talisman',
 ];
 const OFFHAND_CATEGORIES = ['Shield', 'Focii', 'Quiver'];
 
@@ -206,7 +206,7 @@ function slotCategoryDataset(): array
         'Weapon' => [WEAPON_CATEGORIES],
         'Off-hand' => [[...WEAPON_CATEGORIES, ...OFFHAND_CATEGORIES]],
         'Helmet' => [['Helmet']],
-        'Amulet' => [['Amulet', 'Talisman']],
+        'Amulet' => [['Amulet']],
         'Body Armour' => [['Body Armour']],
         'Ring' => [['Ring']],
         'Gloves' => [['Gloves']],
