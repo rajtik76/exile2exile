@@ -48,8 +48,9 @@ console.log(`Refreshing GGPK-derived data for patch ${patch}`);
 
 // The extractor has its own dependency tree (@poe2-toolkit/*), separate from the
 // app's root node_modules; a fresh clone or a production image built without it
-// must install before any step can run. With the lockfile satisfied this is a
-// fast no-op check.
+// must install before any step can run. The committed lockfile pins every
+// version, so with it satisfied this is a fast no-op check - `npm ci` would
+// wipe and re-download everything from the registry on every extraction.
 step('install extractor dependencies', 'npm', ['install']);
 
 step('extract GGPK tables', 'node', ['extract.mjs']);

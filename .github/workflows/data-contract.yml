@@ -256,7 +256,7 @@ jobs:
 
       - name: Install extractor dependencies
         working-directory: tools/poe-data-extract
-        run: npm install
+        run: npm ci
 
       # Full extract (icons + webp): the Contract suite checks that referenced
       # icons exist on disk, so JSON-only is not enough here.

@@ -55,10 +55,9 @@ COPY --from=vendor /app/vendor ./vendor
 COPY --from=assets /app/public/build ./public/build
 
 # Installed here rather than in a build stage so the native sharp binary
-# matches this image's libc. The extractor has no committed lockfile, so this
-# is the same `npm install` refresh.mjs runs before each extraction, which is
-# then a quick no-op.
-RUN npm install --prefix tools/poe-data-extract --no-audit --no-fund
+# matches this image's libc. Exactly the committed lockfile, so the
+# `npm install` refresh.mjs runs before each extraction is then a quick no-op.
+RUN npm ci --prefix tools/poe-data-extract --no-audit --no-fund
 
 # The extractor writes its config, CDN cache and output next to its sources,
 # and the game-data paths under public/ and resources/ are symlinked into the
