@@ -49,18 +49,20 @@ export default function Credits() {
                 <p>
                     The artwork on this site (the relic chamber, the tools
                     shelf, its icons, the candlelit book, the scriptorium and
-                    the broken bridge) is original work made for {appName}. It
-                    is not Grinding Gear Games art.
+                    the broken bridge) was made for {appName} with AI image
+                    tools, then cut and composed for the site. It is not
+                    Grinding Gear Games art.
                 </p>
             </LegalSection>
 
             <LegalSection heading="Game content">
                 <p>
-                    Path of Exile 2, all game data, gem and item icons, and the
-                    passive skill tree are © Grinding Gear Games. They are used
-                    here for a free, non-commercial community tool, in line with
-                    GGG's fan content terms. {appName} is not affiliated with,
-                    endorsed by, or sponsored by Grinding Gear Games.
+                    Path of Exile 2, all game data, gem and item icons, class
+                    and ascendancy portraits, and the passive skill tree are ©
+                    Grinding Gear Games. They are used here for a free,
+                    non-commercial community tool, in line with GGG's fan
+                    content terms. {appName} is not affiliated with, endorsed
+                    by, or sponsored by Grinding Gear Games.
                 </p>
             </LegalSection>
 
