@@ -17,6 +17,13 @@ use Illuminate\Support\Facades\Storage;
  */
 final class LeagueReference implements BuildReference
 {
+    /**
+     * Derived-index cache schema. Bump when an index's SHAPE changes (not its data),
+     * so a deploy busts caches the old code populated even though the game data - and
+     * thus the data version - is unchanged.
+     */
+    private const string CACHE_SCHEMA = 'v1';
+
     /** @var array<int, true>|null */
     private ?array $nodes = null;
 
@@ -33,7 +40,7 @@ final class LeagueReference implements BuildReference
     public function passiveNodeIds(): array
     {
         return $this->nodes ??= $this->cache->rememberForever(
-            "ggg.ref.nodes:{$this->dataVersion}",
+            "ggg.ref.nodes:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildNodeSet(),
         );
     }
@@ -41,7 +48,7 @@ final class LeagueReference implements BuildReference
     public function gemIds(): array
     {
         return $this->gems ??= $this->cache->rememberForever(
-            "ggg.ref.gems:{$this->dataVersion}",
+            "ggg.ref.gems:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildGemSet(),
         );
     }

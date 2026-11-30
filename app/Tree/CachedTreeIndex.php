@@ -20,6 +20,13 @@ use Illuminate\Support\Facades\Storage;
  */
 final class CachedTreeIndex implements TreeIndex
 {
+    /**
+     * Derived-index cache schema. Bump when an index's SHAPE changes (not its data),
+     * so a deploy busts caches the old code populated even though the game data - and
+     * thus the data version - is unchanged. v2: classes carry `ascendancyOverrides`.
+     */
+    private const string CACHE_SCHEMA = 'v2';
+
     /** @var array<int, array{name: string, kind: string}>|null */
     private ?array $nodes = null;
 
@@ -37,7 +44,7 @@ final class CachedTreeIndex implements TreeIndex
     public function nodes(): array
     {
         return $this->nodes ??= $this->cache->rememberForever(
-            "ggg.tree.nodes:{$this->dataVersion}",
+            "ggg.tree.nodes:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildNodes(),
         );
     }
@@ -46,7 +53,7 @@ final class CachedTreeIndex implements TreeIndex
     public function classes(): array
     {
         return $this->classes ??= $this->cache->rememberForever(
-            "ggg.tree.classes:v2:{$this->dataVersion}",
+            "ggg.tree.classes:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildClasses(),
         );
     }

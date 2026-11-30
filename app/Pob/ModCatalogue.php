@@ -25,6 +25,13 @@ use Illuminate\Support\Facades\Storage;
 final class ModCatalogue
 {
     /** Most prefixes and most suffixes an item of each rarity may carry. */
+    /**
+     * Derived-index cache schema. Bump when an index's SHAPE changes (not its data),
+     * so a deploy busts caches the old code populated even though the game data - and
+     * thus the data version - is unchanged.
+     */
+    private const string CACHE_SCHEMA = 'v1';
+
     private const array MODS_PER_TYPE = ['normal' => 0, 'magic' => 1, 'rare' => 3];
 
     /**
@@ -592,6 +599,6 @@ final class ModCatalogue
             return $build();
         }
 
-        return $this->cache->rememberForever("mods.{$key}:{$this->dataVersion}", $build);
+        return $this->cache->rememberForever("mods.{$key}:{$this->dataVersion}:".self::CACHE_SCHEMA, $build);
     }
 }
