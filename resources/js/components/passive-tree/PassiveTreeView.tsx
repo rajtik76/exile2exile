@@ -1,7 +1,6 @@
 import {
     allocatedBoundsWithCentre,
     ascendancyNodeOwner,
-    ascendancyStartNode,
     buildAscendancyGraph,
     buildScene,
     buildTreeGraph,
@@ -44,7 +43,7 @@ import {
     ZoomBar,
 } from './treeControls';
 import { ASCENDANCY_POINT_LIMIT, ascendancyPointsUsed } from './treePoints';
-import { previewFor } from './treePreview';
+import { ascendancyPreviewFor, previewFor } from './treePreview';
 
 /** Caps used only until the GGPK-derived budget extract loads. */
 const FALLBACK_POINT_LIMIT = 123;
@@ -305,6 +304,19 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         () => (editable && data ? buildTreeGraph(data, activeStartNode) : null),
         [editable, data, activeStartNode],
     );
+    // The hover preview draws rails over the graph, so it also needs the
+    // conditional nodes the current allocation unlocks (clicks add them alone).
+    const previewGraph = useMemo<TreeGraph | null>(
+        () =>
+            editable && data
+                ? buildTreeGraph(
+                      data,
+                      activeStartNode,
+                      new Set(allocation?.allocated ?? []),
+                  )
+                : null,
+        [editable, data, activeStartNode, allocation],
+    );
     const ascGraph = useMemo<TreeGraph | null>(
         () =>
             editable && data && ascendancy
@@ -406,20 +418,35 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 return;
             }
 
-            const current = new Set(allocation?.allocated ?? []);
+            const mainStart = startNodeId();
+
+            if (mainStart === undefined) {
+                return;
+            }
+
+            const current: WeaponSetAllocation = {
+                allocated: allocation?.allocated ?? [],
+                weaponSets,
+            };
             const next = toggleAscendancyAllocation(
                 data,
                 ascName,
                 current,
                 skill,
+                mainStart,
+                graph ?? undefined,
             );
 
             // One click can path through several ascendancy nodes at once, so compare
             // before/after counts and block the step if it would exceed the 8-point
             // cap. A build already over the cap stays editable - only growth is stopped -
             // mirroring the basic and weapon-set budget guards in {@link exceededCap}.
-            const before = ascendancyPointsUsed(data, current, ascName);
-            const after = ascendancyPointsUsed(data, next, ascName);
+            const before = ascendancyPointsUsed(
+                data,
+                current.allocated,
+                ascName,
+            );
+            const after = ascendancyPointsUsed(data, next.allocated, ascName);
 
             if (
                 before <= ASCENDANCY_POINT_LIMIT &&
@@ -430,7 +457,11 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 return;
             }
 
-            commitAllocation(next, weaponSets, allocation?.attributeChoices);
+            commitAllocation(
+                next.allocated,
+                next.weaponSets,
+                allocation?.attributeChoices,
+            );
 
             return;
         }
@@ -715,34 +746,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             return null;
         }
 
-        const node = data.nodes[hovered];
-
-        if (node?.ascendancyName) {
-            if (
-                !ascGraph ||
-                !ascendancy ||
-                node.ascendancyName !== ascendancyNodeOwner(data, ascendancy)
-            ) {
-                return null;
-            }
-
-            const ascStart = ascendancyStartNode(data, node.ascendancyName);
-
-            if (ascStart === undefined || hovered === ascStart) {
-                return null;
-            }
-
-            const ascAlloc = new Set(
-                [...(allocation?.allocated ?? [])].filter((id) =>
-                    ascGraph.has(id),
-                ),
-            );
-
-            // Ascendancy nodes are always basic - no weapon-set rules apply.
-            return previewFor(ascGraph, ascStart, ascAlloc, hovered, 0, {});
-        }
-
-        if (classId === null || !graph) {
+        if (classId === null || !graph || !previewGraph) {
             return null;
         }
 
@@ -754,13 +758,39 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             return null;
         }
 
+        const current: WeaponSetAllocation = {
+            allocated: allocation?.allocated ?? [],
+            weaponSets,
+        };
+        const node = data.nodes[hovered];
+
+        if (node?.ascendancyName) {
+            if (
+                !ascGraph ||
+                !ascendancy ||
+                node.ascendancyName !== ascendancyNodeOwner(data, ascendancy)
+            ) {
+                return null;
+            }
+
+            return ascendancyPreviewFor(
+                data,
+                node.ascendancyName,
+                current,
+                hovered,
+                startNode,
+                graph,
+                ascGraph,
+            );
+        }
+
         return previewFor(
-            graph,
+            data,
+            previewGraph,
             startNode,
-            new Set(allocation?.allocated ?? []),
+            current,
             hovered,
             paintMode,
-            weaponSets,
         );
     }, [
         editable,
@@ -770,6 +800,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         weaponSets,
         classId,
         graph,
+        previewGraph,
         ascGraph,
         ascendancy,
         data,

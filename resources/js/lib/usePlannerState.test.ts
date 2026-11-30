@@ -61,6 +61,7 @@ function makeTreeData(): TreeData {
             {
                 id: 0,
                 name: 'Warrior',
+                startNode: 1,
                 ascendancies: [
                     { id: 'Titan', name: 'Titan' },
                     { id: 'Warbringer', name: 'Warbringer' },
@@ -73,12 +74,37 @@ function makeTreeData(): TreeData {
             },
             { id: 2, name: 'Marauder', ascendancies: [] },
         ],
+        // Warrior start 1 - 100 - 101 on the main tree; Titan 200 - 201.
         nodes: {
-            100: { skill: 100 }, // main-tree node
-            101: { skill: 101 }, // main-tree node
-            200: { skill: 200, ascendancyName: 'Titan' },
-            201: { skill: 201, ascendancyName: 'Titan' },
-            300: { skill: 300, ascendancyName: 'Warbringer' },
+            1: {
+                skill: 1,
+                classesStart: ['Warrior'],
+                connections: [{ id: 100, orbit: 0 }],
+            },
+            100: {
+                skill: 100,
+                connections: [
+                    { id: 1, orbit: 0 },
+                    { id: 101, orbit: 0 },
+                ],
+            },
+            101: { skill: 101, connections: [{ id: 100, orbit: 0 }] },
+            200: {
+                skill: 200,
+                ascendancyName: 'Titan',
+                isAscendancyStart: true,
+                connections: [{ id: 201, orbit: 0 }],
+            },
+            201: {
+                skill: 201,
+                ascendancyName: 'Titan',
+                connections: [{ id: 200, orbit: 0 }],
+            },
+            300: {
+                skill: 300,
+                ascendancyName: 'Warbringer',
+                connections: [],
+            },
         },
     };
 

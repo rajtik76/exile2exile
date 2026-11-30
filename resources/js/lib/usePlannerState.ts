@@ -226,16 +226,27 @@ export function usePlannerState(
     // Lich) only shows its own passives when the scene knows it is active.
     const selectAscendancy = (nextAscendancy: string | null) => {
         if (data && allocation && ascendancy !== nextAscendancy) {
+            const mainStart = data.classes.find(
+                (cls) => cls.id === allocation.classId,
+            )?.startNode;
+            const cleared =
+                ascendancy && mainStart !== undefined
+                    ? clearAscendancyAllocation(
+                          data,
+                          {
+                              allocated: allocation.allocated,
+                              weaponSets: allocation.weaponSets ?? {},
+                          },
+                          ascendancy,
+                          mainStart,
+                      )
+                    : null;
+
             setAllocation({
                 ...allocation,
                 ascendId: nextAscendancy ?? undefined,
-                allocated: ascendancy
-                    ? clearAscendancyAllocation(
-                          data,
-                          allocation.allocated,
-                          ascendancy,
-                      )
-                    : allocation.allocated,
+                allocated: cleared?.allocated ?? allocation.allocated,
+                ...(cleared ? { weaponSets: cleared.weaponSets } : {}),
             });
         }
 
