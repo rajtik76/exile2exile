@@ -61,6 +61,7 @@ vi.mock('@/lib/useTreeData', () => ({
 let latestTreeViewProps: {
     onNodeClick?: (skill: number, screen: { x: number; y: number }) => void;
     onInteractStart?: () => void;
+    centreSprites?: object;
 } = {};
 
 vi.mock('@poe2-toolkit/tree-react', () => ({
@@ -281,4 +282,32 @@ test('Escape leaves fullscreen and never swallows the next toggle', () => {
 
     expect(stage()).not.toBeNull();
     expect(onFullscreenChange).toHaveBeenLastCalledWith(true);
+});
+
+/**
+ * Regression coverage for clicks lost on the tree: a fresh `centreSprites`
+ * object each render made TreeView rebuild its whole scene on every hover and
+ * press, freezing the page long enough for hand jitter to read as a pan.
+ */
+test('re-rendering on a press keeps the centre sprites the same object', () => {
+    render(
+        <PassiveTreeView
+            editable={false}
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [] }}
+        />,
+    );
+
+    const spritesBefore = latestTreeViewProps.centreSprites;
+    expect(spritesBefore).toBeDefined();
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(101, { x: 10, y: 10 });
+    });
+
+    expect(screen.getByText('Test Notable')).toBeTruthy();
+    expect(latestTreeViewProps.centreSprites).toBe(spritesBefore);
 });

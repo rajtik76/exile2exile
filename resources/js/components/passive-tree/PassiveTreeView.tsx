@@ -293,6 +293,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         [data, allocation, classId, ascendancy],
     );
 
+    // Memoised: a fresh object each render makes TreeView rebuild the whole scene,
+    // stalling every hover and press long enough to swallow clicks.
+    const hubSprites = useMemo(
+        () => (data ? centreSprites(data, classId, ascendancy) : undefined),
+        [data, classId, ascendancy],
+    );
+
     // Walkable graphs for click-to-allocate - only built when editing. Scoped to
     // the active class's start node so a path cannot bridge two gateways by
     // stepping through another class's start (tree-core >= 0.4.2).
@@ -1016,11 +1023,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                         scene={scene}
                         activeClassId={classId ?? undefined}
                         activeAscendancy={ascendancy ?? undefined}
-                        centreSprites={
-                            data
-                                ? centreSprites(data, classId, ascendancy)
-                                : undefined
-                        }
+                        centreSprites={hubSprites}
                         resources={resources ?? undefined}
                         onNodeHover={setHovered}
                         onNodeClick={
