@@ -1,6 +1,7 @@
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { withAssetVersion } from '@/lib/assetVersion';
 import { isRecord } from '@/lib/guards';
+import type { ReferenceSprite } from '@/lib/planReferences';
 
 /**
  * Loads GGG webp atlases + their JSON frame maps into a {@link RenderResources}
@@ -71,6 +72,33 @@ export async function loadTreeAtlases(
     );
 
     return { manifest: { frames }, atlases };
+}
+
+/**
+ * One frame of a loaded atlas as a CSS crop (for {@link SpriteIcon}-style
+ * rendering outside the canvas), or null when the key is unknown or its atlas
+ * is not a loaded image.
+ */
+export function atlasSprite(
+    resources: RenderResources,
+    key: string,
+): ReferenceSprite | null {
+    const frame = resources.manifest.frames[key];
+    const image = frame ? resources.atlases[frame.atlas] : undefined;
+
+    if (!frame || !(image instanceof HTMLImageElement) || !image.naturalWidth) {
+        return null;
+    }
+
+    return {
+        url: image.src,
+        x: frame.x,
+        y: frame.y,
+        w: frame.w,
+        h: frame.h,
+        sheetW: image.naturalWidth,
+        sheetH: image.naturalHeight,
+    };
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

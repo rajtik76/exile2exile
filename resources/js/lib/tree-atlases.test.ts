@@ -1,10 +1,11 @@
+import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 vi.mock('@/lib/assetVersion', () => ({
     withAssetVersion: (url: string) => url,
 }));
 
-import { loadTreeAtlases } from '@/lib/tree-atlases';
+import { atlasSprite, loadTreeAtlases } from '@/lib/tree-atlases';
 
 /** A fake <img> whose `src` setter resolves the load on the next tick. */
 class FakeImage {
@@ -95,4 +96,57 @@ test('rejects a manifest without a frame map', async () => {
     await expect(loadTreeAtlases('/tree/current')).rejects.toThrow(
         'Malformed atlas manifest',
     );
+});
+
+/** A real <img> reporting a decoded sheet size, as a loaded atlas would. */
+function loadedSheet(
+    src: string,
+    width: number,
+    height: number,
+): HTMLImageElement {
+    const image = document.createElement('img');
+    image.src = src;
+    Object.defineProperty(image, 'naturalWidth', { value: width });
+    Object.defineProperty(image, 'naturalHeight', { value: height });
+
+    return image;
+}
+
+test('crops a known frame out of its loaded atlas sheet', function () {
+    const resources = {
+        manifest: {
+            frames: {
+                'normalActive:plusstrength.dds': {
+                    atlas: 'skills',
+                    x: 780,
+                    y: 3727,
+                    w: 64,
+                    h: 64,
+                },
+            },
+        },
+        atlases: { skills: loadedSheet('/tree/skills.webp?v=abc', 2015, 3986) },
+    } as unknown as RenderResources;
+
+    expect(atlasSprite(resources, 'normalActive:plusstrength.dds')).toEqual({
+        url: expect.stringContaining('/tree/skills.webp?v=abc'),
+        x: 780,
+        y: 3727,
+        w: 64,
+        h: 64,
+        sheetW: 2015,
+        sheetH: 3986,
+    });
+});
+
+test('has no crop for an unknown key or an undecoded sheet', function () {
+    const resources = {
+        manifest: {
+            frames: { known: { atlas: 'skills', x: 0, y: 0, w: 64, h: 64 } },
+        },
+        atlases: { skills: loadedSheet('/tree/skills.webp', 0, 0) },
+    } as unknown as RenderResources;
+
+    expect(atlasSprite(resources, 'missing')).toBeNull();
+    expect(atlasSprite(resources, 'known')).toBeNull();
 });

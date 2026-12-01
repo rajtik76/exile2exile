@@ -4,14 +4,21 @@ import type {
     NodeOption,
     TreeNode,
 } from '@poe2-toolkit/tree-core';
+import { iconKeyFor } from '@poe2-toolkit/tree-react';
+import type { RenderResources } from '@poe2-toolkit/tree-react';
+import { X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { SocketIcon } from '@/components/build/ItemDisplay';
 import {
     ModLines,
     NOTABLE_TITLE_COLOR,
+    SpriteIcon,
     TooltipCard,
 } from '@/components/build/tooltip';
 import type { TooltipRarityFrame } from '@/components/build/tooltip';
+import type { ReferenceSprite } from '@/lib/planReferences';
+import { atlasSprite } from '@/lib/tree-atlases';
 import { placeTooltip } from './tooltipPlacement';
 
 /**
@@ -36,16 +43,51 @@ const NODE_FRAME: Record<NodeKind, TooltipRarityFrame> = {
     ascendancyNotable: 'notable',
 };
 
-const ATTRIBUTE_PICKS: {
-    key: 'any' | 'str' | 'dex' | 'int';
-    label: string;
-    color: string;
-}[] = [
-    { key: 'any', label: 'Any', color: '#caa45c' },
-    { key: 'str', label: 'Strength', color: '#e06a6a' },
-    { key: 'dex', label: 'Dexterity', color: '#79c46a' },
-    { key: 'int', label: 'Intelligence', color: '#6aa6e0' },
-];
+type AttributePick = 'any' | 'str' | 'dex' | 'int';
+
+/** Picker choices; `label` is also the attribute option's name in the tree data. */
+const ATTRIBUTE_PICKS: { key: AttributePick; label: string; short: string }[] =
+    [
+        { key: 'any', label: 'Any', short: 'Any' },
+        { key: 'str', label: 'Strength', short: 'Str' },
+        { key: 'dex', label: 'Dexterity', short: 'Dex' },
+        { key: 'int', label: 'Intelligence', short: 'Int' },
+    ];
+
+export type AttributePickIcons = Partial<
+    Record<AttributePick, ReferenceSprite>
+>;
+
+/**
+ * The game's own icon for each picker choice, cropped from the loaded tree
+ * atlas: the generic node's icon for `any`, each attribute option's for the rest.
+ */
+export function attributePickIcons(
+    node: TreeNode,
+    resources: RenderResources | null | undefined,
+): AttributePickIcons {
+    const icons: AttributePickIcons = {};
+
+    if (!resources) {
+        return icons;
+    }
+
+    for (const pick of ATTRIBUTE_PICKS) {
+        const icon =
+            pick.key === 'any'
+                ? node.icon
+                : node.options?.find((option) => option.name === pick.label)
+                      ?.icon;
+        const key = icon ? iconKeyFor('attribute', icon) : null;
+        const sprite = key ? atlasSprite(resources, key) : null;
+
+        if (sprite) {
+            icons[pick.key] = sprite;
+        }
+    }
+
+    return icons;
+}
 
 const RARITY_TEXT: Record<string, string> = {
     NORMAL: '#d6d6d6',
@@ -87,12 +129,12 @@ export function NodeTooltip({
     jewel?: JewelInfo;
     anchor?: { x: number; y: number };
     pick?: {
-        value?: 'str' | 'dex' | 'int';
-        onPick: (attribute: 'any' | 'str' | 'dex' | 'int') => void;
+        value?: Exclude<AttributePick, 'any'>;
+        icons?: AttributePickIcons;
+        onPick: (attribute: AttributePick) => void;
         onClear: () => void;
     };
 }) {
-    const [hoverPick, setHoverPick] = useState<string | null>(null);
     const tipRef = useRef<HTMLDivElement>(null);
     const [tip, setTip] = useState({ w: 0, h: 0 });
     const width = stage?.clientWidth ?? 0;
@@ -220,56 +262,35 @@ export function NodeTooltip({
                 )}
 
                 {pick ? (
-                    <div className="mt-1.5" style={{ pointerEvents: 'none' }}>
-                        <div className="pointer-events-auto flex flex-col gap-1.5">
-                            {ATTRIBUTE_PICKS.map((option) => {
-                                const active =
-                                    (pick.value ?? 'any') === option.key;
-                                const hover = hoverPick === option.key;
-
-                                return (
-                                    <button
+                    <div className="mt-3" style={{ pointerEvents: 'none' }}>
+                        <div className="pointer-events-auto">
+                            <div className="grid grid-cols-4 gap-0.5">
+                                {ATTRIBUTE_PICKS.map((option) => (
+                                    <AttributeSocket
                                         key={option.key}
-                                        type="button"
-                                        onClick={() => pick.onPick(option.key)}
-                                        onPointerEnter={() =>
-                                            setHoverPick(option.key)
+                                        option={option}
+                                        icon={pick.icons?.[option.key]}
+                                        active={
+                                            (pick.value ?? 'any') === option.key
                                         }
-                                        onPointerLeave={() =>
-                                            setHoverPick((current) =>
-                                                current === option.key
-                                                    ? null
-                                                    : current,
-                                            )
-                                        }
-                                        className="w-full rounded-[3px] border px-2.5 py-1 text-center text-sm font-semibold tracking-[0.06em] transition-all"
-                                        style={{
-                                            color: active
-                                                ? '#0a0a0a'
-                                                : option.color,
-                                            backgroundColor: active
-                                                ? option.color
-                                                : hover
-                                                  ? `${option.color}26`
-                                                  : 'transparent',
-                                            borderColor:
-                                                active || hover
-                                                    ? option.color
-                                                    : `${option.color}66`,
-                                            boxShadow: active
-                                                ? `0 0 10px ${option.color}77`
-                                                : 'none',
-                                        }}
-                                    >
-                                        {option.label}
-                                    </button>
-                                );
-                            })}
+                                        onPick={() => pick.onPick(option.key)}
+                                    />
+                                ))}
+                            </div>
+                            <div
+                                aria-hidden
+                                className="mt-3 mb-2 h-px rule-pewter"
+                            />
                             <button
                                 type="button"
                                 onClick={pick.onClear}
-                                className="mt-0.5 w-full rounded-[2px] border border-pewter-700 px-2.5 py-1 text-center font-ui text-[13px] font-semibold text-slate transition-colors duration-[120ms] hover:border-ember-400 hover:text-ember-300"
+                                className="mx-auto flex items-center gap-1.5 rounded-[2px] px-2 py-0.5 font-ui text-[13px] font-semibold text-slate transition-colors duration-[120ms] hover:text-blood-lit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
                             >
+                                <X
+                                    aria-hidden
+                                    className="size-3"
+                                    strokeWidth={2}
+                                />
                                 Clear path
                             </button>
                         </div>
@@ -284,4 +305,78 @@ export function NodeTooltip({
             </TooltipCard>
         </div>
     );
+}
+
+/**
+ * One picker choice drawn as a game socket holding the attribute's icon. The
+ * chosen one gets an ember ring and diamond marks; the rest stay dimmed until
+ * hovered.
+ */
+function AttributeSocket({
+    option,
+    icon,
+    active,
+    onPick,
+}: {
+    option: { label: string; short: string };
+    icon?: ReferenceSprite;
+    active: boolean;
+    onPick: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onPick}
+            aria-label={option.label}
+            aria-pressed={active}
+            title={option.label}
+            className="group flex flex-col items-center gap-1.5 rounded-[2px] px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+        >
+            <span
+                className={`relative block size-[50px] rounded-full transition-shadow duration-[120ms] ${
+                    active
+                        ? 'shadow-[0_0_0_2px_var(--color-ember-500),0_0_14px_2px_rgba(255,106,0,0.45)]'
+                        : 'group-hover:shadow-[0_0_0_1px_var(--color-pewter-300)]'
+                }`}
+            >
+                {/* The GGPK socket art sits in the top-left 60x60 (px 1-60) of its
+                    72x72 canvas: drawn at 55px it fills a 46px disc, leaving a thin
+                    gap inside the 50px ring. The art is lit from the top-right, so
+                    its rim reads high and right of its geometric centre; the offset
+                    is tuned by eye against the ember ring, not the 1px margin. */}
+                <span className="absolute top-[2px] left-0 size-[55px]">
+                    <SocketIcon />
+                </span>
+                {icon && (
+                    <span className="absolute inset-0 grid place-items-center">
+                        <SpriteIcon
+                            sprite={icon}
+                            size="34px"
+                            className={`rounded-full transition-[opacity,filter] duration-[120ms] ${
+                                active
+                                    ? 'drop-shadow-[0_0_4px_rgba(255,186,134,0.5)]'
+                                    : 'opacity-55 saturate-[0.6] group-hover:opacity-90 group-hover:saturate-100'
+                            }`}
+                        />
+                    </span>
+                )}
+            </span>
+            <span
+                aria-hidden
+                className={`flex items-center gap-1.5 font-label text-[15px] leading-none tracking-[0.04em] transition-colors duration-[120ms] ${
+                    active
+                        ? 'text-ember-300'
+                        : 'text-mist group-hover:text-paper'
+                }`}
+            >
+                {active && <Diamond />}
+                {option.short}
+                {active && <Diamond />}
+            </span>
+        </button>
+    );
+}
+
+function Diamond() {
+    return <span className="size-[5px] rotate-45 bg-ember-500" />;
 }

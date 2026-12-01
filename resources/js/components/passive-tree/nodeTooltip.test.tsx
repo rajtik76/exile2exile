@@ -83,13 +83,26 @@ test('the attribute picker offers every choice and clears the path', function ()
     );
 
     // All four choices plus the clear-path action; "Allocated" yields to the picker.
-    expect(screen.getByText('Any')).toBeTruthy();
-    expect(screen.queryByText('Allocated')).toBeNull();
+    for (const name of ['Any', 'Strength', 'Dexterity', 'Intelligence']) {
+        expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
 
-    fireEvent.click(screen.getByText('Strength'));
+    expect(screen.queryByText('Allocated')).toBeNull();
+    expect(
+        screen
+            .getByRole('button', { name: 'Dexterity' })
+            .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+        screen
+            .getByRole('button', { name: 'Any' })
+            .getAttribute('aria-pressed'),
+    ).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Strength' }));
     expect(onPick).toHaveBeenCalledWith('str');
 
-    fireEvent.click(screen.getByText('Clear path'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear path' }));
     expect(onClear).toHaveBeenCalledTimes(1);
 });
 

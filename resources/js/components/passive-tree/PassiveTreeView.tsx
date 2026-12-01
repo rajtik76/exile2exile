@@ -31,7 +31,7 @@ import { centreSprites } from '@/lib/classCatalog';
 import { useTreeData } from '@/lib/useTreeData';
 import { FOCUS_RING, PLAQUE } from './chrome';
 import { searchTreeNodes } from './nodeSearch';
-import { NodeTooltip } from './nodeTooltip';
+import { attributePickIcons, NodeTooltip } from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
 import { exceededCap, pointUsage } from './treeBudgets';
 import type { PointUsage } from './treeBudgets';
@@ -1136,6 +1136,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                         )}
                         pick={{
                             value: allocation?.attributeChoices?.[picker.skill],
+                            icons: attributePickIcons(pickerNode, resources),
                             onPick: (attr) => {
                                 applyAttribute(picker.skill, attr);
                                 setPicker(null);
