@@ -220,7 +220,7 @@ export function SocketIcon({ name }: { name?: string | null }) {
                 alt=""
                 aria-hidden
                 loading="lazy"
-                className="h-full w-full object-contain"
+                className={SOCKET_ART_FILL}
             />
             {name != null && (
                 <img
@@ -232,12 +232,20 @@ export function SocketIcon({ name }: { name?: string | null }) {
                     alt=""
                     aria-hidden
                     loading="lazy"
-                    className="absolute inset-0 h-full w-full object-contain"
+                    className={SOCKET_ART_FILL}
                 />
             )}
         </span>
     );
 }
+
+/**
+ * The GGPK socket textures draw their ring in the top-left 60x60 (px 1-60) of a
+ * 72x72 canvas, so each is scaled to 72/60 of the box and shifted by the 1px
+ * margin - the ring then fills the box and sits on its centre.
+ */
+const SOCKET_ART_FILL =
+    'pointer-events-none absolute top-[-1.667%] left-[-1.667%] size-[120%] max-w-none object-contain';
 
 /** An empty rune socket - the bare GGPK socket ring, no contents. Fills its cell. */
 export function EmptySocketBadge() {

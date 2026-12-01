@@ -339,12 +339,11 @@ function AttributeSocket({
                         : 'group-hover:shadow-[0_0_0_1px_var(--color-pewter-300)]'
                 }`}
             >
-                {/* The GGPK socket art sits in the top-left 60x60 (px 1-60) of its
-                    72x72 canvas: drawn at 55px it fills a 46px disc, leaving a thin
-                    gap inside the 50px ring. The art is lit from the top-right, so
-                    its rim reads high and right of its geometric centre; the offset
-                    is tuned by eye against the ember ring, not the 1px margin. */}
-                <span className="absolute top-[2px] left-0 size-[55px]">
+                {/* A 46px socket leaves a thin gap inside the 50px ring. The art
+                    is lit from the top-right, so its rim reads high and right of
+                    its centre; the nudge down-left is tuned by eye against the
+                    ember ring. */}
+                <span className="absolute top-[2.75px] left-[0.75px] size-[46px]">
                     <SocketIcon />
                 </span>
                 {icon && (
