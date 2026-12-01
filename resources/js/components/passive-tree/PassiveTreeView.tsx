@@ -1036,15 +1036,20 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                         onInteractStart={
                             editable
                                 ? () => {
-                                      // A press (pan or any tap) dismisses the
-                                      // visible tooltip + path preview. The arm
-                                      // lives in `armedRef`, untouched here, so the
-                                      // confirming second tap on the same node (its
-                                      // pointer-up follows this) still commits.
+                                      // A press dismisses the open popovers. Touch
+                                      // also drops its tap tooltip + path preview;
+                                      // the arm lives in `armedRef`, untouched here,
+                                      // so the confirming second tap still commits.
+                                      // A mouse keeps its hover preview until the
+                                      // press turns into a pan (TreeView then
+                                      // reports the hover gone).
                                       setPicker(null);
                                       setTapDetail(null);
-                                      setHovered(null);
                                       setToolsOpen(false);
+
+                                      if (coarsePointer) {
+                                          setHovered(null);
+                                      }
                                   }
                                 : coarsePointer
                                   ? () => {

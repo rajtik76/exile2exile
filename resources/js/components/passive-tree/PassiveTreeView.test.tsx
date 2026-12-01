@@ -11,8 +11,10 @@ import { beforeEach, expect, test, vi } from 'vitest';
  * `handleNodeInspect` and the `coarsePointer` gating on its detail tooltip.
  */
 
+let coarsePointer = true;
+
 vi.mock('@/hooks/use-coarse-pointer', () => ({
-    useCoarsePointer: () => true,
+    useCoarsePointer: () => coarsePointer,
 }));
 
 const FIXTURE_DATA = {
@@ -61,6 +63,7 @@ vi.mock('@/lib/useTreeData', () => ({
 let latestTreeViewProps: {
     onNodeClick?: (skill: number, screen: { x: number; y: number }) => void;
     onInteractStart?: () => void;
+    onNodeHover?: (skill: number | null) => void;
     centreSprites?: object;
 } = {};
 
@@ -105,6 +108,7 @@ const { default: PassiveTreeView } = await import('./PassiveTreeView');
 
 beforeEach(() => {
     latestTreeViewProps = {};
+    coarsePointer = true;
 });
 
 test('a mobile tap shows the node detail tooltip in read-only mode', () => {
@@ -310,4 +314,35 @@ test('re-rendering on a press keeps the centre sprites the same object', () => {
 
     expect(screen.getByText('Test Notable')).toBeTruthy();
     expect(latestTreeViewProps.centreSprites).toBe(spritesBefore);
+});
+
+test('a mouse press keeps the hover tooltip until the press turns into a pan', () => {
+    coarsePointer = false;
+
+    render(
+        <PassiveTreeView
+            editable
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [] }}
+            onAllocationChange={vi.fn()}
+        />,
+    );
+
+    act(() => {
+        latestTreeViewProps.onNodeHover?.(101);
+    });
+    act(() => {
+        latestTreeViewProps.onInteractStart?.();
+    });
+
+    expect(screen.getByText('Test Notable')).toBeTruthy();
+
+    act(() => {
+        latestTreeViewProps.onNodeHover?.(null);
+    });
+
+    expect(screen.queryByText('Test Notable')).toBeNull();
 });
