@@ -1,6 +1,8 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import { ArrowUpRight } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Logo, PAGE_BG, PrimaryCta } from '@/components/brand';
+import { ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
 import { home } from '@/routes';
 import makerWordmark from '../../images/brand/rajtmajer-wordmark-white.svg';
@@ -150,8 +152,11 @@ function GitHubMenu() {
             {open && (
                 <div
                     role="menu"
-                    className="absolute top-full right-0 z-20 mt-2 w-64 rounded-[2px] border border-pewter-700 bg-stone-900 p-1.5 font-ui shadow-xl shadow-black/60"
+                    className="dialog absolute top-full right-0 mt-2 w-72 font-ui"
                 >
+                    <p className="flex items-center gap-2.5 border-b border-line px-4 pt-3 pb-2.5 font-label text-[15px] tracking-[0.06em] text-pewter-300 before:size-1.5 before:rotate-45 before:bg-pewter-500 before:content-['']">
+                        Open source
+                    </p>
                     {GITHUB_LINKS.map((link) => (
                         <a
                             key={link.href}
@@ -160,14 +165,22 @@ function GitHubMenu() {
                             target="_blank"
                             rel="noreferrer"
                             onClick={() => setOpen(false)}
-                            className="flex flex-col gap-0.5 rounded-[2px] px-3 py-2.5 transition-colors duration-[120ms] hover:bg-stone-800"
+                            className="group flex items-start gap-3 border-b border-line px-4 py-3 transition-colors duration-[120ms] last:border-b-0 hover:bg-stone-800 focus-visible:bg-stone-800 focus-visible:outline-none"
                         >
-                            <span className="text-sm font-medium text-paper">
-                                {link.label}
+                            <span className="flex flex-1 flex-col gap-0.5">
+                                <span className="text-[15px] font-medium text-paper transition-colors duration-[120ms] group-hover:text-ember-500">
+                                    {link.label}
+                                </span>
+                                <span className="text-[13px] leading-snug text-slate">
+                                    {link.kind}
+                                </span>
                             </span>
-                            <span className="text-xs text-mist">
-                                {link.kind}
-                            </span>
+                            <ArrowUpRight
+                                size={16}
+                                strokeWidth={ICON_STROKE}
+                                aria-hidden="true"
+                                className="mt-0.5 text-mist transition-colors duration-[120ms] group-hover:text-ember-500"
+                            />
                         </a>
                     ))}
                 </div>
@@ -269,7 +282,7 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
 
     return (
         <header
-            className={`relative z-10 font-display text-paper ${capped ? WIDTH_CAP : ''}`}
+            className={`relative z-40 font-display text-paper ${capped ? WIDTH_CAP : ''}`}
             style={{
                 background: landing
                     ? `linear-gradient(90deg, #060a0fbd, #0d1722c4), url('${darkTile}')`
