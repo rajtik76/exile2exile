@@ -29,9 +29,13 @@ export function primeAssetVersion(version: unknown): void {
     }
 }
 
-/** Append `?v=<stamp>` to a tree asset URL, preserving any existing query. */
+/**
+ * Append `?v=<stamp>` to a tree asset URL, preserving any existing query. A URL
+ * that already carries a `v` stamp (e.g. a loaded atlas image's `src`, possibly
+ * pinned to an older tree version) is returned as is.
+ */
 export function withAssetVersion(url: string): string {
-    if (!assetVersion) {
+    if (!assetVersion || /[?&]v=/.test(url)) {
         return url;
     }
 

@@ -36,6 +36,18 @@ test('appends the stamp with the right separator for each url shape', async () =
     );
 });
 
+test('keeps a stamp the url already carries', async () => {
+    seedVersion('abc123');
+    const { withAssetVersion } = await import('@/lib/assetVersion');
+
+    expect(withAssetVersion('/tree/skills.webp?v=pinned')).toBe(
+        '/tree/skills.webp?v=pinned',
+    );
+    expect(withAssetVersion('/tree/skills.webp?lod=2&v=pinned')).toBe(
+        '/tree/skills.webp?lod=2&v=pinned',
+    );
+});
+
 test('takes a handed-over stamp when there is no version meta', async () => {
     const { primeAssetVersion, withAssetVersion } =
         await import('@/lib/assetVersion');
