@@ -48,10 +48,10 @@ export default function Credits() {
                 </p>
                 <p>
                     The artwork on this site (the relic chamber, the tools
-                    shelf, its icons, the candlelit book, the scriptorium and
-                    the broken bridge) was made for {appName} with AI image
-                    tools, then cut and composed for the site. It is not
-                    Grinding Gear Games art.
+                    shelf, its icons, the 1.0 news panels, the candlelit book,
+                    the scriptorium and the broken bridge) was made for{' '}
+                    {appName} with AI image tools, then cut and composed for the
+                    site. It is not Grinding Gear Games art.
                 </p>
             </LegalSection>
 
