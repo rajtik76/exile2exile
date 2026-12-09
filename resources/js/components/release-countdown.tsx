@@ -121,45 +121,6 @@ export default function ReleaseCountdown() {
     );
 }
 
-/**
- * The short countdown above the hero title, linking down to the full one.
- * Gone once the game has launched.
- */
-export function HeroCountdown() {
-    const now = useNow();
-
-    if (now !== null && now >= LAUNCH_AT) {
-        return null;
-    }
-
-    const remaining = now === null ? null : splitRemaining(LAUNCH_AT - now);
-
-    return (
-        <a
-            className="eta"
-            href="#launch"
-            aria-label="Path of Exile 2 version 1.0 launch countdown"
-        >
-            <span className="eta-days">
-                <Tablet value={remaining?.days} />
-                days
-            </span>
-            <span className="eta-clock">
-                <Tablet value={remaining?.hours} />
-                <b />
-                <Tablet value={remaining?.minutes} />
-                <b />
-                <Tablet value={remaining?.seconds} />
-            </span>
-            <span className="eta-note">
-                until version 1.0
-                <br />
-                December <Fangs />
-            </span>
-        </a>
-    );
-}
-
 function Unit({
     label,
     value,
@@ -233,7 +194,7 @@ const FANG_FACET_PATH = 'M0 0 L50 0 L50 330 L30 262 L30 96 Q28 16 0 0 Z';
 
 const FANG_OFFSETS = [0, 124];
 
-/** The "11" drawn as two blades, echoing the numeral in the game's logo, in the ember of the cube. */
+/** The "11" drawn as two blades, echoing the numeral in the game's logo, in ember orange. */
 function Fangs() {
     const gradient = `${useId()}-fang`;
 
