@@ -43,7 +43,7 @@ export default function PatchWebhook() {
             <LegalSection heading="How it works">
                 <ol className="flex list-decimal flex-col gap-2 pl-5">
                     <li>
-                        You <Mono>POST</Mono> your URL. We create a subscriber,
+                        You <Mono>POST</Mono> your URL. I create a subscriber,
                         generate a 48-char secret, and immediately send a
                         verification ping to your URL.
                     </li>
@@ -60,7 +60,7 @@ export default function PatchWebhook() {
                 <p>
                     Both the verification ping and the release delivery are
                     signed with your secret (HMAC-SHA256), so you can confirm a
-                    call is genuinely from us.
+                    call is genuinely from me.
                 </p>
             </LegalSection>
 
@@ -143,7 +143,7 @@ Content-Type: application/json
                         failed deliveries. A short outage is fine - one
                         successful delivery resets the counter to zero - but
                         five patches missed back to back means the endpoint is
-                        gone, so we stop sending to it.
+                        gone, so I stop sending to it.
                     </li>
                 </ul>
                 <p>If you are removed, just subscribe again.</p>

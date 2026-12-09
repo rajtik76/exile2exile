@@ -16,10 +16,10 @@ export default function Terms() {
 
             <LegalSection heading="No warranty">
                 <p>
-                    The tool is provided "as is," without any warranty. We do
-                    our best to keep it accurate and online, but we can't
-                    guarantee it's error-free or always available, and we're not
-                    liable for anything that comes from using it.
+                    The tool is provided "as is," without any warranty. I do my
+                    best to keep it accurate and online, but I can't guarantee
+                    it's error-free or always available, and I'm not liable for
+                    anything that comes from using it.
                 </p>
             </LegalSection>
 
@@ -35,7 +35,7 @@ export default function Terms() {
             <LegalSection heading="Fair use">
                 <p>
                     Please don't try to break the site, overload it with
-                    automated traffic, or use it for anything illegal. We may
+                    automated traffic, or use it for anything illegal. I may
                     suspend access if it's being abused.
                 </p>
             </LegalSection>
@@ -43,16 +43,15 @@ export default function Terms() {
             <LegalSection heading="Your account and content">
                 <p>
                     If you create an account, you're responsible for keeping it
-                    secure. The builds you import stay yours - you just give us
-                    permission to process them so we can show you the
-                    comparison.
+                    secure. The builds you import stay yours - you just give me
+                    permission to process them so I can show you the comparison.
                 </p>
             </LegalSection>
 
             <LegalSection heading="Changes">
                 <p>
                     These terms may change over time, and the tool itself may
-                    change or shut down. We'll update the date above when the
+                    change or shut down. I'll update the date above when the
                     terms change.
                 </p>
             </LegalSection>
@@ -65,7 +64,7 @@ export default function Terms() {
 
             <LegalSection heading="Contact">
                 <p>
-                    Questions? Email us at{' '}
+                    Questions? Email me at{' '}
                     <a href={`mailto:${CONTACT_EMAIL}`} className="link">
                         {CONTACT_EMAIL}
                     </a>

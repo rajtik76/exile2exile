@@ -8,26 +8,26 @@ export default function Privacy() {
         <LegalPage backdrop title="Privacy Policy" dated>
             <LegalSection heading="The short version">
                 <p>
-                    {appName} is a free, fan-made tool. We collect as little as
-                    possible, we don't sell your data, and we don't run ads or
-                    third-party tracking - and our own analytics never
-                    identifies you.
+                    {appName} is a free, fan-made tool. I collect as little as
+                    possible, I don't sell your data, and I don't run ads or
+                    third-party tracking - and my own analytics never identifies
+                    you.
                 </p>
             </LegalSection>
 
-            <LegalSection heading="What we collect">
+            <LegalSection heading="What I collect">
                 <p>
                     <strong>Builds you import.</strong> When you paste a Path of
-                    Building code or a build link, we process it to generate the
+                    Building code or a build link, I process it to generate the
                     comparison. You don't need an account to do this.
                 </p>
                 <p>
                     <strong>Account details.</strong> If you choose to create an
-                    account, we store your email address and a hashed password.
+                    account, I store your email address and a hashed password.
                     That's it.
                 </p>
                 <p>
-                    <strong>Basic logs.</strong> Our server keeps standard
+                    <strong>Basic logs.</strong> My server keeps standard
                     request logs (such as your IP address and browser) to keep
                     the site secure and prevent abuse.
                 </p>
@@ -35,7 +35,7 @@ export default function Privacy() {
 
             <LegalSection heading="Cookies">
                 <p>
-                    We only use the cookies needed to run the site and keep you
+                    I only use the cookies needed to run the site and keep you
                     signed in. No advertising or analytics cookies.
                     Specifically: a session cookie and a CSRF token to operate
                     the site securely, plus two small preference cookies that
@@ -45,7 +45,7 @@ export default function Privacy() {
 
             <LegalSection heading="Analytics">
                 <p>
-                    We run Umami, a privacy-friendly analytics tool, on our own
+                    I run Umami, a privacy-friendly analytics tool, on my own
                     server - no third party, no cookies. It counts page views
                     and rough visitor numbers to see what's used, along with the
                     page you came from, your browser, operating system, device
@@ -58,20 +58,20 @@ export default function Privacy() {
                 </p>
             </LegalSection>
 
-            <LegalSection heading="Who we share it with">
+            <LegalSection heading="Who I share it with">
                 <p>
-                    We don't sell or rent your data. It's handled by the hosting
-                    provider that runs the site on our behalf. When you import a
-                    build from a link, we fetch that URL to read the build.
+                    I don't sell or rent your data. It's handled by the hosting
+                    provider that runs the site for me. When you import a build
+                    from a link, I fetch that URL to read the build.
                 </p>
             </LegalSection>
 
             <LegalSection heading="Legal basis">
                 <p>
-                    Where the GDPR applies, we rely on our legitimate interest
-                    in keeping the site secure and understanding, in aggregate,
-                    how it's used. We don't process any of this for advertising,
-                    and we don't sell it.
+                    Where the GDPR applies, I rely on my legitimate interest in
+                    keeping the site secure and understanding, in aggregate, how
+                    it's used. I don't process any of this for advertising, and
+                    I don't sell it.
                 </p>
             </LegalSection>
 
@@ -79,13 +79,13 @@ export default function Privacy() {
                 <p>
                     You can access, export, or delete your data at any time. If
                     you have an account, you can delete it from your settings.
-                    For anything else, reach out and we'll take care of it.
+                    For anything else, reach out and I'll take care of it.
                 </p>
             </LegalSection>
 
             <LegalSection heading="Changes">
                 <p>
-                    If this policy changes, we'll update the date above.
+                    If this policy changes, I'll update the date above.
                     Continued use of the tool means you're okay with the current
                     version.
                 </p>
@@ -93,7 +93,7 @@ export default function Privacy() {
 
             <LegalSection heading="Contact">
                 <p>
-                    Questions about your privacy? Email us at{' '}
+                    Questions about your privacy? Email me at{' '}
                     <a href={`mailto:${CONTACT_EMAIL}`} className="link">
                         {CONTACT_EMAIL}
                     </a>

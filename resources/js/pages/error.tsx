@@ -42,7 +42,7 @@ const COPY: Record<number, ErrorCopy> = {
     500: {
         kind: 'Server error',
         title: 'Something gave way',
-        lead: 'Something failed on our side. It has been logged - give it a moment and try again.',
+        lead: 'Something failed on my side. It has been logged - give it a moment and try again.',
         flavor: 'old stone holds, until it does not',
     },
     503: {

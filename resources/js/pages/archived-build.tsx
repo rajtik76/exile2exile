@@ -58,7 +58,7 @@ export default function ArchivedBuild({
             {version === null ? (
                 <div className="notice notice-bad p-4 sm:p-5">
                     <p className="text-[15px] text-blood-lit">
-                        Something is wrong on our side: this {noun} cannot be
+                        Something is wrong on my side: this {noun} cannot be
                         matched to a version of Path of Exile 2 (it was saved on
                         game patch {gamePatch}), so it cannot be shown.
                     </p>
