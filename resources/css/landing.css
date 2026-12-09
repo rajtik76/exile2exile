@@ -286,8 +286,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .landing .tool-icon .sparkle {
-        animation: none;
+    .landing .tool-icon .sparkle,
+    .landing .launch *,
+    .landing .launch *::before,
+    .landing .launch *::after {
+        animation: none !important;
+    }
+
+    .landing .journey-fill::before {
+        display: none;
     }
 
     .landing .tool-icon .glint {
@@ -328,11 +335,45 @@
 }
 
 .landing .launch-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
     margin: 0;
     font-family: 'Fontin SmallCaps', 'Fontin', serif;
     font-size: clamp(13px, 0.95vw, 16px);
     letter-spacing: 0.06em;
     color: #b1a497;
+}
+
+/* "Final days": an ember call-out with a beating dot. */
+.landing .launch-phase {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    /* Fontin's small caps sit low in the line box; more air below evens it. */
+    padding: 1px 9px 2px 8px;
+    line-height: 1.2;
+    border: 1px solid #ff6a00;
+    background: #ff6a001f;
+    color: var(--ember-text);
+}
+
+.landing .launch-phase::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ff6a00;
+    box-shadow: 0 0 8px #ff6a00;
+    animation: landing-beat 1s ease-in-out infinite;
+}
+
+@keyframes landing-beat {
+    50% {
+        opacity: 0.25;
+        box-shadow: 0 0 2px #ff6a00;
+    }
 }
 
 .landing .launch h2 {
@@ -356,8 +397,10 @@
 }
 
 .landing .clock {
+    /* One tablet size for every unit, so the row lines up. */
+    --tablet-fs: clamp(20px, 1.6vw, 28px);
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: clamp(6px, 0.6vw, 12px);
 }
 
@@ -383,12 +426,25 @@
 .landing .tablet > span {
     display: flex;
     padding: 0.16em 0.2em 0.1em;
-    font-size: clamp(18px, 1.5vw, 26px);
+    font-size: var(--tablet-fs);
     line-height: 1;
     background: linear-gradient(180deg, #030507, #0c131b);
     box-shadow:
         inset 0 3px 12px #000,
         inset 0 -1px 0 #ffffff0d;
+}
+
+/* A digit drops in with an ember flash whenever it changes. */
+.landing .tablet i {
+    animation: landing-digit-drop 0.45s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+@keyframes landing-digit-drop {
+    from {
+        opacity: 0;
+        transform: translateY(-40%);
+        filter: drop-shadow(0 0 6px #ff6a00) brightness(1.6);
+    }
 }
 
 .landing .tablet i {
@@ -423,13 +479,23 @@
     color: #b4c3d4;
 }
 
-/* Days is the one that matters: larger, and lit from below. */
+/* Days is the one that matters: lit from below. */
 .landing .unit.days .tablet > span {
-    font-size: clamp(22px, 1.9vw, 34px);
     box-shadow:
         inset 0 3px 12px #000,
         inset 0 -14px 20px -12px #ff6a0066,
         inset 0 -1px 0 #ff9a4d66;
+    animation: landing-forge 2.4s ease-in-out infinite;
+}
+
+/* The days tablet glows like a forge fed by bellows. */
+@keyframes landing-forge {
+    50% {
+        box-shadow:
+            inset 0 3px 12px #000,
+            inset 0 -18px 24px -10px #ff6a00b3,
+            inset 0 -1px 0 #ffba86;
+    }
 }
 
 .landing .unit.days b {
@@ -437,10 +503,10 @@
 }
 
 .landing .clock .sep {
-    align-self: flex-end;
     width: 7px;
     height: 7px;
-    margin-bottom: clamp(22px, 1.75vw, 30px);
+    /* Centred on the tablets: the digit line plus its padding and frame. */
+    margin-top: calc((var(--tablet-fs) * 1.26 + 2px) / 2 - 3.5px);
     background: #665e56;
     transform: rotate(45deg);
 }
@@ -478,6 +544,7 @@
 .landing .journey-fill {
     position: absolute;
     inset: 0 auto 0 0;
+    overflow: visible;
     width: var(--at, 0%);
     background: linear-gradient(90deg, #b34a00, #ff6a00 70%, #ffba86);
     box-shadow: 0 0 12px #ff6a00a0;
@@ -493,6 +560,36 @@
     background: #ff9a4d;
     box-shadow: 0 0 14px #ff6a00;
     transform: translate(50%, -50%) rotate(45deg);
+    animation: landing-head-pulse 1.6s ease-in-out infinite;
+}
+
+/* A spark of light runs along the travelled road toward the launch. */
+.landing .journey-fill::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0;
+    background: linear-gradient(90deg, transparent, #fff4e3 50%, transparent)
+        no-repeat;
+    background-size: 120px 100%;
+    animation: landing-road-spark 2.6s linear infinite;
+}
+
+@keyframes landing-head-pulse {
+    50% {
+        box-shadow:
+            0 0 22px 4px #ff6a00,
+            0 0 4px #ffba86;
+    }
+}
+
+@keyframes landing-road-spark {
+    from {
+        background-position: -120px 0;
+    }
+
+    to {
+        background-position: calc(100% + 120px) 0;
+    }
 }
 
 .landing .journey-ends {
@@ -522,6 +619,10 @@
     .landing .launch-top {
         align-items: center;
         text-align: center;
+    }
+
+    .landing .launch-label {
+        justify-content: center;
     }
 }
 

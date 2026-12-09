@@ -4,6 +4,7 @@ import ReleaseCountdown, {
     ANNOUNCED_AT,
     LAUNCH_AT,
     journeyProgress,
+    launchPhase,
     splitRemaining,
 } from '@/components/release-countdown';
 
@@ -67,4 +68,20 @@ test('switches to the launched state once the countdown ends', () => {
 
     expect(screen.queryByRole('timer')).toBeNull();
     screen.getByText(/^Wraeclast is open\./);
+});
+
+test('narrows the final call-out from days to hours to minutes', () => {
+    const hour = 60 * 60 * 1000;
+
+    expect(launchPhase(24 * hour)).toBe('days');
+    expect(launchPhase(24 * hour - 1)).toBe('hours');
+    expect(launchPhase(hour)).toBe('hours');
+    expect(launchPhase(hour - 1)).toBe('minutes');
+});
+
+test('calls out the final stretch while counting down', () => {
+    vi.setSystemTime(LAUNCH_AT - 3 * 60 * 60 * 1000);
+    render(<ReleaseCountdown />);
+
+    screen.getByText('Final hours');
 });

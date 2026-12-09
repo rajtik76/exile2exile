@@ -30,6 +30,17 @@ export function splitRemaining(milliseconds: number): Remaining {
     };
 }
 
+export type LaunchPhase = 'days' | 'hours' | 'minutes';
+
+/** The unit the launch is now counted in, for the "Final days" call-out. */
+export function launchPhase(milliseconds: number): LaunchPhase {
+    if (milliseconds >= DAY) {
+        return 'days';
+    }
+
+    return milliseconds >= HOUR ? 'hours' : 'minutes';
+}
+
 export function journeyProgress(now: number): number {
     const span = LAUNCH_AT - ANNOUNCED_AT;
 
@@ -60,8 +71,9 @@ const UNITS: { key: keyof Remaining; label: string }[] = [
 
 /**
  * The launch countdown at the top of the landing: the date, four recessed stone
- * tablets and the journey from the reveal to the launch. Styled by
- * landing.css. After launch the clock gives way to a short note.
+ * tablets and the journey from the reveal to the launch, with a "Final days"
+ * call-out that narrows to hours and minutes. Digits drop in as they change.
+ * Styled by landing.css. After launch the clock gives way to a short note.
  */
 export default function ReleaseCountdown() {
     const now = useNow();
@@ -77,6 +89,11 @@ export default function ReleaseCountdown() {
             <div className="launch-top">
                 <div>
                     <p className="launch-label">
+                        {now !== null && !launched && (
+                            <span className="launch-phase">
+                                Final {launchPhase(LAUNCH_AT - now)}
+                            </span>
+                        )}
                         Path of Exile 2, version 1.0, free to play
                     </p>
                     <h2>
@@ -157,8 +174,9 @@ function Tablet({ value }: { value?: number }) {
                         <Fangs />
                     </span>
                 ) : (
+                    // keyed by value too, so a changed digit remounts and drops in
                     digits.map((digit, position) => (
-                        <i key={position}>{digit}</i>
+                        <i key={`${position}-${digit}`}>{digit}</i>
                     ))
                 )}
             </span>
