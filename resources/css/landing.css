@@ -8,6 +8,9 @@
     --head-h: var(--masthead-h);
     --paper: #f3eadc;
     --slate: #b4c3d4;
+    /* Brand ember, a touch lighter: thin text strokes read darker than the
+       logo's bold "2" in the same #ff6a00. */
+    --ember-text: #ff8329;
     color: var(--paper);
     font-family: 'Fontin', Georgia, serif;
     line-height: normal;
@@ -23,100 +26,10 @@
     outline-offset: -4px;
 }
 
-.landing .first {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100svh - var(--head-h));
-}
-
-/* ------------------------------------------------------------------ hero */
-
-.landing .hero {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    flex: 1;
-    min-height: clamp(440px, 44vw, 850px);
-    background:
-        linear-gradient(112deg, #04080acf, #091019b8 45%, #111a22),
-        url('../images/landing/dark-tile.webp');
-}
-
-.landing .scene {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-}
-
-.landing .relic,
-.landing .foreground {
-    position: absolute;
-    background-repeat: no-repeat;
-    background-size: 100% 100%;
-}
-
-.landing .relic {
-    inset: 0 0 0 35.42%;
-    overflow: hidden;
-    mask-image: linear-gradient(90deg, transparent, black 12%);
-}
-
-.landing .foreground {
-    inset: 69% 0 0;
-    background-image: url('../images/landing/foreground.webp');
-    mask-image:
-        linear-gradient(transparent, black 24%),
-        linear-gradient(to right, black 35%, transparent 58%);
-    mask-composite: intersect;
-}
-
-.landing .plate {
-    position: absolute;
-    inset: 0;
-    container-type: size;
-}
-
 .landing .layer {
     position: absolute;
     inset: 0;
     background: center / 100% 100% no-repeat;
-}
-
-.landing .intro {
-    width: fit-content;
-    padding: clamp(46px, 5.3vw, 110px) 4.15% clamp(62px, 9.5vw, 175px);
-}
-
-.landing h1 {
-    width: max-content;
-    margin: 0;
-    font-family: 'Fontin', Georgia, serif;
-    font-size: clamp(78px, 9.3vw, 176px);
-    font-weight: 400;
-    line-height: 0.93;
-    letter-spacing: -0.015em;
-    word-spacing: -0.14em;
-    color: #eee5d9;
-    background: linear-gradient(
-        157deg,
-        #fff8f0 1%,
-        #d2c8bc 45%,
-        #fff8ee 58%,
-        #b3a496 94%
-    );
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 2px #0009);
-}
-
-.landing .tagline {
-    margin: 0.55em 0 1.05em;
-    font-size: clamp(22px, 2.45vw, 46px);
-    line-height: 1.2;
-    word-spacing: -0.08em;
-    color: var(--slate);
-    text-shadow: 0 2px 4px #000;
 }
 
 /* The copper plate: a painted frame sliced with border-image over a riveted
@@ -318,12 +231,6 @@
     color: var(--slate);
 }
 
-@media (min-aspect-ratio: 2/1) and (min-width: 1000px) {
-    .landing .hero {
-        flex: 0 0 auto;
-    }
-}
-
 @media (max-width: 960px) {
     .landing .shelf {
         grid-template-columns: repeat(2, 1fr);
@@ -347,45 +254,6 @@
 }
 
 @media (max-width: 820px) {
-    .landing .hero {
-        min-height: 0;
-    }
-
-    .landing .scene {
-        height: min(105vw, 490px);
-    }
-
-    .landing .relic {
-        inset: 0;
-        background-position: 54% 46%;
-        background-size: cover;
-        mask-image: linear-gradient(black 68%, transparent 100%);
-    }
-
-    .landing .foreground {
-        display: none;
-    }
-
-    .landing .intro {
-        width: 100%;
-        padding: min(86vw, 400px) 6% 34px;
-    }
-
-    .landing h1 {
-        width: auto;
-        font-size: clamp(45px, 12.6vw, 73px);
-        line-height: 1;
-    }
-
-    .landing h1 br {
-        display: none;
-    }
-
-    .landing .tagline {
-        margin: 0.35em 0 0.85em;
-        font-size: clamp(18px, 5vw, 26px);
-    }
-
     .landing .cta {
         min-width: 190px;
         min-height: 53px;
@@ -409,81 +277,15 @@
     .landing .tool small {
         font-size: clamp(13px, 3.3vw, 16px);
     }
-
-    .landing .plate {
-        inset: auto;
-        top: 0;
-        left: 50%;
-        width: auto;
-        min-width: 100%;
-        height: 100%;
-        aspect-ratio: 992 / 741;
-        transform: translateX(-51%);
-    }
 }
 
 @media (forced-colors: active) {
-    .landing h1 {
-        -webkit-text-fill-color: CanvasText;
-    }
-
     .landing .cta {
         border: 1px solid ButtonText;
     }
 }
 
-/* ------------------------------------------------------------- live relic */
-
-.landing .ember {
-    --s: min(14.2cqw, 19cqh);
-    position: absolute;
-    top: 40.6%;
-    left: 53.1%;
-    width: 0;
-    height: 0;
-}
-
-.landing .ember-halo {
-    position: absolute;
-    top: calc(var(--s) * -2.3);
-    left: calc(var(--s) * -2.3);
-    width: calc(var(--s) * 4.6);
-    height: calc(var(--s) * 4.6);
-    background: radial-gradient(
-        circle,
-        rgba(255, 160, 60, 0.55) 0%,
-        rgba(255, 110, 20, 0.22) 30%,
-        transparent 64%
-    );
-    mix-blend-mode: screen;
-    animation: landing-ember-breathe 5.5s ease-in-out infinite alternate;
-}
-
-@keyframes landing-ember-breathe {
-    from {
-        opacity: 0.72;
-    }
-
-    to {
-        opacity: 1;
-    }
-}
-
-/* The cube itself is drawn in WebGL (relic-renderer.ts) on a flat canvas
-   2.2 edges wide, so its corners and sparks have room as it turns. Its rough
-   outline is drawn there too, not with a CSS filter. The still stand-in is
-   rendered 1.8 edges wide, hence its size. */
-.landing .ember-cube {
-    position: absolute;
-    top: calc(var(--s) * -1.1);
-    left: calc(var(--s) * -1.1);
-    width: calc(var(--s) * 2.2);
-    height: calc(var(--s) * 2.2);
-    background: center / 81.82% no-repeat;
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .landing .ember-halo,
     .landing .tool-icon .sparkle {
         animation: none;
     }
@@ -493,7 +295,7 @@
     }
 }
 
-/* The 11th drawn as two fangs, in the ember of the cube. */
+/* The 11th drawn as two fangs, in ember orange. */
 .landing .fangs {
     display: inline-block;
     width: 0.68em;
@@ -504,90 +306,38 @@
     filter: drop-shadow(0 0 0.12em #ff6a0099);
 }
 
-/* ------------------------------------------ launch countdown, hero form */
-
-.landing .eta {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.75em;
-    margin-bottom: clamp(14px, 1.6vw, 30px);
-    font-size: clamp(15px, 1.15vw, 20px);
-    line-height: 1.25;
-    color: var(--slate);
-    text-shadow: 0 2px 4px #000;
-}
-
-.landing .eta .tablet > span {
-    font-size: clamp(21px, 1.9vw, 34px);
-}
-
-.landing .eta-days {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5em;
-    font-family: 'Fontin SmallCaps', 'Fontin', serif;
-    letter-spacing: 0.06em;
-    color: var(--paper);
-}
-
-.landing .eta-days .tablet > span {
-    box-shadow:
-        inset 0 3px 10px #000,
-        inset 0 -14px 18px -10px #ff6a0066,
-        inset 0 -1px 0 #ff9a4d66;
-}
-
-.landing .eta-clock {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.32em;
-}
-
-.landing .eta-clock b {
-    width: 5px;
-    height: 5px;
-    background: #665e56;
-    transform: rotate(45deg);
-}
-
-.landing .eta-note {
-    text-align: left;
-    white-space: nowrap;
-}
-
-.landing .eta:hover .eta-note {
-    color: #ffba86;
-}
-
 /* ------------------------------------------------------- launch countdown */
 
-.landing .launch {
-    position: relative;
-    padding: clamp(40px, 4.6vw, 84px) 4.15% clamp(36px, 4vw, 72px);
+.landing .release {
     background:
         linear-gradient(180deg, #05080ce6, #080e14f2),
         url('../images/landing/dark-tile.webp');
 }
 
+.landing .launch {
+    position: relative;
+    padding: clamp(16px, 1.6vw, 28px) 4.15% 0;
+}
+
 .landing .launch-top {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
-    gap: 28px 48px;
+    gap: 14px 32px;
 }
 
 .landing .launch-label {
     margin: 0;
     font-family: 'Fontin SmallCaps', 'Fontin', serif;
-    font-size: clamp(16px, 1.25vw, 21px);
+    font-size: clamp(13px, 0.95vw, 16px);
     letter-spacing: 0.06em;
     color: #b1a497;
 }
 
 .landing .launch h2 {
-    margin: 0.12em 0 0;
-    font-size: clamp(38px, 4.6vw, 80px);
+    margin: 0.1em 0 0;
+    font-size: clamp(24px, 2vw, 36px);
     font-weight: 400;
     line-height: 1;
     letter-spacing: -0.012em;
@@ -608,13 +358,13 @@
 .landing .clock {
     display: flex;
     align-items: flex-end;
-    gap: clamp(8px, 1vw, 18px);
+    gap: clamp(6px, 0.6vw, 12px);
 }
 
 .landing .unit {
     display: grid;
     justify-items: center;
-    gap: 8px;
+    gap: 4px;
 }
 
 /* A recessed stone tablet in a thin metal frame. */
@@ -633,7 +383,7 @@
 .landing .tablet > span {
     display: flex;
     padding: 0.16em 0.2em 0.1em;
-    font-size: clamp(30px, 3.3vw, 58px);
+    font-size: clamp(18px, 1.5vw, 26px);
     line-height: 1;
     background: linear-gradient(180deg, #030507, #0c131b);
     box-shadow:
@@ -667,18 +417,18 @@
 
 .landing .unit b {
     font-family: 'Fontin SmallCaps', 'Fontin', serif;
-    font-size: clamp(14px, 1.05vw, 18px);
+    font-size: clamp(11px, 0.75vw, 13px);
     font-weight: 400;
     letter-spacing: 0.06em;
     color: #b4c3d4;
 }
 
-/* Days is the one that matters: larger, and lit from below like the pit. */
+/* Days is the one that matters: larger, and lit from below. */
 .landing .unit.days .tablet > span {
-    font-size: clamp(46px, 5.4vw, 96px);
+    font-size: clamp(22px, 1.9vw, 34px);
     box-shadow:
         inset 0 3px 12px #000,
-        inset 0 -26px 34px -18px #ff6a0066,
+        inset 0 -14px 20px -12px #ff6a0066,
         inset 0 -1px 0 #ff9a4d66;
 }
 
@@ -690,13 +440,13 @@
     align-self: flex-end;
     width: 7px;
     height: 7px;
-    margin-bottom: clamp(44px, 4.2vw, 74px);
+    margin-bottom: clamp(22px, 1.75vw, 30px);
     background: #665e56;
     transform: rotate(45deg);
 }
 
 .landing .journey {
-    margin-top: clamp(30px, 3.2vw, 54px);
+    margin-top: clamp(12px, 1.2vw, 20px);
 }
 
 .landing .journey-track {
@@ -748,57 +498,16 @@
 .landing .journey-ends {
     display: flex;
     justify-content: space-between;
-    margin-top: 12px;
-    font-size: clamp(15px, 1.1vw, 18px);
+    margin-top: 6px;
+    font-size: clamp(13px, 0.85vw, 15px);
     color: #8494a6;
-}
-
-.landing .news-label {
-    margin: clamp(28px, 3vw, 48px) 0 0;
-    font-family: 'Fontin SmallCaps', 'Fontin', serif;
-    font-size: clamp(15px, 1.1vw, 19px);
-    letter-spacing: 0.06em;
-    color: #b1a497;
-}
-
-.landing .news {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px 40px;
-    margin: 14px 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: clamp(16px, 1.2vw, 20px);
-    line-height: 1.4;
-    color: #b4c3d4;
-}
-
-.landing .news li {
-    position: relative;
-    padding-left: 22px;
-}
-
-.landing .news li::before {
-    content: '';
-    position: absolute;
-    top: 0.5em;
-    left: 2px;
-    width: 7px;
-    height: 7px;
-    background: #998371;
-    transform: rotate(45deg);
-}
-
-.landing .news b {
-    font-weight: 400;
-    color: #f3eadc;
 }
 
 .landing .opened {
     max-width: 30em;
     margin: 0;
-    font-size: clamp(18px, 1.35vw, 22px);
-    line-height: 1.6;
+    font-size: clamp(16px, 1.1vw, 19px);
+    line-height: 1.5;
     color: #d2c8bc;
 }
 
@@ -807,10 +516,6 @@
         flex-direction: column;
         align-items: flex-start;
     }
-
-    .landing .news {
-        grid-template-columns: 1fr 1fr;
-    }
 }
 
 @media (max-width: 520px) {
@@ -818,9 +523,486 @@
         align-items: center;
         text-align: center;
     }
+}
 
-    .landing .news {
-        grid-template-columns: 1fr;
+/* ------------------------------------------------- what 1.0 brings */
+
+/* A slanted image accordion: every leaf is a parallelogram and they overlap
+   by the slant, so the whole row reads as one sheared plate. */
+.landing .chronicle {
+    --slant: clamp(28px, 4.2vw, 84px);
+    --gap: 6px;
+    padding: clamp(18px, 1.8vw, 32px) 4.15% clamp(24px, 2.4vw, 44px);
+}
+
+.landing .chronicle-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    margin-bottom: clamp(14px, 1.4vw, 24px);
+}
+
+.landing .chronicle h2 {
+    margin: 0;
+    font-size: clamp(30px, 2.7vw, 50px);
+    font-weight: 400;
+    line-height: 1.2;
+    /* room for descenders, which the text-clipped gradient would cut off */
+    padding-bottom: 0.08em;
+    color: #eee5d9;
+    background: linear-gradient(180deg, #fff6e6 10%, #d8c7b0 55%, #8f7c68);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.landing .chronicle-head > p {
+    max-width: 44ch;
+    margin: 0;
+    font-size: clamp(15px, 1vw, 18px);
+    line-height: 1.4;
+    color: #d2c8bc;
+    text-align: right;
+}
+
+.landing .chronicle-head a {
+    color: var(--ember-text);
+    text-decoration: underline;
+    text-decoration-color: #b34a00;
+    text-underline-offset: 3px;
+}
+
+.landing .chronicle-head a:hover {
+    text-decoration-color: var(--ember-text);
+}
+
+.landing .leaves {
+    display: flex;
+}
+
+.landing .leaf {
+    --edge: #665e56;
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    margin-inline-start: calc(var(--slant) * -1 + var(--gap));
+    clip-path: polygon(
+        var(--slant) 0,
+        100% 0,
+        calc(100% - var(--slant)) 100%,
+        0 100%
+    );
+    background: linear-gradient(180deg, var(--edge), #463e37 60%, var(--edge));
+    transition: flex-grow 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.landing .leaf:first-child {
+    margin-inline-start: 0;
+}
+
+.landing .leaf.is-open {
+    flex-grow: 4.2;
+    --edge: #ff6a00;
+}
+
+.landing .leaf:has(:focus-visible) {
+    --edge: #ffba86;
+}
+
+.landing .leaf-art {
+    position: absolute;
+    inset: 2px;
+    overflow: hidden;
+    clip-path: inherit;
+    background: #080e14;
+}
+
+.landing .leaf-art > i {
+    position: absolute;
+    inset: 0;
+    background-image: var(--art);
+    background-position: center;
+    background-size: cover;
+    filter: saturate(1.05) brightness(1.12);
+}
+
+/* Closed leaves are dimmed by a veil rather than by animating the picture's
+   scale or filter: those run on a lower-resolution layer and the picture
+   visibly snaps sharp when they finish. */
+.landing .leaf-art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #070c14;
+    opacity: 0.5;
+    transition: opacity 0.6s;
+}
+
+.landing .leaf.is-open .leaf-art::after {
+    opacity: 0;
+}
+
+.landing .leaf:not(.is-open):hover .leaf-art::after {
+    opacity: 0.3;
+}
+
+.landing .leaf::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    clip-path: inherit;
+    background:
+        linear-gradient(180deg, #05080c00 35%, #05080cb3 72%, #05080cf2),
+        linear-gradient(90deg, #05080c80, transparent 40%);
+    pointer-events: none;
+}
+
+.landing .leaf-dots {
+    display: none;
+}
+
+.landing .leaf-dots button {
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 1px solid #998371;
+    background: transparent;
+    transform: rotate(45deg);
+    cursor: pointer;
+}
+
+.landing .leaf-dots button[aria-current='true'] {
+    border-color: #ff6a00;
+    background: #ff6a00;
+    box-shadow: 0 0 8px #ff6a00;
+}
+
+.landing .leaf-hit {
+    position: absolute;
+    inset: 0;
+}
+
+/* The turn timer: a bar along the open leaf's bottom edge. Its animation is
+   the clock, so pausing it pauses the turn. */
+.landing .leaf-timer {
+    position: absolute;
+    z-index: 1;
+    /* Lifted off the orange frame onto the dark fade, where it reads. */
+    bottom: 12px;
+    left: 16px;
+    width: calc(100% - var(--slant) - 34px);
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #b34a00, #ff6a00 70%, #ffba86);
+    box-shadow:
+        0 0 12px #ff6a00,
+        0 0 3px #ff9a4d;
+    transform-origin: 0 50%;
+    animation: landing-leaf-turn 8s linear;
+}
+
+.landing .leaves.is-paused .leaf-timer {
+    animation-play-state: paused;
+}
+
+@keyframes landing-leaf-turn {
+    from {
+        transform: scaleX(0);
+    }
+
+    to {
+        transform: scaleX(1);
+    }
+}
+
+/* Collapsed label, tilted to run along the leaf's slanted edge. */
+.landing .leaf-tag {
+    position: absolute;
+    z-index: 1;
+    left: calc(var(--slant) * 0.5 + 18px);
+    bottom: 26px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    rotate: atan2(var(--slant), var(--leaf-h, 600px));
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    transition: opacity 0.3s 0.25s;
+}
+
+.landing .leaf.is-open .leaf-tag {
+    opacity: 0;
+    transition-delay: 0s;
+}
+
+.landing .numeral {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid #998371;
+    background: #0c131bd9;
+    transform: rotate(45deg);
+}
+
+.landing .numeral span {
+    font-size: 17px;
+    color: #ffba86;
+    transform: rotate(-45deg);
+}
+
+.landing .leaf-tag b {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: clamp(18px, 1.35vw, 24px);
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    color: #f3eadc;
+    text-shadow: 0 2px 6px #000;
+}
+
+.landing .leaf-body {
+    position: absolute;
+    z-index: 1;
+    left: calc(var(--slant) + 28px);
+    right: calc(var(--slant) + 28px);
+    bottom: clamp(26px, 2.6vw, 44px);
+    max-width: 640px;
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+    transition:
+        opacity 0.25s,
+        transform 0.25s;
+}
+
+.landing .leaf.is-open .leaf-body {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition:
+        opacity 0.5s 0.3s,
+        transform 0.6s 0.3s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+.landing .leaf-kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    margin: 0;
+    font-family: 'Fontin SmallCaps', 'Fontin', serif;
+    font-size: clamp(15px, 1.1vw, 19px);
+    letter-spacing: 0.08em;
+    color: #ff9a4d;
+}
+
+.landing .leaf-kicker::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: #ff6a00;
+    box-shadow: 0 0 10px #ff6a00;
+    transform: rotate(45deg);
+}
+
+.landing .leaf-body h3 {
+    margin: 0.25em 0 0.35em;
+    font-size: clamp(30px, 3vw, 56px);
+    font-weight: 400;
+    line-height: 1;
+    color: #f3eadc;
+    text-shadow: 0 2px 14px #000;
+}
+
+.landing .leaf-body > p:not(.leaf-kicker) {
+    max-width: 46ch;
+    margin: 0;
+    font-size: clamp(16px, 1.15vw, 20px);
+    line-height: 1.42;
+    color: #d2c8bc;
+    text-shadow: 0 1px 6px #000;
+}
+
+.landing .leaf-body strong {
+    font-weight: 400;
+    color: var(--ember-text);
+}
+
+.landing .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0 20px;
+    padding: 0;
+    list-style: none;
+}
+
+.landing .facts li {
+    padding: 5px 11px 4px;
+    border: 1px solid #998371aa;
+    background: #0c131bcc;
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: #b4c3d4;
+}
+
+.landing .facts strong {
+    font-weight: 600;
+    color: var(--ember-text);
+}
+
+.landing .leaf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 22px;
+}
+
+/* The landing's copper plate at a smaller size. */
+.landing .cta.leaf-read {
+    display: inline-flex;
+    gap: 0.5em;
+    min-width: clamp(180px, 13vw, 240px);
+    min-height: clamp(52px, 3.6vw, 64px);
+    padding: 0.3em 1.1em;
+    font-size: clamp(19px, 1.45vw, 26px);
+    clip-path: polygon(
+        13px 2px,
+        calc(100% - 13px) 2px,
+        calc(100% - 2px) 13px,
+        calc(100% - 2px) calc(100% - 13px),
+        calc(100% - 13px) calc(100% - 2px),
+        13px calc(100% - 2px),
+        2px calc(100% - 13px),
+        2px 13px
+    );
+}
+
+.landing .cta.leaf-read::before {
+    inset: 6px;
+}
+
+.landing .cta.leaf-read::after {
+    border-width: 15px;
+}
+
+.landing .leaf-ext {
+    width: 0.8em;
+    height: 0.8em;
+    flex: none;
+}
+
+.landing .leaf-source {
+    padding-bottom: 2px;
+    border-bottom: 1px solid #b4c3d455;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    color: #b4c3d4;
+}
+
+.landing .leaf-source:hover {
+    border-color: #ffba86;
+    color: #ffba86;
+}
+
+/* Phone: a plain image carousel. Slides snap side by side, every slide shows
+   its own copy, and the dots below follow the open one. */
+@media (max-width: 820px) {
+    .landing .chronicle-head {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .landing .chronicle h2 {
+        font-size: clamp(24px, 6.6vw, 34px);
+    }
+
+    .landing .chronicle-head > p {
+        display: none;
+    }
+
+    .landing .journey-ends {
+        display: none;
+    }
+
+    .landing .leaves {
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+        border: 1px solid #665e56;
+    }
+
+    .landing .leaves::-webkit-scrollbar {
+        display: none;
+    }
+
+    .landing .leaf,
+    .landing .leaf.is-open {
+        flex: 0 0 100%;
+        height: clamp(380px, calc(100svh - 380px), 560px);
+        margin: 0;
+        clip-path: none;
+        background: none;
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+    }
+
+    .landing .leaf-art,
+    .landing .leaf::after {
+        inset: 0;
+        clip-path: none;
+    }
+
+    .landing .leaf-art > i {
+        background-image: var(--art-small);
+        filter: saturate(1.05) brightness(1.05);
+    }
+
+    .landing .leaf-art::after {
+        display: none;
+    }
+
+    .landing .leaf-tag {
+        display: none;
+    }
+
+    .landing .leaf-body,
+    .landing .leaf.is-open .leaf-body {
+        left: 20px;
+        right: 20px;
+        bottom: 22px;
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+    }
+
+    .landing .leaf-timer {
+        left: 20px;
+        bottom: 10px;
+        width: calc(100% - 40px);
+    }
+
+    .landing .leaf-dots {
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        margin-top: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing .leaf,
+    .landing .leaf * {
+        transition: none;
+    }
+
+    .landing .leaf-timer {
+        display: none;
     }
 }
 
@@ -941,12 +1123,10 @@
     }
 }
 
-/* Desktop: the painting keeps its proportions at every window shape. It may
-   lose up to 12% off the bottom (the pit), never the cage. On windows wider
-   than the painting it docks right and fades out on its left edge. */
+/* Desktop: every band stops at 2240px and fades its edges beyond. */
 @media (min-width: 821px) {
-    .landing .first,
-    .landing .launch,
+    .landing .release,
+    .landing .shelf,
     .landing .about {
         max-width: 2240px;
         margin-inline: auto;
@@ -956,125 +1136,30 @@
         margin-inline: max(1.5%, calc((100% - 2172px) / 2));
     }
 
-    /* The hero fills what the masthead and the tools shelf leave of the first
-       screen, but never grows taller than 76% of the width: past that the
-       cage, which scales with the height, would reach left into the copy. With
-       the height set here the next section follows the shelf directly, so a
-       capped hero leaves no empty band below it. */
-    .landing .first {
-        --shelf-h: calc(
-            clamp(18px, 1.65vw, 28px) + clamp(25px, 2.05vw, 36px) +
-                clamp(78px, 7.6vw, 138px) + 1vw
-        );
-        min-height: 0;
+    /* The countdown and the accordion fill the first screen; the leaves take
+       whatever height the countdown leaves, within sane bounds. */
+    .landing .release {
+        display: flex;
+        flex-direction: column;
+        min-height: calc(100svh - var(--head-h));
     }
 
-    /* Floor: the copy grows with the width (title, tagline, button), so the
-       hero must too, or a wide but short window pushes the button under the
-       shelf. 39.5vw is the copy's own height plus a little air; on such a
-       window the first screen simply scrolls. */
-    .landing .hero {
-        flex: none;
-        height: clamp(
-            clamp(440px, 39.5vw, 730px),
-            calc(100svh - var(--head-h) - var(--shelf-h)),
-            76vw
-        );
-        min-height: 0;
+    .landing .chronicle {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
     }
 
-    .landing .intro {
-        padding-top: clamp(24px, 2.6vw, 56px);
-    }
-
-    .landing .scene {
-        container-type: size;
-    }
-
-    /* Both pieces of the painting share one coordinate system: a virtual
-       canvas 1536 units wide whose right 992 are the plate and whose bottom
-       strip is the foreground. They scale and move as one, so they can never
-       drift apart.
-       --ph / --pw  plate size: covers the hero height, loses at most 12% of
-                    its bottom
-       --px         plate left edge. Three regimes, the smallest wins:
-                    wide window  - canvas centred
-                    usual window - plate centred in the right 64.58%
-                    narrow, tall - cage's right tip held just inside the window
-       --mx / --mw  canvas left edge and width, for the foreground
-       --fe / --fs  where the scene has fully faded in, always before the cage */
-    .landing .relic,
-    .landing .foreground {
-        --ph: min(max(100cqh, 64.58cqw * 741 / 992), 100cqh / 0.88);
-        --pw: calc(var(--ph) * 992 / 741);
-        --mw: calc(var(--pw) * 1536 / 992);
-        --px: min(
-            50cqw - var(--pw) * 0.2258,
-            67.71cqw - var(--pw) * 0.5,
-            98.5cqw - var(--pw) * 0.82
-        );
-        --mx: calc(var(--px) - var(--pw) * 544 / 992);
-        --edge: clamp(0px, var(--mx) * 0.6, 140px);
-        --fe: min(43.2cqw, var(--px) + var(--pw) * 0.23 - 1.5cqw);
-        --fs: calc(var(--fe) - 7.75cqw);
-    }
-
-    /* The scene runs under the copy and only fades out, so narrowing the
-       window cannot crop the cage. The fade is for the copy, so it only
-       applies beside it; lower down, by the censer, the scene is shown in full
-       so it meets the foreground without a dark gap. Two masks, added. */
-    .landing .relic {
-        inset: 0;
-        mask-image:
-            linear-gradient(90deg, transparent var(--fs), black var(--fe)),
-            linear-gradient(
-                180deg,
-                transparent calc(var(--ph) * 0.6),
-                black calc(var(--ph) * 0.72)
-            );
-        mask-composite: add;
-    }
-
-    .landing .plate {
-        inset: auto;
-        top: 0;
-        left: var(--px);
-        width: var(--pw);
-        height: var(--ph);
-        mask-image: linear-gradient(
-            90deg,
-            transparent,
-            black 12%,
-            black calc(100% - var(--edge)),
-            transparent
-        );
-    }
-
-    .landing .foreground {
-        inset: auto;
-        top: calc(var(--ph) * 510 / 741);
-        left: var(--mx);
-        width: var(--mw);
-        height: calc(var(--ph) * 230 / 741);
-        /* Fades out over exactly the band where the plate fades in (its first
-           12%), so the two always add up to a full picture. */
-        mask-image:
-            linear-gradient(transparent, black 24%),
-            linear-gradient(to right, black 35.42%, transparent 43.17%),
-            linear-gradient(to right, transparent, black var(--edge));
-        mask-composite: intersect;
-    }
-}
-
-@media (min-width: 821px) and (max-width: 960px) {
-    .landing .first {
-        --shelf-h: 234px;
+    .landing .leaves {
+        flex: 1;
+        min-height: 380px;
+        max-height: 980px;
     }
 }
 
 @media (min-width: 2241px) {
-    .landing .first,
-    .landing .launch,
+    .landing .release,
+    .landing .shelf,
     .landing .about {
         mask-image: linear-gradient(
             90deg,
@@ -1083,41 +1168,5 @@
             black 97.5%,
             transparent
         );
-    }
-}
-
-/* Phone: the scene takes whatever height is left, the copy sits centred right
-   above the shelf. */
-@media (max-width: 820px) {
-    .landing .hero {
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        min-height: calc(min(86vw, 400px) + 290px);
-    }
-
-    .landing .scene {
-        height: calc(100% - 212px);
-        container-type: size;
-    }
-
-    .landing .eta {
-        gap: 0.55em;
-        margin-bottom: 10px;
-        font-size: 14px;
-    }
-
-    /* Cover the scene box without stretching: the painting keeps its
-       proportions here too. */
-    .landing .plate {
-        width: max(100cqw, 100cqh * 992 / 741);
-        min-width: 0;
-        height: max(100cqh, 100cqw * 741 / 992);
-        aspect-ratio: auto;
-    }
-
-    .landing .intro {
-        padding: 0 6% 30px;
-        text-align: center;
     }
 }

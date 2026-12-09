@@ -58,19 +58,10 @@ const UNITS: { key: keyof Remaining; label: string }[] = [
     { key: 'seconds', label: 'Seconds' },
 ];
 
-const HIGHLIGHTS: { lead: string; rest: string }[] = [
-    { lead: 'Acts 5 and 6', rest: 'finish the campaign' },
-    { lead: 'The Shadow', rest: 'with stealth, traps and daggers' },
-    { lead: 'The Duelist', rest: 'and the Knight ascendancy' },
-    { lead: 'Conquerors of Rayclast', rest: 'league' },
-    { lead: 'Reworked uniques', rest: 'with built-in skills' },
-    { lead: 'New passive tree', rest: 'and rebalanced supports' },
-];
-
 /**
- * The launch countdown below the tools shelf: the date, four recessed stone
- * tablets, the journey from the reveal to the launch and what 1.0 brings.
- * Styled by landing.css. After launch the clock gives way to a short note.
+ * The launch countdown at the top of the landing: the date, four recessed stone
+ * tablets and the journey from the reveal to the launch. Styled by
+ * landing.css. After launch the clock gives way to a short note.
  */
 export default function ReleaseCountdown() {
     const now = useNow();
@@ -126,15 +117,6 @@ export default function ReleaseCountdown() {
             {!launched && (
                 <Journey progress={now === null ? 0 : journeyProgress(now)} />
             )}
-
-            <p className="news-label">New in 1.0</p>
-            <ul className="news">
-                {HIGHLIGHTS.map((item) => (
-                    <li key={item.lead}>
-                        <b>{item.lead}</b> {item.rest}
-                    </li>
-                ))}
-            </ul>
         </section>
     );
 }

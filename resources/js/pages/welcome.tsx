@@ -1,21 +1,17 @@
 import { Head, Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import ReleaseCountdown, {
-    HeroCountdown,
-} from '@/components/release-countdown';
-import RelicCube from '@/components/relic-cube';
+import ReleaseCountdown from '@/components/release-countdown';
+import ReleaseNews from '@/components/release-news';
 import planner from '@/routes/planner';
 import '../../css/landing.css';
-import grille from '../../images/landing/grille.webp';
 import treeFruit from '../../images/landing/icon-tree-fruit.webp';
 import treeIcon from '../../images/landing/icon-tree.webp';
 import railCollar from '../../images/landing/rail-collar.webp';
-import scene from '../../images/landing/scene.webp';
 
 /**
- * The landing ("Reliquary"): a painted relic chamber with a live ember cube
- * behind its grille, the tools shelf, the launch countdown and a short note
- * on why this exists. Layout and art live in landing.css.
+ * The landing: the launch countdown over a slanted accordion of what 1.0
+ * brings, the tools shelf and a short note on why this exists. Layout and art
+ * live in landing.css.
  */
 export default function Welcome() {
     return (
@@ -29,11 +25,14 @@ export default function Welcome() {
 
             <div className="landing">
                 <SvgDefs />
-                <div className="first">
-                    <Hero />
-                    <ToolsShelf />
+                <h1 className="sr-only">
+                    Exile to Exile: free Path of Exile 2 tools
+                </h1>
+                <div className="release">
+                    <ReleaseCountdown />
+                    <ReleaseNews />
                 </div>
-                <ReleaseCountdown />
+                <ToolsShelf />
                 <div className="rule" aria-hidden />
                 <About />
             </div>
@@ -108,38 +107,9 @@ function SvgDefs() {
     );
 }
 
-function Hero() {
-    return (
-        <section className="hero" aria-labelledby="page-title">
-            <div className="scene" aria-hidden>
-                <div className="relic">
-                    <div className="plate">
-                        <Layer image={scene} />
-                        <RelicCube />
-                        <Layer image={grille} />
-                    </div>
-                </div>
-                <div className="foreground" />
-            </div>
-
-            <div className="intro">
-                <HeroCountdown />
-                <h1 id="page-title">
-                    Exile to <br />
-                    Exile
-                </h1>
-                <p className="tagline">Free tools for Path of Exile 2.</p>
-                <Link className="cta" href={planner.create.url()}>
-                    Plan a build
-                </Link>
-            </div>
-        </section>
-    );
-}
-
 /**
- * A painted layer of the scene. Drawn as a background rather than an <img> so
- * reader views do not pick the decoration up as article pictures.
+ * A painted layer. Drawn as a background rather than an <img> so reader views
+ * do not pick the decoration up as article pictures.
  */
 function Layer({
     image,
