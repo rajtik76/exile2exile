@@ -25,17 +25,27 @@ test('the footer widget shows the latest patch and flags stale data', () => {
 
     render(<PatchStatusWidget />);
 
-    expect(screen.getByText(/0\.5\.5\.10/)).toBeTruthy();
+    expect(screen.getByText('0.5.5.10')).toBeTruthy();
     expect(screen.getByText('0.5.5.4.2')).toBeTruthy();
-    expect(screen.getByText('behind')).toBeTruthy();
+    expect(screen.getByText('Behind the game')).toBeTruthy();
 });
 
-test('the footer widget flags data built from the latest patch as current', () => {
+test('the footer widget flags data built from the latest patch as in step', () => {
     page.props = { patch: PATCH, dataVersion: PATCH.version };
 
     render(<PatchStatusWidget />);
 
-    expect(screen.getByText('current')).toBeTruthy();
+    expect(screen.getByText('In step')).toBeTruthy();
+});
+
+test('the footer widget leaves the data unflagged when its version is unknown', () => {
+    page.props = { patch: PATCH };
+
+    render(<PatchStatusWidget />);
+
+    expect(screen.getByText('-')).toBeTruthy();
+    expect(screen.queryByText('Behind the game')).toBeNull();
+    expect(screen.queryByText('In step')).toBeNull();
 });
 
 test('the footer widget stays up before the first patch poll', () => {
@@ -43,18 +53,17 @@ test('the footer widget stays up before the first patch poll', () => {
 
     render(<PatchStatusWidget />);
 
-    expect(screen.getByText('PoE2 patch not checked yet')).toBeTruthy();
+    expect(screen.getByText('not checked yet')).toBeTruthy();
     expect(screen.getByText('0.5.5.4.2')).toBeTruthy();
     // Nothing to compare the data with yet, so it carries no flag.
-    expect(screen.queryByText('behind')).toBeNull();
-    expect(screen.queryByText('current')).toBeNull();
+    expect(screen.queryByText('Behind the game')).toBeNull();
+    expect(screen.queryByText('In step')).toBeNull();
 });
 
-test('the footer widget shows a dash when the data version is unknown too', () => {
+test('the footer widget shows dashes when both versions are unknown', () => {
     render(<PatchStatusWidget />);
 
-    expect(screen.getByText('PoE2 patch not checked yet')).toBeTruthy();
-    expect(screen.getByText('-')).toBeTruthy();
+    expect(screen.getAllByText('-')).toHaveLength(2);
 });
 
 test('the status strip renders nothing before the first patch poll', () => {

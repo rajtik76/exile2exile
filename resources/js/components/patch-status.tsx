@@ -42,65 +42,142 @@ function DataFreshness({ status }: { status: PatchStatus }) {
 
 const DATA_TITLE = "The patch the app's bundled game data is built from";
 
+/** How the site's data stands against the game: unknown until both are known. */
+type Sync = 'unknown' | 'current' | 'behind';
+
+function syncOf(status: PatchStatus | null): Sync {
+    if (!status?.dataVersion) {
+        return 'unknown';
+    }
+
+    return status.isDataCurrent ? 'current' : 'behind';
+}
+
+/** One recessed tablet: a small-caps label over a version and a short note. */
+function VersionTablet({
+    label,
+    version,
+    versionTitle,
+    note,
+    noteTitle,
+    behind = false,
+}: {
+    label: string;
+    version: string;
+    versionTitle?: string;
+    note: string;
+    noteTitle?: string;
+    behind?: boolean;
+}) {
+    return (
+        <div
+            className={`flex w-32 shrink-0 flex-col gap-0.5 border bg-void px-3 py-2.5 shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)] ${behind ? 'border-ember-700' : 'border-pewter-900'}`}
+        >
+            <span className="font-label text-[15px] tracking-[0.06em] text-pewter-300">
+                {label}
+            </span>
+            <span
+                className={`font-display text-xl leading-[1.2] tabular-nums ${behind ? 'text-ember-300' : 'text-paper'}`}
+                title={versionTitle}
+            >
+                {version}
+            </span>
+            <span
+                className="font-ui text-[13px] text-mist tabular-nums"
+                title={noteTitle}
+            >
+                {note}
+            </span>
+        </div>
+    );
+}
+
+const LINK_LINE: Record<Sync, string> = {
+    unknown: 'border-line-strong',
+    current: 'border-verdigris',
+    behind: 'border-dashed border-ember-700',
+};
+
+const LINK_MARK: Record<Sync, string> = {
+    unknown: 'size-[7px] bg-pewter-500',
+    current: 'size-[9px] bg-verdigris shadow-[0_0_8px_var(--color-verdigris)]',
+    behind: 'size-[7px] border border-ember-400 bg-stone-900',
+};
+
+/** The joint between the two tablets: whole when in step, broken when not. */
+function VersionLink({ sync }: { sync: Sync }) {
+    return (
+        <div
+            className="relative flex w-12 shrink-0 items-center justify-center"
+            aria-hidden="true"
+        >
+            <span
+                className={`absolute inset-x-0 top-1/2 border-t ${LINK_LINE[sync]}`}
+            />
+            <span className={`relative rotate-45 ${LINK_MARK[sync]}`} />
+        </div>
+    );
+}
+
 /**
- * The compact read-out in the footer. Top row: the heartbeat and the latest
- * PoE2 version beside the release age and last-checked time, both kept fresh
- * by the hook's poll. Bottom row: the request-only patch the site's own data
- * is built from, flagged current or behind.
+ * The compact read-out in the footer: the latest PoE2 patch and the patch the
+ * site's own data is built from, as two tablets joined by a link that shows
+ * whether they match. Release age and last-checked time stay fresh through
+ * the hook's poll; the data version is request-only.
  *
- * Before the first patch poll the top row says so with a still, unlit dot and
- * the data row stands alone, unflagged - there is no latest patch to compare
- * it with yet.
+ * Before the first patch poll the game tablet holds a dash and the link stays
+ * neutral - there is no latest patch to compare the data with yet.
  */
 export function PatchStatusWidget() {
     const status = usePatchStatus();
     const dataVersion = useDataVersion();
+    const sync = syncOf(status);
 
     return (
-        <div className="panel w-fit font-ui text-[13px] text-slate">
-            {status ? (
-                <div className="flex items-center gap-3.5 px-3.5 py-2.5">
-                    <span className="flex items-center gap-2.5">
-                        <LivePing />
-                        <span className="text-sm font-semibold text-paper tabular-nums">
-                            PoE2&nbsp;{status.version}
-                        </span>
+        <div className="panel w-fit">
+            <div className="flex items-center p-4">
+                <VersionTablet
+                    label="Wraeclast"
+                    version={status?.version ?? '-'}
+                    note={
+                        status
+                            ? `released ${status.releasedAgo}`
+                            : 'not checked yet'
+                    }
+                    noteTitle={
+                        status
+                            ? new Date(status.releasedAt).toLocaleString()
+                            : undefined
+                    }
+                />
+                <VersionLink sync={sync} />
+                <VersionTablet
+                    label="This site"
+                    version={dataVersion ?? '-'}
+                    versionTitle={DATA_TITLE}
+                    note="game data"
+                    behind={sync === 'behind'}
+                />
+            </div>
+
+            <div className="flex items-center gap-1.5 border-t border-line px-4 py-2 font-ui text-[13px] font-medium text-mist tabular-nums">
+                {sync === 'current' && (
+                    <>
+                        <span className="text-verdigris">In step</span>·
+                    </>
+                )}
+                {sync === 'behind' && (
+                    <>
+                        <span className="text-ember-300">Behind the game</span>·
+                    </>
+                )}
+                {status ? (
+                    <span title={new Date(status.checkedAt).toLocaleString()}>
+                        checked {status.checkedAgo}
                     </span>
-
-                    <span className="h-8 w-px bg-line" aria-hidden="true" />
-
-                    <div className="flex flex-col leading-[1.45] tabular-nums">
-                        <span
-                            title={new Date(status.releasedAt).toLocaleString()}
-                        >
-                            released {status.releasedAgo}
-                        </span>
-                        <span
-                            title={new Date(status.checkedAt).toLocaleString()}
-                        >
-                            checked {status.checkedAgo}
-                        </span>
-                    </div>
-                </div>
-            ) : (
-                <div className="flex items-center gap-2.5 px-3.5 py-2.5 text-mist">
-                    <span
-                        className="size-2 shrink-0 rounded-full bg-line-strong"
-                        aria-hidden="true"
-                    />
-                    PoE2 patch not checked yet
-                </div>
-            )}
-
-            <div
-                className="flex items-center gap-2 border-t border-line px-3.5 py-2"
-                title={DATA_TITLE}
-            >
-                <span className="text-mist">web data</span>
-                <span className="font-semibold text-paper tabular-nums">
-                    {dataVersion ?? '-'}
-                </span>
-                {status && <DataFreshness status={status} />}
+                ) : (
+                    <span>Waiting for the patch server</span>
+                )}
             </div>
         </div>
     );
