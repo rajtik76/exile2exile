@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, FocusEvent, RefObject } from 'react';
+import ExternalIcon from '@/components/external-icon';
 import campaignArtSmall from '../../images/landing/news-campaign-small.webp';
 import campaignArt from '../../images/landing/news-campaign.webp';
 import classesArtSmall from '../../images/landing/news-classes-small.webp';
@@ -332,7 +333,7 @@ function LeafPanel({
                 </ul>
                 <div className="leaf-actions">
                     <a
-                        className="cta leaf-read"
+                        className="cta cta-small"
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -391,20 +392,4 @@ function Highlighted({ text }: { text: string }) {
         .map((part, index) =>
             index % 2 === 1 ? <strong key={index}>{part}</strong> : part,
         );
-}
-
-function ExternalIcon() {
-    return (
-        <svg
-            aria-hidden
-            focusable="false"
-            viewBox="0 0 16 16"
-            className="leaf-ext"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-        >
-            <path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7 9" />
-        </svg>
-    );
 }

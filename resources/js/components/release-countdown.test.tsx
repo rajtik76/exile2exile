@@ -68,7 +68,11 @@ test('switches to the launched state once the countdown ends', () => {
     });
 
     expect(screen.queryByRole('timer')).toBeNull();
-    screen.getByText(/^Wraeclast is open\./);
+    screen.getByText('Out now');
+    screen.getByRole('heading', { name: 'Path of Exile 2 1.0 is out' });
+    expect(
+        screen.getByRole('link', { name: /Play free/ }).getAttribute('href'),
+    ).toBe('https://pathofexile2.com');
 });
 
 test('narrows the final call-out from days to hours to minutes', () => {

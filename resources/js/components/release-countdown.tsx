@@ -1,5 +1,6 @@
 import { useId, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
+import ExternalIcon from '@/components/external-icon';
 
 /** 11:00 PST, matching the Early Access launch hour. GGG has only confirmed the date. */
 export const LAUNCH_AT = Date.parse('2026-12-11T19:00:00Z');
@@ -116,7 +117,8 @@ const UNITS: { key: keyof Remaining; label: string }[] = [
  * call-out that narrows to hours and minutes. Digits drop in as they change.
  * The date and the expected hour read in the visitor's time zone; the server
  * and the first client render show the Pacific date so both agree.
- * Styled by landing.css. After launch the clock gives way to a short note.
+ * Styled by landing.css. Once the clock runs out it gives way to an "Out now"
+ * headline and a link to play.
  */
 export default function ReleaseCountdown() {
     const now = useNow();
@@ -136,6 +138,9 @@ export default function ReleaseCountdown() {
             <div className="launch-top">
                 <div>
                     <p className="launch-label">
+                        {launched && (
+                            <span className="launch-phase">Out now</span>
+                        )}
                         {now !== null && !launched && (
                             <span className="launch-phase">
                                 Final {launchPhase(LAUNCH_AT - now)}
@@ -143,13 +148,22 @@ export default function ReleaseCountdown() {
                         )}
                         Path of Exile 2, version 1.0, free to play
                     </p>
-                    <h2>
-                        <time dateTime={new Date(LAUNCH_AT).toISOString()}>
-                            {moment.month}{' '}
-                            {moment.day === 11 ? <Fangs /> : moment.day},{' '}
-                            {moment.year}
-                        </time>
-                    </h2>
+                    {launched ? (
+                        <h2>Path of Exile 2 1.0 is out</h2>
+                    ) : (
+                        <h2>
+                            <time dateTime={new Date(LAUNCH_AT).toISOString()}>
+                                {moment.month}{' '}
+                                {moment.day === 11 ? <Fangs /> : moment.day},{' '}
+                                {moment.year}
+                            </time>
+                        </h2>
+                    )}
+                    {launched && (
+                        <p className="launch-local">
+                            Released {moment.month} {moment.day}, {moment.year}
+                        </p>
+                    )}
                     {now !== null && !launched && (
                         <p className="launch-local">
                             Expected {moment.weekday} at {moment.time}, your
@@ -159,10 +173,21 @@ export default function ReleaseCountdown() {
                 </div>
 
                 {launched ? (
-                    <p className="opened">
-                        Wraeclast is open. Path of Exile 2 is out of Early
-                        Access and free to play. Good luck out there, exile.
-                    </p>
+                    <div className="opened">
+                        <p>
+                            Wraeclast is open, out of Early Access and free to
+                            play. Good luck out there, exile.
+                        </p>
+                        <a
+                            className="cta cta-small"
+                            href="https://pathofexile2.com"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Play free
+                            <ExternalIcon />
+                        </a>
+                    </div>
                 ) : (
                     <div
                         className="clock"
