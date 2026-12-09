@@ -47,11 +47,11 @@ export default function Credits() {
                     Omnibus-Type. All fonts are self-hosted.
                 </p>
                 <p>
-                    The artwork on this site (the relic chamber, the tools
-                    shelf, its icons, the 1.0 news panels, the candlelit book,
-                    the scriptorium and the broken bridge) was made for{' '}
-                    {appName} with AI image tools, then cut and composed for the
-                    site. It is not Grinding Gear Games art.
+                    The artwork on this site (the tools shelf, its icons, the
+                    1.0 news panels, the candlelit book, the scriptorium and the
+                    broken bridge) was made for {appName} with AI image tools,
+                    then cut and composed for the site. It is not Grinding Gear
+                    Games art.
                 </p>
             </LegalSection>
 
