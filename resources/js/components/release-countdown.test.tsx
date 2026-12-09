@@ -4,6 +4,7 @@ import ReleaseCountdown, {
     ANNOUNCED_AT,
     LAUNCH_AT,
     journeyProgress,
+    launchMoment,
     launchPhase,
     splitRemaining,
 } from '@/components/release-countdown';
@@ -84,4 +85,19 @@ test('calls out the final stretch while counting down', () => {
     render(<ReleaseCountdown />);
 
     screen.getByText('Final hours');
+});
+
+test('reads the launch date and hour in the given time zone', () => {
+    expect(launchMoment('America/New_York', true)).toEqual({
+        weekday: 'Friday',
+        month: 'December',
+        day: 11,
+        year: 2026,
+        time: '2:00 PM EST',
+    });
+    expect(launchMoment('Asia/Tokyo', false)).toMatchObject({
+        weekday: 'Saturday',
+        day: 12,
+        time: '04:00 GMT+9',
+    });
 });

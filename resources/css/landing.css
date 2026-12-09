@@ -396,6 +396,12 @@
     filter: drop-shadow(0 2px 2px #0009);
 }
 
+.landing .launch-local {
+    margin: 0.3em 0 0;
+    font-size: clamp(13px, 0.9vw, 15px);
+    color: #8494a6;
+}
+
 .landing .clock {
     /* One tablet size for every unit, so the row lines up. */
     --tablet-fs: clamp(20px, 1.6vw, 28px);

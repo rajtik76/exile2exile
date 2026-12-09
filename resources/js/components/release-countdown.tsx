@@ -30,6 +30,47 @@ export function splitRemaining(milliseconds: number): Remaining {
     };
 }
 
+export type LaunchMoment = {
+    weekday: string;
+    month: string;
+    day: number;
+    year: number;
+    time: string;
+};
+
+/**
+ * The launch as a wall clock reads it in a time zone, the visitor's own when
+ * none is given: in Asia and Oceania it already falls on December 12.
+ */
+export function launchMoment(
+    timeZone?: string,
+    hour12?: boolean,
+): LaunchMoment {
+    const at = new Date(LAUNCH_AT);
+    const read = (options: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat('en-US', { timeZone, ...options }).format(at);
+
+    return {
+        weekday: read({ weekday: 'long' }),
+        month: read({ month: 'long' }),
+        day: Number(read({ day: 'numeric' })),
+        year: Number(read({ year: 'numeric' })),
+        time: read({
+            hour: 'numeric',
+            minute: '2-digit',
+            timeZoneName: 'short',
+            hour12,
+        }),
+    };
+}
+
+/** Whether the visitor's own locale writes the clock in 12 hours. */
+function prefersTwelveHours(): boolean | undefined {
+    return new Intl.DateTimeFormat(undefined, {
+        hour: 'numeric',
+    }).resolvedOptions().hour12;
+}
+
 export type LaunchPhase = 'days' | 'hours' | 'minutes';
 
 /** The unit the launch is now counted in, for the "Final days" call-out. */
@@ -73,12 +114,18 @@ const UNITS: { key: keyof Remaining; label: string }[] = [
  * The launch countdown at the top of the landing: the date, four recessed stone
  * tablets and the journey from the reveal to the launch, with a "Final days"
  * call-out that narrows to hours and minutes. Digits drop in as they change.
+ * The date and the expected hour read in the visitor's time zone; the server
+ * and the first client render show the Pacific date so both agree.
  * Styled by landing.css. After launch the clock gives way to a short note.
  */
 export default function ReleaseCountdown() {
     const now = useNow();
     const launched = now !== null && now >= LAUNCH_AT;
     const remaining = now === null ? null : splitRemaining(LAUNCH_AT - now);
+    const moment =
+        now === null
+            ? launchMoment('America/Los_Angeles')
+            : launchMoment(undefined, prefersTwelveHours());
 
     return (
         <section
@@ -97,10 +144,18 @@ export default function ReleaseCountdown() {
                         Path of Exile 2, version 1.0, free to play
                     </p>
                     <h2>
-                        <time dateTime="2026-12-11">
-                            December <Fangs />, 2026
+                        <time dateTime={new Date(LAUNCH_AT).toISOString()}>
+                            {moment.month}{' '}
+                            {moment.day === 11 ? <Fangs /> : moment.day},{' '}
+                            {moment.year}
                         </time>
                     </h2>
+                    {now !== null && !launched && (
+                        <p className="launch-local">
+                            Expected {moment.weekday} at {moment.time}, your
+                            time
+                        </p>
+                    )}
                 </div>
 
                 {launched ? (
