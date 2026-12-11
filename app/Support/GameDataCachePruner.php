@@ -12,6 +12,8 @@ use App\Tree\CachedTreeIndex;
 use Illuminate\Cache\RedisStore;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Redis\Connections\PhpRedisConnection;
+use Illuminate\Redis\Connections\PredisConnection;
+use Predis\Command\Processor\KeyPrefixProcessor;
 use Redis;
 
 /**
@@ -29,8 +31,8 @@ final readonly class GameDataCachePruner
     ) {}
 
     /**
-     * Delete the stale entries and return how many went. Only a PhpRedis-backed store
-     * is listed by key; any other store is left alone. Null when the live data version
+     * Delete the stale entries and return how many went. Only a Redis store can be
+     * listed by key; any other store is left alone. Null when the live data version
      * is unknown: every real key would then look stale.
      */
     public function prune(): ?int
@@ -47,12 +49,12 @@ final readonly class GameDataCachePruner
 
         $connection = $store->connection();
 
-        if (! $connection instanceof PhpRedisConnection) {
+        if (! $connection instanceof PhpRedisConnection && ! $connection instanceof PredisConnection) {
             return 0;
         }
 
         $cachePrefix = $store->getPrefix();
-        $connectionPrefix = (string) $connection->client()->getOption(Redis::OPT_PREFIX);
+        $connectionPrefix = $this->connectionPrefix($connection);
         $deleted = 0;
 
         foreach ($this->scanChunks($connection, $connectionPrefix, $cachePrefix) as $fullKeys) {
@@ -124,15 +126,18 @@ final readonly class GameDataCachePruner
      *
      * @return iterable<list<string>>
      */
-    private function scanChunks(PhpRedisConnection $connection, string $connectionPrefix, string $cachePrefix): iterable
+    private function scanChunks(PhpRedisConnection|PredisConnection $connection, string $connectionPrefix, string $cachePrefix): iterable
     {
-        // PhpRedis prepends its own prefix to the pattern when SCAN_PREFIX is on.
-        $pattern = ((int) $connection->client()->getOption(Redis::OPT_SCAN) & Redis::SCAN_PREFIX) !== 0
-            ? $cachePrefix.'*'
-            : $connectionPrefix.$cachePrefix.'*';
+        // PhpRedis prepends its own prefix to the pattern when SCAN_PREFIX is on; Predis never does.
+        $pattern = $connection instanceof PhpRedisConnection
+            && ((int) $connection->client()->getOption(Redis::OPT_SCAN) & Redis::SCAN_PREFIX) !== 0
+                ? $cachePrefix.'*'
+                : $connectionPrefix.$cachePrefix.'*';
 
-        // PhpRedis 6.1+ starts (and ends) a scan at a null cursor, older clients at '0'.
-        $initialCursor = version_compare((string) phpversion('redis'), '6.1.0', '>=') ? null : '0';
+        // PhpRedis 6.1+ starts (and ends) a scan at a null cursor, older clients and Predis at '0'.
+        $initialCursor = $connection instanceof PhpRedisConnection && version_compare((string) phpversion('redis'), '6.1.0', '>=')
+            ? null
+            : '0';
 
         $cursor = $initialCursor;
 
@@ -149,5 +154,17 @@ final readonly class GameDataCachePruner
                 yield array_values(array_unique($keys));
             }
         } while ((string) $cursor !== (string) $initialCursor);
+    }
+
+    /** The prefix the client itself puts on every key, which SCAN returns but DEL adds again. */
+    private function connectionPrefix(PhpRedisConnection|PredisConnection $connection): string
+    {
+        if ($connection instanceof PhpRedisConnection) {
+            return (string) $connection->client()->getOption(Redis::OPT_PREFIX);
+        }
+
+        $processor = $connection->client()->getOptions()->prefix;
+
+        return $processor instanceof KeyPrefixProcessor ? $processor->getPrefix() : '';
     }
 }

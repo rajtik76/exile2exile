@@ -37,7 +37,11 @@ test('keys of another data version or schema are stale', function (string $key) 
     'older summary version' => 'tree.summary:v1:1.0.0.2:abc:slug',
 ]);
 
-test('pruning deletes only the stale entries from Redis', function () {
+test('pruning deletes only the stale entries from Redis', function (string $client) {
+    config(['database.redis.client' => $client]);
+    app()->forgetInstance('redis');
+    Redis::clearResolvedInstances();
+
     try {
         Redis::connection('cache')->ping();
     } catch (Throwable) {
@@ -58,7 +62,7 @@ test('pruning deletes only the stale entries from Redis', function () {
 
     $cache->forget($live);
     $cache->forget($unrelated);
-});
+})->with(['phpredis', 'predis']);
 
 test('pruning leaves a store that cannot list its keys alone', function () {
     $cache = Cache::store('array');
