@@ -1,7 +1,8 @@
 // Runs `pathofexile-dat`'s table/file export, with corrections applied to the
 // community schema first: a few columns we read are unnamed upstream
-// (poe-tool-dev/dat-schema) - the QuestStaticRewards weapon-set passive-point grant
-// and the PassiveSkills ApplyToArmour flag - so the stock exporter can't select them.
+// (poe-tool-dev/dat-schema) - the QuestStaticRewards weapon-set passive-point grant,
+// the PassiveSkills ApplyToArmour flag and the PassiveSkills GrantedItem key - so the
+// stock exporter can't select them.
 // We intercept the schema fetch and name those columns before the export reads it;
 // everything else passes through untouched. Drop a correction once its column is
 // named upstream.
@@ -37,6 +38,9 @@ const QUEST_WEAPON_PASSIVES_INDEX = 1;
  */
 const PASSIVE_APPLY_TO_ARMOUR_INDEX = 50;
 
+/** The unnamed BaseItemTypes key a passive grants; 1.0 sets it on "Maligaro's Perfection" only. */
+const PASSIVE_GRANTED_ITEM_INDEX = 72;
+
 /** dat-schema's `validFor` bit for PoE2 table variants. */
 const POE2 = 2;
 
@@ -56,6 +60,12 @@ function patchSchema(schema) {
 
       if (column && !column.name && column.type === 'bool') {
         column.name = 'ApplyToArmour';
+      }
+
+      const item = table.columns[PASSIVE_GRANTED_ITEM_INDEX];
+
+      if (item && !item.name && item.type === 'foreignrow' && !item.array) {
+        item.name = 'GrantedItem';
       }
     }
   }
