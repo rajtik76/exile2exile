@@ -232,12 +232,17 @@ export function usePlannerState(
     const keepsDraft = mode === 'edit' || initialBuild === null;
     const [restoredFor, setRestoredFor] = useState<string | null>(null);
 
-    if (data && restoredFor !== draftKey) {
+    // A seeded page neither restores nor writes the draft; forgetting the restore
+    // makes the blank /tree reached from it (same mounted page, same key) take the
+    // stored build back instead of saving the shared one over it.
+    if (!keepsDraft && restoredFor !== null) {
+        setRestoredFor(null);
+    }
+
+    if (data && keepsDraft && restoredFor !== draftKey) {
         setRestoredFor(draftKey);
 
-        const draft = keepsDraft
-            ? loadTreeDraft(draftKey, gameEra, data)
-            : null;
+        const draft = loadTreeDraft(draftKey, gameEra, data);
 
         if (draft !== null) {
             setAllocation(draft.allocation);
@@ -413,9 +418,10 @@ export function usePlannerState(
         const options = {
             preserveScroll: true,
             onSuccess: () => {
-                // A first save moves the build to its own editor (and draft key):
-                // the blank /tree starts empty again.
-                if (mode === 'create') {
+                // A first save from the blank /tree moves the build to its own
+                // editor (and draft key), so the blank page starts empty again. A
+                // shared build saved from /tree?from= never touched that draft.
+                if (mode === 'create' && keepsDraft) {
                     clearTreeDraft(treeDraftKeyFor(null));
                 }
 

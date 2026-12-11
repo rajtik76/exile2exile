@@ -704,6 +704,75 @@ describe('usePlannerState', () => {
             expect(result.current.allocation?.allocated).toEqual([100]);
         });
 
+        it("saving a shared build leaves the blank planner's draft alone", () => {
+            routerMock.post.mockImplementation((_url, _payload, options) => {
+                options.onSuccess();
+                options.onFinish();
+            });
+            const blank = renderHook(() => usePlannerState(makeTreeData()));
+
+            act(() => {
+                blank.result.current.applyAllocation(edited);
+            });
+            blank.unmount();
+
+            const shared = renderHook(() =>
+                usePlannerState(
+                    makeTreeData(),
+                    makeSnapshot({
+                        className: 'Witch',
+                        ascendId: null,
+                        allocated: [100],
+                    }),
+                ),
+            );
+
+            act(() => {
+                shared.result.current.save();
+            });
+            shared.unmount();
+
+            const { result } = renderHook(() =>
+                usePlannerState(makeTreeData()),
+            );
+
+            expect(result.current.allocation).toEqual(edited);
+        });
+
+        it('takes the draft back on the blank planner reached from a shared build', () => {
+            const blank = renderHook(() => usePlannerState(makeTreeData()));
+
+            act(() => {
+                blank.result.current.applyAllocation(edited);
+            });
+            blank.unmount();
+
+            const { result, rerender } = renderHook(
+                ({ build }: { build: TreeSnapshot | null }) =>
+                    usePlannerState(makeTreeData(), build),
+                {
+                    initialProps: {
+                        build: makeSnapshot({
+                            className: 'Witch',
+                            ascendId: null,
+                            allocated: [100],
+                        }),
+                    } as { build: TreeSnapshot | null },
+                },
+            );
+
+            expect(result.current.allocation?.allocated).toEqual([100]);
+
+            rerender({ build: null });
+
+            expect(result.current.allocation).toEqual(edited);
+            expect(
+                JSON.parse(
+                    window.localStorage.getItem('tree-draft:new') ?? 'null',
+                )?.allocation,
+            ).toEqual(edited);
+        });
+
         it("keeps the editor's unsaved edits apart per tree, and drops them once saved", () => {
             routerMock.put.mockImplementation((_url, _payload, options) => {
                 options.onSuccess();
