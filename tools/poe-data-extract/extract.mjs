@@ -12,6 +12,10 @@
 // pins both: the fetch hook rewrites PoE1 CDN URLs to the PoE2 CDN, and the export
 // runs with a PoE2 marker instead of through the stock `run.js` entry.
 //
+// The stock file exporter also loads every sprite list up front, PoE1-only ones
+// included. PoE2 1.0 dropped the divination one, so the file export reads through a
+// loader that stands in an inert list for it.
+//
 // Usage: npm run extract   (replaces `npx pathofexile-dat`; runs resolvePatch.mjs
 // first via the "preextract" npm hook, which writes the config.json this reads its
 // patch from - `node extract.mjs` directly skips that and will fail without one)
@@ -31,7 +35,7 @@ const QUEST_WEAPON_PASSIVES_INDEX = 1;
  * stats apply to the equipped body armour. Path of Building's own GGPK spec names it
  * `ApplyToArmour?` at this position and exports it as `applyToArmour`.
  */
-const PASSIVE_APPLY_TO_ARMOUR_INDEX = 51;
+const PASSIVE_APPLY_TO_ARMOUR_INDEX = 50;
 
 /** dat-schema's `validFor` bit for PoE2 table variants. */
 const POE2 = 2;
@@ -99,8 +103,21 @@ const loader = await loaders.FileLoader.create(
   new loaders.CachingBundleLoader(await loaders.CdnBundleLoader.create(join(process.cwd(), '.cache'), config.patch)),
 );
 
+/** Sprite lists the stock file exporter always loads that PoE2 no longer ships. */
+const POE1_ONLY_SPRITE_LISTS = new Set(['Art/UIDivinationImages.txt']);
+
+/** A one-entry sprite list (UTF-16LE, as GGG ships them) no config path can match. */
+const INERT_SPRITE_LIST = new Uint8Array(Buffer.from('"-" "-" 0 0 0 0', 'utf16le'));
+
+const fileExportLoader = {
+  getFileContents: async (path) =>
+    POE1_ONLY_SPRITE_LISTS.has(path)
+      ? ((await loader.tryGetFileContents(path)) ?? INERT_SPRITE_LIST)
+      : loader.getFileContents(path),
+};
+
 // The exporter's only PoE2 signal that does not depend on the patch prefix.
 const poe2Config = { ...config, steam: 'Path of Exile 2' };
 
-await exportFiles(poe2Config, join(process.cwd(), 'files'), loader);
+await exportFiles(poe2Config, join(process.cwd(), 'files'), fileExportLoader);
 await exportTables(poe2Config, join(process.cwd(), 'tables'), loader);
