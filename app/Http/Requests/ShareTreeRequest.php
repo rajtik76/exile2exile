@@ -52,9 +52,12 @@ class ShareTreeRequest extends FormRequest
             // Node id -> chosen attribute, for generic +attribute nodes.
             'attributeChoices' => ['nullable', 'array', 'max:'.self::MAX_NODES],
             'attributeChoices.*' => ['in:str,dex,int'],
-            // Node id -> weapon set (1 or 2) for set-specific allocations.
+            // Node id -> weapon set for set-specific allocations.
             'weaponSets' => ['nullable', 'array', 'max:'.self::MAX_NODES],
-            'weaponSets.*' => ['integer', 'in:1,2'],
+            'weaponSets.*' => ['integer', 'in:'.implode(',', TreeAllocation::WEAPON_SETS)],
+            // Variant node id -> picked effect skill id.
+            'variantChoices' => ['nullable', 'array', 'max:'.self::MAX_NODES],
+            'variantChoices.*' => ['integer', 'min:1'],
             // Socketed tree jewels, keyed by socket node id. Display-only blob, count-capped
             // so a junk request can't persist an unbounded payload (shared rows are never
             // deleted and are re-embedded in every render).
@@ -98,34 +101,35 @@ class ShareTreeRequest extends FormRequest
             allocation: new TreeAllocation(
                 allocated: $this->integerArray('allocated'),
                 attributeChoices: $this->attributeChoices(),
-                weaponSets: $this->weaponSets(),
+                weaponSets: $this->allocatedOnly('weaponSets'),
                 jewels: is_array($this->input('jewels')) ? $this->input('jewels') : [],
                 treeVersion: $this->stringOrNull('treeVersion'),
+                variantChoices: $this->allocatedOnly('variantChoices'),
             ),
         );
     }
 
     /**
-     * Node id -> weapon set (1 or 2), with the keys normalised to integers. Only
-     * allocated nodes are kept, so a stray assignment to an unallocated node is
-     * dropped rather than stored.
+     * A node id -> integer map (weapon sets, variant picks) with the keys normalised
+     * to integers. Only allocated nodes are kept, so a stray entry for an
+     * unallocated node is dropped rather than stored.
      *
      * @return array<int, int>
      */
-    private function weaponSets(): array
+    private function allocatedOnly(string $key): array
     {
-        $sets = $this->input('weaponSets');
+        $values = $this->input($key);
 
-        if (! is_array($sets)) {
+        if (! is_array($values)) {
             return [];
         }
 
         $allocated = array_flip($this->integerArray('allocated'));
         $normalised = [];
 
-        foreach ($sets as $nodeId => $set) {
+        foreach ($values as $nodeId => $value) {
             if (isset($allocated[(int) $nodeId])) {
-                $normalised[(int) $nodeId] = (int) $set;
+                $normalised[(int) $nodeId] = (int) $value;
             }
         }
 

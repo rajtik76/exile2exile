@@ -160,9 +160,9 @@ final class PobPlanMapper
     /**
      * The snapshot's passive allocation in the planner's shape: allocated node ids, the
      * per-node attribute choices (inverted from the snapshot's per-attribute lists),
-     * weapon-set tags, socketed jewels and the tree version.
+     * weapon-set tags, socketed jewels, the tree version and the variant picks.
      *
-     * @return array{allocated: list<int>, attributeChoices: array<int, string>, weaponSets: array<int, int>, jewels: array<int, mixed>, treeVersion: string}
+     * @return array{allocated: list<int>, attributeChoices: array<int, string>, weaponSets: array<int, int>, jewels: array<int, mixed>, treeVersion: string, variantChoices: array<int, int>}
      */
     private function allocation(BuildSnapshot $snapshot): array
     {
@@ -180,6 +180,7 @@ final class PobPlanMapper
             'weaponSets' => $snapshot->weaponSets,
             'jewels' => $snapshot->jewels,
             'treeVersion' => $snapshot->treeVersion,
+            'variantChoices' => $snapshot->variantChoices,
         ];
     }
 

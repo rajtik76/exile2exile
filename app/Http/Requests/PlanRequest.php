@@ -106,6 +106,7 @@ abstract class PlanRequest extends FormRequest
             'sections.*.tree.allocation.treeVersion' => ['nullable', 'string', 'max:20'],
             'sections.*.tree.allocation.attributeChoices' => ['nullable', 'array', 'max:600'],
             'sections.*.tree.allocation.weaponSets' => ['nullable', 'array', 'max:600'],
+            'sections.*.tree.allocation.variantChoices' => ['nullable', 'array', 'max:600'],
             'sections.*.tree.allocation.jewels' => ['nullable', 'array', 'max:600'],
 
             'tabs' => ['required', 'array', 'max:'.(count(PlanSchema::BASE_TABS) + PlanSchema::MAX_CUSTOM_TABS)],

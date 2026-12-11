@@ -109,6 +109,7 @@ class TreeController extends Controller
                 weaponSets: $build->weaponSets,
                 jewels: $build->jewels,
                 treeVersion: $build->treeVersion,
+                variantChoices: $build->variantChoices,
             ),
         ));
     }

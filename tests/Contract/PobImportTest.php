@@ -61,6 +61,7 @@ it('parses weapon-set node assignments from the spec', function () {
             <Spec classId="1" treeVersion="0_5" nodes="10,20,30,40">
                 <WeaponSet1 nodes="20,30" />
                 <WeaponSet2 nodes="40" />
+                <WeaponSet3 nodes="10" />
             </Spec>
         </Tree>
         <Skills />
@@ -70,7 +71,27 @@ it('parses weapon-set node assignments from the spec', function () {
 
     $build = (new PobImport)->fromXml($xml);
 
-    expect($build->weaponSets)->toBe([20 => 1, 30 => 1, 40 => 2]);
+    expect($build->weaponSets)->toBe([20 => 1, 30 => 1, 40 => 2, 10 => 3]);
+});
+
+it('parses variant picks from the spec overrides', function () {
+    $xml = <<<'XML'
+    <PathOfBuilding2>
+        <Build level="80" className="Ranger" ascendClassName="Pathfinder" />
+        <Tree activeSpec="1">
+            <Spec classId="2" treeVersion="1_0" nodes="16433,3936">
+                <Overrides>
+                    <AttributeOverride strNodes="" dexNodes="" intNodes="" />
+                    <VariantOverride nodeId="16433" effectId="57253" />
+                </Overrides>
+            </Spec>
+        </Tree>
+        <Skills />
+        <Items />
+    </PathOfBuilding2>
+    XML;
+
+    expect((new PobImport)->fromXml($xml)->variantChoices)->toBe([16433 => 57253]);
 });
 
 it('leaves weapon sets empty when the spec has none', function () {

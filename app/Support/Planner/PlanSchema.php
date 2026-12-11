@@ -330,10 +330,10 @@ final class PlanSchema
     /**
      * A phase's passive-tree allocation: the same shape every tree surface uses,
      * repaired by {@see TreeAllocation::fromArray()} (integer node ids, whitelisted
-     * attribute choices and weapon sets, unknown extras dropped).
+     * attribute choices, weapon sets and variant picks, unknown extras dropped).
      *
      * @param  array<int|string, mixed>  $allocation
-     * @return array{allocated: list<int>, attributeChoices: array<int, string>, weaponSets: array<int, int>, jewels: array<int|string, mixed>, treeVersion: ?string}
+     * @return array{allocated: list<int>, attributeChoices: array<int, string>, weaponSets: array<int, int>, jewels: array<int|string, mixed>, treeVersion: ?string, variantChoices: array<int, int>}
      */
     private static function canonicalAllocation(array $allocation): array
     {

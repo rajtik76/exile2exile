@@ -20,7 +20,7 @@ final readonly class BuildSnapshot
      * {@see CachingBuildDecoder}) is invalidated and stale,
      * differently-shaped entries are never read back.
      */
-    public const int SCHEMA_VERSION = 5;
+    public const int SCHEMA_VERSION = 6;
 
     /**
      * @param  list<int>  $passiveNodes  Allocated passive skill node IDs.
@@ -29,7 +29,8 @@ final readonly class BuildSnapshot
      * @param  array{str: int, dex: int, int: int}  $attributes  Total Strength/Dexterity/Intelligence of the character (tree + gear + base).
      * @param  array{str: list<int>, dex: list<int>, int: list<int>}  $attributeNodes  Chosen attribute per generic +attribute node.
      * @param  array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string}>  $jewels  Socketed tree jewels, keyed by socket node id.
-     * @param  array<int, int>  $weaponSets  Weapon set (1 or 2) per set-specific passive node id.
+     * @param  array<int, int>  $weaponSets  Weapon set (1, 2 or 3) per set-specific passive node id.
+     * @param  array<int, int>  $variantChoices  Picked effect skill id per variant passive node id.
      */
     public function __construct(
         public int $level,
@@ -44,6 +45,7 @@ final readonly class BuildSnapshot
         public array $attributeNodes = ['str' => [], 'dex' => [], 'int' => []],
         public array $jewels = [],
         public array $weaponSets = [],
+        public array $variantChoices = [],
     ) {}
 
     /**
@@ -59,6 +61,7 @@ final readonly class BuildSnapshot
      *     attributeNodes: array{str: list<int>, dex: list<int>, int: list<int>},
      *     jewels: array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string}>,
      *     weaponSets: array<int, int>,
+     *     variantChoices: array<int, int>,
      *     skillGroups: list<array<string, mixed>>,
      *     items: list<array<string, mixed>>,
      * }
@@ -77,6 +80,7 @@ final readonly class BuildSnapshot
             'attributeNodes' => $this->attributeNodes,
             'jewels' => $this->jewels,
             'weaponSets' => $this->weaponSets,
+            'variantChoices' => $this->variantChoices,
             'skillGroups' => array_map(static fn (GemGroup $group): array => $group->toArray(), $this->skillGroups),
             'items' => array_map(static fn (EquippedItem $item): array => $item->toArray(), $this->items),
         ];

@@ -13,6 +13,7 @@ use App\Pob\Data\GemGroup;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\Uniques\PobItemVariants;
 use App\Pob\Uniques\TaggedLine;
+use App\Tree\TreeAllocation;
 use InvalidArgumentException;
 use SimpleXMLElement;
 
@@ -102,12 +103,14 @@ final class PobImport implements BuildDecoder
             attributeNodes: $this->parseAttributeOverrides($spec),
             jewels: $this->parseSocketedJewels($root, $spec),
             weaponSets: $this->parseWeaponSets($spec),
+            variantChoices: $this->parseVariantOverrides($spec),
         );
     }
 
     /**
-     * Weapon-set assignment per passive node, from the spec's <WeaponSet1 nodes>
-     * and <WeaponSet2 nodes> children (PoB tags set-specific passives there). The
+     * Weapon-set assignment per passive node, from the spec's <WeaponSet1 nodes>,
+     * <WeaponSet2 nodes> and <WeaponSet3 nodes> children (PoB tags set-specific
+     * passives there). The
      * node ids also appear in the main `nodes` list; this only records which set
      * each belongs to, so the planner can colour and budget them apart.
      *
@@ -117,13 +120,36 @@ final class PobImport implements BuildDecoder
     {
         $weaponSets = [];
 
-        foreach ([1, 2] as $set) {
+        foreach (TreeAllocation::WEAPON_SETS as $set) {
             foreach ($this->parseNodes((string) ($spec->{"WeaponSet{$set}"}['nodes'] ?? '')) as $nodeId) {
                 $weaponSets[$nodeId] = $set;
             }
         }
 
         return $weaponSets;
+    }
+
+    /**
+     * The picked effect per variant passive node, from
+     * <Spec><Overrides><VariantOverride nodeId effectId> (PoB writes one for every
+     * allocated variant node, the default pick included).
+     *
+     * @return array<int, int>
+     */
+    private function parseVariantOverrides(SimpleXMLElement $spec): array
+    {
+        $choices = [];
+
+        foreach ($spec->Overrides->VariantOverride ?? [] as $override) {
+            $nodeId = (int) ($override['nodeId'] ?? 0);
+            $effectId = (int) ($override['effectId'] ?? 0);
+
+            if ($nodeId > 0 && $effectId > 0) {
+                $choices[$nodeId] = $effectId;
+            }
+        }
+
+        return $choices;
     }
 
     /**

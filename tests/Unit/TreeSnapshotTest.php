@@ -9,17 +9,19 @@ test('fromArray coerces an untrusted blob into a clean snapshot', function () {
         'ascendId' => 'Witch1',
         'allocated' => ['4', 16, '30'],
         'attributeChoices' => ['4' => 'int', '16' => 'bogus'],
-        'weaponSets' => ['16' => '1', '30' => 9],
+        'weaponSets' => ['16' => '1', '30' => 9, '4' => 3],
         'jewels' => [55 => ['name' => 'Against the Darkness']],
         'treeVersion' => '0_5',
+        'variantChoices' => ['16' => '57253', '30' => 0, '4' => 'bogus'],
     ]);
 
     expect($snapshot->className)->toBe('Witch')
         ->and($snapshot->ascendId)->toBe('Witch1')
         ->and($snapshot->allocation->allocated)->toBe([4, 16, 30])
-        // A choice outside str/dex/int and a set outside 1/2 are dropped.
+        // A choice outside str/dex/int, a set outside 1-3 and a non-positive pick are dropped.
         ->and($snapshot->allocation->attributeChoices)->toBe([4 => 'int'])
-        ->and($snapshot->allocation->weaponSets)->toBe([16 => 1])
+        ->and($snapshot->allocation->weaponSets)->toBe([16 => 1, 4 => 3])
+        ->and($snapshot->allocation->variantChoices)->toBe([16 => 57253])
         ->and($snapshot->allocation->jewels)->toBe([55 => ['name' => 'Against the Darkness']])
         ->and($snapshot->allocation->treeVersion)->toBe('0_5');
 });
@@ -35,7 +37,8 @@ test('a legacy row missing newer keys hydrates cleanly', function () {
         ->and($snapshot->allocation->attributeChoices)->toBe([])
         ->and($snapshot->allocation->weaponSets)->toBe([])
         ->and($snapshot->allocation->jewels)->toBe([])
-        ->and($snapshot->allocation->treeVersion)->toBeNull();
+        ->and($snapshot->allocation->treeVersion)->toBeNull()
+        ->and($snapshot->allocation->variantChoices)->toBe([]);
 });
 
 test('toArray round-trips through fromArray unchanged', function () {
@@ -47,6 +50,7 @@ test('toArray round-trips through fromArray unchanged', function () {
         'weaponSets' => [16 => 1],
         'jewels' => [],
         'treeVersion' => '0_5',
+        'variantChoices' => [16 => 57253],
     ];
 
     expect(TreeSnapshot::fromArray($data)->toArray())->toBe($data);
@@ -70,5 +74,6 @@ test('the JSON form encodes empty node-id maps as objects, not arrays', function
     expect($json)->toContain('"attributeChoices":{}')
         ->toContain('"weaponSets":{}')
         ->toContain('"jewels":{}')
+        ->toContain('"variantChoices":{}')
         ->toContain('"allocated":[4]');
 });

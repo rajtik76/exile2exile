@@ -31,7 +31,7 @@ final readonly class TreeSnapshot implements Castable, JsonSerializable
     /**
      * Rebuild from the flat stored form; the allocation keys are coerced by
      * {@see TreeAllocation::fromArray()}, so a legacy row missing a newer key
-     * (weaponSets, jewels, treeVersion) hydrates cleanly.
+     * (weaponSets, jewels, treeVersion, variantChoices) hydrates cleanly.
      *
      * @param  array<string, mixed>  $data
      */
@@ -47,7 +47,7 @@ final readonly class TreeSnapshot implements Castable, JsonSerializable
     /**
      * The flat plain-array form persisted to the database.
      *
-     * @return array{className: string, ascendId: ?string, allocated: list<int>, attributeChoices: array<int, string>, weaponSets: array<int, int>, jewels: array<int|string, mixed>, treeVersion: ?string}
+     * @return array{className: string, ascendId: ?string, allocated: list<int>, attributeChoices: array<int, string>, weaponSets: array<int, int>, jewels: array<int|string, mixed>, treeVersion: ?string, variantChoices: array<int, int>}
      */
     public function toArray(): array
     {
@@ -71,6 +71,7 @@ final readonly class TreeSnapshot implements Castable, JsonSerializable
         $data['attributeChoices'] = (object) $data['attributeChoices'];
         $data['weaponSets'] = (object) $data['weaponSets'];
         $data['jewels'] = (object) $data['jewels'];
+        $data['variantChoices'] = (object) $data['variantChoices'];
 
         return $data;
     }

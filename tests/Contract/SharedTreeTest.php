@@ -76,10 +76,10 @@ test('identical trees no longer collapse to one row - each save owns its link an
 
 test('saving stores weapon-set assignments', function () {
     $this->post(route('shared.store'), shareableBuild([
-        'weaponSets' => [16 => 1, 30 => 2],
+        'weaponSets' => [4 => 3, 16 => 1, 30 => 2],
     ]));
 
-    expect(SharedTree::sole()->build->allocation->weaponSets)->toBe([16 => 1, 30 => 2]);
+    expect(SharedTree::sole()->build->allocation->weaponSets)->toBe([4 => 3, 16 => 1, 30 => 2]);
 });
 
 test('a weapon set on an unallocated node is dropped', function () {
@@ -93,8 +93,24 @@ test('a weapon set on an unallocated node is dropped', function () {
 });
 
 test('an invalid weapon set value is rejected', function () {
-    $this->postJson(route('shared.store'), shareableBuild(['weaponSets' => [30 => 3]]))
+    $this->postJson(route('shared.store'), shareableBuild(['weaponSets' => [30 => 4]]))
         ->assertInvalid(['weaponSets.30']);
+
+    expect(SharedTree::count())->toBe(0);
+});
+
+test('saving keeps variant picks of allocated nodes only', function () {
+    $this->post(route('shared.store'), shareableBuild([
+        'allocated' => [4, 16, 30],
+        'variantChoices' => [16 => 57253, 999 => 12795],
+    ]));
+
+    expect(SharedTree::sole()->build->allocation->variantChoices)->toBe([16 => 57253]);
+});
+
+test('a non-positive variant pick is rejected', function () {
+    $this->postJson(route('shared.store'), shareableBuild(['variantChoices' => [16 => 0]]))
+        ->assertInvalid(['variantChoices.16']);
 
     expect(SharedTree::count())->toBe(0);
 });
