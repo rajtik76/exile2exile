@@ -1,5 +1,6 @@
 import {
     ascendancyNodeOwner,
+    allocatedVariantOption,
     chosenAttributeOption,
     classOverrideNode,
 } from '@poe2-toolkit/tree-core';
@@ -59,7 +60,8 @@ export function compileNodeMatcher(search: string): NodeMatcher | null {
  *
  * An allocated "any attribute" node carries no Str/Dex/Int text on the base
  * node - the pick lives in the allocation. The chosen option is resolved so
- * searching "intelligence" rings the node it was set to.
+ * searching "intelligence" rings the node it was set to; an allocated variant
+ * node matches on its pick the same way.
  */
 export function searchTreeNodes(
     data: TreeData | null,
@@ -91,7 +93,9 @@ export function searchTreeNodes(
 
         // Match what the node shows: the class or ascendancy override, if any.
         const shown = classOverrideNode(data, classId, node, ascendancy);
-        const chosen = chosenAttributeOption(node, allocation ?? undefined);
+        const chosen =
+            chosenAttributeOption(node, allocation ?? undefined) ??
+            allocatedVariantOption(node, allocation ?? undefined);
 
         const hit =
             (shown.name !== undefined && matches(shown.name)) ||

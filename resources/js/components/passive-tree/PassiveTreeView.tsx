@@ -1,20 +1,26 @@
 import {
     allocatedBoundsWithCentre,
+    allocatedVariantOption,
     ascendancyNodeOwner,
     buildAscendancyGraph,
     buildScene,
     buildTreeGraph,
+    chooseVariant,
     chosenAttributeOption,
-    classOverrideNode,
     toggleAllocationInMode,
     toggleAscendancyAllocation,
+    WEAPON_SETS,
+    weaponSetCount,
+    weaponSetPointBonus,
+    withVariantPicks,
 } from '@poe2-toolkit/tree-core';
 import type {
     AllocMode,
+    AttributeChoice,
     BuildAllocation,
-    JewelInfo,
     Scene,
     TreeGraph,
+    TreeNode,
     WeaponSet,
     WeaponSetAllocation,
     WorldRect,
@@ -28,10 +34,16 @@ import type {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { centreSprites } from '@/lib/classCatalog';
+import { TREE_VERSION } from '@/lib/tree-scene';
+import { shownNode } from '@/lib/treeNotables';
 import { useTreeData } from '@/lib/useTreeData';
 import { FOCUS_RING, PLAQUE } from './chrome';
 import { searchTreeNodes } from './nodeSearch';
-import { attributePickIcons, NodeTooltip } from './nodeTooltip';
+import {
+    attributePickIcons,
+    NodeTooltip,
+    variantPickOptions,
+} from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
 import { exceededCap, pointUsage } from './treeBudgets';
 import type { PointUsage } from './treeBudgets';
@@ -52,8 +64,30 @@ const FALLBACK_WEAPON_SET_LIMIT = 24;
 /** Stable empty map, so a build with no weapon sets keeps one reference. */
 const EMPTY_WEAPON_SETS: Record<number, WeaponSet> = {};
 
-/** The deployed tree snapshot every edited allocation is stamped against. */
-const TREE_VERSION = '0_5';
+/** Nodes whose click opens a chooser once allocated: generic +attribute and 1.0 variant nodes. */
+const hasPicker = (node: TreeNode | undefined): boolean =>
+    Boolean(node?.isAttribute || node?.isMultipleChoiceVariant);
+
+/** The entries of a node-id-keyed map whose node is still allocated. */
+function onlyAllocated<T>(
+    record: Record<number, T> | undefined,
+    allocated: ReadonlySet<number>,
+): Record<number, T> {
+    return Object.fromEntries(
+        Object.entries(record ?? {}).filter(([id]) =>
+            allocated.has(Number(id)),
+        ),
+    ) as Record<number, T>;
+}
+
+/** Spreads `{ [key]: record }` only when the record has entries, so empty maps stay off the build. */
+const whenFilled = <K extends string, T>(
+    key: K,
+    record: Record<number, T>,
+): Partial<Record<K, Record<number, T>>> =>
+    Object.keys(record).length > 0
+        ? ({ [key]: record } as Record<K, Record<number, T>>)
+        : {};
 
 /**
  * Ember search-highlight rings with a stronger pulse than the renderer default -
@@ -167,8 +201,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         skill: number;
         screen: { x: number; y: number };
     } | null>(null);
-    // Allocation paint mode: 0 basic, 1 weapon set I, 2 weapon set II. Clicks
-    // allocate into this mode (only meaningful while editing).
+    // Allocation paint mode: 0 basic, 1-3 weapon set I-III. Clicks allocate into
+    // this mode (only meaningful while editing).
     const [paintMode, setPaintMode] = useState<AllocMode>(0);
     const [picker, setPicker] = useState<{
         skill: number;
@@ -319,7 +353,11 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 ? buildTreeGraph(
                       data,
                       activeStartNode,
-                      new Set(allocation?.allocated ?? []),
+                      withVariantPicks(
+                          data,
+                          allocation?.allocated ?? [],
+                          allocation?.variantChoices,
+                      ),
                   )
                 : null,
         [editable, data, activeStartNode, allocation],
@@ -337,74 +375,87 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const startNodeId = () =>
         scene?.centre.classes.find((cls) => cls.classId === classId)?.startNode;
 
-    // Weapon-set assignment of the current build (node id -> 1|2); basic otherwise.
+    // Weapon-set assignment of the current build (node id -> 1-3); basic otherwise.
     const weaponSets = allocation?.weaponSets ?? EMPTY_WEAPON_SETS;
 
-    const weaponSetLimit = budget?.weaponSet ?? FALLBACK_WEAPON_SET_LIMIT;
+    // The build as tree-core's editing helpers take it.
+    const currentAllocation = (): WeaponSetAllocation => ({
+        allocated: allocation?.allocated ?? [],
+        weaponSets,
+        variantChoices: allocation?.variantChoices,
+    });
 
-    // Ascendancy nodes draw from a separate pool and never count toward the
-    // main-tree budgets (see {@link pointUsage}).
+    // Each set holds the tree's base cap plus what the allocated nodes convert
+    // ("N Passive Skill Points become Weapon Set Skill Points"), as in PoB.
+    const weaponSetLimitOf = (build: WeaponSetAllocation): number =>
+        (budget?.weaponSet ?? FALLBACK_WEAPON_SET_LIMIT) +
+        (data
+            ? weaponSetPointBonus(data, build.allocated, build.variantChoices)
+            : 0);
+    const weaponSetLimit = weaponSetLimitOf(currentAllocation());
+
+    // Set III exists only once a node grants it (Master at Arms' Manifold Master).
+    const setCount = data
+        ? weaponSetCount(
+              data,
+              allocation?.allocated ?? [],
+              allocation?.variantChoices,
+          )
+        : 2;
+    // A paint mode the build lost (set III after unallocating its grant) falls back to basic.
+    const activePaintMode: AllocMode = paintMode <= setCount ? paintMode : 0;
+
+    // Ascendancy and free-to-allocate nodes never count toward the main-tree
+    // budgets (see {@link pointUsage}).
     const usageOf = (
         allocated: Iterable<number>,
         sets: Record<number, WeaponSet>,
     ): PointUsage =>
         pointUsage(allocated, sets, (id) =>
-            Boolean(data?.nodes[id]?.ascendancyName),
+            Boolean(
+                data?.nodes[id]?.ascendancyName ||
+                data?.nodes[id]?.isFreeAllocate,
+            ),
         );
 
-    // The first budget a step would overspend, against the live caps.
-    const capExceeded = (before: PointUsage, after: PointUsage) =>
-        exceededCap(before, after, {
-            basic: pointLimit,
-            weaponSet: weaponSetLimit,
-        });
+    // The first budget a step would overspend, against the caps of the resulting build.
+    const capExceeded = (
+        current: WeaponSetAllocation,
+        next: WeaponSetAllocation,
+    ) =>
+        exceededCap(
+            usageOf(current.allocated, current.weaponSets),
+            usageOf(next.allocated, next.weaponSets),
+            { basic: pointLimit, weaponSet: weaponSetLimitOf(next) },
+        );
 
     const commitAllocation = (
-        allocated: number[],
-        sets: Record<number, WeaponSet>,
-        rawChoices?: Record<number, 'str' | 'dex' | 'int'>,
+        next: WeaponSetAllocation,
+        attributeChoices:
+            | Record<number, AttributeChoice>
+            | undefined = allocation?.attributeChoices,
     ) => {
         if (classId === null) {
             return;
         }
 
-        const set = new Set(allocated);
-        const choices: Record<number, 'str' | 'dex' | 'int'> = {};
-
-        for (const [id, attr] of Object.entries(rawChoices ?? {})) {
-            if (set.has(Number(id))) {
-                choices[Number(id)] = attr;
-            }
-        }
-
-        const jewels: Record<number, JewelInfo> = {};
-
-        for (const [id, jewel] of Object.entries(allocation?.jewels ?? {})) {
-            if (set.has(Number(id))) {
-                jewels[Number(id)] = jewel;
-            }
-        }
-
-        const keptSets: Record<number, WeaponSet> = {};
-
-        for (const [id, mode] of Object.entries(sets)) {
-            if (set.has(Number(id))) {
-                keptSets[Number(id)] = mode;
-            }
-        }
+        const kept = new Set(next.allocated);
 
         onAllocationChange?.({
             classId,
             ascendId: ascendancy ?? undefined,
-            allocated,
+            allocated: next.allocated,
             treeVersion: TREE_VERSION,
-            ...(Object.keys(keptSets).length > 0
-                ? { weaponSets: keptSets }
-                : {}),
-            ...(Object.keys(choices).length > 0
-                ? { attributeChoices: choices }
-                : {}),
-            ...(Object.keys(jewels).length > 0 ? { jewels } : {}),
+            ...whenFilled('weaponSets', onlyAllocated(next.weaponSets, kept)),
+            ...whenFilled(
+                'attributeChoices',
+                onlyAllocated(attributeChoices, kept),
+            ),
+            ...whenFilled(
+                'variantChoices',
+                onlyAllocated(next.variantChoices, kept),
+            ),
+            ...whenFilled('jewels', onlyAllocated(allocation?.jewels, kept)),
         });
     };
 
@@ -431,10 +482,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 return;
             }
 
-            const current: WeaponSetAllocation = {
-                allocated: allocation?.allocated ?? [],
-                weaponSets,
-            };
+            const current = currentAllocation();
             const next = toggleAscendancyAllocation(
                 data,
                 ascName,
@@ -464,11 +512,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 return;
             }
 
-            commitAllocation(
-                next.allocated,
-                next.weaponSets,
-                allocation?.attributeChoices,
-            );
+            commitAllocation(next);
 
             return;
         }
@@ -479,23 +523,23 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             return;
         }
 
-        const current: WeaponSetAllocation = {
-            allocated: allocation?.allocated ?? [],
-            weaponSets,
-        };
+        const current = currentAllocation();
         const next = toggleAllocationInMode(
             data,
             startNode,
             current,
             skill,
-            paintMode,
+            activePaintMode,
             graph,
         );
 
-        const cap = capExceeded(
-            usageOf(current.allocated, current.weaponSets),
-            usageOf(next.allocated, next.weaponSets),
-        );
+        // tree-core hands back the same object for a click that changes nothing
+        // (a weapon-set click on a keystone or jewel socket, as in PoB).
+        if (next === current) {
+            return;
+        }
+
+        const cap = capExceeded(current, next);
 
         if (cap) {
             notifyPointLimit(cap.label, cap.limit);
@@ -503,11 +547,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             return;
         }
 
-        commitAllocation(
-            next.allocated,
-            next.weaponSets,
-            allocation?.attributeChoices,
-        );
+        commitAllocation(next);
     };
 
     const applyAttribute = (
@@ -520,33 +560,26 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             return;
         }
 
-        let allocated = allocation?.allocated ?? [];
-        let sets = weaponSets;
+        let next = currentAllocation();
 
-        if (!allocated.includes(skill)) {
-            const current: WeaponSetAllocation = { allocated, weaponSets };
-            const next = toggleAllocationInMode(
+        if (!next.allocated.includes(skill)) {
+            const current = next;
+            next = toggleAllocationInMode(
                 data,
                 startNode,
                 current,
                 skill,
-                paintMode,
+                activePaintMode,
                 graph,
             );
 
-            const cap = capExceeded(
-                usageOf(current.allocated, current.weaponSets),
-                usageOf(next.allocated, next.weaponSets),
-            );
+            const cap = capExceeded(current, next);
 
             if (cap) {
                 notifyPointLimit(cap.label, cap.limit);
 
                 return;
             }
-
-            allocated = next.allocated;
-            sets = next.weaponSets;
         }
 
         const choices = { ...(allocation?.attributeChoices ?? {}) };
@@ -557,7 +590,31 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             choices[skill] = attribute;
         }
 
-        commitAllocation(allocated, sets, choices);
+        commitAllocation(next, choices);
+    };
+
+    // Pick a variant node's effect; tree-core prunes what the old pick rooted
+    // (a Pathfinder path's main-tree nodes).
+    const applyVariant = (skill: number, effect: number) => {
+        const startNode = startNodeId();
+
+        if (!data || startNode === undefined) {
+            return;
+        }
+
+        const current = currentAllocation();
+        const next = chooseVariant(
+            data,
+            current,
+            skill,
+            effect,
+            startNode,
+            graph ?? undefined,
+        );
+
+        if (next !== current) {
+            commitAllocation(next);
+        }
     };
 
     const handleNodeClick = (
@@ -592,9 +649,9 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             setHovered(null);
             setTapDetail(null);
 
-            // An already-set attribute node reopens its chooser; everything else
-            // toggles (allocating or removing the path).
-            if (node?.isAttribute && allocation?.allocated.includes(skill)) {
+            // An already-set attribute or variant node reopens its chooser;
+            // everything else toggles (allocating or removing the path).
+            if (hasPicker(node) && allocation?.allocated.includes(skill)) {
                 setPicker({ skill, screen });
 
                 return;
@@ -605,7 +662,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             return;
         }
 
-        if (!node?.isAttribute) {
+        if (!hasPicker(node)) {
             const now = Date.now();
 
             if (
@@ -768,6 +825,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         const current: WeaponSetAllocation = {
             allocated: allocation?.allocated ?? [],
             weaponSets,
+            variantChoices: allocation?.variantChoices,
         };
         const node = data.nodes[hovered];
 
@@ -797,13 +855,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             startNode,
             current,
             hovered,
-            paintMode,
+            activePaintMode,
         );
     }, [
         editable,
         hovered,
         allocation,
-        paintMode,
+        activePaintMode,
         weaponSets,
         classId,
         graph,
@@ -843,31 +901,29 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     /* ------------------------------------------------------ derived view */
 
     // Apply the active class's per-node override (e.g. the Witch shows the
-    // generic "Spell Damage" node as "Spell and Minion Damage"), and the active
-    // ascendancy's (the Abyssal Lich shows some Lich nodes as other passives).
-    const hoveredNode =
-        hovered !== null && data
-            ? classOverrideNode(data, classId, data.nodes[hovered], ascendancy)
-            : null;
+    // generic "Spell Damage" node as "Spell and Minion Damage"), the active
+    // ascendancy's (the Abyssal Lich shows some Lich nodes as other passives) and
+    // an allocated variant node's pick (its first option until one is chosen).
+    const nodeAsShown = (skill: number): TreeNode | null =>
+        (data &&
+            shownNode(data, skill, classId, ascendancy, {
+                allocated: allocation?.allocated.includes(skill) ?? false,
+                choices: allocation?.variantChoices,
+            })) ??
+        null;
+    const hoveredNode = hovered !== null ? nodeAsShown(hovered) : null;
     const hoveredKind =
         hovered !== null && scene
             ? scene.nodes.find((node) => node.skill === hovered)?.kind
             : null;
-    const pickerNode = picker && data ? data.nodes[picker.skill] : null;
+    const pickerNode = picker ? nodeAsShown(picker.skill) : null;
+    const pickerBase = picker && data ? data.nodes[picker.skill] : null;
     const pickerKind =
         picker && scene
             ? scene.nodes.find((node) => node.skill === picker.skill)?.kind
             : null;
     // The tap-revealed node (touch), resolved exactly like the hovered one.
-    const tapNode =
-        tapDetail && data
-            ? classOverrideNode(
-                  data,
-                  classId,
-                  data.nodes[tapDetail.skill],
-                  ascendancy,
-              )
-            : null;
+    const tapNode = tapDetail ? nodeAsShown(tapDetail.skill) : null;
     const tapKind =
         tapDetail && scene
             ? scene.nodes.find((node) => node.skill === tapDetail.skill)?.kind
@@ -895,7 +951,12 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // Live per-mode usage for the counters. Weapon-set counters show whenever a
     // set is in use, or always while editing so the budgets are visible up front.
     const usage = usageOf(allocation?.allocated ?? [], weaponSets);
-    const showWeaponSets = editable || usage.setI > 0 || usage.setII > 0;
+    // Set III shows once the build can use it, or while it still holds nodes.
+    const shownSets = WEAPON_SETS.filter(
+        (set) => set <= setCount || usage.sets[set] > 0,
+    );
+    const showWeaponSets =
+        editable || shownSets.some((set) => usage.sets[set] > 0);
 
     // Ascendancy points spent in the active disc, gauged against the flat cap.
     // Shown whenever an ascendancy is active while editing, or - read-only - once
@@ -911,22 +972,23 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const showAscendancy =
         ascendancy !== null && (editable || ascendancyUsed > 0);
 
-    // Budgets in one bar: the paint segments (Basic / I / II) double as the point
+    // Budgets in one bar: the paint segments (Basic / I / II / III) double as the point
     // counters - each shows its `used/limit` - so there's a single compact control
     // instead of a toggle plus separate ring gauges. The active segment is the
     // paint target while editing; read-only just reads the numbers out. Ascendancy
     // is appended as a static count, since it isn't a paint mode.
     const budgetBar = chrome.showPointsCounter ? (
         <BudgetBar
-            mode={paintMode}
+            mode={activePaintMode}
             onMode={editable ? setPaintMode : null}
             basic={usage.basic}
             basicLimit={pointLimit}
             weaponSets={
                 showWeaponSets
                     ? {
-                          setI: usage.setI,
-                          setII: usage.setII,
+                          used: Object.fromEntries(
+                              shownSets.map((set) => [set, usage.sets[set]]),
+                          ),
                           limit: weaponSetLimit,
                       }
                     : null
@@ -939,7 +1001,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         />
     ) : null;
 
-    // Wipe the whole build (basic, both weapon sets, ascendancy) - shown only
+    // Wipe the whole build (basic, every weapon set, ascendancy) - shown only
     // while editing once something is allocated.
     const clearBar =
         editable && onClearBuild && (allocation?.allocated.length ?? 0) > 0 ? (
@@ -1127,35 +1189,74 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                         />
                     )}
 
-                {editable && picker && pickerNode && pickerKind && (
-                    <NodeTooltip
-                        node={pickerNode}
-                        kind={pickerKind}
-                        pointer={pointer}
-                        stage={stageEl}
-                        allocated={
-                            allocation?.allocated.includes(picker.skill) ??
-                            false
-                        }
-                        anchor={picker.screen}
-                        attributeOption={chosenAttributeOption(
-                            pickerNode,
-                            allocation ?? undefined,
-                        )}
-                        pick={{
-                            value: allocation?.attributeChoices?.[picker.skill],
-                            icons: attributePickIcons(pickerNode, resources),
-                            onPick: (attr) => {
-                                applyAttribute(picker.skill, attr);
-                                setPicker(null);
-                            },
-                            onClear: () => {
-                                toggleNode(picker.skill);
-                                setPicker(null);
-                            },
-                        }}
-                    />
-                )}
+                {editable &&
+                    picker &&
+                    pickerNode &&
+                    pickerBase &&
+                    pickerKind && (
+                        <NodeTooltip
+                            node={pickerNode}
+                            kind={pickerKind}
+                            pointer={pointer}
+                            stage={stageEl}
+                            allocated={
+                                allocation?.allocated.includes(picker.skill) ??
+                                false
+                            }
+                            anchor={picker.screen}
+                            attributeOption={chosenAttributeOption(
+                                pickerNode,
+                                allocation ?? undefined,
+                            )}
+                            pick={
+                                pickerBase?.isMultipleChoiceVariant
+                                    ? {
+                                          kind: 'variant',
+                                          options: variantPickOptions(
+                                              pickerBase,
+                                              pickerKind,
+                                              resources,
+                                          ),
+                                          value: allocatedVariantOption(
+                                              pickerBase,
+                                              allocation ?? undefined,
+                                          )?.id,
+                                          onPick: (effect) => {
+                                              applyVariant(
+                                                  picker.skill,
+                                                  effect,
+                                              );
+                                              setPicker(null);
+                                          },
+                                          onClear: () => {
+                                              toggleNode(picker.skill);
+                                              setPicker(null);
+                                          },
+                                      }
+                                    : {
+                                          kind: 'attribute',
+                                          value: allocation?.attributeChoices?.[
+                                              picker.skill
+                                          ],
+                                          icons: attributePickIcons(
+                                              pickerBase,
+                                              resources,
+                                          ),
+                                          onPick: (attr) => {
+                                              applyAttribute(
+                                                  picker.skill,
+                                                  attr,
+                                              );
+                                              setPicker(null);
+                                          },
+                                          onClear: () => {
+                                              toggleNode(picker.skill);
+                                              setPicker(null);
+                                          },
+                                      }
+                            }
+                        />
+                    )}
             </div>
         </div>
     );

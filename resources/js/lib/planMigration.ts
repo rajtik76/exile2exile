@@ -95,6 +95,7 @@ export function migratePlanTrees(
                     allocated: migration.build.allocated,
                     attributeChoices: migration.build.attributeChoices,
                     weaponSets: migration.build.weaponSets,
+                    variantChoices: migration.build.variantChoices,
                     jewels: migration.build.jewels,
                     treeVersion: migration.build.treeVersion,
                 },

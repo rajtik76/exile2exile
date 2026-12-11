@@ -22,6 +22,8 @@ const KEYSTONE_BORDER = '#e7a23a';
 interface TreeNotablePriorityProps {
     priority: number[];
     allocated: number[];
+    /** Variant picks of the allocation, so a variant notable reads as its pick. */
+    variantChoices?: Record<number, number>;
     editable: boolean;
     /** Persist a reordered priority (editable only). */
     onChange?: (priority: number[]) => void;
@@ -57,6 +59,7 @@ export default function TreeNotablePriority(props: TreeNotablePriorityProps) {
 function NotablePriorityList({
     priority,
     allocated,
+    variantChoices,
     editable,
     onChange,
     build,
@@ -88,11 +91,13 @@ function NotablePriorityList({
             data
                 ? ordered.map(
                       (skill) =>
-                          shownNode(data, skill, classId, ascendancy)?.name ??
-                          '',
+                          shownNode(data, skill, classId, ascendancy, {
+                              allocated: true,
+                              choices: variantChoices,
+                          })?.name ?? '',
                   )
                 : [],
-        [ordered, data, classId, ascendancy],
+        [ordered, data, classId, ascendancy, variantChoices],
     );
     const resolved = useNotableReferences(names);
 
@@ -113,7 +118,10 @@ function NotablePriorityList({
     return (
         <ol className="flex flex-wrap gap-2">
             {ordered.map((skill, index) => {
-                const node = shownNode(data, skill, classId, ascendancy);
+                const node = shownNode(data, skill, classId, ascendancy, {
+                    allocated: true,
+                    choices: variantChoices,
+                });
                 const name = node?.name ?? `Node ${skill}`;
                 const isKeystone = node?.isKeystone === true;
                 const border = isKeystone ? KEYSTONE_BORDER : NOTABLE_BORDER;
@@ -121,7 +129,13 @@ function NotablePriorityList({
                 // the tree-derived stats card while the icon is still loading.
                 const reference: PlanReference | undefined =
                     resolved[name] ??
-                    notableReference(data, skill, classId, ascendancy) ??
+                    notableReference(
+                        data,
+                        skill,
+                        classId,
+                        ascendancy,
+                        variantChoices,
+                    ) ??
                     undefined;
                 const key = String(skill);
 

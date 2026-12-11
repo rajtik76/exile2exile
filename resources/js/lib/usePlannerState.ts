@@ -156,6 +156,7 @@ export function usePlannerState(
                 allocated: initialBuild.allocated,
                 attributeChoices: initialBuild.attributeChoices,
                 weaponSets: initialBuild.weaponSets,
+                variantChoices: initialBuild.variantChoices,
                 jewels: initialBuild.jewels,
                 treeVersion: initialBuild.treeVersion ?? undefined,
             };
@@ -236,6 +237,7 @@ export function usePlannerState(
                           {
                               allocated: allocation.allocated,
                               weaponSets: allocation.weaponSets ?? {},
+                              variantChoices: allocation.variantChoices,
                           },
                           ascendancy,
                           mainStart,
@@ -246,7 +248,12 @@ export function usePlannerState(
                 ...allocation,
                 ascendId: nextAscendancy ?? undefined,
                 allocated: cleared?.allocated ?? allocation.allocated,
-                ...(cleared ? { weaponSets: cleared.weaponSets } : {}),
+                ...(cleared
+                    ? {
+                          weaponSets: cleared.weaponSets,
+                          variantChoices: cleared.variantChoices,
+                      }
+                    : {}),
             });
         }
 
@@ -322,6 +329,7 @@ export function usePlannerState(
             allocated: savedAllocation.allocated,
             attributeChoices: savedAllocation.attributeChoices ?? {},
             weaponSets: savedAllocation.weaponSets ?? {},
+            variantChoices: savedAllocation.variantChoices ?? {},
             jewels: savedAllocation.jewels ?? {},
             treeVersion: savedAllocation.treeVersion ?? null,
             // The patch this tree was loaded with, so a save from a tab opened

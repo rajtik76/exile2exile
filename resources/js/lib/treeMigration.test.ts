@@ -196,6 +196,45 @@ describe('migrateTree', () => {
         expect(report.removed).toHaveLength(7);
     });
 
+    it("turns an old multiple-choice pick into the variant node's pick", () => {
+        // 0.5: choice node 101 with its options as their own nodes 103 and 104.
+        // 1.0: 101 is a variant node offering them as effects under the same ids.
+        const option = (id: number) => ({
+            id,
+            name: `Node ${id}`,
+            stats: [`+${id} to something`],
+            icon: '',
+        });
+        const previous = tree([
+            ...base.filter((entry) => entry.skill !== 101),
+            node(101, { links: [102, 103, 104], ascendancyName: 'Blood Mage' }),
+            node(103, { ascendancyName: 'Blood Mage' }),
+            node(104, { ascendancyName: 'Blood Mage' }),
+        ]);
+        const current = tree(
+            base.map((entry) =>
+                entry.skill === 101
+                    ? {
+                          ...entry,
+                          isMultipleChoiceVariant: true,
+                          options: [option(103), option(104)],
+                      }
+                    : entry,
+            ),
+        );
+
+        const { build: migrated, report } = migrateTree(
+            previous,
+            current,
+            build({ allocated: [2, 100, 101, 104] }),
+        );
+
+        expect(migrated.allocated).toEqual([2, 100, 101]);
+        expect(migrated.variantChoices).toEqual({ 101: 104 });
+        expect(report.removed).toEqual([]);
+        expect(report.changed).toEqual([]);
+    });
+
     it('drops the per-node choices of dropped nodes and the stale PoB tree version', () => {
         const current = tree(base.filter((entry) => entry.skill !== 5));
 

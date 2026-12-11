@@ -1,9 +1,12 @@
 import {
+    alternateClassStarts,
     ascendancyNodeOwner,
     ascendancyStartNode,
     buildAscendancyGraph,
     buildTreeGraph,
+    chosenVariantOption,
     reachable,
+    withVariantPicks,
 } from '@poe2-toolkit/tree-core';
 import type {
     AscendancyDef,
@@ -44,6 +47,11 @@ export interface TreeMigration {
  * Nodes match by GGG skill id, which survives patches. Connectivity ignores weapon
  * sets on purpose: the editor's per-set rule rejects states it creates itself (a
  * forced-basic jewel socket reached only through set nodes).
+ *
+ * 1.0 folded six multiple-choice nodes into variant nodes, keeping each old
+ * choice's skill id as the variant's effect id (Path Seeker's 12795/57253, ...).
+ * An allocated old choice that the new tree offers as a variant becomes that
+ * node's pick instead of a dropped node.
  */
 export function migrateTree(
     previous: TreeData,
@@ -80,16 +88,37 @@ export function migrateTree(
             ? null
             : ascendancyNodeOwner(current, ascendancy.id);
 
-    const present: number[] = [];
+    const variantOf = variantNodesByEffect(current);
+    const variantChoices: Record<number, number> = {
+        ...(build.variantChoices ?? {}),
+    };
+    // Variant node id -> the old choice node it was migrated from, to diff against.
+    const pickedFrom = new Map<number, number>();
+    const candidates = new Set<number>();
 
     for (const id of build.allocated) {
+        const variant =
+            current.nodes[id] === undefined ? variantOf.get(id) : undefined;
+
+        if (variant !== undefined) {
+            variantChoices[variant] = id;
+            pickedFrom.set(variant, id);
+        }
+
+        candidates.add(variant ?? id);
+    }
+
+    const present: number[] = [];
+
+    for (const id of candidates) {
         const node = current.nodes[id];
 
         if (
             node === undefined ||
             (node.ascendancyName !== undefined && node.ascendancyName !== owner)
         ) {
-            report.removed.push(dropped(previous.nodes[id] ?? node, id));
+            const old = pickedFrom.get(id) ?? id;
+            report.removed.push(dropped(previous.nodes[old] ?? node, old));
 
             continue;
         }
@@ -97,13 +126,19 @@ export function migrateTree(
         present.push(id);
     }
 
-    const connected = connectedNodes(current, startNode, present, ascendancy);
+    const connected = connectedNodes(
+        current,
+        startNode,
+        present,
+        ascendancy,
+        variantChoices,
+    );
 
     const kept: number[] = [];
 
     for (const id of present) {
-        const node = current.nodes[id];
-        const before = previous.nodes[id];
+        const node = shownAs(current.nodes[id], variantChoices);
+        const before = previous.nodes[pickedFrom.get(id) ?? id];
 
         if (!connected.has(id)) {
             report.disconnected.push(dropped(before ?? node, id));
@@ -128,12 +163,35 @@ export function migrateTree(
 
     return {
         build: withAllocated(
-            build,
+            { ...build, variantChoices },
             kept,
             build.ascendId && ascendancy ? build.ascendId : null,
         ),
         report,
     };
+}
+
+/** Effect id -> the variant node offering it, for every variant node of the tree. */
+function variantNodesByEffect(data: TreeData): Map<number, number> {
+    const byEffect = new Map<number, number>();
+
+    for (const node of Object.values(data.nodes)) {
+        if (node.isMultipleChoiceVariant) {
+            for (const option of node.options ?? []) {
+                byEffect.set(option.id, node.skill);
+            }
+        }
+    }
+
+    return byEffect;
+}
+
+/** An allocated node as the build shows it: a variant node as its pick (else its first option). */
+function shownAs(
+    node: TreeNode,
+    variantChoices: Record<number, number>,
+): Pick<TreeNode, 'name' | 'stats'> {
+    return chosenVariantOption(node, variantChoices, true) ?? node;
 }
 
 function findClassAscendancy(
@@ -159,11 +217,18 @@ function connectedNodes(
     startNode: number,
     allocated: number[],
     ascendancy: AscendancyDef | null,
+    variantChoices: Record<number, number>,
 ): Set<number> {
     const onDisc = (id: number) => data.nodes[id]?.ascendancyName !== undefined;
+    // A pick can open another class's start to pathing (Pathfinder's paths) and
+    // unlock conditional nodes, so both join the walk.
     const connected = reachable(
-        buildTreeGraph(data, startNode),
-        [startNode],
+        buildTreeGraph(
+            data,
+            startNode,
+            withVariantPicks(data, allocated, variantChoices),
+        ),
+        [startNode, ...alternateClassStarts(data, allocated, variantChoices)],
         new Set(allocated.filter((id) => !onDisc(id))),
     );
 
@@ -197,7 +262,10 @@ function connectedNodes(
     return connected;
 }
 
-function differs(before: TreeNode, after: TreeNode): boolean {
+function differs(
+    before: TreeNode,
+    after: Pick<TreeNode, 'name' | 'stats'>,
+): boolean {
     return (
         before.name !== after.name ||
         before.stats.length !== after.stats.length ||
@@ -205,7 +273,10 @@ function differs(before: TreeNode, after: TreeNode): boolean {
     );
 }
 
-function dropped(node: TreeNode | undefined, id: number): DroppedNode {
+function dropped(
+    node: Pick<TreeNode, 'name'> | undefined,
+    id: number,
+): DroppedNode {
     return { id, name: node?.name ?? `Passive #${id}` };
 }
 
@@ -226,6 +297,7 @@ function withAllocated(
         allocated,
         attributeChoices: only(build.attributeChoices),
         weaponSets: only(build.weaponSets),
+        variantChoices: only(build.variantChoices ?? {}),
         jewels: only(build.jewels),
         treeVersion: null,
     };

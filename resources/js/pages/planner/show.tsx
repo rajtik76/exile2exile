@@ -360,6 +360,7 @@ function ReadSection({
                         editable={false}
                         priority={group.notablePriority ?? []}
                         allocated={allocated}
+                        variantChoices={group.allocation?.variantChoices}
                         build={build}
                     />
                 </div>

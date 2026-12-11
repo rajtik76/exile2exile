@@ -45,6 +45,7 @@ export default function SectionEditor({
                         build={build}
                         priority={group.notablePriority ?? []}
                         allocated={group.allocation?.allocated ?? []}
+                        variantChoices={group.allocation?.variantChoices}
                         onChange={(notablePriority) =>
                             onChange({ ...group, notablePriority })
                         }

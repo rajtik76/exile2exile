@@ -78,7 +78,7 @@ test('the attribute picker offers every choice and clears the path', function ()
             stage={null}
             allocated
             anchor={{ x: 100, y: 100 }}
-            pick={{ value: 'dex', onPick, onClear }}
+            pick={{ kind: 'attribute', value: 'dex', onPick, onClear }}
         />,
     );
 
@@ -104,6 +104,42 @@ test('the attribute picker offers every choice and clears the path', function ()
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear path' }));
     expect(onClear).toHaveBeenCalledTimes(1);
+});
+
+test('a variant picker lists every effect, marks the current one and picks by effect id', function () {
+    const onPick = vi.fn();
+
+    render(
+        <NodeTooltip
+            node={NODE}
+            kind="ascendancyNotable"
+            pointer={POINTER}
+            stage={null}
+            allocated
+            anchor={{ x: 100, y: 100 }}
+            pick={{
+                kind: 'variant',
+                options: [
+                    { id: 12795, name: 'Path of the Sorceress' },
+                    { id: 57253, name: 'Path of the Warrior' },
+                ],
+                value: 57253,
+                onPick,
+                onClear: vi.fn(),
+            }}
+        />,
+    );
+
+    expect(
+        screen
+            .getByRole('button', { name: 'Path of the Warrior' })
+            .getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    fireEvent.click(
+        screen.getByRole('button', { name: 'Path of the Sorceress' }),
+    );
+    expect(onPick).toHaveBeenCalledWith(12795);
 });
 
 test('a socketed jewel shows its name, base and mod lines', function () {

@@ -42,6 +42,7 @@ describe('empty factories', () => {
             allocated: [],
             attributeChoices: {},
             weaponSets: {},
+            variantChoices: {},
             jewels: {},
             treeVersion: null,
         });

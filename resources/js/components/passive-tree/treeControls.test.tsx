@@ -132,7 +132,7 @@ test('BudgetBar picks the paint mode while editing', function () {
             onMode={onMode}
             basic={12}
             basicLimit={123}
-            weaponSets={{ setI: 3, setII: 0, limit: 24 }}
+            weaponSets={{ used: { 1: 3, 2: 0 }, limit: 24 }}
             ascendancy={{ used: 4, limit: 8 }}
         />,
     );
@@ -151,6 +151,28 @@ test('BudgetBar picks the paint mode while editing', function () {
     expect(screen.getByText('3/24')).toBeTruthy();
     expect(screen.getByText('4/8')).toBeTruthy();
     expect(screen.getByLabelText('Ascendancy points')).toBeTruthy();
+});
+
+test('BudgetBar adds a set III segment when the build has a third weapon set', function () {
+    const onMode = vi.fn();
+
+    render(
+        <BudgetBar
+            mode={3}
+            onMode={onMode}
+            basic={12}
+            basicLimit={123}
+            weaponSets={{ used: { 1: 0, 2: 0, 3: 5 }, limit: 30 }}
+            ascendancy={null}
+        />,
+    );
+
+    const radios = screen.getAllByRole('radio');
+
+    expect(radios).toHaveLength(4);
+    expect(radios[3].textContent).toContain('III');
+    expect(radios[3].getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('5/30')).toBeTruthy();
 });
 
 test('BudgetBar reads out without buttons when read-only, hiding unused sections', function () {

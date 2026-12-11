@@ -68,7 +68,9 @@ let latestTreeViewProps: {
 } = {};
 
 vi.mock('@poe2-toolkit/tree-react', () => ({
-    DEFAULT_TREE_COLORS: { weaponSet: { 1: 0xff0000, 2: 0x00ff00 } },
+    DEFAULT_TREE_COLORS: {
+        weaponSet: { 1: 0xff0000, 2: 0x00ff00, 3: 0x0000ff },
+    },
     TreeView: (props: typeof latestTreeViewProps) => {
         latestTreeViewProps = props;
 
@@ -345,4 +347,33 @@ test('a mouse press keeps the hover tooltip until the press turns into a pan', (
     });
 
     expect(screen.queryByText('Test Notable')).toBeNull();
+});
+
+test('a click tree-core turns down (a weapon-set click on a socket) leaves the build untouched', async () => {
+    coarsePointer = false;
+    const core = await import('@poe2-toolkit/tree-core');
+    vi.mocked(core.buildTreeGraph).mockReturnValue(new Map());
+    vi.mocked(core.toggleAllocationInMode).mockImplementation(
+        (_data, _start, current) => current,
+    );
+    const onAllocationChange = vi.fn();
+
+    render(
+        <PassiveTreeView
+            editable
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [] }}
+            onAllocationChange={onAllocationChange}
+        />,
+    );
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(101, { x: 0, y: 0 });
+    });
+
+    expect(core.toggleAllocationInMode).toHaveBeenCalled();
+    expect(onAllocationChange).not.toHaveBeenCalled();
 });

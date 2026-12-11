@@ -58,6 +58,31 @@ export type AttributePickIcons = Partial<
     Record<AttributePick, ReferenceSprite>
 >;
 
+/** One effect a variant node offers, with its atlas icon when the atlas has loaded. */
+export interface VariantPickOption {
+    id: number;
+    name: string;
+    icon?: ReferenceSprite;
+}
+
+/** The chooser under an allocated node's tooltip: an attribute or a variant effect. */
+export type NodePick =
+    | {
+          kind: 'attribute';
+          value?: Exclude<AttributePick, 'any'>;
+          icons?: AttributePickIcons;
+          onPick: (attribute: AttributePick) => void;
+          onClear: () => void;
+      }
+    | {
+          kind: 'variant';
+          options: VariantPickOption[];
+          /** The effect the node counts as (its first option until one is picked). */
+          value?: number;
+          onPick: (effect: number) => void;
+          onClear: () => void;
+      };
+
 /**
  * The game's own icon for each picker choice, cropped from the loaded tree
  * atlas: the generic node's icon for `any`, each attribute option's for the rest.
@@ -87,6 +112,28 @@ export function attributePickIcons(
     }
 
     return icons;
+}
+
+/**
+ * A variant node's effects in game order, each with its own icon cropped from
+ * the loaded tree atlas under the node's kind (an ascendancy notable's picks use
+ * the ascendancy frame's icon sheet).
+ */
+export function variantPickOptions(
+    node: TreeNode,
+    kind: NodeKind,
+    resources: RenderResources | null | undefined,
+): VariantPickOption[] {
+    return (node.options ?? []).map((option) => {
+        const key = resources ? iconKeyFor(kind, option.icon) : null;
+        const sprite = key && resources ? atlasSprite(resources, key) : null;
+
+        return {
+            id: option.id,
+            name: option.name,
+            ...(sprite ? { icon: sprite } : {}),
+        };
+    });
 }
 
 const RARITY_TEXT: Record<string, string> = {
@@ -128,12 +175,7 @@ export function NodeTooltip({
     attributeOption?: NodeOption;
     jewel?: JewelInfo;
     anchor?: { x: number; y: number };
-    pick?: {
-        value?: Exclude<AttributePick, 'any'>;
-        icons?: AttributePickIcons;
-        onPick: (attribute: AttributePick) => void;
-        onClear: () => void;
-    };
+    pick?: NodePick;
 }) {
     const tipRef = useRef<HTMLDivElement>(null);
     const [tip, setTip] = useState({ w: 0, h: 0 });
@@ -264,19 +306,40 @@ export function NodeTooltip({
                 {pick ? (
                     <div className="mt-3" style={{ pointerEvents: 'none' }}>
                         <div className="pointer-events-auto">
-                            <div className="grid grid-cols-4 gap-0.5">
-                                {ATTRIBUTE_PICKS.map((option) => (
-                                    <AttributeSocket
-                                        key={option.key}
-                                        option={option}
-                                        icon={pick.icons?.[option.key]}
-                                        active={
-                                            (pick.value ?? 'any') === option.key
-                                        }
-                                        onPick={() => pick.onPick(option.key)}
-                                    />
-                                ))}
-                            </div>
+                            {pick.kind === 'attribute' ? (
+                                <div className="grid grid-cols-4 gap-0.5">
+                                    {ATTRIBUTE_PICKS.map((option) => (
+                                        <ChoiceSocket
+                                            key={option.key}
+                                            label={option.label}
+                                            caption={option.short}
+                                            icon={pick.icons?.[option.key]}
+                                            active={
+                                                (pick.value ?? 'any') ===
+                                                option.key
+                                            }
+                                            onPick={() =>
+                                                pick.onPick(option.key)
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="flex flex-wrap justify-center gap-0.5">
+                                    {pick.options.map((option) => (
+                                        <ChoiceSocket
+                                            key={option.id}
+                                            label={option.name}
+                                            caption={option.name}
+                                            icon={option.icon}
+                                            active={pick.value === option.id}
+                                            onPick={() =>
+                                                pick.onPick(option.id)
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            )}
                             <div
                                 aria-hidden
                                 className="mt-3 mb-2 h-px rule-pewter"
@@ -308,17 +371,19 @@ export function NodeTooltip({
 }
 
 /**
- * One picker choice drawn as a game socket holding the attribute's icon. The
- * chosen one gets an ember ring and diamond marks; the rest stay dimmed until
- * hovered.
+ * One picker choice drawn as a game socket holding the choice's icon (an
+ * attribute or a variant effect). The chosen one gets an ember ring and diamond
+ * marks; the rest stay dimmed until hovered.
  */
-function AttributeSocket({
-    option,
+function ChoiceSocket({
+    label,
+    caption,
     icon,
     active,
     onPick,
 }: {
-    option: { label: string; short: string };
+    label: string;
+    caption: string;
     icon?: ReferenceSprite;
     active: boolean;
     onPick: () => void;
@@ -327,10 +392,10 @@ function AttributeSocket({
         <button
             type="button"
             onClick={onPick}
-            aria-label={option.label}
+            aria-label={label}
             aria-pressed={active}
-            title={option.label}
-            className="group flex flex-col items-center gap-1.5 rounded-[2px] px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+            title={label}
+            className="group flex w-[92px] flex-col items-center gap-1.5 rounded-[2px] px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
         >
             <span
                 className={`relative block size-[50px] rounded-full transition-shadow duration-[120ms] ${
@@ -362,14 +427,14 @@ function AttributeSocket({
             </span>
             <span
                 aria-hidden
-                className={`flex items-center gap-1.5 font-label text-[15px] leading-none tracking-[0.04em] transition-colors duration-[120ms] ${
+                className={`flex items-center gap-1.5 text-center font-label text-[15px] leading-tight tracking-[0.04em] transition-colors duration-[120ms] ${
                     active
                         ? 'text-ember-300'
                         : 'text-mist group-hover:text-paper'
                 }`}
             >
                 {active && <Diamond />}
-                {option.short}
+                {caption}
                 {active && <Diamond />}
             </span>
         </button>

@@ -6,8 +6,9 @@ import type {
 
 /**
  * The passive-tree selection every surface shares: the allocated node ids plus
- * the choices the renderer replays (per-node attribute picks, weapon-set
- * assignments, socketed jewels) and the tree version they were made against.
+ * the choices the renderer replays (per-node attribute picks, variant picks,
+ * weapon-set assignments, socketed jewels) and the tree version they were made
+ * against.
  * Mirrors the backend's App\Tree\TreeAllocation, the one stored shape a shared
  * tree, a build plan phase and the PoB decode endpoint all use.
  */
@@ -17,6 +18,8 @@ export interface TreeAllocation {
     weaponSets: Record<number, WeaponSet>;
     jewels: Record<number, JewelInfo>;
     treeVersion: string | null;
+    /** Variant node id -> picked effect skill id; absent for builds saved before 1.0. */
+    variantChoices?: Record<number, number>;
 }
 
 /**

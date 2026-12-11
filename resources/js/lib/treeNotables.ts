@@ -1,5 +1,6 @@
 import {
     ascendancyNodeOwner,
+    chosenVariantOption,
     classOverrideNode,
 } from '@poe2-toolkit/tree-core';
 import type { TreeData, TreeNode } from '@poe2-toolkit/tree-core';
@@ -44,19 +45,32 @@ export function reconcileNotablePriority(
 /**
  * The node a build shows at `skill`: its class or ascendancy override applied (the
  * Abyssal Lich shows the Lich's "Price of Power" as "Steward of Kulemak"), the base
- * node otherwise. Undefined for an unknown id.
+ * node otherwise. An allocated variant node shows as its pick (its first option
+ * until one is chosen); `variant` says whether the node is allocated and what the
+ * build picked. Undefined for an unknown id.
  */
 export function shownNode(
     data: TreeData,
     skill: number,
     classId: number | null = null,
     ascendancy: string | null = null,
+    variant: {
+        allocated: boolean;
+        choices?: Record<number, number>;
+    } = { allocated: false },
 ): TreeNode | undefined {
-    const node = data.nodes[skill];
+    const base = data.nodes[skill];
 
-    return node
-        ? classOverrideNode(data, classId, node, ascendancy)
-        : undefined;
+    if (!base) {
+        return undefined;
+    }
+
+    const node = classOverrideNode(data, classId, base, ascendancy);
+    const pick = chosenVariantOption(node, variant.choices, variant.allocated);
+
+    return pick
+        ? { ...node, name: pick.name, stats: pick.stats, icon: pick.icon }
+        : node;
 }
 
 /**
@@ -71,8 +85,12 @@ export function notableReference(
     skill: number,
     classId: number | null = null,
     ascendancy: string | null = null,
+    variantChoices?: Record<number, number>,
 ): PlanReference | null {
-    const node = shownNode(data, skill, classId, ascendancy);
+    const node = shownNode(data, skill, classId, ascendancy, {
+        allocated: true,
+        choices: variantChoices,
+    });
 
     if (!node || !isPriorityNode(data, skill)) {
         return null;

@@ -23,17 +23,18 @@ import {
     LABEL,
     PLAQUE,
 } from './chrome';
-import { hexColor } from './treeBudgets';
+import { hexColor, WEAPON_SET_LABEL } from './treeBudgets';
 
 /**
  * Weapon-set accent colours, derived from the renderer's default set tints (set
- * I red, set II green, the in-game colours) so the counters and paint toggle
- * always read as the same sets drawn on the tree. The basic tree reads in the
- * plain text colour.
+ * I red, set II green, set III blue, the in-game colours) so the counters and
+ * paint toggle always read as the same sets drawn on the tree. The basic tree
+ * reads in the plain text colour.
  */
 export const WEAPON_SET_HEX: Record<WeaponSet, string> = {
     1: hexColor(DEFAULT_TREE_COLORS.weaponSet[1]),
     2: hexColor(DEFAULT_TREE_COLORS.weaponSet[2]),
+    3: hexColor(DEFAULT_TREE_COLORS.weaponSet[3]),
 };
 
 /**
@@ -218,7 +219,7 @@ function SearchHint() {
 
 /**
  * The point budgets in one compact plaque, doubling as the paint toggle: each
- * segment is a budget (Basic, Weapon set I/II) showing its `used/limit`, coloured
+ * segment is a budget (Basic, Weapon set I/II/III) showing its `used/limit`, coloured
  * in its mode tint. While editing the segments are radio buttons picking the
  * paint target (the active one carries the ember underline); read-only they
  * just read out.
@@ -238,8 +239,11 @@ export function BudgetBar({
     onMode: ((mode: AllocMode) => void) | null;
     basic: number;
     basicLimit: number;
-    /** Per-set usage + shared cap, or null to hide the weapon-set segments. */
-    weaponSets: { setI: number; setII: number; limit: number } | null;
+    /** Usage of each shown set + the per-set cap, or null to hide the weapon-set segments. */
+    weaponSets: {
+        used: Partial<Record<WeaponSet, number>>;
+        limit: number;
+    } | null;
     /** Ascendancy usage + cap, or null to hide it. */
     ascendancy: { used: number; limit: number } | null;
 }) {
@@ -259,23 +263,16 @@ export function BudgetBar({
         },
     ];
 
-    if (weaponSets) {
-        segments.push(
-            {
-                value: 1,
-                label: 'I',
-                color: WEAPON_SET_HEX[1],
-                used: weaponSets.setI,
-                limit: weaponSets.limit,
-            },
-            {
-                value: 2,
-                label: 'II',
-                color: WEAPON_SET_HEX[2],
-                used: weaponSets.setII,
-                limit: weaponSets.limit,
-            },
-        );
+    for (const [set, used] of Object.entries(weaponSets?.used ?? {})) {
+        const value = Number(set) as WeaponSet;
+
+        segments.push({
+            value,
+            label: WEAPON_SET_LABEL[value],
+            color: WEAPON_SET_HEX[value],
+            used,
+            limit: weaponSets?.limit ?? 0,
+        });
     }
 
     const segmentLabel = (

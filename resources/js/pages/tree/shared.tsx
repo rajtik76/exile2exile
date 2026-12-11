@@ -84,6 +84,7 @@ function SharedTreeView({
             allocated: build.allocated,
             attributeChoices: build.attributeChoices,
             weaponSets: build.weaponSets,
+            variantChoices: build.variantChoices,
             jewels: build.jewels,
             treeVersion: build.treeVersion ?? undefined,
         }),

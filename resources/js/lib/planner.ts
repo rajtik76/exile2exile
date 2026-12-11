@@ -45,6 +45,7 @@ export function emptyAllocation(): TreeAllocation {
         allocated: [],
         attributeChoices: {},
         weaponSets: {},
+        variantChoices: {},
         jewels: {},
         treeVersion: null,
     };

@@ -11,7 +11,7 @@ import { loadTreeAtlases } from '@/lib/tree-atlases';
  * with the data's content stamp. `TREE_VERSION` still tags builds (PoB
  * `treeVersion`) and feeds normalisation; it does not drive the asset path.
  */
-const TREE_VERSION = '0_5';
+export const TREE_VERSION = '1_0';
 export const TREE_BASE = '/tree/current';
 
 /** Public base for the GGG sprite atlases (skill icons, frames, centre art). */

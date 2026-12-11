@@ -1,10 +1,10 @@
+import { WEAPON_SETS } from '@poe2-toolkit/tree-core';
 import type { WeaponSet } from '@poe2-toolkit/tree-core';
 
 /** Per-mode main-tree usage: basic points plus each weapon set's tagged nodes. */
 export interface PointUsage {
     basic: number;
-    setI: number;
-    setII: number;
+    sets: Record<WeaponSet, number>;
 }
 
 /** The caps the usage is gauged against (GGPK-derived, with fallbacks). */
@@ -13,42 +13,47 @@ export interface PointLimits {
     weaponSet: number;
 }
 
+/** Roman numeral each weapon set is labelled with. */
+export const WEAPON_SET_LABEL: Record<WeaponSet, string> = {
+    1: 'I',
+    2: 'II',
+    3: 'III',
+};
+
 /** A number colour as the CSS hex string the chrome paints it with. */
 export const hexColor = (color: number): string =>
     `#${color.toString(16).padStart(6, '0')}`;
 
 /**
- * Per-mode main-tree usage. Ascendancy nodes draw from a separate pool and
- * never count here (the caller says which ids those are). Set I nodes are basic
- * nodes tagged for a weapon set, so they count toward both the basic budget and
- * the set I cap; set II is the additive divergence with its own cap.
+ * Per-mode main-tree usage, as PoB's `EstimatePlayerProgress` counts it: a node
+ * tagged for a weapon set is paid once for every set, so only the most used set
+ * costs basic points and the others are free up to their own cap. Nodes outside
+ * the main budget (ascendancy, free-to-allocate) never count here; the caller
+ * says which ids those are.
  */
 export function pointUsage(
     allocated: Iterable<number>,
     sets: Record<number, WeaponSet>,
-    isAscendancyNode: (id: number) => boolean,
+    isOutsideBudget: (id: number) => boolean,
 ): PointUsage {
     let basic = 0;
-    let setI = 0;
-    let setII = 0;
+    const used: Record<WeaponSet, number> = { 1: 0, 2: 0, 3: 0 };
 
     for (const id of allocated) {
-        if (isAscendancyNode(id)) {
+        if (isOutsideBudget(id)) {
             continue;
         }
 
-        const mode = sets[id];
+        const set = sets[id];
 
-        if (mode === 1) {
-            setI++;
-        } else if (mode === 2) {
-            setII++;
-        } else {
+        if (set === undefined) {
             basic++;
+        } else {
+            used[set]++;
         }
     }
 
-    return { basic: basic + setI, setI, setII };
+    return { basic: basic + Math.max(...Object.values(used)), sets: used };
 }
 
 /**
@@ -65,12 +70,16 @@ export function exceededCap(
         return { label: 'Passive point', limit: limits.basic };
     }
 
-    if (before.setI <= limits.weaponSet && after.setI > limits.weaponSet) {
-        return { label: 'Weapon set I', limit: limits.weaponSet };
-    }
-
-    if (before.setII <= limits.weaponSet && after.setII > limits.weaponSet) {
-        return { label: 'Weapon set II', limit: limits.weaponSet };
+    for (const set of WEAPON_SETS) {
+        if (
+            before.sets[set] <= limits.weaponSet &&
+            after.sets[set] > limits.weaponSet
+        ) {
+            return {
+                label: `Weapon set ${WEAPON_SET_LABEL[set]}`,
+                limit: limits.weaponSet,
+            };
+        }
     }
 
     return null;

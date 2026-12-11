@@ -118,6 +118,7 @@ export function previewFor(
                 current.weaponSets,
                 target,
                 data,
+                current.variantChoices,
             ),
             neighbours,
         );
