@@ -49,6 +49,9 @@ export function treeAssetUrl(name: string): string {
 const rawPromises = new Map<string, Promise<unknown>>();
 const dataPromises = new Map<string, Promise<TreeData>>();
 const resourcesPromises = new Map<string, Promise<RenderResources>>();
+/** Trees already normalised, for readers that must never start the download. */
+const settledData = new Map<string, TreeData>();
+const settledListeners = new Set<() => void>();
 
 function once<T>(
     cache: Map<string, Promise<T>>,
@@ -102,12 +105,32 @@ export function loadTreeData(
                 );
             }
 
-            return normalizeGggTree(
+            const data = normalizeGggTree(
                 raw as unknown as GggTreeJson,
                 TREE_VERSION,
             );
+            settledData.set(treeSourceKey(source), data);
+            settledListeners.forEach((listener) => listener());
+
+            return data;
         }),
     );
+}
+
+/** The tree some other loader already brought in, or null - never starts a fetch. */
+export function settledTreeData(
+    source: TreeSource = LIVE_TREE,
+): TreeData | null {
+    return settledData.get(treeSourceKey(source)) ?? null;
+}
+
+/** Notifies `listener` whenever a tree finishes loading; returns the unsubscribe. */
+export function onTreeDataSettled(listener: () => void): () => void {
+    settledListeners.add(listener);
+
+    return () => {
+        settledListeners.delete(listener);
+    };
 }
 
 /** The GGPK-derived passive-point caps the planner enforces. */

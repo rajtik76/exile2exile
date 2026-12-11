@@ -154,3 +154,24 @@ describe('loadTreeResources', () => {
         expect(stamp?.('/x.webp')).toBe('/x.webp?v=abc');
     });
 });
+
+describe('settledTreeData', () => {
+    const tree = { nodes: {}, groups: {}, classes: [] };
+
+    it('never starts the download, and reports the tree once another loader has it', async () => {
+        mockTreeFetch(tree);
+
+        const { loadTreeData, onTreeDataSettled, settledTreeData } =
+            await import('@/lib/tree-scene');
+        const listener = vi.fn();
+        onTreeDataSettled(listener);
+
+        expect(settledTreeData()).toBeNull();
+        expect(fetch).not.toHaveBeenCalled();
+
+        await loadTreeData();
+
+        expect(listener).toHaveBeenCalledOnce();
+        expect(settledTreeData()).toEqual(tree);
+    });
+});

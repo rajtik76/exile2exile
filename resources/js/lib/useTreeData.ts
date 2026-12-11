@@ -1,10 +1,12 @@
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
     loadPointBudget,
     loadTreeData,
     loadTreeResources,
+    onTreeDataSettled,
+    settledTreeData,
 } from '@/lib/tree-scene';
 import { treeSourceKey } from '@/lib/tree-scene';
 import type { PointBudget } from '@/lib/tree-scene';
@@ -98,4 +100,19 @@ export function useTreeData({
     }, [source, wantsResources]);
 
     return { data, resources, budget, error };
+}
+
+/**
+ * The tree once another component has loaded it, null until then - for a reader
+ * that must not start the multi-hundred-kB download itself and break a section's
+ * `LazyMount` defer (the planner's third weapon set waits for the tree).
+ */
+export function useSettledTreeData(): TreeData | null {
+    const source = useTreeSource();
+
+    return useSyncExternalStore(
+        onTreeDataSettled,
+        () => settledTreeData(source),
+        () => null,
+    );
 }

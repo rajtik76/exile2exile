@@ -58,7 +58,7 @@ import { collectTokens, refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
-import { useTreeData } from '@/lib/useTreeData';
+import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
 import planner from '@/routes/planner';
 import { resolve as resolveMods } from '@/routes/planner/mods';
 import { resolve as resolveReferences } from '@/routes/planner/references';
@@ -490,8 +490,9 @@ function PlannerEdit({
             .catch(() => {});
     }, [data, modMap]);
 
-    // The live tree, shared with the tree section's canvas (one load per page).
-    const { data: treeData } = useTreeData();
+    // The tree once its own section has loaded it: reading it here must not start
+    // the download, or the section's lazy mount would be for nothing.
+    const treeData = useSettledTreeData();
     const mode = data.mode as PlanMode;
     const tabs = data.tabs as PlanTab[];
     const sectionKey = activeSectionKey(mode, activeTabId);
