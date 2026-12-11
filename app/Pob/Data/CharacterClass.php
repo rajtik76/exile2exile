@@ -21,6 +21,8 @@ enum CharacterClass: string
     case Sorceress = 'Sorceress';
     case Huntress = 'Huntress';
     case Druid = 'Druid';
+    case Duelist = 'Duelist';
+    case Shadow = 'Shadow';
 
     /**
      * Resolve PoB's className attribute to a class.

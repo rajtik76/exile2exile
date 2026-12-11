@@ -6,8 +6,8 @@ import { treeAssetUrl } from '@/lib/tree-scene';
  * ascendancy-<slug>.webp via the tools/poe-data-extract pipeline). This map is
  * the class→ascendancy-names catalog; the portrait file is derived from it.
  *
- * Only the real PoE2 classes are listed - GGPK still carries 4 PoE1 placeholder
- * classes (Marauder/Duelist/Shadow/Templar) with no released ascendancy.
+ * Only the real PoE2 classes are listed - GGPK still carries PoE1 placeholder
+ * classes (Marauder/Templar) with no released ascendancy.
  */
 
 const FRAME = 1500;
@@ -47,6 +47,8 @@ const CLASS_SHEETS: Record<string, ClassSheet> = {
         ascendancies: ['Martial Artist', 'Invoker', 'Acolyte of Chayula'],
     },
     druid: { ascendancies: ['Oracle', 'Shaman', ''] },
+    duelist: { ascendancies: ['Master at Arms', 'Knight'] },
+    shadow: { ascendancies: ['Assassin', 'Infiltrator'] },
 };
 
 /** Loose match so "Blood Mage"/"Bloodmage" and casing differences still resolve. */

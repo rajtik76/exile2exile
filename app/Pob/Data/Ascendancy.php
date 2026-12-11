@@ -53,6 +53,14 @@ enum Ascendancy: string
     case Oracle = 'Oracle';
     case Shaman = 'Shaman';
 
+    // Duelist
+    case MasterAtArms = 'Master at Arms';
+    case Knight = 'Knight';
+
+    // Shadow
+    case Assassin = 'Assassin';
+    case Infiltrator = 'Infiltrator';
+
     /**
      * The base class this ascendancy belongs to.
      */
@@ -67,6 +75,8 @@ enum Ascendancy: string
             self::Tactician, self::Witchhunter, self::GemlingLegionnaire => CharacterClass::Mercenary,
             self::MartialArtist, self::Invoker, self::AcolyteOfChayula => CharacterClass::Monk,
             self::Oracle, self::Shaman => CharacterClass::Druid,
+            self::MasterAtArms, self::Knight => CharacterClass::Duelist,
+            self::Assassin, self::Infiltrator => CharacterClass::Shadow,
         };
     }
 
