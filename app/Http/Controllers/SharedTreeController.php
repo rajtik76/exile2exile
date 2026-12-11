@@ -59,7 +59,7 @@ class SharedTreeController extends Controller
      * BuildDocument -> TreeSummary rename); v4 entries are orphaned, not read.
      * v6: ascendancy node overrides (the Abyssal Lich's notables).
      */
-    private const int SUMMARY_VERSION = 6;
+    public const int SUMMARY_VERSION = 6;
 
     /**
      * Persist a guest's passive-tree allocation under a fresh public slug, mint its

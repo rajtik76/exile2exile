@@ -27,6 +27,12 @@ Schedule::command('poe2:prune-game-data')
     ->daily()
     ->onOneServer();
 
+// Drop the cached game-data indices that a release or a cache-schema bump left
+// behind. Daily, so the previous deploy's container is long gone by then.
+Schedule::command('poe2:prune-game-data-cache')
+    ->daily()
+    ->onOneServer();
+
 // Refresh the cached poe2scout economy prices on their 6-hour publish cadence; the
 // loot-filter generator reads this snapshot instead of ever calling poe2scout live.
 $economySync = Schedule::command('poe2:sync-economy')

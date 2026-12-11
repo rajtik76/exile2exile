@@ -15,6 +15,9 @@ namespace App\Support;
  */
 class TreeDataVersion
 {
+    /** The stamp when the data's own version cannot be read. */
+    public const string UNVERSIONED = 'dev';
+
     /**
      * The raw GGG patch string the published data was built from, or null when
      * the stamp is absent or unreadable. Shown verbatim, not translated into a
@@ -47,7 +50,7 @@ class TreeDataVersion
      * same patch with a changed extractor. Data stamped before the fingerprint
      * existed falls back to the tree-only hash `v`. Read straight from the data's own
      * stamp so the derived-data caches version themselves; no hand-set env, and thus
-     * no manual bump, is ever needed. Falls back to 'dev' when absent.
+     * no manual bump, is ever needed. Falls back to {@see UNVERSIONED} when absent.
      */
     public static function stamp(?string $path = null): string
     {
@@ -67,7 +70,7 @@ class TreeDataVersion
             }
         }
 
-        return 'dev';
+        return self::UNVERSIONED;
     }
 
     /**

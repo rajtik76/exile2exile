@@ -30,7 +30,7 @@ final class ModCatalogue
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged.
      */
-    private const string CACHE_SCHEMA = 'v1';
+    public const string CACHE_SCHEMA = 'v1';
 
     private const array MODS_PER_TYPE = ['normal' => 0, 'magic' => 1, 'rare' => 3];
 

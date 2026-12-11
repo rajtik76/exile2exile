@@ -17,6 +17,7 @@ use App\Pob\Source\BuildSourceRegistry;
 use App\Pob\Source\PobbinSource;
 use App\Pob\Source\RawPobCodeSource;
 use App\Pob\Uniques\PobUniqueStore;
+use App\Support\GameDataCachePruner;
 use App\Support\TreeDataVersion;
 use App\Tree\CachedTreeIndex;
 use App\Tree\TreeIndex;
@@ -87,6 +88,11 @@ class AppServiceProvider extends ServiceProvider
             $app->make(Cache::class),
             TreeDataVersion::cacheStamp(),
             'public/tree/current/data.json',
+        ));
+
+        $this->app->bind(GameDataCachePruner::class, fn ($app): GameDataCachePruner => new GameDataCachePruner(
+            $app->make(Cache::class),
+            TreeDataVersion::cacheStamp(),
         ));
 
         // Ordered: a pobb.in link is recognised before the raw-code fallback,

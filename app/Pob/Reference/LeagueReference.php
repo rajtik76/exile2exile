@@ -22,7 +22,7 @@ final class LeagueReference implements BuildReference
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged.
      */
-    private const string CACHE_SCHEMA = 'v1';
+    public const string CACHE_SCHEMA = 'v1';
 
     /** @var array<int, true>|null */
     private ?array $nodes = null;

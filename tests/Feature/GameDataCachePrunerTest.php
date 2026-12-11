@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\SharedTreeController;
+use App\Pob\GameData\GameDataStore;
+use App\Pob\ModCatalogue;
+use App\Support\GameDataCachePruner;
+use App\Support\TreeDataVersion;
+use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Str;
+
+function livePruner(?Repository $cache = null): GameDataCachePruner
+{
+    return new GameDataCachePruner($cache ?? Cache::store('array'), '1.0.0.2:abc');
+}
+
+test('keys of the live data version and schema are kept', function (string $key) {
+    expect(livePruner()->isStale($key))->toBeFalse();
+})->with([
+    'whole index' => 'icons.gems:1.0.0.2:abc:'.GameDataStore::CACHE_SCHEMA,
+    'per-gem entry' => 'icons.gem_scaling.entry:1.0.0.2:abc:'.GameDataStore::CACHE_SCHEMA.':SkillGemAlpha',
+    'shared tree summary' => 'tree.summary:v'.SharedTreeController::SUMMARY_VERSION.':1.0.0.2:abc:slug',
+    'unrelated key' => 'planner.filter-categories.abc',
+]);
+
+test('keys of another data version or schema are stale', function (string $key) {
+    expect(livePruner()->isStale($key))->toBeTrue();
+})->with([
+    'older patch' => 'icons.gem_scaling.entry:0.4.0.6:def:'.GameDataStore::CACHE_SCHEMA.':SkillGemAlpha',
+    'same patch, re-extracted' => 'mods.all:1.0.0.2:old:'.ModCatalogue::CACHE_SCHEMA,
+    'fingerprint sharing the live one as prefix' => 'icons.gems:1.0.0.2:abcd:'.GameDataStore::CACHE_SCHEMA,
+    'older schema' => 'icons.gems:1.0.0.2:abc:v1',
+    'schema sharing the live one as prefix' => 'mods.all:1.0.0.2:abc:'.ModCatalogue::CACHE_SCHEMA.'0',
+    'older summary version' => 'tree.summary:v1:1.0.0.2:abc:slug',
+]);
+
+test('pruning deletes only the stale entries from Redis', function () {
+    try {
+        Redis::connection('cache')->ping();
+    } catch (Throwable) {
+        $this->markTestSkipped('Redis is not reachable.');
+    }
+
+    $cache = Cache::build(['driver' => 'redis', 'connection' => 'cache', 'prefix' => 'prune-test-'.Str::random(12).':']);
+    $live = 'icons.gems:1.0.0.2:abc:'.GameDataStore::CACHE_SCHEMA;
+    $stale = 'icons.gem_scaling.entry:0.4.0.6:def:'.GameDataStore::CACHE_SCHEMA.':SkillGemAlpha';
+    $unrelated = 'planner.filter-categories.abc';
+
+    $cache->putMany([$live => 1, $stale => 2, $unrelated => 3], 60);
+
+    expect(livePruner($cache)->prune())->toBe(1)
+        ->and($cache->has($live))->toBeTrue()
+        ->and($cache->has($stale))->toBeFalse()
+        ->and($cache->has($unrelated))->toBeTrue();
+
+    $cache->forget($live);
+    $cache->forget($unrelated);
+});
+
+test('pruning leaves a store that cannot list its keys alone', function () {
+    $cache = Cache::store('array');
+    $cache->forever('icons.gems:0.4.0.6:def:v1', true);
+
+    expect(livePruner($cache)->prune())->toBe(0)
+        ->and($cache->has('icons.gems:0.4.0.6:def:v1'))->toBeTrue();
+});
+
+test('pruning deletes nothing while the live data version is unknown', function () {
+    $pruner = new GameDataCachePruner(Cache::store('array'), TreeDataVersion::UNVERSIONED);
+
+    expect($pruner->prune())->toBeNull();
+});

@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use App\Http\Controllers\SharedTreeController;
+use App\Pob\GameData\GameDataStore;
+use App\Pob\ModCatalogue;
+use App\Pob\Reference\LeagueReference;
+use App\Tree\CachedTreeIndex;
+use Illuminate\Cache\RedisStore;
+use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Redis\Connections\PhpRedisConnection;
+use Redis;
+
+/**
+ * Deletes the forever-cached game-data entries of every data version and cache schema
+ * other than the live ones, which nothing reads once a release or a schema bump has
+ * moved the keys on.
+ */
+final readonly class GameDataCachePruner
+{
+    private const int SCAN_CHUNK = 1000;
+
+    public function __construct(
+        private Cache $cache,
+        private string $dataVersion,
+    ) {}
+
+    /**
+     * Delete the stale entries and return how many went. Only a PhpRedis-backed store
+     * is listed by key; any other store is left alone. Null when the live data version
+     * is unknown: every real key would then look stale.
+     */
+    public function prune(): ?int
+    {
+        if ($this->dataVersion === TreeDataVersion::UNVERSIONED) {
+            return null;
+        }
+
+        $store = $this->cache->getStore();
+
+        if (! $store instanceof RedisStore) {
+            return 0;
+        }
+
+        $connection = $store->connection();
+
+        if (! $connection instanceof PhpRedisConnection) {
+            return 0;
+        }
+
+        $cachePrefix = $store->getPrefix();
+        $connectionPrefix = (string) $connection->client()->getOption(Redis::OPT_PREFIX);
+        $deleted = 0;
+
+        foreach ($this->scanChunks($connection, $connectionPrefix, $cachePrefix) as $fullKeys) {
+            $stale = [];
+
+            foreach ($fullKeys as $fullKey) {
+                $key = substr($fullKey, strlen($connectionPrefix.$cachePrefix));
+
+                if ($this->isStale($key)) {
+                    $stale[] = $cachePrefix.$key;
+                }
+            }
+
+            if ($stale !== []) {
+                $deleted += (int) $connection->del(...$stale);
+            }
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * Whether a cache key (without the store prefix) belongs to a game-data namespace
+     * but carries a data version or schema other than the live one. A key is live when
+     * its namespace's marker is followed by `:` or the key's end, so `v1` never passes
+     * for `v10`.
+     */
+    public function isStale(string $key): bool
+    {
+        foreach ($this->liveMarkers() as $namespace => $marker) {
+            if (! str_starts_with($key, $namespace)) {
+                continue;
+            }
+
+            $position = strpos($key, $marker);
+
+            if ($position === false) {
+                return true;
+            }
+
+            $next = $key[$position + strlen($marker)] ?? ':';
+
+            return $next !== ':';
+        }
+
+        return false;
+    }
+
+    /**
+     * The game-data key namespaces, each with the substring only its live keys carry.
+     *
+     * @return array<string, string>
+     */
+    private function liveMarkers(): array
+    {
+        $stamp = $this->dataVersion;
+
+        return [
+            'icons.' => ":{$stamp}:".GameDataStore::CACHE_SCHEMA,
+            'mods.' => ":{$stamp}:".ModCatalogue::CACHE_SCHEMA,
+            'ggg.tree.' => ":{$stamp}:".CachedTreeIndex::CACHE_SCHEMA,
+            'ggg.ref.' => ":{$stamp}:".LeagueReference::CACHE_SCHEMA,
+            'tree.summary:' => 'tree.summary:v'.SharedTreeController::SUMMARY_VERSION.":{$stamp}",
+        ];
+    }
+
+    /**
+     * Full key names (connection prefix included) under the cache prefix, chunk by chunk.
+     *
+     * @return iterable<list<string>>
+     */
+    private function scanChunks(PhpRedisConnection $connection, string $connectionPrefix, string $cachePrefix): iterable
+    {
+        // PhpRedis prepends its own prefix to the pattern when SCAN_PREFIX is on.
+        $pattern = ((int) $connection->client()->getOption(Redis::OPT_SCAN) & Redis::SCAN_PREFIX) !== 0
+            ? $cachePrefix.'*'
+            : $connectionPrefix.$cachePrefix.'*';
+
+        // PhpRedis 6.1+ starts (and ends) a scan at a null cursor, older clients at '0'.
+        $initialCursor = version_compare((string) phpversion('redis'), '6.1.0', '>=') ? null : '0';
+
+        $cursor = $initialCursor;
+
+        do {
+            $result = $connection->scan($cursor, ['match' => $pattern, 'count' => self::SCAN_CHUNK]);
+
+            if (! is_array($result) || ! is_array($result[1] ?? null)) {
+                return;
+            }
+
+            [$cursor, $keys] = $result;
+
+            if ($keys !== []) {
+                yield array_values(array_unique($keys));
+            }
+        } while ((string) $cursor !== (string) $initialCursor);
+    }
+}

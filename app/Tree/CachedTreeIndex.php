@@ -25,7 +25,7 @@ final class CachedTreeIndex implements TreeIndex
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged. v2: classes carry `ascendancyOverrides`.
      */
-    private const string CACHE_SCHEMA = 'v3';
+    public const string CACHE_SCHEMA = 'v3';
 
     /** tree-core's (and PoB's) `AdditionalWeaponSet` stat line. */
     private const string ADDITIONAL_WEAPON_SET = '/^gain an additional weapon set$/i';
