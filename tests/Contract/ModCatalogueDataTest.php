@@ -79,7 +79,7 @@ it('canonicalize re-freezes an old-shape stat (modId + values, no text) instead 
             'type' => 'prefix',
             'family' => 'IncreasedLife',
             'tier' => 5,
-            'rolls' => [['stat' => 'base_maximum_life', 'min' => 60, 'max' => 69]],
+            'rolls' => (new ModCatalogue)->resolve('IncreasedLife5')['rolls'],
             'values' => [65],
         ],
     ]);

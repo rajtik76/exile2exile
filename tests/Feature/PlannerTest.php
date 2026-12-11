@@ -1333,10 +1333,10 @@ test('storing a plan stamps it with the live patch read on the server', function
 });
 
 test('an edit re-stamps the plan with the live patch, never one the client sent', function () {
-    $plan = makePlan(['game_patch' => '4.5.0.1']);
+    $plan = makePlan(['game_patch' => sameEraPatch()]);
 
     $this->withSession([$plan->unlockSessionKey() => $plan->edit_token])
-        ->put(route('planner.update', ['plan' => $plan->slug]), planPayload(['gamePatch' => '4.5.9.9']))
+        ->put(route('planner.update', ['plan' => $plan->slug]), planPayload(['gamePatch' => sameEraPatch()]))
         ->assertRedirect();
 
     expect($plan->fresh()->game_patch)->toBe(app(GameEra::class)->livePatch());

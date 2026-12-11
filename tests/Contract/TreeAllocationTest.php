@@ -23,12 +23,23 @@ it('decodes a PoB code into the tree allocation', function () {
 });
 
 it('identifies a build whose PoB classId is stale by class name', function () {
-    $code = trim(file_get_contents(base_path('resources/pob/poe2/mercenary-pohx-build-0-4-compatible-with-0-5.txt')));
+    // An older Mercenary export carries PoB classId 3 (Duelist in the live tree). No
+    // nodes, so no tree change can make the build itself incompatible.
+    $xml = <<<'XML'
+    <PathOfBuilding2>
+        <Build level="1" className="Mercenary" ascendClassName="" />
+        <Tree activeSpec="1">
+            <Spec classId="3" treeVersion="0_4" nodes="" />
+        </Tree>
+        <Skills />
+        <Items />
+    </PathOfBuilding2>
+    XML;
+    $code = strtr(base64_encode(gzcompress($xml)), '+/', '-_');
 
     $response = $this->postJson('/tree/allocation', ['code' => $code]);
 
-    // The fixture carries PoB classId 3 (Duelist in the live tree); the endpoint
-    // must report the build by its real class name instead.
+    // The endpoint must report the build by its real class name instead.
     $response->assertSuccessful()
         ->assertJson(['className' => 'Mercenary']);
     expect($response->json('classId'))->toBeNull();

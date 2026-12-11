@@ -7,12 +7,39 @@ use App\Pob\ModCatalogue;
 use App\Pob\PobImport;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
+use Illuminate\Support\Facades\Storage;
 
 function mapFixture(string $file): array
 {
     $snapshot = (new PobImport)->import(file_get_contents(dirname(__DIR__, 2)."/resources/pob/poe2/{$file}"));
 
     return new PobPlanMapper(new IconResolver, new ModCatalogue)->map($snapshot);
+}
+
+/**
+ * The tier of a single-stat affix ladder (`IncreasedLife1`, `IncreasedLife2`, ...)
+ * whose roll covers `$value` in the live catalogue - GGG re-bands tiers between eras
+ * (1.0 moved +100 Life from tier 8 to tier 7), so a pinned tier id would test the
+ * data, not the matcher.
+ */
+function tierCovering(string $ladder, int $value): ?string
+{
+    $catalogue = new ModCatalogue;
+    $mods = json_decode((string) Storage::disk('game-data')->get('resources/poe2/ggpk/mods.json'), true);
+
+    foreach ($mods as $mod) {
+        if (preg_match('/^'.preg_quote($ladder, '/').'\d+$/', $mod['id']) !== 1) {
+            continue;
+        }
+
+        $roll = $catalogue->resolve($mod['id'])['rolls'][0] ?? null;
+
+        if ($roll !== null && $roll['min'] <= $value && $value <= $roll['max']) {
+            return $mod['id'];
+        }
+    }
+
+    return null;
 }
 
 const WITCH_BUILD = 'witch-lvl80-runes-of-aldur-league.txt';
@@ -88,8 +115,8 @@ it('reverse-matches rare item mods to in-range GGPK affixes', function () {
     $modIds = array_column($belt['stats'], 'modId');
 
     expect($belt['stats'])->not->toBeEmpty()
-        ->and($modIds)->toContain('IncreasedLife8')
-        ->and($modIds)->toContain('ColdResist4');
+        ->and($modIds)->toContain(tierCovering('IncreasedLife', 100))
+        ->and($modIds)->toContain(tierCovering('ColdResist', 25));
 });
 
 it('produces items that pass the planner and affix validation rules', function (string $build) {
@@ -262,8 +289,8 @@ it('keeps natural affixes ahead of desecrated hybrids that would swallow them', 
     $belt = array_column($slots['belt']['stats'], 'values', 'modId');
 
     expect($belt)->not->toHaveKey('SoulInfluenceIncreasedLifeAndMana')
-        ->and($belt['IncreasedLife10'] ?? null)->toBe([156])
-        ->and($belt['IncreasedMana6'] ?? null)->toBe([74]);
+        ->and($belt[tierCovering('IncreasedLife', 156)] ?? null)->toBe([156])
+        ->and($belt[tierCovering('IncreasedMana', 74)] ?? null)->toBe([74]);
 });
 
 it('matches a desecration-bumped tier its ladder unlocks on the base', function () {

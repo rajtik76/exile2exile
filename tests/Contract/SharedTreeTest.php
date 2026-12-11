@@ -522,10 +522,10 @@ test('saving a tree stamps it with the live patch read on the server', function 
 });
 
 test('an edit re-stamps the tree with the live patch, never one the client sent', function () {
-    $shared = makeSharedTree(['game_patch' => '4.5.0.1']);
+    $shared = makeSharedTree(['game_patch' => sameEraPatch()]);
 
     $this->withSession([$shared->unlockSessionKey() => $shared->edit_token])
-        ->put(route('shared.update', ['sharedTree' => $shared->slug]), shareableBuild(['allocated' => [4, 16], 'gamePatch' => '4.5.9.9']))
+        ->put(route('shared.update', ['sharedTree' => $shared->slug]), shareableBuild(['allocated' => [4, 16], 'gamePatch' => sameEraPatch()]))
         ->assertRedirect();
 
     expect($shared->fresh()->game_patch)->toBe(app(GameEra::class)->livePatch());

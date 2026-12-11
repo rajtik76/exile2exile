@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\TreeSnapshots;
+use App\Support\GameEra;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -131,6 +132,17 @@ function fakeTreeSnapshot(string $patch): void
     $source = fakePublishedTree(config()->string('poe.data.releases_root')."/sources/{$patch}", $patch);
 
     app(TreeSnapshots::class)->capture($source);
+}
+
+/**
+ * A patch of the live game era other than the live patch itself (a later hotfix of
+ * it), for stamping a build that belongs to the live era without being on its patch.
+ * An extra segment keeps it under the live patch's era prefix, even when the live
+ * patch is the bare prefix of the data-less suites.
+ */
+function sameEraPatch(): string
+{
+    return app(GameEra::class)->livePatchOrFail().'.7';
 }
 
 /**
