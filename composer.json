@@ -19,7 +19,8 @@
         "laravel/framework": "^13.7",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
-        "predis/predis": "^3.5"
+        "predis/predis": "^3.5",
+        "sentry/sentry-laravel": "^4.31"
     },
     "require-dev": {
         "barryvdh/laravel-ide-helper": "^3.7",
