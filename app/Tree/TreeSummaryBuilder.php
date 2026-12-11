@@ -6,9 +6,9 @@ namespace App\Tree;
 
 /**
  * Turns a stored tree snapshot into a {@see TreeSummary}: resolves node ids
- * to names (applying the class and ascendancy overrides exactly as the renderer does),
- * classifies notables and keystones, and breaks the attribute nodes down by
- * STR/DEX/INT. Unknown node ids (a tree shared against a since-changed tree
+ * to names (applying the class and ascendancy overrides and variant picks exactly
+ * as the renderer does), classifies notables and keystones, and breaks the
+ * attribute nodes down by STR/DEX/INT. Unknown node ids (a tree shared against a since-changed tree
  * export) are skipped rather than guessed at.
  */
 final readonly class TreeSummaryBuilder
@@ -39,7 +39,8 @@ final readonly class TreeSummaryBuilder
                 continue;
             }
 
-            $name = $this->resolveName($id, $node['name'], $overrides, $nodes);
+            $name = $this->variantName($node['variants'] ?? [], $snapshot->allocation->variantChoices[$id] ?? null)
+                ?? $this->resolveName($id, $node['name'], $overrides, $nodes);
 
             match ($node['kind']) {
                 'notable' => $notables[] = ['id' => $id, 'name' => $name],
@@ -61,11 +62,26 @@ final readonly class TreeSummaryBuilder
     }
 
     /**
+     * The name an allocated variant node shows: its pick, else its first effect (PoB
+     * picks that on allocation). Null for any other node.
+     *
+     * @param  array<int, string>  $variants
+     */
+    private function variantName(array $variants, ?int $pick): ?string
+    {
+        if ($pick !== null && isset($variants[$pick])) {
+            return $variants[$pick];
+        }
+
+        return $variants === [] ? null : reset($variants);
+    }
+
+    /**
      * The label a class actually shows at a node: the override target's name when
      * the class remaps it, otherwise the base node's own name.
      *
      * @param  array<int, int>  $overrides
-     * @param  array<int, array{name: string, kind: string}>  $nodes
+     * @param  array<int, array{name: string, kind: string, variants: array<int, string>}>  $nodes
      */
     private function resolveName(int $id, string $baseName, array $overrides, array $nodes): string
     {

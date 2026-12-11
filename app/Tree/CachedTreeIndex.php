@@ -25,9 +25,9 @@ final class CachedTreeIndex implements TreeIndex
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged. v2: classes carry `ascendancyOverrides`.
      */
-    private const string CACHE_SCHEMA = 'v2';
+    private const string CACHE_SCHEMA = 'v3';
 
-    /** @var array<int, array{name: string, kind: string}>|null */
+    /** @var array<int, array{name: string, kind: string, variants: array<int, string>}>|null */
     private ?array $nodes = null;
 
     /** @var array<string, array{overrides: array<int, int>, ascendancies: array<string, string>, ascendancyOverrides: array<string, array<int, int>>}>|null */
@@ -96,20 +96,30 @@ final class CachedTreeIndex implements TreeIndex
     }
 
     /**
-     * @return array<int, array{name: string, kind: string}>
+     * @return array<int, array{name: string, kind: string, variants: array<int, string>}>
      */
     private function buildNodes(): array
     {
         $index = [];
+        $tree = $this->readJson($this->treeDataPath);
+        $effects = is_array($tree['skillOverrides'] ?? null) ? $tree['skillOverrides'] : [];
 
-        foreach ($this->readJson($this->treeDataPath)['nodes'] ?? [] as $id => $node) {
+        foreach ($tree['nodes'] ?? [] as $id => $node) {
             if (! is_numeric($id) || ! is_array($node)) {
                 continue;
+            }
+
+            $variants = [];
+
+            foreach ($node['variantEffects'] ?? [] as $variant) {
+                $effect = (int) ($variant['effect'] ?? 0);
+                $variants[$effect] = (string) ($effects[$effect]['name'] ?? $node['name'] ?? '');
             }
 
             $index[(int) $id] = [
                 'name' => (string) ($node['name'] ?? ''),
                 'kind' => $this->kind($node),
+                'variants' => $variants,
             ];
         }
 
