@@ -39,7 +39,7 @@ final readonly class TreeSummaryBuilder
                 continue;
             }
 
-            $name = $this->variantName($node['variants'] ?? [], $snapshot->allocation->variantChoices[$id] ?? null)
+            $name = $this->variantName($node['variants'], $snapshot->allocation->variantChoices[$id] ?? null)
                 ?? $this->resolveName($id, $node['name'], $overrides, $nodes);
 
             match ($node['kind']) {
