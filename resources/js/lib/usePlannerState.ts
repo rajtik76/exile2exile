@@ -10,10 +10,16 @@ import type {
     ClassDef,
     TreeData,
 } from '@poe2-toolkit/tree-core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { resolveClassId } from '@/lib/classCatalog';
 import { useLoadedGameData } from '@/lib/gameEra';
 import { isNumberArray, isRecord } from '@/lib/guards';
+import {
+    clearTreeDraft,
+    loadTreeDraft,
+    saveTreeDraft,
+    treeDraftKeyFor,
+} from '@/lib/treeDraft';
 import shared from '@/routes/shared';
 import type { TreeSnapshot } from '@/types/tree';
 
@@ -31,6 +37,11 @@ import type { TreeSnapshot } from '@/types/tree';
  * Saving mirrors the build planner's guest model: a first save POSTs the tree
  * and the server redirects into /t/{slug}/edit holding the freshly minted edit
  * token; later saves PUT the same slug from the unlocked editor.
+ *
+ * Like the build planner, the build in progress is autosaved to localStorage, so
+ * a refresh never loses the clicked paths: only the Clear button and a class
+ * switch reset it. A page seeded with a shared build (/tree?from=, a conversion)
+ * shows that build instead and keeps no draft.
  */
 export interface PlannerState {
     allocation: BuildAllocation | null;
@@ -97,7 +108,7 @@ export function usePlannerState(
     // screen has drifted from its saved copy.
     const [lastSaved, setLastSaved] = useState<BuildAllocation | null>(null);
     const [saving, setSaving] = useState(false);
-    const { patch: gamePatch } = useLoadedGameData();
+    const { patch: gamePatch, era: gameEra } = useLoadedGameData();
     const [saved, setSaved] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -212,6 +223,63 @@ export function usePlannerState(
             setSaveError(null);
         }
     }
+
+    // Restore the build in progress once the tree data is in - per saved tree in
+    // its editor, one shared draft on the blank /tree. Render-phase, like the seed:
+    // React re-renders straight away with the restored build. In the editor it
+    // overrides the seed, which stays the saved copy, so the edits read as unsaved.
+    const draftKey = treeDraftKeyFor(mode === 'edit' ? slug : null);
+    const keepsDraft = mode === 'edit' || initialBuild === null;
+    const [restoredFor, setRestoredFor] = useState<string | null>(null);
+
+    if (data && restoredFor !== draftKey) {
+        setRestoredFor(draftKey);
+
+        const draft = keepsDraft
+            ? loadTreeDraft(draftKey, gameEra, data)
+            : null;
+
+        if (draft !== null) {
+            setAllocation(draft.allocation);
+            setSelectedClassId(draft.classId);
+            setAscendancy(draft.ascendancy);
+            setImported(draft.imported);
+            setFrameToken((token) => token + 1);
+        }
+    }
+
+    // Autosave every change. A tree with nothing on it, or exactly its saved copy,
+    // leaves no draft behind.
+    useEffect(() => {
+        if (!data || !keepsDraft || restoredFor !== draftKey) {
+            return;
+        }
+
+        if (allocation === null || allocation === lastSaved) {
+            clearTreeDraft(draftKey);
+
+            return;
+        }
+
+        saveTreeDraft(draftKey, {
+            gameEra,
+            classId,
+            ascendancy,
+            imported,
+            allocation,
+        });
+    }, [
+        data,
+        keepsDraft,
+        restoredFor,
+        draftKey,
+        allocation,
+        lastSaved,
+        gameEra,
+        classId,
+        ascendancy,
+        imported,
+    ]);
 
     const selectClass = (nextClassId: number) => {
         setSelectedClassId(nextClassId);
@@ -345,6 +413,12 @@ export function usePlannerState(
         const options = {
             preserveScroll: true,
             onSuccess: () => {
+                // A first save moves the build to its own editor (and draft key):
+                // the blank /tree starts empty again.
+                if (mode === 'create') {
+                    clearTreeDraft(treeDraftKeyFor(null));
+                }
+
                 setLastSaved(savedAllocation);
                 setSaved(true);
                 window.setTimeout(() => setSaved(false), 2000);

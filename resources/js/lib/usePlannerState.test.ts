@@ -133,6 +133,7 @@ describe('usePlannerState', () => {
         httpForm.processing = false;
         routerMock.post.mockReset();
         routerMock.put.mockReset();
+        window.localStorage.clear();
     });
 
     it('defaults to the first playable class once the tree loads', () => {
@@ -593,5 +594,160 @@ describe('usePlannerState', () => {
         expect(result.current.classId).toBe(0);
         expect(result.current.ascendancy).toBeNull();
         expect(result.current.imported).toBe(false);
+    });
+
+    describe('autosaved draft', () => {
+        const edited = {
+            classId: 0,
+            ascendId: 'Titan',
+            allocated: [100, 101, 200],
+        };
+
+        it('restores the clicked paths after a refresh', () => {
+            const first = renderHook(() => usePlannerState(makeTreeData()));
+
+            act(() => {
+                first.result.current.selectAscendancy('Titan');
+            });
+            act(() => {
+                first.result.current.applyAllocation(edited);
+            });
+            first.unmount();
+
+            const { result } = renderHook(() =>
+                usePlannerState(makeTreeData()),
+            );
+
+            expect(result.current.allocation).toEqual(edited);
+            expect(result.current.classId).toBe(0);
+            expect(result.current.ascendancy).toBe('Titan');
+        });
+
+        it('is gone after the Clear button', () => {
+            const first = renderHook(() => usePlannerState(makeTreeData()));
+
+            act(() => {
+                first.result.current.applyAllocation(edited);
+            });
+            act(() => {
+                first.result.current.clearBuild();
+            });
+            first.unmount();
+
+            const { result } = renderHook(() =>
+                usePlannerState(makeTreeData()),
+            );
+
+            expect(result.current.allocation).toBeNull();
+        });
+
+        it('keeps a class switch, which starts the tree over', () => {
+            const first = renderHook(() => usePlannerState(makeTreeData()));
+
+            act(() => {
+                first.result.current.applyAllocation(edited);
+            });
+            act(() => {
+                first.result.current.selectClass(1);
+            });
+            first.unmount();
+
+            const { result } = renderHook(() =>
+                usePlannerState(makeTreeData()),
+            );
+
+            expect(result.current.classId).toBe(1);
+            expect(result.current.allocation).toEqual({
+                classId: 1,
+                allocated: [],
+            });
+        });
+
+        it('is dropped when written on another game era', () => {
+            window.localStorage.setItem(
+                'tree-draft:new',
+                JSON.stringify({
+                    gameEra: '0.4',
+                    classId: 0,
+                    ascendancy: null,
+                    imported: false,
+                    allocation: edited,
+                }),
+            );
+
+            const { result } = renderHook(() =>
+                usePlannerState(makeTreeData()),
+            );
+
+            expect(result.current.allocation).toBeNull();
+        });
+
+        it('never overrides a shared build the page is seeded with', () => {
+            const first = renderHook(() => usePlannerState(makeTreeData()));
+
+            act(() => {
+                first.result.current.applyAllocation(edited);
+            });
+            first.unmount();
+
+            const { result } = renderHook(() =>
+                usePlannerState(
+                    makeTreeData(),
+                    makeSnapshot({
+                        className: 'Witch',
+                        ascendId: null,
+                        allocated: [100],
+                    }),
+                ),
+            );
+
+            expect(result.current.allocation?.allocated).toEqual([100]);
+        });
+
+        it("keeps the editor's unsaved edits apart per tree, and drops them once saved", () => {
+            routerMock.put.mockImplementation((_url, _payload, options) => {
+                options.onSuccess();
+                options.onFinish();
+            });
+            const seed = makeSnapshot({
+                className: 'Witch',
+                ascendId: null,
+                allocated: [100],
+            });
+            const editor = () =>
+                renderHook(() =>
+                    usePlannerState(makeTreeData(), seed, {
+                        mode: 'edit',
+                        slug: 'abc123',
+                    }),
+                );
+
+            const first = editor();
+
+            act(() => {
+                first.result.current.applyAllocation({
+                    classId: 1,
+                    allocated: [100, 101],
+                });
+            });
+            first.unmount();
+
+            const second = editor();
+
+            expect(second.result.current.allocation?.allocated).toEqual([
+                100, 101,
+            ]);
+            expect(second.result.current.dirty).toBe(true);
+
+            act(() => {
+                second.result.current.save();
+            });
+            second.unmount();
+
+            const third = editor();
+
+            expect(third.result.current.allocation?.allocated).toEqual([100]);
+            expect(third.result.current.dirty).toBe(false);
+        });
     });
 });
