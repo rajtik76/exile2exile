@@ -773,6 +773,60 @@ describe('usePlannerState', () => {
             ).toEqual(edited);
         });
 
+        it('starts the blank planner clean when it is reached from a shared build and no draft exists', () => {
+            const { result, rerender } = renderHook(
+                ({ build }: { build: TreeSnapshot | null }) =>
+                    usePlannerState(makeTreeData(), build),
+                {
+                    initialProps: {
+                        build: makeSnapshot({
+                            className: 'Witch',
+                            ascendId: null,
+                            allocated: [100],
+                        }),
+                    } as { build: TreeSnapshot | null },
+                },
+            );
+
+            expect(result.current.imported).toBe(true);
+
+            rerender({ build: null });
+
+            expect(result.current.allocation).toBeNull();
+            expect(result.current.imported).toBe(false);
+            expect(window.localStorage.getItem('tree-draft:new')).toBeNull();
+        });
+
+        it('keeps the blank draft empty when nodes are clicked while the first save settles', () => {
+            let finish = () => {};
+            routerMock.post.mockImplementation((_url, _payload, options) => {
+                options.onSuccess();
+                finish = options.onFinish;
+            });
+            const { result } = renderHook(() =>
+                usePlannerState(makeTreeData()),
+            );
+
+            act(() => {
+                result.current.applyAllocation(edited);
+            });
+            act(() => {
+                result.current.save();
+            });
+            // Still on the create page: Inertia has not rendered the editor yet.
+            act(() => {
+                result.current.applyAllocation({
+                    ...edited,
+                    allocated: [100, 101],
+                });
+            });
+            act(() => {
+                finish();
+            });
+
+            expect(window.localStorage.getItem('tree-draft:new')).toBeNull();
+        });
+
         it("keeps the editor's unsaved edits apart per tree, and drops them once saved", () => {
             routerMock.put.mockImplementation((_url, _payload, options) => {
                 options.onSuccess();

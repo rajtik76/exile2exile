@@ -111,6 +111,9 @@ export function usePlannerState(
     const { patch: gamePatch, era: gameEra } = useLoadedGameData();
     const [saved, setSaved] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
+    // A first save moved this build to its own editor: the blank /tree's draft
+    // must stay empty however the page swap and the save callbacks interleave.
+    const [movedToEditor, setMovedToEditor] = useState(false);
 
     const buildForm = useHttp({ code: '' });
 
@@ -198,6 +201,17 @@ export function usePlannerState(
     //  - edit → a different edit: wipe and let the seed take the new build in.
     const [lastIdentity, setLastIdentity] = useState(identity);
 
+    function wipe(): void {
+        setAllocation(null);
+        setSelectedClassId(null);
+        setAscendancy(null);
+        setImported(false);
+        setLastSaved(null);
+        setBuildError(null);
+        setSaveError(null);
+        setMovedToEditor(false);
+    }
+
     if (identity !== lastIdentity) {
         const cameFromCreate = lastIdentity === 'create';
 
@@ -214,13 +228,7 @@ export function usePlannerState(
                 );
             }
         } else {
-            setAllocation(null);
-            setSelectedClassId(null);
-            setAscendancy(null);
-            setImported(false);
-            setLastSaved(null);
-            setBuildError(null);
-            setSaveError(null);
+            wipe();
         }
     }
 
@@ -231,12 +239,19 @@ export function usePlannerState(
     const draftKey = treeDraftKeyFor(mode === 'edit' ? slug : null);
     const keepsDraft = mode === 'edit' || initialBuild === null;
     const [restoredFor, setRestoredFor] = useState<string | null>(null);
+    const [seededPage, setSeededPage] = useState(!keepsDraft);
 
-    // A seeded page neither restores nor writes the draft; forgetting the restore
-    // makes the blank /tree reached from it (same mounted page, same key) take the
-    // stored build back instead of saving the shared one over it.
-    if (!keepsDraft && restoredFor !== null) {
+    // A seeded page neither restores nor writes the draft. The blank /tree reached
+    // from it keeps the same mounted page and identity, so the shared build would
+    // stay on screen and be autosaved as the author's own: start that page clean
+    // and restore its draft afresh.
+    if (seededPage === keepsDraft) {
+        setSeededPage(!keepsDraft);
         setRestoredFor(null);
+
+        if (keepsDraft) {
+            wipe();
+        }
     }
 
     if (data && keepsDraft && restoredFor !== draftKey) {
@@ -260,7 +275,11 @@ export function usePlannerState(
             return;
         }
 
-        if (allocation === null || allocation === lastSaved) {
+        if (
+            allocation === null ||
+            allocation === lastSaved ||
+            (mode === 'create' && movedToEditor)
+        ) {
             clearTreeDraft(draftKey);
 
             return;
@@ -280,6 +299,8 @@ export function usePlannerState(
         draftKey,
         allocation,
         lastSaved,
+        mode,
+        movedToEditor,
         gameEra,
         classId,
         ascendancy,
@@ -422,6 +443,7 @@ export function usePlannerState(
                 // editor (and draft key), so the blank page starts empty again. A
                 // shared build saved from /tree?from= never touched that draft.
                 if (mode === 'create' && keepsDraft) {
+                    setMovedToEditor(true);
                     clearTreeDraft(treeDraftKeyFor(null));
                 }
 
