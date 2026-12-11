@@ -627,7 +627,7 @@ test('two items sharing a priority number are rejected', function () {
     ]))->assertInvalid(['sections.act-1.items.slots.body']);
 });
 
-test('an off-hand alongside a two-handed weapon is rejected', function () {
+test('an off-hand alongside a two-handed weapon is rejected in every weapon set', function (string $weapon, string $offhand) {
     $this->post(route('planner.store'), planPayload([
         'sections' => [
             'act-1' => [
@@ -635,11 +635,11 @@ test('an off-hand alongside a two-handed weapon is rejected', function () {
                     'notes' => '',
                     'entries' => [],
                     'slots' => [
-                        'weapon1' => [
+                        $weapon => [
                             'rarity' => 'normal',
                             'base' => ['type' => 'base', 'id' => 'Crude Bow'],
                         ],
-                        'weapon2' => [
+                        $offhand => [
                             'rarity' => 'normal',
                             'base' => ['type' => 'base', 'id' => 'Iron Focus'],
                         ],
@@ -647,8 +647,12 @@ test('an off-hand alongside a two-handed weapon is rejected', function () {
                 ],
             ],
         ],
-    ]))->assertInvalid(['sections.act-1.items.slots.weapon2']);
-});
+    ]))->assertInvalid(["sections.act-1.items.slots.{$offhand}"]);
+})->with([
+    'main set' => ['weapon1', 'weapon2'],
+    'swap set' => ['weapon1swap', 'weapon2swap'],
+    'third set' => ['weapon1set3', 'weapon2set3'],
+]);
 
 test('a two-handed weapon with an empty off-hand is accepted', function () {
     $this->post(route('planner.store'), planPayload([
@@ -680,7 +684,7 @@ test('an item priority above the slot count is rejected', function () {
                         'helmet' => [
                             'rarity' => 'rare',
                             'base' => ['type' => 'base', 'id' => 'Iron Helmet'],
-                            'priority' => 18,
+                            'priority' => PlanSchema::MAX_PRIORITY + 1,
                         ],
                     ],
                 ],

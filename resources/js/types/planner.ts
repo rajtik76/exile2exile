@@ -373,27 +373,62 @@ export const EQUIPMENT_SLOTS: Array<{
     },
 ];
 
+/** One of the three weapon sets; the third needs the Master at Arms "Manifold Master" notable. */
+export type WeaponSetNumber = 1 | 2 | 3;
+
+type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
+
+/** A weapon pair on the doll's `weapon1`/`weapon2` cells under another set's keys and labels. */
+function weaponPair(
+    weaponKey: string,
+    offhandKey: string,
+    suffix: string,
+): [EquipmentSlot, EquipmentSlot] {
+    return [
+        {
+            ...EQUIPMENT_SLOTS.find((slot) => slot.key === 'weapon1')!,
+            key: weaponKey,
+            label: `Weapon (${suffix})`,
+        },
+        {
+            ...EQUIPMENT_SLOTS.find((slot) => slot.key === 'weapon2')!,
+            key: offhandKey,
+            label: `Off-hand (${suffix})`,
+        },
+    ];
+}
+
 /**
- * The weapon-swap set's slots: the same grid cells and base categories as `weapon1`/
- * `weapon2`, since only one set is ever shown on the doll at a time (the author toggles
- * between them). Kept out of {@link EQUIPMENT_SLOTS} - that array drives the doll's
- * fixed layout, and both weapon pairs would otherwise claim the same grid cells.
+ * Each weapon set's weapon and off-hand slot. Set I is the doll's own `weapon1`/
+ * `weapon2`; the swap set and the third set reuse the same grid cells and base
+ * categories, since only one set is ever shown on the doll at a time (the author
+ * toggles between them). Their keys mirror PoB's "Weapon 1 Swap" and "Weapon 1 Set 3".
  */
-export const WEAPON_SWAP_SLOTS: Array<(typeof EQUIPMENT_SLOTS)[number]> = [
-    {
-        ...EQUIPMENT_SLOTS.find((slot) => slot.key === 'weapon1')!,
-        key: 'weapon1swap',
-        label: 'Weapon (Swap)',
-    },
-    {
-        ...EQUIPMENT_SLOTS.find((slot) => slot.key === 'weapon2')!,
-        key: 'weapon2swap',
-        label: 'Off-hand (Swap)',
-    },
+export const WEAPON_SET_SLOTS: Record<
+    WeaponSetNumber,
+    [EquipmentSlot, EquipmentSlot]
+> = {
+    1: [
+        EQUIPMENT_SLOTS.find((slot) => slot.key === 'weapon1')!,
+        EQUIPMENT_SLOTS.find((slot) => slot.key === 'weapon2')!,
+    ],
+    2: weaponPair('weapon1swap', 'weapon2swap', 'Swap'),
+    3: weaponPair('weapon1set3', 'weapon2set3', 'Set III'),
+};
+
+/**
+ * The weapon slots outside {@link EQUIPMENT_SLOTS} (swap set and third set). Kept
+ * out of it because that array drives the doll's fixed layout, and every weapon
+ * pair would otherwise claim the same grid cells.
+ */
+export const ALTERNATE_WEAPON_SLOTS: EquipmentSlot[] = [
+    ...WEAPON_SET_SLOTS[2],
+    ...WEAPON_SET_SLOTS[3],
 ];
 
-/** Total equipment slots (including the swap weapon pair), and thus the count of distinct gearing-priority numbers. */
-export const MAX_PRIORITY = EQUIPMENT_SLOTS.length + WEAPON_SWAP_SLOTS.length;
+/** Total equipment slots (every weapon set included), and thus the count of distinct gearing-priority numbers. */
+export const MAX_PRIORITY =
+    EQUIPMENT_SLOTS.length + ALTERNATE_WEAPON_SLOTS.length;
 
 /** Slot keys with no rare tier in the game (flasks and charms cap at magic). */
 export const NO_RARE_SLOTS = new Set(
@@ -438,6 +473,8 @@ export const SLOT_MAX_SOCKETS: Record<string, number> = {
     weapon2: 4,
     weapon1swap: 4,
     weapon2swap: 4,
+    weapon1set3: 4,
+    weapon2set3: 4,
     body: 4,
     helmet: 3,
     gloves: 3,

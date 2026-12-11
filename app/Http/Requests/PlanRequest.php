@@ -25,6 +25,17 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 abstract class PlanRequest extends FormRequest
 {
+    /**
+     * Each weapon set's main-hand slot mapped to its off-hand slot.
+     *
+     * @var array<string, string>
+     */
+    private const array WEAPON_PAIRS = [
+        'weapon1' => 'weapon2',
+        'weapon1swap' => 'weapon2swap',
+        'weapon1set3' => 'weapon2set3',
+    ];
+
     public function authorize(): bool
     {
         return true;
@@ -209,19 +220,14 @@ abstract class PlanRequest extends FormRequest
             }
 
             // A two-handed main weapon claims the off-hand, so the off-hand must be empty -
-            // checked for both the primary set and the swap set independently.
-            if (self::slotIsTwoHanded($slots['weapon1'] ?? null, $icons) && self::slotHasBase($slots['weapon2'] ?? null)) {
-                $validation->errors()->add(
-                    "sections.{$sectionKey}.items.slots.weapon2",
-                    'An off-hand cannot be used with a two-handed weapon.',
-                );
-            }
-
-            if (self::slotIsTwoHanded($slots['weapon1swap'] ?? null, $icons) && self::slotHasBase($slots['weapon2swap'] ?? null)) {
-                $validation->errors()->add(
-                    "sections.{$sectionKey}.items.slots.weapon2swap",
-                    'An off-hand cannot be used with a two-handed weapon.',
-                );
+            // checked for every weapon set independently.
+            foreach (self::WEAPON_PAIRS as $weapon => $offhand) {
+                if (self::slotIsTwoHanded($slots[$weapon] ?? null, $icons) && self::slotHasBase($slots[$offhand] ?? null)) {
+                    $validation->errors()->add(
+                        "sections.{$sectionKey}.items.slots.{$offhand}",
+                        'An off-hand cannot be used with a two-handed weapon.',
+                    );
+                }
             }
         }
     }

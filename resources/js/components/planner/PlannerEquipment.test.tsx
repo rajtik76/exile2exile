@@ -234,6 +234,47 @@ test('the Swap toggle shows the swap weapon set in the same doll cells', () => {
     expect(screen.getByText('Weapon (Swap)')).toBeTruthy();
 });
 
+test('the third weapon set is offered only once the tree grants it', () => {
+    const { rerender } = render(
+        <ReferencesProvider map={{}}>
+            <PlannerEquipment editable slots={{}} onChange={() => {}} />
+        </ReferencesProvider>,
+    );
+
+    expect(screen.queryAllByRole('button', { name: 'III' })).toHaveLength(0);
+
+    rerender(
+        <ReferencesProvider map={{}}>
+            <PlannerEquipment
+                editable
+                thirdWeaponSet
+                slots={{}}
+                onChange={() => {}}
+            />
+        </ReferencesProvider>,
+    );
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'III' })[0]);
+    expect(screen.getByText('Weapon (Set III)')).toBeTruthy();
+});
+
+test('a planned third-set weapon keeps its set on the doll without the tree grant', () => {
+    render(
+        <ReferencesProvider map={{}}>
+            <PlannerEquipment
+                editable={false}
+                slots={{
+                    weapon1set3: { rarity: 'normal', base: null } as never,
+                }}
+            />
+        </ReferencesProvider>,
+    );
+
+    expect(
+        screen.getAllByRole('button', { name: 'III' }).length,
+    ).toBeGreaterThan(0);
+});
+
 test('switching weapon sets closes an editor left open on the other set', () => {
     render(
         <ReferencesProvider map={{}}>

@@ -417,3 +417,31 @@ it('leaves a unique item without author mods but keeps its properties', function
             ->and($item['props'])->toHaveKeys(['quality', 'armour', 'evasion', 'energyShield', 'block']);
     }
 });
+
+it('maps the third weapon set to its own slots', function () {
+    $xml = <<<'XML'
+    <PathOfBuilding2>
+        <Build level="80" className="Duelist" ascendClassName="Master at Arms" />
+        <Tree activeSpec="1">
+            <Spec classId="3" treeVersion="1_0" nodes="" />
+        </Tree>
+        <Skills />
+        <Items activeItemSet="1">
+            <Item id="1">Rarity: NORMAL
+    Rattling Sceptre</Item>
+            <Item id="2">Rarity: NORMAL
+    Splintered Tower Shield</Item>
+            <ItemSet id="1" weaponSet="3">
+                <Slot name="Weapon 1 Set 3" itemId="1" />
+                <Slot name="Weapon 2 Set 3" itemId="2" />
+            </ItemSet>
+        </Items>
+    </PathOfBuilding2>
+    XML;
+
+    $slots = app(PobPlanMapper::class)->map((new PobImport)->fromXml($xml))['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
+
+    expect($slots['weapon1set3']['base'])->toBe(['type' => 'base', 'id' => 'Rattling Sceptre'])
+        ->and($slots['weapon2set3']['base'])->toBe(['type' => 'base', 'id' => 'Splintered Tower Shield'])
+        ->and($slots)->not->toHaveKey('weapon1');
+});

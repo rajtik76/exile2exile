@@ -1,4 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { weaponSetCount } from '@poe2-toolkit/tree-core';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -489,10 +490,20 @@ function PlannerEdit({
             .catch(() => {});
     }, [data, modMap]);
 
+    // The live tree, shared with the tree section's canvas (one load per page).
+    const { data: treeData } = useTreeData();
     const mode = data.mode as PlanMode;
     const tabs = data.tabs as PlanTab[];
     const sectionKey = activeSectionKey(mode, activeTabId);
     const currentSection = sectionFor(data as PlanData, sectionKey);
+    // The phase's tree grants a third weapon set (Manifold Master), so its gear may fill one.
+    const thirdWeaponSet =
+        treeData !== null &&
+        weaponSetCount(
+            treeData,
+            currentSection.tree.allocation?.allocated ?? [],
+            currentSection.tree.allocation?.variantChoices,
+        ) === 3;
 
     // The chosen class/ascendancy drives the gallery gate, the header label and the
     // faded backdrop, and the portrait is the game's own centre art. The display name
@@ -1023,6 +1034,9 @@ function PlannerEdit({
                                                 ) : key === 'items' ? (
                                                     <PlannerEquipment
                                                         editable
+                                                        thirdWeaponSet={
+                                                            thirdWeaponSet
+                                                        }
                                                         slots={
                                                             currentSection.items
                                                                 .slots ?? {}

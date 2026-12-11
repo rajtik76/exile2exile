@@ -48,6 +48,8 @@ final class PobPlanMapper
         'Weapon 2' => 'weapon2',
         'Weapon 1 Swap' => 'weapon1swap',
         'Weapon 2 Swap' => 'weapon2swap',
+        'Weapon 1 Set 3' => 'weapon1set3',
+        'Weapon 2 Set 3' => 'weapon2set3',
         'Helmet' => 'helmet',
         'Body Armour' => 'body',
         'Gloves' => 'gloves',
