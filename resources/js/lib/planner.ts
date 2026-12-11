@@ -1,4 +1,5 @@
 import { isRecord } from '@/lib/guards';
+import { readDraft, removeDraft, writeDraft } from '@/lib/localDraft';
 import {
     BASE_PHASES,
     MAX_CUSTOM_TABS,
@@ -286,53 +287,21 @@ export function loadDraft(
     key: string,
     gameEra: string | null,
 ): PlanDraft | null {
-    if (typeof window === 'undefined') {
+    const parsed = readDraft(key);
+
+    if (!isPlanDraft(parsed)) {
         return null;
     }
 
-    try {
-        const raw = window.localStorage.getItem(key);
-
-        if (!raw) {
-            return null;
-        }
-
-        const parsed: unknown = JSON.parse(raw);
-
-        if (!isPlanDraft(parsed)) {
-            return null;
-        }
-
-        return (parsed.gameEra ?? PRE_ERA_DRAFT_ERA) === gameEra
-            ? parsed
-            : null;
-    } catch {
-        return null;
-    }
+    return (parsed.gameEra ?? PRE_ERA_DRAFT_ERA) === gameEra ? parsed : null;
 }
 
 export function saveDraft(key: string, draft: PlanDraft): void {
-    if (typeof window === 'undefined') {
-        return;
-    }
-
-    try {
-        window.localStorage.setItem(key, JSON.stringify(draft));
-    } catch {
-        // Quota or private-mode failures are non-fatal - the draft is a convenience.
-    }
+    writeDraft(key, draft);
 }
 
 export function clearDraft(key: string): void {
-    if (typeof window === 'undefined') {
-        return;
-    }
-
-    try {
-        window.localStorage.removeItem(key);
-    } catch {
-        // Ignore - see saveDraft.
-    }
+    removeDraft(key);
 }
 
 export { SECTION_KEYS, SINGLE_KEY };
