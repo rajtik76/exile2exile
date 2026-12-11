@@ -295,8 +295,30 @@ writeJson('mods', mods);
 // moved to UIImages sprite names in 4.5.5 and the extractor only read DDS paths.
 // Both forms resolve now, so any gem miss is a real gap, and the Contract suite
 // would reject it downstream anyway.
+//
+// One exception: an item art path the patch's bundle index does not contain at all.
+// GGG sometimes ships a unique's data before its art (1.0.0.1: three uniques). There
+// is nothing to decode, so the run logs it and the app shows the item without art
+// (ItemCatalog::icon resolves only files present on disk). A path the index does
+// hold but the decoder can't read still fails the run.
+const unshippedItemArt = [];
+
+for (const ddsPath of new Set(
+    Object.values(items.data)
+        .map((item) => item.icon)
+        .filter(Boolean),
+)) {
+    if (items.icons.icons[`${ddsPath.slice(0, -4)}.png`] === undefined && (await source.file(ddsPath)) === null) {
+        unshippedItemArt.push(ddsPath);
+    }
+}
+
+if (unshippedItemArt.length > 0) {
+    console.warn(`items: ${unshippedItemArt.length} icon(s) not in this patch, shipped without art:\n  ${unshippedItemArt.join('\n  ')}`);
+}
+
 for (const [label, report] of [
-    ['items', items.icons.report],
+    ['items', { missing: items.icons.report.missing - unshippedItemArt.length }],
     ['gems', gems.icons.report],
     ['runes', runes.icons.report],
     ['tooltip header', tooltipHeader.report],
