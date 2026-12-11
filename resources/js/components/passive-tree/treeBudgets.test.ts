@@ -1,5 +1,11 @@
+import type { TreeData } from '@poe2-toolkit/tree-core';
 import { expect, test } from 'vitest';
-import { exceededCap, hexColor, pointUsage } from './treeBudgets';
+import {
+    exceededCap,
+    grantedPassivePoints,
+    hexColor,
+    pointUsage,
+} from './treeBudgets';
 import type { PointUsage } from './treeBudgets';
 
 const LIMITS = { basic: 5, weaponSet: 2 };
@@ -59,6 +65,32 @@ test('a step within every budget passes', function () {
 test('a build already over a cap stays editable - only growth is stopped', function () {
     // Before is already past the basic limit, so the step is not blamed on it.
     expect(exceededCap(usage(7), usage(8), LIMITS)).toBeNull();
+});
+
+test('sums the passive points allocated nodes grant, a variant node through its pick', function () {
+    const data = {
+        nodes: {
+            1: { skill: 1, stats: ['Grants 1 Passive Skill Point'] },
+            2: {
+                skill: 2,
+                stats: [],
+                isMultipleChoiceVariant: true,
+                options: [
+                    { id: 20, name: 'A', icon: '', stats: ['+5 to Strength'] },
+                    {
+                        id: 21,
+                        name: 'B',
+                        icon: '',
+                        stats: ['Grants 4 Passive Skill Points'],
+                    },
+                ],
+            },
+            3: { skill: 3, stats: ['Grants 1 Passive Skill Point'] },
+        },
+    } as unknown as TreeData;
+
+    expect(grantedPassivePoints(data, [1, 2], undefined)).toBe(1);
+    expect(grantedPassivePoints(data, [1, 2], { 2: 21 })).toBe(5);
 });
 
 test('formats a numeric colour as a padded CSS hex string', function () {

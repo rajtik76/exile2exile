@@ -1,5 +1,5 @@
-import { WEAPON_SETS } from '@poe2-toolkit/tree-core';
-import type { WeaponSet } from '@poe2-toolkit/tree-core';
+import { effectiveStats, WEAPON_SETS } from '@poe2-toolkit/tree-core';
+import type { TreeData, WeaponSet } from '@poe2-toolkit/tree-core';
 
 /** Per-mode main-tree usage: basic points plus each weapon set's tagged nodes. */
 export interface PointUsage {
@@ -54,6 +54,32 @@ export function pointUsage(
     }
 
     return { basic: basic + Math.max(...Object.values(used)), sets: used };
+}
+
+/** PoB's ModParser pattern for a node that adds to the passive point pool. */
+const GRANTED_POINTS = /^grants (\d+) passive skill points?$/i;
+
+/**
+ * Passive points the allocated nodes add to the basic budget ("Grants 1 Passive
+ * Skill Point" ascendancy nodes, a Pathfinder path's 4), read off each node's
+ * effective stats - a variant node's pick - as PoB sums its `ExtraPoints`.
+ */
+export function grantedPassivePoints(
+    data: TreeData,
+    allocated: Iterable<number>,
+    variantChoices: Record<number, number> | undefined,
+): number {
+    let granted = 0;
+
+    for (const id of allocated) {
+        const node = data.nodes[id];
+
+        for (const line of node ? effectiveStats(node, variantChoices) : []) {
+            granted += Number(GRANTED_POINTS.exec(line)?.[1] ?? 0);
+        }
+    }
+
+    return granted;
 }
 
 /**

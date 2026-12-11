@@ -45,7 +45,7 @@ import {
     variantPickOptions,
 } from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
-import { exceededCap, pointUsage } from './treeBudgets';
+import { exceededCap, grantedPassivePoints, pointUsage } from './treeBudgets';
 import type { PointUsage } from './treeBudgets';
 import {
     BudgetBar,
@@ -184,10 +184,6 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // The only consumer that blits the GGG sprite sheets, so the only one that asks for
     // them - see {@link useTreeData} on why the atlases are opt-in.
     const { data, resources, budget, error } = useTreeData({ resources: true });
-
-    // The GGPK-derived basic-tree cap; falls back only until the extract loads
-    // (handlers early-return while `data` is still null anyway).
-    const pointLimit = budget?.basic ?? FALLBACK_POINT_LIMIT;
 
     const [hovered, setHovered] = useState<number | null>(null);
     // Touch surfaces have no hover, so the cursor-following tooltip never fires
@@ -394,6 +390,15 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             : 0);
     const weaponSetLimit = weaponSetLimitOf(currentAllocation());
 
+    // The GGPK-derived basic-tree cap (falling back only until the extract loads)
+    // plus the points allocated nodes grant, as PoB's `ExtraPoints`.
+    const pointLimitOf = (build: WeaponSetAllocation): number =>
+        (budget?.basic ?? FALLBACK_POINT_LIMIT) +
+        (data
+            ? grantedPassivePoints(data, build.allocated, build.variantChoices)
+            : 0);
+    const pointLimit = pointLimitOf(currentAllocation());
+
     // Set III exists only once a node grants it (Master at Arms' Manifold Master).
     const setCount = data
         ? weaponSetCount(
@@ -405,18 +410,21 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // A paint mode the build lost (set III after unallocating its grant) falls back to basic.
     const activePaintMode: AllocMode = paintMode <= setCount ? paintMode : 0;
 
-    // Ascendancy and free-to-allocate nodes never count toward the main-tree
-    // budgets (see {@link pointUsage}).
+    // Class starts (a PoB import lists them), ascendancy and free-to-allocate
+    // nodes never count toward the main-tree budgets (see {@link pointUsage}).
     const usageOf = (
         allocated: Iterable<number>,
         sets: Record<number, WeaponSet>,
     ): PointUsage =>
-        pointUsage(allocated, sets, (id) =>
-            Boolean(
-                data?.nodes[id]?.ascendancyName ||
-                data?.nodes[id]?.isFreeAllocate,
-            ),
-        );
+        pointUsage(allocated, sets, (id) => {
+            const node = data?.nodes[id];
+
+            return Boolean(
+                node?.ascendancyName ||
+                node?.isFreeAllocate ||
+                node?.classesStart?.length,
+            );
+        });
 
     // The first budget a step would overspend, against the caps of the resulting build.
     const capExceeded = (
@@ -426,7 +434,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         exceededCap(
             usageOf(current.allocated, current.weaponSets),
             usageOf(next.allocated, next.weaponSets),
-            { basic: pointLimit, weaponSet: weaponSetLimitOf(next) },
+            { basic: pointLimitOf(next), weaponSet: weaponSetLimitOf(next) },
         );
 
     const commitAllocation = (
