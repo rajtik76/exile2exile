@@ -1,12 +1,7 @@
 import {
-    alternateClassStarts,
     ascendancyNodeOwner,
-    ascendancyStartNode,
-    buildAscendancyGraph,
-    buildTreeGraph,
     chosenVariantOption,
-    reachable,
-    withVariantPicks,
+    pruneAllocation,
 } from '@poe2-toolkit/tree-core';
 import type {
     AscendancyDef,
@@ -126,12 +121,15 @@ export function migrateTree(
         present.push(id);
     }
 
-    const connected = connectedNodes(
-        current,
-        startNode,
-        present,
-        ascendancy,
-        variantChoices,
+    // What stays connected under PoB's rules, rooted at the class start and at any
+    // start a Pathfinder pick opens. Weapon sets play no part: the editor's per-set
+    // rule rejects states it creates itself.
+    const connected = new Set(
+        pruneAllocation(current, startNode, {
+            allocated: present,
+            weaponSets: {},
+            variantChoices,
+        }).allocated,
     );
 
     const kept: number[] = [];
@@ -210,58 +208,6 @@ function findClassAscendancy(
                 (asc) => asc.id === ascendId || asc.internalId === ascendId,
             ) ?? null
     );
-}
-
-function connectedNodes(
-    data: TreeData,
-    startNode: number,
-    allocated: number[],
-    ascendancy: AscendancyDef | null,
-    variantChoices: Record<number, number>,
-): Set<number> {
-    const onDisc = (id: number) => data.nodes[id]?.ascendancyName !== undefined;
-    // A pick can open another class's start to pathing (Pathfinder's paths) and
-    // unlock conditional nodes, so both join the walk. The graph keeps every
-    // class start: the walk only crosses allocated nodes, so a foreign start
-    // matters only as one of the roots.
-    const connected = reachable(
-        buildTreeGraph(
-            data,
-            undefined,
-            withVariantPicks(data, allocated, variantChoices),
-        ),
-        [startNode, ...alternateClassStarts(data, allocated, variantChoices)],
-        new Set(allocated.filter((id) => !onDisc(id))),
-    );
-
-    if (allocated.includes(startNode)) {
-        connected.add(startNode);
-    }
-
-    const discStart =
-        ascendancy === null
-            ? undefined
-            : ascendancyStartNode(data, ascendancy.id);
-
-    if (ascendancy === null || discStart === undefined) {
-        return connected;
-    }
-
-    const disc = new Set(allocated.filter(onDisc));
-
-    for (const id of reachable(
-        buildAscendancyGraph(data, ascendancy.id),
-        [discStart],
-        disc,
-    )) {
-        connected.add(id);
-    }
-
-    if (disc.has(discStart)) {
-        connected.add(discStart);
-    }
-
-    return connected;
 }
 
 function differs(

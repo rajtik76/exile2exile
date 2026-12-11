@@ -1,4 +1,4 @@
-import { effectiveStats, WEAPON_SETS } from '@poe2-toolkit/tree-core';
+import { pointUsage, WEAPON_SETS } from '@poe2-toolkit/tree-core';
 import type { TreeData, WeaponSet } from '@poe2-toolkit/tree-core';
 
 /** Per-mode main-tree usage: basic points plus each weapon set's tagged nodes. */
@@ -25,61 +25,29 @@ export const hexColor = (color: number): string =>
     `#${color.toString(16).padStart(6, '0')}`;
 
 /**
- * Per-mode main-tree usage, as PoB's `EstimatePlayerProgress` counts it: a node
- * tagged for a weapon set is paid once for every set, so only the most used set
- * costs basic points and the others are free up to their own cap. Nodes outside
- * the main budget (ascendancy, free-to-allocate) never count here; the caller
- * says which ids those are.
+ * Budget usage from tree-core's PoB count (`CountAllocNodes`): a node tagged for a
+ * weapon set is paid once for every set, so only the most used set costs basic
+ * points and the others are free up to their own cap (PoB's
+ * `EstimatePlayerProgress`).
  */
-export function pointUsage(
-    allocated: Iterable<number>,
-    sets: Record<number, WeaponSet>,
-    isOutsideBudget: (id: number) => boolean,
-): PointUsage {
-    let basic = 0;
-    const used: Record<WeaponSet, number> = { 1: 0, 2: 0, 3: 0 };
-
-    for (const id of allocated) {
-        if (isOutsideBudget(id)) {
-            continue;
-        }
-
-        const set = sets[id];
-
-        if (set === undefined) {
-            basic++;
-        } else {
-            used[set]++;
-        }
-    }
-
-    return { basic: basic + Math.max(...Object.values(used)), sets: used };
-}
-
-/** PoB's ModParser pattern for a node that adds to the passive point pool. */
-const GRANTED_POINTS = /^grants (\d+) passive skill points?$/i;
-
-/**
- * Passive points the allocated nodes add to the basic budget ("Grants 1 Passive
- * Skill Point" ascendancy nodes, a Pathfinder path's 4), read off each node's
- * effective stats - a variant node's pick - as PoB sums its `ExtraPoints`.
- */
-export function grantedPassivePoints(
+export function budgetUsage(
     data: TreeData,
-    allocated: Iterable<number>,
-    variantChoices: Record<number, number> | undefined,
-): number {
-    let granted = 0;
+    allocated: readonly number[],
+    weaponSets: Record<number, WeaponSet>,
+): PointUsage {
+    const { main, weaponSets: sets } = pointUsage(data, {
+        allocated,
+        weaponSets,
+    });
+    const counts = Object.values(sets);
 
-    for (const id of allocated) {
-        const node = data.nodes[id];
-
-        for (const line of node ? effectiveStats(node, variantChoices) : []) {
-            granted += Number(GRANTED_POINTS.exec(line)?.[1] ?? 0);
-        }
-    }
-
-    return granted;
+    return {
+        basic:
+            main -
+            counts.reduce((sum, used) => sum + used, 0) +
+            Math.max(...counts),
+        sets,
+    };
 }
 
 /**

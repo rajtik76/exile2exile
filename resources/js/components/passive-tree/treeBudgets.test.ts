@@ -1,42 +1,47 @@
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { expect, test } from 'vitest';
-import {
-    exceededCap,
-    grantedPassivePoints,
-    hexColor,
-    pointUsage,
-} from './treeBudgets';
+import { budgetUsage, exceededCap, hexColor } from './treeBudgets';
 import type { PointUsage } from './treeBudgets';
 
 const LIMITS = { basic: 5, weaponSet: 2 };
-const noneOutside = () => false;
-
 const usage = (basic: number, s1 = 0, s2 = 0, s3 = 0): PointUsage => ({
     basic,
     sets: { 1: s1, 2: s2, 3: s3 },
 });
 
-test('counts basic nodes plus the most used weapon set, skipping nodes outside the budget', function () {
-    // Node 4 is outside the main budget (ascendancy or free). A node tagged for a
-    // set is paid once for every set, so only the most used set (I, two nodes)
-    // costs basic points, as in PoB's EstimatePlayerProgress.
-    const used = pointUsage(
-        [1, 2, 3, 4, 5, 6, 7],
-        { 2: 1, 3: 1, 5: 2, 7: 3 },
-        (id) => id === 4,
-    );
+/** Main-tree nodes 1-7, the Witch start 100 and a free node 200. */
+const DATA = {
+    nodes: {
+        ...Object.fromEntries(
+            [1, 2, 3, 4, 5, 6, 7].map((skill) => [skill, { skill, stats: [] }]),
+        ),
+        100: { skill: 100, stats: [], classesStart: ['Witch'] },
+        200: { skill: 200, stats: [], isFreeAllocate: true },
+    },
+} as unknown as TreeData;
 
-    expect(used).toEqual(usage(4, 2, 1, 1));
+test('basic points are the plain nodes plus the most used weapon set, as PoB pays them', function () {
+    // A node tagged for a set is paid once for every set, so only the most used
+    // set (I, two nodes) costs basic points. The class start and the free node
+    // cost nothing.
+    expect(
+        budgetUsage(DATA, [100, 1, 2, 3, 200, 5, 6, 7], {
+            2: 1,
+            3: 1,
+            5: 2,
+            7: 3,
+        }),
+    ).toEqual(usage(4, 2, 1, 1));
 });
 
 test('the most used set is whichever holds the most nodes', function () {
-    expect(pointUsage([1, 2, 3, 4], { 2: 1, 3: 3, 4: 3 }, noneOutside)).toEqual(
+    expect(budgetUsage(DATA, [1, 2, 3, 4], { 2: 1, 3: 3, 4: 3 })).toEqual(
         usage(3, 1, 0, 2),
     );
 });
 
 test('an empty allocation uses nothing', function () {
-    expect(pointUsage([], {}, noneOutside)).toEqual(usage(0));
+    expect(budgetUsage(DATA, [], {})).toEqual(usage(0));
 });
 
 test('names the first budget a step would overspend', function () {
@@ -65,32 +70,6 @@ test('a step within every budget passes', function () {
 test('a build already over a cap stays editable - only growth is stopped', function () {
     // Before is already past the basic limit, so the step is not blamed on it.
     expect(exceededCap(usage(7), usage(8), LIMITS)).toBeNull();
-});
-
-test('sums the passive points allocated nodes grant, a variant node through its pick', function () {
-    const data = {
-        nodes: {
-            1: { skill: 1, stats: ['Grants 1 Passive Skill Point'] },
-            2: {
-                skill: 2,
-                stats: [],
-                isMultipleChoiceVariant: true,
-                options: [
-                    { id: 20, name: 'A', icon: '', stats: ['+5 to Strength'] },
-                    {
-                        id: 21,
-                        name: 'B',
-                        icon: '',
-                        stats: ['Grants 4 Passive Skill Points'],
-                    },
-                ],
-            },
-            3: { skill: 3, stats: ['Grants 1 Passive Skill Point'] },
-        },
-    } as unknown as TreeData;
-
-    expect(grantedPassivePoints(data, [1, 2], undefined)).toBe(1);
-    expect(grantedPassivePoints(data, [1, 2], { 2: 21 })).toBe(5);
 });
 
 test('formats a numeric colour as a padded CSS hex string', function () {

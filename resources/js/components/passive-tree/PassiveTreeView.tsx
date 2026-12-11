@@ -12,6 +12,7 @@ import {
     WEAPON_SETS,
     weaponSetCount,
     weaponSetPointBonus,
+    passivePointBonus,
     withVariantPicks,
 } from '@poe2-toolkit/tree-core';
 import type {
@@ -45,7 +46,7 @@ import {
     variantPickOptions,
 } from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
-import { exceededCap, grantedPassivePoints, pointUsage } from './treeBudgets';
+import { budgetUsage, exceededCap } from './treeBudgets';
 import type { PointUsage } from './treeBudgets';
 import {
     BudgetBar,
@@ -60,6 +61,9 @@ import { ascendancyPreviewFor, previewFor } from './treePreview';
 /** Caps used only until the GGPK-derived budget extract loads. */
 const FALLBACK_POINT_LIMIT = 123;
 const FALLBACK_WEAPON_SET_LIMIT = 24;
+
+/** Usage until the tree data loads. */
+const NO_USAGE: PointUsage = { basic: 0, sets: { 1: 0, 2: 0, 3: 0 } };
 
 /** Stable empty map, so a build with no weapon sets keeps one reference. */
 const EMPTY_WEAPON_SETS: Record<number, WeaponSet> = {};
@@ -395,7 +399,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const pointLimitOf = (build: WeaponSetAllocation): number =>
         (budget?.basic ?? FALLBACK_POINT_LIMIT) +
         (data
-            ? grantedPassivePoints(data, build.allocated, build.variantChoices)
+            ? passivePointBonus(data, build.allocated, build.variantChoices)
             : 0);
     const pointLimit = pointLimitOf(currentAllocation());
 
@@ -410,21 +414,11 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // A paint mode the build lost (set III after unallocating its grant) falls back to basic.
     const activePaintMode: AllocMode = paintMode <= setCount ? paintMode : 0;
 
-    // Class starts (a PoB import lists them), ascendancy and free-to-allocate
-    // nodes never count toward the main-tree budgets (see {@link pointUsage}).
+    // Main-tree budget usage as PoB counts it (see {@link budgetUsage}).
     const usageOf = (
-        allocated: Iterable<number>,
+        allocated: number[],
         sets: Record<number, WeaponSet>,
-    ): PointUsage =>
-        pointUsage(allocated, sets, (id) => {
-            const node = data?.nodes[id];
-
-            return Boolean(
-                node?.ascendancyName ||
-                node?.isFreeAllocate ||
-                node?.classesStart?.length,
-            );
-        });
+    ): PointUsage => (data ? budgetUsage(data, allocated, sets) : NO_USAGE);
 
     // The first budget a step would overspend, against the caps of the resulting build.
     const capExceeded = (
