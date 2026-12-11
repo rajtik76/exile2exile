@@ -304,4 +304,26 @@ export function clearDraft(key: string): void {
     removeDraft(key);
 }
 
+/**
+ * Whether two tree allocations hold the same nodes and variant picks - what decides
+ * the weapon sets a phase has, whatever order the nodes were taken in.
+ */
+export function sameTreeAllocation(
+    a: TreeAllocation | undefined,
+    b: TreeAllocation | undefined,
+): boolean {
+    const nodes = (allocation: TreeAllocation | undefined) =>
+        JSON.stringify(
+            [...(allocation?.allocated ?? [])].sort((x, y) => x - y),
+        );
+    const picks = (allocation: TreeAllocation | undefined) =>
+        JSON.stringify(
+            Object.entries(allocation?.variantChoices ?? {}).sort(
+                ([x], [y]) => Number(x) - Number(y),
+            ),
+        );
+
+    return nodes(a) === nodes(b) && picks(a) === picks(b);
+}
+
 export { SECTION_KEYS, SINGLE_KEY };

@@ -50,6 +50,7 @@ import {
     nextPhaseTab,
     removeTab,
     saveDraft,
+    sameTreeAllocation,
     sectionFor,
     SECTION_KEYS,
 } from '@/lib/planner';
@@ -504,8 +505,10 @@ function PlannerEdit({
     const sectionKey = activeSectionKey(mode, activeTabId);
     const currentSection = sectionFor(data as PlanData, sectionKey);
     // The phase's tree grants a third weapon set (Manifold Master), so its gear may
-    // fill one: from the tree once it is loaded (it follows every tree edit), from
-    // the server's answer for the saved tree until then.
+    // fill one: from the tree once it is loaded (it follows every tree edit). Until
+    // then the server's answer holds only while the phase's tree is still the saved
+    // one - a restored draft or an import may have changed it, and set III gear
+    // already planned shows either way.
     const thirdWeaponSet =
         treeData !== null
             ? weaponSetCount(
@@ -513,7 +516,11 @@ function PlannerEdit({
                   currentSection.tree.allocation?.allocated ?? [],
                   currentSection.tree.allocation?.variantChoices,
               ) === 3
-            : thirdWeaponSets.includes(sectionKey);
+            : thirdWeaponSets.includes(sectionKey) &&
+              sameTreeAllocation(
+                  currentSection.tree.allocation,
+                  sectionFor(plan, sectionKey).tree.allocation,
+              );
 
     // The chosen class/ascendancy drives the gallery gate, the header label and the
     // faded backdrop, and the portrait is the game's own centre art. The display name

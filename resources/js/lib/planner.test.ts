@@ -17,6 +17,7 @@ import {
     reindex,
     removeTab,
     saveDraft,
+    sameTreeAllocation,
     sectionFor,
     SINGLE_KEY,
 } from '@/lib/planner';
@@ -424,5 +425,30 @@ describe('drafts', () => {
             }),
         );
         expect(loadDraft(key, '0.5')).toBeNull();
+    });
+});
+
+describe('sameTreeAllocation', () => {
+    const tree = (allocated: number[], variantChoices = {}) => ({
+        ...emptyAllocation(),
+        allocated,
+        variantChoices,
+    });
+
+    it('matches the same nodes and picks taken in any order', () => {
+        expect(
+            sameTreeAllocation(
+                tree([3, 1, 2], { 7: 70 }),
+                tree([1, 2, 3], { 7: 70 }),
+            ),
+        ).toBe(true);
+    });
+
+    it('tells apart a different node, a different pick and a missing tree', () => {
+        expect(sameTreeAllocation(tree([1, 2]), tree([1, 3]))).toBe(false);
+        expect(
+            sameTreeAllocation(tree([1], { 7: 70 }), tree([1], { 7: 71 })),
+        ).toBe(false);
+        expect(sameTreeAllocation(tree([1]), undefined)).toBe(false);
     });
 });
