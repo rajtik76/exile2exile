@@ -221,11 +221,13 @@ function connectedNodes(
 ): Set<number> {
     const onDisc = (id: number) => data.nodes[id]?.ascendancyName !== undefined;
     // A pick can open another class's start to pathing (Pathfinder's paths) and
-    // unlock conditional nodes, so both join the walk.
+    // unlock conditional nodes, so both join the walk. The graph keeps every
+    // class start: the walk only crosses allocated nodes, so a foreign start
+    // matters only as one of the roots.
     const connected = reachable(
         buildTreeGraph(
             data,
-            startNode,
+            undefined,
             withVariantPicks(data, allocated, variantChoices),
         ),
         [startNode, ...alternateClassStarts(data, allocated, variantChoices)],
