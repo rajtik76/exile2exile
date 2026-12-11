@@ -797,6 +797,48 @@ describe('usePlannerState', () => {
             expect(window.localStorage.getItem('tree-draft:new')).toBeNull();
         });
 
+        it('keeps a saved shared build on screen in the editor the save leads to', () => {
+            routerMock.post.mockImplementation((_url, _payload, options) => {
+                options.onSuccess();
+                options.onFinish();
+            });
+            const shared = makeSnapshot({
+                className: 'Witch',
+                ascendId: null,
+                allocated: [100],
+            });
+            const { result, rerender } = renderHook(
+                ({
+                    build,
+                    options,
+                }: {
+                    build: TreeSnapshot | null;
+                    options: Parameters<typeof usePlannerState>[2];
+                }) => usePlannerState(makeTreeData(), build, options),
+                {
+                    initialProps: {
+                        build: shared,
+                        options: { mode: 'create', slug: null },
+                    } as {
+                        build: TreeSnapshot | null;
+                        options: Parameters<typeof usePlannerState>[2];
+                    },
+                },
+            );
+
+            act(() => {
+                result.current.save();
+            });
+            rerender({
+                build: shared,
+                options: { mode: 'edit', slug: 'abc123' },
+            });
+
+            expect(result.current.allocation?.allocated).toEqual([100]);
+            expect(result.current.classId).toBe(1);
+            expect(result.current.dirty).toBe(false);
+        });
+
         it('keeps the blank draft empty when nodes are clicked while the first save settles', () => {
             let finish = () => {};
             routerMock.post.mockImplementation((_url, _payload, options) => {

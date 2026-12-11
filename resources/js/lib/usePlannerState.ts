@@ -244,12 +244,13 @@ export function usePlannerState(
     // A seeded page neither restores nor writes the draft. The blank /tree reached
     // from it keeps the same mounted page and identity, so the shared build would
     // stay on screen and be autosaved as the author's own: start that page clean
-    // and restore its draft afresh.
+    // and restore its draft afresh. Saving the shared build leads to its editor
+    // instead, which adopts the tree on screen as the saved copy (see above).
     if (seededPage === keepsDraft) {
         setSeededPage(!keepsDraft);
         setRestoredFor(null);
 
-        if (keepsDraft) {
+        if (keepsDraft && mode === 'create') {
             wipe();
         }
     }
