@@ -35,6 +35,15 @@ interface TreeIndex
     public function classes(): array;
 
     /**
+     * The nodes that grant an additional weapon set ("Gain an additional Weapon Set",
+     * Master at Arms' Manifold Master): `true` for a node whose own stats say so, or
+     * the effect ids that do for a 1.0 variant node (it speaks through its pick).
+     *
+     * @return array<int, true|list<int>>
+     */
+    public function weaponSetGrants(): array;
+
+    /**
      * The display name of a build's stored ascendancy within its class, or null
      * when either is unset or the class carries no such ascendancy.
      *

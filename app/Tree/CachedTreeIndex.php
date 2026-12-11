@@ -27,11 +27,17 @@ final class CachedTreeIndex implements TreeIndex
      */
     private const string CACHE_SCHEMA = 'v3';
 
+    /** tree-core's (and PoB's) `AdditionalWeaponSet` stat line. */
+    private const string ADDITIONAL_WEAPON_SET = '/^gain an additional weapon set$/i';
+
     /** @var array<int, array{name: string, kind: string, variants: array<int, string>}>|null */
     private ?array $nodes = null;
 
     /** @var array<string, array{overrides: array<int, int>, ascendancies: array<string, string>, ascendancyOverrides: array<string, array<int, int>>}>|null */
     private ?array $classes = null;
+
+    /** @var array<int, true|list<int>>|null */
+    private ?array $weaponSetGrants = null;
 
     public function __construct(
         private readonly Cache $cache,
@@ -55,6 +61,15 @@ final class CachedTreeIndex implements TreeIndex
         return $this->classes ??= $this->cache->rememberForever(
             "ggg.tree.classes:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildClasses(),
+        );
+    }
+
+    #[\Override]
+    public function weaponSetGrants(): array
+    {
+        return $this->weaponSetGrants ??= $this->cache->rememberForever(
+            "ggg.tree.weapon-set-grants:{$this->dataVersion}:".self::CACHE_SCHEMA,
+            fn (): array => $this->buildWeaponSetGrants(),
         );
     }
 
@@ -93,6 +108,57 @@ final class CachedTreeIndex implements TreeIndex
         }
 
         return null;
+    }
+
+    /**
+     * @return array<int, true|list<int>>
+     */
+    private function buildWeaponSetGrants(): array
+    {
+        $grants = [];
+
+        foreach ($this->readJson($this->treeDataPath)['nodes'] ?? [] as $id => $node) {
+            if (! is_numeric($id) || ! is_array($node)) {
+                continue;
+            }
+
+            if (($node['isMultipleChoiceVariant'] ?? false) === true) {
+                $effects = [];
+
+                foreach ($node['variantEffects'] ?? [] as $variant) {
+                    if ($this->grantsWeaponSet($variant['stats'] ?? [])) {
+                        $effects[] = (int) ($variant['effect'] ?? 0);
+                    }
+                }
+
+                if ($effects !== []) {
+                    $grants[(int) $id] = $effects;
+                }
+            } elseif ($this->grantsWeaponSet($node['stats'] ?? [])) {
+                $grants[(int) $id] = true;
+            }
+        }
+
+        return $grants;
+    }
+
+    /**
+     * Whether stat lines (a multi-line stat split into its lines) grant an
+     * additional weapon set, matched as tree-core's `weaponSetCount` does.
+     *
+     * @param  array<mixed>  $stats
+     */
+    private function grantsWeaponSet(array $stats): bool
+    {
+        foreach ($stats as $stat) {
+            foreach (explode("\n", (string) $stat) as $line) {
+                if (preg_match(self::ADDITIONAL_WEAPON_SET, trim($line)) === 1) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

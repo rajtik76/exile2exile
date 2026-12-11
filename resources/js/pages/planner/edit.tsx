@@ -180,6 +180,11 @@ interface PlannerEditProps {
      * passive tree just to label the header and its backdrop art.
      */
     ascendancyName: string | null;
+    /**
+     * Phases whose saved tree grants a third weapon set, worked out on the server so
+     * the gear section offers it before the lazily loaded tree arrives.
+     */
+    thirdWeaponSets?: string[];
     conversion?: PlanConversion | null;
 }
 
@@ -220,6 +225,7 @@ function PlannerEdit({
     references,
     mods,
     ascendancyName,
+    thirdWeaponSets = [],
     draftKeyOverride,
     notice = null,
 }: PlannerEditProps & { draftKeyOverride?: string; notice?: ReactNode }) {
@@ -497,14 +503,17 @@ function PlannerEdit({
     const tabs = data.tabs as PlanTab[];
     const sectionKey = activeSectionKey(mode, activeTabId);
     const currentSection = sectionFor(data as PlanData, sectionKey);
-    // The phase's tree grants a third weapon set (Manifold Master), so its gear may fill one.
+    // The phase's tree grants a third weapon set (Manifold Master), so its gear may
+    // fill one: from the tree once it is loaded (it follows every tree edit), from
+    // the server's answer for the saved tree until then.
     const thirdWeaponSet =
-        treeData !== null &&
-        weaponSetCount(
-            treeData,
-            currentSection.tree.allocation?.allocated ?? [],
-            currentSection.tree.allocation?.variantChoices,
-        ) === 3;
+        treeData !== null
+            ? weaponSetCount(
+                  treeData,
+                  currentSection.tree.allocation?.allocated ?? [],
+                  currentSection.tree.allocation?.variantChoices,
+              ) === 3
+            : thirdWeaponSets.includes(sectionKey);
 
     // The chosen class/ascendancy drives the gallery gate, the header label and the
     // faded backdrop, and the portrait is the game's own centre art. The display name
