@@ -123,14 +123,16 @@ export default function ReleaseNews() {
                 <p>
                     Four things worth knowing before you plan a build. Read the
                     short version here, or go straight to{' '}
-                    <a
-                        href={ANNOUNCEMENT_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        the official announcement
-                    </a>
-                    .
+                    <span className="whitespace-nowrap">
+                        <a
+                            href={ANNOUNCEMENT_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            the official announcement
+                        </a>
+                        .
+                    </span>
                 </p>
             </div>
 
