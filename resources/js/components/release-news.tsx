@@ -97,7 +97,7 @@ export const LEAVES: Leaf[] = [
 ];
 
 /**
- * What 1.0 brings, as a slanted image accordion under the launch countdown.
+ * What 1.0 brings, as a slanted image accordion under the league strip.
  * The leaves take turns on their own; a thin bar on the open leaf runs out
  * before the next one opens. Hover and focus open a leaf and hold the turn,
  * and so does scrolling the row out of view. On phones the same leaves run
@@ -141,6 +141,7 @@ export default function ReleaseNews() {
 
             <div
                 className={paused ? 'leaves is-paused' : 'leaves'}
+                style={leafWeights(openIndex)}
                 ref={leavesRef}
                 onPointerEnter={() => setHovered(true)}
                 onPointerLeave={() => setHovered(false)}
@@ -151,6 +152,7 @@ export default function ReleaseNews() {
                     <LeafPanel
                         key={leaf.anchor}
                         leaf={leaf}
+                        index={index}
                         open={index === openIndex}
                         onOpen={() => setOpenIndex(index)}
                         onTurnEnd={openNext}
@@ -279,13 +281,43 @@ function useInView(ref: RefObject<HTMLElement | null>) {
     return inView;
 }
 
+/** How much more of the row the open leaf takes than a closed one. */
+const OPEN_WEIGHT = 4.2;
+
+/**
+ * The row's weights: one animated number per leaf (registered in landing.css),
+ * 1 for a closed leaf and OPEN_WEIGHT for the open one, plus their sum.
+ */
+function leafWeights(openIndex: number): CSSProperties {
+    const weights = Object.fromEntries(
+        LEAVES.map((_, index) => [
+            `--leaf-g${index}`,
+            index === openIndex ? OPEN_WEIGHT : 1,
+        ]),
+    );
+
+    return {
+        ...weights,
+        '--leaves': LEAVES.length,
+        '--leaf-grow': OPEN_WEIGHT,
+        '--leaf-sum': `calc(${LEAVES.map((_, index) => `var(--leaf-g${index})`).join(' + ')})`,
+    } as CSSProperties;
+}
+
+/**
+ * One leaf of the row. It reads its own weight and the weights of the leaves
+ * before it, which landing.css turns into a width and a transform, so a turn
+ * moves the leaves without shifting the layout.
+ */
 function LeafPanel({
     leaf,
+    index,
     open,
     onOpen,
     onTurnEnd,
 }: {
     leaf: Leaf;
+    index: number;
     open: boolean;
     onOpen: () => void;
     onTurnEnd: () => void;
@@ -297,6 +329,15 @@ function LeafPanel({
             className={['leaf', open && 'is-open', leaf.busyArt && 'is-busy']
                 .filter(Boolean)
                 .join(' ')}
+            style={
+                {
+                    '--leaf-i': index,
+                    '--leaf-g': `var(--leaf-g${index})`,
+                    '--leaf-before': `calc(0${LEAVES.slice(0, index)
+                        .map((_, before) => ` + var(--leaf-g${before})`)
+                        .join('')})`,
+                } as CSSProperties
+            }
             onPointerEnter={onOpen}
             onFocus={onOpen}
         >

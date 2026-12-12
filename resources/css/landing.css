@@ -194,9 +194,23 @@
     filter: drop-shadow(0 0 2px #3fb2ff);
 }
 
+/* An SVG animation repaints the icon every frame, so the sparkle runs and the
+   glint (a SMIL animation CSS cannot pause) is drawn only while the lit
+   drawing that carries them is shown. */
+.landing .tool-icon .glint {
+    display: none;
+}
+
+.landing .tool:is(:hover, :focus-visible) .tool-icon .glint {
+    display: inline;
+}
+
 .landing .tool-icon .sparkle {
     transform-box: fill-box;
     transform-origin: center;
+}
+
+.landing .tool:is(:hover, :focus-visible) .tool-icon .sparkle {
     animation: sparkle 1.8s ease-in-out infinite;
 }
 
@@ -293,7 +307,7 @@
         animation: none !important;
     }
 
-    .landing .tool-icon .glint {
+    .landing .tool:is(:hover, :focus-visible) .tool-icon .glint {
         display: none;
     }
 }
@@ -355,10 +369,10 @@
     animation: landing-beat 1s ease-in-out infinite;
 }
 
+/* Opacity only, so the compositor runs it and the badge never repaints. */
 @keyframes landing-beat {
     50% {
         opacity: 0.25;
-        box-shadow: 0 0 2px #fff;
     }
 }
 
@@ -524,17 +538,67 @@
     text-decoration-color: var(--ember-text);
 }
 
-.landing .leaves {
-    display: flex;
+/* Each leaf's share of the row, one registered number per leaf in LEAVES
+   (release-news.tsx sets 1, or the open weight). Registered so they animate;
+   all of them live on the row and run on one transition, so every leaf reads the
+   same in-between weights each frame and the leaves always meet edge to edge. */
+@property --leaf-g0 {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
 }
 
+@property --leaf-g1 {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+@property --leaf-g2 {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+@property --leaf-g3 {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+.landing .leaves {
+    --leaf-ease: 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
+    position: relative;
+    display: flex;
+    container-type: inline-size;
+    transition:
+        --leaf-g0 var(--leaf-ease),
+        --leaf-g1 var(--leaf-ease),
+        --leaf-g2 var(--leaf-ease),
+        --leaf-g3 var(--leaf-ease);
+}
+
+/* The leaves share the row like flex items, by their weights, overlapping by the
+   slant. Every leaf sits at the row's left edge and is moved into its slot by a
+   transform, so a turn changes only widths and transforms - which don't count
+   as layout shifts - instead of pushing the neighbours along. */
 .landing .leaf {
     --edge: #665e56;
-    position: relative;
-    flex: 1 1 0;
-    min-width: 0;
+    --leaf-free: calc(
+        100cqw + (var(--leaves) - 1) * (var(--slant) - var(--gap))
+    );
+    --leaf-unit: calc(var(--leaf-free) / var(--leaf-sum));
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: calc(var(--leaf-g) * var(--leaf-unit));
     overflow: hidden;
-    margin-inline-start: calc(var(--slant) * -1 + var(--gap));
+    transform: translateX(
+        calc(
+            var(--leaf-before) * var(--leaf-unit) + var(--leaf-i) *
+                (var(--gap) - var(--slant))
+        )
+    );
     clip-path: polygon(
         var(--slant) 0,
         100% 0,
@@ -542,15 +606,9 @@
         0 100%
     );
     background: linear-gradient(180deg, var(--edge), #463e37 60%, var(--edge));
-    transition: flex-grow 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
-}
-
-.landing .leaf:first-child {
-    margin-inline-start: 0;
 }
 
 .landing .leaf.is-open {
-    flex-grow: 4.2;
     --edge: #ff6a00;
 }
 
@@ -730,9 +788,17 @@
     position: absolute;
     z-index: 1;
     left: calc(var(--slant) + 28px);
-    right: calc(var(--slant) + 28px);
+    /* Sized to the open leaf, not the current one, so the copy never rewraps
+       (and so never shifts) while its leaf grows or shrinks. */
+    width: min(
+        640px,
+        calc(
+            var(--leaf-free) * var(--leaf-grow) /
+                (var(--leaves) - 1 + var(--leaf-grow)) - 2 *
+                (var(--slant) + 28px)
+        )
+    );
     bottom: clamp(26px, 2.6vw, 44px);
-    max-width: 640px;
     opacity: 0;
     transform: translateY(14px);
     pointer-events: none;
@@ -905,9 +971,13 @@
 
     .landing .leaf,
     .landing .leaf.is-open {
+        position: relative;
         flex: 0 0 100%;
+        width: auto;
         height: clamp(380px, calc(100svh - 380px), 560px);
         margin: 0;
+        transform: none;
+        transition: none;
         clip-path: none;
         background: none;
         scroll-snap-align: start;
@@ -937,6 +1007,7 @@
     .landing .leaf.is-open .leaf-body {
         left: 20px;
         right: 20px;
+        width: auto;
         bottom: 22px;
         opacity: 1;
         transform: none;
@@ -958,6 +1029,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .landing .leaves,
     .landing .leaf,
     .landing .leaf * {
         transition: none;
