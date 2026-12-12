@@ -19,6 +19,8 @@ enum NeversinkStyle: string
     case Vaal = 'vaal';
     case Zen = 'zen';
     case Aura = 'aura';
+    case Nebula = 'nebula';
+    case Sunprism = 'sunprism';
 
     public static function default(): self
     {
@@ -35,6 +37,8 @@ enum NeversinkStyle: string
             self::Vaal => 'Vaal',
             self::Zen => 'Zen',
             self::Aura => 'Aura',
+            self::Nebula => 'Nebula',
+            self::Sunprism => 'Sunprism',
         };
     }
 
@@ -49,6 +53,8 @@ enum NeversinkStyle: string
             self::Vaal => '#c0392b',
             self::Zen => '#4ea86b',
             self::Aura => '#22d3ee',
+            self::Nebula => '#ec78b8',
+            self::Sunprism => '#00f0be',
         };
     }
 

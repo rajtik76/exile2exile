@@ -4,6 +4,7 @@ This directory holds NeverSink's Indepth Loot Filter for Path of Exile 2, vendor
 verbatim and used under the MIT License (see `LICENSE`, Copyright (c) 2026 NeverSink).
 
 Source: https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2
+Vendored version: 1.0.0a (STYLE variants except CUSTOMSOUNDS; the root filters are `default`).
 
 ## How it's used
 
