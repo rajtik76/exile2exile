@@ -14,7 +14,9 @@ use Illuminate\Console\Command;
  * Refresh the local poe2scout price snapshot ({@see EconomyPrice}) on the API's 6-hour
  * cadence (schedule in routes/console.php). The loot-filter generator reads this
  * snapshot, never poe2scout live, so a slow or down API degrades to slightly-stale
- * prices, not a broken filter.
+ * prices, not a broken filter. Once a league syncs in a default run, prices of every
+ * league outside it are dropped, so a finished league never outlives its successor.
+ * An explicit `--league` run only refreshes and never prunes.
  */
 #[Signature('poe2:sync-economy {--league=* : Canonical league name(s) to sync; defaults to config or the current league}')]
 #[Description('Refresh the cached poe2scout economy prices (currency + uniques) for the current league')]
@@ -34,10 +36,13 @@ class SyncEconomyPrices extends Command
         }
 
         $failed = 0;
+        $synced = 0;
 
         foreach ($leagues as $league) {
             try {
-                $this->syncLeague($client, $league);
+                if ($this->syncLeague($client, $league) > 0) {
+                    $synced++;
+                }
             } catch (\Throwable $e) {
                 // Isolate a per-league API failure so the remaining leagues still sync - the
                 // cached snapshot is meant to degrade to stale prices, not break the run.
@@ -45,6 +50,10 @@ class SyncEconomyPrices extends Command
                 $this->error("  Failed to sync \"{$league}\": {$e->getMessage()}");
                 report($e);
             }
+        }
+
+        if ($synced > 0 && $this->option('league') === []) {
+            $this->pruneOtherLeagues($leagues);
         }
 
         // Only a total wash-out is a command failure; a partial sync is still progress.
@@ -81,9 +90,9 @@ class SyncEconomyPrices extends Command
     /**
      * Pull every priced item in one league - currency-family stackables and uniques,
      * across all their categories - and upsert them into the local snapshot in bounded
-     * batches.
+     * batches. Returns the number of prices cached.
      */
-    private function syncLeague(Poe2ScoutClient $client, string $league): void
+    private function syncLeague(Poe2ScoutClient $client, string $league): int
     {
         $this->info("Syncing economy prices for \"{$league}\"…");
 
@@ -107,6 +116,23 @@ class SyncEconomyPrices extends Command
         }
 
         $this->info("  {$total} prices cached for \"{$league}\".");
+
+        return $total;
+    }
+
+    /**
+     * Drop the prices of every league this run did not resolve. A league that failed
+     * this run keeps its rows: it is still wanted, only stale.
+     *
+     * @param  list<string>  $leagues
+     */
+    private function pruneOtherLeagues(array $leagues): void
+    {
+        $deleted = EconomyPrice::query()->whereNotIn('league', $leagues)->delete();
+
+        if ($deleted > 0) {
+            $this->info("Removed {$deleted} prices of other leagues.");
+        }
     }
 
     /**
