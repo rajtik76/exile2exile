@@ -331,7 +331,7 @@
     color: #b1a497;
 }
 
-/* "Final days": an ember call-out with a beating dot. */
+/* "Current league": a solid ember badge with a beating dot, readable over the art. */
 .landing .launch-phase {
     display: inline-flex;
     align-items: center;
@@ -340,8 +340,9 @@
     padding: 1px 9px 2px 8px;
     line-height: 1.2;
     border: 1px solid #ff6a00;
-    background: #ff6a001f;
-    color: var(--ember-text);
+    /* A shade under the brand ember, so white text keeps its contrast. */
+    background: #e05a00;
+    color: #fff;
 }
 
 .landing .launch-phase::before {
@@ -349,15 +350,15 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #ff6a00;
-    box-shadow: 0 0 8px #ff6a00;
+    background: #fff;
+    box-shadow: 0 0 8px #fff;
     animation: landing-beat 1s ease-in-out infinite;
 }
 
 @keyframes landing-beat {
     50% {
         opacity: 0.25;
-        box-shadow: 0 0 2px #ff6a00;
+        box-shadow: 0 0 2px #fff;
     }
 }
 
@@ -403,6 +404,7 @@
     left: 0;
     z-index: -1;
     width: auto;
+    max-width: none;
     height: 100%;
     mask-image:
         linear-gradient(90deg, #000 55%, transparent),
@@ -450,6 +452,13 @@
 
     .landing .launch-label {
         justify-content: center;
+    }
+
+    /* Just the league on a phone: the tools below carry the calls to action. */
+    .landing .league-since,
+    .landing .league .launch-local,
+    .landing .league .cta.league-play {
+        display: none;
     }
 }
 
@@ -852,8 +861,10 @@
         font-size: clamp(24px, 6.6vw, 34px);
     }
 
+    /* The intro drops under the heading, left-aligned, at full width. */
     .landing .chronicle-head > p {
-        display: none;
+        max-width: none;
+        text-align: left;
     }
 
     .landing .leaves {
@@ -1062,8 +1073,8 @@
         margin-inline: max(1.5%, calc((100% - 2172px) / 2));
     }
 
-    /* The countdown and the accordion fill the first screen; the leaves take
-       whatever height the countdown leaves, within sane bounds. */
+    /* The league strip and the accordion fill the first screen; the leaves take
+       whatever height the strip leaves, within sane bounds. */
     .landing .release {
         display: flex;
         flex-direction: column;

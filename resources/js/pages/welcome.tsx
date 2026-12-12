@@ -25,6 +25,7 @@ export default function Welcome() {
                 </h1>
                 <div className="release">
                     <LeagueBanner />
+                    <div className="rule" aria-hidden />
                     <ReleaseNews />
                 </div>
                 <ToolsShelf />

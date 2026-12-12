@@ -27,7 +27,9 @@ export default function LeagueBanner() {
                 <div>
                     <p className="launch-label">
                         <span className="launch-phase">Current league</span>
-                        Path of Exile 2, since December 11, 2026
+                        <span className="league-since">
+                            Path of Exile 2, since December 11, 2026
+                        </span>
                     </p>
                     <h2 id="league-title">{CURRENT_LEAGUE}</h2>
                     <p className="launch-local">
@@ -36,7 +38,7 @@ export default function LeagueBanner() {
                     </p>
                 </div>
                 <a
-                    className="cta cta-small"
+                    className="cta cta-small league-play"
                     href="https://pathofexile2.com"
                     target="_blank"
                     rel="noopener noreferrer"
