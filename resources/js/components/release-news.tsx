@@ -24,6 +24,8 @@ type Leaf = {
     art: string;
     /** The phone carousel's lighter copy of the art. */
     artSmall: string;
+    /** Busy art that needs a deeper veil behind the copy. */
+    busyArt?: boolean;
 };
 
 /** Summaries of the official 1.0 announcement; each leaf links to its section there. */
@@ -90,6 +92,7 @@ export const LEAVES: Leaf[] = [
         anchor: 'other',
         art: treeArt,
         artSmall: treeArtSmall,
+        busyArt: true,
     },
 ];
 
@@ -291,7 +294,9 @@ function LeafPanel({
 
     return (
         <article
-            className={open ? 'leaf is-open' : 'leaf'}
+            className={['leaf', open && 'is-open', leaf.busyArt && 'is-busy']
+                .filter(Boolean)
+                .join(' ')}
             onPointerEnter={onOpen}
             onFocus={onOpen}
         >

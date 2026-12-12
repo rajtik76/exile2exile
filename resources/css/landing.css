@@ -389,9 +389,14 @@
 }
 
 /* The current league: a full-width painted strip, as tall as the launch row it
-   replaced, the copy on its dark right side. */
+   replaced. Its height is fixed, so the art's width is known and the copy can
+   start right where the fortress ends, at any window width. */
 .landing .league {
-    padding-bottom: clamp(16px, 1.6vw, 28px);
+    --league-h: clamp(104px, 7.6vw, 150px);
+    display: flex;
+    align-items: center;
+    height: var(--league-h);
+    padding-block: 0;
     overflow: hidden;
     isolation: isolate;
 }
@@ -412,9 +417,10 @@
     mask-composite: intersect;
 }
 
+/* The fortress and moon fill about three strip-heights of the art. */
 .landing .league .launch-top {
-    width: min(62%, 860px);
-    margin-left: auto;
+    flex: 1;
+    padding-left: calc(var(--league-h) * 2.9);
 }
 
 .landing .league .launch-local {
@@ -422,9 +428,14 @@
 }
 
 @media (max-width: 1100px) {
+    .landing .league {
+        display: block;
+        height: auto;
+        padding-block: clamp(16px, 1.6vw, 28px);
+    }
+
     .landing .league .launch-top {
-        width: auto;
-        margin-left: 0;
+        padding-left: 0;
     }
 
     /* The copy now spans the art; a veil keeps it readable. */
@@ -440,12 +451,6 @@
 @media (max-width: 820px) {
     .landing .launch-top {
         flex-direction: column;
-        align-items: flex-start;
-    }
-}
-
-@media (max-width: 520px) {
-    .landing .launch-top {
         align-items: center;
         text-align: center;
     }
@@ -454,10 +459,16 @@
         justify-content: center;
     }
 
-    /* Just the league on a phone: the tools below carry the calls to action. */
-    .landing .league-since,
-    .landing .league .launch-local,
+    /* Below the desktop row the news cards right under it carry the calls to action. */
     .landing .league .cta.league-play {
+        display: none;
+    }
+}
+
+@media (max-width: 520px) {
+    /* Just the league on a phone. */
+    .landing .league-since,
+    .landing .league .launch-local {
         display: none;
     }
 }
@@ -474,7 +485,7 @@
 
 .landing .chronicle-head {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 1rem 2rem;
     margin-bottom: clamp(14px, 1.4vw, 24px);
@@ -593,6 +604,20 @@
         linear-gradient(180deg, #05080c00 35%, #05080cb3 72%, #05080cf2),
         linear-gradient(90deg, #05080c80, transparent 40%);
     pointer-events: none;
+}
+
+/* Busy art: the veil starts higher and runs darker behind the copy, while the
+   top of the picture keeps its full strength. */
+.landing .leaf.is-busy::after {
+    background:
+        linear-gradient(
+            180deg,
+            #05080c00 22%,
+            #05080cb3 46%,
+            #05080ceb 66%,
+            #05080cf7
+        ),
+        linear-gradient(90deg, #05080cb3, transparent 55%);
 }
 
 .landing .leaf-dots {
