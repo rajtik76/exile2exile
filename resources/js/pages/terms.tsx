@@ -40,11 +40,12 @@ export default function Terms() {
                 </p>
             </LegalSection>
 
-            <LegalSection heading="Your account and content">
+            <LegalSection heading="Your content">
                 <p>
-                    If you create an account, you're responsible for keeping it
-                    secure. The builds you import stay yours - you just give me
-                    permission to process them so I can show you the comparison.
+                    The trees and builds you save stay yours - you just give me
+                    permission to store them and show them to anyone with their
+                    link. Keep the edit link safe: whoever has it can change or
+                    delete the build.
                 </p>
             </LegalSection>
 

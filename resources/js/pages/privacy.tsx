@@ -8,38 +8,51 @@ export default function Privacy() {
         <LegalPage backdrop title="Privacy Policy" dated>
             <LegalSection heading="The short version">
                 <p>
-                    {appName} is a free, fan-made tool. I collect as little as
-                    possible, I don't sell your data, and I don't run ads or
-                    third-party tracking - and my own analytics never identifies
-                    you.
+                    {appName} is a free, fan-made tool with no accounts. I
+                    collect as little as possible, I don't sell your data, and I
+                    don't run ads or third-party tracking - and my own analytics
+                    never identifies you.
                 </p>
             </LegalSection>
 
             <LegalSection heading="What I collect">
                 <p>
-                    <strong>Builds you import.</strong> When you paste a Path of
-                    Building code or a build link, I process it to generate the
-                    comparison. You don't need an account to do this.
+                    <strong>Trees and builds you save.</strong> When you save a
+                    passive tree or a build plan, I store what you put in it -
+                    the build, its title and your notes - under its own link.
+                    Anyone with that link can view it; only the secret edit link
+                    can change or delete it. There are no accounts, so nothing
+                    ties it to you.
                 </p>
                 <p>
-                    <strong>Account details.</strong> If you choose to create an
-                    account, I store your email address and a hashed password.
-                    That's it.
+                    <strong>Builds you import.</strong> When you paste a Path of
+                    Building code or a pobb.in link, I process it to fill in a
+                    new build plan. Nothing is stored until you save the plan.
+                </p>
+                <p>
+                    <strong>Patch webhook.</strong> If you subscribe a URL to
+                    the patch webhook, I store that URL and its signing secret
+                    so I can notify it when a new patch ships.
                 </p>
                 <p>
                     <strong>Basic logs.</strong> My server keeps standard
                     request logs (such as your IP address and browser) to keep
                     the site secure and prevent abuse.
                 </p>
+                <p>
+                    <strong>Error reports.</strong> When something breaks, the
+                    error is sent to my own error tracker so I can fix it. These
+                    reports leave out personal data such as your IP address.
+                </p>
             </LegalSection>
 
             <LegalSection heading="Cookies">
                 <p>
-                    I only use the cookies needed to run the site and keep you
-                    signed in. No advertising or analytics cookies.
-                    Specifically: a session cookie and a CSRF token to operate
-                    the site securely, plus two small preference cookies that
-                    remember your theme and sidebar choice.
+                    I only use the cookies needed to run the site. No
+                    advertising or analytics cookies. Specifically: a session
+                    cookie and a CSRF token to operate the site securely, plus
+                    two small preference cookies that remember your theme and
+                    sidebar choice.
                 </p>
             </LegalSection>
 
@@ -62,7 +75,7 @@ export default function Privacy() {
                 <p>
                     I don't sell or rent your data. It's handled by the hosting
                     provider that runs the site for me. When you import a build
-                    from a link, I fetch that URL to read the build.
+                    from a pobb.in link, I fetch that link to read the build.
                 </p>
             </LegalSection>
 
@@ -77,9 +90,10 @@ export default function Privacy() {
 
             <LegalSection heading="Your rights">
                 <p>
-                    You can access, export, or delete your data at any time. If
-                    you have an account, you can delete it from your settings.
-                    For anything else, reach out and I'll take care of it.
+                    You can delete a saved tree or build plan yourself with its
+                    edit link. For anything else - say, a build whose edit link
+                    you lost, or a webhook you want removed - email me and I'll
+                    take care of it.
                 </p>
             </LegalSection>
 
