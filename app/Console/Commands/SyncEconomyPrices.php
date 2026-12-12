@@ -120,8 +120,8 @@ class SyncEconomyPrices extends Command
     }
 
     /**
-     * Drop the prices of every league that is neither current on poe2scout nor synced by
-     * this run. Without a usable league list from the API nothing is dropped.
+     * Drop the prices of every league that is neither current on poe2scout, configured,
+     * nor synced by this run. Without a usable league list from the API nothing is dropped.
      *
      * @param  list<string>  $synced
      */
@@ -139,8 +139,11 @@ class SyncEconomyPrices extends Command
             return;
         }
 
+        /** @var list<string> $configured */
+        $configured = config()->array('poe.economy.leagues');
+
         $deleted = EconomyPrice::query()
-            ->whereNotIn('league', array_values(array_unique([...$current, ...$synced])))
+            ->whereNotIn('league', array_values(array_unique([...$current, ...$configured, ...$synced])))
             ->delete();
 
         if ($deleted > 0) {

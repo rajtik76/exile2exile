@@ -105,6 +105,16 @@ test('a sync keeps the prices of other current leagues', function () {
     expect(EconomyPrice::where('league', 'HC Runes of Aldur')->count())->toBe(2);
 });
 
+test('an explicit --league sync keeps the prices of configured leagues', function () {
+    fakeScoutApi();
+    config(['poe.economy.leagues' => ['Runes of Aldur', 'Standard']]);
+    EconomyPrice::factory()->count(2)->create(['league' => 'Standard']);
+
+    $this->artisan('poe2:sync-economy', ['--league' => ['Runes of Aldur']])->assertSuccessful();
+
+    expect(EconomyPrice::where('league', 'Standard')->count())->toBe(2);
+});
+
 test('a failed sync keeps the prices of other leagues', function () {
     Http::preventStrayRequests();
     Http::fake([
