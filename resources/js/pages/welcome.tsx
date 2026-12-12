@@ -16,12 +16,7 @@ import railCollar from '../../images/landing/rail-collar.webp';
 export default function Welcome() {
     return (
         <>
-            <Head title="Free Path of Exile 2 tools">
-                <meta
-                    name="description"
-                    content="A free, fan-made set of Path of Exile 2 tools, one player to another: plan a passive tree, write a phased build guide, turn it into a loot filter, or get pinged when a new patch ships. No ads, no accounts."
-                />
-            </Head>
+            <Head title="Free Path of Exile 2 tools" />
 
             <div className="landing">
                 <SvgDefs />

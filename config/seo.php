@@ -1,0 +1,60 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Static pages
+    |--------------------------------------------------------------------------
+    |
+    | Title and description per route name, rendered into the HTML head on the
+    | server so link previews (Discord, Reddit, ...) that read raw HTML get them.
+    | Titles match the pages' own <Head> titles. These pages also make up the
+    | sitemap. Pages with their own `meta` prop (shared trees, plans) override it.
+    |
+    */
+
+    'pages' => [
+        'home' => [
+            'title' => 'Free Path of Exile 2 tools',
+            'description' => 'A free, fan-made set of Path of Exile 2 tools, one player to another: plan a passive tree, write a phased build guide, turn it into a loot filter, or get pinged when a new patch ships. No ads, no accounts.',
+        ],
+        'tree' => [
+            'title' => 'Passive tree',
+            'description' => 'Plan a Path of Exile 2 passive skill tree: allocate nodes, pick a class and ascendancy, search the tree, import a Path of Building code and share a link. Free, no account.',
+        ],
+        'planner.create' => [
+            'title' => 'New build plan',
+            'description' => 'Plan a Path of Exile 2 build across the campaign: gear, skill gems, passive tree and notes. Import a Path of Building code, download a matching loot filter and share a read-only link.',
+        ],
+        'patch-webhook' => [
+            'title' => 'PoE2 patch webhook',
+            'description' => 'A free webhook that sends a signed POST the moment a new Path of Exile 2 patch goes live on the official patch server. No account, no polling.',
+        ],
+        'credits' => [
+            'title' => 'Credits & Licenses',
+            'description' => 'Where the data and tools behind Exile to Exile come from: Grinding Gear Games game files, NeverSink\'s loot filter, poe2scout prices and Path of Building.',
+        ],
+        'privacy' => [
+            'title' => 'Privacy Policy',
+            'description' => 'Privacy policy of Exile to Exile, a free, fan-made set of Path of Exile 2 tools.',
+        ],
+        'terms' => [
+            'title' => 'Terms of Service',
+            'description' => 'Terms of service of Exile to Exile, a free, fan-made set of Path of Exile 2 tools.',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pages kept out of search results
+    |--------------------------------------------------------------------------
+    |
+    | Route name patterns: editors and unlock forms (private working copies),
+    | the stats page and the dev-only render harness.
+    |
+    */
+
+    'noindex' => ['*.edit', '*.unlock', 'planner.convert', 'stats', 'test.*'],
+
+];

@@ -52,6 +52,10 @@
         @isset($meta['alternateJson'])
             <link rel="alternate" type="application/json" href="{{ $meta['alternateJson'] }}" title="Machine-readable build data">
         @endisset
+        <link rel="canonical" href="{{ \App\Support\CanonicalUrl::current() }}">
+        @if(request()->routeIs(config('seo.noindex')))
+            <meta name="robots" content="noindex">
+        @endif
 
         {{-- Link previews (Discord, Reddit, X...): crawlers read the raw HTML,
              so these stay server-rendered like the metadata above. --}}
@@ -61,13 +65,13 @@
         @isset($meta['description'])
             <meta property="og:description" content="{{ $meta['description'] }}">
         @endisset
-        <meta property="og:url" content="{{ url()->current() }}">
-        <meta property="og:image" content="{{ asset('og-image.png') }}">
+        <meta property="og:url" content="{{ \App\Support\CanonicalUrl::current() }}">
+        <meta property="og:image" content="{{ \App\Support\CanonicalUrl::for('og-image.png') }}">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
         <meta property="og:image:alt" content="Exile to Exile - free tools for Path of Exile 2">
         <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:image" content="{{ asset('og-image.png') }}">
+        <meta name="twitter:image" content="{{ \App\Support\CanonicalUrl::for('og-image.png') }}">
 
         {{-- Umami tracker, proxied through this origin (docker/nginx.conf).
              Query strings are dropped because edit links carry ?token=, and
@@ -80,7 +84,7 @@
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ $meta['title'] ?? config('app.name', 'Laravel') }}</title>
+            <title>{{ isset($meta['title']) ? $meta['title'].' - '.config('app.name') : config('app.name') }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

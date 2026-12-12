@@ -14,6 +14,7 @@ Route::inertia('/', 'welcome')->name('home');
 // Plain-text SEO descriptors, rendered from APP_URL and named routes (no hardcoded host).
 Route::get('robots.txt', [SeoController::class, 'robots']);
 Route::get('llms.txt', [SeoController::class, 'llms']);
+Route::get('sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 
 Route::inertia('privacy', 'privacy')->name('privacy');
 Route::inertia('terms', 'terms')->name('terms');

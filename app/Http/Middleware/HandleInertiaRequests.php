@@ -64,6 +64,9 @@ class HandleInertiaRequests extends Middleware
             // server render has no document to read that tag from, so it takes the
             // stamp from here and builds the URLs the browser will.
             'treeAssetVersion' => view()->shared('treeAssetVersion', ''),
+            // Head title and description of a static page (config/seo.php); pages with
+            // their own `meta` prop override it.
+            'meta' => config()->array('seo.pages')[$request->route()?->getName() ?? ''] ?? null,
         ];
     }
 }

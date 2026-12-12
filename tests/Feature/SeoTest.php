@@ -1,5 +1,8 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
 test('robots.txt is served as plain text and carries the configured app url', function () {
     config()->set('app.url', 'https://exile.test');
 
@@ -35,4 +38,36 @@ test('llms.txt lists the tools via route-derived urls and drops build-compare', 
     $response->assertSee('@poe2-toolkit on GitHub', false);
     // The removed build-compare tool must not reappear.
     $response->assertDontSee('Build compare', false);
+});
+
+test('a static page carries its own title, description and a canonical url on the app host', function () {
+    config()->set('app.url', 'https://exile.test');
+
+    $response = $this->get('http://other-domain.test/tree');
+
+    $response->assertOk();
+    $response->assertSee('>Passive tree - Exile to Exile</title>', false);
+    $response->assertSee('<meta name="description" content="'.e(config('seo.pages.tree.description')).'">', false);
+    $response->assertSee('<link rel="canonical" href="https://exile.test/tree">', false);
+    $response->assertSee('<meta property="og:url" content="https://exile.test/tree">', false);
+    $response->assertDontSee('noindex', false);
+});
+
+test('editor pages are kept out of search results', function () {
+    Route::get('seo-demo', fn () => Inertia::render('welcome'))->middleware('web')->name('demo.edit');
+
+    $this->get('/seo-demo')->assertSee('<meta name="robots" content="noindex">', false);
+});
+
+test('the sitemap lists every static page on the app host', function () {
+    config()->set('app.url', 'https://exile.test');
+
+    $response = $this->get('/sitemap.xml');
+
+    $response->assertOk();
+    expect($response->headers->get('Content-Type'))->toContain('application/xml');
+    expect(substr_count($response->getContent(), '<loc>'))->toBe(count(config('seo.pages')));
+    $response->assertSee('<loc>https://exile.test/</loc>', false);
+    $response->assertSee('<loc>https://exile.test/build-planner</loc>', false);
+    $this->get('/robots.txt')->assertSee('Sitemap: https://exile.test/sitemap.xml', false);
 });
