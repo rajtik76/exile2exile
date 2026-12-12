@@ -3,6 +3,7 @@ import Button from '@/components/planner/Button';
 import { TextInput } from '@/components/planner/ui/Field';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
+import { track } from '@/lib/analytics';
 import planner from '@/routes/planner';
 
 /**
@@ -21,7 +22,10 @@ export default function PlannerUnlock({
 
     function submit(event: React.FormEvent): void {
         event.preventDefault();
-        form.post(planner.unlock.url({ plan: slug }), { preserveScroll: true });
+        form.post(planner.unlock.url({ plan: slug }), {
+            preserveScroll: true,
+            onSuccess: () => track('plan-unlock'),
+        });
     }
 
     return (

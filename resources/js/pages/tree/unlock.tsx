@@ -1,5 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
 import { LABEL, Medallion } from '@/components/passive-tree/chrome';
+import { track } from '@/lib/analytics';
 import shared from '@/routes/shared';
 
 /**
@@ -21,6 +22,7 @@ export default function TreeUnlock({
         event.preventDefault();
         form.post(shared.unlock.url({ sharedTree: slug }), {
             preserveScroll: true,
+            onSuccess: () => track('tree-unlock'),
         });
     }
 

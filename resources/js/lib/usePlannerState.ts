@@ -11,6 +11,7 @@ import type {
     TreeData,
 } from '@poe2-toolkit/tree-core';
 import { useEffect, useMemo, useState } from 'react';
+import { track } from '@/lib/analytics';
 import { resolveClassId } from '@/lib/classCatalog';
 import { useLoadedGameData } from '@/lib/gameEra';
 import { isNumberArray, isRecord } from '@/lib/guards';
@@ -446,6 +447,10 @@ export function usePlannerState(
                 if (mode === 'create' && keepsDraft) {
                     setMovedToEditor(true);
                     clearTreeDraft(treeDraftKeyFor(null));
+                }
+
+                if (mode !== 'edit') {
+                    track('tree-create');
                 }
 
                 setLastSaved(savedAllocation);

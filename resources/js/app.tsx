@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import PublicLayout from '@/layouts/public-layout';
+import { trackOutboundLinks } from '@/lib/analytics';
 import { primeAssetVersion } from '@/lib/assetVersion';
 
 // App name is server-rendered into a <meta> from config('app.name'), so the
@@ -56,3 +57,4 @@ createInertiaApp({
 
 // Set light / dark mode on load.
 initializeTheme();
+trackOutboundLinks();

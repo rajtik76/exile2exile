@@ -3,6 +3,7 @@ import Button, { SegmentedControl } from '@/components/planner/Button';
 import FilterPreview from '@/components/planner/FilterPreview';
 import { Panel } from '@/components/planner/ui/Panel';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import { track } from '@/lib/analytics';
 
 export type FilterThemePayload = {
     value: string;
@@ -217,7 +218,17 @@ export default function FilterPanel({
 
                 {/* Download the real .filter */}
                 <div className="flex justify-end">
-                    <a href={downloadUrl} download className="btn btn-copper">
+                    <a
+                        href={downloadUrl}
+                        download
+                        onClick={() =>
+                            track('filter-download', {
+                                theme: activeTheme.value,
+                                strictness: activeLevel.value,
+                            })
+                        }
+                        className="btn btn-copper"
+                    >
                         Download filter
                     </a>
                 </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Button from '@/components/planner/Button';
 import { TextArea } from '@/components/planner/ui/Field';
 import { Panel } from '@/components/planner/ui/Panel';
+import { track } from '@/lib/analytics';
 import { xsrfToken } from '@/lib/csrf';
 import planner from '@/routes/planner';
 import type { PlanData } from '@/types/planner';
@@ -54,6 +55,10 @@ export default function PobImportPanel({
         setImporting(true);
         setError(null);
 
+        const source = POBBIN_LINK.test(code.trim()) ? 'pobbin' : 'code';
+        const report = (result: string): void =>
+            track('pob-import', { source, result });
+
         try {
             const response = await fetch(planner.import.url(), {
                 method: 'POST',
@@ -68,6 +73,8 @@ export default function PobImportPanel({
             });
 
             if (response.status === 422) {
+                report('invalid');
+
                 const body = await response.json().catch(() => ({}));
 
                 setError(
@@ -79,6 +86,7 @@ export default function PobImportPanel({
             }
 
             if (!response.ok) {
+                report('error');
                 setError('This build could not be imported.');
 
                 return;
@@ -90,6 +98,7 @@ export default function PobImportPanel({
                 droppedMods?: Record<string, string[]>;
                 ascendancyName?: string | null;
             };
+            report('ok');
             onImported(
                 body.title,
                 body.plan,
@@ -97,6 +106,7 @@ export default function PobImportPanel({
                 body.ascendancyName ?? null,
             );
         } catch {
+            report('network');
             setError('The import could not be reached. Try again.');
         } finally {
             setImporting(false);

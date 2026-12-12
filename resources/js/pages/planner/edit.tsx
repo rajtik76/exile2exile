@@ -32,6 +32,7 @@ import { Modal } from '@/components/planner/ui/Overlay';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow } from '@/components/planner/ui/Text';
 import { useGemsView } from '@/hooks/use-gems-view';
+import { track } from '@/lib/analytics';
 import { xsrfToken } from '@/lib/csrf';
 import { useLoadedGameData } from '@/lib/gameEra';
 import type { ModInfo, ModMap } from '@/lib/modLines';
@@ -765,7 +766,13 @@ function PlannerEdit({
         // redirect carries the author to the slug-scoped editor.
         const options = {
             preserveScroll: true,
-            onSuccess: () => clearDraft(draftKey),
+            onSuccess: () => {
+                clearDraft(draftKey);
+
+                if (pageMode === 'create') {
+                    track('plan-create');
+                }
+            },
         };
 
         if (pageMode === 'create') {
