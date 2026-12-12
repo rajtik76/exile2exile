@@ -19,6 +19,8 @@ function fakeScoutApi(): void
         return match (true) {
             str_ends_with($path, '/Leagues') => Http::response([
                 ['Value' => 'Runes of Aldur', 'ShortName' => 'runes', 'IsCurrent' => true],
+                ['Value' => 'HC Runes of Aldur', 'ShortName' => 'runeshc', 'IsCurrent' => true],
+                ['Value' => 'Dawn of the Hunt', 'ShortName' => 'hunt', 'IsCurrent' => false],
             ]),
             str_ends_with($path, '/Items/Categories') => Http::response([
                 'UniqueCategories' => [['ApiId' => 'weapon']],
@@ -85,7 +87,7 @@ test('an explicit --league overrides discovery', function () {
     expect(EconomyPrice::where('league', 'Runes of Aldur')->count())->toBe(3);
 });
 
-test('a successful sync drops the prices of other leagues', function () {
+test('a successful sync drops the prices of finished leagues', function () {
     fakeScoutApi();
     EconomyPrice::factory()->count(2)->create(['league' => 'Dawn of the Hunt']);
 
@@ -94,11 +96,11 @@ test('a successful sync drops the prices of other leagues', function () {
     expect(EconomyPrice::distinct()->pluck('league')->all())->toBe(['Runes of Aldur']);
 });
 
-test('an explicit --league sync keeps the prices of other leagues', function () {
+test('a sync keeps the prices of other current leagues', function () {
     fakeScoutApi();
     EconomyPrice::factory()->count(2)->create(['league' => 'HC Runes of Aldur']);
 
-    $this->artisan('poe2:sync-economy', ['--league' => ['Runes of Aldur']])->assertSuccessful();
+    $this->artisan('poe2:sync-economy')->assertSuccessful();
 
     expect(EconomyPrice::where('league', 'HC Runes of Aldur')->count())->toBe(2);
 });

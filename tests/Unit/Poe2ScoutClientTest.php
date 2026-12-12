@@ -34,6 +34,18 @@ test('currentLeague returns null when the API lists no current league', function
     expect(scoutClient()->currentLeague())->toBeNull();
 });
 
+test('currentLeagues lists every current league, hardcore included', function () {
+    Http::fake([
+        '*/Leagues' => Http::response([
+            ['Value' => 'Dawn of the Hunt', 'ShortName' => 'hunt', 'IsCurrent' => false],
+            ['Value' => 'Runes of Aldur', 'ShortName' => 'runes', 'IsCurrent' => true],
+            ['Value' => 'HC Runes of Aldur', 'ShortName' => 'runeshc', 'IsCurrent' => true],
+        ]),
+    ]);
+
+    expect(array_keys(scoutClient()->currentLeagues()))->toBe(['Runes of Aldur', 'HC Runes of Aldur']);
+});
+
 test('categories splits unique and currency api ids', function () {
     Http::fake(['*/Items/Categories' => Http::response([
         'UniqueCategories' => [['ApiId' => 'weapon'], ['ApiId' => 'armour']],

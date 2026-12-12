@@ -14,9 +14,8 @@ use Illuminate\Console\Command;
  * Refresh the local poe2scout price snapshot ({@see EconomyPrice}) on the API's 6-hour
  * cadence (schedule in routes/console.php). The loot-filter generator reads this
  * snapshot, never poe2scout live, so a slow or down API degrades to slightly-stale
- * prices, not a broken filter. Once a league syncs in a default run, prices of every
- * league outside it are dropped, so a finished league never outlives its successor.
- * An explicit `--league` run only refreshes and never prunes.
+ * prices, not a broken filter. Once a league syncs, prices of every league poe2scout no
+ * longer flags current are dropped, so a finished league never outlives its successor.
  */
 #[Signature('poe2:sync-economy {--league=* : Canonical league name(s) to sync; defaults to config or the current league}')]
 #[Description('Refresh the cached poe2scout economy prices (currency + uniques) for the current league')]
@@ -52,8 +51,8 @@ class SyncEconomyPrices extends Command
             }
         }
 
-        if ($synced > 0 && $this->option('league') === []) {
-            $this->pruneOtherLeagues($leagues);
+        if ($synced > 0) {
+            $this->pruneFinishedLeagues($client, $leagues);
         }
 
         // Only a total wash-out is a command failure; a partial sync is still progress.
@@ -121,17 +120,31 @@ class SyncEconomyPrices extends Command
     }
 
     /**
-     * Drop the prices of every league this run did not resolve. A league that failed
-     * this run keeps its rows: it is still wanted, only stale.
+     * Drop the prices of every league that is neither current on poe2scout nor synced by
+     * this run. Without a usable league list from the API nothing is dropped.
      *
-     * @param  list<string>  $leagues
+     * @param  list<string>  $synced
      */
-    private function pruneOtherLeagues(array $leagues): void
+    private function pruneFinishedLeagues(Poe2ScoutClient $client, array $synced): void
     {
-        $deleted = EconomyPrice::query()->whereNotIn('league', $leagues)->delete();
+        try {
+            $current = array_keys($client->currentLeagues());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return;
+        }
+
+        if ($current === []) {
+            return;
+        }
+
+        $deleted = EconomyPrice::query()
+            ->whereNotIn('league', array_values(array_unique([...$current, ...$synced])))
+            ->delete();
 
         if ($deleted > 0) {
-            $this->info("Removed {$deleted} prices of other leagues.");
+            $this->info("Removed {$deleted} prices of finished leagues.");
         }
     }
 

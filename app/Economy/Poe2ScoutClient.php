@@ -42,16 +42,36 @@ final readonly class Poe2ScoutClient
      */
     public function currentLeague(): ?string
     {
-        foreach ($this->leagues() as $league) {
-            $value = is_string($league['Value'] ?? null) ? $league['Value'] : '';
+        foreach ($this->currentLeagues() as $value => $league) {
             $isHardcore = str_starts_with($value, 'HC ') || str_ends_with((string) ($league['ShortName'] ?? ''), 'hc');
 
-            if (($league['IsCurrent'] ?? false) === true && ! $isHardcore && $value !== '') {
+            if (! $isHardcore) {
                 return $value;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Every league the API flags `IsCurrent`, softcore and hardcore alike, keyed by its
+     * canonical name.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function currentLeagues(): array
+    {
+        $current = [];
+
+        foreach ($this->leagues() as $league) {
+            $value = is_string($league['Value'] ?? null) ? $league['Value'] : '';
+
+            if (($league['IsCurrent'] ?? false) === true && $value !== '') {
+                $current[$value] = $league;
+            }
+        }
+
+        return $current;
     }
 
     /**
