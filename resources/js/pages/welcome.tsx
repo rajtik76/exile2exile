@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import ReleaseCountdown from '@/components/release-countdown';
+import LeagueBanner from '@/components/league-banner';
 import ReleaseNews from '@/components/release-news';
 import planner from '@/routes/planner';
 import '../../css/landing.css';
@@ -29,7 +29,7 @@ export default function Welcome() {
                     Exile to Exile: free Path of Exile 2 tools
                 </h1>
                 <div className="release">
-                    <ReleaseCountdown />
+                    <LeagueBanner />
                     <ReleaseNews />
                 </div>
                 <ToolsShelf />
