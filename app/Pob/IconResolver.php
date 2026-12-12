@@ -21,10 +21,9 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 /**
  * Resolves canonical build identifiers (gem ids, item base types) to icon URLs.
  *
- * This is the source-agnostic seam between the build model and its art: today it
- * maps onto locally vendored PoE2 game icons, but the same {@see Gem::$icon} /
- * {@see EquippedItem::$icon} fields are filled straight from a signed `icon` URL
- * when a build arrives via the GGG OAuth API instead of a PoB export.
+ * This is the seam between the build model and its art: it maps the
+ * {@see Gem::$icon} / {@see EquippedItem::$icon} fields onto locally vendored
+ * PoE2 game icons.
  *
  * A facade over the per-domain catalogues in {@see GameData}: gems, items,
  * runes, uniques and notables each live in their own class, with reference

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * Keyed by canonical gem id (the last Metadata segment, matching {@see PobImport}),
  * each gem maps a gem level to the character level and Str/Dex/Int it requires -
- * the curve the diff engine uses to gate whether a character can run a gem. The
+ * the curve behind a gem's level and attribute requirements in tooltips. The
  * attribute curve is computed via PoB's getGemStatRequirement formula.
  */
 final class GemRequirements

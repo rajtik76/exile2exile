@@ -24,7 +24,7 @@ committed to the repository. The extraction itself lives in
 |---|---|
 | `Pob/` | Path of Building import: decoding export codes, build sources (raw code, pobb.in), snapshot data objects, validation, icon and mod resolution against the GGPK extract |
 | `Support/Planner/` | The build planner document: plan schema, references, mapping a decoded PoB snapshot into a plan |
-| `Build/` | Passive-tree indexing and the shared build document assembled for the tree viewer |
+| `Tree/` | Passive-tree indexing and the shared build document assembled for the tree viewer |
 | `Filter/` | Loot-filter generation: a typed grammar of conditions, actions and blocks, NeverSink base filters, economy- and build-driven builders |
 | `Economy/` | Market prices from poe2scout: client, price book, priced items |
 | `Services/`, `Jobs/`, `Console/` | Game-data release store (staging, atomic swap, pruning), the patch watcher, staging and CI-trigger jobs, deploy commands |

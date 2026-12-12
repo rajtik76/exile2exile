@@ -9,8 +9,7 @@ use App\Pob\Decoding\CachingBuildDecoder;
 /**
  * Canonical, source-agnostic representation of a character build.
  *
- * Produced from a PoB export today; the same shape will be produced from the
- * GGG OAuth character endpoint later. The diff engine consumes only this.
+ * Produced from a PoB export and mapped into a build plan.
  */
 final readonly class BuildSnapshot
 {

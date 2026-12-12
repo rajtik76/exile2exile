@@ -9,8 +9,7 @@ use App\Pob\Validation\BuildValidator;
 use InvalidArgumentException;
 
 /**
- * A single place a build can be imported from (a raw PoB code, a pobb.in link,
- * a poe.ninja character, a guide page, …).
+ * A single place a build can be imported from (a raw PoB code, a pobb.in link).
  *
  * A source has one responsibility: recognise its own input and decode it into
  * the canonical snapshot. Whether the decoded build is *valid* (current tree,
