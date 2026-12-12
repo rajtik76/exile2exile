@@ -149,7 +149,7 @@ function SharedTreeView({
                         ascendancy={build.ascendId ?? null}
                         allocation={allocation}
                         showSearch
-                        showPointsCounter={false}
+                        showPointsCounter
                         frameToken={data ? 1 : 0}
                         className="h-full"
                     />
