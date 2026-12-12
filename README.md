@@ -12,31 +12,20 @@
 
 **Live:** https://poe2.rajtik.com (also https://poe.rajtik.com)
 
-Import your Path of Exile 2 character, point it at a build you're following, and
-get a concrete **diff** - what's missing or different across your passive tree,
-your skill gems and supports, and your equipped item mods. No more checking a
-guide act by act to see whether you picked the wrong support gem or skipped a
-passive.
-
-There isn't a dedicated tool for this in the PoE2 ecosystem yet, and that diff
-layer is the whole point. It's a fan project: free, no ads, no monetization.
+Plan a Path of Exile 2 passive tree, lay a build out as a phased guide with
+gear, gems and notes, and turn that build into an in-game loot filter tuned to
+live market prices. No ads, no accounts, nothing to buy. It's a fan project,
+free and open source.
 
 ## Features
 
-Working today:
-
 - **Passive tree** - a full interactive PoE2 tree with allocation and shareable links.
-- **Build planner** - plan a build, save it, share it.
+- **Build planner** - plan a build across campaign phases, save it, share it.
+- **Build import** - load a build from a Path of Building code or a pobb.in link.
 - **Loot-filter generator** - custom in-game filters built on NeverSink, with
   highlights tuned to live market prices and your build.
-- **Build import** - load a build from a Path of Building code.
-- **Patch notifications** - subscribe to hear when a new PoE2 patch drops.
-
-On the roadmap:
-
-- **Character &harr; guide diff** - the headline feature: pull your live character
-  through the GGG account API and compare it against a target build from Maxroll,
-  Mobalytics, poe.ninja or pobb.in.
+- **Patch webhook** - for developers: subscribe a URL and get a signed POST
+  the moment a new PoE2 patch ships.
 
 ## Build planner
 
