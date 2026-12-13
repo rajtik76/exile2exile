@@ -354,8 +354,10 @@ function compareGems() {
 
     out.count('gems compared');
 
-    if (asPob(gem.name) !== entry.name) {
-      out.diff('name', { key, ours: gem.name, pob: entry.name });
+    // PoB keeps the game's own name, a template for a gem bound to a monster ("Spectre: {0}").
+    const name = gem.nameTemplate ?? gem.name;
+    if (asPob(name) !== entry.name) {
+      out.diff('name', { key, ours: name, pob: entry.name });
     }
 
     for (const [ours, theirs] of [['str', 'reqStr'], ['dex', 'reqDex'], ['int', 'reqInt']]) {
