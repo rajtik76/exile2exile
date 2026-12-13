@@ -1002,12 +1002,19 @@
         display: none;
     }
 
+    /* The leaf grows with its copy, so short copy leaves no empty band of art
+       above it; the scroller stretches every leaf to the tallest one, and the
+       copy sits at the bottom of the shorter ones. */
     .landing .leaf,
     .landing .leaf.is-open {
         position: relative;
+        display: flex;
         flex: 0 0 100%;
+        flex-direction: column;
+        justify-content: flex-end;
         width: auto;
-        height: clamp(380px, calc(100svh - 380px), 560px);
+        height: auto;
+        padding: 32px 20px 34px;
         margin: 0;
         transform: none;
         transition: none;
@@ -1032,16 +1039,22 @@
         display: none;
     }
 
+    /* On a phone the copy covers nearly the whole leaf, so the art is veiled
+       evenly rather than only behind the lower part of the copy. */
+    .landing .leaf::after,
+    .landing .leaf.is-busy::after {
+        background: #05080c99;
+    }
+
     .landing .leaf-tag {
         display: none;
     }
 
     .landing .leaf-body,
     .landing .leaf.is-open .leaf-body {
-        left: 20px;
-        right: 20px;
+        position: relative;
+        inset: auto;
         width: auto;
-        bottom: 22px;
         opacity: 1;
         transform: none;
         pointer-events: auto;
