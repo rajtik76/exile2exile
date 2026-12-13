@@ -18,9 +18,9 @@ beforeEach(function () {
         files: [
             'resources/poe2/ggpk/gems.json' => [
                 'SkillGemAlpha' => ['name' => 'Alpha', 'icon' => 'Skills/Alpha.png', 'color' => 'b', 'kind' => 'active', 'hoverImage' => 'Hover/Alpha.png', 'maxLevel' => 2],
-                'SkillGemGamma' => ['name' => 'Gamma', 'icon' => 'Skills/Gamma.png', 'color' => 'r', 'kind' => 'active'],
+                'SkillGemGamma' => ['name' => 'Gamma', 'icon' => 'Skills/Gamma.png', 'color' => 'r', 'kind' => 'active', 'weaponRequirement' => ['id' => 'Any Mace', 'itemClasses' => ['One Hand Mace', 'Two Hand Mace'], 'text' => 'One Hand Mace, Two Hand Mace']],
                 // A lineage support with no skill icon, only its art as an item.
-                'SupportGemReach' => ['name' => 'Reach', 'icon' => null, 'itemArt' => 'Gems/Reach.png', 'color' => 'b', 'kind' => 'support', 'lineage' => true],
+                'SupportGemReach' => ['name' => 'Reach', 'icon' => null, 'itemArt' => 'Gems/Reach.png', 'color' => 'b', 'kind' => 'support', 'lineage' => true, 'families' => [['id' => 'Seal', 'name' => 'Seal'], ['id' => 'IncreasedAreaOfEffect', 'name' => 'Increased Area of Effect']]],
             ],
             'resources/poe2/ggpk/gem_tooltip_art.json' => [
                 'title' => 'Tooltip/Title.png',
@@ -141,6 +141,17 @@ it("ends the gem requirement range at the gem's max level and omits unused attri
             'dex' => null,
             'int' => null,
         ]);
+});
+
+it("passes a support's families and a skill's weapon requirement to its reference", function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('gem', 'SupportGemReach'))
+        ->families->toBe(['Seal', 'Increased Area of Effect'])
+        ->weaponRequirement->toBeNull()
+        ->and($resolver->resolveReference('gem', 'SkillGemGamma'))
+        ->families->toBe([])
+        ->weaponRequirement->toBe('One Hand Mace, Two Hand Mace');
 });
 
 it("passes a gem's max level to its reference, null when the data has none", function () {

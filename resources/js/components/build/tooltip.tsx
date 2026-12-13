@@ -2,6 +2,7 @@ import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { withAssetVersion } from '@/lib/assetVersion';
 import type {
+    GemGrantedSkill,
     GemRequires,
     GemScaling,
     GemTooltipArt,
@@ -9,13 +10,14 @@ import type {
 } from '@/lib/planReferences';
 import {
     displayedLevels,
-    gemCostLine,
-    gemMultiplierLine,
+    gemDisplayOrder,
+    gemEffectRows,
     gemQualityLines,
     gemStatLines,
-    minMax,
+    rangeText,
     splitNumberedText,
 } from './tooltipText';
+import type { GemEffectRow, GemStatSetLines } from './tooltipText';
 import type { TooltipAccent, TooltipRarityFrame } from './tooltipText';
 
 // The pure palette/number helpers live in tooltipText.ts (unit-tested there);
@@ -582,12 +584,167 @@ function GemStatLines({
     );
 }
 
+/** A skill's header rows ({@link gemEffectRows}). */
+function GemEffectRows({ rows }: { rows: GemEffectRow[] }) {
+    return (
+        <>
+            {rows.map((row) => (
+                <GemStatRow key={row.label} label={row.label}>
+                    {renderNumberedText(row.value)}
+                </GemStatRow>
+            ))}
+        </>
+    );
+}
+
 /**
- * A gem tooltip's full body: category tags, the Tier/Level/Cost/... stat block,
- * flavour description, per-level scaling stats and quality bonuses - everything
- * below {@link TooltipCard}'s header. Pixel-matched against a reference tooltip
- * (colours, alignment, dividers), not the generic centred layout every other
- * reference type shares.
+ * A skill's stat lines, then each further stat set under its own label between
+ * two rules with its attack damage, the way Path of Building's gem tooltip lays
+ * them out. A granted support lists its lines with no rule or label at all.
+ */
+function GemSkillStats({
+    stats,
+    sets,
+    separator,
+    band,
+    bare = false,
+}: {
+    stats: string[];
+    sets: GemStatSetLines[];
+    separator: string | null;
+    band: string | null;
+    bare?: boolean;
+}) {
+    if (bare) {
+        return (
+            <GemStatLines
+                lines={[...stats, ...sets.flatMap((set) => set.lines)]}
+                band={band}
+            />
+        );
+    }
+
+    return (
+        <>
+            {stats.length > 0 && (
+                <>
+                    <GemRule image={separator} />
+                    <GemStatLines lines={stats} band={band} />
+                </>
+            )}
+
+            {sets.map((set, i) => (
+                <div key={i}>
+                    <GemRule image={separator} />
+                    <p
+                        className="text-center"
+                        style={{ ...FONTIN, color: GEM_TITLE_COLOR }}
+                    >
+                        {set.label}
+                    </p>
+                    {set.attackDamage && (
+                        <div className="text-center">
+                            <GemStatRow label="Attack Damage:">
+                                {renderNumberedText(
+                                    rangeText(set.attackDamage),
+                                )}
+                                %
+                            </GemStatRow>
+                        </div>
+                    )}
+                    <GemRule image={separator} />
+                    <GemStatLines lines={set.lines} band={band} />
+                </div>
+            ))}
+        </>
+    );
+}
+
+/**
+ * A skill the gem grants besides its own, as Path of Building lists it: its name
+ * as a heading, its own rows, weapon requirement and description, then its
+ * stats. A granted support has no heading and shows its stat lines only.
+ */
+function GemGrantedSkillBlock({
+    skill,
+    maxLevel,
+    attack,
+    separator,
+    band,
+}: {
+    skill: GemGrantedSkill;
+    maxLevel: number | null;
+    attack: boolean;
+    separator: string | null;
+    band: string | null;
+}) {
+    const levels = displayedLevels(skill.levels, maxLevel);
+    const first = levels[0] ?? null;
+    const last = levels[levels.length - 1] ?? null;
+    const { stats, sets } = gemStatLines(skill, first, last);
+    const rows = gemEffectRows(first, last, { attack, support: false });
+
+    if (skill.support) {
+        return (
+            <GemSkillStats
+                stats={stats}
+                sets={sets}
+                separator={separator}
+                band={band}
+                bare
+            />
+        );
+    }
+
+    return (
+        <>
+            {skill.name && (
+                <>
+                    <GemRule image={separator} />
+                    <p
+                        className="text-center text-[17px]"
+                        style={{ ...FONTIN, color: GEM_TITLE_COLOR }}
+                    >
+                        {skill.name}
+                    </p>
+                </>
+            )}
+            <GemRule image={separator} />
+            <GemEffectRows rows={rows} />
+            {skill.weaponRequirement && (
+                <GemStatRow label="Requires:" labelColor={MUTED_TEXT_COLOR}>
+                    {skill.weaponRequirement.text}
+                </GemStatRow>
+            )}
+            {skill.description && (
+                <>
+                    {/* Back-to-back rules collapse into one, as in Path of Building. */}
+                    {(rows.length > 0 || skill.weaponRequirement) && (
+                        <GemRule image={separator} />
+                    )}
+                    <p
+                        className="text-center"
+                        style={{ ...FONTIN_REGULAR, color: GEM_DESC_COLOR }}
+                    >
+                        <em>{skill.description}</em>
+                    </p>
+                </>
+            )}
+            <GemSkillStats
+                stats={stats}
+                sets={sets}
+                separator={separator}
+                band={band}
+            />
+        </>
+    );
+}
+
+/**
+ * A gem tooltip's full body: category tags, the Level/Cost/... rows, description,
+ * the gem's own and granted skills' stats in the game's order and the quality
+ * bonuses - everything below {@link TooltipCard}'s header, laid out after Path of
+ * Building's gem tooltip (Classes/GemTooltip.lua).
  */
 export function GemTooltipBody({
     tags,
@@ -596,6 +753,9 @@ export function GemTooltipBody({
     requires,
     maxLevel,
     support = false,
+    attack = false,
+    families = [],
+    weaponRequirement = null,
     art = null,
 }: {
     tags: string[];
@@ -606,6 +766,12 @@ export function GemTooltipBody({
     maxLevel: number | null;
     /** A support lists its multipliers and its reservation as additional. */
     support?: boolean;
+    /** An attack gem shows attack speed, time and damage instead of cast time. */
+    attack?: boolean;
+    /** A support's families, listed as its category. */
+    families?: string[];
+    /** The weapons the gem's skill needs. */
+    weaponRequirement?: string | null;
     /** The game's separator and stat-line art; drawn stand-ins without it. */
     art?: GemTooltipArt | null;
 }) {
@@ -616,25 +782,12 @@ export function GemTooltipBody({
     const first = levels[0] ?? null;
     const last = levels[levels.length - 1] ?? null;
 
-    const cost = gemCostLine(first, last);
-    const multiplier = support ? gemMultiplierLine(first) : null;
-    const castTime =
-        first && last ? minMax([first.castTime, last.castTime]) : null;
-    const cooldown =
-        first && last ? minMax([first.cooldown, last.cooldown]) : null;
-    // A gem's reservation is a flat amount of Spirit.
-    const reservation =
-        first && last ? minMax([first.reservation, last.reservation]) : null;
-    const crit =
-        first && last
-            ? minMax([
-                  first.spellCritChance || first.attackCritChance,
-                  last.spellCritChance || last.attackCritChance,
-              ])
-            : null;
-
-    const { stats: statLines, sets: statSets } = gemStatLines(scaling, first);
-    const qualityLines = gemQualityLines(scaling);
+    const { stats, sets } = gemStatLines(scaling, first, last);
+    const granted = scaling?.grantedSkills ?? [];
+    const qualityLines = [
+        ...gemQualityLines(scaling),
+        ...granted.flatMap((skill) => gemQualityLines(skill)),
+    ];
 
     return (
         <>
@@ -647,6 +800,10 @@ export function GemTooltipBody({
                 </div>
             )}
 
+            {families.length > 0 && (
+                <GemStatRow label="Category:">{families.join(', ')}</GemStatRow>
+            )}
+
             {/* Tier is a known gap - @poe2-toolkit/gem-extractor doesn't resolve it
                 yet (see its README) - the row is skipped entirely rather than
                 showing a wrong or placeholder value. */}
@@ -657,96 +814,32 @@ export function GemTooltipBody({
                 </GemStatRow>
             )}
 
-            {multiplier && (
-                <GemStatRow label={multiplier.label}>
-                    {renderNumberedText(`${multiplier.value}%`)}
-                </GemStatRow>
-            )}
-
-            {cost && (
-                <GemStatRow label="Cost:">
-                    {renderNumberedText(cost)}
-                </GemStatRow>
-            )}
-
-            {castTime && (
-                <GemStatRow label="Cast Time:">
-                    {renderNumberedText(
-                        castTime[0] === castTime[1]
-                            ? castTime[0].toFixed(2)
-                            : `(${castTime[0].toFixed(2)}—${castTime[1].toFixed(2)})`,
-                    )}{' '}
-                    sec
-                </GemStatRow>
-            )}
-
-            {reservation && (
-                <GemStatRow
-                    label={support ? 'Additional Reservation:' : 'Reservation:'}
-                >
-                    {renderNumberedText(
-                        reservation[0] === reservation[1]
-                            ? String(reservation[0])
-                            : `(${reservation[0]}—${reservation[1]})`,
-                    )}{' '}
-                    Spirit
-                </GemStatRow>
-            )}
-
-            {cooldown && (
-                <GemStatRow label="Cooldown Time:">
-                    {renderNumberedText(
-                        cooldown[0] === cooldown[1]
-                            ? cooldown[0].toFixed(2)
-                            : `(${cooldown[0].toFixed(2)}—${cooldown[1].toFixed(2)})`,
-                    )}{' '}
-                    sec
-                </GemStatRow>
-            )}
-
-            {crit && crit[1] > 0 && (
-                <GemStatRow label="Critical Hit Chance:">
-                    {renderNumberedText(
-                        crit[0] === crit[1]
-                            ? crit[0].toFixed(2)
-                            : `(${crit[0].toFixed(2)}—${crit[1].toFixed(2)})`,
-                    )}
-                    %
-                </GemStatRow>
-            )}
+            <GemEffectRows
+                rows={gemEffectRows(first, last, { attack, support })}
+            />
 
             {requires && (
                 <GemStatRow label="Requires:" labelColor={MUTED_TEXT_COLOR}>
-                    {renderNumberedText(
-                        `Level (${requires.level[0]}—${requires.level[1]})`,
+                    {renderNumberedText(`Level ${rangeText(requires.level)}`)}
+                    {(['str', 'dex', 'int'] as const).map(
+                        (attribute) =>
+                            requires[attribute] && (
+                                <Fragment key={attribute}>
+                                    ,{' '}
+                                    {renderNumberedText(
+                                        rangeText(requires[attribute]),
+                                    )}{' '}
+                                    {attribute.charAt(0).toUpperCase() +
+                                        attribute.slice(1)}
+                                </Fragment>
+                            ),
                     )}
-                    {requires.str && (
-                        <>
-                            ,{' '}
-                            {renderNumberedText(
-                                `(${requires.str[0]}—${requires.str[1]})`,
-                            )}{' '}
-                            Str
-                        </>
-                    )}
-                    {requires.dex && (
-                        <>
-                            ,{' '}
-                            {renderNumberedText(
-                                `(${requires.dex[0]}—${requires.dex[1]})`,
-                            )}{' '}
-                            Dex
-                        </>
-                    )}
-                    {requires.int && (
-                        <>
-                            ,{' '}
-                            {renderNumberedText(
-                                `(${requires.int[0]}—${requires.int[1]})`,
-                            )}{' '}
-                            Int
-                        </>
-                    )}
+                </GemStatRow>
+            )}
+
+            {weaponRequirement && (
+                <GemStatRow label="Requires:" labelColor={MUTED_TEXT_COLOR}>
+                    {weaponRequirement}
                 </GemStatRow>
             )}
 
@@ -762,28 +855,28 @@ export function GemTooltipBody({
                 </>
             )}
 
-            {statLines.length > 0 && (
-                <>
-                    <GemRule image={separator} />
-                    <GemStatLines lines={statLines} band={band} />
-                </>
+            {gemDisplayOrder(scaling).map((index) =>
+                index === 0 ? (
+                    <GemSkillStats
+                        key={index}
+                        stats={stats}
+                        sets={sets}
+                        separator={separator}
+                        band={band}
+                    />
+                ) : (
+                    granted[index - 1] && (
+                        <GemGrantedSkillBlock
+                            key={index}
+                            skill={granted[index - 1]}
+                            maxLevel={maxLevel}
+                            attack={attack}
+                            separator={separator}
+                            band={band}
+                        />
+                    )
+                ),
             )}
-
-            {/* Each further stat set under its own label between two rules, the
-                way Path of Building's gem tooltip lays them out. */}
-            {statSets.map((set, i) => (
-                <div key={i}>
-                    <GemRule image={separator} />
-                    <p
-                        className="text-center"
-                        style={{ ...FONTIN, color: GEM_TITLE_COLOR }}
-                    >
-                        {set.label}
-                    </p>
-                    <GemRule image={separator} />
-                    <GemStatLines lines={set.lines} band={band} />
-                </div>
-            ))}
 
             {qualityLines.length > 0 && (
                 <>

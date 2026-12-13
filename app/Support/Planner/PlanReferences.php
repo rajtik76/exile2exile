@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner;
 
+use App\Pob\GameData\GemCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 
@@ -13,6 +14,8 @@ use App\Pob\ModCatalogue;
  * unique item; this collects the ones a plan uses and resolves them to display data
  * (name, icon, tooltip) so the viewer can render them as chips. All catalogue data
  * comes from {@see IconResolver} (GGPK only).
+ *
+ * @phpstan-import-type GemScaling from GemCatalog
  */
 final class PlanReferences
 {
@@ -133,7 +136,7 @@ final class PlanReferences
      * token's embedded name.
      *
      * @param  array<string, mixed>  $planData
-     * @return array<string, array{type: string, id: string, name: string, icon: ?string, category: ?string, tooltip: ?string, hoverImage?: ?string, tooltipArt?: array{title: ?string, separator: ?string, statLineBg: ?string}|null, maxLevel?: ?int, scaling?: array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}|null, requires?: array{level: array{int, int}, str: array{int, int}|null, dex: array{int, int}|null, int: array{int, int}|null}|null, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, levelRequirement?: ?int}>
+     * @return array<string, array{type: string, id: string, name: string, icon: ?string, category: ?string, tooltip: ?string, hoverImage?: ?string, tooltipArt?: array{title: ?string, separator: ?string, statLineBg: ?string}|null, maxLevel?: ?int, families?: list<string>, weaponRequirement?: ?string, scaling?: GemScaling|null, requires?: array{level: array{int, int}, str: array{int, int}|null, dex: array{int, int}|null, int: array{int, int}|null}|null, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, levelRequirement?: ?int}>
      */
     public static function resolveMap(array $planData, IconResolver $icons): array
     {

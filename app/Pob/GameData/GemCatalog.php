@@ -13,8 +13,12 @@ use App\Support\Planner\PlanReferences;
  * The gem catalogue built from the GGPK-derived mapping: icon, socket colour, kind,
  * description, tags, tooltip art, per-level tooltip scaling and requirement ranges.
  *
- * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string, lineage: bool, maxLevel: ?int}
+ * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string, lineage: bool, maxLevel: ?int, families: list<string>, weaponRequirement: ?string}
  * @phpstan-type GemTooltipArt array{title: ?string, separator: ?string, statLineBg: ?string}
+ * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float}
+ * @phpstan-type GemStatRange array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}
+ * @phpstan-type GemGrantedSkill array{id: string, name: ?string, description: ?string, support: bool, weaponRequirement: array{id: string, itemClasses: list<string>, text: string}|null, levels: list<GemLevelScaling>, range?: GemStatRange, qualityStats: list<array{text: string, min: float, max: float}>, qualityRange?: list<string>}
+ * @phpstan-type GemScaling array{name: string, levels: list<GemLevelScaling>, qualityStats: list<array{text: string, min: float, max: float}>, range?: GemStatRange, qualityRange?: list<string>, grantedSkills?: list<GemGrantedSkill>, displayOrder?: list<int>}
  */
 final class GemCatalog
 {
@@ -35,7 +39,7 @@ final class GemCatalog
      * Per-level tooltip scaling from resources/poe2/ggpk/gem_scaling.json (see
      * tools/poe-data-extract and the gem-extractor package's README for the shape).
      *
-     * @var array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}>|null
+     * @var array<string, GemScaling>|null
      */
     private ?array $gemScalingIndex = null;
 
@@ -195,6 +199,34 @@ final class GemCatalog
     }
 
     /**
+     * A support's families ("Seal", "Increased Area of Effect"): supports sharing one
+     * don't stack on a skill. Empty for a skill gem.
+     *
+     * @return list<string>
+     */
+    public function families(?string $gemId): array
+    {
+        if ($gemId === null || $gemId === '') {
+            return [];
+        }
+
+        return $this->gems()[$gemId]['families'] ?? [];
+    }
+
+    /**
+     * The weapons the gem's skill needs, as its tooltip words it ("One Hand Mace,
+     * Two Hand Mace"); null for a skill any weapon can use.
+     */
+    public function weaponRequirement(?string $gemId): ?string
+    {
+        if ($gemId === null || $gemId === '') {
+            return null;
+        }
+
+        return $this->gems()[$gemId]['weaponRequirement'] ?? null;
+    }
+
+    /**
      * Web path to a gem's hover-art background (the SmartHover/GemHoverImage art the
      * game paints behind the tooltip, top-right). Falls back to the generic art the
      * game paints for a gem without its own (`tooltipArt.hoverFallback`).
@@ -252,7 +284,7 @@ final class GemCatalog
      * scaling stat lines a level-scaling slider needs, plus the quality bonus lines.
      * Null when the gem has no resolved stat set (see gem_scaling.json's own caveats).
      *
-     * @return array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}|null
+     * @return GemScaling|null
      */
     public function scaling(?string $gemId): ?array
     {
@@ -344,6 +376,11 @@ final class GemCatalog
                     'hoverImage' => self::artPath($value['hoverImage'] ?? null),
                     'lineage' => ($value['lineage'] ?? false) === true,
                     'maxLevel' => is_int($value['maxLevel'] ?? null) ? $value['maxLevel'] : null,
+                    'families' => array_values(array_filter(
+                        array_map(static fn (mixed $family): mixed => is_array($family) ? ($family['name'] ?? null) : null, (array) ($value['families'] ?? [])),
+                        is_string(...),
+                    )),
+                    'weaponRequirement' => is_string($value['weaponRequirement']['text'] ?? null) ? $value['weaponRequirement']['text'] : null,
                 ];
             }
 
@@ -379,11 +416,11 @@ final class GemCatalog
      * already keyed by gem id and shaped exactly as {@see scaling} returns it. Only read
      * when the per-gem cache {@see GameDataStore::rememberedEntry()} misses.
      *
-     * @return array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}>
+     * @return array<string, GemScaling>
      */
     private function gemScalingIndex(): array
     {
-        /** @var array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}> $decoded */
+        /** @var array<string, GemScaling> $decoded */
         $decoded = $this->gemScalingIndex ?? $this->store->load('ggpk/gem_scaling.json');
 
         return $this->gemScalingIndex = $decoded;

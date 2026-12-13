@@ -273,3 +273,39 @@ it('keeps a curse level limit at the level it is shown on, in its place', functi
     expect((new IconResolver)->gemScaling('SkillGemTemporalChains')['range']['stats'][1] ?? null)
         ->toBe('Curse does not apply to enemies above level 20');
 });
+
+it('names support families and skill weapon requirements', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('gem', 'SupportGemExpand')['families'] ?? null)->toBe(['Seal', 'Increased Area of Effect'])
+        ->and($resolver->resolveReference('gem', 'SkillGemLeapSlam')['weaponRequirement'] ?? null)->toBe('One Hand Mace, Two Hand Mace');
+});
+
+it('lists the skills a gem grants in the order the game shows them', function () {
+    $resolver = new IconResolver;
+    $names = static function (string $gemId) use ($resolver): array {
+        $scaling = $resolver->gemScaling($gemId);
+        $granted = $scaling['grantedSkills'] ?? [];
+
+        return array_map(
+            static fn (int $index): ?string => $index === 0 ? 'main' : ($granted[$index - 1]['name'] ?? null),
+            $scaling['displayOrder'] ?? [],
+        );
+    };
+
+    expect($names('SkillGemArcaneParry'))->toBe(['main', 'Arcane Wave'])
+        ->and($names('SkillGemWolfPounce'))->toBe(['main', "Predator's Mark", 'Summon Wolf', null])
+        ->and($names('SkillGemBlackPowderBlitz'))->toBe(['Black Powder Blitz', 'main']);
+});
+
+it('scales attack speed, time and damage per level, a stat set its own damage', function () {
+    $resolver = new IconResolver;
+
+    $leapSlam = $resolver->gemScaling('SkillGemLeapSlam')['levels'][8];
+    $shieldCharge = $resolver->gemScaling('SkillGemShieldCharge')['levels'][8];
+
+    expect($leapSlam['attackDamage'] ?? null)->toEqual(212)
+        ->and($shieldCharge['attackDamage'] ?? null)->toEqual(55)
+        ->and($shieldCharge['attackTime'] ?? null)->toEqual(0.6)
+        ->and(array_column($shieldCharge['additionalStatSets'] ?? [], 'attackDamage', 'label'))->toEqual(['Collision' => 131]);
+});

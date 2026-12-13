@@ -30,6 +30,7 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  * search/resolution composed on top by {@see ReferenceResolver}.
  *
  * @phpstan-import-type ReferenceEntry from ReferenceResolver
+ * @phpstan-import-type GemScaling from GemCatalog
  */
 final readonly class IconResolver
 {
@@ -140,7 +141,7 @@ final readonly class IconResolver
     /**
      * Per-level tooltip scaling for a gem (see {@see GemCatalog::scaling}).
      *
-     * @return array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}|null
+     * @return GemScaling|null
      */
     public function gemScaling(?string $gemId): ?array
     {

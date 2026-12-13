@@ -1,4 +1,8 @@
-import type { GemScaling, GemScalingLevel } from '@/lib/planReferences';
+import type {
+    GemScaling,
+    GemScalingLevel,
+    GemSkillScaling,
+} from '@/lib/planReferences';
 
 /**
  * Pure text/number helpers behind the shared tooltip system: rarity palettes,
@@ -97,16 +101,32 @@ export function minMax(values: (number | null)[]): [number, number] | null {
         : null;
 }
 
+/** A labelled extra stat set as the tooltip lists it, with its own attack damage range. */
+export interface GemStatSetLines {
+    label: string;
+    lines: string[];
+    attackDamage: [number, number] | null;
+}
+
 /**
- * A gem's stat lines and labelled extra stat sets as the tooltip lists them: the
+ * A skill's stat lines and labelled extra stat sets as the tooltip lists them: the
  * extractor's ranged lines across the displayed levels, or the lowest level's own
- * lines for a gem shown at a single level.
+ * lines for a skill shown at a single level. A set's attack damage pairs the
+ * lowest and highest level's set of the same label.
  */
 export function gemStatLines(
-    scaling: GemScaling | null,
+    scaling: GemSkillScaling | null,
     first: GemScalingLevel | null,
-): { stats: string[]; sets: { label: string; lines: string[] }[] } {
+    last: GemScalingLevel | null = first,
+): { stats: string[]; sets: GemStatSetLines[] } {
     const range = scaling?.range;
+    const attackDamage = (label: string) =>
+        minMax([
+            first?.additionalStatSets?.find((set) => set.label === label)
+                ?.attackDamage ?? null,
+            last?.additionalStatSets?.find((set) => set.label === label)
+                ?.attackDamage ?? null,
+        ]);
 
     if (range) {
         return {
@@ -114,6 +134,7 @@ export function gemStatLines(
             sets: (range.additionalStatSets ?? []).map((set) => ({
                 label: set.label,
                 lines: set.stats,
+                attackDamage: attackDamage(set.label),
             })),
         };
     }
@@ -123,8 +144,29 @@ export function gemStatLines(
         sets: (first?.additionalStatSets ?? []).map((set) => ({
             label: set.label,
             lines: set.stats.map((stat) => stat.text),
+            attackDamage: attackDamage(set.label),
         })),
     };
+}
+
+/**
+ * The order the tooltip lists a gem's skills in: 0 is the gem's own skill, k the
+ * k-th skill it grants. Without an order of its own, the gem's skill comes first.
+ */
+export function gemDisplayOrder(scaling: GemScaling | null): number[] {
+    const granted = scaling?.grantedSkills ?? [];
+
+    return (
+        scaling?.displayOrder ?? [0, ...granted.map((_, index) => index + 1)]
+    );
+}
+
+/** A min/max pair as the tooltip writes it: one number when both ends agree, "(low—high)" otherwise. */
+export function rangeText(
+    [low, high]: [number, number],
+    format: (value: number) => string = String,
+): string {
+    return low === high ? format(low) : `(${format(low)}—${format(high)})`;
 }
 
 /**
@@ -180,8 +222,88 @@ export function gemMultiplierLine(
     return cost !== null ? { label: 'Cost Multiplier:', value: cost } : null;
 }
 
-/** A gem's quality bonus lines: the extractor's 0-20 quality ranges, or the lines at quality 20 in older data. */
-export function gemQualityLines(scaling: GemScaling | null): string[] {
+/** One row of a skill's header block: its label and the value as the tooltip writes it. */
+export interface GemEffectRow {
+    label: string;
+    value: string;
+}
+
+/** Two decimals, as the game writes times and chances. */
+const twoDecimals = (value: number) => value.toFixed(2);
+
+/**
+ * A skill's own rows under the gem header, in Path of Building's order
+ * (Classes/GemTooltip.lua): a support's multiplier, reservation (additional for a
+ * support, flat Spirit), cost, cooldown, then the attack rows for an attack gem
+ * or the cast time otherwise, and crit chance.
+ */
+export function gemEffectRows(
+    first: GemScalingLevel | null,
+    last: GemScalingLevel | null,
+    { attack, support }: { attack: boolean; support: boolean },
+): GemEffectRow[] {
+    const pair = (
+        pick: (level: GemScalingLevel) => number | null | undefined,
+    ) =>
+        first && last
+            ? minMax([pick(first) ?? null, pick(last) ?? null])
+            : null;
+    const rows: GemEffectRow[] = [];
+    const add = (label: string, value: string | null) => {
+        if (value !== null) {
+            rows.push({ label, value });
+        }
+    };
+    const ranged = (
+        pick: (level: GemScalingLevel) => number | null | undefined,
+        format: (value: number) => string = String,
+    ) => {
+        const values = pair(pick);
+
+        return values ? rangeText(values, format) : null;
+    };
+
+    const multiplier = support ? gemMultiplierLine(first) : null;
+
+    if (multiplier) {
+        add(multiplier.label, `${multiplier.value}%`);
+    }
+
+    const reservation = ranged((level) => level.reservation);
+    add(
+        support ? 'Additional Reservation:' : 'Reservation:',
+        reservation && `${reservation} Spirit`,
+    );
+    add('Cost:', gemCostLine(first, last));
+
+    const cooldown = ranged((level) => level.cooldown, twoDecimals);
+    add('Cooldown Time:', cooldown && `${cooldown} sec`);
+
+    if (attack) {
+        const speed = ranged((level) => level.attackSpeed);
+        const time = ranged((level) => level.attackTime, twoDecimals);
+        const damage = ranged((level) => level.attackDamage);
+        add('Attack Speed:', speed && `${speed}% of base`);
+        add('Attack Time:', time && `${time} sec`);
+        add('Attack Damage:', damage && `${damage}% of base`);
+    } else {
+        const cast = ranged((level) => level.castTime, twoDecimals);
+        add('Cast Time:', cast && `${cast} sec`);
+    }
+
+    const crit = pair(
+        (level) => level.spellCritChance || level.attackCritChance,
+    );
+
+    if (crit && crit[1] > 0) {
+        add('Critical Hit Chance:', `${rangeText(crit, twoDecimals)}%`);
+    }
+
+    return rows;
+}
+
+/** A skill's quality bonus lines: the extractor's 0-20 quality ranges, or the lines at quality 20 in older data. */
+export function gemQualityLines(scaling: GemSkillScaling | null): string[] {
     return (
         scaling?.qualityRange ??
         scaling?.qualityStats.map((stat) => stat.text) ??

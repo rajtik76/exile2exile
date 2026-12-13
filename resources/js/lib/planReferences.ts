@@ -79,6 +79,10 @@ export interface PlanReference {
     tooltipArt?: GemTooltipArt | null;
     /** A gem's natural max level (1 for a support); every tooltip range ends here. Null in older data, absent for anything that isn't a gem. */
     maxLevel?: number | null;
+    /** A support's families ("Seal"), which don't stack on one skill. Absent for anything that isn't a gem. */
+    families?: string[];
+    /** The weapons a gem's skill needs ("One Hand Mace, Two Hand Mace"); null for any weapon. */
+    weaponRequirement?: string | null;
     /** A gem's per-level tooltip scaling (cost, cast time, crit, stat lines, quality). Absent for anything that isn't a gem. */
     scaling?: GemScaling | null;
     /**
@@ -136,14 +140,36 @@ export interface ReferenceWeapon {
 }
 
 /** Per-level tooltip scaling for a gem, mirroring the server's `IconResolver::gemScaling`. */
-export interface GemScaling {
-    name: string;
+/** What a skill scales with level: the gem's own skill and every skill it grants share this shape. */
+export interface GemSkillScaling {
     levels: GemScalingLevel[];
     qualityStats: GemScalingStat[];
-    /** The stat lines across level 1 to the gem's max level, each changing number as "(low-high)"; absent for a gem with one level in reach (every support) and in older data. */
+    /** The stat lines across level 1 to the gem's max level, each changing number as "(low-high)"; absent for a skill with one level in reach (every support) and in older data. */
     range?: GemScalingRange;
     /** The quality bonus lines across quality 0 to 20 ("Chains +(0-2) times"); absent in older data. */
     qualityRange?: string[];
+}
+
+export interface GemScaling extends GemSkillScaling {
+    name: string;
+    /** The further skills the gem grants (Arcane Parry's Arcane Wave); absent in older data. */
+    grantedSkills?: GemGrantedSkill[];
+    /** The order the game lists the gem's skills in: 0 is the gem's own skill, k is `grantedSkills[k - 1]`. */
+    displayOrder?: number[];
+}
+
+/** A further skill a gem grants besides its own. */
+export interface GemGrantedSkill extends GemSkillScaling {
+    id: string;
+    /** Null for a granted support, which the game lists without a heading. */
+    name: string | null;
+    description: string | null;
+    support: boolean;
+    weaponRequirement: {
+        id: string;
+        itemClasses: string[];
+        text: string;
+    } | null;
 }
 
 /** A gem's stat lines rendered across its displayed level range. */
@@ -171,6 +197,12 @@ export interface GemScalingLevel {
     costMultiplier?: number | null;
     /** A support's reservation multiplier in percent, null when it doesn't change reservation. */
     reservationMultiplier?: number | null;
+    /** An attack's speed against its weapon in percent ("80% of base"); null where the level has none. */
+    attackSpeed?: number | null;
+    /** An attack's fixed time in seconds; null where the level has none. */
+    attackTime?: number | null;
+    /** An attack's damage against its weapon in percent ("150% of base"); null where the level has none. */
+    attackDamage?: number | null;
 }
 
 /** One resource a gem level costs: `amount` per use (per second for a per-second cost) and the game's own text for it. */
@@ -184,6 +216,8 @@ export interface GemCost {
 export interface GemScalingStatSet {
     label: string;
     stats: GemScalingStat[];
+    /** The set's own attack damage in percent ("Collision" 131%); null where it has none. */
+    attackDamage?: number | null;
 }
 
 /** One scaling stat line, already translated to text; `min`/`max` are the raw values a level-scaling slider needs. */

@@ -2,10 +2,13 @@ import { expect, test } from 'vitest';
 import {
     displayedLevels,
     gemCostLine,
+    gemDisplayOrder,
+    gemEffectRows,
     gemMultiplierLine,
     gemQualityLines,
     gemStatLines,
     minMax,
+    rangeText,
     rarityFrame,
     rarityTone,
     splitNumberedText,
@@ -100,7 +103,11 @@ test("lists the extractor's ranged stat lines and extra stat sets", function () 
     expect(gemStatLines(scaling, scaling.levels[0])).toEqual({
         stats: ['Deals (6-131) Cold Damage'],
         sets: [
-            { label: 'Cold-Infused', lines: ['Deals (12-262) Cold Damage'] },
+            {
+                label: 'Cold-Infused',
+                lines: ['Deals (12-262) Cold Damage'],
+                attackDamage: null,
+            },
         ],
     });
 });
@@ -114,7 +121,13 @@ test('a gem without a range lists its lowest level as it is', function () {
 
     expect(gemStatLines(scaling, scaling.levels[0])).toEqual({
         stats: ['Deals 4 Cold Damage'],
-        sets: [{ label: 'Cold-Infused', lines: ['Deals 8 Cold Damage'] }],
+        sets: [
+            {
+                label: 'Cold-Infused',
+                lines: ['Deals 8 Cold Damage'],
+                attackDamage: null,
+            },
+        ],
     });
     expect(gemStatLines(null, null)).toEqual({ stats: [], sets: [] });
 });
@@ -199,14 +212,106 @@ test('lists the quality range, or the quality 20 lines in older data', function 
 
     expect(
         gemQualityLines({
-            name: 'Arc',
             levels: [],
             qualityStats,
             qualityRange: ['Chains +(0-2) times'],
         }),
     ).toEqual(['Chains +(0-2) times']);
-    expect(gemQualityLines({ name: 'Arc', levels: [], qualityStats })).toEqual([
+    expect(gemQualityLines({ levels: [], qualityStats })).toEqual([
         'Chains +2 times',
     ]);
     expect(gemQualityLines(null)).toEqual([]);
+});
+
+test("pairs a stat set's attack damage by label across the displayed levels", function () {
+    const level = (n: number, damage: number) => ({
+        ...gemLevel(n, n),
+        additionalStatSets: [
+            { label: 'Collision', stats: [], attackDamage: damage },
+        ],
+    });
+
+    expect(
+        gemStatLines(
+            { levels: [], qualityStats: [] },
+            level(1, 70),
+            level(20, 254),
+        ).sets,
+    ).toEqual([{ label: 'Collision', lines: [], attackDamage: [70, 254] }]);
+});
+
+test("lists a gem's skills in the game's order, its own first without one", function () {
+    const granted = {
+        id: 'Wave',
+        name: 'Arcane Wave',
+        description: null,
+        support: false,
+        weaponRequirement: null,
+        levels: [],
+        qualityStats: [],
+    };
+
+    expect(
+        gemDisplayOrder({
+            name: 'Blitz',
+            levels: [],
+            qualityStats: [],
+            grantedSkills: [granted],
+            displayOrder: [1, 0],
+        }),
+    ).toEqual([1, 0]);
+    expect(
+        gemDisplayOrder({
+            name: 'Parry',
+            levels: [],
+            qualityStats: [],
+            grantedSkills: [granted],
+        }),
+    ).toEqual([0, 1]);
+    expect(gemDisplayOrder(null)).toEqual([0]);
+});
+
+test('writes one number when both ends agree, a range otherwise', function () {
+    expect(rangeText([55, 55])).toBe('55');
+    expect(rangeText([0.6, 0.6], (value) => value.toFixed(2))).toBe('0.60');
+    expect(rangeText([30, 94])).toBe('(30—94)');
+});
+
+test("lists an attack's speed, time and damage instead of its cast time", function () {
+    const level = (damage: number) => ({
+        ...gemLevel(1, 1),
+        castTime: 0.6,
+        attackTime: 0.6,
+        attackDamage: damage,
+        attackCritChance: 5,
+        costs: [],
+    });
+
+    expect(
+        gemEffectRows(level(30), level(94), { attack: true, support: false }),
+    ).toEqual([
+        { label: 'Attack Time:', value: '0.60 sec' },
+        { label: 'Attack Damage:', value: '(30—94)% of base' },
+        { label: 'Critical Hit Chance:', value: '5.00%' },
+    ]);
+    expect(
+        gemEffectRows(level(30), level(30), { attack: false, support: false }),
+    ).toEqual([
+        { label: 'Cast Time:', value: '0.60 sec' },
+        { label: 'Critical Hit Chance:', value: '5.00%' },
+    ]);
+});
+
+test("lists a support's multiplier and its reservation as additional", function () {
+    const level = {
+        ...costLevel([], 140, 140),
+        reservation: 10,
+    };
+
+    expect(
+        gemEffectRows(level, level, { attack: false, support: true }),
+    ).toEqual([
+        { label: 'Cost & Reservation Multiplier:', value: '140%' },
+        { label: 'Additional Reservation:', value: '10 Spirit' },
+    ]);
 });

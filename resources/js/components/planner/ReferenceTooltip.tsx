@@ -234,6 +234,11 @@ export default function ReferenceTooltip({
                                     requires={requires}
                                     maxLevel={reference?.maxLevel ?? null}
                                     support={category === 'Support Gem'}
+                                    attack={tags.includes('Attack')}
+                                    families={reference?.families ?? []}
+                                    weaponRequirement={
+                                        reference?.weaponRequirement ?? null
+                                    }
                                     art={tooltipArt}
                                 />
                             ) : isRune ? (
