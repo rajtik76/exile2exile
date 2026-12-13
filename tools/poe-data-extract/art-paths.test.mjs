@@ -1,0 +1,60 @@
+// Unit tests for turning extractor art references into the PNG paths the app reads.
+// No CDN or table I/O.
+
+import { describe, expect, it } from 'vitest';
+
+import { pngPath, tooltipArtPaths, withPngArt } from './art-paths.mjs';
+
+describe('pngPath', () => {
+    it('maps a DDS path and a sprite name to the PNG the extractor writes', () => {
+        expect(pngPath('Art/2DItems/Gems/IceNova.dds')).toBe('Art/2DItems/Gems/IceNova.png');
+        expect(pngPath('Art/2DArt/UIImages/InGame/SmartHover/GemHoverTitle'))
+            .toBe('Art/2DArt/UIImages/InGame/SmartHover/GemHoverTitle.png');
+    });
+
+    it('leaves an already converted path and a missing reference alone', () => {
+        expect(pngPath('Art/2DItems/Gems/IceNova.png')).toBe('Art/2DItems/Gems/IceNova.png');
+        expect(pngPath(null)).toBeNull();
+        expect(pngPath(undefined)).toBeNull();
+    });
+});
+
+describe('withPngArt', () => {
+    it('converts only the listed art fields and keeps everything else', () => {
+        const gems = {
+            SupportGemArbitersReach: {
+                name: "Arbiter's Reach",
+                icon: null,
+                hoverImage: null,
+                itemArt: 'Art/2DItems/Gems/Lineage/ArbitersReach.dds',
+                lineage: true,
+            },
+        };
+
+        expect(withPngArt(gems, ['icon', 'hoverImage', 'itemArt'])).toEqual({
+            SupportGemArbitersReach: {
+                name: "Arbiter's Reach",
+                icon: null,
+                hoverImage: null,
+                itemArt: 'Art/2DItems/Gems/Lineage/ArbitersReach.png',
+                lineage: true,
+            },
+        });
+    });
+
+    it('does not add a field the entry lacks', () => {
+        expect(withPngArt({ Ring: { rarity: 'normal' } }, ['icon'])).toEqual({ Ring: { rarity: 'normal' } });
+    });
+});
+
+describe('tooltipArtPaths', () => {
+    it('maps every tooltip sprite name to its PNG', () => {
+        expect(tooltipArtPaths({
+            title: 'Art/2DArt/UIImages/InGame/SmartHover/GemHoverTitle',
+            separator: 'Art/2DArt/UIImages/InGame/ItemsSeparatorGem',
+        })).toEqual({
+            title: 'Art/2DArt/UIImages/InGame/SmartHover/GemHoverTitle.png',
+            separator: 'Art/2DArt/UIImages/InGame/ItemsSeparatorGem.png',
+        });
+    });
+});

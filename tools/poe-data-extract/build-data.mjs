@@ -30,6 +30,7 @@ import {
     mapConcurrent,
 } from '@poe2-toolkit/ggpk';
 
+import { ART_FIELDS, pngPath, tooltipArtPaths, withPngArt } from './art-paths.mjs';
 import {
     buildModCatalogue,
     buildBaseImplicits,
@@ -117,13 +118,6 @@ const TOOLTIP_HEADER_TEXTURES = {
         'art/textures/interface/2d/2dart/uiimages/ingame/keystonepassiveheadermiddle.dds',
     'ui/tooltip-header-keystone-right.png':
         'art/textures/interface/2d/2dart/uiimages/ingame/keystonepassiveheaderright.dds',
-    // The client's own fallback hover art for gems without a specific
-    // SmartHover/GemHoverImage texture (crystals on a dark, misty background) -
-    // sits right next to the per-skill GemHoverImage*.dds files in GGPK, but no
-    // SkillGems.UI_Image row ever points to it (it's an engine-side fallback, not
-    // a data-referenced asset), so the gem extractor never picks it up on its own.
-    'ui/gem-hover-placeholder.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/smarthover/gemhoverimage/gemhoverimageempty.dds',
 };
 
 async function buildTooltipHeaderIcons() {
@@ -143,27 +137,6 @@ async function buildTooltipHeaderIcons() {
         }
 
         icons[outPath] = encodePng(img.width, img.height, img.rgba);
-    }
-
-    // The gem tooltip header is a single sprite-indexed image (not a raw dds path,
-    // not a left/middle/right triplet like the rarity/currency banners) - verified
-    // against poe2db's own CSS (`.item-popup--poe2.GemPopup .itemHeader { background:
-    // url(.../smarthover/gemhovertitle.webp) top left no-repeat; background-size:
-    // contain; }`), which resolves to this exact GGPK sprite. The `ItemsHeaderGem*`
-    // triplet some legacy CSS rules reference is PoE1 art, unused by poe2's own
-    // `.item-popup--poe2` rules - do not resurrect it here.
-    const gemTitle = await source.uiSprite(
-        'Art/2DArt/UIImages/InGame/SmartHover/GemHoverTitle',
-    );
-
-    if (gemTitle) {
-        icons['ui/tooltip-header-gem-title.png'] = encodePng(
-            gemTitle.width,
-            gemTitle.height,
-            gemTitle.rgba,
-        );
-    } else {
-        missing += 1;
     }
 
     return { icons, report: { packed: Object.keys(icons).length, missing } };
@@ -276,11 +249,13 @@ const writeJson = (name, value) =>
         join(GGPK_OUT, `${name}.json`),
         JSON.stringify(value, null, 2),
     );
-writeJson('items', items.data);
-writeJson('gems', gems.data.gems);
+// Art fields carry the PNG path the icon is written to (see art-paths.mjs).
+writeJson('items', withPngArt(items.data, ART_FIELDS.items));
+writeJson('gems', withPngArt(gems.data.gems, ART_FIELDS.gems));
 writeJson('gem_requirements', gems.data.requirements);
 writeJson('gem_scaling', gems.data.scaling);
-writeJson('runes', runes.data);
+writeJson('gem_tooltip_art', tooltipArtPaths(gems.data.tooltipArt));
+writeJson('runes', withPngArt(runes.data, ART_FIELDS.runes));
 writeJson('mods', mods);
 
 // --- icons --------------------------------------------------------------------
@@ -308,7 +283,7 @@ for (const ddsPath of new Set(
         .map((item) => item.icon)
         .filter(Boolean),
 )) {
-    if (items.icons.icons[`${ddsPath.slice(0, -4)}.png`] === undefined && (await source.file(ddsPath)) === null) {
+    if (items.icons.icons[pngPath(ddsPath)] === undefined && (await source.file(ddsPath)) === null) {
         unshippedItemArt.push(ddsPath);
     }
 }
