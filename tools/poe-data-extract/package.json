@@ -11,10 +11,10 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "file:../../../../../../private/tmp/claude-501/s/802001206614/scratchpad/pack7/poe2-toolkit-gem-extractor-2.6.0.tgz",
-    "@poe2-toolkit/ggpk": "file:../../../../../../private/tmp/claude-501/s/802001206614/scratchpad/pack7/poe2-toolkit-ggpk-1.7.0.tgz",
+    "@poe2-toolkit/gem-extractor": "file:../../../../../../private/tmp/claude-501/s/802001206614/scratchpad/pack8/poe2-toolkit-gem-extractor-2.6.0.tgz",
+    "@poe2-toolkit/ggpk": "file:../../../../../../private/tmp/claude-501/s/802001206614/scratchpad/pack8/poe2-toolkit-ggpk-1.7.0.tgz",
     "@poe2-toolkit/item-extractor": "^1.2.0",
-    "@poe2-toolkit/mod-extractor": "file:../../../../../../private/tmp/claude-501/s/802001206614/scratchpad/pack7/poe2-toolkit-mod-extractor-1.2.1.tgz",
+    "@poe2-toolkit/mod-extractor": "file:../../../../../../private/tmp/claude-501/s/802001206614/scratchpad/pack8/poe2-toolkit-mod-extractor-1.2.1.tgz",
     "@poe2-toolkit/rune-extractor": "^1.2.0",
     "@poe2-toolkit/tree-extractor": "^2.2.0",
     "pathofexile-dat": "^15.1.0",
