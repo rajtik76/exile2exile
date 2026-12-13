@@ -352,3 +352,14 @@ it('adds one to a tree stat the game shows that way', function () {
 
     expect($mhachasGift['stats'][0] ?? '')->toStartWith('Dodging can expend up to 3 Owl Feathers');
 });
+
+it('breaks multi-line mod and implicit text with real line breaks, never a literal \n', function () {
+    $literal = '\\n';
+
+    $modLines = collect(gameData('resources/poe2/ggpk/mods.json'))->flatMap(fn (array $mod): array => $mod['stats'] ?? []);
+    $implicitLines = collect(gameData('resources/poe2/ggpk/items.json'))->flatMap(fn (array $item): array => $item['implicits'] ?? []);
+
+    expect($modLines->filter(fn (string $line): bool => str_contains($line, $literal))->all())->toBe([])
+        ->and($implicitLines->filter(fn (string $line): bool => str_contains($line, $literal))->all())->toBe([])
+        ->and($modLines->contains(fn (string $line): bool => str_contains($line, "\n")))->toBeTrue();
+});
