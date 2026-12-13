@@ -1,4 +1,4 @@
-// Publishes the tree extract into the app: data.json + the four renderer atlases +
+// Publishes the tree extract into the app: data.json + classes.json + the renderer atlases +
 // centre art, into public/tree/current/. The renderer loads webp, so the extractor's
 // PNG output is re-encoded with `sharp` (prebuilt binaries on macOS + CI Linux). This
 // is the consumer-side publish step: it consumes `@poe2-tree/extractor`'s
@@ -42,9 +42,11 @@ const pngToWebp = (pngPath, webpPath, quality = 80) =>
 // encode and centre art, which are client-render-only.
 const jsonOnly = Boolean(process.env.DATA_JSON_ONLY);
 
-// 1) data.json
-copyFileSync(fileURLToPath(new URL('data.json', OUT)), fileURLToPath(new URL('data.json', PUBLIC)));
-console.log('data.json published');
+// 1) data.json + classes.json (the class catalog the server and the class pickers read)
+for (const file of ['data.json', 'classes.json']) {
+  copyFileSync(fileURLToPath(new URL(file, OUT)), fileURLToPath(new URL(file, PUBLIC)));
+  console.log(`${file} published`);
+}
 
 // 2) the three node atlases: PNG -> webp, + their frame-map JSON. Quality per atlas:
 // the mastery glows are soft (q62), the live icons stay sharp (q72), the thin frame
