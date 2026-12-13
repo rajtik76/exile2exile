@@ -120,6 +120,11 @@ jobs:
       - name: Static Analysis (phpstan)
         run: composer types:check
 
+      # The extractor's own unit tests import its poe2-toolkit packages.
+      - name: Install extractor dependencies
+        working-directory: tools/poe-data-extract
+        run: npm ci
+
       - name: JS Tests
         run: npm run test:js
 
