@@ -363,3 +363,15 @@ it('breaks multi-line mod and implicit text with real line breaks, never a liter
         ->and($implicitLines->filter(fn (string $line): bool => str_contains($line, $literal))->all())->toBe([])
         ->and($modLines->contains(fn (string $line): bool => str_contains($line, "\n")))->toBeTrue();
 });
+
+it("writes a skill's quality bonus per level with the skill's own values in it", function () {
+    $resolver = new IconResolver;
+
+    $arcticArmour = $resolver->gemScaling('SkillGemArcticArmour');
+    $predatorsMark = collect($resolver->gemScaling('SkillGemWolfPounce')['grantedSkills'] ?? [])->firstWhere('name', "Predator's Mark");
+
+    expect($arcticArmour['qualityRange'] ?? [])->toBe(['Gains a Stage every 0.73 seconds, up to a maximum of (0-1) Stages'])
+        ->and($arcticArmour['levels'][0]['qualityRange'] ?? [])->toBe(['Gains a Stage every 1.25 seconds, up to a maximum of (0-1) Stages'])
+        ->and($resolver->gemScaling('SkillGemLiguriumSelfSacrificePlayer')['qualityRange'][0] ?? '')->toEndWith('over 4 seconds')
+        ->and($predatorsMark['qualityRange'] ?? [])->toBe(['Marked target takes (0-1)% increased damage for each of its enemies within 6 metres of it, up to (0-15)%']);
+});

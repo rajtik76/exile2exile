@@ -219,6 +219,10 @@ export interface GemScalingLevel {
     reservationMultiplier?: number | null;
     /** How many uses the skill stores against its cooldown; null where it has no cooldown. */
     storedUses?: number | null;
+    /** The quality bonus lines at this level (quality 20); absent in older data. */
+    qualityStats?: GemScalingStat[];
+    /** The quality bonus lines at this level across quality 0 to 20; absent in older data. */
+    qualityRange?: string[];
     /** An attack's speed against its weapon in percent ("80% of base"); null where the level has none. */
     attackSpeed?: number | null;
     /** An attack's fixed time in seconds; null where the level has none. */

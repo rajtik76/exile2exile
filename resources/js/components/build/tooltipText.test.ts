@@ -283,3 +283,29 @@ test('writes one number when both ends agree, a range otherwise', function () {
     expect(rangeText([0.6, 0.6], (value) => value.toFixed(2))).toBe('0.60');
     expect(rangeText([30, 94])).toBe('(30—94)');
 });
+
+test('lists the quality lines of the level the tooltip shows', function () {
+    const level = (qualityRange: string[]) => ({
+        ...gemLevel(1, 1),
+        qualityStats: [],
+        qualityRange,
+    });
+    const ranged = {
+        levels: [level(['Gains a Stage every 1.25 seconds'])],
+        qualityStats: [],
+        qualityRange: ['Gains a Stage every 0.73 seconds'],
+        range: { from: 1, to: 20, stats: [] },
+    };
+
+    // A level range shows the natural max level's lines, one level its own.
+    expect(gemQualityLines(ranged)).toEqual([
+        'Gains a Stage every 0.73 seconds',
+    ]);
+    expect(
+        gemQualityLines({
+            levels: [level(['Marked target takes (0-1)% increased damage'])],
+            qualityStats: [],
+            qualityRange: [],
+        }),
+    ).toEqual(['Marked target takes (0-1)% increased damage']);
+});
