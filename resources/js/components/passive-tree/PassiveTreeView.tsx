@@ -109,9 +109,8 @@ const SEARCH_HIGHLIGHT_STYLE: HighlightStyle = {
     coreColor: 0xffba86,
     glowWidth: 8,
     coreWidth: 3,
-    radius: 2,
+    radius: 6,
     pulseMs: 200,
-    pulseGrow: 4,
     glowAlpha: [0.2, 0.85],
     coreAlpha: [0.6, 1],
 };
