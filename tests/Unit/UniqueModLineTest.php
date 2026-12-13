@@ -62,3 +62,55 @@ test('matchConcrete tolerates PoB templating a countable noun in the singular wh
     expect($line->matchConcrete('Has 3 Charm Slots'))->toBe([3.0])
         ->and($line->matchConcrete('Has 1 Charm Slot'))->toBe([1.0]);
 });
+
+test('it sorts the bounds of a roll PoB writes high to low', function () {
+    $line = UniqueModLine::parse('-(20-10) to Strength');
+
+    expect($line->key)->toBe('-# to Strength')
+        ->and($line->rolls)->toBe([['min' => 10.0, 'max' => 20.0]]);
+});
+
+test('matchConcrete reads a negated roll as the number inside its parentheses', function () {
+    expect(UniqueModLine::parse('-(20-10) to Strength')->matchConcrete('-11 to Strength'))->toBe([11.0])
+        ->and(UniqueModLine::parse('-(10-5)% to all Maximum Elemental Resistances')->matchConcrete('-8% to all Maximum Elemental Resistances'))->toBe([8.0]);
+});
+
+test('matchConcrete reads a roll that spans zero, with or without its plus sign', function () {
+    $line = UniqueModLine::parse('+(-40-40)% to Lightning Resistance');
+
+    expect($line->matchConcrete('-9% to Lightning Resistance'))->toBe([-9.0])
+        ->and($line->matchConcrete('+13% to Lightning Resistance'))->toBe([13.0])
+        ->and($line->matchConcrete('0% to Lightning Resistance'))->toBe([0.0]);
+});
+
+test('matchConcrete reads a negative roll exported under the antonym of its wording', function () {
+    $line = UniqueModLine::parse('(-10-10)% reduced Charm Charges used');
+
+    expect($line->matchConcrete('6% increased Charm Charges used'))->toBe([-6.0])
+        ->and($line->matchConcrete('6% reduced Charm Charges used'))->toBe([6.0])
+        ->and($line->matchConcrete('-6% increased Charm Charges used'))->toBeNull();
+});
+
+test('matchConcrete keeps a fixed number beside a roll as literal text', function () {
+    $line = UniqueModLine::parse('Adds 1 to (19-29) Lightning Damage');
+
+    expect($line->matchConcrete('Adds 1 to 25 Lightning Damage'))->toBe([25.0])
+        ->and($line->matchConcrete('Adds 2 to 25 Lightning Damage'))->toBeNull();
+});
+
+test('matchConcrete leaves the antonym wording to a roll that can go negative', function () {
+    $implicit = UniqueModLine::parse('(6-15)% increased Rarity of Items found');
+    $explicit = UniqueModLine::parse('(-25-25)% reduced Rarity of Items found');
+
+    expect($implicit->matchConcrete('25% reduced Rarity of Items found'))->toBeNull()
+        ->and($explicit->matchConcrete('25% reduced Rarity of Items found'))->toBe([25.0])
+        ->and($explicit->matchConcrete('12% increased Rarity of Items found'))->toBe([-12.0]);
+});
+
+test('matchConcrete reads a sign only where the template can show one', function () {
+    expect(UniqueModLine::parse('Has (1-3) Charm Slot')->matchConcrete('Has +2 Charm Slots'))->toBeNull()
+        ->and(UniqueModLine::parse('+(80-120) to maximum Life')->matchConcrete('110 to maximum Life'))->toBeNull()
+        ->and(UniqueModLine::parse('+(80-120) to maximum Life')->matchConcrete('-110 to maximum Life'))->toBeNull()
+        ->and(UniqueModLine::parse('+(0-80) to maximum Life')->matchConcrete('0 to maximum Life'))->toBe([0.0])
+        ->and(UniqueModLine::parse('-(20-10) to Strength')->matchConcrete('11 to Strength'))->toBeNull();
+});

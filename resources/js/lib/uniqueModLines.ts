@@ -13,10 +13,27 @@ import type { UniqueModLine } from '@/lib/planReferences';
 /** Matches a `(min-max)` range token, decimal-capable, e.g. `(80-120)` or `(3.1-6)`. */
 const RANGE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
 
+/** A range together with the sign Path of Building renders it by. */
+const SIGNED_RANGE = /([+-]?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
+
+/** A negative percentage ahead of a word Path of Building swaps for its antonym. */
+const NEGATIVE_PERCENT = /-(\d+(?:\.\d+)?%) (increased|reduced|more|less)\b/g;
+
+const ANTONYMS: Record<string, string> = {
+    increased: 'reduced',
+    reduced: 'increased',
+    more: 'less',
+    less: 'more',
+};
+
 /**
  * The line's concrete text: each `(min-max)` token replaced by the given rolled value, in
  * order. A line with no ranges (flavour text) passes through unchanged. A missing value
  * (nothing rolled in yet) falls back to the roll's own minimum, same as `modLines.ts`.
+ *
+ * Signs follow Path of Building's own rendering (`itemLib.applyRange`): a "-" ahead of the
+ * range negates the roll, a "+" is dropped for a roll of zero or less, and a negative
+ * percentage reads as its antonym - "(-10-10)% reduced" rolled at -6 is "6% increased".
  */
 export function renderUniqueModLine(
     line: UniqueModLine,
@@ -24,12 +41,19 @@ export function renderUniqueModLine(
 ): string {
     let slot = 0;
 
-    return line.template.replace(RANGE, () => {
-        const rollIndex = slot++;
-        const value = values[rollIndex] ?? line.rolls[rollIndex]?.min ?? 0;
+    return line.template
+        .replace(SIGNED_RANGE, (_match, sign: string) => {
+            const rollIndex = slot++;
+            const value = values[rollIndex] ?? line.rolls[rollIndex]?.min ?? 0;
+            const shown = sign === '-' ? -value : value;
 
-        return String(value);
-    });
+            return sign === '+' && shown > 0 ? `+${shown}` : String(shown);
+        })
+        .replace(
+            NEGATIVE_PERCENT,
+            (_match, amount: string, word: string) =>
+                `${amount} ${ANTONYMS[word]}`,
+        );
 }
 
 /** Whether every rolled value sits inside its roll's range (one value per roll). */

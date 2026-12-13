@@ -379,26 +379,55 @@ it('matches a hybrid affix\'s companion stat even when a preceding unrelated lin
         ->and($mapper->droppedMods())->not->toHaveKey('boots');
 });
 
-it('falls back to the general GGPK affix pool for a plainly-worded unique mod its own catalogue misses', function () {
+it('matches a unique mod with a fixed number beside its roll through the unique\'s own catalogue', function () {
     // The unique-catalogue path (PobUniqueStore) needs container-resolved services,
     // unlike the GGPK-only paths above - a bare `new` here would find no synced
-    // catalogue for Skysliver at all, short-circuiting before the fallback ever runs.
+    // catalogue for Skysliver at all.
     $snapshot = app(PobImport::class)->import(file_get_contents(dirname(__DIR__, 2).'/resources/pob/poe2/'.MONK_BUILD));
     $mapper = app(PobPlanMapper::class);
     $data = $mapper->map($snapshot);
 
     $weapon1 = $data['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['weapon1'];
 
-    // Skysliver's "Adds 1 to 107 Lightning Damage" isn't in the synced PoB-uniques
-    // catalogue, but it's a perfectly ordinary GGPK weapon affix - the fallback must
-    // find it there instead of leaving it dropped.
+    // Skysliver's catalogue line is "Adds 1 to (80-120) Lightning Damage": the 1 is
+    // text, only the maximum rolls.
     expect($weapon1['base'])->toBe(['type' => 'unique', 'id' => 'Skysliver'])
         ->and(array_column($weapon1['uniqueMods'], 'key'))->toContain('Grants Skill: Spear Throw')
         ->and(array_column($weapon1['uniqueMods'], 'key'))->toContain('No Physical Damage')
         ->and(array_column($weapon1['uniqueMods'], 'key'))->toContain('Rolls only the minimum or maximum Damage value for each Damage Type')
-        ->and($weapon1['uniqueMods'])->toContain(['key' => 'Adds # to # Lightning Damage', 'values' => [1, 107]])
+        ->and($weapon1['uniqueMods'])->toContain(['key' => 'Adds 1 to # Lightning Damage', 'values' => [107.0]])
         ->and($weapon1['uniqueMods'])->toContain(['key' => '#% increased Attack Speed', 'values' => [30.0]])
         ->and($weapon1['uniqueMods'])->toContain(['key' => '#% increased chance to Shock', 'values' => [73.0]])
+        ->and($mapper->droppedMods())->not->toHaveKey('weapon1');
+});
+
+it('falls back to the general GGPK affix pool for a plainly-worded unique mod its own catalogue misses', function () {
+    $xml = <<<'XML'
+    <PathOfBuilding2>
+        <Build level="80" className="Huntress" />
+        <Tree activeSpec="1">
+            <Spec classId="3" treeVersion="1_0" nodes="" />
+        </Tree>
+        <Skills />
+        <Items activeItemSet="1">
+            <Item id="1">Rarity: UNIQUE
+    Skysliver
+    Winged Spear
+    Implicits: 0
+    No Physical Damage
+    +25 to Dexterity</Item>
+            <ItemSet id="1">
+                <Slot name="Weapon 1" itemId="1" />
+            </ItemSet>
+        </Items>
+    </PathOfBuilding2>
+    XML;
+
+    $mapper = app(PobPlanMapper::class);
+    $weapon1 = $mapper->map(app(PobImport::class)->fromXml($xml))['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['weapon1'];
+
+    // "+25 to Dexterity" is no line of Skysliver's, but an ordinary GGPK weapon affix.
+    expect($weapon1['uniqueMods'])->toContain(['key' => '+# to Dexterity', 'values' => [25]])
         ->and($mapper->droppedMods())->not->toHaveKey('weapon1');
 });
 

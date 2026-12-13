@@ -45,6 +45,49 @@ test('renderUniqueModLine passes a flavour-text line through unchanged', () => {
     expect(renderUniqueModLine(flavour, [])).toBe('Unwavering Stance');
 });
 
+test('renderUniqueModLine negates a roll written behind a minus sign', () => {
+    const negated = line({
+        key: '-# to Strength',
+        template: '-(20-10) to Strength',
+        rolls: [{ min: 10, max: 20 }],
+    });
+
+    expect(renderUniqueModLine(negated, [11])).toBe('-11 to Strength');
+});
+
+test('renderUniqueModLine drops the plus sign of a roll at or below zero', () => {
+    const spanning = line({
+        key: '+#% to Lightning Resistance',
+        template: '+(-40-40)% to Lightning Resistance',
+        rolls: [{ min: -40, max: 40 }],
+    });
+
+    expect(renderUniqueModLine(spanning, [-9])).toBe(
+        '-9% to Lightning Resistance',
+    );
+    expect(renderUniqueModLine(spanning, [13])).toBe(
+        '+13% to Lightning Resistance',
+    );
+    expect(renderUniqueModLine(spanning, [0])).toBe(
+        '0% to Lightning Resistance',
+    );
+});
+
+test('renderUniqueModLine words a negative percentage as its antonym', () => {
+    const reduced = line({
+        key: '#% reduced Charm Charges used',
+        template: '(-10-10)% reduced Charm Charges used',
+        rolls: [{ min: -10, max: 10 }],
+    });
+
+    expect(renderUniqueModLine(reduced, [-6])).toBe(
+        '6% increased Charm Charges used',
+    );
+    expect(renderUniqueModLine(reduced, [6])).toBe(
+        '6% reduced Charm Charges used',
+    );
+});
+
 test('uniqueModValuesValid accepts a value inside its range, decimals included', () => {
     const decimalLine = line({ rolls: [{ min: 3.1, max: 6 }] });
 
