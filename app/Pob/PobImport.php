@@ -30,6 +30,9 @@ final class PobImport implements BuildDecoder
     /** Largest accepted decoded XML, bounding zlib-bomb expansion (real builds are tens of KB). */
     public const int MAX_DECODED_BYTES = 4194304;
 
+    /** Words the game puts ahead of a normal item's base type for its quality. */
+    private const array QUALITY_PREFIXES = ['Superior ', 'Exceptional '];
+
     public function __construct(private ?IconResolver $icons = null) {}
 
     private function icons(): IconResolver
@@ -580,7 +583,7 @@ final class PobImport implements BuildDecoder
     private function resolveBaseType(string $rarity, string $name, string $afterName): string
     {
         if ($rarity === 'NORMAL') {
-            return $name;
+            return $this->withoutQualityPrefix($name);
         }
 
         if ($rarity === 'MAGIC') {
@@ -594,6 +597,24 @@ final class PobImport implements BuildDecoder
         }
 
         return $this->icons()->matchBaseType($name) ?? $afterName;
+    }
+
+    /**
+     * A normal item's base type without the word the game puts ahead of it for its
+     * quality ("Superior Changeling Talisman"), kept as is when what follows isn't a
+     * known base type.
+     */
+    private function withoutQualityPrefix(string $name): string
+    {
+        foreach (self::QUALITY_PREFIXES as $prefix) {
+            $base = $this->stripPrefix($name, $prefix);
+
+            if ($base !== $name && $this->icons()->knowsBaseType($base)) {
+                return $base;
+            }
+        }
+
+        return $name;
     }
 
     private function stripPrefix(string $line, string $prefix): string

@@ -169,6 +169,27 @@ it('derives the base type and icon for magic items lacking a base line', functio
         ->and($magic->icon)->toStartWith('/icons/poe2/');
 });
 
+it('reads the base type of a normal item named with a quality prefix', function (string $name, string $base) {
+    $xml = '<?xml version="1.0"?><PathOfBuilding2>'
+        .'<Build level="1" className="Warrior"/>'
+        .'<Tree activeSpec="1"><Spec classId="0" treeVersion="x" nodes=""/></Tree>'
+        .'<Skills activeSkillSet="1"><SkillSet id="1"/></Skills>'
+        .'<Items activeItemSet="1"><Item id="1">Rarity: NORMAL'."\n"
+        .$name."\n"
+        .'Quality: 20</Item>'
+        .'<ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSet></Items>'
+        .'</PathOfBuilding2>';
+
+    $item = (new PobImport)->fromXml($xml)->items[0];
+
+    expect($item->baseType)->toBe($base)
+        ->and($item->name)->toBe($name);
+})->with([
+    'superior' => ['Superior Changeling Talisman', 'Changeling Talisman'],
+    'exceptional' => ['Exceptional Ornate Plate', 'Ornate Plate'],
+    'unknown base' => ['Superior Nonexistent Thing', 'Superior Nonexistent Thing'],
+]);
+
 it('parses socketed runes and strips mod source tags', function () {
     $build = importFixture(WITCH);
 
