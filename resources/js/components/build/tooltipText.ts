@@ -285,11 +285,17 @@ export function gemEffectRows(
 /**
  * A skill's quality bonus lines at the level the tooltip shows: the skill's own
  * (its natural max level, where the range ends) when it shows a level range, the
- * level's own when it shows one level. Each is the extractor's 0-20 quality range,
- * or the lines at quality 20 in older data.
+ * level's own when it shows one level (the skill's own again in older data, which
+ * has none per level). Each is the extractor's 0-20 quality range, or the lines at
+ * quality 20 in older data.
  */
 export function gemQualityLines(scaling: GemSkillScaling | null): string[] {
-    const shown = scaling?.range ? scaling : (scaling?.levels[0] ?? scaling);
+    const level = scaling?.levels[0];
+    // Older data carries quality lines for the gem only, not per level.
+    const shown =
+        scaling?.range || !(level?.qualityRange ?? level?.qualityStats)
+            ? scaling
+            : level;
 
     return (
         shown?.qualityRange ??

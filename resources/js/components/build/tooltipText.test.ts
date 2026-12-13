@@ -309,3 +309,12 @@ test('lists the quality lines of the level the tooltip shows', function () {
         }),
     ).toEqual(['Marked target takes (0-1)% increased damage']);
 });
+
+test("older data without per-level quality lines lists the gem's own", function () {
+    expect(
+        gemQualityLines({
+            levels: [gemLevel(1, 1)],
+            qualityStats: [{ text: 'Chains +2 times', min: 2, max: 2 }],
+        }),
+    ).toEqual(['Chains +2 times']);
+});
