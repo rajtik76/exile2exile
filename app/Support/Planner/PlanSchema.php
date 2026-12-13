@@ -100,8 +100,12 @@ final class PlanSchema
     /** Upper bound on allocated passive nodes stored per phase tree. */
     private const int MAX_ALLOCATED = TreeAllocation::MAX_NODES;
 
-    /** A build runs at most 12 skill gems (one per group). */
-    private const int MAX_GEM_GROUPS = 12;
+    /**
+     * Most gem groups a phase holds. Beside its socketed skill gems a build has the
+     * skills its items, tree and weapons grant, each a group of its own with real
+     * supports (PoB exports them all), so the bound is generous rather than a game rule.
+     */
+    private const int MAX_GEM_GROUPS = 20;
 
     /** One active skill plus its 5 support gems - the in-game per-skill support cap. */
     private const int MAX_GEMS_PER_GROUP = 6;

@@ -544,3 +544,15 @@ test('tabsError accepts custom tabs appended after the base tabs', function () {
 
     expect(PlanSchema::tabsError($tabs))->toBeNull();
 });
+
+test('canonicalize keeps the gem groups of a build with item-granted and default-attack skills', function () {
+    $groups = array_map(
+        static fn (int $index): array => ['id' => "g-{$index}", 'gems' => [['type' => 'gem', 'id' => "SkillGem{$index}"]]],
+        range(1, 21),
+    );
+
+    $data = PlanSchema::blank();
+    $data['sections']['act-1']['gems']['groups'] = $groups;
+
+    expect(PlanSchema::canonicalize($data)['sections']['act-1']['gems']['groups'])->toHaveCount(20);
+});

@@ -529,8 +529,11 @@ export const BASE_PHASES: Array<{ id: string; label: string }> = [
     { id: 'early-endgame', label: 'Early Endgame' },
 ];
 
-/** At most 12 skill gems (one active skill per gem group). Mirrors PlanSchema. */
-export const MAX_GEM_GROUPS = 12;
+/**
+ * Most gem groups a phase holds: its skill gems plus the skills its items, tree and
+ * weapons grant, each a group of its own. Mirrors PlanSchema.
+ */
+export const MAX_GEM_GROUPS = 20;
 
 /** A group holds one active skill plus its 5 support gems. Mirrors PlanSchema. */
 export const MAX_GEMS_PER_GROUP = 6;
