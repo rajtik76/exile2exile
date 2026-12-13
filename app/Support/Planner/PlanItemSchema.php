@@ -75,7 +75,7 @@ final class PlanItemSchema
     public const array EQUIPMENT_SLOTS = [
         'weapon1', 'weapon2', 'weapon1swap', 'weapon2swap', 'weapon1set3', 'weapon2set3',
         'helmet', 'amulet', 'body',
-        'ring1', 'ring2', 'gloves', 'boots', 'belt',
+        'ring1', 'ring2', 'ring3', 'gloves', 'boots', 'belt',
         'flask1', 'flask2', 'charm1', 'charm2', 'charm3',
     ];
 
@@ -91,7 +91,7 @@ final class PlanItemSchema
      * Distinct gearing-priority numbers an author can assign - one per equipment slot,
      * so the whole gearing order is expressible without a collision.
      */
-    public const int MAX_PRIORITY = 19;
+    public const int MAX_PRIORITY = 20;
 
     /**
      * Per-slot rune-socket ceiling. Weapons and body armour take the most, smaller
@@ -105,7 +105,7 @@ final class PlanItemSchema
         'weapon1' => 4, 'weapon2' => 4, 'weapon1swap' => 4, 'weapon2swap' => 4,
         'weapon1set3' => 4, 'weapon2set3' => 4, 'body' => 4,
         'helmet' => 3, 'gloves' => 3, 'boots' => 3,
-        'belt' => 0, 'amulet' => 0, 'ring1' => 0, 'ring2' => 0,
+        'belt' => 0, 'amulet' => 0, 'ring1' => 0, 'ring2' => 0, 'ring3' => 0,
         'flask1' => 0, 'flask2' => 0,
         'charm1' => 0, 'charm2' => 0, 'charm3' => 0,
     ];

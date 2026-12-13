@@ -1,12 +1,9 @@
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
-import { ALTERNATE_WEAPON_SLOTS, EQUIPMENT_SLOTS } from '@/types/planner';
+import { ALL_EQUIPMENT_SLOTS } from '@/types/planner';
 
 /** Planner slot key → its paper-doll label ("gloves" → "Gloves"). */
 const SLOT_LABEL: Record<string, string> = Object.fromEntries(
-    [...EQUIPMENT_SLOTS, ...ALTERNATE_WEAPON_SLOTS].map((slot) => [
-        slot.key,
-        slot.label,
-    ]),
+    ALL_EQUIPMENT_SLOTS.map((slot) => [slot.key, slot.label]),
 );
 
 /**

@@ -58,6 +58,7 @@ import {
 import type { PlanDraft } from '@/lib/planner';
 import { collectTokens, refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
+import { hasThirdRingSlot } from '@/lib/ringSlots';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
@@ -187,6 +188,8 @@ interface PlannerEditProps {
      * the gear section offers it before the lazily loaded tree arrives.
      */
     thirdWeaponSets?: string[];
+    /** Likewise the phases whose saved tree grants a third ring slot. */
+    thirdRings?: string[];
     conversion?: PlanConversion | null;
 }
 
@@ -228,6 +231,7 @@ function PlannerEdit({
     mods,
     ascendancyName,
     thirdWeaponSets = [],
+    thirdRings = [],
     draftKeyOverride,
     notice = null,
 }: PlannerEditProps & { draftKeyOverride?: string; notice?: ReactNode }) {
@@ -518,6 +522,19 @@ function PlannerEdit({
                   currentSection.tree.allocation?.variantChoices,
               ) === 3
             : thirdWeaponSets.includes(sectionKey) &&
+              sameTreeAllocation(
+                  currentSection.tree.allocation,
+                  sectionFor(plan, sectionKey).tree.allocation,
+              );
+    // The same for a third ring slot (the Ritualist's Unfurled Finger).
+    const thirdRing =
+        treeData !== null
+            ? hasThirdRingSlot(
+                  treeData,
+                  currentSection.tree.allocation?.allocated ?? [],
+                  currentSection.tree.allocation?.variantChoices,
+              )
+            : thirdRings.includes(sectionKey) &&
               sameTreeAllocation(
                   currentSection.tree.allocation,
                   sectionFor(plan, sectionKey).tree.allocation,
@@ -1061,6 +1078,7 @@ function PlannerEdit({
                                                         thirdWeaponSet={
                                                             thirdWeaponSet
                                                         }
+                                                        thirdRing={thirdRing}
                                                         slots={
                                                             currentSection.items
                                                                 .slots ?? {}

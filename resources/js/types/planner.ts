@@ -426,9 +426,30 @@ export const ALTERNATE_WEAPON_SLOTS: EquipmentSlot[] = [
     ...WEAPON_SET_SLOTS[3],
 ];
 
-/** Total equipment slots (every weapon set included), and thus the count of distinct gearing-priority numbers. */
-export const MAX_PRIORITY =
-    EQUIPMENT_SLOTS.length + ALTERNATE_WEAPON_SLOTS.length;
+/**
+ * The third ring slot a tree node grants ("+1 Ring Slot", the Ritualist's Unfurled
+ * Finger), opposite the amulet. Kept out of {@link EQUIPMENT_SLOTS} because the doll
+ * shows it only for a build that has it. Its key mirrors PoB's "Ring 3".
+ */
+export const THIRD_RING_SLOT: EquipmentSlot = {
+    key: 'ring3',
+    label: 'Ring',
+    column: '4',
+    row: '3',
+    categories: ['Ring'],
+    cells: [1, 1],
+    align: 'left',
+};
+
+/** Every slot an item can sit in: the doll's own plus those it shows only at times. */
+export const ALL_EQUIPMENT_SLOTS: EquipmentSlot[] = [
+    ...EQUIPMENT_SLOTS,
+    ...ALTERNATE_WEAPON_SLOTS,
+    THIRD_RING_SLOT,
+];
+
+/** Total equipment slots, and thus the count of distinct gearing-priority numbers. */
+export const MAX_PRIORITY = ALL_EQUIPMENT_SLOTS.length;
 
 /** Slot keys with no rare tier in the game (flasks and charms cap at magic). */
 export const NO_RARE_SLOTS = new Set(
@@ -483,6 +504,7 @@ export const SLOT_MAX_SOCKETS: Record<string, number> = {
     amulet: 0,
     ring1: 0,
     ring2: 0,
+    ring3: 0,
     flask1: 0,
     flask2: 0,
     charm1: 0,

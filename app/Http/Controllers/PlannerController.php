@@ -22,6 +22,7 @@ use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanReferences;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
+use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeIndex;
 use App\Tree\WeaponSets;
@@ -224,7 +225,7 @@ class PlannerController extends Controller
      * link is honoured once - it unlocks the session and redirects to the clean URL, so
      * the token never lingers in the address bar, history or server logs.
      */
-    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, TreeIndex $tree, WeaponSets $weaponSets): Response|RedirectResponse
+    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, TreeIndex $tree, WeaponSets $weaponSets, RingSlots $ringSlots): Response|RedirectResponse
     {
         // A plan from an older game era is read-only: it has no editor at all.
         if (! $plan->isFromCurrentEra()) {
@@ -262,24 +263,27 @@ class PlannerController extends Controller
             'ascendancyName' => $tree->ascendancyName($data['build']['className'], $data['build']['ascendId']),
             // Phases whose stored tree grants a third weapon set, so the gear section
             // offers it before the (lazily loaded) tree arrives.
-            'thirdWeaponSets' => $this->thirdWeaponSetSections($data, $weaponSets),
+            'thirdWeaponSets' => $this->sectionsWhereTree($data, $weaponSets->hasThirdSet(...)),
+            // Likewise the phases whose stored tree grants a third ring slot.
+            'thirdRings' => $this->sectionsWhereTree($data, $ringSlots->hasThirdRing(...)),
         ]);
     }
 
     /**
-     * The keys of the plan's sections whose tree allocation grants a third weapon set.
+     * The keys of the plan's sections whose tree allocation passes `$grants`.
      *
      * @param  array<string, mixed>  $data
+     * @param  callable(TreeAllocation): bool  $grants
      * @return list<string>
      */
-    private function thirdWeaponSetSections(array $data, WeaponSets $weaponSets): array
+    private function sectionsWhereTree(array $data, callable $grants): array
     {
         $keys = [];
 
         foreach ($data['sections'] ?? [] as $key => $section) {
             $allocation = $section['tree']['allocation'] ?? null;
 
-            if (is_array($allocation) && $weaponSets->hasThirdSet(TreeAllocation::fromArray($allocation))) {
+            if (is_array($allocation) && $grants(TreeAllocation::fromArray($allocation))) {
                 $keys[] = (string) $key;
             }
         }

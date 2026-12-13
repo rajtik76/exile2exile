@@ -12,27 +12,10 @@ namespace App\Tree;
  */
 final readonly class WeaponSets
 {
-    public function __construct(private TreeIndex $tree) {}
+    public function __construct(private TreeIndex $tree, private AllocatedGrants $grants) {}
 
     public function hasThirdSet(TreeAllocation $allocation): bool
     {
-        $grants = $this->tree->weaponSetGrants();
-
-        foreach ($allocation->allocated as $id) {
-            $grant = $grants[$id] ?? null;
-
-            if ($grant === true || (is_array($grant) && in_array($this->pickOf($id, $allocation), $grant, true))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** The effect a variant node counts as: its pick, else its first effect. */
-    private function pickOf(int $id, TreeAllocation $allocation): ?int
-    {
-        return $allocation->variantChoices[$id]
-            ?? array_key_first($this->tree->nodes()[$id]['variants'] ?? []);
+        return $this->grants->includes($this->tree->weaponSetGrants(), $allocation);
     }
 }

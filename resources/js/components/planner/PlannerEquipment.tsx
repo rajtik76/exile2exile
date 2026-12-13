@@ -14,8 +14,9 @@ import ScaleToFit from '@/components/planner/ScaleToFit';
 import { refKey } from '@/lib/planReferences';
 import { cn } from '@/lib/utils';
 import {
-    ALTERNATE_WEAPON_SLOTS,
+    ALL_EQUIPMENT_SLOTS,
     EQUIPMENT_SLOTS,
+    THIRD_RING_SLOT,
     WEAPON_SET_SLOTS,
 } from '@/types/planner';
 import type { ItemPlan, WeaponSetNumber } from '@/types/planner';
@@ -81,12 +82,15 @@ export default function PlannerEquipment({
     editable,
     onChange,
     thirdWeaponSet = false,
+    thirdRing = false,
 }: {
     slots: Record<string, ItemPlan>;
     editable: boolean;
     onChange?: (slots: Record<string, ItemPlan>) => void;
     /** Whether the phase's tree grants a third weapon set (Manifold Master), as PoB offers it. */
     thirdWeaponSet?: boolean;
+    /** Whether the phase's tree grants a third ring slot (Unfurled Finger), as PoB offers it. */
+    thirdRing?: boolean;
 }) {
     const { map } = useReferences();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
@@ -248,11 +252,10 @@ export default function PlannerEquipment({
     // item with no priority has no place in it. Every weapon pair counts, even those
     // not currently shown on the doll: the strip is a gearing shopping list, not a view
     // of the visible tiles. A two-hander's blocked off-hand is excluded from its own pair.
-    const orderedItems = [...EQUIPMENT_SLOTS, ...ALTERNATE_WEAPON_SLOTS]
-        .map((slot) => ({
-            slot,
-            item: slots[slot.key],
-        }))
+    const orderedItems = ALL_EQUIPMENT_SLOTS.map((slot) => ({
+        slot,
+        item: slots[slot.key],
+    }))
         .filter(
             (entry): entry is { slot: SlotDef; item: ItemPlan } =>
                 !!entry.item &&
@@ -276,6 +279,12 @@ export default function PlannerEquipment({
 
         return slot;
     });
+
+    // The third ring shows once the tree grants it, or while it still holds a ring
+    // (a tree change never hides gear the author already planned).
+    if (thirdRing || slots[THIRD_RING_SLOT.key] !== undefined) {
+        dollSlots.push(THIRD_RING_SLOT);
+    }
 
     return (
         <div className="flex flex-col items-center gap-4">

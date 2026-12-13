@@ -275,6 +275,67 @@ test('a planned third-set weapon keeps its set on the doll without the tree gran
     ).toBeGreaterThan(0);
 });
 
+test('the third ring slot is offered only once the tree grants it', () => {
+    const { rerender } = render(
+        <ReferencesProvider map={{}}>
+            <PlannerEquipment editable slots={{}} onChange={() => {}} />
+        </ReferencesProvider>,
+    );
+
+    expect(screen.getAllByText('Ring')).toHaveLength(2);
+
+    rerender(
+        <ReferencesProvider map={{}}>
+            <PlannerEquipment
+                editable
+                thirdRing
+                slots={{}}
+                onChange={() => {}}
+            />
+        </ReferencesProvider>,
+    );
+
+    expect(screen.getAllByText('Ring')).toHaveLength(3);
+});
+
+test('a planned third ring keeps its slot on the doll without the tree grant', () => {
+    const { container } = render(
+        <ReferencesProvider map={{}}>
+            <PlannerEquipment
+                editable={false}
+                slots={{
+                    ring3: {
+                        rarity: 'normal',
+                        base: null,
+                        name: 'Third',
+                        corrupted: false,
+                        itemLevel: null,
+                        props: {
+                            quality: 0,
+                            armour: 0,
+                            evasion: 0,
+                            energyShield: 0,
+                            block: 0,
+                        },
+                        stats: [],
+                        uniqueMods: [],
+                        sockets: [],
+                        priority: null,
+                    },
+                }}
+            />
+        </ReferencesProvider>,
+    );
+
+    // The third slot's own cell, opposite the amulet.
+    expect(
+        Array.from(container.querySelectorAll('div')).filter(
+            (cell) =>
+                cell.style.gridColumn === '4' && cell.style.gridRow === '3',
+        ),
+    ).toHaveLength(1);
+});
+
 test('switching weapon sets closes an editor left open on the other set', () => {
     render(
         <ReferencesProvider map={{}}>

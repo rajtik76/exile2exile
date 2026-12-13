@@ -474,3 +474,30 @@ it('maps the third weapon set to its own slots', function () {
         ->and($slots['weapon2set3']['base'])->toBe(['type' => 'base', 'id' => 'Splintered Tower Shield'])
         ->and($slots)->not->toHaveKey('weapon1');
 });
+
+it('maps the third ring only for a tree that grants the slot', function (string $nodes, bool $mapped) {
+    $xml = <<<XML
+    <PathOfBuilding2>
+        <Build level="80" className="Huntress" ascendClassName="Ritualist" />
+        <Tree activeSpec="1">
+            <Spec classId="3" treeVersion="1_0" nodes="{$nodes}" />
+        </Tree>
+        <Skills />
+        <Items activeItemSet="1">
+            <Item id="1">Rarity: NORMAL
+    Iron Ring</Item>
+            <ItemSet id="1">
+                <Slot name="Ring 3" itemId="1" />
+            </ItemSet>
+        </Items>
+    </PathOfBuilding2>
+    XML;
+
+    $slots = PlanSchema::canonicalize(app(PobPlanMapper::class)->map((new PobImport)->fromXml($xml)))['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
+
+    expect(($slots['ring3']['base'] ?? null) === ['type' => 'base', 'id' => 'Iron Ring'])->toBe($mapped);
+})->with([
+    // Unfurled Finger: "+1 Ring Slot".
+    'the granting node allocated' => ['34785', true],
+    'no granting node' => ['', false],
+]);

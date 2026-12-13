@@ -44,6 +44,14 @@ interface TreeIndex
     public function weaponSetGrants(): array;
 
     /**
+     * The nodes that grant a third ring slot ("+1 Ring Slot", the Ritualist's Unfurled
+     * Finger), in the shape of {@see weaponSetGrants}.
+     *
+     * @return array<int, true|list<int>>
+     */
+    public function ringSlotGrants(): array;
+
+    /**
      * The display name of a build's stored ascendancy within its class, or null
      * when either is unset or the class carries no such ascendancy.
      *

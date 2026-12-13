@@ -11,6 +11,8 @@ use App\Pob\ModCatalogue;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\Matching\ModLineText;
 use App\Support\Planner\Matching\UniqueModMatcher;
+use App\Tree\RingSlots;
+use App\Tree\TreeAllocation;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -36,10 +38,12 @@ use Illuminate\Support\Str;
  */
 final class PobPlanMapper
 {
+    /** PoB's slot for the ring a tree node grants ("+1 Ring Slot"). */
+    private const string THIRD_RING = 'Ring 3';
+
     /**
-     * PoB's equipment slot names mapped to the planner's slot keys. The third ring and
-     * any flask/charm beyond the planner's paper-doll are dropped (they have no home in
-     * the fixed slot set).
+     * PoB's equipment slot names mapped to the planner's slot keys. Any flask/charm
+     * beyond the planner's paper-doll is dropped (it has no home in the fixed slot set).
      *
      * @var array<string, string>
      */
@@ -57,6 +61,7 @@ final class PobPlanMapper
         'Amulet' => 'amulet',
         'Ring 1' => 'ring1',
         'Ring 2' => 'ring2',
+        self::THIRD_RING => 'ring3',
         'Belt' => 'belt',
         'Flask 1' => 'flask1',
         'Flask 2' => 'flask2',
@@ -74,7 +79,7 @@ final class PobPlanMapper
      * out-of-range value may be the quality-inflated render of a real top-tier roll
      * (see {@see AffixMatcher}).
      */
-    private const array CATALYST_SLOTS = ['ring1', 'ring2', 'amulet', 'belt'];
+    private const array CATALYST_SLOTS = ['ring1', 'ring2', 'ring3', 'amulet', 'belt'];
 
     /**
      * @var array<string, string>|null "class|ascendancy" (both lowercased) => the tree's
@@ -101,6 +106,7 @@ final class PobPlanMapper
     public function __construct(
         private readonly IconResolver $icons,
         private readonly ModCatalogue $mods,
+        private ?RingSlots $ringSlots = null,
     ) {
         $this->affixMatcher = new AffixMatcher($mods);
         $this->uniqueMatcher = new UniqueModMatcher($icons);
@@ -232,10 +238,23 @@ final class PobPlanMapper
                 continue;
             }
 
+            // PoB keeps a ring in "Ring 3" but ignores it until the tree grants the
+            // slot (CalcSetup.lua, `AdditionalRingSlot`).
+            if ($item->slot === self::THIRD_RING && ! $this->hasThirdRing($snapshot)) {
+                continue;
+            }
+
             $slots[$slotKey] = $this->item($item, $slotKey);
         }
 
         return $slots;
+    }
+
+    private function hasThirdRing(BuildSnapshot $snapshot): bool
+    {
+        $this->ringSlots ??= app(RingSlots::class);
+
+        return $this->ringSlots->hasThirdRing(TreeAllocation::fromArray($this->allocation($snapshot)));
     }
 
     /**
