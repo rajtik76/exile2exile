@@ -99,12 +99,24 @@ describe('notableReference', () => {
             ],
         } as unknown as TreeData;
 
-        expect(notableReference(lich, 20, 0, 'Abyssal Lich')).toMatchObject({
+        expect(
+            notableReference(lich, 20, {
+                classId: 0,
+                ascendId: 'Abyssal Lich',
+                allocated: [20],
+            }),
+        ).toMatchObject({
             name: 'Steward of Kulemak',
             category: 'Abyssal Lich notable',
             tooltip: 'b',
         });
-        expect(notableReference(lich, 20, 0, 'Lich')).toMatchObject({
+        expect(
+            notableReference(lich, 20, {
+                classId: 0,
+                ascendId: 'Lich',
+                allocated: [20],
+            }),
+        ).toMatchObject({
             name: 'Price of Power',
             category: 'Lich notable',
         });

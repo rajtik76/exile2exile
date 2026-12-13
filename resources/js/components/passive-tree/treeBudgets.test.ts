@@ -1,10 +1,30 @@
-import type { TreeData } from '@poe2-toolkit/tree-core';
+import { pointUsage } from '@poe2-toolkit/tree-core';
+import type { PointUsage, TreeData, WeaponSet } from '@poe2-toolkit/tree-core';
 import { expect, test } from 'vitest';
-import { budgetUsage, exceededCap, hexColor } from './treeBudgets';
-import type { PointUsage } from './treeBudgets';
+import { exceededCap, hexColor } from './treeBudgets';
 
 const LIMITS = { basic: 5, weaponSet: 2 };
 const usage = (basic: number, s1 = 0, s2 = 0, s3 = 0): PointUsage => ({
+    main: basic,
+    basic,
+    ascendancy: 0,
+    weaponSets: { 1: s1, 2: s2, 3: s3 },
+});
+
+/** The basic count and per-set counts of tree-core's PoB count. */
+const budgetUsage = (
+    data: TreeData,
+    allocated: number[],
+    weaponSets: Record<number, WeaponSet>,
+) => {
+    const { basic, weaponSets: sets } = pointUsage(data, {
+        allocated,
+        weaponSets,
+    });
+
+    return { basic, sets };
+};
+const counted = (basic: number, s1 = 0, s2 = 0, s3 = 0) => ({
     basic,
     sets: { 1: s1, 2: s2, 3: s3 },
 });
@@ -31,17 +51,17 @@ test('basic points are the plain nodes plus the most used weapon set, as PoB pay
             5: 2,
             7: 3,
         }),
-    ).toEqual(usage(4, 2, 1, 1));
+    ).toEqual(counted(4, 2, 1, 1));
 });
 
 test('the most used set is whichever holds the most nodes', function () {
     expect(budgetUsage(DATA, [1, 2, 3, 4], { 2: 1, 3: 3, 4: 3 })).toEqual(
-        usage(3, 1, 0, 2),
+        counted(3, 1, 0, 2),
     );
 });
 
 test('an empty allocation uses nothing', function () {
-    expect(budgetUsage(DATA, [], {})).toEqual(usage(0));
+    expect(budgetUsage(DATA, [], {})).toEqual(counted(0));
 });
 
 test('names the first budget a step would overspend', function () {

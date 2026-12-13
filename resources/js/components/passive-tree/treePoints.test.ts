@@ -1,6 +1,13 @@
+import { ASCENDANCY_POINT_LIMIT, pointUsage } from '@poe2-toolkit/tree-core';
 import type { TreeData, TreeNode } from '@poe2-toolkit/tree-core';
 import { describe, expect, it } from 'vitest';
-import { ASCENDANCY_POINT_LIMIT, ascendancyPointsUsed } from './treePoints';
+
+/** tree-core's ascendancy count, as the planner reads it for the active disc. */
+const ascendancyPointsUsed = (
+    data: TreeData,
+    allocated: number[],
+    ascendId: string,
+): number => pointUsage(data, { allocated, ascendId }).ascendancy;
 
 /**
  * `ascendancyPointsUsed` gauges a build against the flat 8-point ascendancy cap.

@@ -23,7 +23,6 @@ import type { TreeAllocation } from '@/types/tree';
 const mocks = vi.hoisted(() => ({
     loadTreeData: vi.fn(),
     loadTreeResources: vi.fn(),
-    loadPointBudget: vi.fn(),
 }));
 
 // The loaders are mocked, not `useTreeData` itself: the point is to observe whether the
@@ -40,7 +39,6 @@ vi.mock('@/lib/tree-scene', () => ({
     treeAssetUrl: (name: string) => `/tree/current/assets/${name}.webp`,
     loadTreeData: () => mocks.loadTreeData(),
     loadTreeResources: () => mocks.loadTreeResources(),
-    loadPointBudget: () => mocks.loadPointBudget(),
 }));
 
 let latestPassiveTreeViewProps: {
@@ -104,7 +102,6 @@ beforeEach(() => {
         manifest: { frames: {} },
         atlases: {},
     });
-    mocks.loadPointBudget.mockResolvedValue({ basic: 123, weaponSet: 0 });
     originalIntersectionObserver = globalThis.IntersectionObserver;
     globalThis.IntersectionObserver =
         FakeIntersectionObserver as unknown as typeof IntersectionObserver;
@@ -139,7 +136,6 @@ test('it fetches nothing until the frame nears the viewport', () => {
 
     expect(mocks.loadTreeData).not.toHaveBeenCalled();
     expect(mocks.loadTreeResources).not.toHaveBeenCalled();
-    expect(mocks.loadPointBudget).not.toHaveBeenCalled();
     expect(screen.queryByText('tree canvas')).toBeNull();
     // A skeleton stands in meanwhile, so the frame keeps its height and the page does
     // not shift when the canvas arrives.

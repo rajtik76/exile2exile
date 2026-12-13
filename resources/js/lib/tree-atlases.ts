@@ -1,3 +1,5 @@
+import { spriteManifest } from '@poe2-toolkit/tree-core';
+import type { AtlasFrameMap } from '@poe2-toolkit/tree-core';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { withAssetVersion } from '@/lib/assetVersion';
 import { isRecord } from '@/lib/guards';
@@ -5,18 +7,10 @@ import type { ReferenceSprite } from '@/lib/planReferences';
 
 /**
  * Loads GGG webp atlases + their JSON frame maps into a {@link RenderResources}
- * the tree renderer can blit from. This is harness glue: it knows GGG's atlas
- * naming (the `frame:` prefix, per-variant icon keys) and normalises it to the
- * domain keys `@poe2-toolkit/tree-react` looks up. Geometry stays in the core; this only
- * supplies pixels.
+ * the tree renderer can blit from. The frame keys come from tree-extractor as
+ * the renderer looks them up; geometry stays in the core, this only supplies
+ * pixels.
  */
-
-interface AtlasJson {
-    frames: Record<
-        string,
-        { frame: { x: number; y: number; w: number; h: number } }
-    >;
-}
 
 /** Atlases that back nodes: skill icons, frames, mastery patterns. */
 const NODE_ATLASES = ['skills', 'frame', 'mastery-effect-active'] as const;
@@ -25,10 +19,7 @@ export async function loadTreeAtlases(
     assetBase: string,
     stamp: (url: string) => string = withAssetVersion,
 ): Promise<RenderResources> {
-    const frames: RenderResources['manifest']['frames'] = {};
-    const atlases: RenderResources['atlases'] = {};
-
-    await Promise.all(
+    const loaded = await Promise.all(
         NODE_ATLASES.map(async (name) => {
             const [json, image] = await Promise.all([
                 fetch(stamp(`${assetBase}/${name}.json`)).then((response) => {
@@ -49,29 +40,18 @@ export async function loadTreeAtlases(
                 throw new Error(`Malformed atlas manifest: ${name}.json`);
             }
 
-            atlases[name] = image;
-            const tag = `${name}:`;
-
-            for (const [key, value] of Object.entries(
-                (json as unknown as AtlasJson).frames,
-            )) {
-                // Strip the atlas-name tag (`frame:`, `line:`); keep variant-prefixed
-                // keys like `normalActive:` / `masteryEffectActive:`.
-                const domainKey = key.startsWith(tag)
-                    ? key.slice(tag.length)
-                    : key;
-                frames[domainKey] = {
-                    atlas: name,
-                    x: value.frame.x,
-                    y: value.frame.y,
-                    w: value.frame.w,
-                    h: value.frame.h,
-                };
-            }
+            return [name, json as unknown as AtlasFrameMap, image] as const;
         }),
     );
 
-    return { manifest: { frames }, atlases };
+    return {
+        manifest: spriteManifest(
+            Object.fromEntries(loaded.map(([name, map]) => [name, map])),
+        ),
+        atlases: Object.fromEntries(
+            loaded.map(([name, , image]) => [name, image]),
+        ),
+    };
 }
 
 /**

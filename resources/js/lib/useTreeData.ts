@@ -2,14 +2,12 @@ import type { TreeData } from '@poe2-toolkit/tree-core';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
-    loadPointBudget,
     loadTreeData,
     loadTreeResources,
     onTreeDataSettled,
     settledTreeData,
 } from '@/lib/tree-scene';
 import { treeSourceKey } from '@/lib/tree-scene';
-import type { PointBudget } from '@/lib/tree-scene';
 import { useTreeSource } from '@/lib/treeSource';
 
 /**
@@ -32,12 +30,10 @@ export function useTreeData({
 }: { resources?: boolean } = {}): {
     data: TreeData | null;
     resources: RenderResources | null;
-    budget: PointBudget | null;
     error: string | null;
 } {
     const [data, setData] = useState<TreeData | null>(null);
     const [resources, setResources] = useState<RenderResources | null>(null);
-    const [budget, setBudget] = useState<PointBudget | null>(null);
     const [error, setError] = useState<string | null>(null);
     const source = useTreeSource();
     const sourceKey = treeSourceKey(source);
@@ -48,7 +44,6 @@ export function useTreeData({
         setLoadedKey(sourceKey);
         setData(null);
         setResources(null);
-        setBudget(null);
         setError(null);
     }
 
@@ -71,17 +66,6 @@ export function useTreeData({
                 }
             });
 
-        loadPointBudget(source)
-            .then((loaded) => {
-                if (!cancelled) {
-                    setBudget(loaded);
-                }
-            })
-            .catch(() => {
-                // Budget gauge simply waits; the raw fetch error already
-                // surfaces through loadTreeData above.
-            });
-
         if (wantsResources) {
             loadTreeResources(source)
                 .then((loaded) => {
@@ -99,7 +83,7 @@ export function useTreeData({
         };
     }, [source, wantsResources]);
 
-    return { data, resources, budget, error };
+    return { data, resources, error };
 }
 
 /**

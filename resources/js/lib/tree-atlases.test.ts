@@ -27,7 +27,7 @@ beforeEach(() => {
                     Promise.resolve({
                         frames: url.includes('frame')
                             ? {
-                                  'frame:normalActive': {
+                                  normalActive: {
                                       frame: { x: 1, y: 2, w: 3, h: 4 },
                                   },
                               }
@@ -46,10 +46,9 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test('loads every node atlas and normalises frame keys to domain keys', async () => {
+test('loads every node atlas and keys its frames as the extractor wrote them', async () => {
     const resources = await loadTreeAtlases('/tree/current');
 
-    // The `frame:` tag is stripped; an untagged variant key is kept verbatim.
     expect(resources.manifest.frames.normalActive).toEqual({
         atlas: 'frame',
         x: 1,

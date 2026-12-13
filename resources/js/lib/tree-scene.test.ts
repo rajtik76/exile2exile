@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * `loadPointBudget` surfaces the GGPK-derived passive-point caps baked into
- * `data.json` to the planner, with fallbacks for an older extract that predates
- * the fields. The heavy renderer/normaliser imports tree-scene pulls in are
- * stubbed so these tests exercise only the raw-payload read.
+ * The heavy renderer/normaliser imports tree-scene pulls in are stubbed so
+ * these tests exercise only the fetch, validation and memoisation.
  */
 
 vi.mock('@poe2-toolkit/tree-core/ggg', () => ({
@@ -36,39 +34,6 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllGlobals();
-});
-
-describe('loadPointBudget', () => {
-    it('returns the caps the extract carries, not the fallback', async () => {
-        // Values distinct from the fallback prove it reads from the payload.
-        mockTreeFetch({ maxBasicPoints: 120, maxWeaponSetPoints: 20 });
-
-        const { loadPointBudget } = await import('@/lib/tree-scene');
-
-        await expect(loadPointBudget()).resolves.toEqual({
-            basic: 120,
-            weaponSet: 20,
-        });
-    });
-
-    it('falls back when an older extract omits the fields', async () => {
-        mockTreeFetch({ nodes: {} });
-
-        const { loadPointBudget } = await import('@/lib/tree-scene');
-
-        await expect(loadPointBudget()).resolves.toEqual({
-            basic: 123,
-            weaponSet: 24,
-        });
-    });
-
-    it('rejects when the raw tree fetch is not ok', async () => {
-        mockTreeFetch(null, false, 503);
-
-        const { loadPointBudget } = await import('@/lib/tree-scene');
-
-        await expect(loadPointBudget()).rejects.toThrow('HTTP 503');
-    });
 });
 
 describe('treeAssetUrl', () => {

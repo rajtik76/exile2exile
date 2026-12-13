@@ -1,9 +1,5 @@
-import {
-    ascendancyNodeOwner,
-    chosenVariantOption,
-    classOverrideNode,
-} from '@poe2-toolkit/tree-core';
-import type { TreeData, TreeNode } from '@poe2-toolkit/tree-core';
+import { ascendancyNodeOwner, shownNode } from '@poe2-toolkit/tree-core';
+import type { BuildAllocation, TreeData } from '@poe2-toolkit/tree-core';
 import type { PlanReference } from '@/lib/planReferences';
 
 /**
@@ -43,54 +39,19 @@ export function reconcileNotablePriority(
 }
 
 /**
- * The node a build shows at `skill`: its class or ascendancy override applied (the
- * Abyssal Lich shows the Lich's "Price of Power" as "Steward of Kulemak"), the base
- * node otherwise. An allocated variant node shows as its pick (its first option
- * until one is chosen); `variant` says whether the node is allocated and what the
- * build picked. Undefined for an unknown id.
- */
-export function shownNode(
-    data: TreeData,
-    skill: number,
-    classId: number | null = null,
-    ascendancy: string | null = null,
-    variant: {
-        allocated: boolean;
-        choices?: Record<number, number>;
-    } = { allocated: false },
-): TreeNode | undefined {
-    const base = data.nodes[skill];
-
-    if (!base) {
-        return undefined;
-    }
-
-    const node = classOverrideNode(data, classId, base, ascendancy);
-    const pick = chosenVariantOption(node, variant.choices, variant.allocated);
-
-    return pick
-        ? { ...node, name: pick.name, stats: pick.stats, icon: pick.icon }
-        : node;
-}
-
-/**
  * Build the tooltip reference for an allocated notable/keystone straight from the
  * GGPK tree data - name, its stat lines and the landmark kind, as the build's class
- * and ascendancy show it. Feeds the shared {@link ReferenceTooltip}, so a priority row
+ * and ascendancy show it (tree-core's `shownNode`). Feeds the shared {@link ReferenceTooltip}, so a priority row
  * hovers with the same card (and tree location mini-map) as an inline notable
  * reference. Null for a non-landmark id.
  */
 export function notableReference(
     data: TreeData,
     skill: number,
-    classId: number | null = null,
-    ascendancy: string | null = null,
-    variantChoices?: Record<number, number>,
+    allocation?: BuildAllocation,
 ): PlanReference | null {
-    const node = shownNode(data, skill, classId, ascendancy, {
-        allocated: true,
-        choices: variantChoices,
-    });
+    const node = shownNode(data, skill, allocation);
+    const ascendancy = allocation?.ascendId;
 
     if (!node || !isPriorityNode(data, skill)) {
         return null;

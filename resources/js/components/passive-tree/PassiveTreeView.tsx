@@ -1,12 +1,16 @@
 import {
     allocatedBoundsWithCentre,
     allocatedVariantOption,
+    ASCENDANCY_POINT_LIMIT,
     ascendancyNodeOwner,
     buildAscendancyGraph,
     buildScene,
     buildTreeGraph,
     chooseVariant,
     chosenAttributeOption,
+    nodeBounds,
+    pointUsage,
+    shownNode,
     toggleAllocationInMode,
     toggleAscendancyAllocation,
     WEAPON_SETS,
@@ -19,6 +23,7 @@ import type {
     AllocMode,
     AttributeChoice,
     BuildAllocation,
+    PointUsage,
     Scene,
     TreeGraph,
     TreeNode,
@@ -36,7 +41,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { centreSprites } from '@/lib/classCatalog';
 import { TREE_VERSION } from '@/lib/tree-scene';
-import { shownNode } from '@/lib/treeNotables';
 import { useTreeData } from '@/lib/useTreeData';
 import { FOCUS_RING, PLAQUE } from './chrome';
 import { searchTreeNodes } from './nodeSearch';
@@ -46,8 +50,7 @@ import {
     variantPickOptions,
 } from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
-import { budgetUsage, exceededCap } from './treeBudgets';
-import type { PointUsage } from './treeBudgets';
+import { exceededCap } from './treeBudgets';
 import {
     BudgetBar,
     ClearBuildButton,
@@ -55,7 +58,6 @@ import {
     ToolsGlyph,
     ZoomBar,
 } from './treeControls';
-import { ASCENDANCY_POINT_LIMIT, ascendancyPointsUsed } from './treePoints';
 import { ascendancyPreviewFor, previewFor } from './treePreview';
 
 /** Caps used only until the GGPK-derived budget extract loads. */
@@ -63,7 +65,12 @@ const FALLBACK_POINT_LIMIT = 123;
 const FALLBACK_WEAPON_SET_LIMIT = 24;
 
 /** Usage until the tree data loads. */
-const NO_USAGE: PointUsage = { basic: 0, sets: { 1: 0, 2: 0, 3: 0 } };
+const NO_USAGE: PointUsage = {
+    main: 0,
+    basic: 0,
+    ascendancy: 0,
+    weaponSets: { 1: 0, 2: 0, 3: 0 },
+};
 
 /** Stable empty map, so a build with no weapon sets keeps one reference. */
 const EMPTY_WEAPON_SETS: Record<number, WeaponSet> = {};
@@ -187,7 +194,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
 
     // The only consumer that blits the GGG sprite sheets, so the only one that asks for
     // them - see {@link useTreeData} on why the atlases are opt-in.
-    const { data, resources, budget, error } = useTreeData({ resources: true });
+    const { data, resources, error } = useTreeData({ resources: true });
+    const budget = data?.points;
 
     const [hovered, setHovered] = useState<number | null>(null);
     // Touch surfaces have no hover, so the cursor-following tooltip never fires
@@ -312,19 +320,19 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // node overrides (icons) apply even before anything is allocated; `allocated`
     // defaults to none. A replacing ascendancy (the Abyssal Lich) is only drawn
     // on its disc once the scene knows it is the active one.
+    // The scene, search and tooltips all read the build through this one view.
+    const viewAllocation = useMemo<BuildAllocation>(
+        () => ({
+            allocated: [],
+            ...allocation,
+            ...(classId !== null ? { classId } : {}),
+            ...(ascendancy ? { ascendId: ascendancy } : {}),
+        }),
+        [allocation, classId, ascendancy],
+    );
     const scene = useMemo<Scene | null>(
-        () =>
-            data
-                ? buildScene(data, {
-                      allocation: {
-                          allocated: [],
-                          ...allocation,
-                          ...(classId !== null ? { classId } : {}),
-                          ...(ascendancy ? { ascendId: ascendancy } : {}),
-                      },
-                  })
-                : null,
-        [data, allocation, classId, ascendancy],
+        () => (data ? buildScene(data, { allocation: viewAllocation }) : null),
+        [data, viewAllocation],
     );
 
     // Memoised: a fresh object each render makes TreeView rebuild the whole scene,
@@ -414,11 +422,18 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // A paint mode the build lost (set III after unallocating its grant) falls back to basic.
     const activePaintMode: AllocMode = paintMode <= setCount ? paintMode : 0;
 
-    // Main-tree budget usage as PoB counts it (see {@link budgetUsage}).
+    // Budget usage as PoB counts it; the ascendancy count is the active disc's only.
     const usageOf = (
         allocated: number[],
         sets: Record<number, WeaponSet>,
-    ): PointUsage => (data ? budgetUsage(data, allocated, sets) : NO_USAGE);
+    ): PointUsage =>
+        data
+            ? pointUsage(data, {
+                  allocated,
+                  weaponSets: sets,
+                  ascendId: ascendancy ?? undefined,
+              })
+            : NO_USAGE;
 
     // The first budget a step would overspend, against the caps of the resulting build.
     const capExceeded = (
@@ -498,12 +513,11 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             // before/after counts and block the step if it would exceed the 8-point
             // cap. A build already over the cap stays editable - only growth is stopped -
             // mirroring the basic and weapon-set budget guards in {@link exceededCap}.
-            const before = ascendancyPointsUsed(
-                data,
+            const before = usageOf(
                 current.allocated,
-                ascName,
-            );
-            const after = ascendancyPointsUsed(data, next.allocated, ascName);
+                current.weaponSets,
+            ).ascendancy;
+            const after = usageOf(next.allocated, next.weaponSets).ascendancy;
 
             if (
                 before <= ASCENDANCY_POINT_LIMIT &&
@@ -763,46 +777,25 @@ export default function PassiveTreeView(props: PlanTreeProps) {
 
     // Skill ids whose node name OR stat description matches - drawn with a ring.
     const searchMatches = useMemo<Set<number>>(
-        () => searchTreeNodes(data, search, ascendancy, allocation, classId),
-        [search, data, ascendancy, allocation, classId],
+        () => searchTreeNodes(data, search, viewAllocation),
+        [search, data, viewAllocation],
     );
 
-    // Frame every match (main tree only - ascendancy nodes sit off-canvas unless
-    // their disc is open). Fired on submit so typing doesn't pan on every keypress.
+    // Frame every match (ascendancy hits on the active disc only, where it is drawn).
+    // Fired on submit so typing doesn't pan on every keypress.
     const focusSearchMatches = () => {
         if (!scene || searchMatches.size === 0) {
             return;
         }
 
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        let count = 0;
-
-        for (const node of scene.nodes) {
-            if (!searchMatches.has(node.skill) || node.ascendancy) {
-                continue;
-            }
-
-            minX = Math.min(minX, node.x);
-            minY = Math.min(minY, node.y);
-            maxX = Math.max(maxX, node.x);
-            maxY = Math.max(maxY, node.y);
-            count += 1;
-        }
-
-        if (count === 0) {
-            return;
-        }
-
-        const pad = 220;
-        setFocus({
-            minX: minX - pad,
-            minY: minY - pad,
-            maxX: maxX + pad,
-            maxY: maxY + pad,
+        const bounds = nodeBounds(scene, searchMatches, {
+            padding: 220,
+            ascendancy: ascendancy ?? undefined,
         });
+
+        if (bounds) {
+            setFocus(bounds);
+        }
     };
 
     /* ----------------------------------------------------------- preview */
@@ -907,12 +900,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // ascendancy's (the Abyssal Lich shows some Lich nodes as other passives) and
     // an allocated variant node's pick (its first option until one is chosen).
     const nodeAsShown = (skill: number): TreeNode | null =>
-        (data &&
-            shownNode(data, skill, classId, ascendancy, {
-                allocated: allocation?.allocated.includes(skill) ?? false,
-                choices: allocation?.variantChoices,
-            })) ??
-        null;
+        (data && shownNode(data, skill, viewAllocation)) ?? null;
     const hoveredNode = hovered !== null ? nodeAsShown(hovered) : null;
     const hoveredKind =
         hovered !== null && scene
@@ -955,22 +943,15 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const usage = usageOf(allocation?.allocated ?? [], weaponSets);
     // Set III shows once the build can use it, or while it still holds nodes.
     const shownSets = WEAPON_SETS.filter(
-        (set) => set <= setCount || usage.sets[set] > 0,
+        (set) => set <= setCount || usage.weaponSets[set] > 0,
     );
     const showWeaponSets =
-        editable || shownSets.some((set) => usage.sets[set] > 0);
+        editable || shownSets.some((set) => usage.weaponSets[set] > 0);
 
     // Ascendancy points spent in the active disc, gauged against the flat cap.
     // Shown whenever an ascendancy is active while editing, or - read-only - once
     // any of its points are spent.
-    const ascendancyUsed =
-        ascendancy && data
-            ? ascendancyPointsUsed(
-                  data,
-                  allocation?.allocated ?? [],
-                  ascendancy,
-              )
-            : 0;
+    const ascendancyUsed = ascendancy ? usage.ascendancy : 0;
     const showAscendancy =
         ascendancy !== null && (editable || ascendancyUsed > 0);
 
@@ -989,7 +970,10 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 showWeaponSets
                     ? {
                           used: Object.fromEntries(
-                              shownSets.map((set) => [set, usage.sets[set]]),
+                              shownSets.map((set) => [
+                                  set,
+                                  usage.weaponSets[set],
+                              ]),
                           ),
                           limit: weaponSetLimit,
                       }

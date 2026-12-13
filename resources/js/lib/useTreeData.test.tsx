@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const loaders = {
     loadTreeData: vi.fn(),
-    loadPointBudget: vi.fn(),
     loadTreeResources: vi.fn(),
 };
 
@@ -17,7 +16,6 @@ vi.mock('@/lib/tree-scene', () => ({
     treeSourceKey: (source: { base: string; version: string | null }) =>
         `${source.base}?${source.version ?? ''}`,
     loadTreeData: (source?: unknown) => loaders.loadTreeData(source),
-    loadPointBudget: (source?: unknown) => loaders.loadPointBudget(source),
     loadTreeResources: (source?: unknown) => loaders.loadTreeResources(source),
 }));
 
@@ -31,9 +29,8 @@ beforeEach(() => {
 });
 
 describe('useTreeData', () => {
-    it('surfaces the tree, budget and resources once each loader resolves', async () => {
+    it('surfaces the tree and resources once each loader resolves', async () => {
         loaders.loadTreeData.mockResolvedValue(tree);
-        loaders.loadPointBudget.mockResolvedValue({ total: 123 });
         loaders.loadTreeResources.mockResolvedValue({
             manifest: { frames: {} },
             atlases: {},
@@ -42,7 +39,6 @@ describe('useTreeData', () => {
         const { result } = renderHook(() => useTreeData({ resources: true }));
 
         await waitFor(() => expect(result.current.data).toBe(tree));
-        expect(result.current.budget).toEqual({ total: 123 });
         expect(result.current.resources).not.toBeNull();
         expect(result.current.error).toBeNull();
     });
@@ -51,7 +47,6 @@ describe('useTreeData', () => {
         // The atlases are several MB of GGG webp sheets against ~400 kB of JSON, so a
         // caller that only reads node names or the class list must not pull them.
         loaders.loadTreeData.mockResolvedValue(tree);
-        loaders.loadPointBudget.mockResolvedValue({ total: 123 });
         loaders.loadTreeResources.mockResolvedValue({
             manifest: { frames: {} },
             atlases: {},
@@ -66,7 +61,6 @@ describe('useTreeData', () => {
 
     it('reports the tree load error and keeps resources null on atlas failure', async () => {
         loaders.loadTreeData.mockRejectedValue(new Error('boom'));
-        loaders.loadPointBudget.mockRejectedValue(new Error('no budget'));
         loaders.loadTreeResources.mockRejectedValue(new Error('no atlas'));
 
         const { result } = renderHook(() => useTreeData({ resources: true }));
@@ -78,7 +72,6 @@ describe('useTreeData', () => {
 
     it('falls back to a generic message for a non-Error rejection', async () => {
         loaders.loadTreeData.mockRejectedValue('nope');
-        loaders.loadPointBudget.mockResolvedValue(null);
         loaders.loadTreeResources.mockResolvedValue(null);
 
         const { result } = renderHook(() => useTreeData());
@@ -90,7 +83,6 @@ describe('useTreeData', () => {
 
     it('reads the tree the surrounding source selects', async () => {
         loaders.loadTreeData.mockResolvedValue(tree);
-        loaders.loadPointBudget.mockResolvedValue({ total: 123 });
         const snapshot = { treePatch: '4.4.3.1', treeVersion: 'abc' };
         const expected = { base: '/tree/patches/4.4.3.1', version: 'abc' };
 
@@ -104,7 +96,6 @@ describe('useTreeData', () => {
 
         await waitFor(() => expect(result.current.data).toBe(tree));
         expect(loaders.loadTreeData).toHaveBeenCalledWith(expected);
-        expect(loaders.loadPointBudget).toHaveBeenCalledWith(expected);
     });
 
     it('drops what it loaded for one tree as soon as it is asked for another', async () => {
@@ -115,7 +106,6 @@ describe('useTreeData', () => {
                     ? new Promise(() => {})
                     : Promise.resolve(archived),
         );
-        loaders.loadPointBudget.mockResolvedValue({ total: 123 });
         let snapshot: { treePatch: string; treeVersion: string } | null = {
             treePatch: '4.4.3.1',
             treeVersion: 'abc',
