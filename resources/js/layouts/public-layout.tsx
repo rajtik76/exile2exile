@@ -5,6 +5,7 @@ import { Logo, PAGE_BG, PrimaryCta } from '@/components/brand';
 import { ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
 import { home } from '@/routes';
+import planner from '@/routes/planner';
 import makerWordmark from '../../images/brand/rajtmajer-wordmark-white.svg';
 import darkTile from '../../images/landing/dark-tile.webp';
 
@@ -73,6 +74,7 @@ const WIDTH_CAP =
 /** The tool/section links shared by the desktop nav and the mobile menu. */
 const NAV_LINKS: { href: string; label: string; spa?: boolean }[] = [
     { href: '/tree', label: 'Tree', spa: true },
+    { href: planner.create.url(), label: 'Builds', spa: true },
     { href: '/patch-webhook', label: 'Patches', spa: true },
 ];
 
