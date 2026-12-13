@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Logo, PAGE_BG, PrimaryCta } from '@/components/brand';
+import { Logo, PAGE_BG } from '@/components/brand';
 import { ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
 import { home } from '@/routes';
@@ -48,23 +48,6 @@ function useIsLanding(): boolean {
  */
 function useIsFullWindow(): boolean {
     return ['tree', 'tree/shared'].includes(usePage().component);
-}
-
-/**
- * True on pages that carry their own copper action (save, unlock). Copper is
- * one per screen, so the masthead's "Build planner" turns iron there.
- */
-function useHasOwnMainAction(): boolean {
-    const { component } = usePage();
-
-    return [
-        'tree',
-        'tree/unlock',
-        'planner/edit',
-        'planner/show',
-        'planner/unlock',
-        'error',
-    ].includes(component);
 }
 
 /** Cap a full-width band at 2240px and fade its edges beyond. */
@@ -269,18 +252,8 @@ function PewterRule({ className = '' }: { className?: string }) {
 function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
     const [menuOpen, setMenuOpen] = useState(false);
 
-    // Close the mobile menu whenever a navigation starts (link followed, CTA fired).
+    // Close the mobile menu whenever a navigation starts (link followed).
     useEffect(() => router.on('start', () => setMenuOpen(false)), []);
-
-    const ownMainAction = useHasOwnMainAction();
-
-    const cta = ownMainAction ? (
-        <Link href="/build-planner" className="btn btn-iron">
-            Build planner
-        </Link>
-    ) : (
-        <PrimaryCta href="/build-planner">Build planner</PrimaryCta>
-    );
 
     return (
         <header
@@ -300,7 +273,7 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
                     <Logo />
                 </Link>
 
-                {/* desktop nav: tool links + CTA from sm up */}
+                {/* desktop nav: tool links from sm up */}
                 <nav
                     aria-label="Main"
                     className="ml-auto hidden items-center gap-[1em] text-[clamp(18px,1.65vw,26px)] sm:flex"
@@ -312,12 +285,6 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
                         </Fragment>
                     ))}
                     <GitHubMenu />
-                    {/* the landing has its own copper button in the hero */}
-                    {!landing && (
-                        <span className="hidden pl-[0.4em] lg:inline-flex">
-                            {cta}
-                        </span>
-                    )}
                 </nav>
 
                 {/* mobile: hamburger toggle only */}
@@ -329,7 +296,7 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
 
             <PewterRule className="absolute inset-x-[1.5%] bottom-0" />
 
-            {/* mobile menu panel: links + CTA, collapses on sm up */}
+            {/* mobile menu panel: links, collapses on sm up */}
             {menuOpen && (
                 <nav aria-label="Main" className="bg-ink text-lg sm:hidden">
                     <div className="flex flex-col gap-1 px-[6%] py-3">
@@ -351,7 +318,6 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
                                 className="rounded-[2px] px-2 py-2.5 hover:bg-stone-800"
                             />
                         ))}
-                        <div className="mt-2 mb-1 [&>*]:w-full">{cta}</div>
                     </div>
                 </nav>
             )}
