@@ -88,7 +88,7 @@
     position: relative;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: clamp(18px, 1.65vw, 28px) 2% clamp(25px, 2.05vw, 36px);
+    padding: clamp(16px, 1.15vw, 22px) 2% clamp(19px, 1.45vw, 28px);
     background:
         linear-gradient(90deg, #080c1280, #080c12c9),
         url('../images/landing/shelf-tile.webp') 0 0 / 172px 20px;
@@ -153,8 +153,8 @@
 
 .landing .tool :is(.painted, .tool-icon) {
     flex: none;
-    width: clamp(61px, 6.3vw, 110px);
-    height: clamp(78px, 7.6vw, 138px);
+    width: clamp(48px, 4.6vw, 82px);
+    height: clamp(60px, 5.6vw, 100px);
 }
 
 /* The painted icon is a crop with its stone backdrop baked in; fade the crop
@@ -233,16 +233,29 @@
 }
 
 .landing .tool strong {
-    font-size: clamp(20px, 2.25vw, 42px);
+    font-size: clamp(18px, 1.75vw, 32px);
     font-weight: 500;
     line-height: 1.15;
 }
 
 .landing .tool small {
     margin-top: 0.22em;
-    font-size: clamp(15px, 1.47vw, 27px);
+    font-size: clamp(14px, 1.2vw, 22px);
     line-height: 1.2;
     color: var(--slate);
+}
+
+/* Each tool gets its content width plus an equal share of the spare room, so
+   the outer items sit as far from the shelf edge as from the dividers. */
+@media (min-width: 961px) {
+    .landing .shelf {
+        display: flex;
+        padding-inline: 0;
+    }
+
+    .landing .tool {
+        flex: 1 1 auto;
+    }
 }
 
 @media (max-width: 960px) {
@@ -494,7 +507,7 @@
 .landing .chronicle {
     --slant: clamp(28px, 4.2vw, 84px);
     --gap: 6px;
-    padding: clamp(18px, 1.8vw, 32px) 4.15% clamp(24px, 2.4vw, 44px);
+    padding: clamp(16px, 1.3vw, 24px) 4.15% clamp(18px, 1.5vw, 28px);
 }
 
 .landing .chronicle-head {
@@ -1216,12 +1229,24 @@
         margin-inline: max(1.5%, calc((100% - 2172px) / 2));
     }
 
-    /* The league strip and the accordion fill the first screen; the leaves take
-       whatever height the strip leaves, within sane bounds. */
-    .landing .release {
+    /* The league strip, the accordion and the tools shelf fill the first
+       screen; the leaves take whatever height the rest leaves, within sane
+       bounds. */
+    .landing .first-screen {
         display: flex;
         flex-direction: column;
         min-height: calc(100svh - var(--head-h));
+    }
+
+    .landing .release {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .landing .shelf {
+        width: 100%;
     }
 
     .landing .chronicle {
@@ -1232,7 +1257,7 @@
 
     .landing .leaves {
         flex: 1;
-        min-height: 380px;
+        min-height: max(340px, 22vw);
         max-height: 980px;
     }
 }

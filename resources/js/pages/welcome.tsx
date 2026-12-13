@@ -23,12 +23,14 @@ export default function Welcome() {
                 <h1 className="sr-only">
                     Exile to Exile: free Path of Exile 2 tools
                 </h1>
-                <div className="release">
-                    <LeagueBanner />
-                    <div className="rule" aria-hidden />
-                    <ReleaseNews />
+                <div className="first-screen">
+                    <div className="release">
+                        <LeagueBanner />
+                        <div className="rule" aria-hidden />
+                        <ReleaseNews />
+                    </div>
+                    <ToolsShelf />
                 </div>
-                <ToolsShelf />
                 <div className="rule" aria-hidden />
                 <About />
             </div>
