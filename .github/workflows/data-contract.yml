@@ -174,8 +174,11 @@ jobs:
       # Some Contract tests (e.g. the unique-mod GGPK-affix-fallback test) read the
       # real PoB-uniques cache, not a fixture - storage/game-data is gitignored and
       # production keeps this synced via its own cron, so CI needs its own copy.
-      # Public repo, works unauthenticated (lower GitHub API rate limit only).
+      # Public repo; the workflow token only lifts the shared unauthenticated
+      # GitHub API rate limit, which runners hit (403) every now and then.
       - name: Sync PoB uniques
+        env:
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: php artisan poe2:sync-pob-uniques
 
       - name: Contract tests (real data)
@@ -273,8 +276,11 @@ jobs:
       # Some Contract tests (e.g. the unique-mod GGPK-affix-fallback test) read the
       # real PoB-uniques cache, not a fixture - storage/game-data is gitignored and
       # production keeps this synced via its own cron, so CI needs its own copy.
-      # Public repo, works unauthenticated (lower GitHub API rate limit only).
+      # Public repo; the workflow token only lifts the shared unauthenticated
+      # GitHub API rate limit, which runners hit (403) every now and then.
       - name: Sync PoB uniques
+        env:
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: php artisan poe2:sync-pob-uniques
 
       - name: Contract tests (real data)
