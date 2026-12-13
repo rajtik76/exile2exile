@@ -1,6 +1,6 @@
 import { render, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { GemTooltipBody, ModLines, TooltipCard } from './tooltip';
+import { BulletList, GemTooltipBody, ModLines, TooltipCard } from './tooltip';
 import type { TooltipRarityFrame } from './tooltipText';
 
 /**
@@ -111,4 +111,20 @@ test('a gem stat spanning two lines breaks where the game breaks it', () => {
 
     expect(line.className).toContain('whitespace-pre-line');
     expect(line.textContent).toContain('Dual Wielding\nOther modifiers');
+});
+
+test("an item's multi-line implicit breaks where the game breaks it", () => {
+    const { container } = render(
+        <BulletList
+            lines={[
+                'Ambushing Hits with this Weapon inflict Corrupted Blood on\nHit equal to (21-37)% of Damage dealt',
+            ]}
+            color="#fff"
+        />,
+    );
+
+    const line = within(container).getByRole('listitem');
+
+    expect(line.className).toContain('whitespace-pre-line');
+    expect(line.textContent).toContain('Corrupted Blood on\nHit');
 });

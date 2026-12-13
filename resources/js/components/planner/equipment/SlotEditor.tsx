@@ -579,7 +579,7 @@ export default function SlotEditor({
                                             {implicits.map((line, index) => (
                                                 <p
                                                     key={index}
-                                                    className="pl-text-sm text-[#7f8aa3]"
+                                                    className="pl-text-sm whitespace-pre-line text-[#7f8aa3]"
                                                 >
                                                     {line}
                                                 </p>

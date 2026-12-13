@@ -90,7 +90,7 @@ export function BulletList({
     return (
         <ul className="space-y-0.5">
             {lines.map((line, j) => (
-                <li key={j} style={{ color }}>
+                <li key={j} className="whitespace-pre-line" style={{ color }}>
                     {line}
                 </li>
             ))}
