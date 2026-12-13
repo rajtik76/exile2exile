@@ -38,7 +38,7 @@ export interface PlanReference {
     color?: string | null;
     tags?: string[];
     tooltip?: string | null;
-    /** Unique-item flavour/lore text (lines joined by "\n"); shown italic. */
+    /** Unique-item or gem flavour/lore text (lines joined by "\n"); shown italic. */
     flavour?: string | null;
     /** A base type's own fixed implicit modifier lines (read-only); empty otherwise. */
     implicits?: string[];
@@ -83,6 +83,8 @@ export interface PlanReference {
     families?: string[];
     /** The weapons a gem's skill needs ("One Hand Mace, Two Hand Mace"); null for any weapon. */
     weaponRequirement?: string | null;
+    /** A gem's tier ("Tier: 5"); null when it has none or is a lineage gem. */
+    tier?: number | null;
     /** A gem's per-level tooltip scaling (cost, cast time, crit, stat lines, quality). Absent for anything that isn't a gem. */
     scaling?: GemScaling | null;
     /**
@@ -197,6 +199,8 @@ export interface GemScalingLevel {
     costMultiplier?: number | null;
     /** A support's reservation multiplier in percent, null when it doesn't change reservation. */
     reservationMultiplier?: number | null;
+    /** How many uses the skill stores against its cooldown; null where it has no cooldown. */
+    storedUses?: number | null;
     /** An attack's speed against its weapon in percent ("80% of base"); null where the level has none. */
     attackSpeed?: number | null;
     /** An attack's fixed time in seconds; null where the level has none. */

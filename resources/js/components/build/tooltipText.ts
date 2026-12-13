@@ -277,7 +277,12 @@ export function gemEffectRows(
     add('Cost:', gemCostLine(first, last));
 
     const cooldown = ranged((level) => level.cooldown, twoDecimals);
-    add('Cooldown Time:', cooldown && `${cooldown} sec`);
+    const uses = pair((level) => level.storedUses);
+    add(
+        'Cooldown Time:',
+        cooldown &&
+            `${cooldown} sec${uses && uses[1] > 1 ? ` (${rangeText(uses)} uses)` : ''}`,
+    );
 
     if (attack) {
         const speed = ranged((level) => level.attackSpeed);

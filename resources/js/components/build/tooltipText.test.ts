@@ -315,3 +315,19 @@ test("lists a support's multiplier and its reservation as additional", function 
         { label: 'Additional Reservation:', value: '10 Spirit' },
     ]);
 });
+
+test('adds the stored uses to a cooldown when the skill keeps more than one', function () {
+    const level = (uses: number) => ({
+        ...gemLevel(1, 1),
+        castTime: null,
+        cooldown: 5,
+        storedUses: uses,
+    });
+
+    expect(
+        gemEffectRows(level(3), level(3), { attack: false, support: false }),
+    ).toContainEqual({ label: 'Cooldown Time:', value: '5.00 sec (3 uses)' });
+    expect(
+        gemEffectRows(level(1), level(1), { attack: false, support: false }),
+    ).toContainEqual({ label: 'Cooldown Time:', value: '5.00 sec' });
+});

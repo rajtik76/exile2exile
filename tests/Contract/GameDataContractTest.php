@@ -309,3 +309,19 @@ it('scales attack speed, time and damage per level, a stat set its own damage', 
         ->and($shieldCharge['attackTime'] ?? null)->toEqual(0.6)
         ->and(array_column($shieldCharge['additionalStatSets'] ?? [], 'attackDamage', 'label'))->toEqual(['Collision' => 131]);
 });
+
+it('shows gem tiers, stored uses and flavour text the way the game does', function () {
+    $resolver = new IconResolver;
+
+    $grenade = $resolver->gemScaling('SkillGemExplosiveGrenade')['levels'][0];
+
+    expect($resolver->resolveReference('gem', 'SkillGemArc')['tier'] ?? null)->toBe(5)
+        ->and($resolver->resolveReference('gem', 'SkillGemBladeVortex')['tier'] ?? null)->toBe(11)
+        ->and($grenade['cooldown'] ?? null)->toEqual(5)
+        ->and($grenade['storedUses'] ?? null)->toBe(3)
+        ->and($resolver->resolveReference('gem', 'SupportGemArbitersReach'))
+        ->tier->toBeNull()
+        ->flavour->toStartWith('"They designed our salvation.')
+        ->and($resolver->resolveReference('gem', 'SupportGemAhuanasAid')['flavour'] ?? null)
+        ->toStartWith('There is no battle you must face alone.');
+});

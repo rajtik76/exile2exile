@@ -67,6 +67,9 @@ export const MUTED_TEXT_COLOR = '#7f7f7f';
 /** The gem's flavour/description text (italic). */
 const GEM_DESC_COLOR = '#baad85';
 
+/** A gem's flavour text, Path of Building's `colorCodes.UNIQUE`. */
+const GEM_FLAVOUR_COLOR = '#af6025';
+
 /**
  * The game's own mod-line blue (same value as the magic-item name colour in
  * {@link rarityTone}, but named separately since its meaning here is "this is a
@@ -756,6 +759,8 @@ export function GemTooltipBody({
     attack = false,
     families = [],
     weaponRequirement = null,
+    tier = null,
+    flavour = null,
     art = null,
 }: {
     tags: string[];
@@ -772,6 +777,10 @@ export function GemTooltipBody({
     families?: string[];
     /** The weapons the gem's skill needs. */
     weaponRequirement?: string | null;
+    /** The gem's tier; null when it has none. */
+    tier?: number | null;
+    /** The gem's flavour text, one game line per text line. */
+    flavour?: string | null;
     /** The game's separator and stat-line art; drawn stand-ins without it. */
     art?: GemTooltipArt | null;
 }) {
@@ -804,9 +813,11 @@ export function GemTooltipBody({
                 <GemStatRow label="Category:">{families.join(', ')}</GemStatRow>
             )}
 
-            {/* Tier is a known gap - @poe2-toolkit/gem-extractor doesn't resolve it
-                yet (see its README) - the row is skipped entirely rather than
-                showing a wrong or placeholder value. */}
+            {tier !== null && (
+                <GemStatRow label="Tier:">
+                    {renderNumberedText(String(tier))}
+                </GemStatRow>
+            )}
 
             {first && last && first.level !== last.level && (
                 <GemStatRow label="Level:">
@@ -887,6 +898,21 @@ export function GemTooltipBody({
                         Additional Effects From Quality:
                     </p>
                     <GemStatLines lines={qualityLines} band={band} />
+                </>
+            )}
+
+            {flavour && (
+                <>
+                    <GemRule image={separator} />
+                    {flavour.split('\n').map((line, index) => (
+                        <p
+                            key={index}
+                            className="text-center italic"
+                            style={{ ...FONTIN, color: GEM_FLAVOUR_COLOR }}
+                        >
+                            {line}
+                        </p>
+                    ))}
                 </>
             )}
         </>

@@ -13,9 +13,9 @@ use App\Support\Planner\PlanReferences;
  * The gem catalogue built from the GGPK-derived mapping: icon, socket colour, kind,
  * description, tags, tooltip art, per-level tooltip scaling and requirement ranges.
  *
- * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string, lineage: bool, maxLevel: ?int, families: list<string>, weaponRequirement: ?string}
+ * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string, lineage: bool, maxLevel: ?int, families: list<string>, weaponRequirement: ?string, tier: ?int, flavourText: ?string}
  * @phpstan-type GemTooltipArt array{title: ?string, separator: ?string, statLineBg: ?string}
- * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float}
+ * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, storedUses?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float}
  * @phpstan-type GemStatRange array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}
  * @phpstan-type GemGrantedSkill array{id: string, name: ?string, description: ?string, support: bool, weaponRequirement: array{id: string, itemClasses: list<string>, text: string}|null, levels: list<GemLevelScaling>, range?: GemStatRange, qualityStats: list<array{text: string, min: float, max: float}>, qualityRange?: list<string>}
  * @phpstan-type GemScaling array{name: string, levels: list<GemLevelScaling>, qualityStats: list<array{text: string, min: float, max: float}>, range?: GemStatRange, qualityRange?: list<string>, grantedSkills?: list<GemGrantedSkill>, displayOrder?: list<int>}
@@ -227,6 +227,33 @@ final class GemCatalog
     }
 
     /**
+     * The gem's tier as its tooltip shows it ("Tier: 5"). Null when it has none, and
+     * for a lineage gem, which Path of Building shows without one.
+     */
+    public function tier(?string $gemId): ?int
+    {
+        if ($gemId === null || $gemId === '') {
+            return null;
+        }
+
+        $entry = $this->gems()[$gemId] ?? null;
+
+        return $entry !== null && ! $entry['lineage'] && ($entry['tier'] ?? 0) > 0 ? $entry['tier'] : null;
+    }
+
+    /**
+     * The gem's flavour text, one game line per text line; null when it has none.
+     */
+    public function flavourText(?string $gemId): ?string
+    {
+        if ($gemId === null || $gemId === '') {
+            return null;
+        }
+
+        return $this->gems()[$gemId]['flavourText'] ?? null;
+    }
+
+    /**
      * Web path to a gem's hover-art background (the SmartHover/GemHoverImage art the
      * game paints behind the tooltip, top-right). Falls back to the generic art the
      * game paints for a gem without its own (`tooltipArt.hoverFallback`).
@@ -381,6 +408,8 @@ final class GemCatalog
                         is_string(...),
                     )),
                     'weaponRequirement' => is_string($value['weaponRequirement']['text'] ?? null) ? $value['weaponRequirement']['text'] : null,
+                    'tier' => is_int($value['tier'] ?? null) ? $value['tier'] : null,
+                    'flavourText' => is_string($value['flavourText'] ?? null) && $value['flavourText'] !== '' ? $value['flavourText'] : null,
                 ];
             }
 

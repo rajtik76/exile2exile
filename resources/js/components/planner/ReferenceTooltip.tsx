@@ -239,6 +239,8 @@ export default function ReferenceTooltip({
                                     weaponRequirement={
                                         reference?.weaponRequirement ?? null
                                     }
+                                    tier={reference?.tier ?? null}
+                                    flavour={flavour}
                                     art={tooltipArt}
                                 />
                             ) : isRune ? (
