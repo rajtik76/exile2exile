@@ -24,8 +24,9 @@ final class CachedTreeIndex implements TreeIndex
      * Derived-index cache schema. Bump when an index's SHAPE changes (not its data),
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged. v2: classes carry `ascendancyOverrides`.
+     * v4: classes drop `ascendancies` (names come from the ClassCatalog).
      */
-    public const string CACHE_SCHEMA = 'v3';
+    public const string CACHE_SCHEMA = 'v4';
 
     /** tree-core's (and PoB's) `AdditionalWeaponSet` stat line. */
     private const string ADDITIONAL_WEAPON_SET = '/^gain an additional weapon set$/i';
@@ -36,7 +37,7 @@ final class CachedTreeIndex implements TreeIndex
     /** @var array<int, array{name: string, kind: string, variants: array<int, string>}>|null */
     private ?array $nodes = null;
 
-    /** @var array<string, array{overrides: array<int, int>, ascendancies: array<string, string>, ascendancyOverrides: array<string, array<int, int>>}>|null */
+    /** @var array<string, array{overrides: array<int, int>, ascendancyOverrides: array<string, array<int, int>>}>|null */
     private ?array $classes = null;
 
     /** @var array<int, true|list<int>>|null */
@@ -86,43 +87,6 @@ final class CachedTreeIndex implements TreeIndex
             "ggg.tree.ring-slot-grants:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildGrants(self::ADDITIONAL_RING_SLOT),
         );
-    }
-
-    #[\Override]
-    public function ascendancyName(?string $className, ?string $ascendId): ?string
-    {
-        if ($className === null || $ascendId === null) {
-            return null;
-        }
-
-        $ascendancies = $this->ascendanciesFor($className);
-
-        if ($ascendancies === null) {
-            return null;
-        }
-
-        // The class gallery stores the display name itself, so take it as given - but
-        // only when the class really carries it, never as a blind pass-through: an
-        // unresolvable value must read as "no ascendancy", exactly as it does in the
-        // frontend's own lookup (`resolveAscendancyName`).
-        return $ascendancies[$ascendId] ?? (in_array($ascendId, $ascendancies, true) ? $ascendId : null);
-    }
-
-    /**
-     * A class's ascendancy names keyed by internal id, matched case-insensitively on
-     * the class name (a stored build may carry any casing), or null for an unknown class.
-     *
-     * @return array<string, string>|null
-     */
-    private function ascendanciesFor(string $className): ?array
-    {
-        foreach ($this->classes() as $name => $class) {
-            if (strcasecmp($name, $className) === 0) {
-                return $class['ascendancies'];
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -211,7 +175,7 @@ final class CachedTreeIndex implements TreeIndex
     }
 
     /**
-     * @return array<string, array{overrides: array<int, int>, ascendancies: array<string, string>, ascendancyOverrides: array<string, array<int, int>>}>
+     * @return array<string, array{overrides: array<int, int>, ascendancyOverrides: array<string, array<int, int>>}>
      */
     private function buildClasses(): array
     {
@@ -227,12 +191,9 @@ final class CachedTreeIndex implements TreeIndex
                 $overrides[(int) $base] = (int) $target;
             }
 
-            $ascendancies = [];
             $ascendancyOverrides = [];
             foreach ($class['ascendancies'] ?? [] as $ascendancy) {
-                if (isset($ascendancy['id'], $ascendancy['name'])) {
-                    $ascendancies[(string) $ascendancy['id']] = (string) $ascendancy['name'];
-
+                if (isset($ascendancy['name'])) {
                     foreach ($ascendancy['overridePairs'] ?? [] as $base => $target) {
                         $ascendancyOverrides[(string) $ascendancy['name']][(int) $base] = (int) $target;
                     }
@@ -241,7 +202,6 @@ final class CachedTreeIndex implements TreeIndex
 
             $index[(string) $class['name']] = [
                 'overrides' => $overrides,
-                'ascendancies' => $ascendancies,
                 'ascendancyOverrides' => $ascendancyOverrides,
             ];
         }

@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace App\Pob;
 
-use App\Pob\Data\Ascendancy;
 use App\Pob\Data\BuildSnapshot;
-use App\Pob\Data\CharacterClass;
 use App\Pob\Data\EquippedItem;
 use App\Pob\Data\Gem;
 use App\Pob\Data\GemGroup;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\Uniques\PobItemVariants;
 use App\Pob\Uniques\TaggedLine;
+use App\Tree\ClassCatalog;
 use App\Tree\TreeAllocation;
 use InvalidArgumentException;
 use SimpleXMLElement;
@@ -33,11 +32,19 @@ final class PobImport implements BuildDecoder
     /** Words the game puts ahead of a normal item's base type for its quality. */
     private const array QUALITY_PREFIXES = ['Superior ', 'Exceptional '];
 
-    public function __construct(private ?IconResolver $icons = null) {}
+    public function __construct(
+        private ?IconResolver $icons = null,
+        private ?ClassCatalog $classes = null,
+    ) {}
 
     private function icons(): IconResolver
     {
         return $this->icons ??= new IconResolver;
+    }
+
+    private function classes(): ClassCatalog
+    {
+        return $this->classes ??= new ClassCatalog;
     }
 
     public function import(string $code): BuildSnapshot
@@ -93,10 +100,12 @@ final class PobImport implements BuildDecoder
             throw new InvalidArgumentException('This Path of Building export has no passive-tree spec.');
         }
 
+        $class = $this->characterClass((string) ($build['className'] ?? ''));
+
         return new BuildSnapshot(
             level: (int) ($build['level'] ?? 0),
-            class: CharacterClass::fromName((string) ($build['className'] ?? '')),
-            ascendancy: Ascendancy::tryFromName((string) ($build['ascendClassName'] ?? '')),
+            class: $class,
+            ascendancy: $this->ascendancy($class, (string) ($build['ascendClassName'] ?? '')),
             classId: (int) ($spec['classId'] ?? 0),
             treeVersion: (string) ($spec['treeVersion'] ?? ''),
             passiveNodes: $this->parseNodes((string) ($spec['nodes'] ?? '')),
@@ -108,6 +117,35 @@ final class PobImport implements BuildDecoder
             weaponSets: $this->parseWeaponSets($spec),
             variantChoices: $this->parseVariantOverrides($spec),
         );
+    }
+
+    /**
+     * Resolve PoB's className attribute to the class's catalog name.
+     *
+     * @throws InvalidArgumentException when the name is not a playable class.
+     */
+    private function characterClass(string $name): string
+    {
+        return $this->classes()->find(trim($name))['name']
+            ?? throw new InvalidArgumentException("Unknown character class \"{$name}\".");
+    }
+
+    /**
+     * Resolve PoB's ascendClassName attribute within the class, treating an empty value
+     * or the sentinel "None" as "not yet ascended".
+     *
+     * @throws InvalidArgumentException when a non-empty name is not one of the class's ascendancies.
+     */
+    private function ascendancy(string $class, string $name): ?string
+    {
+        $name = trim($name);
+
+        if ($name === '' || $name === 'None') {
+            return null;
+        }
+
+        return $this->classes()->ascendancy($class, $name)['name']
+            ?? throw new InvalidArgumentException("Unknown ascendancy \"{$name}\".");
     }
 
     /**

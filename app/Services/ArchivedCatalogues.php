@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
-use App\Tree\TreeIndex;
+use App\Tree\ClassCatalog;
 
 /**
  * The catalogues of a finished game era, read from its frozen release archive.
@@ -20,7 +20,7 @@ final readonly class ArchivedCatalogues
         public string $treeVersion,
         public IconResolver $icons,
         public ModCatalogue $mods,
-        public TreeIndex $tree,
+        public ClassCatalog $classes,
     ) {}
 
     /**

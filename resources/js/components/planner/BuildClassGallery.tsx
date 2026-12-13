@@ -1,7 +1,8 @@
 import { ClassPortrait } from '@/components/build/classPortrait';
 import { MEDALLION } from '@/components/passive-tree/chrome';
+import Button from '@/components/planner/Button';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
-import { useTreeData } from '@/lib/useTreeData';
+import { useClassCatalog } from '@/lib/classCatalog';
 import type { PlanBuild } from '@/types/planner';
 
 /**
@@ -23,12 +24,8 @@ export default function BuildClassGallery({
     onOpenClassChange: (className: string | null) => void;
     onPick: (build: PlanBuild) => void;
 }) {
-    const { data } = useTreeData();
-
-    // Real PoE2 classes carry ascendancies; GGPK's PoE1 placeholder classes don't.
-    const classes = data
-        ? data.classes.filter((cls) => cls.ascendancies.length > 0)
-        : [];
+    const { classes: catalog, failed, retry } = useClassCatalog();
+    const classes = catalog ?? [];
 
     const selected = classes.find((cls) => cls.name === openClass) ?? null;
 
@@ -43,7 +40,14 @@ export default function BuildClassGallery({
                 is locked once set - use New build to change it.
             </p>
 
-            {!data ? (
+            {failed ? (
+                <div className="mt-12 flex flex-col items-center gap-3">
+                    <p className="pl-text-sm text-[var(--pl-muted)]">
+                        Couldn't load the classes.
+                    </p>
+                    <Button onClick={retry}>Try again</Button>
+                </div>
+            ) : !catalog ? (
                 <p className="pl-text-sm mt-12 text-[var(--pl-muted)]">
                     Loading classes…
                 </p>
@@ -80,7 +84,7 @@ export default function BuildClassGallery({
                                     <PortraitTile
                                         key={asc.id}
                                         className={selected.name}
-                                        ascendancy={asc.name}
+                                        ascendancy={asc.id}
                                         label={asc.name}
                                         sublabel="Ascendancy"
                                         onClick={() =>

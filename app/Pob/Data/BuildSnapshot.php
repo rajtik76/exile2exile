@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Pob\Data;
 
 use App\Pob\Decoding\CachingBuildDecoder;
+use App\Tree\ClassCatalog;
 
 /**
  * Canonical, source-agnostic representation of a character build.
@@ -19,9 +20,11 @@ final readonly class BuildSnapshot
      * {@see CachingBuildDecoder}) is invalidated and stale,
      * differently-shaped entries are never read back.
      */
-    public const int SCHEMA_VERSION = 6;
+    public const int SCHEMA_VERSION = 7;
 
     /**
+     * @param  string  $class  The class name, as the {@see ClassCatalog} spells it.
+     * @param  ?string  $ascendancy  The ascendancy's display name, as the {@see ClassCatalog} spells it.
      * @param  list<int>  $passiveNodes  Allocated passive skill node IDs.
      * @param  list<GemGroup>  $skillGroups
      * @param  list<EquippedItem>  $items
@@ -33,8 +36,8 @@ final readonly class BuildSnapshot
      */
     public function __construct(
         public int $level,
-        public CharacterClass $class,
-        public ?Ascendancy $ascendancy,
+        public string $class,
+        public ?string $ascendancy,
         public int $classId,
         public string $treeVersion,
         public array $passiveNodes,
@@ -69,8 +72,8 @@ final readonly class BuildSnapshot
     {
         return [
             'level' => $this->level,
-            'className' => $this->class->value,
-            'ascendancy' => $this->ascendancy?->value,
+            'className' => $this->class,
+            'ascendancy' => $this->ascendancy,
             'classId' => $this->classId,
             'treeVersion' => $this->treeVersion,
             'passiveNodeCount' => count($this->passiveNodes),

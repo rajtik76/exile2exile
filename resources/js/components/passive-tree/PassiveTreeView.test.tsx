@@ -1,4 +1,5 @@
 import type { TreeData } from '@poe2-toolkit/tree-core';
+import type * as TreeReact from '@poe2-toolkit/tree-react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -67,7 +68,8 @@ let latestTreeViewProps: {
     centreSprites?: object;
 } = {};
 
-vi.mock('@poe2-toolkit/tree-react', () => ({
+vi.mock('@poe2-toolkit/tree-react', async (importOriginal) => ({
+    centreSprites: (await importOriginal<typeof TreeReact>()).centreSprites,
     DEFAULT_TREE_COLORS: {
         weaponSet: { 1: 0xff0000, 2: 0x00ff00, 3: 0x0000ff },
     },

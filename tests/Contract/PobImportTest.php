@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Pob\Data\Ascendancy;
 use App\Pob\Data\BuildSnapshot;
-use App\Pob\Data\CharacterClass;
 use App\Pob\Data\EquippedItem;
 use App\Pob\PobImport;
 
@@ -37,7 +35,7 @@ it('parses the mercenary character header and tree', function () {
     $build = importFixture(MERCENARY);
 
     expect($build->level)->toBe(19)
-        ->and($build->class)->toBe(CharacterClass::Mercenary)
+        ->and($build->class)->toBe('Mercenary')
         ->and($build->ascendancy)->toBeNull()
         ->and($build->treeVersion)->toBe('0_5')
         ->and($build->passiveNodes)->toHaveCount(23)
@@ -48,10 +46,35 @@ it('parses the witch as a high-level Lich with a full tree', function () {
     $build = importFixture(WITCH);
 
     expect($build->level)->toBe(80)
-        ->and($build->class)->toBe(CharacterClass::Witch)
-        ->and($build->ascendancy)->toBe(Ascendancy::Lich)
+        ->and($build->class)->toBe('Witch')
+        ->and($build->ascendancy)->toBe('Lich')
         ->and($build->passiveNodes)->toHaveCount(111);
 });
+
+/** A minimal export whose header carries the given class and ascendancy. */
+function headerXml(string $className, string $ascendancy): string
+{
+    return <<<XML
+    <PathOfBuilding2>
+        <Build level="1" className="{$className}" ascendClassName="{$ascendancy}" />
+        <Tree activeSpec="1"><Spec classId="0" treeVersion="1_0" nodes="" /></Tree>
+        <Skills />
+        <Items />
+    </PathOfBuilding2>
+    XML;
+}
+
+it('reads an un-ascended header as no ascendancy', function (string $ascendancy) {
+    expect((new PobImport)->fromXml(headerXml('Witch', $ascendancy))->ascendancy)->toBeNull();
+})->with(['', 'None']);
+
+it('rejects a class or ascendancy the class catalog does not list', function (string $className, string $ascendancy) {
+    (new PobImport)->fromXml(headerXml($className, $ascendancy));
+})->throws(InvalidArgumentException::class)->with([
+    'PoE1 placeholder class' => ['Templar', ''],
+    'unknown ascendancy' => ['Witch', 'Necromancer'],
+    'another class\'s ascendancy' => ['Witch', 'Titan'],
+]);
 
 it('parses weapon-set node assignments from the spec', function () {
     $xml = <<<'XML'

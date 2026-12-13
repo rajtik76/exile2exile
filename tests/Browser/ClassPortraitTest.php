@@ -1,74 +1,70 @@
 <?php
 
 /**
- * Golden frame positions for every class/ascendancy, written out by hand (not
- * derived from the helper) so the test pins the mapping rather than mirroring
- * it. Each sheet is a 1500px grid in reading order; Witch is 3 columns wide,
- * every other class is 2.
+ * Every class/ascendancy, written out by hand (not derived from the catalog) so
+ * the test pins the portrait mapping rather than mirroring it.
  *
- * @return list<array{0: string, 1: ?string, 2: int, 3: int}> [class, ascendancy, x, y]
+ * @return list<array{0: string, 1: ?string}> [class, ascendancy]
  */
 function portraitExpectations(): array
 {
     return [
-        ['warrior', null, 0, 0],
-        ['warrior', 'Titan', 1500, 0],
-        ['warrior', 'Warbringer', 0, 1500],
-        ['warrior', 'Smith of Kitava', 1500, 1500],
+        ['warrior', null],
+        ['warrior', 'Titan'],
+        ['warrior', 'Warbringer'],
+        ['warrior', 'Smith of Kitava'],
 
-        ['witch', null, 0, 0],
-        ['witch', 'Infernalist', 1500, 0],
-        ['witch', 'Blood Mage', 3000, 0],
-        ['witch', 'Lich', 0, 1500],
-        ['witch', 'Abyssal Lich', 1500, 1500],
+        ['witch', null],
+        ['witch', 'Infernalist'],
+        ['witch', 'Blood Mage'],
+        ['witch', 'Lich'],
+        ['witch', 'Abyssal Lich'],
 
-        ['ranger', null, 0, 0],
-        ['ranger', 'Deadeye', 1500, 0],
-        ['ranger', 'Pathfinder', 1500, 1500],
+        ['ranger', null],
+        ['ranger', 'Deadeye'],
+        ['ranger', 'Pathfinder'],
 
-        ['sorceress', null, 0, 0],
-        ['sorceress', 'Stormweaver', 1500, 0],
-        ['sorceress', 'Chronomancer', 0, 1500],
-        ['sorceress', 'Disciple of Varashta', 1500, 1500],
+        ['sorceress', null],
+        ['sorceress', 'Stormweaver'],
+        ['sorceress', 'Chronomancer'],
+        ['sorceress', 'Disciple of Varashta'],
 
-        ['huntress', null, 0, 0],
-        ['huntress', 'Amazon', 1500, 0],
-        ['huntress', 'Spirit Walker', 0, 1500],
-        ['huntress', 'Ritualist', 1500, 1500],
+        ['huntress', null],
+        ['huntress', 'Amazon'],
+        ['huntress', 'Spirit Walker'],
+        ['huntress', 'Ritualist'],
 
-        ['mercenary', null, 0, 0],
-        ['mercenary', 'Tactician', 1500, 0],
-        ['mercenary', 'Witchhunter', 0, 1500],
-        ['mercenary', 'Gemling Legionnaire', 1500, 1500],
+        ['mercenary', null],
+        ['mercenary', 'Tactician'],
+        ['mercenary', 'Witchhunter'],
+        ['mercenary', 'Gemling Legionnaire'],
 
-        ['monk', null, 0, 0],
-        ['monk', 'Martial Artist', 1500, 0],
-        ['monk', 'Invoker', 0, 1500],
-        ['monk', 'Acolyte of Chayula', 1500, 1500],
+        ['monk', null],
+        ['monk', 'Martial Artist'],
+        ['monk', 'Invoker'],
+        ['monk', 'Acolyte of Chayula'],
 
-        ['druid', null, 0, 0],
-        ['druid', 'Oracle', 1500, 0],
-        ['druid', 'Shaman', 0, 1500],
+        ['druid', null],
+        ['druid', 'Oracle'],
+        ['druid', 'Shaman'],
     ];
 }
 
-test('every class and ascendancy portrait maps to the correct sprite frame', function () {
+test('every class and ascendancy portrait maps to its own image', function () {
     $page = visit(route('test.class-portraits'));
 
-    $page->assertNoJavaScriptErrors()->assertNoConsoleLogs();
+    // The harness exposes __portrait once the class catalog has loaded and the grid shows.
+    $page->assertSee('Titan')->assertNoJavaScriptErrors()->assertNoConsoleLogs();
 
-    // Portraits are now individual GGPK images (centre/portrait-<class> for the
-    // base class, centre/ascendancy-<slug> for an ascendancy), so the whole-image
-    // rect is always 0,0 and the file is keyed by name.
+    // Each portrait is its own GGPK image: centre/portrait-<class> for the base
+    // class, centre/ascendancy-<slug> for an ascendancy.
     foreach (portraitExpectations() as [$class, $ascendancy]) {
         $arg = $ascendancy === null ? 'null' : "'{$ascendancy}'";
         $file = $ascendancy === null
             ? "portrait-{$class}"
             : 'ascendancy-'.trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($ascendancy)), '-');
 
-        expect($page->script("window.__portrait('{$class}', {$arg}).rect.x"))->toBe(0);
-        expect($page->script("window.__portrait('{$class}', {$arg}).src"))
-            ->toContain("centre/{$file}");
+        expect($page->script("window.__portrait('{$class}', {$arg})"))->toContain("centre/{$file}");
     }
 });
 

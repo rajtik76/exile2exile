@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Models\SharedTree;
 use App\Support\TreeHash;
-use App\Tree\TreeIndex;
+use App\Tree\ClassCatalog;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\Schema;
 
@@ -27,8 +27,7 @@ return new class extends Migration
             return;
         }
 
-        // ascendancies[className] is keyed by internal id -> display name.
-        $classes = app(TreeIndex::class)->classes();
+        $classes = app(ClassCatalog::class);
 
         SharedTree::query()->chunkById(200, function ($builds) use ($classes): void {
             foreach ($builds as $shared) {
@@ -39,10 +38,10 @@ return new class extends Migration
                     continue;
                 }
 
-                $name = $classes[$build['className']]['ascendancies'][$ascendId] ?? null;
+                $name = $classes->ascendancyName($build['className'], $ascendId);
 
-                // Only internal ids resolve here; a name-form ascendId (or an
-                // unknown one) isn't in the map, so it's already correct.
+                // A name-form ascendId resolves to itself and an unknown one to null:
+                // either way it is left as it is.
                 if ($name === null || $name === $ascendId) {
                     continue;
                 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Tree\ClassCatalog;
 use App\Tree\TreeSnapshot;
 use App\Tree\TreeSummaryBuilder;
 
@@ -26,6 +27,9 @@ beforeEach(function () {
                     ],
                 ],
             ],
+        ],
+        ClassCatalog::PATH => [
+            catalogClass(0, 'Witch', ['Witch3' => 'Lich', 'Witch3b' => 'Abyssal Lich']),
         ],
     ]);
 });

@@ -2,6 +2,7 @@
 
 use App\Services\TreeSnapshots;
 use App\Support\GameEra;
+use App\Tree\ClassCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -52,6 +53,46 @@ function fakeGameData(array $files = [], array $icons = []): void
     foreach ($icons as $icon) {
         $disk->put('public/icons/poe2/'.$icon, '');
     }
+}
+
+/**
+ * Fake the `game-data` disk with a real class catalog - tree-extractor's classes.json
+ * for 1.0, kept in tests/Fixtures - plus $files, for tests that import real PoB exports.
+ *
+ * @param  array<string, mixed>  $files
+ */
+function fakeClassCatalog(array $files = []): void
+{
+    fakeGameData([ClassCatalog::PATH => (string) file_get_contents(__DIR__.'/Fixtures/classes.json')] + $files);
+}
+
+/**
+ * One class of the tree extract's classes.json (see {@see ClassCatalog}), for
+ * seeding `ClassCatalog::PATH` through {@see fakeGameData}. $ascendancies maps GGG's
+ * internal id to the display name, which is also the ascendancy's id.
+ *
+ * @param  array<string, string>  $ascendancies
+ * @return array<string, mixed>
+ */
+function catalogClass(int $id, string $name, array $ascendancies = []): array
+{
+    $slug = fn (string $value): string => trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($value)), '-');
+
+    return [
+        'id' => $id,
+        'name' => $name,
+        'portrait' => 'portrait-'.strtolower($name),
+        'ascendancies' => array_map(
+            fn (string $internalId, string $ascendancy): array => [
+                'id' => $ascendancy,
+                'name' => $ascendancy,
+                'internalId' => $internalId,
+                'portrait' => 'ascendancy-'.$slug($ascendancy),
+            ],
+            array_keys($ascendancies),
+            array_values($ascendancies),
+        ),
+    ];
 }
 
 /**

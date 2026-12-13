@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Pob\Data\BuildSnapshot;
-use App\Pob\Data\CharacterClass;
 use App\Pob\Data\EquippedItem;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueStore;
@@ -52,7 +51,7 @@ function snapshotWithHelmet(EquippedItem $helmet): BuildSnapshot
 {
     return new BuildSnapshot(
         level: 80,
-        class: CharacterClass::Witch,
+        class: 'Witch',
         ascendancy: null,
         classId: 3,
         treeVersion: '0.5',

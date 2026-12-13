@@ -4,10 +4,6 @@ import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-    ascendancyLabel,
-    classPortrait,
-} from '@/components/build/classPortrait';
-import {
     useLiveGameVersion,
     versionedEyebrow,
 } from '@/components/build/GameVersion';
@@ -33,6 +29,11 @@ import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow } from '@/components/planner/ui/Text';
 import { useGemsView } from '@/hooks/use-gems-view';
 import { track } from '@/lib/analytics';
+import {
+    ascendancyLabel,
+    classPortraitUrl,
+    useClassCatalog,
+} from '@/lib/classCatalog';
 import { xsrfToken } from '@/lib/csrf';
 import { useLoadedGameData } from '@/lib/gameEra';
 import type { ModInfo, ModMap } from '@/lib/modLines';
@@ -545,16 +546,22 @@ function PlannerEdit({
     // needs no tree: a gallery pick already stores it, and a stored internal id was
     // resolved server-side (see `ascendancyName`).
     const build = data.build as PlanBuild;
+    const { classes } = useClassCatalog();
     const selectedAscName = ascendancyLabel(
+        classes,
         build.className,
         build.ascendId,
         resolvedAscName ?? ascendancyName,
     );
-    const portrait = build.className
-        ? classPortrait(build.className, selectedAscName)
-        : galleryClass
-          ? classPortrait(galleryClass)
-          : null;
+    const portraitClass = build.className ?? galleryClass;
+    const portrait =
+        classes && portraitClass
+            ? classPortraitUrl(
+                  classes,
+                  portraitClass,
+                  build.className ? build.ascendId : null,
+              )
+            : null;
 
     /** Persist an updated section set under the active key, preserving every other
      *  branch's reference (structural sharing) so unrelated components don't re-render. */
@@ -832,7 +839,7 @@ function PlannerEdit({
                         >
                             <img
                                 alt=""
-                                src={portrait.src}
+                                src={portrait}
                                 className={`w-[620px] max-w-none select-none ${build.className ? 'opacity-45' : 'opacity-20'}`}
                                 style={{
                                     maskImage:

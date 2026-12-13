@@ -20,6 +20,7 @@ use App\Pob\Uniques\PobUniqueStore;
 use App\Support\GameDataCachePruner;
 use App\Support\TreeDataVersion;
 use App\Tree\CachedTreeIndex;
+use App\Tree\ClassCatalog;
 use App\Tree\TreeIndex;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
@@ -89,6 +90,9 @@ class AppServiceProvider extends ServiceProvider
             TreeDataVersion::cacheStamp(),
             'public/tree/current/data.json',
         ));
+
+        // The playable classes and ascendancies, from the tree extract's classes.json.
+        $this->app->singleton(ClassCatalog::class, fn (): ClassCatalog => new ClassCatalog);
 
         $this->app->bind(GameDataCachePruner::class, fn ($app): GameDataCachePruner => new GameDataCachePruner(
             $app->make(Cache::class),

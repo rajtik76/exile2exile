@@ -101,8 +101,8 @@ class TreeController extends Controller
         // JSON form encodes the node-id-keyed maps as `{}` even when empty, the
         // form the renderer looks up by node id.
         return response()->json(new TreeSnapshot(
-            className: $build->class->value,
-            ascendId: $build->ascendancy?->value,
+            className: $build->class,
+            ascendId: $build->ascendancy,
             allocation: new TreeAllocation(
                 allocated: $build->passiveNodes,
                 attributeChoices: $this->attributeChoices($build->attributeNodes),

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Pob\Data\BuildSnapshot;
-use App\Pob\Data\CharacterClass;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\Decoding\CachingBuildDecoder;
 use Illuminate\Cache\ArrayStore;
@@ -13,7 +12,7 @@ function snapshot(): BuildSnapshot
 {
     return new BuildSnapshot(
         level: 1,
-        class: CharacterClass::Mercenary,
+        class: 'Mercenary',
         ascendancy: null,
         classId: 0,
         treeVersion: '0_5',

@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Pob\Data\Ascendancy;
 use App\Pob\Data\BuildSnapshot;
-use App\Pob\Data\CharacterClass;
 use App\Pob\Data\Gem;
 use App\Pob\Data\GemGroup;
 use App\Pob\Decoding\BuildDecoder;
@@ -19,7 +17,7 @@ function snapshotWith(array $nodes, array $gems = []): BuildSnapshot
 {
     return new BuildSnapshot(
         level: 1,
-        class: CharacterClass::Mercenary,
+        class: 'Mercenary',
         ascendancy: null,
         classId: 0,
         treeVersion: '0_4',
@@ -133,15 +131,4 @@ it('treats a decode failure as invalid data, not an error', function () {
 
     expect($result->valid)->toBeFalse()
         ->and($result->errors[0])->toContain('corrupt');
-});
-
-it('maps every ascendancy back to its base class', function () {
-    expect(Ascendancy::Lich->characterClass())->toBe(CharacterClass::Witch)
-        ->and(Ascendancy::Titan->characterClass())->toBe(CharacterClass::Warrior);
-});
-
-it('rejects unknown class and ascendancy names', function () {
-    expect(fn () => CharacterClass::fromName('Templar'))->toThrow(InvalidArgumentException::class)
-        ->and(fn () => Ascendancy::tryFromName('Necromancer'))->toThrow(InvalidArgumentException::class)
-        ->and(Ascendancy::tryFromName('None'))->toBeNull();
 });

@@ -1,6 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
-import { classPortrait } from '@/components/build/classPortrait';
 import {
     useLiveGameVersion,
     versionedEyebrow,
@@ -23,6 +22,7 @@ import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
 import { useGemsView } from '@/hooks/use-gems-view';
+import { classPortraitUrl, useClassCatalog } from '@/lib/classCatalog';
 import type { ModMap } from '@/lib/modLines';
 import {
     activeSectionKey,
@@ -104,12 +104,14 @@ export default function PlannerShow({
     const section = sectionFor(plan, sectionKey);
 
     // The chosen class/ascendancy drives the header label and the faded backdrop. The
-    // name arrives resolved from the server, so the backdrop image is discoverable in
-    // the first render rather than after a multi-MB tree download.
+    // name arrives resolved from the server and the portrait is named by the few-KB
+    // class catalog (preloaded in the document head), never by the multi-MB tree.
     const build = plan.build as PlanBuild;
-    const portrait = build.className
-        ? classPortrait(build.className, ascendancyName)
-        : null;
+    const { classes } = useClassCatalog();
+    const portrait =
+        classes && build.className
+            ? classPortraitUrl(classes, build.className, ascendancyName)
+            : null;
     const liveVersion = useLiveGameVersion();
     const version = archive
         ? { era: archive.gameEra, name: archive.eraName }
@@ -135,7 +137,7 @@ export default function PlannerShow({
                             >
                                 <img
                                     alt=""
-                                    src={portrait.src}
+                                    src={portrait}
                                     className="w-[620px] max-w-none opacity-45 select-none"
                                     style={{
                                         maskImage:

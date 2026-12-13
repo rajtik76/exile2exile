@@ -3,6 +3,7 @@ import { router, useHttp } from '@inertiajs/react';
 import {
     clearAscendancyAllocation,
     freshAllocation,
+    isPlayableClass,
 } from '@poe2-toolkit/tree-core';
 import type {
     AscendancyDef,
@@ -118,12 +119,10 @@ export function usePlannerState(
 
     const buildForm = useHttp({ code: '' });
 
-    // Playable classes only - GGG's export also carries legacy classes with no
-    // ascendancies (e.g. Marauder) and no portrait art, which must not appear in
-    // the picker or be chosen as the default.
+    // Playable classes only (tree-core's rule): GGG's export can carry PoE1
+    // placeholder classes, which must not appear in the picker or be the default.
     const classes = useMemo(
-        () =>
-            (data?.classes ?? []).filter((cls) => cls.ascendancies.length > 0),
+        () => (data?.classes ?? []).filter(isPlayableClass),
         [data],
     );
 

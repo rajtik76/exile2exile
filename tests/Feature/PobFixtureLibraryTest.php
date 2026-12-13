@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Pob\Data\Ascendancy;
-use App\Pob\Data\CharacterClass;
 use App\Pob\PobImport;
+
+// Real PoB exports name real classes; CI has no extracted game data.
+beforeEach(fn () => fakeClassCatalog());
 
 /**
  * The build library under resources/pob/poe2 holds one PoB export per class and
@@ -13,11 +14,11 @@ use App\Pob\PobImport;
  *   <Class>/lvl-<level>-<class>.txt                       - base class, no ascendancy
  *   <Class>/<Ascendancy>/lvl-<level>-<class>-<asc>.txt    - ascended build
  *
- * where <Class> is the exact CharacterClass value and <Ascendancy> is the
- * Ascendancy value with spaces written as hyphens. Each fixture must decode and
+ * where <Class> is the exact class name and <Ascendancy> is the ascendancy name
+ * with spaces written as hyphens. Each fixture must decode and
  * report a class, ascendancy and level matching its path.
  *
- * @return iterable<string, array{string, CharacterClass, ?Ascendancy, int}>
+ * @return iterable<string, array{string, string, ?string, int}>
  */
 function structuredBuildFixtures(): iterable
 {
@@ -40,9 +41,9 @@ function structuredBuildFixtures(): iterable
             continue;
         }
 
-        $class = CharacterClass::from($segments[0]);
+        $class = $segments[0];
         $ascendancy = count($segments) === 3
-            ? Ascendancy::from(str_replace('-', ' ', $segments[1]))
+            ? str_replace('-', ' ', $segments[1])
             : null;
 
         preg_match('/lvl-(\d+)/', (string) $file->getFilename(), $match);
@@ -56,8 +57,8 @@ dataset('structured builds', structuredBuildFixtures());
 
 it('decodes every class and ascendancy fixture to its declared identity', function (
     string $relative,
-    CharacterClass $class,
-    ?Ascendancy $ascendancy,
+    string $class,
+    ?string $ascendancy,
     int $level,
 ) {
     $build = (new PobImport)->import(
@@ -68,8 +69,4 @@ it('decodes every class and ascendancy fixture to its declared identity', functi
         ->and($build->ascendancy)->toBe($ascendancy)
         ->and($build->level)->toBe($level)
         ->and($build->level)->toBeGreaterThan(0);
-
-    if ($ascendancy !== null) {
-        expect($ascendancy->characterClass())->toBe($class);
-    }
 })->with('structured builds');

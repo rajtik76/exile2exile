@@ -2,20 +2,18 @@
 
 use App\Models\SharedTree;
 use App\Support\TreeHash;
+use App\Tree\ClassCatalog;
 
 /**
- * The migration maps an internal ascendancy id to its display name through the tree's
- * class table ({@see CachedTreeIndex}). Seed just that lookup onto the mocked `game-data`
- * disk - the two classes and ascendancies the tests touch - so the rewrite logic is proven
- * without the real multi-MB tree export.
+ * The migration maps an internal ascendancy id to its display name through the
+ * {@see ClassCatalog}. Seed just the two classes and ascendancies the tests touch onto
+ * the mocked `game-data` disk, so the rewrite logic is proven without the real extract.
  */
 beforeEach(function () {
     fakeGameData([
-        'public/tree/current/data.json' => [
-            'classes' => [
-                ['name' => 'Monk', 'ascendancies' => [['id' => 'Monk1', 'name' => 'Martial Artist']]],
-                ['name' => 'Witch', 'ascendancies' => [['id' => 'Witch2', 'name' => 'Blood Mage']]],
-            ],
+        ClassCatalog::PATH => [
+            catalogClass(8, 'Monk', ['Monk1' => 'Martial Artist']),
+            catalogClass(0, 'Witch', ['Witch2' => 'Blood Mage']),
         ],
     ]);
 });

@@ -9,6 +9,7 @@ use App\Pob\Uniques\PobUniqueStore;
 use App\Pob\Uniques\VariantSelection;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
+use App\Tree\ClassCatalog;
 
 /*
  * A unique with PoB variants: PoB exports every variant's lines tagged {variant:N} plus the
@@ -23,6 +24,7 @@ beforeEach(function () {
                 'Grand Spectrum' => ['icon' => 'Uniques/GrandSpectrum.dds', 'rarity' => 'unique', 'category' => 'Jewel'],
                 'Shrine Sceptre' => ['icon' => 'Bases/ShrineSceptre.dds', 'itemClass' => 'Sceptre'],
             ],
+            ClassCatalog::PATH => [catalogClass(9, 'Druid')],
         ],
         icons: ['Uniques/GuidingPalm.png', 'Uniques/GrandSpectrum.png', 'Bases/ShrineSceptre.png'],
     );

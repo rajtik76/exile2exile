@@ -22,9 +22,9 @@ use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanReferences;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
+use App\Tree\ClassCatalog;
 use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
-use App\Tree\TreeIndex;
 use App\Tree\WeaponSets;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -100,7 +100,7 @@ class PlannerController extends Controller
      * so an import is throwaway until then and never leaves a stray row behind.
      * Resolution and validity are enforced in {@see ImportPlanRequest}.
      */
-    public function import(ImportPlanRequest $request, PobPlanMapper $mapper, TreeIndex $tree): JsonResponse
+    public function import(ImportPlanRequest $request, PobPlanMapper $mapper, ClassCatalog $classes): JsonResponse
     {
         $snapshot = $request->snapshot();
         $plan = PlanSchema::canonicalize($mapper->map($snapshot));
@@ -110,7 +110,7 @@ class PlannerController extends Controller
             'plan' => $plan,
             // The mapper stores GGG's internal ascendancy id; the editor labels the build
             // with the display name and never loads the tree just to resolve it.
-            'ascendancyName' => $tree->ascendancyName($plan['build']['className'], $plan['build']['ascendId']),
+            'ascendancyName' => $classes->ascendancyName($plan['build']['className'], $plan['build']['ascendId']),
             // Author-mod lines the reverse-match could not resolve, keyed by slot, so the
             // editor can tell the author what the import left off (read after map()).
             'droppedMods' => $mapper->droppedMods(),
@@ -146,7 +146,7 @@ class PlannerController extends Controller
      * The read-only guide, resolved by its public slug. An unknown slug 404s. A guide of
      * an older era is resolved against that era's archived catalogues, never the live ones.
      */
-    public function show(BuildPlan $plan, IconResolver $icons, ModCatalogue $catalogue, NeversinkFilterRepository $filters, TreeIndex $tree, ArchivedBuild $archived, ArchivedGameData $archives): Response|HttpResponse
+    public function show(BuildPlan $plan, IconResolver $icons, ModCatalogue $catalogue, NeversinkFilterRepository $filters, ClassCatalog $classes, ArchivedBuild $archived, ArchivedGameData $archives): Response|HttpResponse
     {
         // Record the visit so a future cleanup can prune guides nobody opens, without
         // touching `updated_at` or firing model events.
@@ -163,7 +163,7 @@ class PlannerController extends Controller
                 return $archived->render('plan', $plan->slug, $plan->title, $data['build']['className'], $plan->game_patch, $description);
             }
 
-            [$icons, $catalogue, $tree] = [$archive->icons, $archive->mods, $archive->tree];
+            [$icons, $catalogue, $classes] = [$archive->icons, $archive->mods, $archive->classes];
         }
 
         return Inertia::render('planner/show', [
@@ -178,7 +178,7 @@ class PlannerController extends Controller
             // have to download the whole passive tree first (~450 kB gzipped) just to
             // turn a stored id into a name - delaying the page's largest paint on a
             // read-only guide that may never scroll to the tree at all.
-            'ascendancyName' => $tree->ascendancyName($data['build']['className'], $data['build']['ascendId']),
+            'ascendancyName' => $classes->ascendancyName($data['build']['className'], $data['build']['ascendId']),
             // Loot-filter theme palettes and strictness levels for the download panel's
             // live preview + pickers.
             // An old-era guide gets no loot filter: its item tiers belong to the live game.
@@ -196,7 +196,7 @@ class PlannerController extends Controller
      * A copy of an older-era guide mapped onto the live catalogues, opened in the editor
      * as a new plan. The browser maps the passive trees; nothing is stored until saved.
      */
-    public function convert(BuildPlan $plan, ArchivedGameData $archives, IconResolver $icons, ModCatalogue $catalogue, TreeIndex $tree): Response
+    public function convert(BuildPlan $plan, ArchivedGameData $archives, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes): Response
     {
         $archive = $plan->isFromCurrentEra() ? null : $archives->forPatch($plan->game_patch);
 
@@ -213,7 +213,7 @@ class PlannerController extends Controller
             'plan' => $data,
             'references' => (object) PlanReferences::resolveMap($data, $icons),
             'mods' => (object) PlanReferences::resolveModMap($data, $catalogue),
-            'ascendancyName' => $tree->ascendancyName($data['build']['className'], $data['build']['ascendId']),
+            'ascendancyName' => $classes->ascendancyName($data['build']['className'], $data['build']['ascendId']),
             'conversion' => [...$archive->toArray(), 'slug' => $plan->slug, 'gear' => $report],
         ]);
     }
@@ -225,7 +225,7 @@ class PlannerController extends Controller
      * link is honoured once - it unlocks the session and redirects to the clean URL, so
      * the token never lingers in the address bar, history or server logs.
      */
-    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, TreeIndex $tree, WeaponSets $weaponSets, RingSlots $ringSlots): Response|RedirectResponse
+    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes, WeaponSets $weaponSets, RingSlots $ringSlots): Response|RedirectResponse
     {
         // A plan from an older game era is read-only: it has no editor at all.
         if (! $plan->isFromCurrentEra()) {
@@ -260,7 +260,7 @@ class PlannerController extends Controller
             // The stored build's label, resolved server-side for the same reason as in
             // {@see show()}. The editor keeps it in state from here on, since a gallery
             // pick or a PoB import changes the build without a page load.
-            'ascendancyName' => $tree->ascendancyName($data['build']['className'], $data['build']['ascendId']),
+            'ascendancyName' => $classes->ascendancyName($data['build']['className'], $data['build']['ascendId']),
             // Phases whose stored tree grants a third weapon set, so the gear section
             // offers it before the (lazily loaded) tree arrives.
             'thirdWeaponSets' => $this->sectionsWhereTree($data, $weaponSets->hasThirdSet(...)),

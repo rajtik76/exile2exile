@@ -1,123 +1,203 @@
-import type { TreeData } from '@poe2-toolkit/tree-core';
-import { classPortrait } from '@/components/build/classPortrait';
+import { hubArt } from '@poe2-toolkit/tree-core';
+import type { CatalogClass, TreeData } from '@poe2-toolkit/tree-core';
+import { centreSprites as hubSprites } from '@poe2-toolkit/tree-react';
+import type { CentreSprites } from '@poe2-toolkit/tree-react';
+import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
-import { treeAssetBase } from '@/lib/tree-scene';
+import { TREE_BASE, treeAssetUrl } from '@/lib/tree-scene';
 
 /**
- * The class catalog: the one place that joins the GGG tree's class topology
- * (id + ascendancies, from `data.classes`) with the portrait-sheet presentation
- * (`classPortrait`). Every "class name ↔ GGG class id ↔ centre art" lookup goes
- * through here, so a GGG data reship is a single edit, not a hunt across the
- * planner, the comparison view and the dossier.
+ * The class catalog: the one place the frontend learns which classes and
+ * ascendancies exist and which centre art shows them. The list itself is the tree
+ * extract's `classes.json` (tree-core's `classCatalog`), a few KB, so a picker, a
+ * label or a portrait never waits for the multi-MB tree; with the tree loaded, its
+ * `data.classes` carries the same names.
  *
- * Topology stays in `@poe2-toolkit/tree-core` and presentation in `classPortrait`; this
- * module is only their join, and it owns the one rule the renderer can't: a PoB
- * export's numeric `classId` is not stable across versions, so builds are keyed
- * by class *name* and the id is resolved from the live tree here.
+ * A PoB export's numeric `classId` is not stable across versions, so builds are
+ * keyed by class *name* and the id is resolved from the live tree here.
  */
+
+/** What a class lookup needs, shared by the catalog and the loaded tree's `data.classes`. */
+interface NamedClass {
+    name: string;
+    ascendancies: readonly { id: string; name: string; internalId: string }[];
+}
+
+let catalog: CatalogClass[] | null = null;
+let catalogPromise: Promise<CatalogClass[]> | null = null;
+
+/** Fetch `classes.json` once; every caller shares the same request. */
+export function loadClassCatalog(): Promise<CatalogClass[]> {
+    catalogPromise ??= fetch(withAssetVersion(`${TREE_BASE}/classes.json`))
+        .then((response) => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            return response.json() as Promise<CatalogClass[]>;
+        })
+        .then((classes) => (catalog = classes))
+        .catch((error: unknown) => {
+            catalogPromise = null;
+
+            throw error;
+        });
+
+    return catalogPromise;
+}
+
+/** The class catalog as a component sees it while `classes.json` loads. */
+export interface ClassCatalogState {
+    /** Null until loaded (immediately, once it has), and while `failed`. */
+    classes: CatalogClass[] | null;
+    /** The last load failed; `retry` asks again. */
+    failed: boolean;
+    retry: () => void;
+}
+
+/** The class catalog, loaded once and shared by every component that reads it. */
+export function useClassCatalog(): ClassCatalogState {
+    const [classes, setClasses] = useState(catalog);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        if (classes !== null || failed) {
+            return;
+        }
+
+        let cancelled = false;
+
+        loadClassCatalog()
+            .then((loaded) => {
+                if (!cancelled) {
+                    setClasses(loaded);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setFailed(true);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [classes, failed]);
+
+    return { classes, failed, retry: () => setFailed(false) };
+}
+
+/** A class by name, matched case-insensitively (a stored build may carry any casing). */
+export function findClass<T extends NamedClass>(
+    classes: readonly T[],
+    name: string | null | undefined,
+): T | null {
+    if (!name) {
+        return null;
+    }
+
+    const lower = name.toLowerCase();
+
+    return classes.find((cls) => cls.name.toLowerCase() === lower) ?? null;
+}
+
+/**
+ * An ascendancy of the class by either key a build stores: its id (the display name,
+ * which the class gallery and the tree renderer use) or GGG's internal id
+ * (`Mercenary2`, which a PoB import stores).
+ */
+export function findAscendancy<T extends NamedClass>(
+    classes: readonly T[],
+    className: string | null | undefined,
+    key: string | null | undefined,
+): T['ascendancies'][number] | null {
+    if (!key) {
+        return null;
+    }
+
+    return (
+        findClass(classes, className)?.ascendancies.find(
+            (asc) => asc.id === key || asc.internalId === key,
+        ) ?? null
+    );
+}
 
 /**
  * Resolve a class *name* to its GGG class id (the index in `data.classes`), or
  * null when the tree carries no such class.
  *
  * The name is the only key stable across versions: an older Mercenary export
- * carries `classId` 3, which is Duelist in the live tree. Imported builds are
- * therefore keyed by name and resolved against the loaded tree here.
+ * carries `classId` 3, which is Duelist in the live tree.
  */
 export function resolveClassId(
     data: TreeData,
     name: string | null | undefined,
 ): number | null {
-    if (!name) {
-        return null;
-    }
-
-    const lower = name.toLowerCase();
-    const cls = data.classes.find(
-        (entry) => entry.name.toLowerCase() === lower,
-    );
-
-    return cls?.id ?? null;
+    return findClass(data.classes, name)?.id ?? null;
 }
 
-/**
- * Resolve a build's stored ascendancy key to its display name within a class, or
- * null when the class or ascendancy is unknown to the tree.
- *
- * Two key formats reach the frontend: the class gallery stores the normalised
- * tree's `id` (the display name, e.g. "Witchhunter"), while the PoB import
- * stores GGG's internal id (e.g. "Mercenary2"). Both must resolve, so this
- * matches either - the one place that owns that rule.
- */
+/** A build's stored ascendancy key as its display name within the loaded tree, or null. */
 export function resolveAscendancyName(
     data: TreeData,
     className: string | null | undefined,
     ascendId: string | null | undefined,
 ): string | null {
+    return findAscendancy(data.classes, className, ascendId)?.name ?? null;
+}
+
+/**
+ * The display name for a build's stored ascendancy, without the tree: from the
+ * catalog, else (still loading) the name the server resolved (`resolved`).
+ * Null when nothing resolves - never a raw internal id, which would read as garbage.
+ */
+export function ascendancyLabel(
+    classes: readonly CatalogClass[] | null,
+    className: string | null | undefined,
+    ascendId: string | null | undefined,
+    resolved: string | null,
+): string | null {
     if (!className || !ascendId) {
         return null;
     }
 
-    const lower = className.toLowerCase();
-    const ascendancies =
-        data.classes.find((cls) => cls.name.toLowerCase() === lower)
-            ?.ascendancies ?? [];
+    return findAscendancy(classes ?? [], className, ascendId)?.name ?? resolved;
+}
 
-    return (
-        ascendancies.find(
-            (asc) => asc.id === ascendId || asc.internalId === ascendId,
-        )?.name ?? null
-    );
+/** URL of a centre image (portrait or hub ring) by its name in the extract's `centre/`. */
+export function centreArtUrl(name: string): string {
+    return treeAssetUrl(`centre/${name}`);
 }
 
 /**
- * Centre artwork (class portrait + ring) for a class id + ascendancy, sized by
- * the renderer to the hub radii. Undefined when the class is unknown.
- *
- * The portrait crop follows each class's sheet layout - the Witch sheet is 3
- * frames wide, every other class 2 - so the frame rect comes from
- * {@link classPortrait}, which owns that geometry. A hardcoded 2-wide crop lands
- * on an empty tile for the Witch's ascendancy frames (the portrait "vanishes").
+ * The portrait a class (and optional ascendancy) shows: the ascendancy's, else the
+ * class's. Null for a class the catalog does not list.
  */
+export function classPortraitUrl(
+    classes: readonly CatalogClass[],
+    className: string,
+    ascendancy?: string | null,
+): string | null {
+    const cls = findClass(classes, className);
+
+    if (!cls) {
+        return null;
+    }
+
+    const asc = findAscendancy(classes, className, ascendancy);
+
+    return centreArtUrl(asc?.portrait ?? cls.portrait);
+}
+
+/** The tree renderer's hub art for a class id + ascendancy id; undefined for an unknown class. */
 export function centreSprites(
     data: TreeData,
     classId: number | null,
     ascendancy: string | null,
-) {
-    const activeClass = data.classes.find((cls) => cls.id === classId);
+): CentreSprites | undefined {
+    const art =
+        classId === null
+            ? null
+            : hubArt(data, classId, ascendancy ?? undefined);
 
-    if (!activeClass) {
-        return undefined;
-    }
-
-    const frame = classPortrait(activeClass.name, ascendancy);
-    const centre = `${treeAssetBase}/centre`;
-
-    return {
-        ...(frame && {
-            portrait: {
-                url: frame.src,
-                sx: frame.rect.x,
-                sy: frame.rect.y,
-                sw: frame.rect.w,
-                sh: frame.rect.h,
-            },
-        }),
-        // The hub ring is two GGPK sprites (4000²): the static ornate circle and
-        // the active-class marker the renderer rotates to the chosen class.
-        ringActive: {
-            url: withAssetVersion(`${centre}/ring-active.webp`),
-            sx: 0,
-            sy: 0,
-            sw: 4000,
-            sh: 4000,
-        },
-        ringStatic: {
-            url: withAssetVersion(`${centre}/ring-static.webp`),
-            sx: 0,
-            sy: 0,
-            sw: 4000,
-            sh: 4000,
-        },
-    };
+    return art ? hubSprites(art, centreArtUrl) : undefined;
 }

@@ -4,6 +4,7 @@ use App\Models\BuildPlan;
 use App\Services\GameDataReleases;
 use App\Services\TreeSnapshots;
 use App\Support\Planner\PlanSchema;
+use App\Tree\ClassCatalog;
 use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia;
 
@@ -42,7 +43,7 @@ function archivedThornguard(string $line): array
 
 /**
  * Live data knows the circlet, Alpha and a re-ranged life mod; the 0.4 archive also
- * knows an old hat, Beta and a mod that is gone now.
+ * knows an old hat, Beta, a mod that is gone now and the Witch's Hexblade ascendancy.
  */
 function archivedEraPlan(): BuildPlan
 {
@@ -60,6 +61,7 @@ function archivedEraPlan(): BuildPlan
         'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard],
         'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => $alpha],
         'resources/poe2/ggpk/mods.json' => archivedPlanMods(10, 20, false, 'body_armour', 'IncreasedLife'),
+        ClassCatalog::PATH => [catalogClass(0, 'Witch', ['Witch2' => 'Blood Mage'])],
     ]);
 
     $archive = "{$root}/archive/4.4.3.1";
@@ -69,6 +71,7 @@ function archivedEraPlan(): BuildPlan
         'resources/poe2/ggpk/mods.json' => archivedPlanMods(5, 15, true, 'default', 'LifeAlt'),
         'pob-uniques/current.json' => archivedThornguard('+(80-120) to maximum Life'),
         'public/tree/current/data.json' => ['nodes' => [], 'classes' => []],
+        ClassCatalog::PATH => [catalogClass(0, 'Witch', ['Witch2' => 'Blood Mage', 'Witch9' => 'Hexblade'])],
         'public/tree/current/version.json' => ['v' => 'oldhash', 'patch' => '4.4.3.1'],
         'public/icons/poe2/Helmets/Circlet.png' => '',
     ];
@@ -82,7 +85,7 @@ function archivedEraPlan(): BuildPlan
 
     $data = PlanSchema::blank();
     $data['tabs'] = PlanSchema::baseTabs();
-    $data['build'] = ['className' => 'Witch', 'ascendId' => null];
+    $data['build'] = ['className' => 'Witch', 'ascendId' => 'Witch9'];
     $data['sections']['act-1']['items']['slots'] = [
         'helmet' => ['base' => ['type' => 'base', 'id' => 'Gilded Circlet'], 'stats' => [
             ['modId' => 'IncreasedLife1', 'text' => '+7 to maximum Life', 'values' => [7]],
@@ -130,6 +133,8 @@ test('a guide from a finished era is shown with its archived catalogues and tree
             ->where('references.gem:SkillGemBeta.name', 'Beta')
             ->has('mods.OldMod1')
             ->where('meta.title', 'Old Witch (PoE2 0.4)')
+            // Named by the archive's own class catalog: the live one has no Hexblade.
+            ->where('ascendancyName', 'Hexblade')
         );
 });
 
@@ -161,6 +166,8 @@ test('converting a guide maps it onto the live data and drops what no longer fit
             ->where('plan.sections.act-2.items.slots.body.uniqueMods', [['key' => '+# to maximum Life', 'values' => [90]]])
             ->where('plan.sections.act-1.gems.groups.0.gems', [['type' => 'gem', 'id' => 'SkillGemAlpha']])
             ->where('conversion.slug', 'oldPlan0001')
+            // Onto the live data, where the Hexblade no longer exists.
+            ->where('ascendancyName', null)
             ->where('conversion.gear.removed', [
                 ['kind' => 'mod', 'name' => '+3 to Old Stat', 'phases' => ['Act I']],
                 ['kind' => 'mod', 'name' => '+5 to Strength', 'phases' => ['Act I']],

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use App\Pob\PobImport;
 
+// Real PoB exports name real classes; CI has no extracted game data.
+beforeEach(fn () => fakeClassCatalog());
+
 it('rejects an over-sized PoB code before decoding', function () {
     $import = new PobImport;
 

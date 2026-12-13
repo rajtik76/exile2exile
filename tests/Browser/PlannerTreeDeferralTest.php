@@ -115,12 +115,13 @@ test('opening a build guide fetches no passive-tree data while the tree is off s
     $state = $page->script(settledPageState());
 
     // The class/ascendancy portrait is the one legitimate exception: it is the page's
-    // faded backdrop, above the fold, and its name is resolved server-side precisely so
-    // it needs no tree download. Anything else under /tree/current/ - the tree data, the
-    // node atlases, the hub ring textures - means the deferral broke.
+    // faded backdrop, above the fold, named by the few-KB class catalog (classes.json),
+    // so it needs no tree download. Anything else under /tree/current/ - the tree data,
+    // the node atlases, the hub ring textures - means the deferral broke.
     $unexpected = array_values(array_filter(
         $state['treePaths'],
-        fn (string $path): bool => preg_match('#^/tree/current/assets/centre/(portrait|ascendancy)-[a-z0-9-]+\.webp$#', $path) !== 1,
+        fn (string $path): bool => $path !== '/tree/current/classes.json'
+            && preg_match('#^/tree/current/assets/centre/(portrait|ascendancy)-[a-z0-9-]+\.webp$#', $path) !== 1,
     ));
 
     expect($unexpected)->toBe([])

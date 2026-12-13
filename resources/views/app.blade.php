@@ -81,6 +81,14 @@
             <script defer src="/p/s.js" data-website-id="{{ $umamiWebsiteId }}" data-domains="{{ parse_url(config('app.url'), PHP_URL_HOST) }}" data-exclude-search="true"></script>
         @endif
 
+        {{-- The class catalog names the class portraits these pages show above the
+             fold: fetch it with the HTML, not after the page's JS. Same URL and CORS
+             mode as the app's fetch(), or the browser downloads it twice; only on
+             pages that read it, or it warns about an unused preload. --}}
+        @if(\Illuminate\Support\Str::is(['planner/edit', 'planner/show', 'tree', 'tree/*', 'test/class-portraits'], $page['component']))
+            <link rel="preload" href="{{ \Illuminate\Support\Str::after(\App\Tree\ClassCatalog::PATH, 'public') }}{{ ($treeAssetVersion ?? '') !== '' ? '?v='.$treeAssetVersion : '' }}" as="fetch" crossorigin>
+        @endif
+
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>

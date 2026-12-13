@@ -6,6 +6,7 @@ use App\Pob\GameData\GameDataStore;
 use App\Pob\IconResolver;
 use App\Support\GameEra;
 use App\Support\TreeDataVersion;
+use App\Tree\ClassCatalog;
 use App\Tree\TreeIndex;
 use Illuminate\Support\Facades\Storage;
 
@@ -49,33 +50,27 @@ it('publishes the skill atlas frame map with its sheet size', function () {
 });
 
 /**
- * The tree hub loads its centre art by naming convention, not through a manifest:
- * portrait-<class>.webp and ascendancy-<slug>.webp per data.json's classes, plus
- * the two ring sprites (see classPortrait.tsx and classCatalog.ts). The extractor
- * skips art it cannot fetch, so an extraction against a half-propagated patch CDN
- * can stage a release with these files silently missing - this test is the
- * promotion gate that catches exactly that.
+ * The class catalog (classes.json) names every class and ascendancy portrait, and the
+ * hub adds the two ring sprites. The extractor skips art it cannot fetch, so an
+ * extraction against a half-propagated patch CDN can stage a release with these files
+ * silently missing - and a release without classes.json breaks every class label and
+ * PoB import. This test is the promotion gate that catches both.
  */
-it('ships centre art for every class, every ascendancy and both hub ring sprites', function () {
-    $data = gameData('public/tree/current/data.json');
+it('ships the class catalog with centre art for every class, every ascendancy and both hub ring sprites', function () {
+    $classes = app(ClassCatalog::class)->classes();
     $disk = Storage::disk('game-data');
-
-    // Filename slug matching the extractor (buildCentre.ts): lower, non-alnum to '-'.
-    $slug = fn (string $name): string => trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
 
     $expected = ['ring-static', 'ring-active'];
 
-    expect($data['classes'] ?? [])->toBeArray()->not->toBeEmpty();
+    foreach ($classes as $class) {
+        $expected[] = $class['portrait'];
 
-    foreach ($data['classes'] as $class) {
-        $expected[] = 'portrait-'.$slug($class['name']);
-
-        // Every released class carries at least one ascendancy; an empty list here
+        // Every playable class carries at least one ascendancy; an empty list here
         // means the loop below would silently check nothing for it.
-        expect($class['ascendancies'] ?? [])->toBeArray()->not->toBeEmpty();
+        expect($class['ascendancies'])->not->toBeEmpty();
 
         foreach ($class['ascendancies'] as $ascendancy) {
-            $expected[] = 'ascendancy-'.$slug($ascendancy['name']);
+            $expected[] = $ascendancy['portrait'];
         }
     }
 

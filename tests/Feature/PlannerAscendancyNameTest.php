@@ -2,7 +2,7 @@
 
 use App\Models\BuildPlan;
 use App\Support\Planner\PlanSchema;
-use App\Tree\TreeIndex;
+use App\Tree\ClassCatalog;
 use Inertia\Testing\AssertableInertia;
 
 /**
@@ -12,21 +12,13 @@ use Inertia\Testing\AssertableInertia;
  * own payload stays deferred until the reader scrolls to the tree frame.
  *
  * Seed only the two classes these tests touch onto the mocked `game-data` disk, same
- * idiom as {@see NormalizeAscendancyMigrationTest} - no real tree export needed.
+ * idiom as {@see NormalizeAscendancyMigrationTest} - no real class catalog needed.
  */
 beforeEach(function () {
     fakeGameData([
-        'public/tree/current/data.json' => [
-            'classes' => [
-                [
-                    'name' => 'Mercenary',
-                    'ascendancies' => [
-                        ['id' => 'Mercenary1', 'name' => 'Tactician'],
-                        ['id' => 'Mercenary2', 'name' => 'Witchhunter'],
-                    ],
-                ],
-                ['name' => 'Witch', 'ascendancies' => [['id' => 'Witch2', 'name' => 'Blood Mage']]],
-            ],
+        ClassCatalog::PATH => [
+            catalogClass(7, 'Mercenary', ['Mercenary1' => 'Tactician', 'Mercenary2' => 'Witchhunter']),
+            catalogClass(0, 'Witch', ['Witch2' => 'Blood Mage']),
         ],
     ]);
 });
@@ -48,35 +40,35 @@ function planWithBuild(?string $className, ?string $ascendId): BuildPlan
 
 test('it names an ascendancy stored as a GGG internal id', function () {
     // What a PoB import stores: the tree's internal id, never shown to a reader.
-    expect(app(TreeIndex::class)->ascendancyName('Mercenary', 'Mercenary2'))
+    expect(app(ClassCatalog::class)->ascendancyName('Mercenary', 'Mercenary2'))
         ->toBe('Witchhunter');
 });
 
 test('it passes a display-name ascendancy through', function () {
     // What the planner's class gallery stores - already the name the renderer keys by.
-    expect(app(TreeIndex::class)->ascendancyName('Mercenary', 'Witchhunter'))
+    expect(app(ClassCatalog::class)->ascendancyName('Mercenary', 'Witchhunter'))
         ->toBe('Witchhunter');
 });
 
 test('it matches the class name case-insensitively', function () {
-    expect(app(TreeIndex::class)->ascendancyName('mercenary', 'Mercenary2'))
+    expect(app(ClassCatalog::class)->ascendancyName('mercenary', 'Mercenary2'))
         ->toBe('Witchhunter');
 });
 
 test('it returns null for an ascendancy the class does not carry', function () {
     // Never a blind pass-through: an unresolvable value must read as "no ascendancy"
     // rather than put a raw id like "Mercenary9" in front of a reader.
-    expect(app(TreeIndex::class)->ascendancyName('Mercenary', 'Mercenary9'))->toBeNull()
+    expect(app(ClassCatalog::class)->ascendancyName('Mercenary', 'Mercenary9'))->toBeNull()
         // Another class's ascendancy does not resolve either.
-        ->and(app(TreeIndex::class)->ascendancyName('Mercenary', 'Blood Mage'))->toBeNull();
+        ->and(app(ClassCatalog::class)->ascendancyName('Mercenary', 'Blood Mage'))->toBeNull();
 });
 
 test('it returns null for an unknown class or a missing id', function () {
-    $tree = app(TreeIndex::class);
+    $classes = app(ClassCatalog::class);
 
-    expect($tree->ascendancyName('Sailor', 'Sailor1'))->toBeNull()
-        ->and($tree->ascendancyName('Mercenary', null))->toBeNull()
-        ->and($tree->ascendancyName(null, 'Mercenary2'))->toBeNull();
+    expect($classes->ascendancyName('Sailor', 'Sailor1'))->toBeNull()
+        ->and($classes->ascendancyName('Mercenary', null))->toBeNull()
+        ->and($classes->ascendancyName(null, 'Mercenary2'))->toBeNull();
 });
 
 test('the viewer gets the ascendancy name resolved, not the stored id', function () {

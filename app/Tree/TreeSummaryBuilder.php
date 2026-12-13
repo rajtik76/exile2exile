@@ -13,7 +13,10 @@ namespace App\Tree;
  */
 final readonly class TreeSummaryBuilder
 {
-    public function __construct(private TreeIndex $tree) {}
+    public function __construct(
+        private TreeIndex $tree,
+        private ClassCatalog $classes,
+    ) {}
 
     public function build(TreeSnapshot $snapshot): TreeSummary
     {
@@ -23,7 +26,7 @@ final readonly class TreeSummaryBuilder
 
         $nodes = $this->tree->nodes();
         $class = $this->tree->classes()[$className] ?? null;
-        $ascendancy = $this->resolveAscendancy($class, $snapshot->ascendId);
+        $ascendancy = $this->resolveAscendancy($className, $snapshot->ascendId);
         // Class overrides touch main-tree nodes, ascendancy overrides only the
         // ascendancy disc, so the two never collide.
         $overrides = ($class['overrides'] ?? []) + ($class['ascendancyOverrides'][$ascendancy ?? ''] ?? []);
@@ -96,19 +99,17 @@ final readonly class TreeSummaryBuilder
 
     /**
      * The ascendancy's display name. A share stores whatever the importer had -
-     * usually the name itself (the PoB enum value, e.g. "Blood Mage"), but an id
-     * like "Witch2" for tree-native shares - so we map an id to its name and pass
-     * an already-named value straight through, exactly as the viewer does.
-     *
-     * @param  array{overrides: array<int, int>, ascendancies: array<string, string>, ascendancyOverrides: array<string, array<int, int>>}|null  $class
+     * usually the name itself (e.g. "Blood Mage"), but an id like "Witch2" for
+     * tree-native shares - so we map an id to its name and pass an unknown value
+     * straight through, exactly as the viewer does.
      */
-    private function resolveAscendancy(?array $class, ?string $ascendId): ?string
+    private function resolveAscendancy(string $className, ?string $ascendId): ?string
     {
-        if ($class === null || $ascendId === null) {
+        if ($ascendId === null || $this->classes->find($className) === null) {
             return null;
         }
 
-        return $class['ascendancies'][$ascendId] ?? $ascendId;
+        return $this->classes->ascendancyName($className, $ascendId) ?? $ascendId;
     }
 
     /**

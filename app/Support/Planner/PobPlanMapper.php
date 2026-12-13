@@ -11,9 +11,9 @@ use App\Pob\ModCatalogue;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\Matching\ModLineText;
 use App\Support\Planner\Matching\UniqueModMatcher;
+use App\Tree\ClassCatalog;
 use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -82,12 +82,6 @@ final class PobPlanMapper
     private const array CATALYST_SLOTS = ['ring1', 'ring2', 'ring3', 'amulet', 'belt'];
 
     /**
-     * @var array<string, string>|null "class|ascendancy" (both lowercased) => the tree's
-     *                                 ascendancy id, built once from the tree data.
-     */
-    private ?array $ascendancyIndex = null;
-
-    /**
      * Author-mod lines the last {@see map} could not attach anywhere at all, kept per
      * planner slot so the caller can tell the author what the import left off entirely.
      * An equipment item's own unmatched lines no longer end up here - they are stored as
@@ -107,6 +101,7 @@ final class PobPlanMapper
         private readonly IconResolver $icons,
         private readonly ModCatalogue $mods,
         private ?RingSlots $ringSlots = null,
+        private ?ClassCatalog $classes = null,
     ) {
         $this->affixMatcher = new AffixMatcher($mods);
         $this->uniqueMatcher = new UniqueModMatcher($icons);
@@ -129,7 +124,7 @@ final class PobPlanMapper
                 // The class is identified by name (PoB's numeric classId is not stable
                 // across versions); the ascendancy is resolved to the live tree id the
                 // planner stores.
-                'className' => $snapshot->class->value,
+                'className' => $snapshot->class,
                 'ascendId' => $this->ascendId($snapshot),
             ],
             'tabs' => PlanSchema::initialTabs(),
@@ -160,7 +155,7 @@ final class PobPlanMapper
      */
     public function title(BuildSnapshot $snapshot): string
     {
-        $identity = $snapshot->ascendancy->value ?? $snapshot->class->value;
+        $identity = $snapshot->ascendancy ?? $snapshot->class;
 
         return Str::limit("{$identity} · Level {$snapshot->level}", 120, '');
     }
@@ -462,57 +457,17 @@ final class PobPlanMapper
     }
 
     /**
-     * Resolve the ascendancy the planner stores (the live tree's ascendancy id, e.g.
-     * "Witch2"), matching the snapshot's ascendancy display name within its class. Null
-     * when the build has not ascended or the name is unknown to the tree.
+     * The ascendancy the planner stores for a PoB import: GGG's internal id (e.g.
+     * "Witch2"). Null when the build has not ascended or the class has no such ascendancy.
      */
     private function ascendId(BuildSnapshot $snapshot): ?string
     {
-        if ($snapshot->ascendancy === null) {
-            return null;
-        }
-
-        return $this->ascendancyIndex()[$this->key($snapshot->class->value, $snapshot->ascendancy->value)] ?? null;
+        return $this->classes()->ascendancy($snapshot->class, $snapshot->ascendancy)['internalId'] ?? null;
     }
 
-    /**
-     * Class name + ascendancy name (both lowercased) => the tree's ascendancy id, built
-     * once from the passive-tree class list the renderer draws from.
-     *
-     * @return array<string, string>
-     */
-    private function ascendancyIndex(): array
+    private function classes(): ClassCatalog
     {
-        if ($this->ascendancyIndex !== null) {
-            return $this->ascendancyIndex;
-        }
-
-        $index = [];
-        $disk = Storage::disk('game-data');
-
-        if ($disk->exists('public/tree/current/data.json')) {
-            $data = json_decode((string) $disk->get('public/tree/current/data.json'), true);
-
-            foreach ((is_array($data) ? $data['classes'] ?? [] : []) as $class) {
-                $className = (string) ($class['name'] ?? '');
-
-                foreach (is_array($class['ascendancies'] ?? null) ? $class['ascendancies'] : [] as $ascendancy) {
-                    $id = $ascendancy['id'] ?? null;
-                    $name = $ascendancy['name'] ?? null;
-
-                    if (is_string($id) && is_string($name) && $name !== '') {
-                        $index[$this->key($className, $name)] = $id;
-                    }
-                }
-            }
-        }
-
-        return $this->ascendancyIndex = $index;
-    }
-
-    private function key(string $className, string $ascendancyName): string
-    {
-        return mb_strtolower($className).'|'.mb_strtolower($ascendancyName);
+        return $this->classes ??= new ClassCatalog;
     }
 
     /**

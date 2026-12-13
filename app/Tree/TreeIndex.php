@@ -7,7 +7,7 @@ namespace App\Tree;
 /**
  * Read access to the current league's passive tree, resolved to the pieces a
  * build summary needs: each node's display name and kind, and each class's
- * per-node overrides and ascendancy names. Backed by the same GGPK-derived
+ * per-node overrides. Backed by the same GGPK-derived
  * {@see public/tree/current/data.json} the renderer draws from.
  */
 interface TreeIndex
@@ -25,12 +25,12 @@ interface TreeIndex
     /**
      * Every class keyed by its display name (e.g. `Witch`), carrying the
      * per-node overrides (base node id -> the node whose name/stats a class
-     * shows in its place), its ascendancy names keyed by ascendancy id, and the
-     * overrides an ascendancy applies to the nodes it plays on, keyed by
-     * ascendancy name (the Abyssal Lich shows some of the Lich's nodes as other
-     * passives).
+     * shows in its place) and the overrides an ascendancy applies to the nodes
+     * it plays on, keyed by ascendancy name (the Abyssal Lich shows some of the
+     * Lich's nodes as other passives). Class and ascendancy names themselves
+     * come from the {@see ClassCatalog}.
      *
-     * @return array<string, array{overrides: array<int, int>, ascendancies: array<string, string>, ascendancyOverrides: array<string, array<int, int>>}>
+     * @return array<string, array{overrides: array<int, int>, ascendancyOverrides: array<string, array<int, int>>}>
      */
     public function classes(): array;
 
@@ -50,15 +50,4 @@ interface TreeIndex
      * @return array<int, true|list<int>>
      */
     public function ringSlotGrants(): array;
-
-    /**
-     * The display name of a build's stored ascendancy within its class, or null
-     * when either is unset or the class carries no such ascendancy.
-     *
-     * Two key formats reach us: a PoB import stores GGG's internal id (e.g.
-     * `Mercenary2`), the planner's class gallery stores the display name itself
-     * (`Witchhunter`). Both resolve here, so a page can label a build without
-     * the frontend downloading the multi-MB tree just to look the name up.
-     */
-    public function ascendancyName(?string $className, ?string $ascendId): ?string;
 }

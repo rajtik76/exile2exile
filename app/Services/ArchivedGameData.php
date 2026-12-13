@@ -11,7 +11,7 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Support\GameEra;
-use App\Tree\CachedTreeIndex;
+use App\Tree\ClassCatalog;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Facades\Storage;
 
@@ -64,7 +64,7 @@ class ArchivedGameData
                 store: new GameDataStore($this->cache, $version, $disk, $this->releases->eraIconWebBase($archive)),
             ),
             mods: new ModCatalogue($this->cache, $version, $disk),
-            tree: new CachedTreeIndex($this->cache, $version, 'public/tree/current/data.json', $disk),
+            classes: new ClassCatalog($disk),
         );
     }
 

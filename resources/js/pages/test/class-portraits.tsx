@@ -1,39 +1,46 @@
 import { Head } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
-import {
-    ClassPortrait,
-    classPortrait,
-    classPortraitCatalog,
-} from '@/components/build/classPortrait';
+import { useEffect, useMemo, useState } from 'react';
+import { ClassPortrait } from '@/components/build/classPortrait';
+import { classPortraitUrl, useClassCatalog } from '@/lib/classCatalog';
 
 /**
  * Test-only harness (route registered only in local/testing). Renders every
- * resolvable class/ascendancy portrait and exposes classPortrait() on window so
- * the browser snapshot test can assert each frame maps correctly. Not part of
- * the product UI.
+ * class/ascendancy portrait the class catalog lists and exposes classPortraitUrl()
+ * on window as `__portrait(className, ascendancy)`, so the browser snapshot test
+ * can assert each maps to its file. Not part of the product UI.
  */
 export default function ClassPortraits() {
-    const catalog = classPortraitCatalog();
+    const { classes } = useClassCatalog();
     // Preload every portrait before rendering the grid, so the visual snapshot
     // is captured with all images decoded (otherwise it flakes under parallel
     // load). The grid - and thus the captions the test waits for - appears only
     // once they're ready.
     const [ready, setReady] = useState(false);
 
-    useEffect(() => {
-        (window as unknown as Record<string, unknown>).__portrait =
-            classPortrait;
+    const entries = useMemo(
+        () =>
+            (classes ?? []).flatMap((cls) => [
+                { className: cls.name, ascendancy: null as string | null },
+                ...cls.ascendancies.map((asc) => ({
+                    className: cls.name,
+                    ascendancy: asc.id as string | null,
+                })),
+            ]),
+        [classes],
+    );
 
-        const urls = [
-            ...new Set(
-                catalog
-                    .map(
-                        ({ className, ascendancy }) =>
-                            classPortrait(className, ascendancy)?.src,
-                    )
-                    .filter((src): src is string => Boolean(src)),
-            ),
-        ];
+    useEffect(() => {
+        if (classes === null) {
+            return;
+        }
+
+        const portrait = (className: string, ascendancy: string | null) =>
+            classPortraitUrl(classes, className, ascendancy);
+        (window as unknown as Record<string, unknown>).__portrait = portrait;
+
+        const urls = entries
+            .map(({ className, ascendancy }) => portrait(className, ascendancy))
+            .filter((src): src is string => src !== null);
         let done = 0;
         const tick = () => {
             done += 1;
@@ -49,7 +56,7 @@ export default function ClassPortraits() {
             img.onerror = tick;
             img.src = url;
         }
-    }, [catalog]);
+    }, [classes, entries]);
 
     if (!ready) {
         return <Head title="Class portraits (test)" />;
@@ -59,7 +66,7 @@ export default function ClassPortraits() {
         <>
             <Head title="Class portraits (test)" />
             <div className="grid grid-cols-2 gap-4 bg-[#05080a] p-6 sm:grid-cols-4 lg:grid-cols-6">
-                {catalog.map(({ className, ascendancy }) => (
+                {entries.map(({ className, ascendancy }) => (
                     <figure
                         key={`${className}:${ascendancy ?? 'base'}`}
                         data-portrait={`${className}:${ascendancy ?? 'base'}`}

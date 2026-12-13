@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
-import { ClassPortrait, classPortrait } from '@/components/build/classPortrait';
+import { ClassPortrait } from '@/components/build/classPortrait';
+import { findClass, useClassCatalog } from '@/lib/classCatalog';
 
 /**
  * Shared working-tier chrome for the passive-tree controls. Both the on-canvas
@@ -76,7 +77,10 @@ export function ClearGlyph() {
 export const MEDALLION =
     'grid shrink-0 place-items-center overflow-hidden rounded-full border border-pewter-700 bg-[radial-gradient(circle_at_50%_30%,#1a2531,#05080c_80%)]';
 
-/** A class or ascendancy portrait; the class initial where no art exists. */
+/**
+ * A class or ascendancy portrait; the class initial for a class the catalog does
+ * not list or when the catalog could not load, and empty while it loads.
+ */
 export function Medallion({
     className,
     ascendancy = null,
@@ -86,9 +90,13 @@ export function Medallion({
     ascendancy?: string | null;
     size: number;
 }) {
+    const { classes, failed } = useClassCatalog();
+    const loading = classes === null && !failed;
+    const known = classes !== null && findClass(classes, className) !== null;
+
     return (
         <span className={MEDALLION} style={{ width: size, height: size }}>
-            {classPortrait(className, ascendancy) !== null ? (
+            {loading ? null : known ? (
                 <ClassPortrait
                     className={className}
                     ascendancy={ascendancy}
