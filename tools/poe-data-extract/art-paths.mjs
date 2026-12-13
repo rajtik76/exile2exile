@@ -8,12 +8,14 @@
 //
 //   node tools/poe-data-extract/art-paths.mjs <release-root>
 //
-// rewrites its items/gems/runes JSON in place and writes gem_tooltip_art.json.
+// rewrites its items/gems/runes JSON in place, strips the bbcode older extractors
+// left in gem descriptions and writes gem_tooltip_art.json.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { stripBbcode } from '@poe2-toolkit/gem-extractor';
 import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
 
 /** Per mapping file, the fields holding a GGPK art reference. */
@@ -46,6 +48,22 @@ export function withPngArt(entries, fields) {
     );
 }
 
+/**
+ * A copy of the gem mapping with each description stripped of bbcode the way the
+ * gem-extractor strips it today ("[Charges|Power Charges]" -> "Power Charges");
+ * extractors before 2.x left it in, and the app no longer strips it itself.
+ */
+export function withPlainDescriptions(gems) {
+    return Object.fromEntries(
+        Object.entries(gems).map(([key, gem]) => [
+            key,
+            typeof gem.description === 'string'
+                ? { ...gem, description: stripBbcode(gem.description) }
+                : gem,
+        ]),
+    );
+}
+
 /** gem-extractor's `tooltipArt` (sprite names) as the PNG paths its icons are written to. */
 export function tooltipArtPaths(tooltipArt) {
     return Object.fromEntries(
@@ -71,8 +89,9 @@ function convertRelease(root) {
             continue;
         }
 
-        const entries = JSON.parse(readFileSync(file, 'utf8'));
-        writeFileSync(file, JSON.stringify(withPngArt(entries, fields), null, 2));
+        const entries = withPngArt(JSON.parse(readFileSync(file, 'utf8')), fields);
+        const converted = name === 'gems' ? withPlainDescriptions(entries) : entries;
+        writeFileSync(file, JSON.stringify(converted, null, 2));
         console.log(`converted ${file}`);
     }
 

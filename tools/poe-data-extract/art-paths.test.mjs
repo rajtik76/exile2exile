@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { pngPath, tooltipArtPaths, withPngArt } from './art-paths.mjs';
+import { pngPath, tooltipArtPaths, withPlainDescriptions, withPngArt } from './art-paths.mjs';
 
 describe('pngPath', () => {
     it('maps a DDS path and a sprite name to the PNG the extractor writes', () => {
@@ -55,6 +55,20 @@ describe('tooltipArtPaths', () => {
         })).toEqual({
             title: 'Art/2DArt/UIImages/InGame/SmartHover/GemHoverTitle.png',
             separator: 'Art/2DArt/UIImages/InGame/ItemsSeparatorGem.png',
+        });
+    });
+});
+
+describe('withPlainDescriptions', () => {
+    it('strips the bbcode an older extractor left in gem descriptions', () => {
+        expect(withPlainDescriptions({
+            SkillGemOld: { name: 'Old', description: 'Consumes [Charges|Power Charges] to [Curse] enemies' },
+            SkillGemPlain: { name: 'Plain', description: 'Already plain.' },
+            SkillGemNone: { name: 'None', description: null },
+        })).toEqual({
+            SkillGemOld: { name: 'Old', description: 'Consumes Power Charges to Curse enemies' },
+            SkillGemPlain: { name: 'Plain', description: 'Already plain.' },
+            SkillGemNone: { name: 'None', description: null },
         });
     });
 });
