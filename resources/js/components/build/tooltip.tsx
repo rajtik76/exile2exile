@@ -569,8 +569,10 @@ function GemStatLines({
             style={{ color: MOD_TEXT_COLOR }}
         >
             {lines.map((line, i) => (
+                // A stat can span lines ("\n"); each still sits on one band.
                 <div
                     key={i}
+                    className="whitespace-pre-line"
                     style={
                         band && i % 2 === 1
                             ? {
@@ -721,7 +723,7 @@ function GemGrantedSkillBlock({
                         <GemRule image={separator} />
                     )}
                     <p
-                        className="text-center"
+                        className="text-center whitespace-pre-line"
                         style={{ ...FONTIN_REGULAR, color: GEM_DESC_COLOR }}
                     >
                         <em>{skill.description}</em>
@@ -845,7 +847,7 @@ export function GemTooltipBody({
                 <>
                     <GemRule image={separator} />
                     <p
-                        className="text-center"
+                        className="text-center whitespace-pre-line"
                         style={{ ...FONTIN_REGULAR, color: GEM_DESC_COLOR }}
                     >
                         <em>{description}</em>
