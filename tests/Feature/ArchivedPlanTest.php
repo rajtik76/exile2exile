@@ -50,12 +50,12 @@ function archivedEraPlan(): BuildPlan
     $root = fakeGameDataRoot();
     config()->set('poe.eras', ['4.4' => ['era' => '0.4', 'name' => 'Old Days'], '4.5' => '0.5']);
 
-    $circlet = ['icon' => 'Helmets/Circlet.dds', 'itemClass' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet']];
-    $thornguard = ['icon' => 'Uniques/Thornguard.dds', 'rarity' => 'unique', 'category' => 'Body Armour'];
+    $circlet = ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet']];
+    $thornguard = ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour'];
     $uniques = fakePobUniquesRoot();
     File::ensureDirectoryExists($uniques);
     File::put("{$uniques}/current.json", (string) json_encode(archivedThornguard('+(60-90) to maximum Life')));
-    $alpha = ['name' => 'Alpha', 'icon' => 'Skills/Alpha.dds', 'color' => 'b', 'kind' => 'active'];
+    $alpha = ['name' => 'Alpha', 'icon' => 'Skills/Alpha.png', 'color' => 'b', 'kind' => 'active'];
 
     fakeGameData(files: [
         'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard],
@@ -66,8 +66,8 @@ function archivedEraPlan(): BuildPlan
 
     $archive = "{$root}/archive/4.4.3.1";
     $archived = [
-        'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard, 'Old Hat' => ['icon' => 'Armours/Hat.dds', 'itemClass' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour']]],
-        'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => $alpha, 'SkillGemBeta' => ['name' => 'Beta', 'icon' => 'Skills/Beta.dds', 'color' => 'r', 'kind' => 'active']],
+        'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard, 'Old Hat' => ['icon' => 'Armours/Hat.png', 'itemClass' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour']]],
+        'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => $alpha, 'SkillGemBeta' => ['name' => 'Beta', 'icon' => 'Skills/Beta.png', 'color' => 'r', 'kind' => 'active']],
         'resources/poe2/ggpk/mods.json' => archivedPlanMods(5, 15, true, 'default', 'LifeAlt'),
         'pob-uniques/current.json' => archivedThornguard('+(80-120) to maximum Life'),
         'public/tree/current/data.json' => ['nodes' => [], 'classes' => []],

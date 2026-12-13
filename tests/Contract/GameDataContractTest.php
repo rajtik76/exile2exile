@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Pob\GameData\GameDataStore;
 use App\Pob\IconResolver;
 use App\Support\GameEra;
 use App\Support\TreeDataVersion;
@@ -110,10 +109,10 @@ it('ships item data whose first base icon exists on disk', function () {
 
 /**
  * Fixed logical asset paths the frontend references as string literals (item
- * rarity/currency tooltip banners, the gem tooltip header, the passive tree's
- * normal/notable/keystone banners, the gem hover placeholder, and the
- * rune/soul-core socket art) - not looked up through any per-entity JSON, so
- * nothing else in this suite would catch one going missing from a release.
+ * rarity/currency tooltip banners, the passive tree's normal/notable/keystone
+ * banners, and the rune/soul-core socket art) - not looked up through any
+ * per-entity JSON, so nothing else in this suite would catch one going missing
+ * from a release.
  *
  * @see resources/js/components/build/tooltip.tsx
  * @see resources/js/components/planner/ReferenceTooltip.tsx
@@ -133,8 +132,6 @@ it('ships every fixed UI banner and socket asset the frontend hardcodes', functi
         }
     }
 
-    $paths[] = 'ui/tooltip-header-gem-title.png';
-    $paths[] = 'ui/gem-hover-placeholder.png';
     $paths[] = 'ui/rune-socket.png';
     $paths[] = 'ui/soul-core-socket.png';
     $paths[] = 'ui/socket-empty.png';
@@ -150,19 +147,12 @@ it('ships every fixed UI banner and socket asset the frontend hardcodes', functi
 /**
  * Every gem whose data claims a hoverImage must have the actual file on disk -
  * checked directly against the disk rather than through IconResolver::gemHoverImage,
- * since that method silently falls back to the generic placeholder when the specific
+ * since that method silently falls back to the game's generic art when the specific
  * file is missing, which would mask exactly the regression this test exists to catch.
- *
- * `gems.json` stores the raw GGPK art reference - a `.dds` path, or (since patch
- * 4.5.5) a UIImages sprite name with no extension at all. Mapping it to the file
- * is IconResolver::gems()'s own job, via GameDataStore::artToPng(); the extractor
- * only ever writes the decoded `.png` to disk, so the check below asks that method
- * instead of restating its rule.
  */
 it('ships every gem hoverImage path the data points at', function () {
     $gems = gameData('resources/poe2/ggpk/gems.json');
     $disk = Storage::disk('game-data');
-    $store = new GameDataStore;
 
     $withHoverImage = 0;
 
@@ -174,14 +164,112 @@ it('ships every gem hoverImage path the data points at', function () {
         }
 
         $withHoverImage++;
-        $pngPath = $store->artToPng($hoverImage);
 
-        expect($disk->exists("public/icons/poe2/{$pngPath}"))
-            ->toBeTrue("gem {$id} points at a hoverImage that does not exist on disk: {$pngPath}");
+        expect($disk->exists("public/icons/poe2/{$hoverImage}"))
+            ->toBeTrue("gem {$id} points at a hoverImage that does not exist on disk: {$hoverImage}");
     }
 
     // Coverage is genuinely sparse (see IconResolver::gemHoverImage's own doc), but
     // some gems on the current patch do carry one - if this hits zero, the check
     // above is vacuous and the extractor likely stopped populating the field.
     expect($withHoverImage)->toBeGreaterThan(0);
+});
+
+it('ships an image for every gem, its item art where it has no skill icon', function () {
+    $gems = gameData('resources/poe2/ggpk/gems.json');
+    $resolver = new IconResolver;
+
+    $withoutIcon = 0;
+
+    foreach ($gems as $id => $gem) {
+        if (($gem['icon'] ?? null) === null) {
+            $withoutIcon++;
+        }
+
+        expect($resolver->gemIcon((string) $id))->not->toBeNull("gem {$id} has no image on disk");
+    }
+
+    // Some lineage supports have no skill icon; if none are left the item-art
+    // fallback above is no longer exercised by the real data.
+    expect($withoutIcon)->toBeGreaterThan(0);
+});
+
+it('ships every piece of gem tooltip art', function () {
+    $art = gameData('resources/poe2/ggpk/gem_tooltip_art.json');
+    $disk = Storage::disk('game-data');
+
+    foreach (['title', 'titleLineage', 'hoverFallback', 'statLineBg', 'separator'] as $role) {
+        expect($art[$role] ?? null)->toBeString("gem_tooltip_art.json has no {$role}")
+            ->and($disk->exists("public/icons/poe2/{$art[$role]}"))
+            ->toBeTrue("missing gem tooltip art {$role}: {$art[$role]}");
+    }
+});
+
+it('draws a lineage gem with the lineage title and every other gem with the plain one', function () {
+    $gems = gameData('resources/poe2/ggpk/gems.json');
+    $art = gameData('resources/poe2/ggpk/gem_tooltip_art.json');
+    $resolver = new IconResolver;
+
+    $lineage = array_keys(array_filter($gems, fn (array $gem): bool => ($gem['lineage'] ?? false) === true));
+    $plain = array_keys(array_filter($gems, fn (array $gem): bool => ($gem['lineage'] ?? false) === false));
+
+    expect($lineage)->not->toBeEmpty()
+        ->and($resolver->resolveReference('gem', (string) $lineage[0])['tooltipArt']['title'] ?? null)
+        ->toBe("/icons/poe2/{$art['titleLineage']}")
+        ->and($resolver->resolveReference('gem', (string) $plain[0])['tooltipArt']['title'] ?? null)
+        ->toBe("/icons/poe2/{$art['title']}");
+});
+
+it('gives every gem a natural max level, 1 for a support', function () {
+    $gems = gameData('resources/poe2/ggpk/gems.json');
+
+    foreach ($gems as $id => $gem) {
+        expect($gem['maxLevel'] ?? null)->toBeInt("gem {$id} has no maxLevel")->toBeGreaterThanOrEqual(1);
+
+        if ($gem['kind'] === 'support') {
+            expect($gem['maxLevel'])->toBe(1, "support {$id} reaches past level 1");
+        }
+    }
+
+    expect($gems['SkillGemIceNova']['maxLevel'])->toBe(20);
+});
+
+it('ranges a multi-level gem across its levels and leaves a support at one level', function () {
+    $resolver = new IconResolver;
+
+    $iceNova = $resolver->gemScaling('SkillGemIceNova');
+    $fireball = $resolver->gemScaling('SkillGemFireball');
+
+    expect($iceNova['range']['to'] ?? null)->toBe(20)
+        ->and($iceNova['range']['stats'] ?? [])->toContain('Deals (6-131) to (8-196) Cold Damage')
+        ->and(array_column($iceNova['range']['additionalStatSets'] ?? [], 'label'))->toBe(['Cold-Infused'])
+        ->and($resolver->gemScaling('SkillGemArc')['range']['stats'] ?? [])->toContain('Deals (1-31) to (20-585) Lightning Damage')
+        ->and(array_column($fireball['range']['additionalStatSets'] ?? [], 'label'))->toBe(['Explosion', 'Firebolts'])
+        ->and($resolver->gemScaling('SupportGemArbitersReach'))->not->toHaveKey('range');
+});
+
+it("ends a skill gem's requirement range at its max level", function () {
+    $requirements = gameData('resources/poe2/ggpk/gem_requirements.json')['SkillGemIceNova']['levels'];
+
+    expect((new IconResolver)->gemRequires('SkillGemIceNova'))
+        ->level->toBe([$requirements['1']['requiredLevel'], $requirements['20']['requiredLevel']])
+        ->int->toBe([$requirements['1']['int'], $requirements['20']['int']]);
+});
+
+it('writes gem costs, support multipliers and quality ranges the way the game does', function () {
+    $resolver = new IconResolver;
+
+    $volcano = $resolver->gemScaling('SkillGemVolcano')['levels'][0]['costs'] ?? [];
+    $acceleration = $resolver->gemScaling('SupportGemAcceleration')['levels'][0] ?? [];
+
+    expect(array_column($volcano, 'resource'))->toBe(['Mana', 'ManaPerMinute'])
+        ->and($volcano[1]['text'] ?? null)->toEndWith('Mana per second')
+        ->and($acceleration['costMultiplier'] ?? null)->toBe(120)
+        ->and($acceleration)->toHaveKey('reservationMultiplier', null)
+        ->and($resolver->gemScaling('SkillGemArc')['qualityRange'] ?? [])->toBe(['Chains +(0-2) times']);
+});
+
+it('keeps a curse level limit at the level it is shown on, in its place', function () {
+    expect((new IconResolver)->gemScaling('SkillGemTemporalChains')['range']['stats'][1] ?? null)
+        ->toBe('Curse does not apply to enemies above level 20');
 });

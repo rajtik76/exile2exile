@@ -13,11 +13,11 @@ beforeEach(function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/gems.json' => [
-                'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.dds', 'color' => 'b', 'kind' => 'active'],
+                'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.png', 'color' => 'b', 'kind' => 'active'],
             ],
             'resources/poe2/ggpk/items.json' => [
-                'Bramblejack' => ['icon' => 'uniques/bramblejack.dds', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['A thorny hide.']],
-                'Rune of Reach' => ['icon' => 'runes/reach.dds', 'rarity' => 'normal', 'itemClass' => 'Ring'],
+                'Bramblejack' => ['icon' => 'uniques/bramblejack.png', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['A thorny hide.']],
+                'Rune of Reach' => ['icon' => 'runes/reach.png', 'rarity' => 'normal', 'itemClass' => 'Ring'],
             ],
             'resources/poe2/ggpk/runes.json' => [
                 'Rune of Reach' => ['levelRequirement' => 1, 'effects' => ['+# to range']],

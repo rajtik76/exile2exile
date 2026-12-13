@@ -17,10 +17,17 @@ beforeEach(function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/gems.json' => [
-                'SkillGemAlpha' => ['name' => 'Alpha', 'icon' => 'Skills/Alpha.dds', 'color' => 'b', 'kind' => 'active', 'hoverImage' => 'Hover/Alpha.dds'],
-                'SkillGemGamma' => ['name' => 'Gamma', 'icon' => 'Skills/Gamma.dds', 'color' => 'r', 'kind' => 'active'],
-                // Since patch 4.5.5 SkillGems.UI_Image holds a UIImages sprite name, no extension.
-                'SkillGemDelta' => ['name' => 'Delta', 'icon' => 'Skills/Delta.dds', 'color' => 'g', 'kind' => 'active', 'hoverImage' => 'Hover/Delta'],
+                'SkillGemAlpha' => ['name' => 'Alpha', 'icon' => 'Skills/Alpha.png', 'color' => 'b', 'kind' => 'active', 'hoverImage' => 'Hover/Alpha.png', 'maxLevel' => 2],
+                'SkillGemGamma' => ['name' => 'Gamma', 'icon' => 'Skills/Gamma.png', 'color' => 'r', 'kind' => 'active'],
+                // A lineage support with no skill icon, only its art as an item.
+                'SupportGemReach' => ['name' => 'Reach', 'icon' => null, 'itemArt' => 'Gems/Reach.png', 'color' => 'b', 'kind' => 'support', 'lineage' => true],
+            ],
+            'resources/poe2/ggpk/gem_tooltip_art.json' => [
+                'title' => 'Tooltip/Title.png',
+                'titleLineage' => 'Tooltip/TitleLineage.png',
+                'hoverFallback' => 'Tooltip/HoverEmpty.png',
+                'statLineBg' => 'Tooltip/ModBg.png',
+                'separator' => 'Tooltip/Separator.png',
             ],
             'resources/poe2/ggpk/gem_scaling.json' => [
                 'SkillGemAlpha' => [
@@ -38,13 +45,21 @@ beforeEach(function () {
                         '3' => ['requiredLevel' => 97, 'str' => 0, 'dex' => 0, 'int' => 212],
                     ],
                 ],
+                // Data extracted before gems carried maxLevel.
+                'SkillGemGamma' => [
+                    'name' => 'Gamma',
+                    'levels' => [
+                        '1' => ['requiredLevel' => 1, 'str' => 8, 'dex' => 0, 'int' => 0],
+                        '2' => ['requiredLevel' => 30, 'str' => 60, 'dex' => 0, 'int' => 0],
+                    ],
+                ],
             ],
             'resources/poe2/ggpk/items.json' => [
-                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.dds', 'itemClass' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['+1 to Light Radius'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33]],
-                'Strider Vest' => ['icon' => 'Armours/Vest.dds', 'itemClass' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour', 'dex_armour']],
-                'Big Mana Flask' => ['icon' => 'Flasks/Mana.dds', 'itemClass' => 'ManaFlask', 'modDomain' => 'Flask', 'tags' => ['flask', 'mana_flask']],
-                'Desert Soul Core' => ['icon' => 'Runes/Desert.dds', 'itemClass' => 'SoulCore'],
-                'Thornguard' => ['icon' => 'Uniques/Thornguard.dds', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['Guarded by thorns.', 'Forever.']],
+                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['+1 to Light Radius'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33]],
+                'Strider Vest' => ['icon' => 'Armours/Vest.png', 'itemClass' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour', 'dex_armour']],
+                'Big Mana Flask' => ['icon' => 'Flasks/Mana.png', 'itemClass' => 'ManaFlask', 'modDomain' => 'Flask', 'tags' => ['flask', 'mana_flask']],
+                'Desert Soul Core' => ['icon' => 'Runes/Desert.png', 'itemClass' => 'SoulCore'],
+                'Thornguard' => ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['Guarded by thorns.', 'Forever.']],
             ],
             'resources/poe2/ggpk/runes.json' => [
                 'Desert Soul Core' => ['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage']],
@@ -64,21 +79,39 @@ beforeEach(function () {
             ],
         ],
         icons: [
-            'Skills/Alpha.png', 'Skills/Gamma.png', 'Hover/Alpha.png', 'Hover/Delta.png', 'ui/gem-hover-placeholder.png',
+            'Skills/Alpha.png', 'Skills/Gamma.png', 'Hover/Alpha.png', 'Gems/Reach.png',
+            'Tooltip/Title.png', 'Tooltip/TitleLineage.png', 'Tooltip/HoverEmpty.png', 'Tooltip/Separator.png',
             'Helmets/Circlet.png', 'Runes/Desert.png',
         ],
     );
 });
 
-it("resolves a gem's own hover art and falls back to the vendored placeholder", function () {
+it("resolves a gem's own hover art and falls back to the game's generic art", function () {
     $resolver = new IconResolver;
 
     expect($resolver->gemHoverImage('SkillGemAlpha'))->toBe('/icons/poe2/Hover/Alpha.png')
-        // Sprite-name art reference: the extractor keys its PNG by the name plus .png.
-        ->and($resolver->gemHoverImage('SkillGemDelta'))->toBe('/icons/poe2/Hover/Delta.png')
-        ->and($resolver->gemHoverImage('SkillGemGamma'))->toBe('/icons/poe2/ui/gem-hover-placeholder.png')
+        ->and($resolver->gemHoverImage('SkillGemGamma'))->toBe('/icons/poe2/Tooltip/HoverEmpty.png')
         ->and($resolver->gemHoverImage('SkillGemUnknown'))->toBeNull()
         ->and($resolver->gemHoverImage(null))->toBeNull();
+});
+
+it('shows the item art of a gem without a skill icon', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->gemIcon('SupportGemReach'))->toBe('/icons/poe2/Gems/Reach.png')
+        ->and($resolver->gemIcon('SkillGemAlpha'))->toBe('/icons/poe2/Skills/Alpha.png');
+});
+
+it('gives a lineage gem its own tooltip title and leaves out art the release lacks', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('gem', 'SupportGemReach')['tooltipArt'] ?? null)->toBe([
+        'title' => '/icons/poe2/Tooltip/TitleLineage.png',
+        'separator' => '/icons/poe2/Tooltip/Separator.png',
+        'statLineBg' => null,
+    ])
+        ->and($resolver->resolveReference('gem', 'SkillGemAlpha')['tooltipArt']['title'] ?? null)
+        ->toBe('/icons/poe2/Tooltip/Title.png');
 });
 
 it('exposes per-level gem scaling, or null when the gem has no resolved stat set', function () {
@@ -91,17 +124,31 @@ it('exposes per-level gem scaling, or null when the gem has no resolved stat set
         ->and($resolver->gemScaling(null))->toBeNull();
 });
 
-it('caps the gem requirement range at the reachable character level and omits unused attributes', function () {
-    $requires = (new IconResolver)->gemRequires('SkillGemAlpha');
+it("ends the gem requirement range at the gem's max level and omits unused attributes", function () {
+    $resolver = new IconResolver;
 
-    // Gem level 3 needs character level 97 (past the level-90 cap), so the range
-    // must stop at level 2's values; str/dex stay weight-0 and are omitted.
-    expect($requires)->toBe([
+    // Gem level 3 lies past Alpha's max level 2; str/dex stay weight-0 and are omitted.
+    expect($resolver->gemRequires('SkillGemAlpha'))->toBe([
         'level' => [1, 52],
         'str' => null,
         'dex' => null,
         'int' => [10, 117],
-    ]);
+    ])
+        // Without a max level only gem level 1 is shown.
+        ->and($resolver->gemRequires('SkillGemGamma'))->toBe([
+            'level' => [1, 1],
+            'str' => [8, 8],
+            'dex' => null,
+            'int' => null,
+        ]);
+});
+
+it("passes a gem's max level to its reference, null when the data has none", function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('gem', 'SkillGemAlpha')['maxLevel'] ?? null)->toBe(2)
+        ->and(array_key_exists('maxLevel', $resolver->resolveReference('gem', 'SkillGemGamma') ?? []))->toBeTrue()
+        ->and($resolver->resolveReference('gem', 'SkillGemGamma')['maxLevel'])->toBeNull();
 });
 
 it('returns null gem requirements for an unknown or empty gem id', function () {

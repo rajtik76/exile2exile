@@ -17,9 +17,6 @@ import type { TooltipAccent } from '@/components/build/tooltip';
 import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import type { PlanReference } from '@/lib/planReferences';
 
-/** The GGPK-decoded gem tooltip header art (`GemHoverTitle`, see tools/poe-data-extract). */
-const GEM_HEADER_IMAGE = '/icons/poe2/ui/tooltip-header-gem-title.png';
-
 /** Gem socket colour from the single-letter attribute (b/g/r/w). */
 const SOCKET: Record<string, string> = {
     r: '#d0584a',
@@ -98,6 +95,7 @@ export default function ReferenceTooltip({
     const tooltip = reference?.tooltip ?? null;
     const flavour = reference?.flavour ?? null;
     const hoverImage = reference?.hoverImage ?? null;
+    const tooltipArt = reference?.tooltipArt ?? null;
     const scaling = reference?.scaling ?? null;
     const requires = reference?.requires ?? null;
     const levelRequirement = reference?.levelRequirement ?? null;
@@ -222,7 +220,11 @@ export default function ReferenceTooltip({
                                         : undefined
                             }
                             backgroundImage={isGem ? hoverImage : undefined}
-                            headerImage={isGem ? GEM_HEADER_IMAGE : undefined}
+                            headerImage={
+                                isGem
+                                    ? (tooltipArt?.title ?? undefined)
+                                    : undefined
+                            }
                         >
                             {isGem ? (
                                 <GemTooltipBody
@@ -230,6 +232,9 @@ export default function ReferenceTooltip({
                                     description={tooltip}
                                     scaling={scaling}
                                     requires={requires}
+                                    maxLevel={reference?.maxLevel ?? null}
+                                    support={category === 'Support Gem'}
+                                    art={tooltipArt}
                                 />
                             ) : isRune ? (
                                 <RuneTooltipBody

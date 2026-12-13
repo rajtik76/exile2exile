@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import {
-    cappedLevels,
-    combineStatLines,
-    combineStatSets,
-    combineStatText,
-    formatStatNumber,
+    displayedLevels,
+    gemCostLine,
+    gemMultiplierLine,
+    gemQualityLines,
+    gemStatLines,
     minMax,
     rarityFrame,
     rarityTone,
@@ -22,89 +22,10 @@ test('maps a rarity to its accent and header banner, defaulting to normal/white'
     expect(rarityFrame('normal')).toBe('white');
 });
 
-test("leaves the text alone when the level's number never appears in it", function () {
-    // The rendered line does not carry the raw min token at all (a formatting
-    // mismatch) - nothing must be wrapped rather than mangling the wrong digits.
-    const first = { text: 'Deals massive Damage', min: 1, max: 1 };
-    const last = { text: 'Deals massive Damage', min: 5, max: 5 };
-
-    expect(combineStatText(first, last)).toBe('Deals massive Damage');
-});
-
-test('combines matched per-level stat sets line by line', function () {
-    const first = [
-        { text: 'Deals 3 Damage', min: 3, max: 3 },
-        { text: '10% increased Area', min: 10, max: 10 },
-    ];
-    const last = [
-        { text: 'Deals 9 Damage', min: 9, max: 9 },
-        { text: '10% increased Area', min: 10, max: 10 },
-    ];
-
-    expect(combineStatLines(first, last)).toEqual([
-        'Deals (3—9) Damage',
-        '10% increased Area',
-    ]);
-});
-
-test('caps the displayed gem levels at 20', function () {
-    const levels = [1, 20, 21, 40].map((level) => ({ level }));
-
-    expect(cappedLevels(levels as never).map((l) => l.level)).toEqual([1, 20]);
-});
-
 test('minMax spans the present values and skips nulls', function () {
     expect(minMax([3, null, 9])).toEqual([3, 9]);
     expect(minMax([5, 5])).toEqual([5, 5]);
     expect(minMax([null, null])).toBeNull();
-});
-
-test('formats stat numbers exactly as rendered lines do', function () {
-    expect(formatStatNumber(15)).toBe('15');
-    expect(formatStatNumber(0.8)).toBe('0.80');
-});
-
-test('combines a scaling stat across two levels into range notation', function () {
-    const first = { text: 'Deals 1 to 13 Lightning Damage', min: 1, max: 13 };
-    const last = {
-        text: 'Deals 20 to 386 Lightning Damage',
-        min: 20,
-        max: 386,
-    };
-
-    expect(combineStatText(first, last)).toBe(
-        'Deals (1—20) to (13—386) Lightning Damage',
-    );
-});
-
-test('a stat that does not scale keeps its plain single numbers', function () {
-    const stat = {
-        text: '50% increased Magnitude of Shock inflicted',
-        min: 50,
-        max: 50,
-    };
-
-    expect(combineStatText(stat, stat)).toBe(stat.text);
-});
-
-test('never wraps a token found inside an unrelated larger number', function () {
-    // The min token "1" must not match inside "10%".
-    const first = { text: '10% chance to gain 1 Charge', min: 1, max: 1 };
-    const last = { text: '10% chance to gain 5 Charges', min: 5, max: 5 };
-
-    expect(combineStatText(first, last)).toBe(
-        '10% chance to gain (1—5) Charge',
-    );
-});
-
-test('mismatched per-level stat sets fall back to the highest level lines', function () {
-    const first = [{ text: 'A 1', min: 1, max: 1 }];
-    const last = [
-        { text: 'A 5', min: 5, max: 5 },
-        { text: 'B 9', min: 9, max: 9 },
-    ];
-
-    expect(combineStatLines(first, last)).toEqual(['A 5', 'B 9']);
 });
 
 test('splits a line into text, number and range segments', function () {
@@ -125,37 +46,167 @@ test('a line with no numbers stays one text segment', function () {
     ]);
 });
 
-test('combines each additional stat set across the level range under its label', function () {
-    const level = (n: number, sets: { label: string; value: number }[]) => ({
-        level: n,
+/** A gem level whose stats and one extra stat set carry the given values. */
+function gemLevel(level: number, value: number) {
+    return {
+        level,
         cost: null,
         castTime: null,
         cooldown: null,
         reservation: null,
         spellCritChance: null,
         attackCritChance: null,
-        stats: [],
-        additionalStatSets: sets.map(({ label, value }) => ({
-            label,
-            stats: [
-                { text: `Deals ${value} Cold Damage`, min: value, max: value },
-            ],
-        })),
-    });
+        stats: [{ text: `Deals ${value} Cold Damage`, min: value, max: value }],
+        additionalStatSets: [
+            {
+                label: 'Cold-Infused',
+                stats: [
+                    {
+                        text: `Deals ${value * 2} Cold Damage`,
+                        min: value * 2,
+                        max: value * 2,
+                    },
+                ],
+            },
+        ],
+    };
+}
 
-    expect(
-        combineStatSets(
-            level(1, [{ label: 'Cold-Infused', value: 15 }]),
-            level(20, [{ label: 'Cold-Infused', value: 90 }]),
-        ),
-    ).toEqual([
-        { label: 'Cold-Infused', lines: ['Deals (15—90) Cold Damage'] },
+test('shows the gem levels up to its max level, level 1 alone without one', function () {
+    const levels = [1, 20, 21, 40].map((level) => gemLevel(level, level));
+
+    expect(displayedLevels(levels, 20).map((l) => l.level)).toEqual([1, 20]);
+    expect(displayedLevels(levels, null).map((l) => l.level)).toEqual([1]);
+});
+
+test("lists the extractor's ranged stat lines and extra stat sets", function () {
+    const scaling = {
+        name: 'Ice Nova',
+        levels: [gemLevel(1, 6), gemLevel(20, 131)],
+        qualityStats: [],
+        range: {
+            from: 1,
+            to: 20,
+            stats: ['Deals (6-131) Cold Damage'],
+            additionalStatSets: [
+                {
+                    label: 'Cold-Infused',
+                    stats: ['Deals (12-262) Cold Damage'],
+                },
+            ],
+        },
+    };
+
+    expect(gemStatLines(scaling, scaling.levels[0])).toEqual({
+        stats: ['Deals (6-131) Cold Damage'],
+        sets: [
+            { label: 'Cold-Infused', lines: ['Deals (12-262) Cold Damage'] },
+        ],
+    });
+});
+
+test('a gem without a range lists its lowest level as it is', function () {
+    const scaling = {
+        name: 'Support',
+        levels: [gemLevel(1, 4)],
+        qualityStats: [],
+    };
+
+    expect(gemStatLines(scaling, scaling.levels[0])).toEqual({
+        stats: ['Deals 4 Cold Damage'],
+        sets: [{ label: 'Cold-Infused', lines: ['Deals 8 Cold Damage'] }],
+    });
+    expect(gemStatLines(null, null)).toEqual({ stats: [], sets: [] });
+});
+
+test("splits the extractor's hyphen ranges, negative ones included", function () {
+    expect(splitNumberedText('Deals (6-131) to (8-196) Cold Damage')).toEqual([
+        { kind: 'text', text: 'Deals ' },
+        { kind: 'range', low: '6', high: '131' },
+        { kind: 'text', text: ' to ' },
+        { kind: 'range', low: '8', high: '196' },
+        { kind: 'text', text: ' Cold Damage' },
+    ]);
+    expect(splitNumberedText('(-49--35)% reduced Cost')).toEqual([
+        { kind: 'range', low: '-49', high: '-35' },
+        { kind: 'text', text: '% reduced Cost' },
+    ]);
+});
+
+/** A gem level with only its cost and multiplier fields set. */
+function costLevel(
+    costs: { resource: string; amount: number; text: string }[],
+    costMultiplier: number | null = null,
+    reservationMultiplier: number | null = null,
+) {
+    return {
+        ...gemLevel(1, 1),
+        costs,
+        costMultiplier,
+        reservationMultiplier,
+    };
+}
+
+test('writes each cost resource in the game words, ranged where it changes', function () {
+    const first = costLevel([
+        { resource: 'Mana', amount: 7, text: '7 Mana' },
+        { resource: 'ManaPerMinute', amount: 6, text: '6 Mana per second' },
+    ]);
+    const last = costLevel([
+        { resource: 'Mana', amount: 73, text: '73 Mana' },
+        {
+            resource: 'ManaPerMinute',
+            amount: 61.33,
+            text: '61.33 Mana per second',
+        },
     ]);
 
+    expect(gemCostLine(first, last)).toBe(
+        '(7-73) Mana, (6-61.33) Mana per second',
+    );
+    expect(gemCostLine(last, last)).toBe('73 Mana, 61.33 Mana per second');
     expect(
-        combineStatSets(
-            level(1, []),
-            level(20, [{ label: 'Cold-Infused', value: 90 }]),
+        gemCostLine(
+            costLevel([
+                { resource: 'LifePercent', amount: 5, text: '5% Life' },
+            ]),
+            costLevel([
+                { resource: 'LifePercent', amount: 8, text: '8% Life' },
+            ]),
         ),
-    ).toEqual([{ label: 'Cold-Infused', lines: ['Deals 90 Cold Damage'] }]);
+    ).toBe('(5-8)% Life');
+    expect(gemCostLine(null, costLevel([]))).toBeNull();
+});
+
+test('labels a support multiplier the way Path of Building does', function () {
+    expect(gemMultiplierLine(costLevel([], 140, 140))).toEqual({
+        label: 'Cost & Reservation Multiplier:',
+        value: 140,
+    });
+    expect(gemMultiplierLine(costLevel([], 120))).toEqual({
+        label: 'Cost Multiplier:',
+        value: 120,
+    });
+    expect(gemMultiplierLine(costLevel([], null, 130))).toEqual({
+        label: 'Reservation Multiplier:',
+        value: 130,
+    });
+    expect(gemMultiplierLine(costLevel([]))).toBeNull();
+});
+
+test('lists the quality range, or the quality 20 lines in older data', function () {
+    const qualityStats = [{ text: 'Chains +2 times', min: 2, max: 2 }];
+
+    expect(
+        gemQualityLines({
+            name: 'Arc',
+            levels: [],
+            qualityStats,
+            qualityRange: ['Chains +(0-2) times'],
+        }),
+    ).toEqual(['Chains +(0-2) times']);
+    expect(gemQualityLines({ name: 'Arc', levels: [], qualityStats })).toEqual([
+        'Chains +2 times',
+    ]);
+    expect(gemQualityLines(null)).toEqual([]);
 });

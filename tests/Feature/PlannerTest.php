@@ -27,7 +27,7 @@ beforeEach(function () {
                 'Thornguard' => ['rarity' => 'normal', 'itemClass' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 200, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
             ],
             'resources/poe2/ggpk/gems.json' => [
-                'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.dds', 'color' => 'b', 'kind' => 'active'],
+                'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.png', 'color' => 'b', 'kind' => 'active'],
             ],
             // Two affixes the item-modifier validation tests reference, each with a tier
             // range wide enough to accept the values those tests roll.

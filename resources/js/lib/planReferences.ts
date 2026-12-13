@@ -15,6 +15,19 @@ import type { UniqueVariantModel } from '@/lib/uniqueVariants';
 
 export type RefType = 'gem' | 'rune' | 'unique' | 'notable' | 'base';
 
+/**
+ * The fixed art a gem tooltip is drawn with, as Path of Building draws it (web
+ * paths; null when the release doesn't ship a piece).
+ */
+export interface GemTooltipArt {
+    /** The title bar - a lineage support has its own. */
+    title: string | null;
+    /** The line between tooltip sections. */
+    separator: string | null;
+    /** The band behind every other stat line. */
+    statLineBg: string | null;
+}
+
 export interface PlanReference {
     type: RefType;
     id: string;
@@ -58,17 +71,19 @@ export interface PlanReference {
     sprite?: ReferenceSprite | null;
     /**
      * A gem's hover-art background (the game's own SmartHover/GemHoverImage art,
-     * painted behind the tooltip header). Coverage is genuinely sparse in the game's
-     * own data - null/absent for most gems is expected, not a missing-asset bug.
-     * Absent for anything that isn't a gem.
+     * painted behind the tooltip header), or the game's generic art for a gem
+     * without its own. Absent for anything that isn't a gem.
      */
     hoverImage?: string | null;
+    /** The art a gem's tooltip is drawn with. Absent for anything that isn't a gem. */
+    tooltipArt?: GemTooltipArt | null;
+    /** A gem's natural max level (1 for a support); every tooltip range ends here. Null in older data, absent for anything that isn't a gem. */
+    maxLevel?: number | null;
     /** A gem's per-level tooltip scaling (cost, cast time, crit, stat lines, quality). Absent for anything that isn't a gem. */
     scaling?: GemScaling | null;
     /**
      * A gem's level/attribute requirement range, as the game's own tooltip shows it -
-     * capped at the game's character level cap (a gem level needing more is
-     * unreachable through normal play). `str`/`dex`/`int` are null when the gem
+     * the first through the last level of its requirement curve. `str`/`dex`/`int` are null when the gem
      * never needs that attribute (weight 0 throughout), matching the in-game
      * "Requires:" line, which omits an attribute the gem doesn't need. Absent for
      * anything that isn't a gem.
@@ -125,6 +140,18 @@ export interface GemScaling {
     name: string;
     levels: GemScalingLevel[];
     qualityStats: GemScalingStat[];
+    /** The stat lines across level 1 to the gem's max level, each changing number as "(low-high)"; absent for a gem with one level in reach (every support) and in older data. */
+    range?: GemScalingRange;
+    /** The quality bonus lines across quality 0 to 20 ("Chains +(0-2) times"); absent in older data. */
+    qualityRange?: string[];
+}
+
+/** A gem's stat lines rendered across its displayed level range. */
+export interface GemScalingRange {
+    from: number;
+    to: number;
+    stats: string[];
+    additionalStatSets?: { label: string; stats: string[] }[];
 }
 
 export interface GemScalingLevel {
@@ -138,6 +165,19 @@ export interface GemScalingLevel {
     stats: GemScalingStat[];
     /** The gem's further labelled stat sets at this level (Ice Nova's "Cold-Infused"); absent in data extracted before they were exported. */
     additionalStatSets?: GemScalingStatSet[];
+    /** What casting costs at this level, one entry per resource ("7 Mana", "6 Mana per second"); absent in older data. */
+    costs?: GemCost[];
+    /** A support's cost multiplier in percent (120 = 120%), null when it doesn't change costs. */
+    costMultiplier?: number | null;
+    /** A support's reservation multiplier in percent, null when it doesn't change reservation. */
+    reservationMultiplier?: number | null;
+}
+
+/** One resource a gem level costs: `amount` per use (per second for a per-second cost) and the game's own text for it. */
+export interface GemCost {
+    resource: string;
+    amount: number;
+    text: string;
 }
 
 /** One labelled extra stat set of a gem level, shown under its own heading in the tooltip. */

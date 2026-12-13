@@ -4,23 +4,23 @@ declare(strict_types=1);
 
 use App\Pob\IconResolver;
 
-// Arbitrary game data - the logic (id -> icon, dds -> png, presence, bbcode
-// stripping, tag hiding, base matching, unique/two-hand flags) is what matters,
+// Arbitrary game data - the logic (id -> icon, presence, tag hiding, base
+// matching, unique/two-hand flags) is what matters,
 // not which real GGPK entries exist.
 beforeEach(function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/gems.json' => [
-                'SkillGemAlpha' => ['name' => 'Alpha', 'icon' => 'Skills/Alpha.dds', 'color' => 'b', 'kind' => 'active', 'description' => 'Deals damage.', 'tags' => ['Attack', 'Fire']],
-                'SupportGemBeta' => ['name' => 'Beta', 'icon' => 'Support/Beta.dds', 'color' => 'g', 'kind' => 'support', 'description' => 'A [Curse|Curse] support.', 'tags' => ['Curse', 'Support']],
+                'SkillGemAlpha' => ['name' => 'Alpha', 'icon' => 'Skills/Alpha.png', 'color' => 'b', 'kind' => 'active', 'description' => 'Deals damage.', 'tags' => ['Attack', 'Fire']],
+                'SupportGemBeta' => ['name' => 'Beta', 'icon' => 'Support/Beta.png', 'color' => 'g', 'kind' => 'support', 'description' => 'A Curse support.', 'tags' => ['Curse', 'Support']],
             ],
             'resources/poe2/ggpk/items.json' => [
-                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.dds', 'itemClass' => 'Helmet'],
-                'Grand Staff' => ['icon' => 'Weapons/Staff.dds', 'itemClass' => 'Staff', 'twoHanded' => true],
-                'Big Mana Flask' => ['icon' => 'Flasks/Mana.dds', 'itemClass' => 'ManaFlask'],
-                'Warding Charm' => ['icon' => 'Charms/Ward.dds', 'itemClass' => 'UtilityFlask'],
-                'Thornguard' => ['icon' => 'Uniques/Thornguard.dds', 'rarity' => 'unique', 'category' => 'Body Armour'],
-                'Strider Vest' => ['icon' => 'Armours/Vest.dds', 'itemClass' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 366, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
+                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet'],
+                'Grand Staff' => ['icon' => 'Weapons/Staff.png', 'itemClass' => 'Staff', 'twoHanded' => true],
+                'Big Mana Flask' => ['icon' => 'Flasks/Mana.png', 'itemClass' => 'ManaFlask'],
+                'Warding Charm' => ['icon' => 'Charms/Ward.png', 'itemClass' => 'UtilityFlask'],
+                'Thornguard' => ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour'],
+                'Strider Vest' => ['icon' => 'Armours/Vest.png', 'itemClass' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 366, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
             ],
         ],
         icons: [
@@ -45,13 +45,12 @@ it('returns null for an unknown gem', function () {
         ->and($resolver->gemIcon(null))->toBeNull();
 });
 
-it('exposes a support gem category, tags and a bbcode-stripped description', function () {
+it('exposes a support gem category, tags and description', function () {
     $resolver = new IconResolver;
 
     expect($resolver->gemCategory('SupportGemBeta'))->toBe('Support Gem')
         ->and($resolver->gemTags('SupportGemBeta'))->toContain('Curse')
-        ->and($resolver->gemDescription('SupportGemBeta'))
-        ->toContain('Curse')->not->toContain('[')->not->toContain('|');
+        ->and($resolver->gemDescription('SupportGemBeta'))->toBe('A Curse support.');
 });
 
 it('hides the redundant Support tag from a support gem', function () {

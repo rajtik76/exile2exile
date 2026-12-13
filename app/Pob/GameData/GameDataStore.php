@@ -27,9 +27,10 @@ final readonly class GameDataStore
      * gems carry `hoverImage`, plus the new `gem_scaling` index. v4: items carry
      * `armour` (base defensive stats from GGPK `ArmourTypes`/`ShieldTypes`). v5: gems
      * carry `requires` (the level/attribute range, capped at the character level cap,
-     * plus the new `gem_requirements` index).
+     * plus the new `gem_requirements` index). v7: art fields are the vendored PNG paths
+     * as written by the extractor, gems carry `itemArt` and `lineage`.
      */
-    public const string CACHE_SCHEMA = 'v6';
+    public const string CACHE_SCHEMA = 'v7';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is
@@ -102,28 +103,6 @@ final readonly class GameDataStore
         $this->cache->forever("icons.{$key}.split:{$version}", true);
 
         return $index[$id] ?? null;
-    }
-
-    /**
-     * Map a GGPK art reference to the `.png` the extractor actually vendors.
-     *
-     * The data references art two ways, and a column can switch between them
-     * across patches (`SkillGems.UI_Image` did, in 4.5.5): a DDS path, whose
-     * extension is swapped, or a UIImages sprite name with no extension, which
-     * gains one. The extractor keys its PNGs the same way, so both forms land
-     * on the file it wrote.
-     */
-    public function artToPng(mixed $art): ?string
-    {
-        if (! is_string($art)) {
-            return null;
-        }
-
-        if (str_ends_with($art, '.dds')) {
-            return substr($art, 0, -4).'.png';
-        }
-
-        return str_ends_with($art, '.png') ? $art : $art.'.png';
     }
 
     /**

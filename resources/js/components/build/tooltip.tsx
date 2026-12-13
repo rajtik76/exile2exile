@@ -4,12 +4,15 @@ import { withAssetVersion } from '@/lib/assetVersion';
 import type {
     GemRequires,
     GemScaling,
+    GemTooltipArt,
     ReferenceSprite,
 } from '@/lib/planReferences';
 import {
-    cappedLevels,
-    combineStatLines,
-    combineStatSets,
+    displayedLevels,
+    gemCostLine,
+    gemMultiplierLine,
+    gemQualityLines,
+    gemStatLines,
     minMax,
     splitNumberedText,
 } from './tooltipText';
@@ -528,6 +531,58 @@ function GemStatRow({
 }
 
 /**
+ * A gem tooltip's section line: the game's own separator art when the release
+ * ships it, the drawn {@link TooltipRule} otherwise.
+ */
+function GemRule({ image }: { image: string | null }) {
+    if (!image) {
+        return <TooltipRule color={GEM_TITLE_COLOR} />;
+    }
+
+    return (
+        <div
+            className="my-2 h-[13px] w-full bg-contain bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${withAssetVersion(image)})` }}
+        />
+    );
+}
+
+/**
+ * A gem tooltip's stat lines, every other one over the game's stat-line band as
+ * Path of Building draws it (its 2nd, 4th, ... line).
+ */
+function GemStatLines({
+    lines,
+    band,
+}: {
+    lines: string[];
+    band: string | null;
+}) {
+    return (
+        <div
+            className="space-y-1 text-center"
+            style={{ color: MOD_TEXT_COLOR }}
+        >
+            {lines.map((line, i) => (
+                <div
+                    key={i}
+                    style={
+                        band && i % 2 === 1
+                            ? {
+                                  backgroundImage: `url(${withAssetVersion(band)})`,
+                                  backgroundSize: '100% 100%',
+                              }
+                            : undefined
+                    }
+                >
+                    {renderNumberedText(line)}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/**
  * A gem tooltip's full body: category tags, the Tier/Level/Cost/... stat block,
  * flavour description, per-level scaling stats and quality bonuses - everything
  * below {@link TooltipCard}'s header. Pixel-matched against a reference tooltip
@@ -539,24 +594,35 @@ export function GemTooltipBody({
     description,
     scaling,
     requires,
+    maxLevel,
+    support = false,
+    art = null,
 }: {
     tags: string[];
     description: string | null;
     scaling: GemScaling | null;
     requires: GemRequires | null;
+    /** The gem's natural max level; null shows level 1 only. */
+    maxLevel: number | null;
+    /** A support lists its multipliers and its reservation as additional. */
+    support?: boolean;
+    /** The game's separator and stat-line art; drawn stand-ins without it. */
+    art?: GemTooltipArt | null;
 }) {
-    const levels = scaling ? cappedLevels(scaling.levels) : [];
+    const separator = art?.separator ?? null;
+    const band = art?.statLineBg ?? null;
+
+    const levels = scaling ? displayedLevels(scaling.levels, maxLevel) : [];
     const first = levels[0] ?? null;
     const last = levels[levels.length - 1] ?? null;
 
-    const cost = first && last ? minMax([first.cost, last.cost]) : null;
+    const cost = gemCostLine(first, last);
+    const multiplier = support ? gemMultiplierLine(first) : null;
     const castTime =
         first && last ? minMax([first.castTime, last.castTime]) : null;
     const cooldown =
         first && last ? minMax([first.cooldown, last.cooldown]) : null;
-    // The extractor's own `reservation` field doesn't distinguish percent vs flat
-    // amount or which resource pool - it's the raw stored number. Rendered as a
-    // percent (the common case for aura/reservation skills) rather than omitted.
+    // A gem's reservation is a flat amount of Spirit.
     const reservation =
         first && last ? minMax([first.reservation, last.reservation]) : null;
     const crit =
@@ -567,9 +633,8 @@ export function GemTooltipBody({
               ])
             : null;
 
-    const statLines =
-        first && last ? combineStatLines(first.stats, last.stats) : [];
-    const statSets = first && last ? combineStatSets(first, last) : [];
+    const { stats: statLines, sets: statSets } = gemStatLines(scaling, first);
+    const qualityLines = gemQualityLines(scaling);
 
     return (
         <>
@@ -592,14 +657,15 @@ export function GemTooltipBody({
                 </GemStatRow>
             )}
 
+            {multiplier && (
+                <GemStatRow label={multiplier.label}>
+                    {renderNumberedText(`${multiplier.value}%`)}
+                </GemStatRow>
+            )}
+
             {cost && (
                 <GemStatRow label="Cost:">
-                    {renderNumberedText(
-                        cost[0] === cost[1]
-                            ? String(cost[0])
-                            : `(${cost[0]}—${cost[1]})`,
-                    )}{' '}
-                    Mana
+                    {renderNumberedText(cost)}
                 </GemStatRow>
             )}
 
@@ -615,13 +681,15 @@ export function GemTooltipBody({
             )}
 
             {reservation && (
-                <GemStatRow label="Reservation:">
+                <GemStatRow
+                    label={support ? 'Additional Reservation:' : 'Reservation:'}
+                >
                     {renderNumberedText(
                         reservation[0] === reservation[1]
                             ? String(reservation[0])
                             : `(${reservation[0]}—${reservation[1]})`,
-                    )}
-                    %
+                    )}{' '}
+                    Spirit
                 </GemStatRow>
             )}
 
@@ -684,7 +752,7 @@ export function GemTooltipBody({
 
             {description && (
                 <>
-                    <TooltipRule color={GEM_TITLE_COLOR} />
+                    <GemRule image={separator} />
                     <p
                         className="text-center"
                         style={{ ...FONTIN_REGULAR, color: GEM_DESC_COLOR }}
@@ -696,15 +764,8 @@ export function GemTooltipBody({
 
             {statLines.length > 0 && (
                 <>
-                    <TooltipRule color={GEM_TITLE_COLOR} />
-                    <div
-                        className="space-y-1 text-center"
-                        style={{ color: MOD_TEXT_COLOR }}
-                    >
-                        {statLines.map((line, i) => (
-                            <div key={i}>{renderNumberedText(line)}</div>
-                        ))}
-                    </div>
+                    <GemRule image={separator} />
+                    <GemStatLines lines={statLines} band={band} />
                 </>
             )}
 
@@ -712,26 +773,19 @@ export function GemTooltipBody({
                 way Path of Building's gem tooltip lays them out. */}
             {statSets.map((set, i) => (
                 <div key={i}>
-                    <TooltipRule color={GEM_TITLE_COLOR} />
+                    <GemRule image={separator} />
                     <p
                         className="text-center"
                         style={{ ...FONTIN, color: GEM_TITLE_COLOR }}
                     >
                         {set.label}
                     </p>
-                    <TooltipRule color={GEM_TITLE_COLOR} />
-                    <div
-                        className="space-y-1 text-center"
-                        style={{ color: MOD_TEXT_COLOR }}
-                    >
-                        {set.lines.map((line, j) => (
-                            <div key={j}>{renderNumberedText(line)}</div>
-                        ))}
-                    </div>
+                    <GemRule image={separator} />
+                    <GemStatLines lines={set.lines} band={band} />
                 </div>
             ))}
 
-            {scaling && scaling.qualityStats.length > 0 && (
+            {qualityLines.length > 0 && (
                 <>
                     <p
                         className="mt-3 mb-1 text-center"
@@ -739,14 +793,7 @@ export function GemTooltipBody({
                     >
                         Additional Effects From Quality:
                     </p>
-                    <div
-                        className="space-y-1 text-center"
-                        style={{ color: MOD_TEXT_COLOR }}
-                    >
-                        {scaling.qualityStats.map((stat, i) => (
-                            <div key={i}>{renderNumberedText(stat.text)}</div>
-                        ))}
-                    </div>
+                    <GemStatLines lines={qualityLines} band={band} />
                 </>
             )}
         </>

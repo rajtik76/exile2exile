@@ -1,4 +1,4 @@
-import type { GemScalingLevel, GemScalingStat } from '@/lib/planReferences';
+import type { GemScaling, GemScalingLevel } from '@/lib/planReferences';
 
 /**
  * Pure text/number helpers behind the shared tooltip system: rarity palettes,
@@ -77,12 +77,15 @@ export function rarityFrame(rarity: string): TooltipRarityFrame {
     }
 }
 
-/** The highest gem level the in-game tooltip's "Level:"/stat ranges ever display - further levels (up to 40 in the raw data) come from mechanics outside normal play and aren't shown by default. Matches poe2db's own reference tooltip. */
-export const GEM_MAX_DISPLAY_LEVEL = 20;
-
-/** `scaling.levels` capped at {@link GEM_MAX_DISPLAY_LEVEL} - empty only if the source data itself is empty. */
-export function cappedLevels(levels: GemScalingLevel[]): GemScalingLevel[] {
-    return levels.filter((level) => level.level <= GEM_MAX_DISPLAY_LEVEL);
+/**
+ * The gem levels the tooltip shows: 1 through the gem's natural max level. Data
+ * without a max level (an archived era) shows level 1 only.
+ */
+export function displayedLevels(
+    levels: GemScalingLevel[],
+    maxLevel: number | null,
+): GemScalingLevel[] {
+    return levels.filter((level) => level.level <= (maxLevel ?? 1));
 }
 
 /** A single min/max pair across the displayed level range, or `null` when there's nothing to show. */
@@ -94,106 +97,96 @@ export function minMax(values: (number | null)[]): [number, number] | null {
         : null;
 }
 
-/** `n` formatted exactly as it appears in a rendered stat line (matches `GemScalingStat.text`'s own number formatting). */
-export function formatStatNumber(value: number): string {
-    return Number.isInteger(value) ? String(value) : value.toFixed(2);
-}
-
 /**
- * Combines one stat across two levels into the range-notation line the game's own
- * tooltip shows (e.g. level 1's "Deals 1 to 13 Lightning Damage" + level 20's
- * "Deals 20 to 386 Lightning Damage" → "Deals (1—20) to (13—386) Lightning
- * Damage"). A stat whose value doesn't change between the two levels (e.g. a flat
- * "50% increased Magnitude of Shock inflicted") is left as-is - single numbers
- * don't get a range wrapped around them.
+ * A gem's stat lines and labelled extra stat sets as the tooltip lists them: the
+ * extractor's ranged lines across the displayed levels, or the lowest level's own
+ * lines for a gem shown at a single level.
  */
-export function combineStatText(
-    first: GemScalingStat,
-    last: GemScalingStat,
-): string {
-    if (first.min === last.min && first.max === last.max) {
-        return first.text;
+export function gemStatLines(
+    scaling: GemScaling | null,
+    first: GemScalingLevel | null,
+): { stats: string[]; sets: { label: string; lines: string[] }[] } {
+    const range = scaling?.range;
+
+    if (range) {
+        return {
+            stats: range.stats,
+            sets: (range.additionalStatSets ?? []).map((set) => ({
+                label: set.label,
+                lines: set.stats,
+            })),
+        };
     }
 
-    let text = first.text;
-    let searchFrom = 0;
-
-    // A plain indexOf would match the token inside an unrelated larger number
-    // (e.g. token "1" inside "10%") - require it not be flanked by another digit.
-    const isDigit = (ch: string | undefined) =>
-        ch !== undefined && ch >= '0' && ch <= '9';
-
-    const replaceOnce = (value: number, rangeMax: number) => {
-        const token = formatStatNumber(value);
-        let idx = text.indexOf(token, searchFrom);
-
-        while (
-            idx !== -1 &&
-            (isDigit(text[idx - 1]) || isDigit(text[idx + token.length]))
-        ) {
-            idx = text.indexOf(token, idx + 1);
-        }
-
-        if (idx === -1) {
-            return;
-        }
-
-        const replacement = `(${token}—${formatStatNumber(rangeMax)})`;
-        text =
-            text.slice(0, idx) + replacement + text.slice(idx + token.length);
-        searchFrom = idx + replacement.length;
+    return {
+        stats: first?.stats.map((stat) => stat.text) ?? [],
+        sets: (first?.additionalStatSets ?? []).map((set) => ({
+            label: set.label,
+            lines: set.stats.map((stat) => stat.text),
+        })),
     };
-
-    replaceOnce(first.min, last.min);
-
-    if (first.max !== first.min) {
-        replaceOnce(first.max, last.max);
-    }
-
-    return text;
 }
 
 /**
- * Combines a gem's per-level stat lines into the game's own range-notation display
- * (see {@link combineStatText}), pairing each level's stats by array index - the
- * same stat set applies to every level, only the values scale, so position is a
- * reliable identity (verified against a live extract, not assumed).
+ * A gem's cost line across the displayed levels, as Path of Building writes it:
+ * each resource the highest level costs in the game's own words, its amount as a
+ * "(low-high)" range when it changes ("(7-73) Mana, (6-61.33) Mana per second").
+ * Null when the gem costs nothing or the data has no costs.
  */
-export function combineStatLines(
-    first: GemScalingStat[],
-    last: GemScalingStat[],
-): string[] {
-    if (first.length !== last.length) {
-        // Longer than expected to happen in practice (see the doc above) - fall
-        // back to the highest level's own numbers rather than guess a pairing.
-        return last.map((stat) => stat.text);
+export function gemCostLine(
+    first: GemScalingLevel | null,
+    last: GemScalingLevel | null,
+): string | null {
+    const costs = last?.costs ?? [];
+
+    if (costs.length === 0) {
+        return null;
     }
 
-    return first.map((stat, i) => combineStatText(stat, last[i]));
+    return costs
+        .map((cost) => {
+            const low = first?.costs?.find((c) => c.resource === cost.resource);
+            const amount = String(cost.amount);
+
+            // The game's text always leads with the amount ("{0} Mana").
+            return low &&
+                low.amount !== cost.amount &&
+                cost.text.startsWith(amount)
+                ? `(${low.amount}-${cost.amount})${cost.text.slice(amount.length)}`
+                : cost.text;
+        })
+        .join(', ');
 }
 
 /**
- * Combines a gem's additional stat sets across the displayed level range, each into
- * its label and range-notation lines (see {@link combineStatLines}). Sets pair by
- * position like the stat lines inside them; when the two levels disagree on the
- * sets, the highest level's own sets are shown as they are.
+ * A support's multiplier line as Path of Building labels it: one line when cost
+ * and reservation share the multiplier, otherwise whichever the support has
+ * (reservation first). Null when it changes neither.
  */
-export function combineStatSets(
-    first: GemScalingLevel,
-    last: GemScalingLevel,
-): { label: string; lines: string[] }[] {
-    const firstSets = first.additionalStatSets ?? [];
-    const lastSets = last.additionalStatSets ?? [];
-    const paired =
-        firstSets.length === lastSets.length &&
-        firstSets.every((set, i) => set.label === lastSets[i].label);
+export function gemMultiplierLine(
+    level: GemScalingLevel | null,
+): { label: string; value: number } | null {
+    const cost = level?.costMultiplier ?? null;
+    const reservation = level?.reservationMultiplier ?? null;
 
-    return lastSets.map((set, i) => ({
-        label: set.label,
-        lines: paired
-            ? combineStatLines(firstSets[i].stats, set.stats)
-            : set.stats.map((stat) => stat.text),
-    }));
+    if (cost !== null && cost === reservation) {
+        return { label: 'Cost & Reservation Multiplier:', value: cost };
+    }
+
+    if (reservation !== null) {
+        return { label: 'Reservation Multiplier:', value: reservation };
+    }
+
+    return cost !== null ? { label: 'Cost Multiplier:', value: cost } : null;
+}
+
+/** A gem's quality bonus lines: the extractor's 0-20 quality ranges, or the lines at quality 20 in older data. */
+export function gemQualityLines(scaling: GemScaling | null): string[] {
+    return (
+        scaling?.qualityRange ??
+        scaling?.qualityStats.map((stat) => stat.text) ??
+        []
+    );
 }
 
 /** One coloured segment of a stat/mod line (see {@link splitNumberedText}). */
@@ -204,7 +197,8 @@ export type NumberedSegment =
 
 /**
  * Splits a stat/mod line into colourable segments: a parenthesised range like
- * `(1—20)` becomes a `range` (white digits, grey em dash), a lone number (with
+ * `(1—20)` or the extractor's `(-49--35)` becomes a `range` (white digits, grey
+ * em dash), a lone number (with
  * an optional leading `+`) a `number` (plain white), everything else `text`
  * inheriting the caller's colour (the mod-blue). Mirrors the game's own tooltip
  * number styling exactly - pixel checked against a reference screenshot, not
@@ -212,7 +206,7 @@ export type NumberedSegment =
  */
 export function splitNumberedText(text: string): NumberedSegment[] {
     const pattern =
-        /(\([+-]?\d+(?:\.\d+)?—[+-]?\d+(?:\.\d+)?\))|([+-]?\d+(?:\.\d+)?)/g;
+        /\(([+-]?\d+(?:\.\d+)?)[—-]([+-]?\d+(?:\.\d+)?)\)|([+-]?\d+(?:\.\d+)?)/g;
     const segments: NumberedSegment[] = [];
     let lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -225,10 +219,8 @@ export function splitNumberedText(text: string): NumberedSegment[] {
             });
         }
 
-        if (match[1]) {
-            // A range: "(a—b)" - split the dash out for its own grey colour.
-            const [, low, high] = /^\(([^—]+)—(.+)\)$/.exec(match[1]) ?? [];
-            segments.push({ kind: 'range', low, high });
+        if (match[1] !== undefined) {
+            segments.push({ kind: 'range', low: match[1], high: match[2] });
         } else {
             segments.push({ kind: 'number', text: match[0] });
         }

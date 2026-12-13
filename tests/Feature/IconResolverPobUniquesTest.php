@@ -16,12 +16,12 @@ beforeEach(function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/items.json' => [
-                'Constricting Command' => ['icon' => 'Uniques/ConstrictingCommand.dds', 'rarity' => 'unique', 'category' => 'Helmet'],
-                'The Anvil' => ['icon' => 'Uniques/TheAnvil.dds', 'rarity' => 'unique', 'category' => 'Amulet'],
+                'Constricting Command' => ['icon' => 'Uniques/ConstrictingCommand.png', 'rarity' => 'unique', 'category' => 'Helmet'],
+                'The Anvil' => ['icon' => 'Uniques/TheAnvil.png', 'rarity' => 'unique', 'category' => 'Amulet'],
                 // Constricting Command's own synced base type (see the first test below) -
                 // a real GGPK base entry, so its defensive stats can resolve through it
                 // despite .dat carrying no unique-to-base-type link of its own.
-                'Viper Cap' => ['icon' => 'Bases/ViperCap.dds', 'itemClass' => 'Helmet', 'armour' => ['armour' => 0, 'evasion' => 179, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
+                'Viper Cap' => ['icon' => 'Bases/ViperCap.png', 'itemClass' => 'Helmet', 'armour' => ['armour' => 0, 'evasion' => 179, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
             ],
         ],
         icons: ['Uniques/ConstrictingCommand.png', 'Uniques/TheAnvil.png'],

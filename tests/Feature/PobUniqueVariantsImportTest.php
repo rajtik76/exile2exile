@@ -20,9 +20,9 @@ beforeEach(function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/items.json' => [
-                'Guiding Palm' => ['icon' => 'Uniques/GuidingPalm.dds', 'rarity' => 'unique', 'category' => 'Sceptre'],
-                'Grand Spectrum' => ['icon' => 'Uniques/GrandSpectrum.dds', 'rarity' => 'unique', 'category' => 'Jewel'],
-                'Shrine Sceptre' => ['icon' => 'Bases/ShrineSceptre.dds', 'itemClass' => 'Sceptre'],
+                'Guiding Palm' => ['icon' => 'Uniques/GuidingPalm.png', 'rarity' => 'unique', 'category' => 'Sceptre'],
+                'Grand Spectrum' => ['icon' => 'Uniques/GrandSpectrum.png', 'rarity' => 'unique', 'category' => 'Jewel'],
+                'Shrine Sceptre' => ['icon' => 'Bases/ShrineSceptre.png', 'itemClass' => 'Sceptre'],
             ],
             ClassCatalog::PATH => [catalogClass(9, 'Druid')],
         ],

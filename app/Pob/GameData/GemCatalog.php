@@ -11,7 +11,10 @@ use App\Support\Planner\PlanReferences;
 
 /**
  * The gem catalogue built from the GGPK-derived mapping: icon, socket colour, kind,
- * description, tags, hover art, per-level tooltip scaling and requirement ranges.
+ * description, tags, tooltip art, per-level tooltip scaling and requirement ranges.
+ *
+ * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string, lineage: bool, maxLevel: ?int}
+ * @phpstan-type GemTooltipArt array{title: ?string, separator: ?string, statLineBg: ?string}
  */
 final class GemCatalog
 {
@@ -24,16 +27,7 @@ final class GemCatalog
     private const array HIDDEN_GEM_TAGS = ['Support'];
 
     /**
-     * The game's own character level cap. Not itself a GGPK table value - a gem level
-     * whose required character level exceeds this is unreachable through normal play,
-     * so the in-game tooltip's "Requires:" line never shows it (confirmed against a
-     * live reference tooltip: Arc's requirement range tops out at gem level 19/char
-     * level 90, not gem level 20/char level 97 - {@see requires}).
-     */
-    private const int GEM_MAX_CHARACTER_LEVEL = 90;
-
-    /**
-     * @var array<string, array{name: string, icon: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string}>|null
+     * @var array<string, GemEntry>|null
      */
     private ?array $gemIndex = null;
 
@@ -41,7 +35,7 @@ final class GemCatalog
      * Per-level tooltip scaling from resources/poe2/ggpk/gem_scaling.json (see
      * tools/poe-data-extract and the gem-extractor package's README for the shape).
      *
-     * @var array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>}>, qualityStats: list<array{text: string, min: float, max: float}>}>|null
+     * @var array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}>|null
      */
     private ?array $gemScalingIndex = null;
 
@@ -55,6 +49,11 @@ final class GemCatalog
      */
     private ?array $offeredGemIds = null;
 
+    /**
+     * @var array<string, string>|null
+     */
+    private ?array $tooltipArtIndex = null;
+
     public function __construct(
         private readonly GameDataStore $store,
         private readonly GemRequirements $gemRequirements = new GemRequirements,
@@ -65,7 +64,7 @@ final class GemCatalog
      * Every gem entry keyed by gem id, for callers that scan the whole catalogue
      * (the reference-picker search).
      *
-     * @return array<string, array{name: string, icon: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string}>
+     * @return array<string, GemEntry>
      */
     public function all(): array
     {
@@ -103,6 +102,7 @@ final class GemCatalog
 
     /**
      * Web path to a gem's icon, or null when the gem is unknown or its art is missing.
+     * A gem without a skill icon (some lineage supports) shows its item art instead.
      */
     public function icon(?string $gemId): ?string
     {
@@ -112,7 +112,12 @@ final class GemCatalog
 
         $entry = $this->gems()[$gemId] ?? null;
 
-        return $entry === null ? null : $this->store->webPathIfPresent($entry['icon']);
+        if ($entry === null) {
+            return null;
+        }
+
+        return $this->store->webPathIfPresent($entry['icon'])
+            ?? $this->store->webPathIfPresent($entry['itemArt']);
     }
 
     /**
@@ -145,8 +150,9 @@ final class GemCatalog
     }
 
     /**
-     * Readable gem description. The GGPK mapping carries text for every gem kind
-     * (active/spirit from the skill description, support from its support text).
+     * Readable gem description, bbcode already stripped by the extractor. The GGPK
+     * mapping carries text for every gem kind (active/spirit from the skill
+     * description, support from its support text).
      */
     public function description(?string $gemId): ?string
     {
@@ -156,7 +162,7 @@ final class GemCatalog
 
         $text = $this->gems()[$gemId]['description'] ?? null;
 
-        return is_string($text) && $text !== '' ? $this->stripBbcode($text) : null;
+        return is_string($text) && $text !== '' ? $text : null;
     }
 
     /**
@@ -174,16 +180,29 @@ final class GemCatalog
     }
 
     /**
+     * The highest gem level reachable in normal play (Path of Building's natural max
+     * level): 1 for a support, the length of its level progression otherwise. Every
+     * range the tooltip shows ends here. Null for data extracted before the field
+     * existed (an archived era), which then shows level 1 only.
+     */
+    public function maxLevel(?string $gemId): ?int
+    {
+        if ($gemId === null || $gemId === '') {
+            return null;
+        }
+
+        return $this->gems()[$gemId]['maxLevel'] ?? null;
+    }
+
+    /**
      * Web path to a gem's hover-art background (the SmartHover/GemHoverImage art the
-     * game paints behind the tooltip, top-right). Falls back to the client's own
-     * generic placeholder (crystals on a dark background) when the gem has no
-     * specific art - the same fallback the game itself paints, decoded from GGPK
-     * (`SmartHover/GemHoverImage/GemHoverImageEmpty.dds`) rather than approximated.
+     * game paints behind the tooltip, top-right). Falls back to the generic art the
+     * game paints for a gem without its own (`tooltipArt.hoverFallback`).
      *
      * Specific-art coverage is genuinely sparse in the game's own data: no support
      * gem has hover art, and only a fraction of active/spirit gems do on the current
-     * patch (see the gem-extractor package's README) - falling back to the
-     * placeholder is the expected steady state for most gems, not a missing-asset bug.
+     * patch (see the gem-extractor package's README) - falling back is the expected
+     * steady state for most gems, not a missing-asset bug.
      */
     public function hoverImage(?string $gemId): ?string
     {
@@ -198,7 +217,34 @@ final class GemCatalog
         }
 
         return $this->store->webPathIfPresent($entry['hoverImage'])
-            ?? $this->store->webPathIfPresent('ui/gem-hover-placeholder.png');
+            ?? $this->tooltipArtPath('hoverFallback');
+    }
+
+    /**
+     * Web paths to the art the gem tooltip is drawn with, the way Path of Building
+     * draws it: the title bar (a lineage support takes its own), the section
+     * separator and the band behind every other stat line. Each is null when the
+     * release doesn't ship it.
+     *
+     * @return GemTooltipArt|null
+     */
+    public function tooltipArt(?string $gemId): ?array
+    {
+        if ($gemId === null || $gemId === '') {
+            return null;
+        }
+
+        $entry = $this->gems()[$gemId] ?? null;
+
+        if ($entry === null) {
+            return null;
+        }
+
+        return [
+            'title' => $this->tooltipArtPath($entry['lineage'] ? 'titleLineage' : 'title'),
+            'separator' => $this->tooltipArtPath('separator'),
+            'statLineBg' => $this->tooltipArtPath('statLineBg'),
+        ];
     }
 
     /**
@@ -206,7 +252,7 @@ final class GemCatalog
      * scaling stat lines a level-scaling slider needs, plus the quality bonus lines.
      * Null when the gem has no resolved stat set (see gem_scaling.json's own caveats).
      *
-     * @return array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>}>, qualityStats: list<array{text: string, min: float, max: float}>}|null
+     * @return array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}|null
      */
     public function scaling(?string $gemId): ?array
     {
@@ -219,9 +265,8 @@ final class GemCatalog
 
     /**
      * A gem's level/attribute requirement range, as the game's own tooltip shows it:
-     * gem level 1's requirement through the highest gem level still reachable at
-     * {@see GEM_MAX_CHARACTER_LEVEL} - a level needing more than that is unreachable
-     * through normal play, so the in-game tooltip never shows it. An attribute the
+     * gem level 1 through the gem's {@see maxLevel}, the same span as its stat
+     * ranges. An attribute the
      * gem never needs (weight 0 throughout) is omitted entirely, matching the
      * in-game "Requires:" line, which never lists an attribute the gem doesn't need.
      *
@@ -245,15 +290,10 @@ final class GemCatalog
             return null;
         }
 
-        // Levels are keyed by gem level as a string ("1", "2", ...) in insertion
-        // order matching the curve, so the lowest level is simply the first entry -
-        // avoids assuming key "1" exists (it always does in practice, but nothing
-        // guarantees it statically).
+        // Keyed by gem level, in curve order: the lowest level is the first entry.
+        $maxLevel = $this->maxLevel($gemId) ?? 1;
+        $reachable = array_filter($curve, static fn (int|string $level): bool => (int) $level <= $maxLevel, ARRAY_FILTER_USE_KEY);
         $first = reset($curve);
-        $reachable = array_filter(
-            $curve,
-            static fn (array $row): bool => $row['requiredLevel'] <= self::GEM_MAX_CHARACTER_LEVEL,
-        );
         $last = $reachable !== [] ? end($reachable) : $first;
 
         $range = static fn (int $a, int $b): array => [$a, $b];
@@ -279,28 +319,10 @@ final class GemCatalog
     }
 
     /**
-     * Strip PoE bbcode markup from descriptive text: "[Curse]" -> "Curse",
-     * "[Charges|Power Charges]" -> "Power Charges" (the display half after the pipe).
-     */
-    private function stripBbcode(string $text): string
-    {
-        return (string) preg_replace_callback(
-            '/\[([^\]]+)\]/',
-            static function (array $m): string {
-                $inner = $m[1];
-                $pipe = strrpos($inner, '|');
-
-                return $pipe === false ? $inner : substr($inner, $pipe + 1);
-            },
-            $text,
-        );
-    }
-
-    /**
      * Build the gem index from the GGPK-derived mapping (already keyed by the
      * gem id's last path segment, matching {@see PobImport::normalizeGemId}).
      *
-     * @return array<string, array{name: string, icon: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string}>
+     * @return array<string, GemEntry>
      */
     private function gems(): array
     {
@@ -310,7 +332,8 @@ final class GemCatalog
             foreach ($this->store->load('ggpk/gems.json') as $segment => $value) {
                 $index[(string) $segment] = [
                     'name' => (string) ($value['name'] ?? ''),
-                    'icon' => $this->store->artToPng($value['icon'] ?? null),
+                    'icon' => self::artPath($value['icon'] ?? null),
+                    'itemArt' => self::artPath($value['itemArt'] ?? null),
                     'color' => (string) ($value['color'] ?? 'w'),
                     'type' => (string) ($value['kind'] ?? 'active'),
                     'description' => $value['description'] ?? null,
@@ -318,7 +341,9 @@ final class GemCatalog
                         (array) ($value['tags'] ?? []),
                         fn (mixed $tag): bool => is_string($tag) && ! in_array($tag, self::HIDDEN_GEM_TAGS, true),
                     )),
-                    'hoverImage' => $this->store->artToPng($value['hoverImage'] ?? null),
+                    'hoverImage' => self::artPath($value['hoverImage'] ?? null),
+                    'lineage' => ($value['lineage'] ?? false) === true,
+                    'maxLevel' => is_int($value['maxLevel'] ?? null) ? $value['maxLevel'] : null,
                 ];
             }
 
@@ -327,15 +352,38 @@ final class GemCatalog
     }
 
     /**
+     * Web path to one of the gem tooltip's fixed art pieces (gem_tooltip_art.json,
+     * keyed by role: title, titleLineage, hoverFallback, statLineBg, separator,
+     * iconFrame), or null when the release doesn't ship it.
+     */
+    private function tooltipArtPath(string $role): ?string
+    {
+        $this->tooltipArtIndex ??= $this->store->remembered('gem_tooltip_art', fn (): array => array_filter(
+            $this->store->load('ggpk/gem_tooltip_art.json'),
+            is_string(...),
+        ));
+
+        return $this->store->webPathIfPresent($this->tooltipArtIndex[$role] ?? null);
+    }
+
+    /**
+     * An art field of the mapping: the vendored PNG path, or null.
+     */
+    private static function artPath(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
      * Load the per-level tooltip scaling index (resources/poe2/ggpk/gem_scaling.json),
      * already keyed by gem id and shaped exactly as {@see scaling} returns it. Only read
      * when the per-gem cache {@see GameDataStore::rememberedEntry()} misses.
      *
-     * @return array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>}>, qualityStats: list<array{text: string, min: float, max: float}>}>
+     * @return array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}>
      */
     private function gemScalingIndex(): array
     {
-        /** @var array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>}>, qualityStats: list<array{text: string, min: float, max: float}>}> $decoded */
+        /** @var array<string, array{name: string, levels: list<array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int}>, qualityStats: list<array{text: string, min: float, max: float}>, range?: array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>}>}, qualityRange?: list<string>}> $decoded */
         $decoded = $this->gemScalingIndex ?? $this->store->load('ggpk/gem_scaling.json');
 
         return $this->gemScalingIndex = $decoded;
