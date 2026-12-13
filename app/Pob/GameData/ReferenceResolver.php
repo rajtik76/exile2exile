@@ -87,6 +87,20 @@ final readonly class ReferenceResolver
                     $matches[] = $this->uniqueReference($id);
                 }
             }
+
+            foreach (array_keys($this->uniques->entries()) as $id) {
+                $id = (string) $id;
+
+                if ($this->items->isUnique($this->uniques->nameOf($id)) === true || ! TextSearch::matches($this->uniques->nameOf($id), $terms)) {
+                    continue;
+                }
+
+                if ($categories !== [] && ! in_array($this->items->category($this->uniqueArtSource($id)), $categories, true)) {
+                    continue;
+                }
+
+                $matches[] = $this->uniqueReference($id);
+            }
         }
 
         if (in_array('notable', $types, true)) {
@@ -124,6 +138,16 @@ final readonly class ReferenceResolver
     }
 
     /**
+     * Whether an id names a unique item: one GGPK knows by name, else one only Path of
+     * Building's catalogue has - a name GGPK spells differently ("Brynabas" for
+     * Byrnabas) or lacks altogether.
+     */
+    public function knowsUnique(string $id): bool
+    {
+        return $this->items->isUnique($this->uniques->nameOf($id)) === true || $this->uniques->knows($id);
+    }
+
+    /**
      * Resolve a single reference token (type + id) to its display data, or null when
      * the id is unknown or the type is unsupported.
      *
@@ -141,7 +165,7 @@ final readonly class ReferenceResolver
             'notable' => ($node = $this->notables->all()[$id] ?? null) !== null
                 ? $this->notableReference($id, $node)
                 : null,
-            'unique' => $this->items->isUnique($this->uniques->nameOf($id)) === true
+            'unique' => $this->knowsUnique($id)
                 ? $this->uniqueReference($id)
                 : null,
             'base' => $this->items->isBaseType($id)
@@ -277,7 +301,8 @@ final readonly class ReferenceResolver
         // Icon, category and flavour come from GGPK, keyed by the unique's name; a name
         // PoB has on several bases shares them across its ids.
         $name = $this->uniques->nameOf($id);
-        $category = $this->items->category($name);
+        $art = $this->uniqueArtSource($id);
+        $category = $this->items->category($art);
         // Not in .dat at all - the game composes a unique's rolls at runtime, so this is
         // the one field on this reference sourced from Path of Building, not GGPK (see
         // UniqueCatalog). Absent (no sync yet, or an unmatched id) just means no mods show
@@ -291,13 +316,13 @@ final readonly class ReferenceResolver
             'type' => 'unique',
             'id' => $id,
             'name' => $name,
-            'icon' => $this->items->icon($name),
+            'icon' => $this->items->icon($art),
             'category' => $category !== null ? 'Unique '.$category : 'Unique',
             'color' => null,
             'tags' => [],
             'tooltip' => $default['mods'] !== [] ? implode("\n", array_map(static fn (UniqueModLine $line): string => $line->template, $default['mods'])) : null,
             'flavour' => $this->items->flavour($name),
-            'twoHanded' => $this->items->isTwoHanded($name),
+            'twoHanded' => $this->items->isTwoHanded($art),
             'implicits' => array_map(static fn (UniqueModLine $line): string => $line->template, $default['implicits']),
             // Structured (key/rolls) form of every variant's lines, each with its PoB
             // variant tags, plus the variant model itself: the equipped-item editor shows
@@ -329,6 +354,17 @@ final readonly class ReferenceResolver
             'spirit' => $this->items->spirit($base),
             'sprite' => null,
         ];
+    }
+
+    /**
+     * The GGPK item a unique's icon, category and handedness are read from: the unique
+     * itself by name, else its base for a unique GGPK doesn't know by that name.
+     */
+    private function uniqueArtSource(string $id): string
+    {
+        $name = $this->uniques->nameOf($id);
+
+        return $this->items->isUnique($name) === true ? $name : ($this->uniques->baseType($id) ?? $name);
     }
 
     /**

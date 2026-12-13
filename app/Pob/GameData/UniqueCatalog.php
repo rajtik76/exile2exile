@@ -59,6 +59,12 @@ final class UniqueCatalog
         return $this->entries = $entries;
     }
 
+    /** Whether Path of Building's catalogue has a unique under this id. */
+    public function knows(string $id): bool
+    {
+        return isset($this->entries()[$id]);
+    }
+
     /**
      * The ids of the synced uniques named `$name` (several for a name on more than one base).
      *

@@ -273,6 +273,15 @@ final readonly class IconResolver
     }
 
     /**
+     * Whether an id names a unique item, in GGPK or only in Path of Building's catalogue
+     * (see {@see ReferenceResolver::knowsUnique}).
+     */
+    public function knowsUnique(string $id): bool
+    {
+        return $this->references->knowsUnique($id);
+    }
+
+    /**
      * Base attribute requirements (str/dex/int) for a base type, or null if unknown.
      *
      * @return array{str: int, dex: int, int: int}|null

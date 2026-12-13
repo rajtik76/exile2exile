@@ -310,8 +310,10 @@ final class PobPlanMapper
      */
     private function baseReference(EquippedItem $item, bool $isUnique): ?array
     {
-        if ($isUnique && $this->icons->isUnique($item->name) === true) {
-            return ['type' => 'unique', 'id' => $this->icons->uniqueId($item->name, $item->baseType)];
+        $uniqueId = $this->icons->uniqueId($item->name, $item->baseType);
+
+        if ($isUnique && $this->icons->knowsUnique($uniqueId)) {
+            return ['type' => 'unique', 'id' => $uniqueId];
         }
 
         if ($this->icons->isBaseType($item->baseType)) {

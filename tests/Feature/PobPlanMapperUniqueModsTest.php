@@ -170,3 +170,48 @@ test('IconResolver::uniqueModLines exposes the same catalogue matchUniqueMods us
         ->and($lines['mods'])->toHaveCount(5)
         ->and($lines['mods'][2]->matchConcrete('11.9 Life Regeneration per second'))->toBe([11.9]);
 });
+
+test('a unique only Path of Building knows by that name is still a unique, shown by its base', function () {
+    fakeGameData(
+        files: [
+            'resources/poe2/ggpk/items.json' => [
+                'Wide Belt' => ['icon' => 'Belts/Belt03.dds', 'rarity' => 'normal', 'itemClass' => 'Belt'],
+                // GGPK's own spelling of the same belt.
+                'Brynabas' => ['icon' => 'Uniques/Byrnabas.dds', 'rarity' => 'unique', 'category' => 'Belt'],
+            ],
+        ],
+        icons: ['Belts/Belt03.png', 'Uniques/Byrnabas.png'],
+    );
+
+    app(PobUniqueStore::class)->write([
+        'Byrnabas' => [
+            'name' => 'Byrnabas',
+            'base' => 'Wide Belt',
+            'league' => null,
+            'implicitCount' => 0,
+            'mods' => ['+(40-60) to maximum Mana'],
+        ],
+    ], 'repo@sha');
+
+    $belt = new EquippedItem(
+        slot: 'Belt',
+        rarity: 'UNIQUE',
+        name: 'Byrnabas',
+        baseType: 'Wide Belt',
+        itemLevel: null,
+        implicitsCount: 0,
+        mods: ['+43 to maximum Mana'],
+    );
+
+    $slot = app(PobPlanMapper::class)->map(snapshotWithHelmet($belt))['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['belt'];
+    $icons = app(IconResolver::class);
+    $reference = $icons->resolveReference('unique', 'Byrnabas');
+
+    expect($slot['base'])->toBe(['type' => 'unique', 'id' => 'Byrnabas'])
+        ->and($slot['uniqueMods'])->toBe([['key' => '+# to maximum Mana', 'values' => [43.0]]])
+        ->and($reference['category'] ?? null)->toBe('Unique Belt')
+        ->and($reference['icon'] ?? null)->toContain('Belts/Belt03.png')
+        ->and(array_column($icons->searchReferences('Byrnabas', ['unique'], ['Belt']), 'id'))->toBe(['Byrnabas'])
+        ->and($icons->searchReferences('Byrnabas', ['unique'], ['Helmet']))->toBe([])
+        ->and($icons->resolveReference('unique', 'Nobody Knows This'))->toBeNull();
+});
