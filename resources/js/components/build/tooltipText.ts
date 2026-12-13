@@ -1,4 +1,5 @@
 import type {
+    GemRangeValue,
     GemScaling,
     GemScalingLevel,
     GemSkillScaling,
@@ -81,52 +82,38 @@ export function rarityFrame(rarity: string): TooltipRarityFrame {
     }
 }
 
-/**
- * The gem levels the tooltip shows: 1 through the gem's natural max level. Data
- * without a max level (an archived era) shows level 1 only.
- */
-export function displayedLevels(
-    levels: GemScalingLevel[],
-    maxLevel: number | null,
-): GemScalingLevel[] {
-    return levels.filter((level) => level.level <= (maxLevel ?? 1));
-}
+/** A low-high pair: the two ends of a value across the displayed levels. */
+export type Span = [number, number];
 
-/** A single min/max pair across the displayed level range, or `null` when there's nothing to show. */
-export function minMax(values: (number | null)[]): [number, number] | null {
-    const present = values.filter((v): v is number => v !== null);
-
-    return present.length > 0
-        ? [Math.min(...present), Math.max(...present)]
+/** The extractor's `{from, to}`, or null where the skill has no such value. */
+function span(range: GemRangeValue | null | undefined): Span | null {
+    return range && range.from !== null && range.to !== null
+        ? [range.from, range.to]
         : null;
 }
 
-/** A labelled extra stat set as the tooltip lists it, with its own attack damage range. */
+/** One level's value as a span with equal ends, or null where it has none. */
+function single(value: number | null | undefined): Span | null {
+    return value === null || value === undefined ? null : [value, value];
+}
+
+/** A labelled extra stat set as the tooltip lists it, with its own attack damage. */
 export interface GemStatSetLines {
     label: string;
     lines: string[];
-    attackDamage: [number, number] | null;
+    attackDamage: Span | null;
 }
 
 /**
  * A skill's stat lines and labelled extra stat sets as the tooltip lists them: the
- * extractor's ranged lines across the displayed levels, or the lowest level's own
- * lines for a skill shown at a single level. A set's attack damage pairs the
- * lowest and highest level's set of the same label.
+ * extractor's range across the gem's levels, or the lowest level's own lines for
+ * a skill shown at one level (every support, and data without ranges).
  */
-export function gemStatLines(
-    scaling: GemSkillScaling | null,
-    first: GemScalingLevel | null,
-    last: GemScalingLevel | null = first,
-): { stats: string[]; sets: GemStatSetLines[] } {
+export function gemStatLines(scaling: GemSkillScaling | null): {
+    stats: string[];
+    sets: GemStatSetLines[];
+} {
     const range = scaling?.range;
-    const attackDamage = (label: string) =>
-        minMax([
-            first?.additionalStatSets?.find((set) => set.label === label)
-                ?.attackDamage ?? null,
-            last?.additionalStatSets?.find((set) => set.label === label)
-                ?.attackDamage ?? null,
-        ]);
 
     if (range) {
         return {
@@ -134,19 +121,28 @@ export function gemStatLines(
             sets: (range.additionalStatSets ?? []).map((set) => ({
                 label: set.label,
                 lines: set.stats,
-                attackDamage: attackDamage(set.label),
+                attackDamage: span(set.attackDamage),
             })),
         };
     }
+
+    const first = scaling?.levels[0];
 
     return {
         stats: first?.stats.map((stat) => stat.text) ?? [],
         sets: (first?.additionalStatSets ?? []).map((set) => ({
             label: set.label,
             lines: set.stats.map((stat) => stat.text),
-            attackDamage: attackDamage(set.label),
+            attackDamage: single(set.attackDamage),
         })),
     };
+}
+
+/** The gem levels the tooltip spans: the extractor's range, null for a skill shown at one level. */
+export function gemLevelSpan(scaling: GemSkillScaling | null): Span | null {
+    const range = scaling?.range;
+
+    return range && range.from !== range.to ? [range.from, range.to] : null;
 }
 
 /**
@@ -163,41 +159,10 @@ export function gemDisplayOrder(scaling: GemScaling | null): number[] {
 
 /** A min/max pair as the tooltip writes it: one number when both ends agree, "(low—high)" otherwise. */
 export function rangeText(
-    [low, high]: [number, number],
+    [low, high]: Span,
     format: (value: number) => string = String,
 ): string {
     return low === high ? format(low) : `(${format(low)}—${format(high)})`;
-}
-
-/**
- * A gem's cost line across the displayed levels, as Path of Building writes it:
- * each resource the highest level costs in the game's own words, its amount as a
- * "(low-high)" range when it changes ("(7-73) Mana, (6-61.33) Mana per second").
- * Null when the gem costs nothing or the data has no costs.
- */
-export function gemCostLine(
-    first: GemScalingLevel | null,
-    last: GemScalingLevel | null,
-): string | null {
-    const costs = last?.costs ?? [];
-
-    if (costs.length === 0) {
-        return null;
-    }
-
-    return costs
-        .map((cost) => {
-            const low = first?.costs?.find((c) => c.resource === cost.resource);
-            const amount = String(cost.amount);
-
-            // The game's text always leads with the amount ("{0} Mana").
-            return low &&
-                low.amount !== cost.amount &&
-                cost.text.startsWith(amount)
-                ? `(${low.amount}-${cost.amount})${cost.text.slice(amount.length)}`
-                : cost.text;
-        })
-        .join(', ');
 }
 
 /**
@@ -231,36 +196,44 @@ export interface GemEffectRow {
 /** Two decimals, as the game writes times and chances. */
 const twoDecimals = (value: number) => value.toFixed(2);
 
+/** The range values a skill's header rows read. */
+type RangedValue =
+    | 'cooldown'
+    | 'storedUses'
+    | 'reservation'
+    | 'attackSpeed'
+    | 'attackTime'
+    | 'attackDamage'
+    | 'spellCritChance'
+    | 'attackCritChance';
+
 /**
  * A skill's own rows under the gem header, in Path of Building's order
  * (Classes/GemTooltip.lua): a support's multiplier, reservation (additional for a
- * support, flat Spirit), cost, cooldown, then the attack rows for an attack gem
- * or the cast time otherwise, and crit chance.
+ * support, flat Spirit), cost, cooldown with its stored uses, then the attack rows
+ * for an attack gem or the cast time otherwise, and crit chance. Values span the
+ * extractor's level range, or are the lowest level's for a skill shown at one
+ * level.
  */
 export function gemEffectRows(
-    first: GemScalingLevel | null,
-    last: GemScalingLevel | null,
+    scaling: GemSkillScaling | null,
     { attack, support }: { attack: boolean; support: boolean },
 ): GemEffectRow[] {
-    const pair = (
-        pick: (level: GemScalingLevel) => number | null | undefined,
-    ) =>
-        first && last
-            ? minMax([pick(first) ?? null, pick(last) ?? null])
-            : null;
-    const rows: GemEffectRow[] = [];
-    const add = (label: string, value: string | null) => {
-        if (value !== null) {
-            rows.push({ label, value });
-        }
-    };
-    const ranged = (
-        pick: (level: GemScalingLevel) => number | null | undefined,
-        format: (value: number) => string = String,
-    ) => {
-        const values = pair(pick);
+    const range = scaling?.range;
+    const first = scaling?.levels[0] ?? null;
+    const value = (key: RangedValue): Span | null =>
+        range ? span(range[key]) : single(first?.[key]);
+    const text = (key: RangedValue, format?: (value: number) => string) => {
+        const values = value(key);
 
         return values ? rangeText(values, format) : null;
+    };
+
+    const rows: GemEffectRow[] = [];
+    const add = (label: string, row: string | null) => {
+        if (row !== null) {
+            rows.push({ label, value: row });
+        }
     };
 
     const multiplier = support ? gemMultiplierLine(first) : null;
@@ -269,15 +242,17 @@ export function gemEffectRows(
         add(multiplier.label, `${multiplier.value}%`);
     }
 
-    const reservation = ranged((level) => level.reservation);
+    const reservation = text('reservation');
     add(
         support ? 'Additional Reservation:' : 'Reservation:',
         reservation && `${reservation} Spirit`,
     );
-    add('Cost:', gemCostLine(first, last));
 
-    const cooldown = ranged((level) => level.cooldown, twoDecimals);
-    const uses = pair((level) => level.storedUses);
+    const costs = (range?.costs ?? first?.costs ?? []).map((cost) => cost.text);
+    add('Cost:', costs.length > 0 ? costs.join(', ') : null);
+
+    const cooldown = text('cooldown', twoDecimals);
+    const uses = value('storedUses');
     add(
         'Cooldown Time:',
         cooldown &&
@@ -285,20 +260,20 @@ export function gemEffectRows(
     );
 
     if (attack) {
-        const speed = ranged((level) => level.attackSpeed);
-        const time = ranged((level) => level.attackTime, twoDecimals);
-        const damage = ranged((level) => level.attackDamage);
+        const speed = text('attackSpeed');
+        const time = text('attackTime', twoDecimals);
+        const damage = text('attackDamage');
         add('Attack Speed:', speed && `${speed}% of base`);
         add('Attack Time:', time && `${time} sec`);
         add('Attack Damage:', damage && `${damage}% of base`);
     } else {
-        const cast = ranged((level) => level.castTime, twoDecimals);
-        add('Cast Time:', cast && `${cast} sec`);
+        const cast = single(first?.castTime);
+        add('Cast Time:', cast && `${rangeText(cast, twoDecimals)} sec`);
     }
 
-    const crit = pair(
-        (level) => level.spellCritChance || level.attackCritChance,
-    );
+    const spellCrit = value('spellCritChance');
+    const crit =
+        spellCrit && spellCrit[1] > 0 ? spellCrit : value('attackCritChance');
 
     if (crit && crit[1] > 0) {
         add('Critical Hit Chance:', `${rangeText(crit, twoDecimals)}%`);

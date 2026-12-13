@@ -232,7 +232,6 @@ export default function ReferenceTooltip({
                                     description={tooltip}
                                     scaling={scaling}
                                     requires={requires}
-                                    maxLevel={reference?.maxLevel ?? null}
                                     support={category === 'Support Gem'}
                                     attack={tags.includes('Attack')}
                                     families={reference?.families ?? []}

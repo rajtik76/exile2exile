@@ -325,3 +325,30 @@ it('shows gem tiers, stored uses and flavour text the way the game does', functi
         ->and($resolver->resolveReference('gem', 'SupportGemAhuanasAid')['flavour'] ?? null)
         ->toStartWith('There is no battle you must face alone.');
 });
+
+it("ranges a skill's header values across its levels, granted skills and stat sets included", function () {
+    $resolver = new IconResolver;
+
+    $shieldCharge = $resolver->gemScaling('SkillGemShieldCharge')['range'];
+    $grenade = $resolver->gemScaling('SkillGemExplosiveGrenade')['range'];
+
+    expect(array_column($resolver->gemScaling('SkillGemArc')['range']['costs'] ?? [], 'text'))->toBe(['(8-81) Mana'])
+        ->and($shieldCharge['attackDamage'] ?? null)->toEqual(['from' => 30, 'to' => 94])
+        ->and($shieldCharge['attackTime'] ?? null)->toEqual(['from' => 0.6, 'to' => 0.6])
+        ->and($shieldCharge['additionalStatSets'][0]['attackDamage'] ?? null)->toEqual(['from' => 70, 'to' => 254])
+        ->and($resolver->gemScaling('SkillGemArcaneParry')['grantedSkills'][0]['range']['attackDamage'] ?? null)->toEqual(['from' => 110, 'to' => 398])
+        ->and($grenade['cooldown'] ?? null)->toEqual(['from' => 5, 'to' => 5])
+        ->and($grenade['storedUses'] ?? null)->toEqual(['from' => 3, 'to' => 3]);
+});
+
+it('converts stat values the game shows converted', function () {
+    $blades = collect((new IconResolver)->gemScaling('SkillGemBladeVortex')['range']['additionalStatSets'] ?? [])->firstWhere('label', 'Blades');
+
+    expect($blades['stats'] ?? [])->toContain('Blades orbit you every 0.67 seconds');
+});
+
+it('adds one to a tree stat the game shows that way', function () {
+    $mhachasGift = gameData('public/tree/current/data.json')['nodes']['4367'] ?? [];
+
+    expect($mhachasGift['stats'][0] ?? '')->toStartWith('Dodging can expend up to 3 Owl Feathers');
+});

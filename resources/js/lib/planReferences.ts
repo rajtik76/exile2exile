@@ -77,8 +77,6 @@ export interface PlanReference {
     hoverImage?: string | null;
     /** The art a gem's tooltip is drawn with. Absent for anything that isn't a gem. */
     tooltipArt?: GemTooltipArt | null;
-    /** A gem's natural max level (1 for a support); every tooltip range ends here. Null in older data, absent for anything that isn't a gem. */
-    maxLevel?: number | null;
     /** A support's families ("Seal"), which don't stack on one skill. Absent for anything that isn't a gem. */
     families?: string[];
     /** The weapons a gem's skill needs ("One Hand Mace, Two Hand Mace"); null for any weapon. */
@@ -174,12 +172,32 @@ export interface GemGrantedSkill extends GemSkillScaling {
     } | null;
 }
 
-/** A gem's stat lines rendered across its displayed level range. */
+/** Both ends of a value across a skill's level range; null ends where the skill has no such value. */
+export interface GemRangeValue {
+    from: number | null;
+    to: number | null;
+}
+
+/** A skill's stat lines and header values across its level range, as the extractor renders them. */
 export interface GemScalingRange {
     from: number;
     to: number;
     stats: string[];
-    additionalStatSets?: { label: string; stats: string[] }[];
+    additionalStatSets?: {
+        label: string;
+        stats: string[];
+        attackDamage?: GemRangeValue | null;
+    }[];
+    /** Each resource the skill costs, its text already in the game's words ("(8-81) Mana"). */
+    costs?: { resource: string; from: number; to: number; text: string }[];
+    cooldown?: GemRangeValue | null;
+    storedUses?: GemRangeValue | null;
+    reservation?: GemRangeValue | null;
+    attackSpeed?: GemRangeValue | null;
+    attackTime?: GemRangeValue | null;
+    attackDamage?: GemRangeValue | null;
+    spellCritChance?: GemRangeValue | null;
+    attackCritChance?: GemRangeValue | null;
 }
 
 export interface GemScalingLevel {

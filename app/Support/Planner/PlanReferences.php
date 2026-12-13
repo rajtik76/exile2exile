@@ -136,7 +136,7 @@ final class PlanReferences
      * token's embedded name.
      *
      * @param  array<string, mixed>  $planData
-     * @return array<string, array{type: string, id: string, name: string, icon: ?string, category: ?string, tooltip: ?string, hoverImage?: ?string, tooltipArt?: array{title: ?string, separator: ?string, statLineBg: ?string}|null, maxLevel?: ?int, families?: list<string>, weaponRequirement?: ?string, tier?: ?int, scaling?: GemScaling|null, requires?: array{level: array{int, int}, str: array{int, int}|null, dex: array{int, int}|null, int: array{int, int}|null}|null, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, levelRequirement?: ?int}>
+     * @return array<string, array{type: string, id: string, name: string, icon: ?string, category: ?string, tooltip: ?string, hoverImage?: ?string, tooltipArt?: array{title: ?string, separator: ?string, statLineBg: ?string}|null, families?: list<string>, weaponRequirement?: ?string, tier?: ?int, scaling?: GemScaling|null, requires?: array{level: array{int, int}, str: array{int, int}|null, dex: array{int, int}|null, int: array{int, int}|null}|null, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, levelRequirement?: ?int}>
      */
     public static function resolveMap(array $planData, IconResolver $icons): array
     {

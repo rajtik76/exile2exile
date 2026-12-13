@@ -9,9 +9,9 @@ import type {
     ReferenceSprite,
 } from '@/lib/planReferences';
 import {
-    displayedLevels,
     gemDisplayOrder,
     gemEffectRows,
+    gemLevelSpan,
     gemQualityLines,
     gemStatLines,
     rangeText,
@@ -670,22 +670,17 @@ function GemSkillStats({
  */
 function GemGrantedSkillBlock({
     skill,
-    maxLevel,
     attack,
     separator,
     band,
 }: {
     skill: GemGrantedSkill;
-    maxLevel: number | null;
     attack: boolean;
     separator: string | null;
     band: string | null;
 }) {
-    const levels = displayedLevels(skill.levels, maxLevel);
-    const first = levels[0] ?? null;
-    const last = levels[levels.length - 1] ?? null;
-    const { stats, sets } = gemStatLines(skill, first, last);
-    const rows = gemEffectRows(first, last, { attack, support: false });
+    const { stats, sets } = gemStatLines(skill);
+    const rows = gemEffectRows(skill, { attack, support: false });
 
     if (skill.support) {
         return (
@@ -754,7 +749,6 @@ export function GemTooltipBody({
     description,
     scaling,
     requires,
-    maxLevel,
     support = false,
     attack = false,
     families = [],
@@ -767,8 +761,6 @@ export function GemTooltipBody({
     description: string | null;
     scaling: GemScaling | null;
     requires: GemRequires | null;
-    /** The gem's natural max level; null shows level 1 only. */
-    maxLevel: number | null;
     /** A support lists its multipliers and its reservation as additional. */
     support?: boolean;
     /** An attack gem shows attack speed, time and damage instead of cast time. */
@@ -787,11 +779,8 @@ export function GemTooltipBody({
     const separator = art?.separator ?? null;
     const band = art?.statLineBg ?? null;
 
-    const levels = scaling ? displayedLevels(scaling.levels, maxLevel) : [];
-    const first = levels[0] ?? null;
-    const last = levels[levels.length - 1] ?? null;
-
-    const { stats, sets } = gemStatLines(scaling, first, last);
+    const levelSpan = gemLevelSpan(scaling);
+    const { stats, sets } = gemStatLines(scaling);
     const granted = scaling?.grantedSkills ?? [];
     const qualityLines = [
         ...gemQualityLines(scaling),
@@ -819,15 +808,13 @@ export function GemTooltipBody({
                 </GemStatRow>
             )}
 
-            {first && last && first.level !== last.level && (
+            {levelSpan && (
                 <GemStatRow label="Level:">
-                    {renderNumberedText(`(${first.level}—${last.level})`)}
+                    {renderNumberedText(rangeText(levelSpan))}
                 </GemStatRow>
             )}
 
-            <GemEffectRows
-                rows={gemEffectRows(first, last, { attack, support })}
-            />
+            <GemEffectRows rows={gemEffectRows(scaling, { attack, support })} />
 
             {requires && (
                 <GemStatRow label="Requires:" labelColor={MUTED_TEXT_COLOR}>
@@ -880,7 +867,6 @@ export function GemTooltipBody({
                         <GemGrantedSkillBlock
                             key={index}
                             skill={granted[index - 1]}
-                            maxLevel={maxLevel}
                             attack={attack}
                             separator={separator}
                             band={band}

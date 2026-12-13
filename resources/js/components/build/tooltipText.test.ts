@@ -1,13 +1,12 @@
 import { expect, test } from 'vitest';
+import type { GemScalingLevel } from '@/lib/planReferences';
 import {
-    displayedLevels,
-    gemCostLine,
     gemDisplayOrder,
     gemEffectRows,
+    gemLevelSpan,
     gemMultiplierLine,
     gemQualityLines,
     gemStatLines,
-    minMax,
     rangeText,
     rarityFrame,
     rarityTone,
@@ -23,12 +22,6 @@ test('maps a rarity to its accent and header banner, defaulting to normal/white'
     expect(rarityFrame('rare')).toBe('rare');
     expect(rarityFrame('UNIQUE')).toBe('unique');
     expect(rarityFrame('normal')).toBe('white');
-});
-
-test('minMax spans the present values and skips nulls', function () {
-    expect(minMax([3, null, 9])).toEqual([3, 9]);
-    expect(minMax([5, 5])).toEqual([5, 5]);
-    expect(minMax([null, null])).toBeNull();
 });
 
 test('splits a line into text, number and range segments', function () {
@@ -70,22 +63,20 @@ function gemLevel(level: number, value: number) {
                         max: value * 2,
                     },
                 ],
+                attackDamage: null,
             },
         ],
     };
 }
 
-test('shows the gem levels up to its max level, level 1 alone without one', function () {
-    const levels = [1, 20, 21, 40].map((level) => gemLevel(level, level));
-
-    expect(displayedLevels(levels, 20).map((l) => l.level)).toEqual([1, 20]);
-    expect(displayedLevels(levels, null).map((l) => l.level)).toEqual([1]);
-});
+/** A skill shown at one level (a support, or data without ranges). */
+function oneLevel(level: Partial<GemScalingLevel>) {
+    return { levels: [{ ...gemLevel(1, 4), ...level }], qualityStats: [] };
+}
 
 test("lists the extractor's ranged stat lines and extra stat sets", function () {
     const scaling = {
-        name: 'Ice Nova',
-        levels: [gemLevel(1, 6), gemLevel(20, 131)],
+        levels: [gemLevel(1, 6)],
         qualityStats: [],
         range: {
             from: 1,
@@ -93,33 +84,29 @@ test("lists the extractor's ranged stat lines and extra stat sets", function () 
             stats: ['Deals (6-131) Cold Damage'],
             additionalStatSets: [
                 {
-                    label: 'Cold-Infused',
+                    label: 'Collision',
                     stats: ['Deals (12-262) Cold Damage'],
+                    attackDamage: { from: 70, to: 254 },
                 },
             ],
         },
     };
 
-    expect(gemStatLines(scaling, scaling.levels[0])).toEqual({
+    expect(gemStatLines(scaling)).toEqual({
         stats: ['Deals (6-131) Cold Damage'],
         sets: [
             {
-                label: 'Cold-Infused',
+                label: 'Collision',
                 lines: ['Deals (12-262) Cold Damage'],
-                attackDamage: null,
+                attackDamage: [70, 254],
             },
         ],
     });
+    expect(gemLevelSpan(scaling)).toEqual([1, 20]);
 });
 
-test('a gem without a range lists its lowest level as it is', function () {
-    const scaling = {
-        name: 'Support',
-        levels: [gemLevel(1, 4)],
-        qualityStats: [],
-    };
-
-    expect(gemStatLines(scaling, scaling.levels[0])).toEqual({
+test('a skill without a range lists its lowest level as it is', function () {
+    expect(gemStatLines(oneLevel({}))).toEqual({
         stats: ['Deals 4 Cold Damage'],
         sets: [
             {
@@ -129,7 +116,8 @@ test('a gem without a range lists its lowest level as it is', function () {
             },
         ],
     });
-    expect(gemStatLines(null, null)).toEqual({ stats: [], sets: [] });
+    expect(gemLevelSpan(oneLevel({}))).toBeNull();
+    expect(gemStatLines(null)).toEqual({ stats: [], sets: [] });
 });
 
 test("splits the extractor's hyphen ranges, negative ones included", function () {
@@ -146,65 +134,95 @@ test("splits the extractor's hyphen ranges, negative ones included", function ()
     ]);
 });
 
-/** A gem level with only its cost and multiplier fields set. */
+test("writes the header rows from the extractor's range", function () {
+    const scaling = {
+        levels: [gemLevel(1, 6)],
+        qualityStats: [],
+        range: {
+            from: 1,
+            to: 20,
+            stats: [],
+            costs: [
+                { resource: 'Mana', from: 7, to: 73, text: '(7-73) Mana' },
+                {
+                    resource: 'ManaPerMinute',
+                    from: 6,
+                    to: 61.33,
+                    text: '(6-61.33) Mana per second',
+                },
+            ],
+            cooldown: { from: 5, to: 5 },
+            storedUses: { from: 3, to: 3 },
+            reservation: { from: null, to: null },
+            attackSpeed: { from: null, to: null },
+            attackTime: { from: 0.6, to: 0.6 },
+            attackDamage: { from: 30, to: 94 },
+            spellCritChance: { from: 0, to: 0 },
+            attackCritChance: { from: 5, to: 5 },
+        },
+    };
+
+    expect(gemEffectRows(scaling, { attack: true, support: false })).toEqual([
+        { label: 'Cost:', value: '(7-73) Mana, (6-61.33) Mana per second' },
+        { label: 'Cooldown Time:', value: '5.00 sec (3 uses)' },
+        { label: 'Attack Time:', value: '0.60 sec' },
+        { label: 'Attack Damage:', value: '(30—94)% of base' },
+        { label: 'Critical Hit Chance:', value: '5.00%' },
+    ]);
+});
+
+test('a skill shown at one level writes that level, cast time for a non-attack', function () {
+    const scaling = oneLevel({
+        castTime: 0.6,
+        spellCritChance: 9,
+        cooldown: 5,
+        storedUses: 1,
+        costs: [{ resource: 'Mana', amount: 8, text: '8 Mana' }],
+    });
+
+    expect(gemEffectRows(scaling, { attack: false, support: false })).toEqual([
+        { label: 'Cost:', value: '8 Mana' },
+        { label: 'Cooldown Time:', value: '5.00 sec' },
+        { label: 'Cast Time:', value: '0.60 sec' },
+        { label: 'Critical Hit Chance:', value: '9.00%' },
+    ]);
+});
+
+test("lists a support's multiplier and its reservation as additional", function () {
+    const scaling = oneLevel({
+        costMultiplier: 140,
+        reservationMultiplier: 140,
+        reservation: 10,
+    });
+
+    expect(gemEffectRows(scaling, { attack: false, support: true })).toEqual([
+        { label: 'Cost & Reservation Multiplier:', value: '140%' },
+        { label: 'Additional Reservation:', value: '10 Spirit' },
+    ]);
+});
+
+/** A gem level with only its multipliers set. */
 function costLevel(
-    costs: { resource: string; amount: number; text: string }[],
     costMultiplier: number | null = null,
     reservationMultiplier: number | null = null,
 ) {
-    return {
-        ...gemLevel(1, 1),
-        costs,
-        costMultiplier,
-        reservationMultiplier,
-    };
+    return { ...gemLevel(1, 1), costMultiplier, reservationMultiplier };
 }
 
-test('writes each cost resource in the game words, ranged where it changes', function () {
-    const first = costLevel([
-        { resource: 'Mana', amount: 7, text: '7 Mana' },
-        { resource: 'ManaPerMinute', amount: 6, text: '6 Mana per second' },
-    ]);
-    const last = costLevel([
-        { resource: 'Mana', amount: 73, text: '73 Mana' },
-        {
-            resource: 'ManaPerMinute',
-            amount: 61.33,
-            text: '61.33 Mana per second',
-        },
-    ]);
-
-    expect(gemCostLine(first, last)).toBe(
-        '(7-73) Mana, (6-61.33) Mana per second',
-    );
-    expect(gemCostLine(last, last)).toBe('73 Mana, 61.33 Mana per second');
-    expect(
-        gemCostLine(
-            costLevel([
-                { resource: 'LifePercent', amount: 5, text: '5% Life' },
-            ]),
-            costLevel([
-                { resource: 'LifePercent', amount: 8, text: '8% Life' },
-            ]),
-        ),
-    ).toBe('(5-8)% Life');
-    expect(gemCostLine(null, costLevel([]))).toBeNull();
-});
-
 test('labels a support multiplier the way Path of Building does', function () {
-    expect(gemMultiplierLine(costLevel([], 140, 140))).toEqual({
+    expect(gemMultiplierLine(costLevel(140, 140))).toEqual({
         label: 'Cost & Reservation Multiplier:',
         value: 140,
     });
-    expect(gemMultiplierLine(costLevel([], 120))).toEqual({
+    expect(gemMultiplierLine(costLevel(120))).toEqual({
         label: 'Cost Multiplier:',
         value: 120,
     });
-    expect(gemMultiplierLine(costLevel([], null, 130))).toEqual({
+    expect(gemMultiplierLine(costLevel(null, 130))).toEqual({
         label: 'Reservation Multiplier:',
         value: 130,
     });
-    expect(gemMultiplierLine(costLevel([]))).toBeNull();
+    expect(gemMultiplierLine(costLevel())).toBeNull();
 });
 
 test('lists the quality range, or the quality 20 lines in older data', function () {
@@ -221,23 +239,6 @@ test('lists the quality range, or the quality 20 lines in older data', function 
         'Chains +2 times',
     ]);
     expect(gemQualityLines(null)).toEqual([]);
-});
-
-test("pairs a stat set's attack damage by label across the displayed levels", function () {
-    const level = (n: number, damage: number) => ({
-        ...gemLevel(n, n),
-        additionalStatSets: [
-            { label: 'Collision', stats: [], attackDamage: damage },
-        ],
-    });
-
-    expect(
-        gemStatLines(
-            { levels: [], qualityStats: [] },
-            level(1, 70),
-            level(20, 254),
-        ).sets,
-    ).toEqual([{ label: 'Collision', lines: [], attackDamage: [70, 254] }]);
 });
 
 test("lists a gem's skills in the game's order, its own first without one", function () {
@@ -277,57 +278,8 @@ test('writes one number when both ends agree, a range otherwise', function () {
     expect(rangeText([30, 94])).toBe('(30—94)');
 });
 
-test("lists an attack's speed, time and damage instead of its cast time", function () {
-    const level = (damage: number) => ({
-        ...gemLevel(1, 1),
-        castTime: 0.6,
-        attackTime: 0.6,
-        attackDamage: damage,
-        attackCritChance: 5,
-        costs: [],
-    });
-
-    expect(
-        gemEffectRows(level(30), level(94), { attack: true, support: false }),
-    ).toEqual([
-        { label: 'Attack Time:', value: '0.60 sec' },
-        { label: 'Attack Damage:', value: '(30—94)% of base' },
-        { label: 'Critical Hit Chance:', value: '5.00%' },
-    ]);
-    expect(
-        gemEffectRows(level(30), level(30), { attack: false, support: false }),
-    ).toEqual([
-        { label: 'Cast Time:', value: '0.60 sec' },
-        { label: 'Critical Hit Chance:', value: '5.00%' },
-    ]);
-});
-
-test("lists a support's multiplier and its reservation as additional", function () {
-    const level = {
-        ...costLevel([], 140, 140),
-        reservation: 10,
-    };
-
-    expect(
-        gemEffectRows(level, level, { attack: false, support: true }),
-    ).toEqual([
-        { label: 'Cost & Reservation Multiplier:', value: '140%' },
-        { label: 'Additional Reservation:', value: '10 Spirit' },
-    ]);
-});
-
-test('adds the stored uses to a cooldown when the skill keeps more than one', function () {
-    const level = (uses: number) => ({
-        ...gemLevel(1, 1),
-        castTime: null,
-        cooldown: 5,
-        storedUses: uses,
-    });
-
-    expect(
-        gemEffectRows(level(3), level(3), { attack: false, support: false }),
-    ).toContainEqual({ label: 'Cooldown Time:', value: '5.00 sec (3 uses)' });
-    expect(
-        gemEffectRows(level(1), level(1), { attack: false, support: false }),
-    ).toContainEqual({ label: 'Cooldown Time:', value: '5.00 sec' });
+test('writes one number when both ends agree, a range otherwise', function () {
+    expect(rangeText([55, 55])).toBe('55');
+    expect(rangeText([0.6, 0.6], (value) => value.toFixed(2))).toBe('0.60');
+    expect(rangeText([30, 94])).toBe('(30—94)');
 });

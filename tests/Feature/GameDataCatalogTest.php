@@ -165,14 +165,6 @@ it("passes a gem's tier and flavour text, never a lineage gem's tier", function 
         ->flavour->toBe("First line.\nSecond line.");
 });
 
-it("passes a gem's max level to its reference, null when the data has none", function () {
-    $resolver = new IconResolver;
-
-    expect($resolver->resolveReference('gem', 'SkillGemAlpha')['maxLevel'] ?? null)->toBe(2)
-        ->and(array_key_exists('maxLevel', $resolver->resolveReference('gem', 'SkillGemGamma') ?? []))->toBeTrue()
-        ->and($resolver->resolveReference('gem', 'SkillGemGamma')['maxLevel'])->toBeNull();
-});
-
 it('returns null gem requirements for an unknown or empty gem id', function () {
     $resolver = new IconResolver;
 
