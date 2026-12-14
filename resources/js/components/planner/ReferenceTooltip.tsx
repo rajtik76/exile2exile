@@ -98,13 +98,21 @@ export default function ReferenceTooltip({
     const [heldAt, setHeldAt] = useState<{ x: number; y: number } | null>(null);
     const [tapPinned, setTapPinned] = useState(false);
 
-    if (!coarsePointer && pin.held && cursor !== null && heldAt === null) {
-        setHeldAt(cursor);
-    } else if (!pin.held && heldAt !== null) {
-        setHeldAt(null);
+    // Every chip's hook sees Alt, so only the tooltip open the moment the hold
+    // starts is held; a chip the pointer crosses on its way stays a plain hover.
+    const [wasHeld, setWasHeld] = useState(pin.held);
 
-        if (!hovering) {
-            setCursor(null);
+    if (pin.held !== wasHeld) {
+        setWasHeld(pin.held);
+
+        if (pin.held && !coarsePointer && cursor !== null) {
+            setHeldAt(cursor);
+        } else if (!pin.held && heldAt !== null) {
+            setHeldAt(null);
+
+            if (!hovering) {
+                setCursor(null);
+            }
         }
     }
 
@@ -179,10 +187,19 @@ export default function ReferenceTooltip({
     );
     // Fetched the first time such a tooltip opens, not with the page.
     const tooltipData = useTooltipData(drawnByToolkit && cursor !== null);
-    const builtTooltip = useMemo(
-        () => (tooltipData ? toolkitTooltip(reference, tooltipData) : null),
-        [reference, tooltipData],
-    );
+    // Until the tooltip data is in, or when it cannot build this reference (data
+    // it lacks), the app's own card shows the reference instead of nothing.
+    const builtTooltip = useMemo(() => {
+        if (!tooltipData) {
+            return null;
+        }
+
+        try {
+            return toolkitTooltip(reference, tooltipData);
+        } catch {
+            return null;
+        }
+    }, [reference, tooltipData]);
 
     // A rune/soul core's own type ("Rune"/"Soul Core") moves into the body's own
     // first line (see RuneTooltipBody) rather than the header subtitle, matching
@@ -300,24 +317,21 @@ export default function ReferenceTooltip({
                     rootRef={tooltipRef}
                 >
                     <>
-                        {drawnByToolkit ? (
-                            builtTooltip &&
-                            tooltipData && (
-                                <TooltipView
-                                    tooltip={builtTooltip}
-                                    data={tooltipData}
-                                    artUrl={tooltipArtUrl}
-                                    className="game-tooltip"
-                                    pin={
-                                        coarsePointer
-                                            ? undefined
-                                            : {
-                                                  pinned: pin.pinned,
-                                                  onToggle: pin.toggle,
-                                              }
-                                    }
-                                />
-                            )
+                        {builtTooltip && tooltipData ? (
+                            <TooltipView
+                                tooltip={builtTooltip}
+                                data={tooltipData}
+                                artUrl={tooltipArtUrl}
+                                className="game-tooltip"
+                                pin={
+                                    coarsePointer
+                                        ? undefined
+                                        : {
+                                              pinned: pin.pinned,
+                                              onToggle: pin.toggle,
+                                          }
+                                }
+                            />
                         ) : (
                             <TooltipCard
                                 accent={accent}

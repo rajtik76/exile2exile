@@ -276,14 +276,33 @@ final class GemCatalog
                         (array) ($value['tags'] ?? []),
                         fn (mixed $tag): bool => is_string($tag) && ! in_array($tag, self::HIDDEN_GEM_TAGS, true),
                     )),
-                    // The extractor's entry, as tooltip-core reads a gem (its art fields are
-                    // already the PNG paths the extractor wrote).
-                    'tooltip' => array_intersect_key((array) $value, self::TOOLTIP_GEM_FIELDS),
+                    'tooltip' => $this->tooltipGemEntry((array) $value),
                 ];
             }
 
             return $index;
         });
+    }
+
+    /**
+     * The extractor's entry as tooltip-core reads a gem, its art as web paths of
+     * files this release ships (an era's own icon base included); art the release
+     * lacks is null, which tooltip-core draws with the game's generic art instead.
+     *
+     * @param  array<string, mixed>  $value
+     * @return TooltipGem
+     */
+    private function tooltipGemEntry(array $value): array
+    {
+        $entry = array_intersect_key($value, self::TOOLTIP_GEM_FIELDS);
+
+        foreach (['icon', 'hoverImage', 'itemArt'] as $field) {
+            if (array_key_exists($field, $entry)) {
+                $entry[$field] = $this->store->webPathIfPresent(self::artPath($entry[$field]));
+            }
+        }
+
+        return $entry;
     }
 
     /**

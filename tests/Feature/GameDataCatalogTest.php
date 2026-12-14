@@ -118,6 +118,9 @@ it("passes a gem reference the extractor's own entry for tooltip-core", function
             'families' => [['id' => 'Seal', 'name' => 'Seal'], ['id' => 'IncreasedAreaOfEffect', 'name' => 'Increased Area of Effect']],
         ])
         ->not->toHaveKey('color')
+        // Art as web paths of shipped files; art the release lacks is null.
+        ->and($resolver->resolveReference('gem', 'SupportGemReach')['gem']['itemArt'] ?? null)->toBe('/icons/poe2/Gems/Reach.png')
+        ->and($resolver->resolveReference('gem', 'SkillGemAlpha')['gem']['hoverImage'] ?? null)->toBe('/icons/poe2/Hover/Alpha.png')
         ->and($resolver->resolveReference('gem', 'SkillGemGamma')['gem']['weaponRequirement']['text'] ?? null)
         ->toBe('One Hand Mace, Two Hand Mace');
 });

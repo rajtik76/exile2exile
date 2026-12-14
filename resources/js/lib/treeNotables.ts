@@ -40,10 +40,11 @@ export function reconcileNotablePriority(
 
 /**
  * Build the tooltip reference for an allocated notable/keystone straight from the
- * GGPK tree data - name, its stat lines and the landmark kind, as the build's class
- * and ascendancy show it (tree-core's `shownNode`). Feeds the shared {@link ReferenceTooltip}, so a priority row
- * hovers with the same card (and tree location mini-map) as an inline notable
- * reference. Null for a non-landmark id.
+ * GGPK tree data, as the build's class and ascendancy show it (tree-core's
+ * `shownNode`): the node tooltip-react draws, plus the name, stat lines and kind
+ * the app's own fallback card shows. Feeds the shared {@link ReferenceTooltip}, so
+ * a priority row hovers with the same tooltip (and tree location mini-map) as an
+ * inline notable reference. Null for a non-landmark id.
  */
 export function notableReference(
     data: TreeData,
@@ -76,5 +77,7 @@ export function notableReference(
         category,
         tooltip: node.stats.length > 0 ? node.stats.join('\n') : null,
         color: null,
+        // The shown node itself is what tooltip-react draws, links and all.
+        node,
     };
 }

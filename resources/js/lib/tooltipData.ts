@@ -79,7 +79,14 @@ export function useTooltipData(enabled = true): TooltipData | null {
     return data;
 }
 
-/** The URL of a tooltip image's PNG, given a UI sprite name or a DDS path. */
+/**
+ * The URL of a tooltip image's PNG, given a UI sprite name or a DDS path, or the
+ * web path the server already resolved (a gem's art, an era's own icons included).
+ */
 export function tooltipArtUrl(reference: string): string {
-    return withAssetVersion(`/icons/poe2/${iconFile(reference)}`);
+    return withAssetVersion(
+        reference.startsWith('/')
+            ? reference
+            : `/icons/poe2/${iconFile(reference)}`,
+    );
 }

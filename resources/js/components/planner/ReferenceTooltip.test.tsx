@@ -5,13 +5,14 @@ import type { PlanReference } from '@/lib/planReferences';
 import ReferenceTooltip, { toolkitTooltip } from './ReferenceTooltip';
 
 let coarsePointer = false;
+let tooltipData: TooltipData | null = null;
 
 vi.mock('@/hooks/use-coarse-pointer', () => ({
     useCoarsePointer: () => coarsePointer,
 }));
 
 vi.mock('@/lib/tooltipData', async () => ({
-    useTooltipData: () => DATA,
+    useTooltipData: () => tooltipData,
     tooltipArtUrl: (reference: string) => reference,
 }));
 
@@ -21,6 +22,7 @@ vi.mock('@/components/planner/NotableTreeMap', () => ({
 
 beforeEach(() => {
     coarsePointer = false;
+    tooltipData = DATA;
 });
 
 const HEADER = { left: 'L', middle: 'M', right: 'R' };
@@ -173,4 +175,73 @@ test('a second tap on the trigger closes the pinned tooltip', () => {
     fireEvent.click(trigger);
 
     expect(card()).toBeNull();
+});
+
+test("shows the app's card while the tooltip data is not in, and when the toolkit cannot build it", () => {
+    tooltipData = null;
+
+    const { rerender } = render(
+        <ReferenceTooltip reference={NOTABLE}>
+            <span>chip</span>
+        </ReferenceTooltip>,
+    );
+
+    fireEvent.mouseEnter(screen.getByText('chip').parentElement!, {
+        clientX: 10,
+        clientY: 10,
+    });
+
+    expect(screen.getByText('Gathering Winds')).toBeTruthy();
+    expect(document.querySelector('.game-tooltip')).toBeNull();
+
+    // A gem whose data lacks what tooltip-core reads (an older era's) throws.
+    tooltipData = DATA;
+    rerender(
+        <ReferenceTooltip
+            reference={reference({
+                type: 'gem',
+                name: 'Old Gem',
+                gem: { name: 'Old Gem' } as never,
+            })}
+        >
+            <span>chip</span>
+        </ReferenceTooltip>,
+    );
+
+    expect(screen.getByText('Old Gem')).toBeTruthy();
+    expect(document.querySelector('.game-tooltip')).toBeNull();
+});
+
+test('Alt holds only the tooltip that was open when it went down', () => {
+    render(
+        <>
+            <ReferenceTooltip reference={NOTABLE}>
+                <span>first</span>
+            </ReferenceTooltip>
+            <ReferenceTooltip
+                reference={reference({
+                    name: 'Other',
+                    node: { name: 'Other', stats: [], isNotable: true },
+                })}
+            >
+                <span>second</span>
+            </ReferenceTooltip>
+        </>,
+    );
+
+    const first = screen.getByText('first').parentElement!;
+    const second = screen.getByText('second').parentElement!;
+
+    fireEvent.mouseEnter(first, { clientX: 10, clientY: 10 });
+    fireEvent.keyDown(window, { key: 'Alt' });
+    fireEvent.mouseLeave(first);
+
+    // The pointer crosses the second chip on its way to the held tooltip.
+    fireEvent.mouseEnter(second, { clientX: 30, clientY: 30 });
+    fireEvent.mouseLeave(second);
+
+    expect(card()).not.toBeNull();
+    expect(
+        screen.queryByText('Other', { selector: '.poe2-tooltip__title *' }),
+    ).toBeNull();
 });

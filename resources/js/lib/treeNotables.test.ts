@@ -48,7 +48,7 @@ describe('reconcileNotablePriority', () => {
 });
 
 describe('notableReference', () => {
-    it('builds a notable reference with joined stat lines', () => {
+    it('builds a notable reference with joined stat lines and the node tooltip-react draws', () => {
         expect(notableReference(data, 1)).toEqual({
             type: 'notable',
             id: 'Fire Mastery',
@@ -56,6 +56,10 @@ describe('notableReference', () => {
             category: 'Notable',
             tooltip: '+10% fire',
             color: null,
+            node: expect.objectContaining({
+                name: 'Fire Mastery',
+                stats: ['+10% fire'],
+            }),
         });
     });
 
