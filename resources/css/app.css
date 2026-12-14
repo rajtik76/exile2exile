@@ -25,35 +25,37 @@
     src: url('../fonts/cinzel/cinzel-700.woff2') format('woff2');
 }
 
-/* Fontin by Jos Buivenga (exljbris) - the Path of Exile UI typeface, self-hosted
-   and free for commercial use. Used for the passive-tree node tooltips. */
+/* A font by Jos Buivenga (exljbris) -> www.exljbris.com */
+/* Fontin, the Path of Exile UI typeface. Its license forbids distributing the
+   files, so they are not in the repository: tools/fetch-fonts.mjs downloads them
+   from the author's site before every build. */
 @font-face {
     font-family: 'Fontin';
     font-style: normal;
     font-weight: 400;
     font-display: swap;
-    src: url('../fonts/fontin/Fontin-Regular.woff') format('woff');
+    src: url('../fonts/fontin/Fontin-Regular.ttf') format('truetype');
 }
 @font-face {
     font-family: 'Fontin';
     font-style: italic;
     font-weight: 400;
     font-display: swap;
-    src: url('../fonts/fontin/Fontin-Italic.woff') format('woff');
+    src: url('../fonts/fontin/Fontin-Italic.ttf') format('truetype');
 }
 @font-face {
     font-family: 'Fontin';
     font-style: normal;
     font-weight: 700;
     font-display: swap;
-    src: url('../fonts/fontin/Fontin-Bold.woff') format('woff');
+    src: url('../fonts/fontin/Fontin-Bold.ttf') format('truetype');
 }
 @font-face {
     font-family: 'Fontin SmallCaps';
     font-style: normal;
     font-weight: 400;
     font-display: swap;
-    src: url('../fonts/fontin/Fontin-SmallCaps.woff') format('woff');
+    src: url('../fonts/fontin/Fontin-SmallCaps.ttf') format('truetype');
 }
 
 /* Exile to Exile brand faces - self-hosted (via Bunny Fonts), no external CDN.

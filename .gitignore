@@ -5,6 +5,8 @@
 /public/build
 /public/fonts-manifest.dev.json
 /public/hot
+# Fontin may not be redistributed; tools/fetch-fonts.mjs downloads it before a build.
+/resources/fonts/fontin
 /public/storage
 # GGPK-derived game data + art. Not committed: it is GGG's, regenerated from the CDN.
 # Tests and a fresh clone rebuild the JSON with `npm run refresh:data:json` (icons/webp

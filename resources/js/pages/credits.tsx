@@ -42,9 +42,17 @@ export default function Credits() {
 
             <LegalSection heading="Typefaces and artwork">
                 <p>
-                    Headings and text are set in Fontin and Fontin SmallCaps by
-                    Jos Buivenga (exljbris), small interface text in Archivo by
-                    Omnibus-Type. All fonts are self-hosted.
+                    Headings and text are set in Fontin and Fontin SmallCaps by{' '}
+                    <a
+                        href="https://www.exljbris.nl"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="link"
+                    >
+                        Jos Buivenga (exljbris)
+                    </a>
+                    , small interface text in Archivo by Omnibus-Type. All fonts
+                    are self-hosted.
                 </p>
                 <p>
                     The artwork on this site (the tools shelf, its icons, the

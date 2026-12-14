@@ -3,9 +3,9 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
-        "build:ssr": "vite build && vite build --ssr",
-        "dev": "vite",
+        "build": "node tools/fetch-fonts.mjs && vite build",
+        "build:ssr": "node tools/fetch-fonts.mjs && vite build && vite build --ssr",
+        "dev": "node tools/fetch-fonts.mjs && vite",
         "format": "prettier --write resources/",
         "format:check": "prettier --check resources/",
         "lint": "eslint . --fix",
