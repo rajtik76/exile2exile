@@ -52,6 +52,23 @@ const FIXTURE_DATA = {
     bounds: { min_x: -100, min_y: -100, max_x: 100, max_y: 100 },
 } as unknown as TreeData;
 
+vi.mock('@/lib/tooltipData', () => ({
+    useTooltipData: () => ({
+        colours: {},
+        keywords: {},
+        art: {
+            passive: {
+                headers: {
+                    notable: { left: 'L', middle: 'M', right: 'R' },
+                },
+            },
+            pin: { pin: 'P', close: 'C', background: 'B' },
+        },
+        anointments: {},
+    }),
+    tooltipArtUrl: (reference: string) => reference,
+}));
+
 vi.mock('@/lib/useTreeData', () => ({
     useTreeData: () => ({
         data: FIXTURE_DATA,
@@ -347,6 +364,38 @@ test('a mouse press keeps the hover tooltip until the press turns into a pan', (
     act(() => {
         latestTreeViewProps.onNodeHover?.(null);
     });
+
+    expect(screen.queryByText('Test Notable')).toBeNull();
+});
+
+test('Alt holds the hover tooltip after the pointer leaves the node and lets the pointer onto it', () => {
+    coarsePointer = false;
+
+    render(
+        <PassiveTreeView
+            editable
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [] }}
+            onAllocationChange={vi.fn()}
+        />,
+    );
+
+    act(() => {
+        latestTreeViewProps.onNodeHover?.(101);
+    });
+    fireEvent.keyDown(window, { key: 'Alt' });
+    act(() => {
+        latestTreeViewProps.onNodeHover?.(null);
+    });
+
+    const tooltip = screen.getByText('Test Notable').closest('.absolute');
+
+    expect(tooltip?.className).toContain('pointer-events-auto');
+
+    fireEvent.keyUp(window, { key: 'Alt' });
 
     expect(screen.queryByText('Test Notable')).toBeNull();
 });

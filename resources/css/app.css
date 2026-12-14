@@ -969,3 +969,34 @@
 .pl-text-3xl {
     font-size: clamp(1.9em, 4vw, 2.75em);
 }
+
+/* Passive tree node tooltip (@poe2-toolkit/tooltip-react). Colours come from the
+   game data; only the face, sizes and backdrop are set here. Titles use Fontin
+   SmallCaps, a notable's and keystone's the larger regular cut, as in game. The
+   title's size is an inline style of the toolkit's, hence the !important. */
+.node-tooltip {
+    --poe2-tooltip-font: 'Fontin', Georgia, serif;
+    --poe2-tooltip-background: rgba(0, 0, 0, 0.85);
+    font-size: 14px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+}
+.node-tooltip .poe2-tooltip__title {
+    font-family: 'Fontin SmallCaps', 'Fontin', Georgia, serif;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.node-tooltip:is([data-frame='notable'], [data-frame='keystone'])
+    > .poe2-tooltip__header
+    .poe2-tooltip__title {
+    font-family: 'Fontin', Georgia, serif;
+    font-size: 20px !important;
+}
+@media (width >= 40rem) {
+    .node-tooltip {
+        font-size: 16px;
+    }
+    .node-tooltip:is([data-frame='notable'], [data-frame='keystone'])
+        > .poe2-tooltip__header
+        .poe2-tooltip__title {
+        font-size: 26px !important;
+    }
+}

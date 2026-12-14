@@ -3,15 +3,6 @@ import { expect, test } from 'vitest';
 import { BulletList, GemTooltipBody, ModLines, TooltipCard } from './tooltip';
 import type { TooltipRarityFrame } from './tooltipText';
 
-/**
- * Regression coverage for a bug where a passive tree node's tooltip (frame
- * `normal`) rendered its stat/flavour text in FontinSmallCaps - a real distinct
- * font file, not a CSS text-transform, so lowercase prose in it reads as
- * shouting. `notable`/`keystone` already got the regular face for their body;
- * `normal` needed the same treatment (its title keeps the small `normal` face
- * either way - only the body text was wrong).
- */
-
 const ACCENT = { text: '#fff', edge: '#fff', glow: 'rgba(0,0,0,0)' };
 
 // Each call renders into its own container and is queried via `within` that
@@ -27,13 +18,6 @@ function renderCard(frame: TooltipRarityFrame) {
 
     return within(container).getByText('Body text');
 }
-
-test('a normal-frame (passive tree node) tooltip renders its body in the regular face, not small caps', () => {
-    const body = renderCard('normal');
-
-    expect(body.style.fontFamily).toContain('Fontin');
-    expect(body.style.fontFamily).not.toContain('SmallCaps');
-});
 
 test('notable and keystone frames keep the regular body face', () => {
     expect(renderCard('notable').style.fontFamily).not.toContain('SmallCaps');

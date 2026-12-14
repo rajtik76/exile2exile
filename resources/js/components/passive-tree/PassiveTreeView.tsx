@@ -1,3 +1,4 @@
+import { useTooltipPin } from '@poe2-toolkit/tooltip-react';
 import {
     allocatedBoundsWithCentre,
     allocatedVariantOption,
@@ -7,7 +8,6 @@ import {
     buildScene,
     buildTreeGraph,
     chooseVariant,
-    chosenAttributeOption,
     nodeBounds,
     pointUsage,
     shownNode,
@@ -40,6 +40,7 @@ import type {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { centreSprites } from '@/lib/classCatalog';
+import { useTooltipData } from '@/lib/tooltipData';
 import { TREE_VERSION } from '@/lib/tree-scene';
 import { useTreeData } from '@/lib/useTreeData';
 import { FOCUS_RING, PLAQUE } from './chrome';
@@ -194,6 +195,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // The only consumer that blits the GGG sprite sheets, so the only one that asks for
     // them - see {@link useTreeData} on why the atlases are opt-in.
     const { data, resources, error } = useTreeData({ resources: true });
+    const tooltipData = useTooltipData();
     const budget = data?.points;
 
     const [hovered, setHovered] = useState<number | null>(null);
@@ -314,6 +316,22 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         x: 0,
         y: 0,
     });
+
+    // Alt (Option) holds the cursor tooltip still so the pointer can reach its
+    // keyword links and pin (tooltip-react's hook owns the keys). The held node and
+    // where the tooltip stood are captured the moment the hold starts, and dropped
+    // once it ends, so moving off the node or onto the tooltip keeps it.
+    const pin = useTooltipPin();
+    const [heldTip, setHeldTip] = useState<{
+        skill: number;
+        pointer: { x: number; y: number };
+    } | null>(null);
+
+    if (pin.held && heldTip === null && hovered !== null && !coarsePointer) {
+        setHeldTip({ skill: hovered, pointer });
+    } else if (!pin.held && heldTip !== null) {
+        setHeldTip(null);
+    }
 
     // Always pass the active class and ascendancy so per-class and per-ascendancy
     // node overrides (icons) apply even before anything is allocated; `allocated`
@@ -870,7 +888,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') {
+            // A pinned tooltip closes first (tooltip-react's hook unpins it).
+            if (event.key !== 'Escape' || pin.pinned) {
                 return;
             }
 
@@ -890,7 +909,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         window.addEventListener('keydown', onKey);
 
         return () => window.removeEventListener('keydown', onKey);
-    }, [picker, fullscreen, onFullscreenChange]);
+    }, [picker, fullscreen, onFullscreenChange, pin.pinned]);
 
     /* ------------------------------------------------------ derived view */
 
@@ -900,11 +919,9 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // an allocated variant node's pick (its first option until one is chosen).
     const nodeAsShown = (skill: number): TreeNode | null =>
         (data && shownNode(data, skill, viewAllocation)) ?? null;
-    const hoveredNode = hovered !== null ? nodeAsShown(hovered) : null;
-    const hoveredKind =
-        hovered !== null && scene
-            ? scene.nodes.find((node) => node.skill === hovered)?.kind
-            : null;
+    // The cursor tooltip's node: the held one while Alt or the pin holds it.
+    const cursorSkill = heldTip?.skill ?? hovered;
+    const cursorNode = cursorSkill !== null ? nodeAsShown(cursorSkill) : null;
     const pickerNode = picker ? nodeAsShown(picker.skill) : null;
     const pickerBase = picker && data ? data.nodes[picker.skill] : null;
     const pickerKind =
@@ -913,10 +930,6 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             : null;
     // The tap-revealed node (touch), resolved exactly like the hovered one.
     const tapNode = tapDetail ? nodeAsShown(tapDetail.skill) : null;
-    const tapKind =
-        tapDetail && scene
-            ? scene.nodes.find((node) => node.skill === tapDetail.skill)?.kind
-            : null;
 
     const zoomBar = (
         <ZoomBar
@@ -1125,24 +1138,21 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 )}
 
                 {!coarsePointer &&
-                    hoveredNode &&
-                    hoveredKind &&
-                    hovered !== picker?.skill && (
+                    tooltipData &&
+                    cursorNode &&
+                    cursorNode.skill !== picker?.skill && (
                         <NodeTooltip
-                            node={hoveredNode}
-                            kind={hoveredKind}
-                            pointer={pointer}
+                            node={cursorNode}
+                            tooltipData={tooltipData}
+                            pointer={heldTip?.pointer ?? pointer}
                             stage={stageEl}
                             allocated={
                                 allocation?.allocated.includes(
-                                    hoveredNode.skill,
+                                    cursorNode.skill,
                                 ) ?? false
                             }
-                            attributeOption={chosenAttributeOption(
-                                hoveredNode,
-                                allocation ?? undefined,
-                            )}
-                            jewel={allocation?.jewels?.[hoveredNode.skill]}
+                            jewel={allocation?.jewels?.[cursorNode.skill]}
+                            pin={pin}
                         />
                     )}
 
@@ -1151,13 +1161,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     picker (an interactive tooltip, editable only) takes over for
                     its node, so suppress this one while a picker is open. */}
                 {coarsePointer &&
+                    tooltipData &&
                     tapDetail &&
                     tapNode &&
-                    tapKind &&
                     picker?.skill !== tapDetail.skill && (
                         <NodeTooltip
                             node={tapNode}
-                            kind={tapKind}
+                            tooltipData={tooltipData}
                             pointer={pointer}
                             stage={stageEl}
                             allocated={
@@ -1166,22 +1176,19 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                 ) ?? false
                             }
                             anchor={tapDetail.screen}
-                            attributeOption={chosenAttributeOption(
-                                tapNode,
-                                allocation ?? undefined,
-                            )}
                             jewel={allocation?.jewels?.[tapDetail.skill]}
                         />
                     )}
 
                 {editable &&
+                    tooltipData &&
                     picker &&
                     pickerNode &&
                     pickerBase &&
                     pickerKind && (
                         <NodeTooltip
                             node={pickerNode}
-                            kind={pickerKind}
+                            tooltipData={tooltipData}
                             pointer={pointer}
                             stage={stageEl}
                             allocated={
@@ -1189,10 +1196,6 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                 false
                             }
                             anchor={picker.screen}
-                            attributeOption={chosenAttributeOption(
-                                pickerNode,
-                                allocation ?? undefined,
-                            )}
                             pick={
                                 pickerBase?.isMultipleChoiceVariant
                                     ? {

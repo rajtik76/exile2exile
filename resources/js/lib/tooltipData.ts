@@ -1,0 +1,66 @@
+import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
+import type { TooltipData } from '@poe2-toolkit/tooltip-core';
+import { useEffect, useState } from 'react';
+import { withAssetVersion } from '@/lib/assetVersion';
+import { TREE_BASE } from '@/lib/tree-scene';
+
+/**
+ * The passive tree's tooltip data (tooltip-extractor's `tooltips.json`): the game's
+ * text colours, keyword popups, header art and anointment items. Always the live
+ * patch's, also under an archived tree: its colours and popups still apply, and its
+ * art is the only one on disk.
+ */
+let tooltipData: TooltipData | null = null;
+let tooltipDataPromise: Promise<TooltipData> | null = null;
+
+/** Fetch `tooltips.json` once; every caller shares the same request. */
+export function loadTooltipData(): Promise<TooltipData> {
+    tooltipDataPromise ??= fetch(withAssetVersion(`${TREE_BASE}/tooltips.json`))
+        .then((response) => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            return response.json() as Promise<TooltipData>;
+        })
+        .then((loaded) => (tooltipData = loaded))
+        .catch((error: unknown) => {
+            tooltipDataPromise = null;
+
+            throw error;
+        });
+
+    return tooltipDataPromise;
+}
+
+/** The tooltip data, null until loaded (and while a load failed). */
+export function useTooltipData(): TooltipData | null {
+    const [data, setData] = useState(tooltipData);
+
+    useEffect(() => {
+        if (data !== null) {
+            return;
+        }
+
+        let cancelled = false;
+
+        loadTooltipData()
+            .then((loaded) => {
+                if (!cancelled) {
+                    setData(loaded);
+                }
+            })
+            .catch(() => undefined);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [data]);
+
+    return data;
+}
+
+/** The URL of a tooltip image's PNG, given a UI sprite name or a DDS path. */
+export function tooltipArtUrl(reference: string): string {
+    return withAssetVersion(`/icons/poe2/${iconFile(reference)}`);
+}

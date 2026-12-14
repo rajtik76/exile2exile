@@ -1,3 +1,4 @@
+import type { TooltipData } from '@poe2-toolkit/tooltip-core';
 import type { JewelInfo, TreeNode } from '@poe2-toolkit/tree-core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
@@ -10,13 +11,41 @@ const NODE = {
     flavourText: 'Stand fast.',
 } as unknown as TreeNode;
 
+const HEADER = { left: 'L', middle: 'M', right: 'R' };
+
+const TOOLTIP_DATA: TooltipData = {
+    colours: {
+        skillpopuptitle: '#f9e6ca',
+        magic: '#8888ff',
+        unique: '#af6025',
+    },
+    keywords: {},
+    art: {
+        passive: {
+            headers: {
+                normal: HEADER,
+                notable: HEADER,
+                keystone: HEADER,
+                jewel: HEADER,
+            },
+        },
+        pin: { pin: 'P', close: 'C', background: 'B' },
+    },
+    anointments: {
+        Ire: {
+            name: 'Diluted Liquid Ire',
+            icon: 'Art/2DItems/Currency/DistilledEmotions/DilutedDistilledIre.dds',
+        },
+    },
+} as unknown as TooltipData;
+
 const POINTER = { x: 40, y: 40 };
 
 test('renders the node title, stat lines and flavour text', function () {
     render(
         <NodeTooltip
             node={NODE}
-            kind="notable"
+            tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
             allocated={false}
@@ -24,46 +53,86 @@ test('renders the node title, stat lines and flavour text', function () {
     );
 
     expect(screen.getByText('Heavy Buffer')).toBeTruthy();
-    // Numbers are split into their own highlighted spans, so match by fragment.
-    expect(screen.getByText('% increased Armour')).toBeTruthy();
+    expect(screen.getByText('10% increased Armour')).toBeTruthy();
     expect(screen.getByText('Stand fast.')).toBeTruthy();
     expect(screen.queryByText('Allocated')).toBeNull();
 });
 
-test('a nameless node falls back to its skill id and marks allocation', function () {
+test('marks an allocated node', function () {
     render(
         <NodeTooltip
-            node={{ skill: 7, stats: [] } as unknown as TreeNode}
-            kind="normal"
+            node={NODE}
+            tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
             allocated
         />,
     );
 
-    expect(screen.getByText('#7')).toBeTruthy();
     expect(screen.getByText('Allocated')).toBeTruthy();
 });
 
-test("a chosen attribute option's stats replace the base node's", function () {
-    render(
+test('only a picker tooltip takes the pointer', function () {
+    const { container, rerender } = render(
         <NodeTooltip
             node={NODE}
-            kind="attribute"
+            tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
             allocated
-            attributeOption={{
-                id: 102,
-                name: 'Intelligence',
-                stats: ['+5 to Intelligence'],
-                icon: '',
+        />,
+    );
+
+    expect(container.firstElementChild?.className).toContain(
+        'pointer-events-none',
+    );
+
+    rerender(
+        <NodeTooltip
+            node={NODE}
+            tooltipData={TOOLTIP_DATA}
+            pointer={POINTER}
+            stage={null}
+            allocated
+            anchor={{ x: 100, y: 100 }}
+            pick={{
+                kind: 'attribute',
+                onPick: vi.fn(),
+                onClear: vi.fn(),
             }}
         />,
     );
 
-    expect(screen.getByText('to Intelligence')).toBeTruthy();
-    expect(screen.queryByText('% increased Armour')).toBeNull();
+    expect(container.firstElementChild?.className).toContain(
+        'pointer-events-auto',
+    );
+});
+
+test('a held tooltip takes the pointer and pins from its corner button', function () {
+    const toggle = vi.fn();
+    const { container } = render(
+        <NodeTooltip
+            node={NODE}
+            tooltipData={TOOLTIP_DATA}
+            pointer={POINTER}
+            stage={null}
+            allocated={false}
+            pin={{
+                frozen: true,
+                pinned: false,
+                held: true,
+                toggle,
+                unpin: vi.fn(),
+            }}
+        />,
+    );
+
+    expect(container.firstElementChild?.className).toContain(
+        'pointer-events-auto',
+    );
+
+    fireEvent.click(screen.getByRole('button'));
+    expect(toggle).toHaveBeenCalledTimes(1);
 });
 
 test('the attribute picker offers every choice and clears the path', function () {
@@ -73,7 +142,7 @@ test('the attribute picker offers every choice and clears the path', function ()
     render(
         <NodeTooltip
             node={NODE}
-            kind="attribute"
+            tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
             allocated
@@ -112,7 +181,7 @@ test('a variant picker lists every effect, marks the current one and picks by ef
     render(
         <NodeTooltip
             node={NODE}
-            kind="ascendancyNotable"
+            tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
             allocated
@@ -160,7 +229,7 @@ test('a socketed jewel shows its name, base and mod lines', function () {
                     stats: [],
                 } as unknown as TreeNode
             }
-            kind="jewel"
+            tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
             allocated
@@ -173,18 +242,21 @@ test('a socketed jewel shows its name, base and mod lines', function () {
     expect(screen.getByText('% increased Fire Damage')).toBeTruthy();
 });
 
-test("lists a notable's anointment recipe", function () {
+test("shows a notable's anointment items as icons named on hover", function () {
     render(
         <NodeTooltip
-            node={{ ...NODE, recipe: ['Paranoia', 'Greed', 'Isolation'] }}
-            kind="notable"
+            node={{ ...NODE, recipe: ['Ire'] }}
+            tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
             allocated={false}
         />,
     );
 
-    expect(
-        screen.getByText('Anointment: Paranoia, Greed, Isolation'),
-    ).toBeTruthy();
+    const icon = screen.getByTitle('Diluted Liquid Ire');
+
+    expect(icon.getAttribute('src')).toContain(
+        '/icons/poe2/Art/2DItems/Currency/DistilledEmotions/DilutedDistilledIre.png',
+    );
+    expect(screen.queryByText(/Anointment/)).toBeNull();
 });

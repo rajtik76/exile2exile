@@ -8,6 +8,7 @@ import type {
     GemTooltipArt,
     ReferenceSprite,
 } from '@/lib/planReferences';
+import { tooltipArtUrl } from '@/lib/tooltipData';
 import {
     gemDisplayOrder,
     gemEffectRows,
@@ -26,8 +27,8 @@ export { rarityFrame, rarityTone } from './tooltipText';
 export type { TooltipAccent, TooltipRarityFrame } from './tooltipText';
 
 /**
- * Shared tooltip system. Every tooltip in the project (item, gem, rune,
- * passive-tree node, ...) is composed from these same blocks and tokens
+ * Shared tooltip system. Every tooltip in the project (item, gem, rune, ...)
+ * except the passive tree's own (tooltip-react) is composed from these same blocks and tokens
  * - never hand-roll a new tooltip or bespoke styles, just assemble these.
  */
 
@@ -190,18 +191,38 @@ export function TooltipRule({ color = '#c9a24a' }: { color?: string }) {
  * (`SoulCore`) and the game renders both with the currency banner; there is no
  * separate rune/soul-core header art in the GGPK (verified: `itemsheaderrune*` /
  * `itemsheadersoulcore*` don't exist, `itemsheadercurrency*` does and matches the
- * in-game tooltip). `normal`/`notable`/`keystone` are the passive tree's own
- * banners (`NormalPassiveHeader*`/`NotablePassiveHeader*`/`KeystonePassiveHeader*`
- * GGPK art, a distinct texture set per tier, pixel-checked against real in-game
- * tree tooltips - an ascendancy notable reuses the plain `notable` banner, it has
- * no distinct art of its own). `notable` and `keystone` also switch the title to
+ * in-game tooltip). `notable`/`keystone` are a planner notable reference's: the
+ * passive tree's own banners, which tooltip-extractor writes under their GGPK sprite
+ * names (see {@link PASSIVE_HEADER_ART}). They also switch the title to
  * {@link NOTABLE_TITLE_COLOR} and a larger FontinRegular face, matching the
- * game's own tooltip rather than the smaller FontinSmallCaps `normal` and every
- * other frame use. Gems use no frame at all - {@link ReferenceTooltip} paints
+ * game's own tooltip rather than the smaller FontinSmallCaps every other frame
+ * uses. Gems use no frame at all - {@link ReferenceTooltip} paints
  * their `hoverImage` behind the header instead, matching the game's own gem
  * tooltip, which has no carved banner. (The type and the `rarityFrame` mapping
  * live in {@link ./tooltipText} and are re-exported above.)
  */
+
+/** The passive banners' GGPK sprite names, less the `Left`/`Middle`/`Right` suffix. */
+const PASSIVE_HEADER_ART: Partial<Record<TooltipRarityFrame, string>> = {
+    notable: 'Art/2DArt/UIImages/InGame/NotablePassiveHeader',
+    keystone: 'Art/2DArt/UIImages/InGame/KeystonePassiveHeader',
+};
+
+const HEADER_PART = { left: 'Left', middle: 'Middle', right: 'Right' } as const;
+
+/** The PNG of one part of a frame's banner. */
+function headerArtUrl(
+    frame: TooltipRarityFrame,
+    part: keyof typeof HEADER_PART,
+): string {
+    const passive = PASSIVE_HEADER_ART[frame];
+
+    return passive
+        ? tooltipArtUrl(`${passive}${HEADER_PART[part]}`)
+        : withAssetVersion(
+              `/icons/poe2/ui/tooltip-header-${frame}-${part}.png`,
+          );
+}
 
 /**
  * One end cap of the rarity banner (the game's own carved corner art - a
@@ -221,9 +242,7 @@ function HeaderCap({
         <img
             aria-hidden
             alt=""
-            src={withAssetVersion(
-                `/icons/poe2/ui/tooltip-header-${frame}-${side}.png`,
-            )}
+            src={headerArtUrl(frame, side)}
             className="pointer-events-none absolute top-0 h-full w-auto max-w-none"
             style={{ [side]: 0 }}
         />
@@ -232,12 +251,12 @@ function HeaderCap({
 
 /**
  * Shared tooltip card: a framed panel with an icon-led header and an optional
- * body. Every hover tooltip (item, gem, rune, tree node) is built from this.
+ * body. Every hover tooltip (item, gem, rune, notable reference) is built from this.
  * Pass `frame` (an item's rarity, or `currency` for runes/soul cores) to draw the
  * game's own carved header banner; pass `backgroundImage` (a gem's hover art) to
  * paint full-card art behind everything instead, matching the game's own gem
  * tooltip, which has no carved banner. Neither prop set gives a plain hairline
- * header (runes/tree nodes with no art of their own).
+ * header (runes with no art of their own).
  */
 export function TooltipCard({
     accent,
@@ -285,11 +304,6 @@ export function TooltipCard({
     // matched against real in-game tree tooltip screenshots) - `normal` keeps the
     // smaller FontinSmallCaps every other frame uses.
     const isBigTitleFrame = frame === 'notable' || frame === 'keystone';
-    // `normal` is only ever a passive tree node's frame (see `NODE_FRAME`), never
-    // an item's - its body is prose (mod/flavour text) same as notable/keystone,
-    // so it needs the same FontinSmallCaps-renders-as-uppercase escape hatch even
-    // though its title stays the small `normal` face/size.
-    const isProseBodyFrame = isBigTitleFrame || frame === 'normal';
 
     return (
         <div
@@ -348,7 +362,7 @@ export function TooltipCard({
                                 backgroundPosition: 'center',
                                 backgroundSize: '100% 100%',
                                 backgroundRepeat: 'no-repeat',
-                                backgroundImage: `url(${withAssetVersion(`/icons/poe2/ui/tooltip-header-${frame}-middle.png`)})`,
+                                backgroundImage: `url(${headerArtUrl(frame, 'middle')})`,
                             }}
                         />
                         <HeaderCap frame={frame} side="left" />
@@ -419,7 +433,7 @@ export function TooltipCard({
                     // FontinSmallCaps is a real distinct font file (not a CSS
                     // text-transform), so mod text left on it renders visually as
                     // if it were all-caps - correct for a title, wrong for prose.
-                    style={isProseBodyFrame ? FONTIN_REGULAR : FONTIN}
+                    style={isBigTitleFrame ? FONTIN_REGULAR : FONTIN}
                 >
                     {children}
                 </div>
