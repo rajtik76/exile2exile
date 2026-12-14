@@ -85,7 +85,6 @@ export default function ReferenceTooltip({
 }) {
     const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
     const triggerRef = useRef<HTMLSpanElement>(null);
-    const tooltipData = useTooltipData();
 
     const isOpen = cursor !== null;
 
@@ -129,6 +128,8 @@ export default function ReferenceTooltip({
     const isGem = type === 'gem';
     const isRune = type === 'rune';
     const isNotable = type === 'notable';
+    // Fetched the first time a notable's tooltip opens, not with the page.
+    const tooltipData = useTooltipData(isNotable && cursor !== null);
 
     // A gem's header shows its primary tag ("Spell", "Attack", "Warcry", ...) as
     // the subtitle, same as the game's own tooltip - the body's own tag list below

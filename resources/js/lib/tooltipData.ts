@@ -33,12 +33,16 @@ export function loadTooltipData(): Promise<TooltipData> {
     return tooltipDataPromise;
 }
 
-/** The tooltip data, null until loaded (and while a load failed). */
-export function useTooltipData(): TooltipData | null {
+/**
+ * The tooltip data, null until loaded (and while a load failed). Nothing is fetched
+ * while `enabled` is false, so a page whose tooltips are not open yet (a build
+ * guide's reference chips) does not download it up front.
+ */
+export function useTooltipData(enabled = true): TooltipData | null {
     const [data, setData] = useState(tooltipData);
 
     useEffect(() => {
-        if (data !== null) {
+        if (data !== null || !enabled) {
             return;
         }
 
@@ -55,7 +59,7 @@ export function useTooltipData(): TooltipData | null {
         return () => {
             cancelled = true;
         };
-    }, [data]);
+    }, [data, enabled]);
 
     return data;
 }
