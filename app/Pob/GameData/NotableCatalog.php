@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Pob\GameData;
 
-use App\Tree\TreeMarkup;
-
 /**
  * Notable/keystone passives and their sprite-atlas icons, built from the GGPK-derived
  * passive tree the renderer draws from.
@@ -47,7 +45,7 @@ final class NotableCatalog
                     continue;
                 }
 
-                $name = TreeMarkup::plain((string) ($node['name'] ?? ''));
+                $name = (string) ($node['name'] ?? '');
 
                 if ($name === '') {
                     continue;
@@ -57,7 +55,7 @@ final class NotableCatalog
 
                 $index[$name] = [
                     'stats' => is_array($node['stats'] ?? null)
-                        ? TreeMarkup::plainLines($node['stats'])
+                        ? array_values(array_filter($node['stats'], is_string(...)))
                         : [],
                     'ascendancy' => isset($node['ascendancyId']),
                     'keystone' => ! empty($node['isKeystone']),

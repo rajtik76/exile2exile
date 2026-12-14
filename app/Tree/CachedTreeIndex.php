@@ -133,7 +133,7 @@ final class CachedTreeIndex implements TreeIndex
     private function hasStatLine(array $stats, string $pattern): bool
     {
         foreach ($stats as $stat) {
-            foreach (explode("\n", TreeMarkup::plain((string) $stat)) as $line) {
+            foreach (explode("\n", (string) $stat) as $line) {
                 if (preg_match($pattern, trim($line)) === 1) {
                     return true;
                 }
@@ -161,11 +161,11 @@ final class CachedTreeIndex implements TreeIndex
 
             foreach ($node['variantEffects'] ?? [] as $variant) {
                 $effect = (int) ($variant['effect'] ?? 0);
-                $variants[$effect] = TreeMarkup::plain((string) ($effects[$effect]['name'] ?? $node['name'] ?? ''));
+                $variants[$effect] = (string) ($effects[$effect]['name'] ?? $node['name'] ?? '');
             }
 
             $index[(int) $id] = [
-                'name' => TreeMarkup::plain((string) ($node['name'] ?? '')),
+                'name' => (string) ($node['name'] ?? ''),
                 'kind' => $this->kind($node),
                 'variants' => $variants,
             ];
