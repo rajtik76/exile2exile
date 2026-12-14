@@ -1,23 +1,8 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { withAssetVersion } from '@/lib/assetVersion';
-import type {
-    GemGrantedSkill,
-    GemRequires,
-    GemScaling,
-    GemTooltipArt,
-    ReferenceSprite,
-} from '@/lib/planReferences';
-import {
-    gemDisplayOrder,
-    gemEffectRows,
-    gemLevelSpan,
-    gemQualityLines,
-    gemStatLines,
-    rangeText,
-    splitNumberedText,
-} from './tooltipText';
-import type { GemEffectRow, GemStatSetLines } from './tooltipText';
+import type { ReferenceSprite } from '@/lib/planReferences';
+import { splitNumberedText } from './tooltipText';
 import type { TooltipAccent, TooltipRarityFrame } from './tooltipText';
 
 // The pure palette/number helpers live in tooltipText.ts (unit-tested there);
@@ -26,49 +11,25 @@ export { rarityFrame, rarityTone } from './tooltipText';
 export type { TooltipAccent, TooltipRarityFrame } from './tooltipText';
 
 /**
- * Shared tooltip system. Every tooltip in the project (item, gem, rune, ...)
- * except the passive tree's own (tooltip-react) is composed from these same blocks and tokens
- * - never hand-roll a new tooltip or bespoke styles, just assemble these.
+ * The app's own tooltip blocks, for what tooltip-react does not draw yet: items,
+ * runes and soul cores. Passive nodes, notables and gems are tooltip-react's.
  */
 
 /** Fontin SmallCaps - the game's own tooltip typeface, self-hosted (see app.css). */
 const FONTIN = { fontFamily: "'Fontin SmallCaps', serif" } as const;
 
-/**
- * Fontin's regular (non-small-caps) cut - the game's own face for a gem tooltip's
- * category tags and its italic flavour description, which the game sets in normal
- * case unlike everything else in the card (title, stat labels, mod lines all stay
- * in {@link FONTIN}).
- */
-const FONTIN_REGULAR = { fontFamily: "'Fontin', serif" } as const;
-
-/**
- * Gem tooltip palette, pixel-matched against poe2db's own stylesheet
- * (`--gem-color` and the `.typeLine`/`.secDescrText` rules) rather than guessed -
- * see the tooltip-header-frame investigation this was confirmed against.
- */
-export const GEM_TITLE_COLOR = '#1ba29b';
-/** Subtitle ("Spell") and every stat row's label (e.g. "Cost:") - all but "Requires:". */
-export const GEM_LABEL_COLOR = '#6e9a97';
-/** A rune/soul core's title colour - pixel-matched the same way as the gem palette. */
+/** A rune/soul core's title colour, pixel-matched against poe2db's tooltips. */
 export const RUNE_TITLE_COLOR = '#aa9e82';
 /**
- * Muted grey shared across tooltip bodies: a gem's category tags and its
- * "Requires:" label, the dash inside a numeric range, and a rune's type line
- * ("Rune"/"Soul Core") plus its own "Requires:" label.
+ * Muted grey shared across tooltip bodies: the dash inside a numeric range, and a
+ * rune's type line ("Rune"/"Soul Core") plus its own "Requires:" label.
  */
 export const MUTED_TEXT_COLOR = '#7f7f7f';
-/** The gem's flavour/description text (italic). */
-const GEM_DESC_COLOR = '#baad85';
-
-/** A gem's flavour text, Path of Building's `colorCodes.UNIQUE`. */
-const GEM_FLAVOUR_COLOR = '#af6025';
-
 /**
  * The game's own mod-line blue (same value as the magic-item name colour in
  * {@link rarityTone}, but named separately since its meaning here is "this is a
  * modifier line", not "this item is magic rarity"). Used for item explicit/implicit
- * mods, rune effects, and gem stat lines - anywhere a tooltip lists mechanical
+ * mods and rune effects - anywhere a tooltip lists mechanical
  * effect text rather than flavour or a title.
  */
 export const MOD_TEXT_COLOR = '#8888ff';
@@ -92,7 +53,7 @@ export function BulletList({
     );
 }
 
-/** Small pill used for tooltip tags (gem tags, …). Shares the tooltip palette. */
+/** Small pill used for tooltip tags. Shares the tooltip palette. */
 export function TooltipBadge({
     children,
     color,
@@ -184,11 +145,9 @@ export function TooltipRule({ color = '#c9a24a' }: { color?: string }) {
  * (`SoulCore`) and the game renders both with the currency banner; there is no
  * separate rune/soul-core header art in the GGPK (verified: `itemsheaderrune*` /
  * `itemsheadersoulcore*` don't exist, `itemsheadercurrency*` does and matches the
- * in-game tooltip). Passive nodes and notable references draw tooltip-react's
- * own tooltip, not this card. Gems use no frame at all - {@link ReferenceTooltip} paints
- * their `hoverImage` behind the header instead, matching the game's own gem
- * tooltip, which has no carved banner. (The type and the `rarityFrame` mapping
- * live in {@link ./tooltipText} and are re-exported above.)
+ * in-game tooltip). Passive nodes, notables and gems draw tooltip-react's own
+ * tooltip, not this card. (The type and the `rarityFrame` mapping live in
+ * {@link ./tooltipText} and are re-exported above.)
  */
 
 /**
@@ -220,12 +179,9 @@ function HeaderCap({
 
 /**
  * Shared tooltip card: a framed panel with an icon-led header and an optional
- * body. Every item, gem and rune hover tooltip is built from this.
+ * body. Every item and rune hover tooltip is built from this.
  * Pass `frame` (an item's rarity, or `currency` for runes/soul cores) to draw the
- * game's own carved header banner; pass `backgroundImage` (a gem's hover art) to
- * paint full-card art behind everything instead, matching the game's own gem
- * tooltip, which has no carved banner. Neither prop set gives a plain hairline
- * header (runes with no art of their own).
+ * game's own carved header banner; without it the header is a plain hairline.
  */
 export function TooltipCard({
     accent,
@@ -235,8 +191,6 @@ export function TooltipCard({
     subtitle,
     subtitleColor,
     frame,
-    backgroundImage,
-    headerImage,
     children,
 }: {
     accent: TooltipAccent;
@@ -249,25 +203,8 @@ export function TooltipCard({
     subtitleColor?: string;
     /** An item's rarity, or `currency` for runes/soul cores - draws the game's own carved banner behind the header. */
     frame?: TooltipRarityFrame;
-    /**
-     * A gem's hover-art background (`GemHoverImage`), painted full-card, top-right,
-     * at 80% width - matches the game's own gem tooltip. Mutually exclusive with
-     * `frame` in practice (only items/runes get a `frame`, only gems get this).
-     */
-    backgroundImage?: string | null;
-    /**
-     * A gem's header art (`GemHoverTitle`), painted left-aligned within the header
-     * only, `background-size: contain` - the single-image header a gem tooltip uses
-     * instead of a `frame`'s carved left/middle/right banner (pixel-matched against
-     * poe2db's own `.item-popup--poe2.GemPopup .itemHeader` rule). Left-aligns the
-     * title/subtitle and drops the header icon to match. Mutually exclusive with
-     * `frame`.
-     */
-    headerImage?: string | null;
     children?: React.ReactNode;
 }) {
-    const leftAlign = Boolean(headerImage);
-
     return (
         <div
             className="relative overflow-hidden shadow-2xl backdrop-blur-sm"
@@ -276,31 +213,11 @@ export function TooltipCard({
                 boxShadow: '0 12px 30px rgba(0,0,0,0.7)',
             }}
         >
-            {backgroundImage && (
-                <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                        backgroundImage: `url(${withAssetVersion(backgroundImage)})`,
-                        backgroundPosition: 'right top',
-                        backgroundSize: '80% auto',
-                        backgroundRepeat: 'no-repeat',
-                    }}
-                />
-            )}
-
             <div
-                className={`relative flex items-center gap-3 py-3 ${frame && !headerImage ? 'px-14' : 'px-4'} ${leftAlign ? 'justify-start' : 'justify-center'}`}
+                className={`relative flex items-center justify-center gap-3 py-3 ${frame ? 'px-14' : 'px-4'}`}
                 style={
-                    frame || headerImage
-                        ? headerImage
-                            ? {
-                                  backgroundImage: `url(${withAssetVersion(headerImage)})`,
-                                  backgroundPosition: 'left top',
-                                  backgroundSize: 'contain',
-                                  backgroundRepeat: 'no-repeat',
-                              }
-                            : undefined
+                    frame
+                        ? undefined
                         : {
                               background: `linear-gradient(180deg, ${accent.glow}, transparent)`,
                               borderTop: `2px solid ${accent.edge}`,
@@ -308,7 +225,7 @@ export function TooltipCard({
                           }
                 }
             >
-                {frame && !headerImage && (
+                {frame && (
                     <>
                         {/* Painted first (behind the caps): a later sibling with no
                             z-index still wins the paint order in the same stacking
@@ -334,7 +251,6 @@ export function TooltipCard({
                 )}
 
                 {!frame &&
-                    !headerImage &&
                     (iconNode
                         ? iconNode
                         : icon && (
@@ -346,9 +262,7 @@ export function TooltipCard({
                                   className="relative size-10 shrink-0 rounded-sm object-contain"
                               />
                           ))}
-                <div
-                    className={`relative min-w-0 ${leftAlign ? 'pl-[25px] text-left' : 'text-center'}`}
-                >
+                <div className="relative min-w-0 text-center">
                     {/* Header in Fontin SmallCaps (the game's own tooltip face); the
                         second line smaller. The body below reads in the same face.
                         Both sizes shrink one step below the card's own
@@ -384,7 +298,7 @@ export function TooltipCard({
 
             {children && (
                 <div
-                    className={`relative px-5 py-3 text-sm leading-tight sm:text-base ${leftAlign ? 'text-left' : 'text-center'}`}
+                    className="relative px-5 py-3 text-center text-sm leading-tight sm:text-base"
                     style={FONTIN}
                 >
                     {children}
@@ -483,400 +397,10 @@ const SIGN_GUTTER = '0.6em';
 /** A +/- that opens a line and belongs to the number right after it. */
 const LEADING_SIGN = /^[+-](?=[\d(])/;
 
-/** One label:value row in a gem tooltip's stat block (Tier, Level, Cost, ...). */
-function GemStatRow({
-    label,
-    labelColor = GEM_LABEL_COLOR,
-    children,
-}: {
-    label: string;
-    labelColor?: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div>
-            <span style={{ color: labelColor }}>{label}</span>{' '}
-            <span style={{ color: '#fff' }}>{children}</span>
-        </div>
-    );
-}
-
-/**
- * A gem tooltip's section line: the game's own separator art when the release
- * ships it, the drawn {@link TooltipRule} otherwise.
- */
-function GemRule({ image }: { image: string | null }) {
-    if (!image) {
-        return <TooltipRule color={GEM_TITLE_COLOR} />;
-    }
-
-    return (
-        <div
-            className="my-2 h-[13px] w-full bg-contain bg-center bg-no-repeat"
-            style={{ backgroundImage: `url(${withAssetVersion(image)})` }}
-        />
-    );
-}
-
-/**
- * A gem tooltip's stat lines, every other one over the game's stat-line band as
- * Path of Building draws it (its 2nd, 4th, ... line).
- */
-function GemStatLines({
-    lines,
-    band,
-}: {
-    lines: string[];
-    band: string | null;
-}) {
-    return (
-        <div
-            className="space-y-1 text-center"
-            style={{ color: MOD_TEXT_COLOR }}
-        >
-            {lines.map((line, i) => (
-                // A stat can span lines ("\n"); each still sits on one band.
-                <div
-                    key={i}
-                    className="whitespace-pre-line"
-                    style={
-                        band && i % 2 === 1
-                            ? {
-                                  backgroundImage: `url(${withAssetVersion(band)})`,
-                                  backgroundSize: '100% 100%',
-                              }
-                            : undefined
-                    }
-                >
-                    {renderNumberedText(line)}
-                </div>
-            ))}
-        </div>
-    );
-}
-
-/** A skill's header rows ({@link gemEffectRows}). */
-function GemEffectRows({ rows }: { rows: GemEffectRow[] }) {
-    return (
-        <>
-            {rows.map((row) => (
-                <GemStatRow key={row.label} label={row.label}>
-                    {renderNumberedText(row.value)}
-                </GemStatRow>
-            ))}
-        </>
-    );
-}
-
-/**
- * A skill's stat lines, then each further stat set under its own label between
- * two rules with its attack damage, the way Path of Building's gem tooltip lays
- * them out. A granted support lists its lines with no rule or label at all.
- */
-function GemSkillStats({
-    stats,
-    sets,
-    separator,
-    band,
-    bare = false,
-}: {
-    stats: string[];
-    sets: GemStatSetLines[];
-    separator: string | null;
-    band: string | null;
-    bare?: boolean;
-}) {
-    if (bare) {
-        return (
-            <GemStatLines
-                lines={[...stats, ...sets.flatMap((set) => set.lines)]}
-                band={band}
-            />
-        );
-    }
-
-    return (
-        <>
-            {stats.length > 0 && (
-                <>
-                    <GemRule image={separator} />
-                    <GemStatLines lines={stats} band={band} />
-                </>
-            )}
-
-            {sets.map((set, i) => (
-                <div key={i}>
-                    <GemRule image={separator} />
-                    <p
-                        className="text-center"
-                        style={{ ...FONTIN, color: GEM_TITLE_COLOR }}
-                    >
-                        {set.label}
-                    </p>
-                    {set.attackDamage && (
-                        <div className="text-center">
-                            <GemStatRow label="Attack Damage:">
-                                {renderNumberedText(
-                                    rangeText(set.attackDamage),
-                                )}
-                                %
-                            </GemStatRow>
-                        </div>
-                    )}
-                    <GemRule image={separator} />
-                    <GemStatLines lines={set.lines} band={band} />
-                </div>
-            ))}
-        </>
-    );
-}
-
-/**
- * A skill the gem grants besides its own, as Path of Building lists it: its name
- * as a heading, its own rows, weapon requirement and description, then its
- * stats. A granted support has no heading and shows its stat lines only.
- */
-function GemGrantedSkillBlock({
-    skill,
-    attack,
-    separator,
-    band,
-}: {
-    skill: GemGrantedSkill;
-    attack: boolean;
-    separator: string | null;
-    band: string | null;
-}) {
-    const { stats, sets } = gemStatLines(skill);
-    const rows = gemEffectRows(skill, { attack, support: false });
-
-    if (skill.support) {
-        return (
-            <GemSkillStats
-                stats={stats}
-                sets={sets}
-                separator={separator}
-                band={band}
-                bare
-            />
-        );
-    }
-
-    return (
-        <>
-            {skill.name && (
-                <>
-                    <GemRule image={separator} />
-                    <p
-                        className="text-center text-[17px]"
-                        style={{ ...FONTIN, color: GEM_TITLE_COLOR }}
-                    >
-                        {skill.name}
-                    </p>
-                </>
-            )}
-            <GemRule image={separator} />
-            <GemEffectRows rows={rows} />
-            {skill.weaponRequirement && (
-                <GemStatRow label="Requires:" labelColor={MUTED_TEXT_COLOR}>
-                    {skill.weaponRequirement.text}
-                </GemStatRow>
-            )}
-            {skill.description && (
-                <>
-                    {/* Back-to-back rules collapse into one, as in Path of Building. */}
-                    {(rows.length > 0 || skill.weaponRequirement) && (
-                        <GemRule image={separator} />
-                    )}
-                    <p
-                        className="text-center whitespace-pre-line"
-                        style={{ ...FONTIN_REGULAR, color: GEM_DESC_COLOR }}
-                    >
-                        <em>{skill.description}</em>
-                    </p>
-                </>
-            )}
-            <GemSkillStats
-                stats={stats}
-                sets={sets}
-                separator={separator}
-                band={band}
-            />
-        </>
-    );
-}
-
-/**
- * A gem tooltip's full body: category tags, the Level/Cost/... rows, description,
- * the gem's own and granted skills' stats in the game's order and the quality
- * bonuses - everything below {@link TooltipCard}'s header, laid out after Path of
- * Building's gem tooltip (Classes/GemTooltip.lua).
- */
-export function GemTooltipBody({
-    tags,
-    description,
-    scaling,
-    requires,
-    support = false,
-    attack = false,
-    families = [],
-    weaponRequirement = null,
-    tier = null,
-    flavour = null,
-    art = null,
-}: {
-    tags: string[];
-    description: string | null;
-    scaling: GemScaling | null;
-    requires: GemRequires | null;
-    /** A support lists its multipliers and its reservation as additional. */
-    support?: boolean;
-    /** An attack gem shows attack speed, time and damage instead of cast time. */
-    attack?: boolean;
-    /** A support's families, listed as its category. */
-    families?: string[];
-    /** The weapons the gem's skill needs. */
-    weaponRequirement?: string | null;
-    /** The gem's tier; null when it has none. */
-    tier?: number | null;
-    /** The gem's flavour text, one game line per text line. */
-    flavour?: string | null;
-    /** The game's separator and stat-line art; drawn stand-ins without it. */
-    art?: GemTooltipArt | null;
-}) {
-    const separator = art?.separator ?? null;
-    const band = art?.statLineBg ?? null;
-
-    const levelSpan = gemLevelSpan(scaling);
-    const { stats, sets } = gemStatLines(scaling);
-    const granted = scaling?.grantedSkills ?? [];
-    const qualityLines = [
-        ...gemQualityLines(scaling),
-        ...granted.flatMap((skill) => gemQualityLines(skill)),
-    ];
-
-    return (
-        <>
-            {tags.length > 0 && (
-                <div
-                    className="mb-2"
-                    style={{ ...FONTIN_REGULAR, color: MUTED_TEXT_COLOR }}
-                >
-                    {tags.join(', ')}
-                </div>
-            )}
-
-            {families.length > 0 && (
-                <GemStatRow label="Category:">{families.join(', ')}</GemStatRow>
-            )}
-
-            {tier !== null && (
-                <GemStatRow label="Tier:">
-                    {renderNumberedText(String(tier))}
-                </GemStatRow>
-            )}
-
-            {levelSpan && (
-                <GemStatRow label="Level:">
-                    {renderNumberedText(rangeText(levelSpan))}
-                </GemStatRow>
-            )}
-
-            <GemEffectRows rows={gemEffectRows(scaling, { attack, support })} />
-
-            {requires && (
-                <GemStatRow label="Requires:" labelColor={MUTED_TEXT_COLOR}>
-                    {renderNumberedText(`Level ${rangeText(requires.level)}`)}
-                    {(['str', 'dex', 'int'] as const).map(
-                        (attribute) =>
-                            requires[attribute] && (
-                                <Fragment key={attribute}>
-                                    ,{' '}
-                                    {renderNumberedText(
-                                        rangeText(requires[attribute]),
-                                    )}{' '}
-                                    {attribute.charAt(0).toUpperCase() +
-                                        attribute.slice(1)}
-                                </Fragment>
-                            ),
-                    )}
-                </GemStatRow>
-            )}
-
-            {weaponRequirement && (
-                <GemStatRow label="Requires:" labelColor={MUTED_TEXT_COLOR}>
-                    {weaponRequirement}
-                </GemStatRow>
-            )}
-
-            {description && (
-                <>
-                    <GemRule image={separator} />
-                    <p
-                        className="text-center whitespace-pre-line"
-                        style={{ ...FONTIN_REGULAR, color: GEM_DESC_COLOR }}
-                    >
-                        <em>{description}</em>
-                    </p>
-                </>
-            )}
-
-            {gemDisplayOrder(scaling).map((index) =>
-                index === 0 ? (
-                    <GemSkillStats
-                        key={index}
-                        stats={stats}
-                        sets={sets}
-                        separator={separator}
-                        band={band}
-                    />
-                ) : (
-                    granted[index - 1] && (
-                        <GemGrantedSkillBlock
-                            key={index}
-                            skill={granted[index - 1]}
-                            attack={attack}
-                            separator={separator}
-                            band={band}
-                        />
-                    )
-                ),
-            )}
-
-            {qualityLines.length > 0 && (
-                <>
-                    <p
-                        className="mt-3 mb-1 text-center"
-                        style={{ color: '#fff' }}
-                    >
-                        Additional Effects From Quality:
-                    </p>
-                    <GemStatLines lines={qualityLines} band={band} />
-                </>
-            )}
-
-            {flavour && (
-                <>
-                    <GemRule image={separator} />
-                    {flavour.split('\n').map((line, index) => (
-                        <p
-                            key={index}
-                            className="text-center italic"
-                            style={{ ...FONTIN, color: GEM_FLAVOUR_COLOR }}
-                        >
-                            {line}
-                        </p>
-                    ))}
-                </>
-            )}
-        </>
-    );
-}
-
 /**
  * A rune/soul-core tooltip's full body: its type line, an optional level
  * requirement, and its effect lines - everything below {@link TooltipCard}'s
- * header. Pixel-matched against a reference tooltip, same as {@link GemTooltipBody}.
+ * header. Pixel-matched against a reference tooltip.
  */
 export function RuneTooltipBody({
     category,
@@ -921,18 +445,24 @@ export function RuneTooltipBody({
  * Cursor-following tooltip wrapper: fixed beside the pointer, to its right when
  * it fits else to its left, clamped vertically into the viewport. Portalled to
  * the body so no panel clips it, and pointer-transparent so it never steals the
- * hover it tracks. The standard placement for gem and passive-tree tooltips.
+ * hover it tracks. The standard placement for planner reference tooltips.
  */
 export function CursorTooltip({
     x,
     y,
+    interactive = false,
+    rootRef,
     children,
 }: {
     x: number;
     y: number;
+    /** Let the pointer onto the card (a held or pinned tooltip's links and tabs). */
+    interactive?: boolean;
+    /** The card's root, for a caller that must tell a tap on it from one outside it. */
+    rootRef?: React.RefObject<HTMLDivElement | null>;
     children: React.ReactNode;
 }) {
-    const ref = useRef<HTMLDivElement>(null);
+    const ref = useRef<HTMLDivElement | null>(null);
     const [height, setHeight] = useState(0);
     const [width, setWidth] = useState(0);
 
@@ -979,12 +509,18 @@ export function CursorTooltip({
 
     return createPortal(
         <div
-            ref={ref}
+            ref={(element) => {
+                ref.current = element;
+
+                if (rootRef) {
+                    rootRef.current = element;
+                }
+            }}
             // min-w matches max-w's 88vw ceiling - a plain min-w-[26rem] (416px)
             // wins over max-w on any viewport narrower than that (CSS min-width
             // always overrides a conflicting max-width), forcing the card wider
             // than the screen on mobile regardless of the max-w cap below.
-            className="pointer-events-none fixed z-[120] w-max max-w-[min(32rem,88vw)] min-w-[min(26rem,88vw)]"
+            className={`fixed z-[120] w-max max-w-[min(32rem,88vw)] min-w-[min(26rem,88vw)] ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={{ left, top }}
         >
             {children}

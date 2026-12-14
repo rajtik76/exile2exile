@@ -144,8 +144,8 @@ it('ships every fixed UI banner and socket asset the frontend hardcodes', functi
 });
 
 /**
- * The passive tree's tooltip data (tooltip-extractor) and every image it names: the
- * header banners, the pin button and the anointment items' icons, each written under its
+ * The tooltip data (tooltip-extractor) and every image it names: the passive and
+ * gem tooltip art, the pin button and the anointment items' icons, each written under its
  * `iconFile` name (a DDS path's extension swapped, a sprite name's added).
  *
  * @see resources/js/lib/tooltipData.ts
@@ -157,11 +157,11 @@ it('ships the tree tooltip data with every image it names', function () {
         ->and($tooltips['colours'] ?? [])->toBeArray()->not->toBeEmpty()
         ->and($tooltips['anointments'] ?? [])->toBeArray()->not->toBeEmpty();
 
-    $references = [
-        ...array_merge(...array_map(array_values(...), array_values($tooltips['art']['passive']['headers']))),
-        ...array_values($tooltips['art']['pin']),
-        ...array_column($tooltips['anointments'], 'icon'),
-    ];
+    $references = [...array_column($tooltips['anointments'], 'icon')];
+
+    array_walk_recursive($tooltips['art'], function (mixed $sprite) use (&$references): void {
+        $references[] = $sprite;
+    });
 
     $disk = Storage::disk('game-data');
 
@@ -223,30 +223,15 @@ it('ships an image for every gem, its item art where it has no skill icon', func
     expect($withoutIcon)->toBeGreaterThan(0);
 });
 
-it('ships every piece of gem tooltip art', function () {
-    $art = gameData('resources/poe2/ggpk/gem_tooltip_art.json');
-    $disk = Storage::disk('game-data');
-
-    foreach (['title', 'titleLineage', 'hoverFallback', 'statLineBg', 'separator'] as $role) {
-        expect($art[$role] ?? null)->toBeString("gem_tooltip_art.json has no {$role}")
-            ->and($disk->exists("public/icons/poe2/{$art[$role]}"))
-            ->toBeTrue("missing gem tooltip art {$role}: {$art[$role]}");
-    }
-});
-
-it('draws a lineage gem with the lineage title and every other gem with the plain one', function () {
+it('passes a gem reference the extractor entries tooltip-core draws it from', function () {
     $gems = gameData('resources/poe2/ggpk/gems.json');
-    $art = gameData('resources/poe2/ggpk/gem_tooltip_art.json');
-    $resolver = new IconResolver;
+    $requirements = gameData('resources/poe2/ggpk/gem_requirements.json')['SkillGemIceNova']['levels'];
+    $iceNova = (new IconResolver)->resolveReference('gem', 'SkillGemIceNova');
 
-    $lineage = array_keys(array_filter($gems, fn (array $gem): bool => ($gem['lineage'] ?? false) === true));
-    $plain = array_keys(array_filter($gems, fn (array $gem): bool => ($gem['lineage'] ?? false) === false));
-
-    expect($lineage)->not->toBeEmpty()
-        ->and($resolver->resolveReference('gem', (string) $lineage[0])['tooltipArt']['title'] ?? null)
-        ->toBe("/icons/poe2/{$art['titleLineage']}")
-        ->and($resolver->resolveReference('gem', (string) $plain[0])['tooltipArt']['title'] ?? null)
-        ->toBe("/icons/poe2/{$art['title']}");
+    expect($iceNova['gem']['name'] ?? null)->toBe($gems['SkillGemIceNova']['name'])
+        ->and($iceNova['gem']['kind'] ?? null)->toBe('active')
+        ->and($iceNova['requirement']['levels'][20] ?? null)->toBe($requirements['20'])
+        ->and($iceNova['scaling']['range']['to'] ?? null)->toBe(20);
 });
 
 it('gives every gem a natural max level, 1 for a support', function () {
@@ -277,14 +262,6 @@ it('ranges a multi-level gem across its levels and leaves a support at one level
         ->and($resolver->gemScaling('SupportGemArbitersReach'))->not->toHaveKey('range');
 });
 
-it("ends a skill gem's requirement range at its max level", function () {
-    $requirements = gameData('resources/poe2/ggpk/gem_requirements.json')['SkillGemIceNova']['levels'];
-
-    expect((new IconResolver)->gemRequires('SkillGemIceNova'))
-        ->level->toBe([$requirements['1']['requiredLevel'], $requirements['20']['requiredLevel']])
-        ->int->toBe([$requirements['1']['int'], $requirements['20']['int']]);
-});
-
 it('writes gem costs, support multipliers and quality ranges the way the game does', function () {
     $resolver = new IconResolver;
 
@@ -306,8 +283,8 @@ it('keeps a curse level limit at the level it is shown on, in its place', functi
 it('names support families and skill weapon requirements', function () {
     $resolver = new IconResolver;
 
-    expect($resolver->resolveReference('gem', 'SupportGemExpand')['families'] ?? null)->toBe(['Seal', 'Increased Area of Effect'])
-        ->and($resolver->resolveReference('gem', 'SkillGemLeapSlam')['weaponRequirement'] ?? null)->toBe('One Hand Mace, Two Hand Mace');
+    expect(array_column($resolver->resolveReference('gem', 'SupportGemExpand')['gem']['families'] ?? [], 'name'))->toBe(['Seal', 'Increased Area of Effect'])
+        ->and($resolver->resolveReference('gem', 'SkillGemLeapSlam')['gem']['weaponRequirement']['text'] ?? null)->toBe('One Hand Mace, Two Hand Mace');
 });
 
 it('lists the skills a gem grants in the order the game shows them', function () {
@@ -344,14 +321,13 @@ it('shows gem tiers, stored uses and flavour text the way the game does', functi
 
     $grenade = $resolver->gemScaling('SkillGemExplosiveGrenade')['levels'][0];
 
-    expect($resolver->resolveReference('gem', 'SkillGemArc')['tier'] ?? null)->toBe(5)
-        ->and($resolver->resolveReference('gem', 'SkillGemBladeVortex')['tier'] ?? null)->toBe(11)
+    expect($resolver->resolveReference('gem', 'SkillGemArc')['gem']['tier'] ?? null)->toBe(5)
+        ->and($resolver->resolveReference('gem', 'SkillGemBladeVortex')['gem']['tier'] ?? null)->toBe(11)
         ->and($grenade['cooldown'] ?? null)->toEqual(5)
         ->and($grenade['storedUses'] ?? null)->toBe(3)
-        ->and($resolver->resolveReference('gem', 'SupportGemArbitersReach'))
-        ->tier->toBeNull()
-        ->flavour->toStartWith('"They designed our salvation.')
-        ->and($resolver->resolveReference('gem', 'SupportGemAhuanasAid')['flavour'] ?? null)
+        ->and($resolver->resolveReference('gem', 'SupportGemArbitersReach')['gem']['flavourText'] ?? null)
+        ->toStartWith('"They designed our salvation.')
+        ->and($resolver->resolveReference('gem', 'SupportGemAhuanasAid')['gem']['flavourText'] ?? null)
         ->toStartWith('There is no battle you must face alone.');
 });
 

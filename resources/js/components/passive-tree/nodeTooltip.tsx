@@ -336,13 +336,13 @@ export function NodeTooltip({
                     tooltip={tooltip}
                     data={tooltipData}
                     artUrl={tooltipArtUrl}
-                    className="node-tooltip"
+                    className="game-tooltip"
                     pin={pin && { pinned: pin.pinned, onToggle: pin.toggle }}
                 >
                     {plannerParts}
                 </TooltipView>
             ) : (
-                <div className="node-tooltip bg-black/85 px-4 pb-3">
+                <div className="game-tooltip bg-black/85 px-4 pb-3">
                     {plannerParts}
                 </div>
             )}

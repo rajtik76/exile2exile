@@ -14,10 +14,9 @@ use App\Pob\Uniques\UniqueModLine;
  * per-domain catalogues.
  *
  * @phpstan-import-type GemEntry from GemCatalog
- * @phpstan-import-type GemTooltipArt from GemCatalog
  * @phpstan-import-type GemScaling from GemCatalog
  *
- * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, hoverImage?: ?string, tooltipArt?: GemTooltipArt|null, families?: list<string>, weaponRequirement?: ?string, tier?: ?int, scaling?: GemScaling|null, requires?: array{level: array{int, int}, str: array{int, int}|null, dex: array{int, int}|null, int: array{int, int}|null}|null, levelRequirement?: ?int}
+ * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, node?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int}
  */
 final readonly class ReferenceResolver
 {
@@ -212,7 +211,7 @@ final readonly class ReferenceResolver
 
     /**
      * @param  GemEntry  $entry
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, hoverImage: ?string, tooltipArt: GemTooltipArt|null, families: list<string>, weaponRequirement: ?string, tier: ?int, scaling: GemScaling|null, requires: array{level: array{int, int}, str: array{int, int}|null, dex: array{int, int}|null, int: array{int, int}|null}|null}
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, gem: array<string, mixed>|null, scaling: GemScaling|null, requirement: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null}
      */
     private function gemReference(string $id, array $entry): array
     {
@@ -226,19 +225,14 @@ final readonly class ReferenceResolver
             'color' => $entry['color'],
             'tags' => $this->gems->tags($id),
             'tooltip' => $this->gems->description($id),
-            'flavour' => $this->gems->flavourText($id),
+            'flavour' => null,
             'twoHanded' => false,
             'implicits' => [],
             'sprite' => null,
-            // Background art the tooltip paints behind its header: the gem's own, or
-            // the game's generic art (see GemCatalog::hoverImage).
-            'hoverImage' => $this->gems->hoverImage($id),
-            'tooltipArt' => $this->gems->tooltipArt($id),
-            'families' => $this->gems->families($id),
-            'weaponRequirement' => $this->gems->weaponRequirement($id),
-            'tier' => $this->gems->tier($id),
+            // What tooltip-core draws the gem's tooltip from: the extractor's own entries.
+            'gem' => $this->gems->tooltipGem($id),
             'scaling' => $this->gems->scaling($id),
-            'requires' => $this->gems->requires($id),
+            'requirement' => $this->gems->requirement($id),
         ];
     }
 
@@ -272,8 +266,8 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @param  array{stats: list<string>, nameMarkup?: ?string, statsMarkup?: ?list<string>, flavourText?: ?string, recipe?: list<string>, ascendancy: bool, keystone: bool, icon: ?string}  $node
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, nameMarkup: ?string, statsMarkup: ?list<string>, recipe: list<string>}
+     * @param  array{stats: list<string>, nameMarkup?: ?string, statsMarkup?: ?list<string>, flavourText?: ?string, recipe?: list<string>, ascendancy: bool, ascendancyId?: ?string, keystone: bool, icon: ?string}  $node
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, node: array<string, mixed>}
      */
     private function notableReference(string $name, array $node): array
     {
@@ -294,15 +288,24 @@ final readonly class ReferenceResolver
             'color' => null,
             'tags' => [],
             'tooltip' => $stats !== '' ? $stats : null,
-            'flavour' => $node['flavourText'] ?? null,
+            'flavour' => null,
             'twoHanded' => false,
             'implicits' => [],
             'sprite' => $this->notables->sprite($node['icon'], $node['keystone']),
-            // What the planner's tooltip draws through tooltip-core: the plain text
-            // above with its keyword links, and the items that anoint the notable.
-            'nameMarkup' => $node['nameMarkup'] ?? null,
-            'statsMarkup' => $node['statsMarkup'] ?? null,
-            'recipe' => $node['recipe'] ?? [],
+            // The node as tooltip-core reads one (its TooltipNode): the plain text with
+            // its keyword links, the anointing items and the kind flags its header
+            // follows.
+            'node' => array_filter([
+                'name' => $name,
+                'nameMarkup' => $node['nameMarkup'] ?? null,
+                'stats' => $node['stats'],
+                'statsMarkup' => $node['statsMarkup'] ?? null,
+                'flavourText' => $node['flavourText'] ?? null,
+                'recipe' => $node['recipe'] ?? null,
+                'isNotable' => $node['keystone'] ? null : true,
+                'isKeystone' => $node['keystone'] ? true : null,
+                'ascendancyName' => $node['ascendancyId'] ?? null,
+            ], static fn (mixed $value): bool => $value !== null),
         ];
     }
 

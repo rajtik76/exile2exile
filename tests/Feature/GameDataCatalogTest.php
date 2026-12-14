@@ -22,13 +22,6 @@ beforeEach(function () {
                 // A lineage support with no skill icon, only its art as an item.
                 'SupportGemReach' => ['name' => 'Reach', 'icon' => null, 'itemArt' => 'Gems/Reach.png', 'color' => 'b', 'kind' => 'support', 'lineage' => true, 'tier' => 3, 'flavourText' => "First line.\nSecond line.", 'families' => [['id' => 'Seal', 'name' => 'Seal'], ['id' => 'IncreasedAreaOfEffect', 'name' => 'Increased Area of Effect']]],
             ],
-            'resources/poe2/ggpk/gem_tooltip_art.json' => [
-                'title' => 'Tooltip/Title.png',
-                'titleLineage' => 'Tooltip/TitleLineage.png',
-                'hoverFallback' => 'Tooltip/HoverEmpty.png',
-                'statLineBg' => 'Tooltip/ModBg.png',
-                'separator' => 'Tooltip/Separator.png',
-            ],
             'resources/poe2/ggpk/gem_scaling.json' => [
                 'SkillGemAlpha' => [
                     'name' => 'Alpha',
@@ -86,32 +79,11 @@ beforeEach(function () {
     );
 });
 
-it("resolves a gem's own hover art and falls back to the game's generic art", function () {
-    $resolver = new IconResolver;
-
-    expect($resolver->gemHoverImage('SkillGemAlpha'))->toBe('/icons/poe2/Hover/Alpha.png')
-        ->and($resolver->gemHoverImage('SkillGemGamma'))->toBe('/icons/poe2/Tooltip/HoverEmpty.png')
-        ->and($resolver->gemHoverImage('SkillGemUnknown'))->toBeNull()
-        ->and($resolver->gemHoverImage(null))->toBeNull();
-});
-
 it('shows the item art of a gem without a skill icon', function () {
     $resolver = new IconResolver;
 
     expect($resolver->gemIcon('SupportGemReach'))->toBe('/icons/poe2/Gems/Reach.png')
         ->and($resolver->gemIcon('SkillGemAlpha'))->toBe('/icons/poe2/Skills/Alpha.png');
-});
-
-it('gives a lineage gem its own tooltip title and leaves out art the release lacks', function () {
-    $resolver = new IconResolver;
-
-    expect($resolver->resolveReference('gem', 'SupportGemReach')['tooltipArt'] ?? null)->toBe([
-        'title' => '/icons/poe2/Tooltip/TitleLineage.png',
-        'separator' => '/icons/poe2/Tooltip/Separator.png',
-        'statLineBg' => null,
-    ])
-        ->and($resolver->resolveReference('gem', 'SkillGemAlpha')['tooltipArt']['title'] ?? null)
-        ->toBe('/icons/poe2/Tooltip/Title.png');
 });
 
 it('exposes per-level gem scaling, or null when the gem has no resolved stat set', function () {
@@ -124,52 +96,30 @@ it('exposes per-level gem scaling, or null when the gem has no resolved stat set
         ->and($resolver->gemScaling(null))->toBeNull();
 });
 
-it("ends the gem requirement range at the gem's max level and omits unused attributes", function () {
+it("passes a gem's requirement curve as the extractor writes it, or null without one", function () {
     $resolver = new IconResolver;
 
-    // Gem level 3 lies past Alpha's max level 2; str/dex stay weight-0 and are omitted.
-    expect($resolver->gemRequires('SkillGemAlpha'))->toBe([
-        'level' => [1, 52],
-        'str' => null,
-        'dex' => null,
-        'int' => [10, 117],
-    ])
-        // Without a max level only gem level 1 is shown.
-        ->and($resolver->gemRequires('SkillGemGamma'))->toBe([
-            'level' => [1, 1],
-            'str' => [8, 8],
-            'dex' => null,
-            'int' => null,
-        ]);
+    expect($resolver->gemRequirement('SkillGemAlpha')['levels'][2] ?? null)
+        ->toBe(['requiredLevel' => 52, 'str' => 0, 'dex' => 0, 'int' => 117])
+        ->and($resolver->gemRequirement('SkillGemUnknown'))->toBeNull()
+        ->and($resolver->gemRequirement(null))->toBeNull();
 });
 
-it("passes a support's families and a skill's weapon requirement to its reference", function () {
+it("passes a gem reference the extractor's own entry for tooltip-core", function () {
     $resolver = new IconResolver;
 
-    expect($resolver->resolveReference('gem', 'SupportGemReach'))
-        ->families->toBe(['Seal', 'Increased Area of Effect'])
-        ->weaponRequirement->toBeNull()
-        ->and($resolver->resolveReference('gem', 'SkillGemGamma'))
-        ->families->toBe([])
-        ->weaponRequirement->toBe('One Hand Mace, Two Hand Mace');
-});
-
-it("passes a gem's tier and flavour text, never a lineage gem's tier", function () {
-    $resolver = new IconResolver;
-
-    expect($resolver->resolveReference('gem', 'SkillGemAlpha'))
-        ->tier->toBe(5)
-        ->flavour->toBeNull()
-        ->and($resolver->resolveReference('gem', 'SupportGemReach'))
-        ->tier->toBeNull()
-        ->flavour->toBe("First line.\nSecond line.");
-});
-
-it('returns null gem requirements for an unknown or empty gem id', function () {
-    $resolver = new IconResolver;
-
-    expect($resolver->gemRequires('SkillGemUnknown'))->toBeNull()
-        ->and($resolver->gemRequires(null))->toBeNull();
+    expect($resolver->resolveReference('gem', 'SupportGemReach')['gem'] ?? null)
+        ->toMatchArray([
+            'name' => 'Reach',
+            'kind' => 'support',
+            'lineage' => true,
+            'tier' => 3,
+            'flavourText' => "First line.\nSecond line.",
+            'families' => [['id' => 'Seal', 'name' => 'Seal'], ['id' => 'IncreasedAreaOfEffect', 'name' => 'Increased Area of Effect']],
+        ])
+        ->not->toHaveKey('color')
+        ->and($resolver->resolveReference('gem', 'SkillGemGamma')['gem']['weaponRequirement']['text'] ?? null)
+        ->toBe('One Hand Mace, Two Hand Mace');
 });
 
 it("exposes a base's mod tags, domain and implicits, empty/null for uniques and unknowns", function () {
@@ -318,7 +268,7 @@ it('caches gem scaling and requirements per gem, building each index only once',
     ]));
 
     expect(new IconResolver($cache, 'test')->gemScaling('SkillGemAlpha')['name'])->toBe('Alpha')
-        ->and(new IconResolver($cache, 'test')->gemRequires('SkillGemAlpha'))->not->toBeNull();
+        ->and(new IconResolver($cache, 'test')->gemRequirement('SkillGemAlpha'))->not->toBeNull();
 
     // A later request is answered from the per-gem entries alone, even for a gem it
     // never asked for before - the source files are no longer read.
@@ -333,7 +283,7 @@ it('caches gem scaling and requirements per gem, building each index only once',
 
     expect($resolver->gemScaling('SkillGemGamma')['name'])->toBe('Gamma')
         ->and($resolver->gemScaling('SkillGemUnknown'))->toBeNull()
-        ->and($resolver->gemRequires('SkillGemAlpha')['level'])->toBe([1, 52])
+        ->and($resolver->gemRequirement('SkillGemAlpha')['levels'][2]['requiredLevel'] ?? null)->toBe(52)
         // Only the asked-for gems come out of the cache, never a whole index.
         ->and(array_column(array_filter($fetched, is_array(...)), 'name'))->toBe(['Gamma', 'Alpha']);
 });

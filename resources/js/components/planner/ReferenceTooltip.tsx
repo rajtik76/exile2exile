@@ -1,12 +1,9 @@
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
-import type { TooltipNode } from '@poe2-toolkit/tooltip-core';
-import { TooltipView } from '@poe2-toolkit/tooltip-react';
-import { useEffect, useRef, useState } from 'react';
+import type { Tooltip, TooltipData } from '@poe2-toolkit/tooltip-core';
+import { TooltipView, useTooltipPin } from '@poe2-toolkit/tooltip-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     CursorTooltip,
-    GEM_LABEL_COLOR,
-    GEM_TITLE_COLOR,
-    GemTooltipBody,
     MOD_TEXT_COLOR,
     RUNE_TITLE_COLOR,
     RuneTooltipBody,
@@ -17,6 +14,7 @@ import {
 } from '@/components/build/tooltip';
 import type { TooltipAccent } from '@/components/build/tooltip';
 import NotableTreeMap from '@/components/planner/NotableTreeMap';
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import type { PlanReference } from '@/lib/planReferences';
 import { tooltipArtUrl, useTooltipData } from '@/lib/tooltipData';
 
@@ -44,32 +42,39 @@ export function accentColor(type: string, color?: string | null): string {
 }
 
 /**
- * A notable or keystone reference as tooltip-core reads a node: its text with the
- * keyword links, and the kind its category names (which header it draws).
+ * The tooltip tooltip-core builds for a reference it draws (a notable, a keystone or
+ * a gem) from what the server passes for it; null for anything else.
  */
-export function notableTooltipNode(reference: PlanReference): TooltipNode {
-    const category = reference.category ?? null;
+export function toolkitTooltip(
+    reference: PlanReference | undefined,
+    data: TooltipData,
+): Tooltip | null {
+    if (reference?.type === 'notable' && reference.node) {
+        return buildTooltip({ kind: 'node', node: reference.node }, data);
+    }
 
-    return {
-        name: reference.name,
-        nameMarkup: reference.nameMarkup ?? undefined,
-        stats: (reference.tooltip ?? '')
-            .split('\n')
-            .filter((line) => line.trim() !== ''),
-        statsMarkup: reference.statsMarkup ?? undefined,
-        flavourText: reference.flavour ?? undefined,
-        recipe: reference.recipe,
-        isKeystone: category === 'Keystone' || undefined,
-        isNotable: category !== 'Keystone' || undefined,
-        ascendancyName:
-            category === 'Ascendancy Notable' ? 'Ascendancy' : undefined,
-    };
+    if (reference?.type === 'gem' && reference.gem) {
+        return buildTooltip(
+            {
+                kind: 'gem',
+                gem: reference.gem,
+                scaling: reference.scaling ?? undefined,
+                requirement: reference.requirement ?? undefined,
+            },
+            data,
+        );
+    }
+
+    return null;
 }
 
 /**
- * Wraps any trigger (an inline chip, an equipment slot icon…) with the shared build
- * tooltip - the same {@link TooltipCard} used for gems and items. Renders the
- * reference's category, tags, effect/description text and unique flavour on hover.
+ * Wraps any trigger (an inline chip, an equipment slot icon…) with the reference's
+ * tooltip on hover: tooltip-react's for a notable, keystone or gem, the app's own
+ * {@link TooltipCard} for items and runes. Holding Alt (Option) keeps it still and
+ * lets the pointer onto it, its pin keeps it open (tooltip-react's hook, as on the
+ * passive tree); on a touch screen a tap on the trigger pins it until a tap outside
+ * it or on the trigger again, so its tabs and keyword links can be tapped.
  */
 export default function ReferenceTooltip({
     reference,
@@ -85,6 +90,26 @@ export default function ReferenceTooltip({
 }) {
     const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
     const triggerRef = useRef<HTMLSpanElement>(null);
+    const tooltipRef = useRef<HTMLDivElement | null>(null);
+    const coarsePointer = useCoarsePointer();
+    const pin = useTooltipPin();
+    const [hovering, setHovering] = useState(false);
+    // Where the tooltip stood when Alt (or its pin) started holding it.
+    const [heldAt, setHeldAt] = useState<{ x: number; y: number } | null>(null);
+    const [tapPinned, setTapPinned] = useState(false);
+
+    if (!coarsePointer && pin.held && cursor !== null && heldAt === null) {
+        setHeldAt(cursor);
+    } else if (!pin.held && heldAt !== null) {
+        setHeldAt(null);
+
+        if (!hovering) {
+            setCursor(null);
+        }
+    }
+
+    // A held or pinned tooltip takes the pointer and stays where it stood.
+    const interactive = heldAt !== null || tapPinned;
 
     const isOpen = cursor !== null;
 
@@ -97,7 +122,7 @@ export default function ReferenceTooltip({
     // change on every mousemove while open, which would otherwise tear down
     // and re-add this listener on every pixel of movement.
     useEffect(() => {
-        if (!isOpen) {
+        if (!isOpen || interactive) {
             return;
         }
 
@@ -110,7 +135,33 @@ export default function ReferenceTooltip({
 
         return () =>
             document.removeEventListener('scroll', close, { capture: true });
-    }, [isOpen]);
+    }, [isOpen, interactive]);
+
+    // A tap-pinned tooltip closes on a tap anywhere but on it or its trigger.
+    useEffect(() => {
+        if (!tapPinned) {
+            return;
+        }
+
+        const closeOutside = (event: PointerEvent) => {
+            const target = event.target as Node;
+
+            if (
+                triggerRef.current?.contains(target) ||
+                tooltipRef.current?.contains(target)
+            ) {
+                return;
+            }
+
+            setTapPinned(false);
+            setCursor(null);
+        };
+
+        document.addEventListener('pointerdown', closeOutside, true);
+
+        return () =>
+            document.removeEventListener('pointerdown', closeOutside, true);
+    }, [tapPinned]);
 
     const type = reference?.type ?? 'gem';
     const name = reference?.name ?? '';
@@ -120,50 +171,45 @@ export default function ReferenceTooltip({
     const tags = reference?.tags ?? [];
     const tooltip = reference?.tooltip ?? null;
     const flavour = reference?.flavour ?? null;
-    const hoverImage = reference?.hoverImage ?? null;
-    const tooltipArt = reference?.tooltipArt ?? null;
-    const scaling = reference?.scaling ?? null;
-    const requires = reference?.requires ?? null;
     const levelRequirement = reference?.levelRequirement ?? null;
-    const isGem = type === 'gem';
     const isRune = type === 'rune';
     const isNotable = type === 'notable';
-    // Fetched the first time a notable's tooltip opens, not with the page.
-    const tooltipData = useTooltipData(isNotable && cursor !== null);
-
-    // A gem's header shows its primary tag ("Spell", "Attack", "Warcry", ...) as
-    // the subtitle, same as the game's own tooltip - the body's own tag list below
-    // excludes it so it isn't listed twice.
-    const gemSubtitle = tags[0];
-    const gemTags = tags.slice(1);
+    const drawnByToolkit = Boolean(
+        (isNotable && reference?.node) || (type === 'gem' && reference?.gem),
+    );
+    // Fetched the first time such a tooltip opens, not with the page.
+    const tooltipData = useTooltipData(drawnByToolkit && cursor !== null);
+    const builtTooltip = useMemo(
+        () => (tooltipData ? toolkitTooltip(reference, tooltipData) : null),
+        [reference, tooltipData],
+    );
 
     // A rune/soul core's own type ("Rune"/"Soul Core") moves into the body's own
     // first line (see RuneTooltipBody) rather than the header subtitle, matching
-    // the game's own tooltip. A notable's mod lines share the same shape (see
-    // ModLines) - no bullets, mod-blue text, numbers picked out white.
+    // the game's own tooltip.
     const effectLines = (tooltip ?? '')
         .split('\n')
         .filter((line) => line.trim() !== '');
 
     const color = accentColor(type, reference?.color);
     const accent: TooltipAccent = {
-        // A gem's title is always the game's own fixed teal, and a rune's the
-        // game's own tan - neither is socket-tinted, unlike the chip/badges
-        // elsewhere - pixel-matched against poe2db's reference tooltips, not the
-        // socket ring colour.
-        text: isGem ? GEM_TITLE_COLOR : isRune ? RUNE_TITLE_COLOR : color,
+        // A rune's title is the game's own tan, not the chip's colour.
+        text: isRune ? RUNE_TITLE_COLOR : color,
         edge: color,
         glow: `${color}28`,
     };
 
+    /** Whether an event happened on the trigger, not on its portalled tooltip. */
+    const onTrigger = (event: { target: EventTarget }): boolean =>
+        triggerRef.current?.contains(event.target as Node) ?? false;
+
     const hasTooltip = Boolean(
         reference &&
-        (tooltip ||
+        (drawnByToolkit ||
+            tooltip ||
             tags.length ||
             category ||
             flavour ||
-            scaling ||
-            requires ||
             levelRequirement),
     );
 
@@ -178,13 +224,45 @@ export default function ReferenceTooltip({
             // Only a real tab stop when there's something to show - an
             // unresolved reference has no popover, so it shouldn't eat a stop.
             tabIndex={disabled || !hasTooltip ? -1 : 0}
-            onMouseEnter={(event) =>
-                setCursor({ x: event.clientX, y: event.clientY })
-            }
-            onMouseMove={(event) =>
-                setCursor({ x: event.clientX, y: event.clientY })
-            }
-            onMouseLeave={() => setCursor(null)}
+            onMouseEnter={(event) => {
+                setHovering(true);
+                setCursor({ x: event.clientX, y: event.clientY });
+            }}
+            onMouseMove={(event) => {
+                // React passes the portalled tooltip's own events up here too.
+                if (onTrigger(event)) {
+                    setCursor({ x: event.clientX, y: event.clientY });
+                }
+            }}
+            onMouseLeave={() => {
+                setHovering(false);
+
+                // A touch screen sends this too, for a tap elsewhere: a held or
+                // tap-pinned tooltip stays.
+                if (!interactive) {
+                    setCursor(null);
+                }
+            }}
+            onClick={(event) => {
+                if (
+                    !coarsePointer ||
+                    !hasTooltip ||
+                    disabled ||
+                    !onTrigger(event)
+                ) {
+                    return;
+                }
+
+                // A tap pins the tooltip; a tap on the trigger again closes it.
+                if (tapPinned) {
+                    setTapPinned(false);
+                    setCursor(null);
+
+                    return;
+                }
+
+                setTapPinned(true);
+            }}
             onFocus={() => {
                 // Clicking a focusable element also fires focus in most
                 // browsers - skip repositioning when the mouse already placed
@@ -205,35 +283,47 @@ export default function ReferenceTooltip({
                         : prev;
                 });
             }}
-            onBlur={() => setCursor(null)}
+            onBlur={() => {
+                // Focus moving onto a held or pinned tooltip keeps it.
+                if (!interactive) {
+                    setCursor(null);
+                }
+            }}
         >
             {children}
 
             {cursor && hasTooltip && !disabled && (
-                <CursorTooltip x={cursor.x} y={cursor.y}>
+                <CursorTooltip
+                    x={(heldAt ?? cursor).x}
+                    y={(heldAt ?? cursor).y}
+                    interactive={interactive}
+                    rootRef={tooltipRef}
+                >
                     <>
-                        {isNotable ? (
-                            reference &&
+                        {drawnByToolkit ? (
+                            builtTooltip &&
                             tooltipData && (
                                 <TooltipView
-                                    tooltip={buildTooltip(
-                                        {
-                                            kind: 'node',
-                                            node: notableTooltipNode(reference),
-                                        },
-                                        tooltipData,
-                                    )}
+                                    tooltip={builtTooltip}
                                     data={tooltipData}
                                     artUrl={tooltipArtUrl}
-                                    className="node-tooltip"
+                                    className="game-tooltip"
+                                    pin={
+                                        coarsePointer
+                                            ? undefined
+                                            : {
+                                                  pinned: pin.pinned,
+                                                  onToggle: pin.toggle,
+                                              }
+                                    }
                                 />
                             )
                         ) : (
                             <TooltipCard
                                 accent={accent}
-                                icon={isGem ? undefined : icon}
+                                icon={icon}
                                 iconNode={
-                                    !isGem && sprite ? (
+                                    sprite ? (
                                         <SpriteIcon
                                             sprite={sprite}
                                             size="2.5rem"
@@ -243,40 +333,11 @@ export default function ReferenceTooltip({
                                 }
                                 title={name}
                                 subtitle={
-                                    isGem
-                                        ? gemSubtitle
-                                        : isRune
-                                          ? undefined
-                                          : (category ?? undefined)
-                                }
-                                subtitleColor={
-                                    isGem ? GEM_LABEL_COLOR : undefined
+                                    isRune ? undefined : (category ?? undefined)
                                 }
                                 frame={isRune ? 'currency' : undefined}
-                                backgroundImage={isGem ? hoverImage : undefined}
-                                headerImage={
-                                    isGem
-                                        ? (tooltipArt?.title ?? undefined)
-                                        : undefined
-                                }
                             >
-                                {isGem ? (
-                                    <GemTooltipBody
-                                        tags={gemTags}
-                                        description={tooltip}
-                                        scaling={scaling}
-                                        requires={requires}
-                                        support={category === 'Support Gem'}
-                                        attack={tags.includes('Attack')}
-                                        families={reference?.families ?? []}
-                                        weaponRequirement={
-                                            reference?.weaponRequirement ?? null
-                                        }
-                                        tier={reference?.tier ?? null}
-                                        flavour={flavour}
-                                        art={tooltipArt}
-                                    />
-                                ) : isRune ? (
+                                {isRune ? (
                                     <RuneTooltipBody
                                         category={category ?? 'Rune'}
                                         levelRequirement={levelRequirement}

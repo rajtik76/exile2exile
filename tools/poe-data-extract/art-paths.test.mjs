@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { pngPath, tooltipArtPaths, withPlainDescriptions, withPngArt } from './art-paths.mjs';
+import { pngPath, withPlainDescriptions, withPngArt } from './art-paths.mjs';
 
 describe('pngPath', () => {
     it('maps a DDS path and a sprite name to the PNG the extractor writes', () => {
@@ -44,18 +44,6 @@ describe('withPngArt', () => {
 
     it('does not add a field the entry lacks', () => {
         expect(withPngArt({ Ring: { rarity: 'normal' } }, ['icon'])).toEqual({ Ring: { rarity: 'normal' } });
-    });
-});
-
-describe('tooltipArtPaths', () => {
-    it('maps every tooltip sprite name to its PNG', () => {
-        expect(tooltipArtPaths({
-            title: 'Art/2DArt/UIImages/InGame/SmartHover/GemHoverTitle',
-            separator: 'Art/2DArt/UIImages/InGame/ItemsSeparatorGem',
-        })).toEqual({
-            title: 'Art/2DArt/UIImages/InGame/SmartHover/GemHoverTitle.png',
-            separator: 'Art/2DArt/UIImages/InGame/ItemsSeparatorGem.png',
-        });
     });
 });
 

@@ -29,9 +29,11 @@ final readonly class GameDataStore
      * carry `requires` (the level/attribute range, capped at the character level cap,
      * plus the new `gem_requirements` index). v7: art fields are the vendored PNG paths
      * as written by the extractor, gems carry `itemArt` and `lineage`. v8: notables
-     * carry their keyword markup, flavour text and anointment recipe.
+     * carry their keyword markup, flavour text and anointment recipe. v9: gems carry
+     * the extractor's own entry for tooltip-core in place of the tooltip's own fields,
+     * notables their ascendancy id.
      */
-    public const string CACHE_SCHEMA = 'v8';
+    public const string CACHE_SCHEMA = 'v9';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

@@ -8,8 +8,8 @@
 //
 //   node tools/poe-data-extract/art-paths.mjs <release-root>
 //
-// rewrites its items/gems/runes JSON in place, strips the bbcode older extractors
-// left in gem descriptions and writes gem_tooltip_art.json.
+// rewrites its items/gems/runes JSON in place and strips the bbcode older extractors
+// left in gem descriptions.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -64,21 +64,6 @@ export function withPlainDescriptions(gems) {
     );
 }
 
-/** gem-extractor's `tooltipArt` (sprite names) as the PNG paths its icons are written to. */
-export function tooltipArtPaths(tooltipArt) {
-    return Object.fromEntries(
-        Object.entries(tooltipArt).map(([role, sprite]) => [role, pngPath(sprite)]),
-    );
-}
-
-// Before gem-extractor 2.5 build-data.mjs decoded the gem title bar and the hover
-// placeholder itself, under these fixed names; an archived release only has those.
-const LEGACY_GEM_TOOLTIP_ART = {
-    title: 'ui/tooltip-header-gem-title.png',
-    titleLineage: 'ui/tooltip-header-gem-title.png',
-    hoverFallback: 'ui/gem-hover-placeholder.png',
-};
-
 function convertRelease(root) {
     const ggpk = join(root, 'resources/poe2/ggpk');
 
@@ -95,17 +80,6 @@ function convertRelease(root) {
         console.log(`converted ${file}`);
     }
 
-    const tooltipArtFile = join(ggpk, 'gem_tooltip_art.json');
-
-    if (!existsSync(tooltipArtFile)) {
-        const shipped = Object.fromEntries(
-            Object.entries(LEGACY_GEM_TOOLTIP_ART).filter(([, path]) =>
-                existsSync(join(root, 'public/icons/poe2', path)),
-            ),
-        );
-        writeFileSync(tooltipArtFile, JSON.stringify(shipped, null, 2));
-        console.log(`wrote ${tooltipArtFile}`);
-    }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

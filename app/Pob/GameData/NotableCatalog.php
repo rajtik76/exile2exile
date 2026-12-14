@@ -11,8 +11,8 @@ namespace App\Pob\GameData;
 final class NotableCatalog
 {
     /**
-     * @var array<string, array{stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, keystone: bool, icon: ?string}>|null
-     *                                                                                                                                                                                                   Notable/keystone display name => its granted stat lines and atlas icon path.
+     * @var array<string, array{stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, ascendancyId: ?string, keystone: bool, icon: ?string}>|null
+     *                                                                                                                                                                                                                          Notable/keystone display name => its granted stat lines and atlas icon path.
      */
     private ?array $notableIndex = null;
 
@@ -30,7 +30,7 @@ final class NotableCatalog
      * notable nodes are kept, mapped to their granted stat lines; ascendancy notables
      * are flagged so the reference can label them apart from base-tree notables.
      *
-     * @return array<string, array{stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, keystone: bool, icon: ?string}>
+     * @return array<string, array{stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, ascendancyId: ?string, keystone: bool, icon: ?string}>
      */
     public function all(): array
     {
@@ -68,6 +68,7 @@ final class NotableCatalog
                         ? array_values(array_filter($node['recipe'], is_string(...)))
                         : [],
                     'ascendancy' => isset($node['ascendancyId']),
+                    'ascendancyId' => is_string($node['ascendancyId'] ?? null) ? $node['ascendancyId'] : null,
                     'keystone' => ! empty($node['isKeystone']),
                     'icon' => is_string($icon) && $icon !== '' ? $icon : null,
                 ];

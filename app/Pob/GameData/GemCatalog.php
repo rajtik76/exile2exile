@@ -11,10 +11,12 @@ use App\Support\Planner\PlanReferences;
 
 /**
  * The gem catalogue built from the GGPK-derived mapping: icon, socket colour, kind,
- * description, tags, tooltip art, per-level tooltip scaling and requirement ranges.
+ * description and tags, plus what tooltip-core draws a gem's tooltip from: the
+ * gem-extractor's own entries for the gem, its per-level scaling and its
+ * requirement curve, passed through as they are.
  *
- * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, hoverImage: ?string, lineage: bool, maxLevel: ?int, families: list<string>, weaponRequirement: ?string, tier: ?int, flavourText: ?string}
- * @phpstan-type GemTooltipArt array{title: ?string, separator: ?string, statLineBg: ?string}
+ * @phpstan-type TooltipGem array<string, mixed>
+ * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, tooltip: TooltipGem}
  * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, storedUses?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float, qualityStats?: list<array{text: string, min: float, max: float}>, qualityRange?: list<string>}
  * @phpstan-type GemRangeValue array{from: float|int|null, to: float|int|null}
  * @phpstan-type GemStatRange array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>, attackDamage?: GemRangeValue|null}>, costs?: list<array{resource: string, from: float, to: float, text: string}>, cooldown?: GemRangeValue|null, storedUses?: GemRangeValue|null, reservation?: GemRangeValue|null, attackSpeed?: GemRangeValue|null, attackTime?: GemRangeValue|null, attackDamage?: GemRangeValue|null, spellCritChance?: GemRangeValue|null, attackCritChance?: GemRangeValue|null}
@@ -30,6 +32,18 @@ final class GemCatalog
      * @var list<string>
      */
     private const array HIDDEN_GEM_TAGS = ['Support'];
+
+    /**
+     * The gem-extractor `Gem` fields tooltip-core's gem tooltip reads (its `TooltipGem`).
+     *
+     * @var array<string, true>
+     */
+    private const array TOOLTIP_GEM_FIELDS = [
+        'name' => true, 'kind' => true, 'tags' => true, 'tagsMarkup' => true,
+        'description' => true, 'descriptionMarkup' => true, 'hoverImage' => true,
+        'icon' => true, 'itemArt' => true, 'lineage' => true, 'families' => true,
+        'weaponRequirement' => true, 'tier' => true, 'flavourText' => true,
+    ];
 
     /**
      * @var array<string, GemEntry>|null
@@ -53,11 +67,6 @@ final class GemCatalog
      * @var array<string, true>|null
      */
     private ?array $offeredGemIds = null;
-
-    /**
-     * @var array<string, string>|null
-     */
-    private ?array $tooltipArtIndex = null;
 
     public function __construct(
         private readonly GameDataStore $store,
@@ -185,126 +194,35 @@ final class GemCatalog
     }
 
     /**
-     * The highest gem level reachable in normal play (Path of Building's natural max
-     * level): 1 for a support, the length of its level progression otherwise. Every
-     * range the tooltip shows ends here. Null for data extracted before the field
-     * existed (an archived era), which then shows level 1 only.
-     */
-    public function maxLevel(?string $gemId): ?int
-    {
-        if ($gemId === null || $gemId === '') {
-            return null;
-        }
-
-        return $this->gems()[$gemId]['maxLevel'] ?? null;
-    }
-
-    /**
-     * A support's families ("Seal", "Increased Area of Effect"): supports sharing one
-     * don't stack on a skill. Empty for a skill gem.
+     * The gem's gem-extractor entry as tooltip-core's gem tooltip reads it; null for an
+     * unknown gem.
      *
-     * @return list<string>
+     * @return TooltipGem|null
      */
-    public function families(?string $gemId): array
-    {
-        if ($gemId === null || $gemId === '') {
-            return [];
-        }
-
-        return $this->gems()[$gemId]['families'] ?? [];
-    }
-
-    /**
-     * The weapons the gem's skill needs, as its tooltip words it ("One Hand Mace,
-     * Two Hand Mace"); null for a skill any weapon can use.
-     */
-    public function weaponRequirement(?string $gemId): ?string
+    public function tooltipGem(?string $gemId): ?array
     {
         if ($gemId === null || $gemId === '') {
             return null;
         }
 
-        return $this->gems()[$gemId]['weaponRequirement'] ?? null;
+        return $this->gems()[$gemId]['tooltip'] ?? null;
     }
 
     /**
-     * The gem's tier as its tooltip shows it ("Tier: 5"). Null when it has none, and
-     * for a lineage gem, which Path of Building shows without one.
-     */
-    public function tier(?string $gemId): ?int
-    {
-        if ($gemId === null || $gemId === '') {
-            return null;
-        }
-
-        $entry = $this->gems()[$gemId] ?? null;
-
-        return $entry !== null && ! $entry['lineage'] && ($entry['tier'] ?? 0) > 0 ? $entry['tier'] : null;
-    }
-
-    /**
-     * The gem's flavour text, one game line per text line; null when it has none.
-     */
-    public function flavourText(?string $gemId): ?string
-    {
-        if ($gemId === null || $gemId === '') {
-            return null;
-        }
-
-        return $this->gems()[$gemId]['flavourText'] ?? null;
-    }
-
-    /**
-     * Web path to a gem's hover-art background (the SmartHover/GemHoverImage art the
-     * game paints behind the tooltip, top-right). Falls back to the generic art the
-     * game paints for a gem without its own (`tooltipArt.hoverFallback`).
+     * The gem's level and attribute requirement by gem level, as gem-extractor writes
+     * it (gem_requirements.json); tooltip-core picks the span its tooltip shows.
      *
-     * Specific-art coverage is genuinely sparse in the game's own data: no support
-     * gem has hover art, and only a fraction of active/spirit gems do on the current
-     * patch (see the gem-extractor package's README) - falling back is the expected
-     * steady state for most gems, not a missing-asset bug.
+     * @return array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null
      */
-    public function hoverImage(?string $gemId): ?string
+    public function requirement(?string $gemId): ?array
     {
         if ($gemId === null || $gemId === '') {
             return null;
         }
 
-        $entry = $this->gems()[$gemId] ?? null;
+        $levels = $this->store->rememberedEntry('gem_requirements', $gemId, $this->gemRequirementsIndex(...))['levels'] ?? null;
 
-        if ($entry === null) {
-            return null;
-        }
-
-        return $this->store->webPathIfPresent($entry['hoverImage'])
-            ?? $this->tooltipArtPath('hoverFallback');
-    }
-
-    /**
-     * Web paths to the art the gem tooltip is drawn with, the way Path of Building
-     * draws it: the title bar (a lineage support takes its own), the section
-     * separator and the band behind every other stat line. Each is null when the
-     * release doesn't ship it.
-     *
-     * @return GemTooltipArt|null
-     */
-    public function tooltipArt(?string $gemId): ?array
-    {
-        if ($gemId === null || $gemId === '') {
-            return null;
-        }
-
-        $entry = $this->gems()[$gemId] ?? null;
-
-        if ($entry === null) {
-            return null;
-        }
-
-        return [
-            'title' => $this->tooltipArtPath($entry['lineage'] ? 'titleLineage' : 'title'),
-            'separator' => $this->tooltipArtPath('separator'),
-            'statLineBg' => $this->tooltipArtPath('statLineBg'),
-        ];
+        return is_array($levels) && $levels !== [] ? ['levels' => $levels] : null;
     }
 
     /**
@@ -321,49 +239,6 @@ final class GemCatalog
         }
 
         return $this->store->rememberedEntry('gem_scaling', $gemId, $this->gemScalingIndex(...));
-    }
-
-    /**
-     * A gem's level/attribute requirement range, as the game's own tooltip shows it:
-     * gem level 1 through the gem's {@see maxLevel}, the same span as its stat
-     * ranges. An attribute the
-     * gem never needs (weight 0 throughout) is omitted entirely, matching the
-     * in-game "Requires:" line, which never lists an attribute the gem doesn't need.
-     *
-     * Known gap: the underlying curve rounds any requirement under 8 down to 0
-     * (ported from Path of Building's own formula - see {@see GemRequirements}),
-     * so a gem whose true level-1 requirement is a small nonzero value (the reference
-     * tooltip shows Arc needing 4 Int at level 1) shows 0 here instead. This is a
-     * known precision gap in the source data, not a bug in this method.
-     *
-     * @return array{level: array{int, int}, str: array{int, int}|null, dex: array{int, int}|null, int: array{int, int}|null}|null
-     */
-    public function requires(?string $gemId): ?array
-    {
-        if ($gemId === null || $gemId === '') {
-            return null;
-        }
-
-        $curve = $this->store->rememberedEntry('gem_requirements', $gemId, $this->gemRequirementsIndex(...))['levels'] ?? null;
-
-        if ($curve === null || $curve === []) {
-            return null;
-        }
-
-        // Keyed by gem level, in curve order: the lowest level is the first entry.
-        $maxLevel = $this->maxLevel($gemId) ?? 1;
-        $reachable = array_filter($curve, static fn (int|string $level): bool => (int) $level <= $maxLevel, ARRAY_FILTER_USE_KEY);
-        $first = reset($curve);
-        $last = $reachable !== [] ? end($reachable) : $first;
-
-        $range = static fn (int $a, int $b): array => [$a, $b];
-
-        return [
-            'level' => $range($first['requiredLevel'], $last['requiredLevel']),
-            'str' => $last['str'] > 0 ? $range($first['str'], $last['str']) : null,
-            'dex' => $last['dex'] > 0 ? $range($first['dex'], $last['dex']) : null,
-            'int' => $last['int'] > 0 ? $range($first['int'], $last['int']) : null,
-        ];
     }
 
     /**
@@ -401,36 +276,14 @@ final class GemCatalog
                         (array) ($value['tags'] ?? []),
                         fn (mixed $tag): bool => is_string($tag) && ! in_array($tag, self::HIDDEN_GEM_TAGS, true),
                     )),
-                    'hoverImage' => self::artPath($value['hoverImage'] ?? null),
-                    'lineage' => ($value['lineage'] ?? false) === true,
-                    'maxLevel' => is_int($value['maxLevel'] ?? null) ? $value['maxLevel'] : null,
-                    'families' => array_values(array_filter(
-                        array_map(static fn (mixed $family): mixed => is_array($family) ? ($family['name'] ?? null) : null, (array) ($value['families'] ?? [])),
-                        is_string(...),
-                    )),
-                    'weaponRequirement' => is_string($value['weaponRequirement']['text'] ?? null) ? $value['weaponRequirement']['text'] : null,
-                    'tier' => is_int($value['tier'] ?? null) ? $value['tier'] : null,
-                    'flavourText' => is_string($value['flavourText'] ?? null) && $value['flavourText'] !== '' ? $value['flavourText'] : null,
+                    // The extractor's entry, as tooltip-core reads a gem (its art fields are
+                    // already the PNG paths the extractor wrote).
+                    'tooltip' => array_intersect_key((array) $value, self::TOOLTIP_GEM_FIELDS),
                 ];
             }
 
             return $index;
         });
-    }
-
-    /**
-     * Web path to one of the gem tooltip's fixed art pieces (gem_tooltip_art.json,
-     * keyed by role: title, titleLineage, hoverFallback, statLineBg, separator,
-     * iconFrame), or null when the release doesn't ship it.
-     */
-    private function tooltipArtPath(string $role): ?string
-    {
-        $this->tooltipArtIndex ??= $this->store->remembered('gem_tooltip_art', fn (): array => array_filter(
-            $this->store->load('ggpk/gem_tooltip_art.json'),
-            is_string(...),
-        ));
-
-        return $this->store->webPathIfPresent($this->tooltipArtIndex[$role] ?? null);
     }
 
     /**

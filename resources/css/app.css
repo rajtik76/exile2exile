@@ -972,37 +972,45 @@
     font-size: clamp(1.9em, 4vw, 2.75em);
 }
 
-/* Passive tree node tooltip (@poe2-toolkit/tooltip-react), also the planner's
-   notable references. Colours come from the game data; only the face, sizes and
+/* Tooltips tooltip-react draws: passive tree nodes, the planner's notable and gem
+   references. Colours come from the game data; only the face, sizes and
    backdrop are set here. Titles use Fontin SmallCaps, a notable's and keystone's
    the larger regular cut, as in game. A keyword popup inside one is a tooltip of
    its own and keeps the plain title size. */
-.node-tooltip {
+.game-tooltip {
     --poe2-tooltip-font: 'Fontin', Georgia, serif;
     --poe2-tooltip-font-size: 14px;
     --poe2-tooltip-background: rgba(0, 0, 0, 0.85);
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
 }
-.node-tooltip:is([data-frame='notable'], [data-frame='keystone']) {
+.game-tooltip:is([data-frame='notable'], [data-frame='keystone']) {
     --poe2-tooltip-title-size: 20px;
 }
-.node-tooltip .poe2-tooltip {
+.game-tooltip .poe2-tooltip {
     --poe2-tooltip-title-size: 1.2em;
 }
-.node-tooltip .poe2-tooltip__title {
+.game-tooltip .poe2-tooltip__title {
     font-family: 'Fontin SmallCaps', 'Fontin', Georgia, serif;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
-.node-tooltip:is([data-frame='notable'], [data-frame='keystone'])
+.game-tooltip:is([data-frame='notable'], [data-frame='keystone'])
     > .poe2-tooltip__header
     .poe2-tooltip__title {
     font-family: 'Fontin', Georgia, serif;
 }
+/* The game sets a gem's tooltip in Fontin SmallCaps throughout, its italic
+   description in the regular cut. */
+.game-tooltip[data-frame='gem'] {
+    --poe2-tooltip-font: 'Fontin SmallCaps', 'Fontin', Georgia, serif;
+}
+.game-tooltip[data-frame='gem'] .poe2-tooltip__line span[style*='italic'] {
+    font-family: 'Fontin', Georgia, serif;
+}
 @media (width >= 40rem) {
-    .node-tooltip {
+    .game-tooltip {
         --poe2-tooltip-font-size: 16px;
     }
-    .node-tooltip:is([data-frame='notable'], [data-frame='keystone']) {
+    .game-tooltip:is([data-frame='notable'], [data-frame='keystone']) {
         --poe2-tooltip-title-size: 26px;
     }
 }

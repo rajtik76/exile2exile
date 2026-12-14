@@ -32,7 +32,7 @@ import {
 
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
-import { ART_FIELDS, pngPath, tooltipArtPaths, withPngArt } from './art-paths.mjs';
+import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
 import {
     buildModCatalogue,
     buildBaseImplicits,
@@ -231,7 +231,6 @@ writeJson('items', withPngArt(items.data, ART_FIELDS.items));
 writeJson('gems', withPngArt(gems.data.gems, ART_FIELDS.gems));
 writeJson('gem_requirements', gems.data.requirements);
 writeJson('gem_scaling', gems.data.scaling);
-writeJson('gem_tooltip_art', tooltipArtPaths(gems.data.tooltipArt));
 writeJson('runes', withPngArt(runes.data, ART_FIELDS.runes));
 writeJson('mods', mods);
 

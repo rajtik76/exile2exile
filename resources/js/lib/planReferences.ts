@@ -11,22 +11,15 @@
  * still a real value of a `PlanReference.type` the `ReferenceMap` server-side can
  * return, so it has to be part of the same union.
  */
+import type {
+    TooltipGem,
+    TooltipGemRequirement,
+    TooltipGemScaling,
+    TooltipNode,
+} from '@poe2-toolkit/tooltip-core';
 import type { UniqueVariantModel } from '@/lib/uniqueVariants';
 
 export type RefType = 'gem' | 'rune' | 'unique' | 'notable' | 'base';
-
-/**
- * The fixed art a gem tooltip is drawn with, as Path of Building draws it (web
- * paths; null when the release doesn't ship a piece).
- */
-export interface GemTooltipArt {
-    /** The title bar - a lineage support has its own. */
-    title: string | null;
-    /** The line between tooltip sections. */
-    separator: string | null;
-    /** The band behind every other stat line. */
-    statLineBg: string | null;
-}
 
 export interface PlanReference {
     type: RefType;
@@ -69,35 +62,12 @@ export interface PlanReference {
      * icon (notable passives, whose art lives only in the tree atlas). Null otherwise.
      */
     sprite?: ReferenceSprite | null;
-    /** A notable's name and stat lines with the game's keyword links, where it has any. */
-    nameMarkup?: string | null;
-    statsMarkup?: string[] | null;
-    /** The short names of the items that anoint a notable ("Ire"). */
-    recipe?: string[];
-    /**
-     * A gem's hover-art background (the game's own SmartHover/GemHoverImage art,
-     * painted behind the tooltip header), or the game's generic art for a gem
-     * without its own. Absent for anything that isn't a gem.
-     */
-    hoverImage?: string | null;
-    /** The art a gem's tooltip is drawn with. Absent for anything that isn't a gem. */
-    tooltipArt?: GemTooltipArt | null;
-    /** A support's families ("Seal"), which don't stack on one skill. Absent for anything that isn't a gem. */
-    families?: string[];
-    /** The weapons a gem's skill needs ("One Hand Mace, Two Hand Mace"); null for any weapon. */
-    weaponRequirement?: string | null;
-    /** A gem's tier ("Tier: 5"); null when it has none or is a lineage gem. */
-    tier?: number | null;
-    /** A gem's per-level tooltip scaling (cost, cast time, crit, stat lines, quality). Absent for anything that isn't a gem. */
-    scaling?: GemScaling | null;
-    /**
-     * A gem's level/attribute requirement range, as the game's own tooltip shows it -
-     * the first through the last level of its requirement curve. `str`/`dex`/`int` are null when the gem
-     * never needs that attribute (weight 0 throughout), matching the in-game
-     * "Requires:" line, which omits an attribute the gem doesn't need. Absent for
-     * anything that isn't a gem.
-     */
-    requires?: GemRequires | null;
+    /** A notable or keystone as tooltip-core draws its tooltip. Absent for anything else. */
+    node?: TooltipNode;
+    /** What tooltip-core draws a gem's tooltip from: the gem-extractor's own entries. Absent for anything else. */
+    gem?: TooltipGem | null;
+    scaling?: TooltipGemScaling | null;
+    requirement?: TooltipGemRequirement | null;
     /**
      * A base type's own defensive stats (GGPK `ArmourTypes`/`ShieldTypes`) - which of
      * Armour/Evasion/Energy Shield/Block it actually carries, each 0 when the base
@@ -142,128 +112,6 @@ export interface ReferenceWeapon {
     attackTime: number;
     rangeMax: number;
     reloadTime: number;
-}
-
-/** Per-level tooltip scaling for a gem, mirroring the server's `IconResolver::gemScaling`. */
-/** What a skill scales with level: the gem's own skill and every skill it grants share this shape. */
-export interface GemSkillScaling {
-    levels: GemScalingLevel[];
-    qualityStats: GemScalingStat[];
-    /** The stat lines across level 1 to the gem's max level, each changing number as "(low-high)"; absent for a skill with one level in reach (every support) and in older data. */
-    range?: GemScalingRange;
-    /** The quality bonus lines across quality 0 to 20 ("Chains +(0-2) times"); absent in older data. */
-    qualityRange?: string[];
-}
-
-export interface GemScaling extends GemSkillScaling {
-    name: string;
-    /** The further skills the gem grants (Arcane Parry's Arcane Wave); absent in older data. */
-    grantedSkills?: GemGrantedSkill[];
-    /** The order the game lists the gem's skills in: 0 is the gem's own skill, k is `grantedSkills[k - 1]`. */
-    displayOrder?: number[];
-}
-
-/** A further skill a gem grants besides its own. */
-export interface GemGrantedSkill extends GemSkillScaling {
-    id: string;
-    /** Null for a granted support, which the game lists without a heading. */
-    name: string | null;
-    description: string | null;
-    support: boolean;
-    weaponRequirement: {
-        id: string;
-        itemClasses: string[];
-        text: string;
-    } | null;
-}
-
-/** Both ends of a value across a skill's level range; null ends where the skill has no such value. */
-export interface GemRangeValue {
-    from: number | null;
-    to: number | null;
-}
-
-/** A skill's stat lines and header values across its level range, as the extractor renders them. */
-export interface GemScalingRange {
-    from: number;
-    to: number;
-    stats: string[];
-    additionalStatSets?: {
-        label: string;
-        stats: string[];
-        attackDamage?: GemRangeValue | null;
-    }[];
-    /** Each resource the skill costs, its text already in the game's words ("(8-81) Mana"). */
-    costs?: { resource: string; from: number; to: number; text: string }[];
-    cooldown?: GemRangeValue | null;
-    storedUses?: GemRangeValue | null;
-    reservation?: GemRangeValue | null;
-    attackSpeed?: GemRangeValue | null;
-    attackTime?: GemRangeValue | null;
-    attackDamage?: GemRangeValue | null;
-    spellCritChance?: GemRangeValue | null;
-    attackCritChance?: GemRangeValue | null;
-}
-
-export interface GemScalingLevel {
-    level: number;
-    cost: number | null;
-    castTime: number | null;
-    cooldown: number | null;
-    reservation: number | null;
-    spellCritChance: number | null;
-    attackCritChance: number | null;
-    stats: GemScalingStat[];
-    /** The gem's further labelled stat sets at this level (Ice Nova's "Cold-Infused"); absent in data extracted before they were exported. */
-    additionalStatSets?: GemScalingStatSet[];
-    /** What casting costs at this level, one entry per resource ("7 Mana", "6 Mana per second"); absent in older data. */
-    costs?: GemCost[];
-    /** A support's cost multiplier in percent (120 = 120%), null when it doesn't change costs. */
-    costMultiplier?: number | null;
-    /** A support's reservation multiplier in percent, null when it doesn't change reservation. */
-    reservationMultiplier?: number | null;
-    /** How many uses the skill stores against its cooldown; null where it has no cooldown. */
-    storedUses?: number | null;
-    /** The quality bonus lines at this level (quality 20); absent in older data. */
-    qualityStats?: GemScalingStat[];
-    /** The quality bonus lines at this level across quality 0 to 20; absent in older data. */
-    qualityRange?: string[];
-    /** An attack's speed against its weapon in percent ("80% of base"); null where the level has none. */
-    attackSpeed?: number | null;
-    /** An attack's fixed time in seconds; null where the level has none. */
-    attackTime?: number | null;
-    /** An attack's damage against its weapon in percent ("150% of base"); null where the level has none. */
-    attackDamage?: number | null;
-}
-
-/** One resource a gem level costs: `amount` per use (per second for a per-second cost) and the game's own text for it. */
-export interface GemCost {
-    resource: string;
-    amount: number;
-    text: string;
-}
-
-/** One labelled extra stat set of a gem level, shown under its own heading in the tooltip. */
-export interface GemScalingStatSet {
-    label: string;
-    stats: GemScalingStat[];
-    /** The set's own attack damage in percent ("Collision" 131%); null where it has none. */
-    attackDamage?: number | null;
-}
-
-/** One scaling stat line, already translated to text; `min`/`max` are the raw values a level-scaling slider needs. */
-export interface GemScalingStat {
-    text: string;
-    min: number;
-    max: number;
-}
-
-/** A gem's level/attribute requirement range, mirroring the server's `IconResolver::gemRequires`. */
-export interface GemRequires {
-    level: [number, number];
-    str: [number, number] | null;
-    dex: [number, number] | null;
-    int: [number, number] | null;
 }
 
 /**

@@ -131,14 +131,6 @@ final readonly class IconResolver
     }
 
     /**
-     * Web path to a gem's hover-art background (see {@see GemCatalog::hoverImage}).
-     */
-    public function gemHoverImage(?string $gemId): ?string
-    {
-        return $this->gems->hoverImage($gemId);
-    }
-
-    /**
      * Per-level tooltip scaling for a gem (see {@see GemCatalog::scaling}).
      *
      * @return GemScaling|null
@@ -149,13 +141,13 @@ final readonly class IconResolver
     }
 
     /**
-     * A gem's level/attribute requirement range (see {@see GemCatalog::requires}).
+     * A gem's level and attribute requirement by gem level (see {@see GemCatalog::requirement}).
      *
-     * @return array{level: array{int, int}, str: array{int, int}|null, dex: array{int, int}|null, int: array{int, int}|null}|null
+     * @return array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null
      */
-    public function gemRequires(?string $gemId): ?array
+    public function gemRequirement(?string $gemId): ?array
     {
-        return $this->gems->requires($gemId);
+        return $this->gems->requirement($gemId);
     }
 
     /**

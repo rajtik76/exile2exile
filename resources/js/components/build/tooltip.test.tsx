@@ -1,6 +1,6 @@
 import { render, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { BulletList, GemTooltipBody, ModLines, TooltipCard } from './tooltip';
+import { BulletList, ModLines, TooltipCard } from './tooltip';
 import type { TooltipRarityFrame } from './tooltipText';
 
 const ACCENT = { text: '#fff', edge: '#fff', glow: 'rgba(0,0,0,0)' };
@@ -51,45 +51,6 @@ test('without hanging signs a leading + stays inline', () => {
     const { container } = render(<ModLines lines={['+15% of Armour']} />);
 
     expect(container.querySelector('[style*="margin-left"]')).toBeNull();
-});
-
-test('a gem stat spanning two lines breaks where the game breaks it', () => {
-    const { container } = render(
-        <GemTooltipBody
-            tags={[]}
-            description={null}
-            requires={null}
-            scaling={{
-                name: 'Blade Vortex',
-                qualityStats: [],
-                levels: [
-                    {
-                        level: 1,
-                        cost: null,
-                        castTime: null,
-                        cooldown: null,
-                        reservation: null,
-                        spellCritChance: null,
-                        attackCritChance: null,
-                        stats: [
-                            {
-                                text: "30% more attack speed while Dual Wielding\nOther modifiers to Attack speed also affect this Skill's cost",
-                                min: 30,
-                                max: 30,
-                            },
-                        ],
-                    },
-                ],
-            }}
-        />,
-    );
-
-    const line = within(container).getByText(/Dual Wielding/, {
-        normalizer: (text) => text,
-    });
-
-    expect(line.className).toContain('whitespace-pre-line');
-    expect(line.textContent).toContain('Dual Wielding\nOther modifiers');
 });
 
 test("an item's multi-line implicit breaks where the game breaks it", () => {
