@@ -25,7 +25,7 @@
     src: url('../fonts/cinzel/cinzel-700.woff2') format('woff2');
 }
 
-/* A font by Jos Buivenga (exljbris) -> www.exljbris.com */
+/*! A font by Jos Buivenga (exljbris) -> www.exljbris.com */
 /* Fontin, the Path of Exile UI typeface. Its license forbids distributing the
    files, so they are not in the repository: tools/fetch-fonts.mjs downloads them
    from the author's site before every build. */
