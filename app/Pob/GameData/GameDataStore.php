@@ -31,9 +31,10 @@ final readonly class GameDataStore
      * as written by the extractor, gems carry `itemArt` and `lineage`. v8: notables
      * carry their keyword markup, flavour text and anointment recipe. v9: gems carry
      * the extractor's own entry for tooltip-core in place of the tooltip's own fields,
-     * notables their ascendancy id.
+     * notables their ascendancy id. v10: that gem entry's art is the web path of a
+     * shipped file (an era's own icon base included) or null.
      */
-    public const string CACHE_SCHEMA = 'v9';
+    public const string CACHE_SCHEMA = 'v10';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is
