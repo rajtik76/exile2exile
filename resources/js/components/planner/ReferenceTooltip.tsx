@@ -1,10 +1,12 @@
+import { buildTooltip } from '@poe2-toolkit/tooltip-core';
+import type { TooltipNode } from '@poe2-toolkit/tooltip-core';
+import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import { useEffect, useRef, useState } from 'react';
 import {
     CursorTooltip,
     GEM_LABEL_COLOR,
     GEM_TITLE_COLOR,
     GemTooltipBody,
-    ModLines,
     MOD_TEXT_COLOR,
     RUNE_TITLE_COLOR,
     RuneTooltipBody,
@@ -16,6 +18,7 @@ import {
 import type { TooltipAccent } from '@/components/build/tooltip';
 import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import type { PlanReference } from '@/lib/planReferences';
+import { tooltipArtUrl, useTooltipData } from '@/lib/tooltipData';
 
 /** Gem socket colour from the single-letter attribute (b/g/r/w). */
 const SOCKET: Record<string, string> = {
@@ -41,6 +44,29 @@ export function accentColor(type: string, color?: string | null): string {
 }
 
 /**
+ * A notable or keystone reference as tooltip-core reads a node: its text with the
+ * keyword links, and the kind its category names (which header it draws).
+ */
+export function notableTooltipNode(reference: PlanReference): TooltipNode {
+    const category = reference.category ?? null;
+
+    return {
+        name: reference.name,
+        nameMarkup: reference.nameMarkup ?? undefined,
+        stats: (reference.tooltip ?? '')
+            .split('\n')
+            .filter((line) => line.trim() !== ''),
+        statsMarkup: reference.statsMarkup ?? undefined,
+        flavourText: reference.flavour ?? undefined,
+        recipe: reference.recipe,
+        isKeystone: category === 'Keystone' || undefined,
+        isNotable: category !== 'Keystone' || undefined,
+        ascendancyName:
+            category === 'Ascendancy Notable' ? 'Ascendancy' : undefined,
+    };
+}
+
+/**
  * Wraps any trigger (an inline chip, an equipment slot icon…) with the shared build
  * tooltip - the same {@link TooltipCard} used for gems and items. Renders the
  * reference's category, tags, effect/description text and unique flavour on hover.
@@ -59,6 +85,7 @@ export default function ReferenceTooltip({
 }) {
     const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
     const triggerRef = useRef<HTMLSpanElement>(null);
+    const tooltipData = useTooltipData();
 
     const isOpen = cursor !== null;
 
@@ -102,11 +129,6 @@ export default function ReferenceTooltip({
     const isGem = type === 'gem';
     const isRune = type === 'rune';
     const isNotable = type === 'notable';
-    // A keystone is a `type: 'notable'` reference too (see IconResolver/treeNotables'
-    // `notableReference` - keystones and ascendancy notables share the same category
-    // field, both sourced from the tree data's own `isKeystone`/`ascendancy`), but the
-    // game draws it with its own more ornate banner rather than the plain notable one.
-    const isKeystone = category === 'Keystone';
 
     // A gem's header shows its primary tag ("Spell", "Attack", "Warcry", ...) as
     // the subtitle, same as the game's own tooltip - the body's own tag list below
@@ -189,105 +211,115 @@ export default function ReferenceTooltip({
             {cursor && hasTooltip && !disabled && (
                 <CursorTooltip x={cursor.x} y={cursor.y}>
                     <>
-                        <TooltipCard
-                            accent={accent}
-                            icon={isGem ? undefined : icon}
-                            iconNode={
-                                !isGem && sprite ? (
-                                    <SpriteIcon
-                                        sprite={sprite}
-                                        size="2.5rem"
-                                        className="shrink-0 rounded-sm"
-                                    />
-                                ) : undefined
-                            }
-                            title={name}
-                            subtitle={
-                                isGem
-                                    ? gemSubtitle
-                                    : isRune
-                                      ? undefined
-                                      : (category ?? undefined)
-                            }
-                            subtitleColor={isGem ? GEM_LABEL_COLOR : undefined}
-                            frame={
-                                isRune
-                                    ? 'currency'
-                                    : isKeystone
-                                      ? 'keystone'
-                                      : isNotable
-                                        ? 'notable'
+                        {isNotable ? (
+                            reference &&
+                            tooltipData && (
+                                <TooltipView
+                                    tooltip={buildTooltip(
+                                        {
+                                            kind: 'node',
+                                            node: notableTooltipNode(reference),
+                                        },
+                                        tooltipData,
+                                    )}
+                                    data={tooltipData}
+                                    artUrl={tooltipArtUrl}
+                                    className="node-tooltip"
+                                />
+                            )
+                        ) : (
+                            <TooltipCard
+                                accent={accent}
+                                icon={isGem ? undefined : icon}
+                                iconNode={
+                                    !isGem && sprite ? (
+                                        <SpriteIcon
+                                            sprite={sprite}
+                                            size="2.5rem"
+                                            className="shrink-0 rounded-sm"
+                                        />
+                                    ) : undefined
+                                }
+                                title={name}
+                                subtitle={
+                                    isGem
+                                        ? gemSubtitle
+                                        : isRune
+                                          ? undefined
+                                          : (category ?? undefined)
+                                }
+                                subtitleColor={
+                                    isGem ? GEM_LABEL_COLOR : undefined
+                                }
+                                frame={isRune ? 'currency' : undefined}
+                                backgroundImage={isGem ? hoverImage : undefined}
+                                headerImage={
+                                    isGem
+                                        ? (tooltipArt?.title ?? undefined)
                                         : undefined
-                            }
-                            backgroundImage={isGem ? hoverImage : undefined}
-                            headerImage={
-                                isGem
-                                    ? (tooltipArt?.title ?? undefined)
-                                    : undefined
-                            }
-                        >
-                            {isGem ? (
-                                <GemTooltipBody
-                                    tags={gemTags}
-                                    description={tooltip}
-                                    scaling={scaling}
-                                    requires={requires}
-                                    support={category === 'Support Gem'}
-                                    attack={tags.includes('Attack')}
-                                    families={reference?.families ?? []}
-                                    weaponRequirement={
-                                        reference?.weaponRequirement ?? null
-                                    }
-                                    tier={reference?.tier ?? null}
-                                    flavour={flavour}
-                                    art={tooltipArt}
-                                />
-                            ) : isRune ? (
-                                <RuneTooltipBody
-                                    category={category ?? 'Rune'}
-                                    levelRequirement={levelRequirement}
-                                    effects={effectLines}
-                                />
-                            ) : isNotable ? (
-                                effectLines.length > 0 && (
-                                    <ModLines lines={effectLines} />
-                                )
-                            ) : (
-                                <>
-                                    {tags.length > 0 && (
-                                        <div className="mb-2.5 flex flex-wrap gap-1.5">
-                                            {tags.map((tag, index) => (
-                                                <TooltipBadge key={index}>
-                                                    {tag
-                                                        .charAt(0)
-                                                        .toUpperCase() +
-                                                        tag.slice(1)}
-                                                </TooltipBadge>
-                                            ))}
-                                        </div>
-                                    )}
+                                }
+                            >
+                                {isGem ? (
+                                    <GemTooltipBody
+                                        tags={gemTags}
+                                        description={tooltip}
+                                        scaling={scaling}
+                                        requires={requires}
+                                        support={category === 'Support Gem'}
+                                        attack={tags.includes('Attack')}
+                                        families={reference?.families ?? []}
+                                        weaponRequirement={
+                                            reference?.weaponRequirement ?? null
+                                        }
+                                        tier={reference?.tier ?? null}
+                                        flavour={flavour}
+                                        art={tooltipArt}
+                                    />
+                                ) : isRune ? (
+                                    <RuneTooltipBody
+                                        category={category ?? 'Rune'}
+                                        levelRequirement={levelRequirement}
+                                        effects={effectLines}
+                                    />
+                                ) : (
+                                    <>
+                                        {tags.length > 0 && (
+                                            <div className="mb-2.5 flex flex-wrap gap-1.5">
+                                                {tags.map((tag, index) => (
+                                                    <TooltipBadge key={index}>
+                                                        {tag
+                                                            .charAt(0)
+                                                            .toUpperCase() +
+                                                            tag.slice(1)}
+                                                    </TooltipBadge>
+                                                ))}
+                                            </div>
+                                        )}
 
-                                    {tooltip && (
-                                        <>
-                                            {tags.length > 0 && <TooltipRule />}
-                                            <p
-                                                style={{
-                                                    color: MOD_TEXT_COLOR,
-                                                }}
-                                            >
-                                                {tooltip}
+                                        {tooltip && (
+                                            <>
+                                                {tags.length > 0 && (
+                                                    <TooltipRule />
+                                                )}
+                                                <p
+                                                    style={{
+                                                        color: MOD_TEXT_COLOR,
+                                                    }}
+                                                >
+                                                    {tooltip}
+                                                </p>
+                                            </>
+                                        )}
+
+                                        {flavour && (
+                                            <p className="text-[15px] leading-snug whitespace-pre-line text-[#a08fd0] italic">
+                                                {flavour}
                                             </p>
-                                        </>
-                                    )}
-
-                                    {flavour && (
-                                        <p className="text-[15px] leading-snug whitespace-pre-line text-[#a08fd0] italic">
-                                            {flavour}
-                                        </p>
-                                    )}
-                                </>
-                            )}
-                        </TooltipCard>
+                                        )}
+                                    </>
+                                )}
+                            </TooltipCard>
+                        )}
 
                         {/* A second panel below the card: a wireframe mini-map of the
                         tree with this notable highlighted, so the reader sees where

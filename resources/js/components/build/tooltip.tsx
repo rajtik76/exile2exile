@@ -8,7 +8,6 @@ import type {
     GemTooltipArt,
     ReferenceSprite,
 } from '@/lib/planReferences';
-import { tooltipArtUrl } from '@/lib/tooltipData';
 import {
     gemDisplayOrder,
     gemEffectRows,
@@ -53,12 +52,6 @@ export const GEM_TITLE_COLOR = '#1ba29b';
 export const GEM_LABEL_COLOR = '#6e9a97';
 /** A rune/soul core's title colour - pixel-matched the same way as the gem palette. */
 export const RUNE_TITLE_COLOR = '#aa9e82';
-/**
- * A notable/keystone passive's title colour - pixel-matched against poe2db's own
- * `.notablePopup .itemHeader { color: #F9E6CA }` rule. Independent of `accent.text`
- * (which stays teal for the card's edge/glow and the tree-map panel below it).
- */
-export const NOTABLE_TITLE_COLOR = '#f9e6ca';
 /**
  * Muted grey shared across tooltip bodies: a gem's category tags and its
  * "Requires:" label, the dash inside a numeric range, and a rune's type line
@@ -191,38 +184,12 @@ export function TooltipRule({ color = '#c9a24a' }: { color?: string }) {
  * (`SoulCore`) and the game renders both with the currency banner; there is no
  * separate rune/soul-core header art in the GGPK (verified: `itemsheaderrune*` /
  * `itemsheadersoulcore*` don't exist, `itemsheadercurrency*` does and matches the
- * in-game tooltip). `notable`/`keystone` are a planner notable reference's: the
- * passive tree's own banners, which tooltip-extractor writes under their GGPK sprite
- * names (see {@link PASSIVE_HEADER_ART}). They also switch the title to
- * {@link NOTABLE_TITLE_COLOR} and a larger FontinRegular face, matching the
- * game's own tooltip rather than the smaller FontinSmallCaps every other frame
- * uses. Gems use no frame at all - {@link ReferenceTooltip} paints
+ * in-game tooltip). Passive nodes and notable references draw tooltip-react's
+ * own tooltip, not this card. Gems use no frame at all - {@link ReferenceTooltip} paints
  * their `hoverImage` behind the header instead, matching the game's own gem
  * tooltip, which has no carved banner. (The type and the `rarityFrame` mapping
  * live in {@link ./tooltipText} and are re-exported above.)
  */
-
-/** The passive banners' GGPK sprite names, less the `Left`/`Middle`/`Right` suffix. */
-const PASSIVE_HEADER_ART: Partial<Record<TooltipRarityFrame, string>> = {
-    notable: 'Art/2DArt/UIImages/InGame/NotablePassiveHeader',
-    keystone: 'Art/2DArt/UIImages/InGame/KeystonePassiveHeader',
-};
-
-const HEADER_PART = { left: 'Left', middle: 'Middle', right: 'Right' } as const;
-
-/** The PNG of one part of a frame's banner. */
-function headerArtUrl(
-    frame: TooltipRarityFrame,
-    part: keyof typeof HEADER_PART,
-): string {
-    const passive = PASSIVE_HEADER_ART[frame];
-
-    return passive
-        ? tooltipArtUrl(`${passive}${HEADER_PART[part]}`)
-        : withAssetVersion(
-              `/icons/poe2/ui/tooltip-header-${frame}-${part}.png`,
-          );
-}
 
 /**
  * One end cap of the rarity banner (the game's own carved corner art - a
@@ -242,7 +209,9 @@ function HeaderCap({
         <img
             aria-hidden
             alt=""
-            src={headerArtUrl(frame, side)}
+            src={withAssetVersion(
+                `/icons/poe2/ui/tooltip-header-${frame}-${side}.png`,
+            )}
             className="pointer-events-none absolute top-0 h-full w-auto max-w-none"
             style={{ [side]: 0 }}
         />
@@ -251,7 +220,7 @@ function HeaderCap({
 
 /**
  * Shared tooltip card: a framed panel with an icon-led header and an optional
- * body. Every hover tooltip (item, gem, rune, notable reference) is built from this.
+ * body. Every item, gem and rune hover tooltip is built from this.
  * Pass `frame` (an item's rarity, or `currency` for runes/soul cores) to draw the
  * game's own carved header banner; pass `backgroundImage` (a gem's hover art) to
  * paint full-card art behind everything instead, matching the game's own gem
@@ -298,12 +267,6 @@ export function TooltipCard({
     children?: React.ReactNode;
 }) {
     const leftAlign = Boolean(headerImage);
-    // Notable and keystone both carve their title in the game's own larger
-    // FontinRegular face and the shared cream colour (poe2db's own CSS groups
-    // them together: `.notablePopup, .keystonePopup { font-family: FontinRegular }`,
-    // matched against real in-game tree tooltip screenshots) - `normal` keeps the
-    // smaller FontinSmallCaps every other frame uses.
-    const isBigTitleFrame = frame === 'notable' || frame === 'keystone';
 
     return (
         <div
@@ -362,7 +325,7 @@ export function TooltipCard({
                                 backgroundPosition: 'center',
                                 backgroundSize: '100% 100%',
                                 backgroundRepeat: 'no-repeat',
-                                backgroundImage: `url(${headerArtUrl(frame, 'middle')})`,
+                                backgroundImage: `url(${withAssetVersion(`/icons/poe2/ui/tooltip-header-${frame}-middle.png`)})`,
                             }}
                         />
                         <HeaderCap frame={frame} side="left" />
@@ -388,20 +351,16 @@ export function TooltipCard({
                 >
                     {/* Header in Fontin SmallCaps (the game's own tooltip face); the
                         second line smaller. The body below reads in the same face.
-                        Notable and keystone are the exception - the game sets their
-                        title in the larger FontinRegular face and a fixed colour
-                        instead. Both sizes shrink one step below the card's own
+                        Both sizes shrink one step below the card's own
                         min-width breakpoint (sm) - the card itself is capped to 88vw
                         there, so the desktop size would otherwise force
                         wrapping/overflow on a narrow phone regardless of how short
                         the title is. */}
                     <p
-                        className={`leading-tight tracking-wide ${isBigTitleFrame ? 'text-xl sm:text-[26px]' : 'text-base sm:text-xl'}`}
+                        className="text-base leading-tight tracking-wide sm:text-xl"
                         style={{
-                            ...(isBigTitleFrame ? FONTIN_REGULAR : FONTIN),
-                            color: isBigTitleFrame
-                                ? NOTABLE_TITLE_COLOR
-                                : accent.text,
+                            ...FONTIN,
+                            color: accent.text,
                             textShadow: '0 1px 2px rgba(0,0,0,0.9)',
                         }}
                     >
@@ -426,14 +385,7 @@ export function TooltipCard({
             {children && (
                 <div
                     className={`relative px-5 py-3 text-sm leading-tight sm:text-base ${leftAlign ? 'text-left' : 'text-center'}`}
-                    // Notable and keystone read their body in FontinRegular too, not
-                    // just the title - poe2db's own CSS scopes FontinRegular to the
-                    // whole card for these two (`.notablePopup .implicitMod,
-                    // .keystonePopup .implicitMod { font-family: FontinRegular }`).
-                    // FontinSmallCaps is a real distinct font file (not a CSS
-                    // text-transform), so mod text left on it renders visually as
-                    // if it were all-caps - correct for a title, wrong for prose.
-                    style={isBigTitleFrame ? FONTIN_REGULAR : FONTIN}
+                    style={FONTIN}
                 >
                     {children}
                 </div>

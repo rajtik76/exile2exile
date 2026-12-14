@@ -11,8 +11,8 @@ namespace App\Pob\GameData;
 final class NotableCatalog
 {
     /**
-     * @var array<string, array{stats: list<string>, ascendancy: bool, keystone: bool, icon: ?string}>|null
-     *                                                                                                      Notable/keystone display name => its granted stat lines and atlas icon path.
+     * @var array<string, array{stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, keystone: bool, icon: ?string}>|null
+     *                                                                                                                                                                                                   Notable/keystone display name => its granted stat lines and atlas icon path.
      */
     private ?array $notableIndex = null;
 
@@ -30,7 +30,7 @@ final class NotableCatalog
      * notable nodes are kept, mapped to their granted stat lines; ascendancy notables
      * are flagged so the reference can label them apart from base-tree notables.
      *
-     * @return array<string, array{stats: list<string>, ascendancy: bool, keystone: bool, icon: ?string}>
+     * @return array<string, array{stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, keystone: bool, icon: ?string}>
      */
     public function all(): array
     {
@@ -56,6 +56,16 @@ final class NotableCatalog
                 $index[$name] = [
                     'stats' => is_array($node['stats'] ?? null)
                         ? array_values(array_filter($node['stats'], is_string(...)))
+                        : [],
+                    // The game's keyword links, kept apart from the plain text the
+                    // server matches on, for the tooltip the planner draws.
+                    'nameMarkup' => is_string($node['nameMarkup'] ?? null) ? $node['nameMarkup'] : null,
+                    'statsMarkup' => is_array($node['statsMarkup'] ?? null)
+                        ? array_values(array_filter($node['statsMarkup'], is_string(...)))
+                        : null,
+                    'flavourText' => is_string($node['flavourText'] ?? null) && $node['flavourText'] !== '' ? $node['flavourText'] : null,
+                    'recipe' => is_array($node['recipe'] ?? null)
+                        ? array_values(array_filter($node['recipe'], is_string(...)))
                         : [],
                     'ascendancy' => isset($node['ascendancyId']),
                     'keystone' => ! empty($node['isKeystone']),

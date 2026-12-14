@@ -28,9 +28,10 @@ final readonly class GameDataStore
      * `armour` (base defensive stats from GGPK `ArmourTypes`/`ShieldTypes`). v5: gems
      * carry `requires` (the level/attribute range, capped at the character level cap,
      * plus the new `gem_requirements` index). v7: art fields are the vendored PNG paths
-     * as written by the extractor, gems carry `itemArt` and `lineage`.
+     * as written by the extractor, gems carry `itemArt` and `lineage`. v8: notables
+     * carry their keyword markup, flavour text and anointment recipe.
      */
-    public const string CACHE_SCHEMA = 'v7';
+    public const string CACHE_SCHEMA = 'v8';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

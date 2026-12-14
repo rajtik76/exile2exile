@@ -272,8 +272,8 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @param  array{stats: list<string>, ascendancy: bool, keystone: bool, icon: ?string}  $node
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null}
+     * @param  array{stats: list<string>, nameMarkup?: ?string, statsMarkup?: ?list<string>, flavourText?: ?string, recipe?: list<string>, ascendancy: bool, keystone: bool, icon: ?string}  $node
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, nameMarkup: ?string, statsMarkup: ?list<string>, recipe: list<string>}
      */
     private function notableReference(string $name, array $node): array
     {
@@ -294,10 +294,15 @@ final readonly class ReferenceResolver
             'color' => null,
             'tags' => [],
             'tooltip' => $stats !== '' ? $stats : null,
-            'flavour' => null,
+            'flavour' => $node['flavourText'] ?? null,
             'twoHanded' => false,
             'implicits' => [],
             'sprite' => $this->notables->sprite($node['icon'], $node['keystone']),
+            // What the planner's tooltip draws through tooltip-core: the plain text
+            // above with its keyword links, and the items that anoint the notable.
+            'nameMarkup' => $node['nameMarkup'] ?? null,
+            'statsMarkup' => $node['statsMarkup'] ?? null,
+            'recipe' => $node['recipe'] ?? [],
         ];
     }
 

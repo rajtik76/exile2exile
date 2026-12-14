@@ -69,6 +69,11 @@ export interface PlanReference {
      * icon (notable passives, whose art lives only in the tree atlas). Null otherwise.
      */
     sprite?: ReferenceSprite | null;
+    /** A notable's name and stat lines with the game's keyword links, where it has any. */
+    nameMarkup?: string | null;
+    statsMarkup?: string[] | null;
+    /** The short names of the items that anoint a notable ("Ire"). */
+    recipe?: string[];
     /**
      * A gem's hover-art background (the game's own SmartHover/GemHoverImage art,
      * painted behind the tooltip header), or the game's generic art for a gem

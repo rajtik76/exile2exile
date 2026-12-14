@@ -19,11 +19,6 @@ function renderCard(frame: TooltipRarityFrame) {
     return within(container).getByText('Body text');
 }
 
-test('notable and keystone frames keep the regular body face', () => {
-    expect(renderCard('notable').style.fontFamily).not.toContain('SmallCaps');
-    expect(renderCard('keystone').style.fontFamily).not.toContain('SmallCaps');
-});
-
 test('an item rarity frame still renders its body in the small-caps face', () => {
     const body = renderCard('rare');
 

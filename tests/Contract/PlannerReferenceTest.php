@@ -367,6 +367,9 @@ test('the reference search returns matching notable passives with their stats', 
         ->and($notable['category'])->toBeIn(['Notable Passive', 'Ascendancy Notable'])
         // The granted stat lines are carried as the tooltip body.
         ->and($notable['tooltip'])->toContain('Tailwind')
+        // The keyword links ride beside the plain text, for the tooltip-core tooltip.
+        ->and($notable['tooltip'])->not->toContain('[')
+        ->and($notable['statsMarkup'])->toContain('Gain [Tailwind] on Skill use')
         // No single-file PNG - the art is a crop rect into the tree sprite atlas.
         ->and($notable['icon'])->toBeNull()
         ->and($notable['sprite'])->toMatchArray(['w' => 128, 'h' => 128])
@@ -384,10 +387,19 @@ test('the reference search returns keystones as big notable nodes', function () 
     expect($keystone)->not->toBeNull()
         ->and($keystone['type'])->toBe('notable')
         ->and($keystone['category'])->toBe('Keystone')
+        ->and($keystone['flavour'])->toBe('Hope is a mistake. Pain is the only truth.')
         // Keystone art is cropped from the tree sprite atlas, same as a notable.
         ->and($keystone['icon'])->toBeNull()
         ->and($keystone['sprite'])->not->toBeNull()
         ->and($keystone['sprite']['url'])->toContain('skills.webp');
+});
+
+test('a notable reference carries the items that anoint it', function () {
+    $notable = collect(getJson(route('planner.references', ['q' => 'fast acting toxins', 'type' => 'notable']))
+        ->assertOk()
+        ->json('results'))->firstWhere('name', 'Fast Acting Toxins');
+
+    expect($notable['recipe'])->toBe(['Paranoia', 'Greed', 'Isolation']);
 });
 
 test('the default search also covers notable passives', function () {
