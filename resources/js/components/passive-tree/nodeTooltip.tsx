@@ -7,7 +7,7 @@ import { iconKeyFor } from '@poe2-toolkit/tree-react';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { X } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { SocketIcon } from '@/components/build/ItemDisplay';
 import { ModLines, SpriteIcon } from '@/components/build/tooltip';
 import type { ReferenceSprite } from '@/lib/planReferences';
@@ -115,11 +115,19 @@ const RARITY_TEXT: Record<string, string> = {
     UNIQUE: '#cf7a3a',
 };
 
+/** What the tap tooltip's button does to its node: allocate the path, remove it, change a pick. */
+export interface NodeTooltipAction {
+    label: string;
+    onAction: () => void;
+}
+
 /**
  * A passive node's tooltip as tooltip-core builds it and tooltip-react draws it,
- * with the planner's own parts below (a socketed jewel, a picker). Follows the
- * cursor, holds still where `pointer` left it while `pin` holds it (Alt, or its
- * pin), or pins above a node when a picker or a tap anchors it.
+ * with the planner's own parts below (a socketed jewel, a picker, the tap
+ * tooltip's button). Follows the cursor, holds still where `pointer` left it while
+ * `pin` holds it (Alt, or its pin), or pins above a node when a picker or a tap
+ * anchors it. Without tooltip data only the planner's parts show, so a picker
+ * still works when `tooltips.json` is missing.
  */
 export function NodeTooltip({
     node,
@@ -131,10 +139,12 @@ export function NodeTooltip({
     anchor,
     pick,
     pin,
+    tapped = false,
+    action,
 }: {
     /** The node as the build shows it (tree-core's `shownNode`). */
     node: TreeNode;
-    tooltipData: TooltipData;
+    tooltipData: TooltipData | null;
     pointer: { x: number; y: number };
     stage: HTMLElement | null;
     allocated: boolean;
@@ -143,19 +153,28 @@ export function NodeTooltip({
     pick?: NodePick;
     /** The cursor tooltip's Alt-hold and pin (tooltip-react's `useTooltipPin`). */
     pin?: TooltipPin;
+    /** A touch tooltip opened by a tap: its links take taps, which stay inside it. */
+    tapped?: boolean;
+    /** The tap tooltip's button; a tap anywhere else on it never edits the build. */
+    action?: NodeTooltipAction;
 }) {
     const tipRef = useRef<HTMLDivElement>(null);
     const [tip, setTip] = useState({ w: 0, h: 0 });
     const width = stage?.clientWidth ?? 0;
     const height = stage?.clientHeight ?? 0;
     const tooltip = useMemo(
-        () => buildTooltip({ kind: 'node', node }, tooltipData),
+        () =>
+            tooltipData
+                ? buildTooltip({ kind: 'node', node }, tooltipData)
+                : null,
         [node, tooltipData],
     );
 
     // Measure the rendered tooltip so its position can be clamped inside the
     // stage - without the real size, an anchored or edge-of-screen tooltip would
-    // overflow the viewport (the whole point on a phone).
+    // overflow the viewport (the whole point on a phone). Its header art and
+    // anointment icons load after the first paint and widen it, so it is measured
+    // again on every resize, not only on mount.
     useLayoutEffect(() => {
         const element = tipRef.current;
 
@@ -163,14 +182,27 @@ export function NodeTooltip({
             return;
         }
 
-        const next = { w: element.offsetWidth, h: element.offsetHeight };
+        // Only commit a real size change, so a same-size measure never re-renders.
+        const measure = () => {
+            const next = { w: element.offsetWidth, h: element.offsetHeight };
 
-        // Only commit a real size change - the effect re-runs on every cursor move,
-        // and a same-size update would spin an extra render each time.
-        setTip((prev) =>
-            prev.w === next.w && prev.h === next.h ? prev : next,
-        );
-    }, [tooltip, anchor, pointer.x, pointer.y, width, height, pick, jewel]);
+            setTip((prev) =>
+                prev.w === next.w && prev.h === next.h ? prev : next,
+            );
+        };
+
+        measure();
+
+        if (typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        const observer = new ResizeObserver(measure);
+
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, []);
 
     const { left, top } = placeTooltip({
         tip,
@@ -188,9 +220,9 @@ export function NodeTooltip({
     // stage is measured (width === 0); invisible either way (see opacity).
     const maxWidth = width > 0 ? Math.min(672, width * 0.92) : undefined;
 
-    // Keyword links need the pointer: a picker's anchored tooltip and a held one
-    // take it, the cursor-following one lets it through to the tree.
-    const interactive = Boolean(pick) || Boolean(pin?.held);
+    // Keyword links need the pointer: a picker's anchored tooltip, a held one and
+    // a tapped one take it, the cursor-following one lets it through to the tree.
+    const interactive = Boolean(pick) || Boolean(pin?.held) || tapped;
 
     // Hidden until measured, so it never flashes at an unclamped position.
     const style: CSSProperties = {
@@ -200,105 +232,145 @@ export function NodeTooltip({
         maxWidth,
     };
 
+    const plannerParts = (
+        <>
+            {jewel && (
+                <div className="mt-1.5 text-center">
+                    {jewel.icon && (
+                        <img
+                            src={jewel.icon}
+                            alt=""
+                            className="mx-auto mb-1.5 h-10 w-10 object-contain"
+                            onError={(event) => {
+                                event.currentTarget.style.display = 'none';
+                            }}
+                        />
+                    )}
+                    <div
+                        style={{
+                            color: RARITY_TEXT[jewel.rarity] ?? '#d6d6d6',
+                        }}
+                    >
+                        {jewel.name || jewel.baseType}
+                    </div>
+                    {jewel.name &&
+                        jewel.baseType &&
+                        jewel.name !== jewel.baseType && (
+                            <div className="text-[#9a8b6e]">
+                                {jewel.baseType}
+                            </div>
+                        )}
+                    {jewel.mods.length > 0 && (
+                        <div className="mt-1.5">
+                            <ModLines lines={jewel.mods} />
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {pick ? (
+                <div className="mt-3 text-center">
+                    {pick.kind === 'attribute' ? (
+                        <div className="grid grid-cols-4 gap-0.5">
+                            {ATTRIBUTE_PICKS.map((option) => (
+                                <ChoiceSocket
+                                    key={option.key}
+                                    label={option.label}
+                                    caption={option.short}
+                                    icon={pick.icons?.[option.key]}
+                                    active={
+                                        (pick.value ?? 'any') === option.key
+                                    }
+                                    onPick={() => pick.onPick(option.key)}
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="flex flex-wrap justify-center gap-0.5">
+                            {pick.options.map((option) => (
+                                <ChoiceSocket
+                                    key={option.id}
+                                    label={option.name}
+                                    caption={option.name}
+                                    icon={option.icon}
+                                    active={pick.value === option.id}
+                                    onPick={() => pick.onPick(option.id)}
+                                />
+                            ))}
+                        </div>
+                    )}
+                    <TooltipButton onClick={pick.onClear}>
+                        <X aria-hidden className="size-3" strokeWidth={2} />
+                        Clear path
+                    </TooltipButton>
+                </div>
+            ) : (
+                allocated && (
+                    <div className="mt-1.5 text-center font-label text-[15px] tracking-[0.06em] text-verdigris">
+                        Allocated
+                    </div>
+                )
+            )}
+
+            {action && (
+                <TooltipButton onClick={action.onAction}>
+                    {action.label}
+                </TooltipButton>
+            )}
+        </>
+    );
+
     return (
         <div
             ref={tipRef}
             className={`absolute z-20 w-max max-w-[92vw] transition-opacity duration-75 ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={style}
+            // The stage's own pointer-up reads a press that missed every node as
+            // a tap into empty space and drops the tooltip; a tap on it is not one.
+            onPointerUp={
+                tapped ? (event) => event.stopPropagation() : undefined
+            }
         >
-            <TooltipView
-                tooltip={tooltip}
-                data={tooltipData}
-                artUrl={tooltipArtUrl}
-                className="node-tooltip"
-                pin={pin && { pinned: pin.pinned, onToggle: pin.toggle }}
-            >
-                {jewel && (
-                    <div className="mt-1.5 text-center">
-                        {jewel.icon && (
-                            <img
-                                src={jewel.icon}
-                                alt=""
-                                className="mx-auto mb-1.5 h-10 w-10 object-contain"
-                                onError={(event) => {
-                                    event.currentTarget.style.display = 'none';
-                                }}
-                            />
-                        )}
-                        <div
-                            style={{
-                                color: RARITY_TEXT[jewel.rarity] ?? '#d6d6d6',
-                            }}
-                        >
-                            {jewel.name || jewel.baseType}
-                        </div>
-                        {jewel.name &&
-                            jewel.baseType &&
-                            jewel.name !== jewel.baseType && (
-                                <div className="text-[#9a8b6e]">
-                                    {jewel.baseType}
-                                </div>
-                            )}
-                        {jewel.mods.length > 0 && (
-                            <div className="mt-1.5">
-                                <ModLines lines={jewel.mods} />
-                            </div>
-                        )}
-                    </div>
-                )}
+            {tooltip && tooltipData ? (
+                <TooltipView
+                    tooltip={tooltip}
+                    data={tooltipData}
+                    artUrl={tooltipArtUrl}
+                    className="node-tooltip"
+                    pin={pin && { pinned: pin.pinned, onToggle: pin.toggle }}
+                >
+                    {plannerParts}
+                </TooltipView>
+            ) : (
+                <div className="node-tooltip bg-black/85 px-4 pb-3">
+                    {plannerParts}
+                </div>
+            )}
+        </div>
+    );
+}
 
-                {pick ? (
-                    <div className="mt-3 text-center">
-                        {pick.kind === 'attribute' ? (
-                            <div className="grid grid-cols-4 gap-0.5">
-                                {ATTRIBUTE_PICKS.map((option) => (
-                                    <ChoiceSocket
-                                        key={option.key}
-                                        label={option.label}
-                                        caption={option.short}
-                                        icon={pick.icons?.[option.key]}
-                                        active={
-                                            (pick.value ?? 'any') === option.key
-                                        }
-                                        onPick={() => pick.onPick(option.key)}
-                                    />
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="flex flex-wrap justify-center gap-0.5">
-                                {pick.options.map((option) => (
-                                    <ChoiceSocket
-                                        key={option.id}
-                                        label={option.name}
-                                        caption={option.name}
-                                        icon={option.icon}
-                                        active={pick.value === option.id}
-                                        onPick={() => pick.onPick(option.id)}
-                                    />
-                                ))}
-                            </div>
-                        )}
-                        <div
-                            aria-hidden
-                            className="mt-3 mb-2 h-px rule-pewter"
-                        />
-                        <button
-                            type="button"
-                            onClick={pick.onClear}
-                            className="mx-auto flex items-center gap-1.5 rounded-[2px] px-2 py-0.5 font-ui text-[13px] font-semibold text-slate transition-colors duration-[120ms] hover:text-blood-lit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
-                        >
-                            <X aria-hidden className="size-3" strokeWidth={2} />
-                            Clear path
-                        </button>
-                    </div>
-                ) : (
-                    allocated && (
-                        <div className="mt-1.5 text-center font-label text-[15px] tracking-[0.06em] text-verdigris">
-                            Allocated
-                        </div>
-                    )
-                )}
-            </TooltipView>
+/**
+ * A planner action inside a node tooltip, under a hairline rule: the picker's
+ * "Clear path", the tap tooltip's allocate / remove / change.
+ */
+function TooltipButton({
+    onClick,
+    children,
+}: {
+    onClick: () => void;
+    children: ReactNode;
+}) {
+    return (
+        <div className="text-center">
+            <div aria-hidden className="mt-3 mb-2 h-px rule-pewter" />
+            <button
+                type="button"
+                onClick={onClick}
+                className="mx-auto flex items-center gap-1.5 rounded-[2px] px-2 py-0.5 font-ui text-[13px] font-semibold text-slate transition-colors duration-[120ms] hover:text-blood-lit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+            >
+                {children}
+            </button>
         </div>
     );
 }

@@ -650,6 +650,38 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         }
     };
 
+    /**
+     * The confirming second tap on an armed node (on the node itself or its
+     * tooltip's button): disarm (clear preview + detail), then commit - so the next tap on
+     * this node arms afresh instead of editing it blind. An already-set attribute
+     * or variant node reopens its chooser; everything else toggles (allocating or
+     * removing the path).
+     */
+    const confirmTap = (skill: number, screen: { x: number; y: number }) => {
+        armedRef.current = null;
+        setHovered(null);
+        setTapDetail(null);
+
+        if (
+            hasPicker(data?.nodes[skill]) &&
+            allocation?.allocated.includes(skill)
+        ) {
+            setPicker({ skill, screen });
+
+            return;
+        }
+
+        toggleNode(skill);
+    };
+
+    /** The tap tooltip's button label: what {@link confirmTap} would do to the node. */
+    const tapActionLabel = (skill: number): string =>
+        !(allocation?.allocated.includes(skill) ?? false)
+            ? 'Allocate'
+            : hasPicker(data?.nodes[skill])
+              ? 'Change'
+              : 'Remove';
+
     const handleNodeClick = (
         skill: number,
         screen: { x: number; y: number },
@@ -675,22 +707,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 return;
             }
 
-            // Second tap on the armed node: disarm (clear preview + detail), then
-            // commit - so the next tap on this node arms afresh instead of editing
-            // it blind.
-            armedRef.current = null;
-            setHovered(null);
-            setTapDetail(null);
-
-            // An already-set attribute or variant node reopens its chooser;
-            // everything else toggles (allocating or removing the path).
-            if (hasPicker(node) && allocation?.allocated.includes(skill)) {
-                setPicker({ skill, screen });
-
-                return;
-            }
-
-            toggleNode(skill);
+            confirmTap(skill, screen);
 
             return;
         }
@@ -1157,7 +1174,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     )}
 
                 {/* Touch detail: pinned above the tapped node. Works read-only
-                    too - inspecting a node never requires editing. The attribute
+                    too - inspecting a node never requires editing. Its keyword
+                    links open on a tap; only its button (editable) edits. The attribute
                     picker (an interactive tooltip, editable only) takes over for
                     its node, so suppress this one while a picker is open. */}
                 {coarsePointer &&
@@ -1177,11 +1195,25 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                             }
                             anchor={tapDetail.screen}
                             jewel={allocation?.jewels?.[tapDetail.skill]}
+                            tapped
+                            action={
+                                editable
+                                    ? {
+                                          label: tapActionLabel(
+                                              tapDetail.skill,
+                                          ),
+                                          onAction: () =>
+                                              confirmTap(
+                                                  tapDetail.skill,
+                                                  tapDetail.screen,
+                                              ),
+                                      }
+                                    : undefined
+                            }
                         />
                     )}
 
                 {editable &&
-                    tooltipData &&
                     picker &&
                     pickerNode &&
                     pickerBase &&

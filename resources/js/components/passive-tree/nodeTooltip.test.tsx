@@ -19,7 +19,10 @@ const TOOLTIP_DATA: TooltipData = {
         magic: '#8888ff',
         unique: '#af6025',
     },
-    keywords: {},
+    keywords: {
+        Jewel: { term: 'Jewel', definition: 'A socketable item.' },
+        Hit: { term: 'Hit', definition: 'Direct damage.' },
+    },
     art: {
         passive: {
             headers: {
@@ -133,6 +136,66 @@ test('a held tooltip takes the pointer and pins from its corner button', functio
 
     fireEvent.click(screen.getByRole('button'));
     expect(toggle).toHaveBeenCalledTimes(1);
+});
+
+test("a tap tooltip's links open their popups and only its button edits the build", function () {
+    const onAction = vi.fn();
+
+    render(
+        <NodeTooltip
+            node={
+                {
+                    skill: 9,
+                    name: 'Jewel Socket',
+                    nameMarkup: '[Jewel] Socket',
+                    stats: ['Hits deal more'],
+                    statsMarkup: ['[Hit|Hits] deal more'],
+                } as unknown as TreeNode
+            }
+            tooltipData={TOOLTIP_DATA}
+            pointer={POINTER}
+            stage={null}
+            allocated={false}
+            anchor={{ x: 100, y: 100 }}
+            tapped
+            action={{ label: 'Allocate', onAction }}
+        />,
+    );
+
+    // A tap focuses the link (jsdom's click alone does not), which opens it.
+    const jewelLink = screen.getByText('Jewel');
+
+    fireEvent.focus(jewelLink.closest('.poe2-tooltip__keyword')!);
+    fireEvent.click(jewelLink);
+    expect(screen.getByText('A socketable item.')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Socket'));
+    fireEvent.click(screen.getByText('deal more'));
+    expect(onAction).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allocate' }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+});
+
+test('without tooltip data a picker still shows', function () {
+    const onClear = vi.fn();
+
+    render(
+        <NodeTooltip
+            node={NODE}
+            tooltipData={null}
+            pointer={POINTER}
+            stage={null}
+            allocated
+            anchor={{ x: 100, y: 100 }}
+            pick={{ kind: 'attribute', onPick: vi.fn(), onClear }}
+        />,
+    );
+
+    expect(screen.queryByText('Heavy Buffer')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear path' }));
+    expect(onClear).toHaveBeenCalledTimes(1);
 });
 
 test('the attribute picker offers every choice and clears the path', function () {

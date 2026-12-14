@@ -33,6 +33,7 @@ const FIXTURE_DATA = {
             y: 0,
             out: [],
             in: [],
+            connections: [],
             isNotable: true,
         },
     },
@@ -427,4 +428,66 @@ test('a click tree-core turns down (a weapon-set click on a socket) leaves the b
 
     expect(core.toggleAllocationInMode).toHaveBeenCalled();
     expect(onAllocationChange).not.toHaveBeenCalled();
+});
+
+test('a mobile tap tooltip plans the path only from its button, as a second tap on the node does', async () => {
+    const core = await import('@poe2-toolkit/tree-core');
+    vi.mocked(core.buildTreeGraph).mockReturnValue(new Map());
+    vi.mocked(core.toggleAllocationInMode).mockImplementation(
+        (_data, _start, current) => ({ ...current, allocated: [101] }),
+    );
+    const onAllocationChange = vi.fn();
+
+    render(
+        <PassiveTreeView
+            editable
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [] }}
+            onAllocationChange={onAllocationChange}
+        />,
+    );
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(101, { x: 10, y: 10 });
+    });
+
+    const stat = screen.getByText('10% increased Life');
+
+    // The tap's pointer-up must not reach the stage, which would drop the arm.
+    fireEvent.pointerUp(stat);
+    fireEvent.click(stat);
+
+    expect(screen.getByText('Test Notable')).toBeTruthy();
+    expect(onAllocationChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allocate' }));
+
+    expect(core.toggleAllocationInMode).toHaveBeenCalled();
+    expect(onAllocationChange).toHaveBeenCalled();
+    expect(screen.queryByText('Test Notable')).toBeNull();
+});
+
+test('a read-only mobile tap tooltip has no button and a tap on it keeps it open', () => {
+    render(
+        <PassiveTreeView
+            editable={false}
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [] }}
+        />,
+    );
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(101, { x: 10, y: 10 });
+    });
+
+    fireEvent.click(screen.getByText('10% increased Life'));
+
+    expect(screen.getByText('Test Notable')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Allocate' })).toBeNull();
 });
