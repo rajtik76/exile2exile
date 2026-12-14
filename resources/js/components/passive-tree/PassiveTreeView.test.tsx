@@ -53,20 +53,24 @@ const FIXTURE_DATA = {
     bounds: { min_x: -100, min_y: -100, max_x: 100, max_y: 100 },
 } as unknown as TreeData;
 
-vi.mock('@/lib/tooltipData', () => ({
-    useTooltipData: () => ({
-        colours: {},
-        keywords: {},
-        art: {
-            passive: {
-                headers: {
-                    notable: { left: 'L', middle: 'M', right: 'R' },
-                },
+const TOOLTIP_DATA = {
+    colours: {},
+    keywords: {},
+    art: {
+        passive: {
+            headers: {
+                notable: { left: 'L', middle: 'M', right: 'R' },
             },
-            pin: { pin: 'P', close: 'C', background: 'B' },
         },
-        anointments: {},
-    }),
+        pin: { pin: 'P', close: 'C', background: 'B' },
+    },
+    anointments: {},
+};
+
+let tooltipData: typeof TOOLTIP_DATA | null = TOOLTIP_DATA;
+
+vi.mock('@/lib/tooltipData', () => ({
+    useTooltipData: () => tooltipData,
     tooltipArtUrl: (reference: string) => reference,
 }));
 
@@ -131,6 +135,7 @@ const { default: PassiveTreeView } = await import('./PassiveTreeView');
 beforeEach(() => {
     latestTreeViewProps = {};
     coarsePointer = true;
+    tooltipData = TOOLTIP_DATA;
 });
 
 test('a mobile tap shows the node detail tooltip in read-only mode', () => {
@@ -490,4 +495,27 @@ test('a read-only mobile tap tooltip has no button and a tap on it keeps it open
 
     expect(screen.getByText('Test Notable')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Allocate' })).toBeNull();
+});
+
+test('a mobile tap tooltip keeps its button while the tooltip data is missing', () => {
+    tooltipData = null;
+
+    render(
+        <PassiveTreeView
+            editable
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [] }}
+            onAllocationChange={vi.fn()}
+        />,
+    );
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(101, { x: 10, y: 10 });
+    });
+
+    expect(screen.queryByText('Test Notable')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Allocate' })).toBeTruthy();
 });

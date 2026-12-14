@@ -33,13 +33,19 @@ export function loadTooltipData(): Promise<TooltipData> {
     return tooltipDataPromise;
 }
 
+/** How many times a failed load is tried again, and the wait before the first retry (doubling). */
+const RETRIES = 5;
+const RETRY_DELAY_MS = 2000;
+
 /**
  * The tooltip data, null until loaded (and while a load failed). Nothing is fetched
  * while `enabled` is false, so a page whose tooltips are not open yet (a build
- * guide's reference chips) does not download it up front.
+ * guide's reference chips) does not download it up front. A failed load is tried
+ * again a few times, waiting longer each time.
  */
 export function useTooltipData(enabled = true): TooltipData | null {
     const [data, setData] = useState(tooltipData);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         if (data !== null || !enabled) {
@@ -47,6 +53,7 @@ export function useTooltipData(enabled = true): TooltipData | null {
         }
 
         let cancelled = false;
+        let retry: ReturnType<typeof setTimeout> | undefined;
 
         loadTooltipData()
             .then((loaded) => {
@@ -54,12 +61,20 @@ export function useTooltipData(enabled = true): TooltipData | null {
                     setData(loaded);
                 }
             })
-            .catch(() => undefined);
+            .catch(() => {
+                if (!cancelled && attempt < RETRIES) {
+                    retry = setTimeout(
+                        () => setAttempt(attempt + 1),
+                        RETRY_DELAY_MS * 2 ** attempt,
+                    );
+                }
+            });
 
         return () => {
             cancelled = true;
+            clearTimeout(retry);
         };
-    }, [data, enabled]);
+    }, [data, enabled, attempt]);
 
     return data;
 }

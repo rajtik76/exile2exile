@@ -1174,12 +1174,12 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     )}
 
                 {/* Touch detail: pinned above the tapped node. Works read-only
-                    too - inspecting a node never requires editing. Its keyword
+                    too - inspecting a node never requires editing. Without the
+                    tooltip data it still carries its button. Its keyword
                     links open on a tap; only its button (editable) edits. The attribute
                     picker (an interactive tooltip, editable only) takes over for
                     its node, so suppress this one while a picker is open. */}
                 {coarsePointer &&
-                    tooltipData &&
                     tapDetail &&
                     tapNode &&
                     picker?.skill !== tapDetail.skill && (
