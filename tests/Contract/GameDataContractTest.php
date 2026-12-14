@@ -158,7 +158,7 @@ it('ships the tree tooltip data with every image it names', function () {
         ->and($tooltips['anointments'] ?? [])->toBeArray()->not->toBeEmpty();
 
     $references = [
-        ...array_merge(...array_map('array_values', array_values($tooltips['art']['passive']['headers']))),
+        ...array_merge(...array_map(array_values(...), array_values($tooltips['art']['passive']['headers']))),
         ...array_values($tooltips['art']['pin']),
         ...array_column($tooltips['anointments'], 'icon'),
     ];
