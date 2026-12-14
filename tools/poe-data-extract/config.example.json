@@ -207,7 +207,16 @@
     {
       "name": "BlightCraftingItems",
       "columns": [
+        "BaseItemType",
         "NameShort"
+      ]
+    },
+    {
+      "name": "KeywordPopups",
+      "columns": [
+        "Id",
+        "Term",
+        "Definition"
       ]
     },
     {

@@ -30,13 +30,15 @@ import {
     mapConcurrent,
 } from '@poe2-toolkit/ggpk';
 
+import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
+
 import { ART_FIELDS, pngPath, tooltipArtPaths, withPngArt } from './art-paths.mjs';
 import {
     buildModCatalogue,
     buildBaseImplicits,
     buildEssenceClasses,
 } from './mod-catalogue.mjs';
-import { GGPK_OUT, ICONS_OUT } from './paths.mjs';
+import { GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
 
 const TOOLS = fileURLToPath(new URL('./', import.meta.url));
 const TABLES_DIR = join(TOOLS, 'tables/English');
@@ -92,32 +94,6 @@ const TOOLTIP_HEADER_TEXTURES = {
         'art/textures/interface/2d/2dart/uiimages/ingame/itemsheadercurrencymiddle.dds',
     'ui/tooltip-header-currency-right.png':
         'art/textures/interface/2d/2dart/uiimages/ingame/itemsheadercurrencyright.dds',
-    // The passive tree's own tooltip banners - distinct GGPK art from the item
-    // rarity/currency banners above (verified against poe2db's own CSS, then
-    // pixel-checked against real in-game screenshots: a plain/notable/keystone
-    // node's banner share one silhouette - normal in a dim silver tone, notable
-    // in a brighter gold tone, keystone in a visibly more ornate filigree -
-    // an ascendancy notable reuses the plain notable banner, it has no distinct
-    // art of its own despite a `.ascendancyPassivePopup` CSS rule that suggests
-    // otherwise).
-    'ui/tooltip-header-normal-left.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/normalpassiveheaderleft.dds',
-    'ui/tooltip-header-normal-middle.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/normalpassiveheadermiddle.dds',
-    'ui/tooltip-header-normal-right.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/normalpassiveheaderright.dds',
-    'ui/tooltip-header-notable-left.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/notablepassiveheaderleft.dds',
-    'ui/tooltip-header-notable-middle.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/notablepassiveheadermiddle.dds',
-    'ui/tooltip-header-notable-right.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/notablepassiveheaderright.dds',
-    'ui/tooltip-header-keystone-left.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/keystonepassiveheaderleft.dds',
-    'ui/tooltip-header-keystone-middle.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/keystonepassiveheadermiddle.dds',
-    'ui/tooltip-header-keystone-right.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/keystonepassiveheaderright.dds',
 };
 
 async function buildTooltipHeaderIcons() {
@@ -169,8 +145,9 @@ function runExtractor(name) {
     });
 }
 
-const [tooltipHeader, items, gems, runes, modExtract] = await Promise.all([
+const [tooltipHeader, tooltips, items, gems, runes, modExtract] = await Promise.all([
     buildTooltipHeaderIcons(),
+    extractTooltips(source),
     runExtractor('items'),
     runExtractor('gems'),
     runExtractor('runes'),
@@ -258,6 +235,11 @@ writeJson('gem_tooltip_art', tooltipArtPaths(gems.data.tooltipArt));
 writeJson('runes', withPngArt(runes.data, ART_FIELDS.runes));
 writeJson('mods', mods);
 
+// The browser draws the tree's tooltips, so their data ships beside the tree's own
+// JSON; publish.mjs stamps every file there into the cache-busting hash.
+mkdirSync(TREE_PUBLIC, { recursive: true });
+writeFileSync(join(TREE_PUBLIC, 'tooltips.json'), JSON.stringify(tooltips.data));
+
 // --- icons --------------------------------------------------------------------
 // Every referenced icon must decode from the CDN; no committed fallback. Fail loud
 // on any gap so a new texture format surfaces as a decoder task rather than silently
@@ -297,6 +279,7 @@ for (const [label, report] of [
     ['gems', gems.icons.report],
     ['runes', runes.icons.report],
     ['tooltip header', tooltipHeader.report],
+    ['tree tooltips', tooltips.icons.report],
 ]) {
     if (report.missing > 0) {
         throw new Error(
@@ -318,6 +301,7 @@ if (process.env.DATA_JSON_ONLY) {
         ...Object.entries(gems.icons.icons),
         ...Object.entries(runes.icons.icons),
         ...Object.entries(tooltipHeader.icons),
+        ...Object.entries(tooltips.icons.icons),
     ]) {
         const out = join(ICONS_OUT, path);
         mkdirSync(dirname(out), { recursive: true });
@@ -350,6 +334,9 @@ console.log(
 console.log(`gem requirements: ${Object.keys(gems.data.requirements).length}`);
 console.log(`gem scaling: ${Object.keys(gems.data.scaling).length}`);
 console.log(`runes: ${Object.keys(runes.data).length}`);
+console.log(
+    `tree tooltips: ${Object.keys(tooltips.data.keywords).length} keyword popups, ${Object.keys(tooltips.data.anointments).length} anointments (${tooltips.icons.report.packed} icons from GGPK)`,
+);
 console.log(
     `mods: ${mods.length} item affixes; implicits on ${Object.keys(implicits).length} bases (${unresolvedImplicits} unresolved refs)`,
 );

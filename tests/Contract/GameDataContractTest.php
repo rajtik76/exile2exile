@@ -109,8 +109,7 @@ it('ships item data whose first base icon exists on disk', function () {
 
 /**
  * Fixed logical asset paths the frontend references as string literals (item
- * rarity/currency tooltip banners, the passive tree's normal/notable/keystone
- * banners, and the rune/soul-core socket art) - not looked up through any
+ * rarity/currency tooltip banners and the rune/soul-core socket art) - not looked up through any
  * per-entity JSON, so nothing else in this suite would catch one going missing
  * from a release.
  *
@@ -121,7 +120,7 @@ it('ships item data whose first base icon exists on disk', function () {
  * @see @poe2-toolkit/rune-extractor's buildSockets.js
  */
 it('ships every fixed UI banner and socket asset the frontend hardcodes', function () {
-    $frames = ['white', 'magic', 'rare', 'unique', 'currency', 'normal', 'notable', 'keystone'];
+    $frames = ['white', 'magic', 'rare', 'unique', 'currency'];
     $sides = ['left', 'middle', 'right'];
 
     $paths = [];
@@ -141,6 +140,36 @@ it('ships every fixed UI banner and socket asset the frontend hardcodes', functi
     foreach ($paths as $path) {
         expect($disk->exists("public/icons/poe2/{$path}"))
             ->toBeTrue("missing fixed UI asset: {$path}");
+    }
+});
+
+/**
+ * The passive tree's tooltip data (tooltip-extractor) and every image it names: the
+ * header banners, the pin button and the anointment items' icons, each written under its
+ * `iconFile` name (a DDS path's extension swapped, a sprite name's added).
+ *
+ * @see resources/js/lib/tooltipData.ts
+ */
+it('ships the tree tooltip data with every image it names', function () {
+    $tooltips = gameData('public/tree/current/tooltips.json');
+
+    expect($tooltips['keywords'] ?? [])->toBeArray()->not->toBeEmpty()
+        ->and($tooltips['colours'] ?? [])->toBeArray()->not->toBeEmpty()
+        ->and($tooltips['anointments'] ?? [])->toBeArray()->not->toBeEmpty();
+
+    $references = [
+        ...array_merge(...array_map('array_values', array_values($tooltips['art']['passive']['headers']))),
+        ...array_values($tooltips['art']['pin']),
+        ...array_column($tooltips['anointments'], 'icon'),
+    ];
+
+    $disk = Storage::disk('game-data');
+
+    foreach ($references as $reference) {
+        $png = preg_replace('/\.dds$/i', '', $reference).'.png';
+
+        expect($disk->exists("public/icons/poe2/{$png}"))
+            ->toBeTrue("missing tree tooltip image: {$png}");
     }
 });
 
