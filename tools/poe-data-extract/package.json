@@ -11,12 +11,12 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "^2.6.0",
+    "@poe2-toolkit/gem-extractor": "^2.7.0",
     "@poe2-toolkit/ggpk": "^1.8.0",
     "@poe2-toolkit/item-extractor": "^1.2.0",
     "@poe2-toolkit/mod-extractor": "^1.2.1",
     "@poe2-toolkit/rune-extractor": "^1.2.0",
-    "@poe2-toolkit/tooltip-extractor": "^0.1.1",
+    "@poe2-toolkit/tooltip-extractor": "^0.2.0",
     "@poe2-toolkit/tree-extractor": "^2.4.1",
     "pathofexile-dat": "^15.1.0",
     "sharp": "^0.35.6"
