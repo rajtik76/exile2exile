@@ -109,18 +109,17 @@ it('ships item data whose first base icon exists on disk', function () {
 
 /**
  * Fixed logical asset paths the frontend references as string literals (item
- * rarity/currency tooltip banners and the rune/soul-core socket art) - not looked up through any
+ * rarity tooltip banners and the rune/soul-core socket art) - not looked up through any
  * per-entity JSON, so nothing else in this suite would catch one going missing
  * from a release.
  *
  * @see resources/js/components/build/tooltip.tsx
- * @see resources/js/components/planner/ReferenceTooltip.tsx
  * @see resources/js/components/build/ItemDisplay.tsx
  * @see tools/poe-data-extract/build-data.mjs (TOOLTIP_HEADER_TEXTURES)
  * @see @poe2-toolkit/rune-extractor's buildSockets.js
  */
 it('ships every fixed UI banner and socket asset the frontend hardcodes', function () {
-    $frames = ['white', 'magic', 'rare', 'unique', 'currency'];
+    $frames = ['white', 'magic', 'rare', 'unique'];
     $sides = ['left', 'middle', 'right'];
 
     $paths = [];
