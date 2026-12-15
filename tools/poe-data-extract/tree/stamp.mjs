@@ -4,7 +4,7 @@
 // /tree/current path. Both writers of that directory call it - publish.mjs (the tree)
 // and build-data.mjs (tooltips.json) - so running either alone never leaves a stale stamp.
 
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { GGPK_OUT, TREE_PUBLIC } from '../paths.mjs';
@@ -48,4 +48,19 @@ export function stampVersion(patch) {
   console.log(`version stamp: ${v}, data ${data} (patch ${patch})`);
 
   return stamp;
+}
+
+/**
+ * Re-hash after a data-only rebuild (build-data.mjs) without claiming a new patch: the
+ * tree under the stamp is still whatever publish.mjs last wrote. `fallbackPatch` only
+ * applies when nothing was published yet.
+ *
+ * @param {string} fallbackPatch
+ * @returns {{ v: string, data: string, patch: string }}
+ */
+export function restampData(fallbackPatch) {
+  const stampFile = join(TREE_PUBLIC, 'version.json');
+  const publishedPatch = existsSync(stampFile) ? JSON.parse(readFileSync(stampFile, 'utf8')).patch : null;
+
+  return stampVersion(publishedPatch || fallbackPatch);
 }
