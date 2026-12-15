@@ -11,13 +11,13 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "file:../../../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs42/poe2-toolkit-gem-extractor-2.9.0-rc.1.tgz",
+    "@poe2-toolkit/gem-extractor": "file:../../../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs42-45/poe2-toolkit-gem-extractor-2.9.0-rc.2.tgz",
     "@poe2-toolkit/ggpk": "^1.8.1",
     "@poe2-toolkit/item-extractor": "^1.2.0",
     "@poe2-toolkit/mod-extractor": "^1.2.1",
     "@poe2-toolkit/rune-extractor": "^1.3.0",
-    "@poe2-toolkit/tooltip-core": "file:../../../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs42/poe2-toolkit-tooltip-core-0.5.0-rc.1.tgz",
-    "@poe2-toolkit/tooltip-extractor": "file:../../../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs42/poe2-toolkit-tooltip-extractor-0.5.0-rc.1.tgz",
+    "@poe2-toolkit/tooltip-core": "file:../../../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs42-45/poe2-toolkit-tooltip-core-0.5.0-rc.2.tgz",
+    "@poe2-toolkit/tooltip-extractor": "file:../../../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs42-45/poe2-toolkit-tooltip-extractor-0.5.0-rc.2.tgz",
     "@poe2-toolkit/tree-extractor": "^2.4.1",
     "pathofexile-dat": "^15.1.0",
     "sharp": "^0.35.6"
