@@ -26,7 +26,9 @@ RUN apk add --no-cache nodejs npm
 
 ARG VITE_CONTACT_EMAIL
 
-RUN npm ci --no-audit --no-fund && npm run build
+# Cache mount: Fontin is downloaded only when its pinned hash changes.
+RUN --mount=type=cache,id=fontin,target=/app/resources/fonts/fontin \
+    npm ci --no-audit --no-fund && npm run build
 
 # Runtime. No composer and no app node_modules - but node and npm stay: the
 # GGPK extractor (tools/poe-data-extract) runs inside this container whenever

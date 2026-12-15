@@ -1,0 +1,9 @@
+name: Fontin cache
+description: Restore the Fontin cuts that tools/fetch-fonts.mjs downloads, so the author's site is hit only when the pinned hash changes.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: resources/fonts/fontin
+        key: fontin-${{ hashFiles('tools/fetch-fonts.mjs') }}

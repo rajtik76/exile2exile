@@ -102,6 +102,9 @@ jobs:
       - name: Install Dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
+      - name: Restore Fontin
+        uses: ./.github/actions/fontin-cache
+
       # The Contract suite renders real pages (Inertia views resolve the Vite
       # manifest), so the assets must exist even though no JS test runs here.
       - name: Build Assets
@@ -268,6 +271,9 @@ jobs:
         env:
           PATCH: ${{ steps.datapatch.outputs.patch }}
         run: npm run refresh:data
+
+      - name: Restore Fontin
+        uses: ./.github/actions/fontin-cache
 
       # Same as the validate job: page-rendering Contract tests need the manifest.
       - name: Build Assets

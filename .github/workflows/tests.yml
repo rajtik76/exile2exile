@@ -99,6 +99,9 @@ jobs:
       - name: Generate Application Key
         run: php artisan key:generate
 
+      - name: Restore Fontin
+        uses: ./.github/actions/fontin-cache
+
       - name: Build Assets
         run: npm run build
 
