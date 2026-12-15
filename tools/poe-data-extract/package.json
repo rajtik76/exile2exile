@@ -11,7 +11,7 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "file:../../../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs34/poe2-toolkit-gem-extractor-2.10.0-rc.2.tgz",
+    "@poe2-toolkit/gem-extractor": "^2.10.0",
     "@poe2-toolkit/ggpk": "^1.8.1",
     "@poe2-toolkit/item-extractor": "^1.2.0",
     "@poe2-toolkit/mod-extractor": "^1.2.1",
