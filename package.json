@@ -43,7 +43,7 @@
         "@inertiajs/react": "^3.0.0",
         "@inertiajs/vite": "^3.0.0",
         "@laravel/passkeys": "^0.2.0",
-        "@poe2-toolkit/gem-extractor": "file:../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs34/poe2-toolkit-gem-extractor-2.10.0-rc.1.tgz",
+        "@poe2-toolkit/gem-extractor": "file:../../../../private/tmp/claude-501/s/283740995485/scratchpad/packs34/poe2-toolkit-gem-extractor-2.10.0-rc.2.tgz",
         "@poe2-toolkit/ggpk": "^1.8.1",
         "@poe2-toolkit/tooltip-core": "^0.5.0",
         "@poe2-toolkit/tooltip-react": "^0.3.1",
