@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Pob\Gems\PobGemStore;
 use App\Pob\IconResolver;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Events\CacheHit;
@@ -17,8 +16,8 @@ beforeEach(function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/gems.json' => [
-                'SkillGemAlpha' => ['name' => 'Alpha', 'icon' => 'Skills/Alpha.png', 'color' => 'b', 'kind' => 'active', 'hoverImage' => 'Hover/Alpha.png', 'maxLevel' => 2, 'tier' => 5],
-                'SkillGemGamma' => ['name' => 'Gamma', 'icon' => 'Skills/Gamma.png', 'color' => 'r', 'kind' => 'active', 'weaponRequirement' => ['id' => 'Any Mace', 'itemClasses' => ['One Hand Mace', 'Two Hand Mace'], 'text' => 'One Hand Mace, Two Hand Mace']],
+                'SkillGemAlpha' => ['name' => 'Alpha', 'icon' => 'Skills/Alpha.png', 'color' => 'b', 'kind' => 'active', 'hoverImage' => 'Hover/Alpha.png', 'maxLevel' => 2, 'tier' => 5, 'origins' => ['uncut']],
+                'SkillGemGamma' => ['name' => 'Gamma', 'icon' => 'Skills/Gamma.png', 'color' => 'r', 'kind' => 'active', 'weaponRequirement' => ['id' => 'Any Mace', 'itemClasses' => ['One Hand Mace', 'Two Hand Mace'], 'text' => 'One Hand Mace, Two Hand Mace'], 'origins' => []],
                 // A lineage support with no skill icon, only its art as an item.
                 'SupportGemReach' => ['name' => 'Reach', 'icon' => null, 'itemArt' => 'Gems/Reach.png', 'color' => 'b', 'kind' => 'support', 'lineage' => true, 'tier' => 3, 'flavourText' => "First line.\nSecond line.", 'families' => [['id' => 'Seal', 'name' => 'Seal'], ['id' => 'IncreasedAreaOfEffect', 'name' => 'Increased Area of Effect']]],
             ],
@@ -271,21 +270,16 @@ it('returns no reference matches for a blank query or an unsupported type', func
         ->and($resolver->resolveReference('mystery', 'Anything'))->toBeNull();
 });
 
-it('offers only the gems in the synced PoB gem list, yet still resolves the rest', function () {
-    fakePobGemsRoot();
-    app(PobGemStore::class)->write(['SkillGemAlpha'], 'test');
-    $resolver = new IconResolver(pobGemStore: app(PobGemStore::class));
+it('offers only the gems a player can get, yet still resolves the rest', function () {
+    $resolver = new IconResolver;
 
     expect(array_column($resolver->searchReferences('alpha', ['gem']), 'id'))->toBe(['SkillGemAlpha'])
         ->and($resolver->searchReferences('gamma', ['gem']))->toBe([])
         ->and($resolver->resolveReference('gem', 'SkillGemGamma'))->not->toBeNull();
 });
 
-it('offers every gem before the first PoB gem list sync', function () {
-    fakePobGemsRoot();
-    $resolver = new IconResolver(pobGemStore: app(PobGemStore::class));
-
-    expect(array_column($resolver->searchReferences('gamma', ['gem']), 'id'))->toBe(['SkillGemGamma']);
+it('offers a gem from data that does not say how a player gets it', function () {
+    expect(array_column((new IconResolver)->searchReferences('reach', ['gem']), 'id'))->toBe(['SupportGemReach']);
 });
 
 it('caches gem scaling and requirements per gem, building each index only once', function () {

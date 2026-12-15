@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Pob\GameData;
 
 use App\Pob\GemRequirements;
-use App\Pob\Gems\PobGemStore;
 use App\Pob\PobImport;
 use App\Support\Planner\PlanReferences;
 
@@ -16,7 +15,7 @@ use App\Support\Planner\PlanReferences;
  * requirement curve, passed through as they are.
  *
  * @phpstan-type TooltipGem array<string, mixed>
- * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, tooltip: TooltipGem}
+ * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, offered: bool, tooltip: TooltipGem}
  * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, storedUses?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float, qualityStats?: list<array{text: string, min: float, max: float}>, qualityRange?: list<string>}
  * @phpstan-type GemRangeValue array{from: float|int|null, to: float|int|null}
  * @phpstan-type GemStatRange array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>, attackDamage?: GemRangeValue|null}>, costs?: list<array{resource: string, from: float, to: float, text: string}>, cooldown?: GemRangeValue|null, storedUses?: GemRangeValue|null, reservation?: GemRangeValue|null, attackSpeed?: GemRangeValue|null, attackTime?: GemRangeValue|null, attackDamage?: GemRangeValue|null, spellCritChance?: GemRangeValue|null, attackCritChance?: GemRangeValue|null}
@@ -64,15 +63,9 @@ final class GemCatalog
      */
     private ?array $gemRequirementsIndex = null;
 
-    /**
-     * @var array<string, true>|null
-     */
-    private ?array $offeredGemIds = null;
-
     public function __construct(
         private readonly GameDataStore $store,
         private readonly GemRequirements $gemRequirements = new GemRequirements,
-        private readonly ?PobGemStore $offeredGems = null,
     ) {}
 
     /**
@@ -96,23 +89,6 @@ final class GemCatalog
         $this->gems();
         $this->store->rememberedEntry('gem_scaling', '', $this->gemScalingIndex(...));
         $this->store->rememberedEntry('gem_requirements', '', $this->gemRequirementsIndex(...));
-    }
-
-    /**
-     * Whether the gem picker offers the gem: only gems in the synced PoB gem list, since
-     * GGPK also carries gems no player can get (see {@see PobGemStore}). Before the first
-     * sync every gem is offered. Read straight from the store rather than through
-     * {@see GameDataStore::remembered()}, like {@see UniqueCatalog}: the list moves on
-     * PoB's daily cadence, not with the GGPK data version.
-     */
-    public function isOffered(string $gemId): bool
-    {
-        if ($this->offeredGemIds === null) {
-            $gems = $this->offeredGems?->read()['gems'] ?? [];
-            $this->offeredGemIds = array_fill_keys($gems, true);
-        }
-
-        return $this->offeredGemIds === [] || isset($this->offeredGemIds[$gemId]);
     }
 
     /**
@@ -277,12 +253,25 @@ final class GemCatalog
                         (array) ($value['tags'] ?? []),
                         fn (mixed $tag): bool => is_string($tag) && ! in_array($tag, self::HIDDEN_GEM_TAGS, true),
                     )),
+                    'offered' => self::isObtainable((array) $value),
                     'tooltip' => $this->tooltipGemEntry((array) $value),
                 ];
             }
 
             return $index;
         });
+    }
+
+    /**
+     * Whether a player can get the gem: the gem-extractor lists the ways (`origins`),
+     * none for a gem the game no longer hands out. Data from before the field offers
+     * every gem.
+     *
+     * @param  array<string, mixed>  $value
+     */
+    private static function isObtainable(array $value): bool
+    {
+        return ! array_key_exists('origins', $value) || $value['origins'] !== [];
     }
 
     /**

@@ -303,6 +303,15 @@ it('carries the attribute a support gem takes from the support requirements', fu
         ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem'])->toHaveKey('supportRequirement', null);
 });
 
+it('offers no gem the game no longer hands out, yet still resolves it for a plan', function () {
+    $resolver = new IconResolver;
+    $offered = static fn (string $query): array => array_column($resolver->searchReferences($query, ['gem']), 'id');
+
+    expect($offered('Ballistics'))->not->toContain('SupportGemAccelerationThree')
+        ->and($resolver->resolveReference('gem', 'SupportGemAccelerationThree'))->not->toBeNull()
+        ->and($offered('Ice Nova'))->toContain('SkillGemIceNova');
+});
+
 it('carries the level a lineage support requires', function () {
     $resolver = new IconResolver;
 

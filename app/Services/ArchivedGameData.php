@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Pob\GameData\GameDataStore;
 use App\Pob\GemRequirements;
-use App\Pob\Gems\PobGemStore;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\PobUniqueStore;
@@ -60,7 +59,6 @@ class ArchivedGameData
             icons: new IconResolver(
                 pobUniqueStore: new PobUniqueStore($root.'/pob-uniques'),
                 gemRequirements: new GemRequirements(disk: $disk),
-                pobGemStore: new PobGemStore($root.'/pob-gems'),
                 store: new GameDataStore($this->cache, $version, $disk, $this->releases->eraIconWebBase($archive)),
             ),
             mods: new ModCatalogue($this->cache, $version, $disk),
