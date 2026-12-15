@@ -43,7 +43,7 @@ final class GemCatalog
         'description' => true, 'descriptionMarkup' => true, 'hoverImage' => true,
         'icon' => true, 'itemArt' => true, 'lineage' => true, 'families' => true,
         'weaponRequirement' => true, 'tier' => true, 'flavourText' => true,
-        'skillTypes' => true, 'supportRule' => true,
+        'skillTypes' => true, 'supportRule' => true, 'supportRequirement' => true,
     ];
 
     /**

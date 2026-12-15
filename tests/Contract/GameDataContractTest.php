@@ -296,6 +296,13 @@ it('carries the skill types and support rules the support boxes read', function 
         ->and($chargedMarkTrigger)->toContain('Hit');
 });
 
+it('carries the attribute a support gem takes from the support requirements', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('gem', 'SupportGemIceBite')['gem']['supportRequirement'] ?? null)->toBe(['str' => 0, 'dex' => 0, 'int' => 5])
+        ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem'])->toHaveKey('supportRequirement', null);
+});
+
 it('lists the skills a gem grants in the order the game shows them', function () {
     $resolver = new IconResolver;
     $names = static function (string $gemId) use ($resolver): array {
