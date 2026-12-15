@@ -16,7 +16,7 @@
 // Usage: import { resolvePatch } from './resolvePatch.mjs'  (refresh.mjs calls this
 // directly, once, for the whole pipeline). Running this file itself (`node
 // resolvePatch.mjs`, or via the preextract/prebuild-data npm hooks on `npm run
-// extract`/`npm run build-data`) reuses an existing config.json instead, so
+// extract`/`npm run build-data`) reuses the patch of an existing config.json instead, so
 // separate manual steps in the same session stay on the same patch - see
 // ensurePatch() below.
 
@@ -56,8 +56,7 @@ function currentGggPatch() {
  * onto `process.env.PATCH`, so every later step (which all inherit `process.env`,
  * see `refresh.mjs`'s `step()`) sees it without needing to read any file.
  */
-export function resolvePatch() {
-    const patch = process.env.PATCH || currentGggPatch();
+export function resolvePatch(patch = process.env.PATCH || currentGggPatch()) {
     const example = JSON.parse(readFileSync(exampleUrl, 'utf8'));
 
     writeFileSync(configUrl, `${JSON.stringify({ ...example, patch }, null, 2)}\n`);
@@ -67,7 +66,7 @@ export function resolvePatch() {
 }
 
 /**
- * Like {@link resolvePatch}, but reuses an already-written `config.json` as-is
+ * Like {@link resolvePatch}, but reuses the patch of an already-written `config.json`
  * when one exists and `PATCH` wasn't explicitly given - used by the `preextract`/
  * `prebuild-data` npm hooks, so running `npm run extract` then later `npm run
  * build-data` by hand targets the same patch both resolved, instead of each
@@ -80,9 +79,7 @@ function ensurePatch() {
         const existing = JSON.parse(readFileSync(configUrl, 'utf8')).patch;
 
         if (existing) {
-            process.env.PATCH = existing;
-
-            return existing;
+            return resolvePatch(existing);
         }
     }
 
