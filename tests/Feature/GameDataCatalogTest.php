@@ -50,6 +50,9 @@ beforeEach(function () {
             'resources/poe2/ggpk/items.json' => [
                 'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['+1 to Light Radius'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33]],
                 'Strider Vest' => ['icon' => 'Armours/Vest.png', 'itemClass' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour', 'dex_armour']],
+                'Painted Tower Shield' => ['itemClass' => 'TowerShield', 'modDomain' => 'Item'],
+                'Crest Shield' => ['itemClass' => 'CrestShield', 'modDomain' => 'Item'],
+                'Leather Targe' => ['itemClass' => 'Targe', 'modDomain' => 'Item'],
                 'Big Mana Flask' => ['icon' => 'Flasks/Mana.png', 'itemClass' => 'ManaFlask', 'modDomain' => 'Flask', 'tags' => ['flask', 'mana_flask']],
                 'Desert Soul Core' => ['icon' => 'Runes/Desert.png', 'itemClass' => 'SoulCore'],
                 'Thornguard' => ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['Guarded by thorns.', 'Forever.']],
@@ -234,6 +237,14 @@ it('resolves a unique reference with GGPK flavour text even without synced mods'
         ->and($reference['flavour'])->toBe("Guarded by thorns.\nForever.")
         ->and($reference['tooltip'])->toBeNull()
         ->and($reference['baseType'])->toBeNull();
+});
+
+it('files every shield class under the one Shield category', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('base', 'Painted Tower Shield')['category'] ?? null)->toBe('Shield')
+        ->and($resolver->resolveReference('base', 'Crest Shield')['category'] ?? null)->toBe('Shield')
+        ->and($resolver->resolveReference('base', 'Leather Targe')['category'] ?? null)->toBe('Shield');
 });
 
 it('resolves a base reference with its implicits, category and item class', function () {
