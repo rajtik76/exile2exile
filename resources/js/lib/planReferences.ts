@@ -27,6 +27,8 @@ export interface PlanReference {
     name: string;
     icon?: string | null;
     category?: string | null;
+    /** Tells a gem apart from an offered gem of the same name and kind ("Dual wield", "Ascendancy"). */
+    variant?: string | null;
     /** Gem socket-colour letter (b/g/r/w); null for runes. Tints the chip. */
     color?: string | null;
     tags?: string[];

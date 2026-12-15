@@ -15,7 +15,7 @@ use App\Support\Planner\PlanReferences;
  * requirement curve, passed through as they are.
  *
  * @phpstan-type TooltipGem array<string, mixed>
- * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, offered: bool, tooltip: TooltipGem}
+ * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, offered: bool, variant: ?string, tooltip: TooltipGem}
  * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, storedUses?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float, qualityStats?: list<array{text: string, min: float, max: float}>, qualityRange?: list<string>}
  * @phpstan-type GemRangeValue array{from: float|int|null, to: float|int|null}
  * @phpstan-type GemStatRange array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>, attackDamage?: GemRangeValue|null}>, costs?: list<array{resource: string, from: float, to: float, text: string}>, cooldown?: GemRangeValue|null, storedUses?: GemRangeValue|null, reservation?: GemRangeValue|null, attackSpeed?: GemRangeValue|null, attackTime?: GemRangeValue|null, attackDamage?: GemRangeValue|null, spellCritChance?: GemRangeValue|null, attackCritChance?: GemRangeValue|null}
@@ -240,8 +240,10 @@ final class GemCatalog
     {
         return $this->gemIndex ??= $this->store->remembered('gems', function (): array {
             $index = [];
+            $gems = $this->store->load('ggpk/gems.json');
+            $variants = GemVariants::labels($gems);
 
-            foreach ($this->store->load('ggpk/gems.json') as $segment => $value) {
+            foreach ($gems as $segment => $value) {
                 $index[(string) $segment] = [
                     'name' => (string) ($value['name'] ?? ''),
                     'icon' => self::artPath($value['icon'] ?? null),
@@ -254,6 +256,7 @@ final class GemCatalog
                         fn (mixed $tag): bool => is_string($tag) && ! in_array($tag, self::HIDDEN_GEM_TAGS, true),
                     )),
                     'offered' => self::isObtainable((array) $value),
+                    'variant' => $variants[(string) $segment] ?? null,
                     'tooltip' => $this->tooltipGemEntry((array) $value),
                 ];
             }
@@ -269,7 +272,7 @@ final class GemCatalog
      *
      * @param  array<string, mixed>  $value
      */
-    private static function isObtainable(array $value): bool
+    public static function isObtainable(array $value): bool
     {
         return ! array_key_exists('origins', $value) || $value['origins'] !== [];
     }

@@ -312,6 +312,16 @@ it('offers no gem the game no longer hands out, yet still resolves it for a plan
         ->and($offered('Ice Nova'))->toContain('SkillGemIceNova');
 });
 
+it('tells apart the weapon default attacks sharing a name', function () {
+    $variants = array_column((new IconResolver)->searchReferences('Axe Slash', ['gem']), 'variant', 'id');
+
+    expect($variants)->toMatchArray([
+        'SkillGemPlayerDefault1HAxe' => 'One Hand Axe',
+        'SkillGemPlayerDefaultAxeAxe' => 'Dual wield',
+        'SkillGemPlayerDefault2HAxe' => 'Two Hand Axe',
+    ]);
+});
+
 it('carries the level a lineage support requires', function () {
     $resolver = new IconResolver;
 
