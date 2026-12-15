@@ -408,7 +408,9 @@
     {
       "name": "CharacterMeleeSkills",
       "columns": [
-        "SkillGems"
+        "SkillGems",
+        "MainHand",
+        "OffHand"
       ]
     },
     {
