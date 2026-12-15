@@ -85,15 +85,6 @@ const TOOLTIP_HEADER_TEXTURES = {
         'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderuniquemiddle.dds',
     'ui/tooltip-header-unique-right.png':
         'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderuniqueright.dds',
-    // Runes and Soul Cores share one GGPK ItemClass ("SoulCore"/Augment) and
-    // the game renders both with the currency banner (ItemsHeaderCurrency*) -
-    // there is no separate rune/soul-core header art in the GGPK.
-    'ui/tooltip-header-currency-left.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheadercurrencyleft.dds',
-    'ui/tooltip-header-currency-middle.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheadercurrencymiddle.dds',
-    'ui/tooltip-header-currency-right.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheadercurrencyright.dds',
 };
 
 async function buildTooltipHeaderIcons() {
