@@ -410,6 +410,7 @@
         "Icon_DDSFile",
         "GrantedEffect",
         "ActiveSkillTypes",
+        "MinionActiveSkillTypes",
         "WebsiteDescription",
         "StatDescription",
         "WeaponRequirements"
@@ -426,7 +427,19 @@
         "CastTime",
         "AllowedActiveSkillTypes",
         "AdditionalStatSets",
-        "CostTypes"
+        "CostTypes",
+        "ExcludedActiveSkillTypes",
+        "AddedActiveSkillTypes",
+        "AddedMinionActiveSkillTypes",
+        "SupportsGemsOnly",
+        "IgnoreMinionTypes",
+        "CannotBeSupported"
+      ]
+    },
+    {
+      "name": "ActiveSkillType",
+      "columns": [
+        "Id"
       ]
     },
     {
