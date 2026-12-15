@@ -163,21 +163,19 @@ const SUPPORT_GROUPS: GemGroup[] = [
 test("a support's brackets count every support socketed in the phase", () => {
     const socketed = socketedSupports(SUPPORT_GROUPS, SUPPORT_MAP);
 
-    expect(
-        supportBracketsFor(SUPPORT_MAP['gem:Momentum'], socketed, true),
-    ).toEqual({ dex: 10 });
+    expect(supportBracketsFor(SUPPORT_MAP['gem:Momentum'], socketed)).toEqual({
+        dex: 10,
+    });
 });
 
-test('a support named outside its group counts itself in on top', () => {
-    const socketed = socketedSupports(SUPPORT_GROUPS, SUPPORT_MAP);
+test('a support the phase does not socket counts itself in on top', () => {
+    const socketed = socketedSupports(SUPPORT_GROUPS.slice(0, 1), SUPPORT_MAP);
 
-    expect(
-        supportBracketsFor(SUPPORT_MAP['gem:Momentum'], socketed, false),
-    ).toEqual({ dex: 15 });
+    expect(supportBracketsFor(SUPPORT_MAP['gem:Pin'], socketed)).toEqual({
+        dex: 10,
+    });
 });
 
 test('a support outside a phase has no brackets', () => {
-    expect(supportBracketsFor(SUPPORT_MAP['gem:Momentum'], null, false)).toBe(
-        null,
-    );
+    expect(supportBracketsFor(SUPPORT_MAP['gem:Momentum'], null)).toBe(null);
 });

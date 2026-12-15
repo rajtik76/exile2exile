@@ -1,12 +1,10 @@
-import type { SupportGemLike } from '@poe2-toolkit/gem-extractor/support-requirement';
 import { createContext, useContext, useMemo } from 'react';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { socketedSupports } from '@/lib/supportSkills';
+import type { SocketedGem } from '@/lib/supportSkills';
 import type { GemGroup } from '@/types/planner';
 
-const SocketedSupportsCtx = createContext<readonly SupportGemLike[] | null>(
-    null,
-);
+const SocketedSupportsCtx = createContext<readonly SocketedGem[] | null>(null);
 
 /**
  * The gems socketed in the shown phase's gem groups, for the brackets of a support's
@@ -33,6 +31,6 @@ export function SocketedSupportsProvider({
     );
 }
 
-export function useSocketedSupports(): readonly SupportGemLike[] | null {
+export function useSocketedSupports(): readonly SocketedGem[] | null {
     return useContext(SocketedSupportsCtx);
 }

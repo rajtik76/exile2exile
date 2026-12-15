@@ -862,7 +862,6 @@ function GemThumb({
         <ReferenceTooltip
             reference={reference}
             disabled={tooltipDisabled}
-            socketed
             className="group/gem relative inline-flex"
         >
             <AddButton

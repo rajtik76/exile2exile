@@ -103,18 +103,23 @@ function groupSkill(
     );
 }
 
+/** A gem socketed in the phase's gem groups, by id, as {@link supportBrackets} counts it. */
+export interface SocketedGem extends SupportGemLike {
+    id: string;
+}
+
 /**
- * Every gem socketed in the phase's gem groups, one entry per socket, as
- * {@link supportBrackets} counts them. A gem without the field (data from before
- * 1.0.0.4.3) takes nothing.
+ * Every gem socketed in the phase's gem groups, one entry per socket. A gem without
+ * the field (data from before 1.0.0.4.3) takes nothing.
  */
 export function socketedSupports(
     groups: readonly GemGroup[],
     map: ReferenceMap,
-): SupportGemLike[] {
+): SocketedGem[] {
     return groups
         .flatMap((group) => group.gems)
         .map(({ id }) => ({
+            id,
             supportRequirement:
                 map[refKey('gem', id)]?.gem?.supportRequirement ?? null,
         }));
@@ -122,12 +127,13 @@ export function socketedSupports(
 
 /**
  * The brackets after a support's "Support Requirements" attributes; null outside a
- * phase (no socketed gems to count) or for a reference that takes none.
+ * phase (no socketed gems to count) or for a reference that takes none. A support
+ * the phase already sockets reads as that gem wherever it is named; any other counts
+ * itself in on top, as one in the inventory does.
  */
 export function supportBracketsFor(
     reference: PlanReference | undefined,
-    socketed: readonly SupportGemLike[] | null,
-    isSocketed: boolean,
+    socketed: readonly SocketedGem[] | null,
 ): ReturnType<typeof supportBrackets> {
     const requirement = reference?.gem?.supportRequirement;
 
@@ -136,7 +142,7 @@ export function supportBracketsFor(
     }
 
     return supportBrackets({ supportRequirement: requirement }, socketed, {
-        isSocketed,
+        isSocketed: socketed.some((gem) => gem.id === reference?.id),
     });
 }
 
