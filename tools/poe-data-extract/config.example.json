@@ -565,7 +565,31 @@
       "name": "SoulCoreStatCategories",
       "columns": [
         "Id",
-        "Display"
+        "Display",
+        "TargetItemClasses"
+      ]
+    },
+    {
+      "name": "SoulCoreTypes",
+      "columns": [
+        "Id",
+        "Name"
+      ]
+    },
+    {
+      "name": "SoulCoreLimits",
+      "columns": [
+        "Id",
+        "Limit",
+        "Text"
+      ]
+    },
+    {
+      "name": "CurrencyItems",
+      "columns": [
+        "BaseItemType",
+        "StackSize",
+        "Description"
       ]
     },
     {
@@ -623,6 +647,24 @@
       "columns": [
         "Id",
         "Text"
+      ]
+    },
+    {
+      "name": "ClientStrings2",
+      "columns": [
+        "Id",
+        "Text"
+      ]
+    },
+    {
+      "name": "ItemFrameType",
+      "columns": [
+        "Id",
+        "DoubleLine",
+        "HeaderSingle",
+        "HeaderDouble",
+        "Color",
+        "Separator"
       ]
     }
   ]
