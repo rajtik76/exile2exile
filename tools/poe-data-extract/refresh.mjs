@@ -32,8 +32,8 @@ if (process.env.DATA_OUT) {
 
 /** Run a step from the extractor directory, inheriting stdio, failing loud on error.
  *  Every step inherits process.env, so the resolved PATCH reaches all of them without
- *  any of them needing to read a shared file (build-data.mjs and the vendored
- *  pathofexile-dat CLI still read it from config.json, which resolvePatch() above
+ *  any of them needing to read a shared file (extract.mjs and build-data.mjs
+ *  still read it from config.json, which resolvePatch() above
  *  already wrote fresh for this run). */
 function step(label, command, args, extraEnv = {}) {
     console.log(`\n▶ ${label}`);

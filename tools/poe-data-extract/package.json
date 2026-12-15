@@ -2,7 +2,7 @@
   "name": "poe-data-extract",
   "version": "0.0.0",
   "private": true,
-  "description": "Decodes PoE2 GGPK tables via pathofexile-dat, then builds the app's item/gem/rune mapping data and icons through the @poe2-toolkit extractors. GGPK only.",
+  "description": "Decodes PoE2 GGPK tables via @poe2-toolkit/ggpk, then builds the app's item/gem/rune mapping data and icons through the @poe2-toolkit extractors. GGPK only.",
   "type": "module",
   "scripts": {
     "preextract": "node resolvePatch.mjs",
@@ -11,14 +11,15 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "^2.10.0",
-    "@poe2-toolkit/ggpk": "^1.8.1",
-    "@poe2-toolkit/item-extractor": "^1.2.0",
-    "@poe2-toolkit/mod-extractor": "^1.2.1",
-    "@poe2-toolkit/rune-extractor": "^1.3.0",
-    "@poe2-toolkit/tooltip-extractor": "^0.5.0",
-    "@poe2-toolkit/tree-extractor": "^2.4.1",
-    "pathofexile-dat": "^15.1.0",
+    "@poe2-toolkit/gem-extractor": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-gem-extractor-2.11.0-rc.1.tgz",
+    "@poe2-toolkit/ggpk": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-ggpk-1.9.0-rc.1.tgz",
+    "@poe2-toolkit/item-extractor": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-item-extractor-1.3.0-rc.1.tgz",
+    "@poe2-toolkit/mod-extractor": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-mod-extractor-1.3.0-rc.1.tgz",
+    "@poe2-toolkit/rune-extractor": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-rune-extractor-1.4.0-rc.1.tgz",
+    "@poe2-toolkit/tooltip-core": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-tooltip-core-0.5.1-rc.1.tgz",
+    "@poe2-toolkit/tooltip-extractor": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-tooltip-extractor-0.6.0-rc.1.tgz",
+    "@poe2-toolkit/tree-core": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-tree-core-3.6.1-rc.1.tgz",
+    "@poe2-toolkit/tree-extractor": "file:../../../../../../private/tmp/claude-501/s/631449158311/scratchpad/exile-packs/poe2-toolkit-tree-extractor-2.5.0-rc.1.tgz",
     "sharp": "^0.35.6"
   }
 }

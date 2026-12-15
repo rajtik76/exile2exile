@@ -4,10 +4,10 @@ Vendored, framework-agnostic game data used to resolve gem/item icons and metada
 
 - `ggpk/gems.json`, `ggpk/items.json`, `ggpk/runes.json`, `ggpk/gem_requirements.json` -
   derived straight from the game's GGPK data via the `tools/poe-data-extract` pipeline
-  (`pathofexile-dat` reads the PoE2 patch server; see that tool's config). Re-run after a
+  (`@poe2-toolkit/ggpk` reads the PoE2 patch server; see that tool's config). Re-run after a
   patch. This replaced the earlier RePoE/poe2db sources entirely.
 - Rune effect text is rendered from GGG stat ids via the game's own
-  `data/statdescriptions/stat_descriptions.csd` (a UTF-16 text file in the GGPK, exported
+  `data/statdescriptions/stat_descriptions.csd` (a UTF-16 text file in the GGPK, read
   by the same pipeline). Per-level gem requirements apply the known
   `getGemStatRequirement` formula over GGG's `ActorLevel` curve - the formula is an
   algorithm (game mechanic), the inputs are GGG data.
@@ -38,7 +38,7 @@ source-agnostic so any of those slot in unchanged.
 
 ## Licensing notes
 
-- All reference data now comes straight from the game's own GGPK (via `pathofexile-dat`
+- All reference data now comes straight from the game's own GGPK (via `@poe2-toolkit/ggpk`
   reading the official PoE2 patch server) - bare game *facts/strings* © Grinding Gear Games.
   The earlier poe2db dependency (and its CC BY-NC-SA share-alike question) has been removed
   entirely, as has the brief use of PoB-generated tables: the single source of truth for all

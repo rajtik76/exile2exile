@@ -1,8 +1,6 @@
 // Resolves which GGG patch this extraction run targets and (re)writes the working
-// `config.json` that both our own scripts and the vendored `pathofexile-dat` CLI
-// read - the CLI itself hardcodes `readFile(cwd() + '/config.json')` and refuses to
-// run without a `"patch"` key in it (see node_modules/pathofexile-dat/dist/cli/run.js),
-// so that exact file must exist with a valid patch before `extract.mjs` runs.
+// `config.json` that extract.mjs and build-data.mjs read their patch (and
+// extract.mjs its extra tables) from, so it must exist before either runs.
 //
 // `config.json` is gitignored: it is fully regenerated on every run from the
 // committed `config.example.json` (so a schema/table fix committed there always

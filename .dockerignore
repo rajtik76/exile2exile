@@ -13,7 +13,6 @@
 /tools/poe-data-extract/.cache/
 /tools/poe-data-extract/out/
 /tools/poe-data-extract/tables/
-/tools/poe-data-extract/files/
 /tools/poe-data-extract/config.json
 
 # Game data lives in the persistent volume and is symlinked in at boot.
