@@ -3,20 +3,27 @@
 declare(strict_types=1);
 
 use App\Models\EconomyPrice;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 
 /**
  * Fake the whole poe2scout surface the sync touches: one current league, one currency
- * category and one unique category, each a single page of items.
+ * category and one unique category, each a single page of items. $failingCategory names
+ * a category whose items poe2scout does not answer.
  */
-function fakeScoutApi(): void
+function fakeScoutApi(?string $failingCategory = null): void
 {
     Http::preventStrayRequests();
 
-    Http::fake(function ($request) {
+    Http::fake(function ($request) use ($failingCategory) {
         $path = (string) parse_url((string) $request->url(), PHP_URL_PATH);
 
+        if ($failingCategory !== null && ($request->data()['Category'] ?? null) === $failingCategory) {
+            return Http::failedConnection();
+        }
+
         return match (true) {
+            str_starts_with((string) $request->url(), 'https://status.example') => Http::response(),
             str_ends_with($path, '/Leagues') => Http::response([
                 ['Value' => 'Runes of Aldur', 'ShortName' => 'runes', 'IsCurrent' => true],
                 ['Value' => 'HC Runes of Aldur', 'ShortName' => 'runeshc', 'IsCurrent' => true],
@@ -115,7 +122,9 @@ test('an explicit --league sync keeps the prices of configured leagues', functio
     expect(EconomyPrice::where('league', 'Standard')->count())->toBe(2);
 });
 
-test('a failed sync keeps the prices of other leagues', function () {
+test('poe2scout not answering keeps every price without failing or reporting', function () {
+    Exceptions::fake();
+    config(['poe.economy.heartbeat_url' => 'https://status.example/push']);
     Http::preventStrayRequests();
     Http::fake([
         '*/Leagues' => Http::response([['Value' => 'Runes of Aldur', 'ShortName' => 'runes', 'IsCurrent' => true]]),
@@ -123,9 +132,46 @@ test('a failed sync keeps the prices of other leagues', function () {
     ]);
     EconomyPrice::factory()->count(2)->create(['league' => 'Dawn of the Hunt']);
 
-    $this->artisan('poe2:sync-economy')->assertFailed();
+    $this->artisan('poe2:sync-economy')->assertSuccessful();
 
     expect(EconomyPrice::where('league', 'Dawn of the Hunt')->count())->toBe(2);
+    Exceptions::assertNothingReported();
+    Http::assertNotSent(fn ($request): bool => str_starts_with((string) $request->url(), 'https://status.example'));
+});
+
+test('a category poe2scout does not answer keeps its prices while the rest refresh', function () {
+    Exceptions::fake();
+    fakeScoutApi(failingCategory: 'weapon');
+    EconomyPrice::factory()->create(['league' => 'Runes of Aldur', 'kind' => 'unique', 'category' => 'weapon', 'name' => 'Old Unique', 'price' => 7.0]);
+
+    $this->artisan('poe2:sync-economy')->assertSuccessful();
+
+    expect(EconomyPrice::where('name', 'Old Unique')->value('price'))->toBe(7.0)
+        ->and(EconomyPrice::where('name', 'The Dancing Dervish')->exists())->toBeFalse()
+        ->and(EconomyPrice::where('kind', 'currency')->count())->toBe(2);
+    Exceptions::assertNothingReported();
+});
+
+test('a request poe2scout rejects is reported and fails the run', function () {
+    Exceptions::fake();
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/Leagues' => Http::response([['Value' => 'Runes of Aldur', 'ShortName' => 'runes', 'IsCurrent' => true]]),
+        '*' => Http::response([], 400),
+    ]);
+
+    $this->artisan('poe2:sync-economy')->assertFailed();
+
+    Exceptions::assertReported(RuntimeException::class);
+});
+
+test('a sync that refreshed prices pings the heartbeat monitor', function () {
+    config(['poe.economy.heartbeat_url' => 'https://status.example/push']);
+    fakeScoutApi();
+
+    $this->artisan('poe2:sync-economy')->assertSuccessful();
+
+    Http::assertSent(fn ($request): bool => (string) $request->url() === 'https://status.example/push');
 });
 
 test('it fails when no league can be resolved', function () {
@@ -137,7 +183,7 @@ test('it fails when no league can be resolved', function () {
     expect(EconomyPrice::count())->toBe(0);
 });
 
-// Regression: routes/console.php wires the success heartbeat from
+// Regression: the sync pings the success heartbeat from
 // config('poe.economy.heartbeat_url'); the key must map POE2SCOUT_SYNC_HEARTBEAT_URL, or
 // the ping is silently never sent and the push monitor alarms despite healthy syncs.
 test('the economy heartbeat url maps the POE2SCOUT_SYNC_HEARTBEAT_URL env', function () {

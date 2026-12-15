@@ -88,9 +88,9 @@ return [
 
         'realm' => env('POE2SCOUT_REALM', 'poe2'),
 
-        // Push-monitor URL (e.g. Uptime Kuma) pinged after a successful economy sync; the
-        // scheduler in routes/console.php only wires the ping when this is set, so a failed
-        // or skipped run withholds it and the monitor raises the alarm. Blank = off.
+        // Push-monitor URL (e.g. Uptime Kuma) the economy sync pings once it has refreshed
+        // prices; a run poe2scout did not answer withholds it, so a lasting outage raises
+        // the monitor's alarm instead of an exception. Blank = off.
         'heartbeat_url' => env('POE2SCOUT_SYNC_HEARTBEAT_URL'),
 
         // poe2scout asks sustained clients to identify themselves with a contactable

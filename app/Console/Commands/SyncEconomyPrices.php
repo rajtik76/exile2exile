@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Economy\Poe2ScoutClient;
+use App\Economy\Poe2ScoutUnavailable;
 use App\Models\EconomyPrice;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\Factory as Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Refresh the local poe2scout price snapshot ({@see EconomyPrice}) on the API's 6-hour
  * cadence (schedule in routes/console.php). The loot-filter generator reads this
  * snapshot, never poe2scout live, so a slow or down API degrades to slightly-stale
- * prices, not a broken filter. Once a league syncs, prices of every league poe2scout no
- * longer flags current are dropped, so a finished league never outlives its successor.
+ * prices, not a broken filter: a category, league or run poe2scout does not answer keeps
+ * the prices it has and is logged, not reported. Once a league syncs, prices of every
+ * league poe2scout no longer flags current are dropped, so a finished league never
+ * outlives its successor, and the heartbeat monitor is pinged.
  */
 #[Signature('poe2:sync-economy {--league=* : Canonical league name(s) to sync; defaults to config or the current league}')]
 #[Description('Refresh the cached poe2scout economy prices (currency + uniques) for the current league')]
@@ -24,9 +29,15 @@ class SyncEconomyPrices extends Command
     /** Rows buffered before an upsert flush, keeping each write bounded. */
     private const int BATCH_SIZE = 500;
 
-    public function handle(Poe2ScoutClient $client): int
+    public function handle(Poe2ScoutClient $client, Http $http): int
     {
-        $leagues = $this->resolveLeagues($client);
+        try {
+            $leagues = $this->resolveLeagues($client);
+        } catch (Poe2ScoutUnavailable $e) {
+            $this->skip('Kept every price, no league to sync', $e);
+
+            return self::SUCCESS;
+        }
 
         if ($leagues === []) {
             $this->error('No league to sync (none passed, none configured, and the API lists no current league).');
@@ -42,8 +53,10 @@ class SyncEconomyPrices extends Command
                 if ($this->syncLeague($client, $league) > 0) {
                     $synced++;
                 }
+            } catch (Poe2ScoutUnavailable $e) {
+                $this->skip("Kept the prices of \"{$league}\"", $e);
             } catch (\Throwable $e) {
-                // Isolate a per-league API failure so the remaining leagues still sync - the
+                // Isolate a per-league failure so the remaining leagues still sync - the
                 // cached snapshot is meant to degrade to stale prices, not break the run.
                 $failed++;
                 $this->error("  Failed to sync \"{$league}\": {$e->getMessage()}");
@@ -53,10 +66,40 @@ class SyncEconomyPrices extends Command
 
         if ($synced > 0) {
             $this->pruneFinishedLeagues($client, $leagues);
+            $this->pingHeartbeat($http);
         }
 
-        // Only a total wash-out is a command failure; a partial sync is still progress.
-        return $failed === count($leagues) ? self::FAILURE : self::SUCCESS;
+        // Only a run that synced nothing because of our own errors fails; an outage alone
+        // shows as the heartbeat monitor going quiet instead.
+        return $failed > 0 && $synced === 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * Ping the push monitor that the prices are fresh. A monitor that does not answer
+     * is logged: it does not undo the sync.
+     */
+    private function pingHeartbeat(Http $http): void
+    {
+        $url = config('poe.economy.heartbeat_url');
+
+        if (! is_string($url) || $url === '') {
+            return;
+        }
+
+        try {
+            $http->timeout(10)->get($url);
+        } catch (\Throwable $e) {
+            Log::warning('Economy sync heartbeat ping failed', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Log what an outage of poe2scout left as it was.
+     */
+    private function skip(string $message, Poe2ScoutUnavailable $e): void
+    {
+        $this->warn("  {$message}: {$e->getMessage()}");
+        Log::warning("Economy sync: {$message}", ['error' => $e->getMessage()]);
     }
 
     /**
@@ -129,6 +172,10 @@ class SyncEconomyPrices extends Command
     {
         try {
             $current = array_keys($client->currentLeagues());
+        } catch (Poe2ScoutUnavailable $e) {
+            $this->skip('Kept the prices of finished leagues', $e);
+
+            return;
         } catch (\Throwable $e) {
             report($e);
 
@@ -154,7 +201,7 @@ class SyncEconomyPrices extends Command
     /**
      * Stream every priced item in a league as an {@see EconomyPrice} row: currency-family
      * stackables first, then uniques, across all their categories. Items with no usable
-     * price are skipped.
+     * price are skipped, so is a category poe2scout does not answer: it keeps its prices.
      *
      * @param  array{unique: list<string>, currency: list<string>}  $categories
      * @return \Generator<int, array{league: string, kind: string, category: string, api_id: ?string, name: string, base_type: ?string, price: float, quantity: ?int, max_stack_size: ?int}>
@@ -162,23 +209,30 @@ class SyncEconomyPrices extends Command
     private function rows(Poe2ScoutClient $client, string $league, array $categories): \Generator
     {
         foreach ($categories['currency'] as $category) {
-            foreach ($client->currencies($league, $category) as $item) {
-                $row = $this->row($league, 'currency', $category, $item);
-
-                if ($row !== null) {
-                    yield $row;
-                }
-            }
+            yield from $this->categoryRows($league, 'currency', $category, $client->currencies($league, $category));
         }
 
         foreach ($categories['unique'] as $category) {
-            foreach ($client->uniques($league, $category) as $item) {
-                $row = $this->row($league, 'unique', $category, $item);
+            yield from $this->categoryRows($league, 'unique', $category, $client->uniques($league, $category));
+        }
+    }
+
+    /**
+     * @param  \Generator<int, array<string, mixed>>  $items
+     * @return \Generator<int, array{league: string, kind: string, category: string, api_id: ?string, name: string, base_type: ?string, price: float, quantity: ?int, max_stack_size: ?int}>
+     */
+    private function categoryRows(string $league, string $kind, string $category, \Generator $items): \Generator
+    {
+        try {
+            foreach ($items as $item) {
+                $row = $this->row($league, $kind, $category, $item);
 
                 if ($row !== null) {
                     yield $row;
                 }
             }
+        } catch (Poe2ScoutUnavailable $e) {
+            $this->skip("Kept the \"{$category}\" prices of \"{$league}\"", $e);
         }
     }
 

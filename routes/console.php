@@ -35,18 +35,11 @@ Schedule::command('poe2:prune-game-data-cache')
 
 // Refresh the cached poe2scout economy prices on their 6-hour publish cadence; the
 // loot-filter generator reads this snapshot instead of ever calling poe2scout live.
-$economySync = Schedule::command('poe2:sync-economy')
+// The command pings the heartbeat monitor itself, only once it has refreshed prices.
+Schedule::command('poe2:sync-economy')
     ->everySixHours()
     ->withoutOverlapping()
     ->onOneServer();
-
-// Heartbeat: ping a push-style monitor (e.g. Uptime Kuma) only when the sync succeeds,
-// so a failed or skipped run withholds the ping and the monitor raises the alarm.
-$heartbeatUrl = config('poe.economy.heartbeat_url');
-
-if (is_string($heartbeatUrl) && $heartbeatUrl !== '') {
-    $economySync->pingOnSuccess($heartbeatUrl);
-}
 
 // Refresh the cached Path of Building unique-item mods once a day - independent of the
 // GGPK patch cycle: unique mods aren't in GGG's own data files.

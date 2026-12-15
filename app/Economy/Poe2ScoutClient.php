@@ -7,6 +7,7 @@ namespace App\Economy;
 use App\Console\Commands\SyncEconomyPrices;
 use App\Models\EconomyPrice;
 use Generator;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
 use RuntimeException;
 
@@ -159,16 +160,26 @@ final readonly class Poe2ScoutClient
      *
      * @param  array<string, mixed>  $query
      * @return array<int|string, mixed>
+     *
+     * @throws Poe2ScoutUnavailable when the API times out, drops the connection, errors or rate-limits
      */
     private function get(string $path, array $query = []): array
     {
-        $response = $this->http
-            ->baseUrl(config()->string('poe.economy.base_url'))
-            ->withHeader('User-Agent', config()->string('poe.economy.user_agent'))
-            ->acceptJson()
-            ->timeout(config()->integer('poe.economy.timeout'))
-            ->retry(2, 500, throw: false)
-            ->get($path, $query);
+        try {
+            $response = $this->http
+                ->baseUrl(config()->string('poe.economy.base_url'))
+                ->withHeader('User-Agent', config()->string('poe.economy.user_agent'))
+                ->acceptJson()
+                ->timeout(config()->integer('poe.economy.timeout'))
+                ->retry(2, 500, throw: false)
+                ->get($path, $query);
+        } catch (ConnectionException $e) {
+            throw new Poe2ScoutUnavailable("poe2scout did not answer: {$path}", previous: $e);
+        }
+
+        if ($response->serverError() || $response->status() === 429) {
+            throw new Poe2ScoutUnavailable("poe2scout unavailable ({$response->status()}): {$path}");
+        }
 
         if (! $response->successful()) {
             throw new RuntimeException("poe2scout request failed ({$response->status()}): {$path}");
