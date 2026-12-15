@@ -20,10 +20,56 @@ export function panelSkills(
     groups: readonly GemGroup[],
     map: ReferenceMap,
 ): PanelSkill[] {
+    const data = panelSource(groups, map);
+
+    return groups.flatMap((group) => groupSkill(group, map, data) ?? []);
+}
+
+/**
+ * The supports socketed in a skill they do not support, the skill itself nor any
+ * further skill it has, keyed `<group id>:<index>`. A skill or support without the
+ * data to tell (one from before 1.0.0.4.3) is never one of them.
+ */
+export function ineffectiveSupportKeys(
+    groups: readonly GemGroup[],
+    map: ReferenceMap,
+): Set<string> {
+    const data = panelSource(groups, map);
+    const keys = new Set<string>();
+
+    for (const group of groups) {
+        const skill = groupSkill(group, map, data);
+
+        if (!skill?.skillTypes) {
+            continue;
+        }
+
+        group.gems.forEach((support, index) => {
+            const rule = data.gems[support.id]?.supportRule;
+
+            if (
+                index > 0 &&
+                rule &&
+                supportPanel(rule, [skill]).supportable.length === 0
+            ) {
+                keys.add(`${group.id}:${index}`);
+            }
+        });
+    }
+
+    return keys;
+}
+
+/** The groups' gems as {@link panelSkill} reads them, keyed by gem id. */
+function panelSource(
+    groups: readonly GemGroup[],
+    map: ReferenceMap,
+): PanelSkillSource {
     const references = groups
         .flatMap((group) => group.gems)
         .map(({ id }) => [id, map[refKey('gem', id)]] as const);
-    const data: PanelSkillSource = {
+
+    return {
         gems: Object.fromEntries(
             references.flatMap(([id, reference]) =>
                 reference?.gem ? [[id, reference.gem]] : [],
@@ -36,20 +82,23 @@ export function panelSkills(
             ]),
         ),
     };
+}
 
-    return groups.flatMap(({ gems: [skill, ...supports] }) => {
-        if (!skill || map[refKey('gem', skill.id)]?.gem?.kind === 'support') {
-            return [];
-        }
+/** A group's skill gem with its supports; null without a resolved skill gem. */
+function groupSkill(
+    { gems: [skill, ...supports] }: GemGroup,
+    map: ReferenceMap,
+    data: PanelSkillSource,
+): PanelSkill | null {
+    if (!skill || map[refKey('gem', skill.id)]?.gem?.kind === 'support') {
+        return null;
+    }
 
-        const panel = panelSkill(
-            data,
-            skill.id,
-            supports.map((support) => support.id),
-        );
-
-        return panel ? [panel] : [];
-    });
+    return panelSkill(
+        data,
+        skill.id,
+        supports.map((support) => support.id),
+    );
 }
 
 /**

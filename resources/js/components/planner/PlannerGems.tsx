@@ -19,7 +19,7 @@ import type { GemsView } from '@/lib/gemsView';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import { moveById } from '@/lib/reorder';
-import { panelSkills } from '@/lib/supportSkills';
+import { ineffectiveSupportKeys, panelSkills } from '@/lib/supportSkills';
 import { useDragReorder } from '@/lib/useDragReorder';
 import { MAX_GEM_GROUPS, MAX_GEMS_PER_GROUP } from '@/types/planner';
 import type { GemGroup, ItemSlot } from '@/types/planner';
@@ -172,6 +172,10 @@ function GemGroups({
     // Every gem flattened in priority order (each group top-to-bottom, skill then its
     // supports left-to-right) for the read-only summary row under the editor.
     const gemsByPriority = flattenGemsByPriority(groups);
+    const ineffectiveSupports = useMemo(
+        () => ineffectiveSupportKeys(groups, map),
+        [groups, map],
+    );
 
     /** Display name + accent colour for a gem slot, resolved from the live reference. */
     function gemInfo(slot?: ItemSlot): { name: string; color: string } {
@@ -340,6 +344,9 @@ function GemGroups({
                                                             slot={gem}
                                                             editable={editable}
                                                             round
+                                                            ineffective={ineffectiveSupports.has(
+                                                                `${group.id}:${gemIndex}`,
+                                                            )}
                                                             tooltipDisabled={
                                                                 dragActive
                                                             }
@@ -613,6 +620,9 @@ function GemGroups({
                                                         slot={gem}
                                                         editable={editable}
                                                         round
+                                                        ineffective={ineffectiveSupports.has(
+                                                            `${group.id}:${gemIndex}`,
+                                                        )}
                                                         small
                                                         tooltipDisabled={
                                                             dragActive
@@ -719,6 +729,7 @@ function GemGroups({
                                 editable={false}
                                 round={support}
                                 small
+                                ineffective={ineffectiveSupports.has(key)}
                                 onClick={() => {}}
                             />
                         ))}
@@ -806,6 +817,7 @@ function GemThumb({
     placeholder,
     round = false,
     tooltipDisabled = false,
+    ineffective = false,
     onClick,
     onRemove,
 }: {
@@ -818,6 +830,8 @@ function GemThumb({
     /** Render a circular frame - support gems, matching their in-game round socket. */
     round?: boolean;
     tooltipDisabled?: boolean;
+    /** A support that does not support its group's skill: framed red. */
+    ineffective?: boolean;
     onClick: (event: React.MouseEvent) => void;
     onRemove?: () => void;
 }) {
@@ -854,7 +868,16 @@ function GemThumb({
                 solid
                 shape={round ? 'circle' : 'block'}
                 onClick={editable ? onClick : undefined}
-                style={{ borderColor: `${color}99` }}
+                style={
+                    ineffective
+                        ? {
+                              borderColor: 'var(--pl-danger-lit)',
+                              borderWidth: '2px',
+                              boxShadow:
+                                  '0 0 0 1px var(--pl-danger), 0 0 8px 1px var(--pl-danger)',
+                          }
+                        : { borderColor: `${color}99` }
+                }
                 className={`${size} shrink-0 overflow-hidden bg-[var(--pl-input-bg)] ${
                     editable ? 'cursor-pointer' : 'cursor-default'
                 }`}
