@@ -389,7 +389,32 @@
         "Tier",
         "BaseSkillGem",
         "ItemExperienceType",
-        "CraftingLevel"
+        "CraftingLevel",
+        "CraftingTypes"
+      ]
+    },
+    {
+      "name": "ModGrantedSkills",
+      "columns": [
+        "Skill"
+      ]
+    },
+    {
+      "name": "ItemInherentSkills",
+      "columns": [
+        "SkillsGranted"
+      ]
+    },
+    {
+      "name": "CharacterMeleeSkills",
+      "columns": [
+        "SkillGems"
+      ]
+    },
+    {
+      "name": "Expedition2Recipes",
+      "columns": [
+        "Reward"
       ]
     },
     {
