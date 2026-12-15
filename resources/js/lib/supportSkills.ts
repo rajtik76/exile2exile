@@ -1,8 +1,11 @@
-import { supportPanel } from '@poe2-toolkit/gem-extractor/skill-types';
+import {
+    panelSkill,
+    supportPanel,
+} from '@poe2-toolkit/gem-extractor/skill-types';
 import type {
     PanelSkill,
+    PanelSkillSource,
     SupportPanel,
-    SupportRule,
 } from '@poe2-toolkit/gem-extractor/skill-types';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
@@ -10,38 +13,42 @@ import type { GemGroup } from '@/types/planner';
 
 /**
  * The skills of a phase's gem groups as a support's "Supportable Skills" panel reads
- * them: each group's skill gem, the further skills its gem and its supports grant,
- * and the rules of those supports. A group without a resolved skill gem is skipped.
+ * them: each group's skill gem with the supports socketed in it. A group without a
+ * resolved skill gem is skipped.
  */
 export function panelSkills(
     groups: readonly GemGroup[],
     map: ReferenceMap,
 ): PanelSkill[] {
-    return groups.flatMap((group) => {
-        const [skill, ...supports] = group.gems.map(
-            (slot) => map[refKey('gem', slot.id)],
-        );
+    const references = groups
+        .flatMap((group) => group.gems)
+        .map(({ id }) => [id, map[refKey('gem', id)]] as const);
+    const data: PanelSkillSource = {
+        gems: Object.fromEntries(
+            references.flatMap(([id, reference]) =>
+                reference?.gem ? [[id, reference.gem]] : [],
+            ),
+        ),
+        scaling: Object.fromEntries(
+            references.map(([id, reference]) => [
+                id,
+                reference?.scaling ?? undefined,
+            ]),
+        ),
+    };
 
-        if (!skill?.gem || skill.gem.kind === 'support') {
+    return groups.flatMap(({ gems: [skill, ...supports] }) => {
+        if (!skill || map[refKey('gem', skill.id)]?.gem?.kind === 'support') {
             return [];
         }
 
-        return [
-            {
-                name: skill.name,
-                icon: skill.icon ?? null,
-                skillTypes: skill.gem.skillTypes ?? null,
-                grantedSkills: [skill, ...supports].flatMap((owner) =>
-                    (owner?.scaling?.grantedSkills ?? []).map((granted) => ({
-                        name: granted.name,
-                        skillTypes: granted.skillTypes ?? null,
-                    })),
-                ),
-                supports: supports
-                    .map((support) => support?.gem?.supportRule)
-                    .filter((rule): rule is SupportRule => Boolean(rule)),
-            },
-        ];
+        const panel = panelSkill(
+            data,
+            skill.id,
+            supports.map((support) => support.id),
+        );
+
+        return panel ? [panel] : [];
     });
 }
 

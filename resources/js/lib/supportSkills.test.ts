@@ -33,7 +33,14 @@ function gemReference(
         id,
         name: id,
         icon: `/icons/${id}.png`,
-        gem: { name: id, kind: 'active', tags: [], description: null, ...gem },
+        gem: {
+            name: id,
+            kind: 'active',
+            tags: [],
+            description: null,
+            icon: `/icons/${id}.png`,
+            ...gem,
+        },
         scaling: { grantedSkills } as unknown as PlanReference['scaling'],
     } as PlanReference;
 }

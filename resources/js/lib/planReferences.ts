@@ -11,16 +11,10 @@
  * still a real value of a `PlanReference.type` the `ReferenceMap` server-side can
  * return, so it has to be part of the same union.
  */
-import type {
-    SkillTypes,
-    SupportRule,
-} from '@poe2-toolkit/gem-extractor/skill-types';
+import type { Gem, GemScaling } from '@poe2-toolkit/gem-extractor';
 import type {
     TooltipAugment,
-    TooltipGem,
     TooltipGemRequirement,
-    TooltipGemScaling,
-    TooltipGrantedSkill,
     TooltipNode,
 } from '@poe2-toolkit/tooltip-core';
 import type { UniqueVariantModel } from '@/lib/uniqueVariants';
@@ -70,20 +64,12 @@ export interface PlanReference {
     sprite?: ReferenceSprite | null;
     /** A notable or keystone as tooltip-core draws its tooltip. Absent for anything else. */
     node?: TooltipNode;
-    /** What tooltip-core draws a gem's tooltip from: the gem-extractor's own entries. Absent for anything else. */
-    gem?:
-        | (TooltipGem & {
-              skillTypes?: SkillTypes | null;
-              supportRule?: SupportRule | null;
-          })
-        | null;
-    scaling?:
-        | (Omit<TooltipGemScaling, 'grantedSkills'> & {
-              grantedSkills: (TooltipGrantedSkill & {
-                  skillTypes?: SkillTypes | null;
-              })[];
-          })
-        | null;
+    /**
+     * What tooltip-core draws a gem's tooltip from: the gem-extractor's own entries, the
+     * gem without the fields the server leaves out. Absent for anything else.
+     */
+    gem?: Omit<Gem, 'nameTemplate' | 'color' | 'req' | 'maxLevel'> | null;
+    scaling?: GemScaling | null;
     requirement?: TooltipGemRequirement | null;
     /**
      * A base type's own defensive stats (GGPK `ArmourTypes`/`ShieldTypes`) - which of
