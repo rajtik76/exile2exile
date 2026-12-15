@@ -18,6 +18,7 @@ import PlannerTree from '@/components/planner/PlannerTree';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
 import ScrollToTop from '@/components/planner/ScrollToTop';
+import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
@@ -220,65 +221,69 @@ export default function PlannerShow({
                                 />
                             )}
 
-                            <div className="flex flex-col gap-4">
-                                {SECTION_KEYS.map((key) => (
-                                    <ReadSection
-                                        key={`${sectionKey}:${key}`}
-                                        sectionKey={key}
-                                        build={build}
-                                        group={section[key]}
-                                        action={
-                                            key === 'gems' &&
-                                            (section.gems.groups?.length ?? 0) >
-                                                0 ? (
-                                                <GemsViewToggle
-                                                    value={gemsView}
-                                                    onChange={setGemsView}
-                                                />
-                                            ) : undefined
-                                        }
-                                        visual={
-                                            // Paper-doll and the passive tree always draw -
-                                            // an empty build reads as an unfilled slot grid /
-                                            // unallocated tree, never a hidden section. Gems
-                                            // only appear once a group exists.
-                                            key === 'tree' ? (
-                                                <PlannerTree
-                                                    editable={false}
-                                                    build={build}
-                                                    allocation={
-                                                        section.tree
-                                                            .allocation ??
-                                                        emptyAllocation()
-                                                    }
-                                                    onFullscreenChange={
-                                                        setTreeFullscreen
-                                                    }
-                                                />
-                                            ) : key === 'items' ? (
-                                                <PlannerEquipment
-                                                    editable={false}
-                                                    slots={
-                                                        section.items.slots ??
-                                                        {}
-                                                    }
-                                                />
-                                            ) : key === 'gems' &&
-                                              (section.gems.groups?.length ??
-                                                  0) > 0 ? (
-                                                <PlannerGems
-                                                    editable={false}
-                                                    view={gemsView}
-                                                    groups={
-                                                        section.gems.groups ??
-                                                        []
-                                                    }
-                                                />
-                                            ) : undefined
-                                        }
-                                    />
-                                ))}
-                            </div>
+                            <SocketedSupportsProvider
+                                groups={section.gems.groups ?? []}
+                            >
+                                <div className="flex flex-col gap-4">
+                                    {SECTION_KEYS.map((key) => (
+                                        <ReadSection
+                                            key={`${sectionKey}:${key}`}
+                                            sectionKey={key}
+                                            build={build}
+                                            group={section[key]}
+                                            action={
+                                                key === 'gems' &&
+                                                (section.gems.groups?.length ??
+                                                    0) > 0 ? (
+                                                    <GemsViewToggle
+                                                        value={gemsView}
+                                                        onChange={setGemsView}
+                                                    />
+                                                ) : undefined
+                                            }
+                                            visual={
+                                                // Paper-doll and the passive tree always draw -
+                                                // an empty build reads as an unfilled slot grid /
+                                                // unallocated tree, never a hidden section. Gems
+                                                // only appear once a group exists.
+                                                key === 'tree' ? (
+                                                    <PlannerTree
+                                                        editable={false}
+                                                        build={build}
+                                                        allocation={
+                                                            section.tree
+                                                                .allocation ??
+                                                            emptyAllocation()
+                                                        }
+                                                        onFullscreenChange={
+                                                            setTreeFullscreen
+                                                        }
+                                                    />
+                                                ) : key === 'items' ? (
+                                                    <PlannerEquipment
+                                                        editable={false}
+                                                        slots={
+                                                            section.items
+                                                                .slots ?? {}
+                                                        }
+                                                    />
+                                                ) : key === 'gems' &&
+                                                  (section.gems.groups
+                                                      ?.length ?? 0) > 0 ? (
+                                                    <PlannerGems
+                                                        editable={false}
+                                                        view={gemsView}
+                                                        groups={
+                                                            section.gems
+                                                                .groups ?? []
+                                                        }
+                                                    />
+                                                ) : undefined
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            </SocketedSupportsProvider>
 
                             <div className="mt-12 flex flex-wrap items-center gap-4 border-t border-[var(--pl-divider)] pt-6">
                                 <p className="pl-text-sm text-[var(--pl-muted)]">

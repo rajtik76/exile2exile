@@ -4,6 +4,8 @@ import type { GemGroup, ItemSlot } from '@/types/planner';
 import {
     ineffectiveSupportKeys,
     panelSkills,
+    socketedSupports,
+    supportBracketsFor,
     supportPanelFor,
 } from './supportSkills';
 
@@ -137,4 +139,45 @@ test('flags a support its skill takes neither itself nor through a granted skill
         'g-1:1',
         'g-3:1',
     ]);
+});
+
+const DEX = { str: 0, dex: 5, int: 0 };
+
+const SUPPORT_MAP: ReferenceMap = {
+    'gem:Skill': gemReference('Skill', { supportRequirement: null }),
+    'gem:Momentum': gemReference('Momentum', {
+        kind: 'support',
+        supportRequirement: DEX,
+    }),
+    'gem:Pin': gemReference('Pin', {
+        kind: 'support',
+        supportRequirement: DEX,
+    }),
+};
+
+const SUPPORT_GROUPS: GemGroup[] = [
+    { id: 'a', gems: [slot('Skill'), slot('Momentum')] },
+    { id: 'b', gems: [slot('Skill'), slot('Pin')] },
+];
+
+test("a support's brackets count every support socketed in the phase", () => {
+    const socketed = socketedSupports(SUPPORT_GROUPS, SUPPORT_MAP);
+
+    expect(
+        supportBracketsFor(SUPPORT_MAP['gem:Momentum'], socketed, true),
+    ).toEqual({ dex: 10 });
+});
+
+test('a support named outside its group counts itself in on top', () => {
+    const socketed = socketedSupports(SUPPORT_GROUPS, SUPPORT_MAP);
+
+    expect(
+        supportBracketsFor(SUPPORT_MAP['gem:Momentum'], socketed, false),
+    ).toEqual({ dex: 15 });
+});
+
+test('a support outside a phase has no brackets', () => {
+    expect(supportBracketsFor(SUPPORT_MAP['gem:Momentum'], null, false)).toBe(
+        null,
+    );
 });

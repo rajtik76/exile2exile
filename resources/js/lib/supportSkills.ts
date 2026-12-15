@@ -7,6 +7,8 @@ import type {
     PanelSkillSource,
     SupportPanel,
 } from '@poe2-toolkit/gem-extractor/skill-types';
+import { supportBrackets } from '@poe2-toolkit/gem-extractor/support-requirement';
+import type { SupportGemLike } from '@poe2-toolkit/gem-extractor/support-requirement';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import type { GemGroup } from '@/types/planner';
@@ -99,6 +101,43 @@ function groupSkill(
         skill.id,
         supports.map((support) => support.id),
     );
+}
+
+/**
+ * Every gem socketed in the phase's gem groups, one entry per socket, as
+ * {@link supportBrackets} counts them. A gem without the field (data from before
+ * 1.0.0.4.3) takes nothing.
+ */
+export function socketedSupports(
+    groups: readonly GemGroup[],
+    map: ReferenceMap,
+): SupportGemLike[] {
+    return groups
+        .flatMap((group) => group.gems)
+        .map(({ id }) => ({
+            supportRequirement:
+                map[refKey('gem', id)]?.gem?.supportRequirement ?? null,
+        }));
+}
+
+/**
+ * The brackets after a support's "Support Requirements" attributes; null outside a
+ * phase (no socketed gems to count) or for a reference that takes none.
+ */
+export function supportBracketsFor(
+    reference: PlanReference | undefined,
+    socketed: readonly SupportGemLike[] | null,
+    isSocketed: boolean,
+): ReturnType<typeof supportBrackets> {
+    const requirement = reference?.gem?.supportRequirement;
+
+    if (!requirement || socketed === null) {
+        return null;
+    }
+
+    return supportBrackets({ supportRequirement: requirement }, socketed, {
+        isSocketed,
+    });
 }
 
 /**

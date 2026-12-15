@@ -1,4 +1,5 @@
 import type { PanelSkill } from '@poe2-toolkit/gem-extractor/skill-types';
+import type { SupportGemLike } from '@poe2-toolkit/gem-extractor/support-requirement';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type {
     AugmentSocket,
@@ -17,10 +18,11 @@ import {
 } from '@/components/build/tooltip';
 import type { TooltipAccent } from '@/components/build/tooltip';
 import NotableTreeMap from '@/components/planner/NotableTreeMap';
+import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useSupportSkills } from '@/components/planner/SupportSkillsContext';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import type { PlanReference } from '@/lib/planReferences';
-import { supportPanelFor } from '@/lib/supportSkills';
+import { supportBracketsFor, supportPanelFor } from '@/lib/supportSkills';
 import { tooltipArtUrl, useTooltipData } from '@/lib/tooltipData';
 
 /** Gem socket colour from the single-letter attribute (b/g/r/w). */
@@ -51,13 +53,15 @@ export function accentColor(type: string, color?: string | null): string {
  * gem or a rune) from what the server passes for it; null for anything else. A rune
  * `socketed` in an item reads as the game shows it there; anywhere else it lists its
  * bonded effects too. A support gem given the phase's `skills` ends in the boxes of
- * the ones it does and does not support.
+ * the ones it does and does not support; given its `socketedSupports`, its support
+ * requirements carry their brackets, counting it in when it is not `socketed` itself.
  */
 export function toolkitTooltip(
     reference: PlanReference | undefined,
     data: TooltipData,
     socketed: boolean | AugmentSocket = false,
     skills: readonly PanelSkill[] | null = null,
+    socketedSupports: readonly SupportGemLike[] | null = null,
 ): Tooltip | null {
     if (reference?.type === 'notable' && reference.node) {
         return buildTooltip({ kind: 'node', node: reference.node }, data);
@@ -71,6 +75,11 @@ export function toolkitTooltip(
                 scaling: reference.scaling ?? undefined,
                 requirement: reference.requirement ?? undefined,
                 supportPanel: supportPanelFor(reference, skills) ?? undefined,
+                supportBrackets: supportBracketsFor(
+                    reference,
+                    socketedSupports,
+                    socketed === true,
+                ),
             },
             data,
         );
@@ -112,7 +121,7 @@ export default function ReferenceTooltip({
     className?: string;
     /** Suppress the tooltip entirely (e.g. while a drag is in progress). */
     disabled?: boolean;
-    /** A rune socketed in an item, with the item's slots or `true` for all of them: drawn as the game shows it there. */
+    /** A rune socketed in an item, with the item's slots or `true` for all of them, or a gem in a gem group: drawn as the game shows it there. */
     socketed?: boolean | AugmentSocket;
 }) {
     const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
@@ -121,6 +130,7 @@ export default function ReferenceTooltip({
     const coarsePointer = useCoarsePointer();
     const pin = useTooltipPin();
     const skills = useSupportSkills();
+    const socketedSupports = useSocketedSupports();
     const [hovering, setHovering] = useState(false);
     // Where the tooltip stood when Alt (or its pin) started holding it.
     const [heldAt, setHeldAt] = useState<{ x: number; y: number } | null>(null);
@@ -223,11 +233,17 @@ export default function ReferenceTooltip({
         }
 
         try {
-            return toolkitTooltip(reference, tooltipData, socketed, skills);
+            return toolkitTooltip(
+                reference,
+                tooltipData,
+                socketed,
+                skills,
+                socketedSupports,
+            );
         } catch {
             return null;
         }
-    }, [reference, tooltipData, socketed, skills]);
+    }, [reference, tooltipData, socketed, skills, socketedSupports]);
 
     const color = accentColor(type, reference?.color);
     const accent: TooltipAccent = {

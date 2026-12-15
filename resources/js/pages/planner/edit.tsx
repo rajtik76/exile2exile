@@ -23,6 +23,7 @@ import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import ScrollToTop from '@/components/planner/ScrollToTop';
 import SectionEditor from '@/components/planner/SectionEditor';
 import SharePanel from '@/components/planner/SharePanel';
+import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
 import { TextInput } from '@/components/planner/ui/Field';
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Panel } from '@/components/planner/ui/Panel';
@@ -1042,81 +1043,101 @@ function PlannerEdit({
                                     </div>
                                 </div>
 
-                                <div className="flex flex-col gap-4">
-                                    {SECTION_KEYS.map((key) => (
-                                        <SectionEditor
-                                            key={`${sectionKey}:${key}`}
-                                            sectionKey={key}
-                                            build={build}
-                                            group={currentSection[key]}
-                                            onChange={(group) =>
-                                                setGroup(key, group)
-                                            }
-                                            action={
-                                                key === 'gems' ? (
-                                                    <GemsViewToggle
-                                                        value={gemsView}
-                                                        onChange={setGemsView}
-                                                    />
-                                                ) : undefined
-                                            }
-                                            visual={
-                                                key === 'tree' ? (
-                                                    <PlannerTree
-                                                        editable
-                                                        build={
-                                                            data.build as PlanBuild
-                                                        }
-                                                        allocation={
-                                                            currentSection.tree
-                                                                .allocation ??
-                                                            emptyAllocation()
-                                                        }
-                                                        onAllocationChange={
-                                                            handleTreeAllocationChange
-                                                        }
-                                                        onFullscreenChange={
-                                                            setTreeFullscreen
-                                                        }
-                                                    />
-                                                ) : key === 'items' ? (
-                                                    <PlannerEquipment
-                                                        editable
-                                                        thirdWeaponSet={
-                                                            thirdWeaponSet
-                                                        }
-                                                        thirdRing={thirdRing}
-                                                        slots={
-                                                            currentSection.items
-                                                                .slots ?? {}
-                                                        }
-                                                        onChange={(slots) =>
-                                                            setGroup('items', {
-                                                                ...currentSection.items,
-                                                                slots,
-                                                            })
-                                                        }
-                                                    />
-                                                ) : key === 'gems' ? (
-                                                    <PlannerGems
-                                                        editable
-                                                        view={gemsView}
-                                                        groups={
-                                                            currentSection.gems
-                                                                .groups ?? []
-                                                        }
-                                                        onChange={(groups) =>
-                                                            setGroup('gems', {
-                                                                ...currentSection.gems,
+                                <SocketedSupportsProvider
+                                    groups={currentSection.gems.groups ?? []}
+                                >
+                                    <div className="flex flex-col gap-4">
+                                        {SECTION_KEYS.map((key) => (
+                                            <SectionEditor
+                                                key={`${sectionKey}:${key}`}
+                                                sectionKey={key}
+                                                build={build}
+                                                group={currentSection[key]}
+                                                onChange={(group) =>
+                                                    setGroup(key, group)
+                                                }
+                                                action={
+                                                    key === 'gems' ? (
+                                                        <GemsViewToggle
+                                                            value={gemsView}
+                                                            onChange={
+                                                                setGemsView
+                                                            }
+                                                        />
+                                                    ) : undefined
+                                                }
+                                                visual={
+                                                    key === 'tree' ? (
+                                                        <PlannerTree
+                                                            editable
+                                                            build={
+                                                                data.build as PlanBuild
+                                                            }
+                                                            allocation={
+                                                                currentSection
+                                                                    .tree
+                                                                    .allocation ??
+                                                                emptyAllocation()
+                                                            }
+                                                            onAllocationChange={
+                                                                handleTreeAllocationChange
+                                                            }
+                                                            onFullscreenChange={
+                                                                setTreeFullscreen
+                                                            }
+                                                        />
+                                                    ) : key === 'items' ? (
+                                                        <PlannerEquipment
+                                                            editable
+                                                            thirdWeaponSet={
+                                                                thirdWeaponSet
+                                                            }
+                                                            thirdRing={
+                                                                thirdRing
+                                                            }
+                                                            slots={
+                                                                currentSection
+                                                                    .items
+                                                                    .slots ?? {}
+                                                            }
+                                                            onChange={(slots) =>
+                                                                setGroup(
+                                                                    'items',
+                                                                    {
+                                                                        ...currentSection.items,
+                                                                        slots,
+                                                                    },
+                                                                )
+                                                            }
+                                                        />
+                                                    ) : key === 'gems' ? (
+                                                        <PlannerGems
+                                                            editable
+                                                            view={gemsView}
+                                                            groups={
+                                                                currentSection
+                                                                    .gems
+                                                                    .groups ??
+                                                                []
+                                                            }
+                                                            onChange={(
                                                                 groups,
-                                                            })
-                                                        }
-                                                    />
-                                                ) : undefined
-                                            }
-                                        />
-                                    ))}
-                                </div>
+                                                            ) =>
+                                                                setGroup(
+                                                                    'gems',
+                                                                    {
+                                                                        ...currentSection.gems,
+                                                                        groups,
+                                                                    },
+                                                                )
+                                                            }
+                                                        />
+                                                    ) : undefined
+                                                }
+                                            />
+                                        ))}
+                                    </div>
+                                </SocketedSupportsProvider>
                             </>
                         )}
 
