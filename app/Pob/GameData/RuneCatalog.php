@@ -5,28 +5,26 @@ declare(strict_types=1);
 namespace App\Pob\GameData;
 
 /**
- * The rune / soul-core catalogue keyed by display name (GGPK soul-core stats).
+ * The augment (rune / soul core / idol) catalogue keyed by display name, as the
+ * rune-extractor writes it to `ggpk/runes.json`.
+ *
+ * @phpstan-type Augment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool}
+ * @phpstan-type StoredAugment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, icon?: ?string}
  */
 final class RuneCatalog
 {
     /**
-     * @var array<string, array{levelRequirement: ?int, effects: list<string>}>|null
+     * @var array<string, Augment>|null
      */
     private ?array $runeIndex = null;
-
-    /**
-     * Bonded effects (`SoulCoreStats.BondedStats`) read as their own lines after the
-     * normal ones, prefixed the way Path of Building shows them (`Classes/ItemsTab.lua`).
-     */
-    private const string BONDED_PREFIX = 'Bonded: ';
 
     public function __construct(private readonly GameDataStore $store) {}
 
     /**
-     * Every rune entry keyed by display name, for callers that scan the whole
-     * catalogue (the reference-picker search).
+     * Every augment keyed by display name, for callers that scan the whole catalogue
+     * (the reference-picker search).
      *
-     * @return array<string, array{levelRequirement: ?int, effects: list<string>}>
+     * @return array<string, Augment>
      */
     public function all(): array
     {
@@ -34,10 +32,9 @@ final class RuneCatalog
     }
 
     /**
-     * Granted stats for a rune (level requirement + effect lines, bonded ones last), or
-     * null if unknown.
+     * The extractor's own entry for an augment, or null if unknown.
      *
-     * @return array{levelRequirement: ?int, effects: list<string>}|null
+     * @return Augment|null
      */
     public function data(?string $name): ?array
     {
@@ -49,23 +46,18 @@ final class RuneCatalog
     }
 
     /**
-     * @return array<string, array{levelRequirement: ?int, effects: list<string>}>
+     * @return array<string, Augment>
      */
     private function runes(): array
     {
         return $this->runeIndex ??= $this->store->remembered('runes', function (): array {
-            /** @var array<string, array{levelRequirement: ?int, effects: list<string>, bonded?: list<string>}> $decoded */
+            /** @var array<string, StoredAugment> $decoded */
             $decoded = $this->store->load('ggpk/runes.json');
             $index = [];
 
             foreach ($decoded as $name => $rune) {
-                $index[(string) $name] = [
-                    'levelRequirement' => $rune['levelRequirement'],
-                    'effects' => [
-                        ...$rune['effects'],
-                        ...array_map(static fn (string $line): string => self::BONDED_PREFIX.$line, $rune['bonded'] ?? []),
-                    ],
-                ];
+                unset($rune['icon']);
+                $index[(string) $name] = $rune;
             }
 
             return $index;

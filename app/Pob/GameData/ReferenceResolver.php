@@ -16,7 +16,7 @@ use App\Pob\Uniques\UniqueModLine;
  * @phpstan-import-type GemEntry from GemCatalog
  * @phpstan-import-type GemScaling from GemCatalog
  *
- * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, node?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int}
+ * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, node?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
  */
 final readonly class ReferenceResolver
 {
@@ -179,7 +179,7 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null}
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null}
      */
     private function baseReference(string $name): array
     {
@@ -205,6 +205,8 @@ final readonly class ReferenceResolver
             // editor derives the displayed weapon lines from these plus local mods.
             'weapon' => $this->items->weapon($name),
             'spirit' => $this->items->spirit($name),
+            // The GGPK item class (e.g. "Warstaff"): which of a socketed rune's lines apply.
+            'itemClass' => $this->items->itemClass($name),
             'sprite' => null,
         ];
     }
@@ -237,8 +239,8 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @param  array{levelRequirement: ?int, effects: list<string>}  $data
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, levelRequirement?: ?int}
+     * @param  array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string}  $data
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, levelRequirement?: ?int, augment: array<string, mixed>|null}
      */
     private function runeReference(string $name, array $data): array
     {
@@ -251,9 +253,7 @@ final readonly class ReferenceResolver
             // Runes carry no art of their own - the icon lives on the matching
             // SoulCore base type in the item table, keyed by the same name.
             'icon' => $this->items->icon($name),
-            // GGPK files both under the one "SoulCore" item class; the name is the only
-            // signal that splits soul cores from plain runes, so label from it.
-            'category' => str_contains($name, 'Soul Core') ? 'Soul Core' : 'Rune',
+            'category' => $data['type'] ?? null,
             'color' => null,
             'tags' => [],
             'tooltip' => $effects !== '' ? $effects : null,
@@ -262,6 +262,9 @@ final readonly class ReferenceResolver
             'implicits' => [],
             'sprite' => null,
             'levelRequirement' => $data['levelRequirement'],
+            // An era's data from before the extractor read the augment's type, stack
+            // size and limit can't draw tooltip-core's tooltip; the app's card shows it.
+            'augment' => array_key_exists('type', $data) ? $data : null,
         ];
     }
 
@@ -310,7 +313,7 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null}
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null}
      */
     private function uniqueReference(string $id): array
     {
@@ -368,6 +371,7 @@ final readonly class ReferenceResolver
             // shows its base's stats (its own mod lines carry no stat ids to derive from).
             'weapon' => $this->items->weapon($base),
             'spirit' => $this->items->spirit($base),
+            'itemClass' => $this->items->itemClass($base),
             'sprite' => null,
         ];
     }

@@ -189,7 +189,7 @@ export default function SlotEditor({
     const slotSockets = SLOT_MAX_SOCKETS[slot.key] ?? 0;
     const maxSockets =
         isUnique && slotSockets > 0 ? MAX_ITEM_SOCKETS : slotSockets;
-    const runes = resolveRunes(item.sockets, map);
+    const runes = resolveRunes(item.sockets, map, reference?.itemClass ?? null);
 
     // Author modifiers apply to any non-unique base (a unique carries its own). Flasks
     // and charms have no rare tier, so they cap at Magic (1 prefix + 1 suffix); gear at

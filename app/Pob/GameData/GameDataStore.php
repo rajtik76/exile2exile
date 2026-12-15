@@ -32,9 +32,10 @@ final readonly class GameDataStore
      * carry their keyword markup, flavour text and anointment recipe. v9: gems carry
      * the extractor's own entry for tooltip-core in place of the tooltip's own fields,
      * notables their ascendancy id. v10: that gem entry's art is the web path of a
-     * shipped file (an era's own icon base included) or null.
+     * shipped file (an era's own icon base included) or null. v11: runes carry the
+     * rune-extractor's own entry for tooltip-core and no longer prefix bonded effects.
      */
-    public const string CACHE_SCHEMA = 'v10';
+    public const string CACHE_SCHEMA = 'v11';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

@@ -55,8 +55,8 @@ beforeEach(function () {
                 'Thornguard' => ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['Guarded by thorns.', 'Forever.']],
             ],
             'resources/poe2/ggpk/runes.json' => [
-                'Desert Soul Core' => ['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage']],
-                'Lesser Desert Rune' => ['levelRequirement' => null, 'effects' => ['Armour: +10% to Fire Resistance'], 'bonded' => ['Armour: +20 to maximum Life']],
+                'Desert Soul Core' => ['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage'], 'bonded' => [], 'type' => 'Soul Core', 'icon' => 'Runes/Desert.png'],
+                'Lesser Desert Rune' => ['levelRequirement' => null, 'effects' => ['Armour: +10% to Fire Resistance'], 'bonded' => ['Armour: +20 to maximum Life'], 'type' => 'Rune'],
             ],
             'public/tree/current/data.json' => [
                 'nodes' => [
@@ -184,19 +184,38 @@ it('filters loot-filter base names down to real GGPK bases', function () {
 it("resolves a rune's stats and its icon from the matching SoulCore base", function () {
     $resolver = new IconResolver;
 
-    expect($resolver->runeData('Desert Soul Core'))->toBe(['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage']])
+    expect($resolver->runeData('Desert Soul Core'))->toBe(['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage'], 'bonded' => [], 'type' => 'Soul Core'])
         ->and($resolver->runeData('Not A Rune'))->toBeNull()
         ->and($resolver->runeData(null))->toBeNull()
         ->and($resolver->runeIcon('Desert Soul Core'))->toBe('/icons/poe2/Runes/Desert.png');
 });
 
-it('labels a rune reference as Soul Core or Rune from its name', function () {
+it('labels a rune reference with the type the extractor gives it', function () {
     $reference = (new IconResolver)->resolveReference('rune', 'Desert Soul Core');
 
     expect($reference)->not->toBeNull()
         ->and($reference['category'])->toBe('Soul Core')
         ->and($reference['tooltip'])->toBe('Adds 4 to 6 Fire damage')
         ->and($reference['levelRequirement'])->toBe(20);
+});
+
+it("hands tooltip-core a rune's own entry, its bonded effects apart and unprefixed", function () {
+    $reference = (new IconResolver)->resolveReference('rune', 'Lesser Desert Rune');
+
+    expect($reference['augment']['effects'] ?? null)->toBe(['Armour: +10% to Fire Resistance'])
+        ->and($reference['augment']['bonded'] ?? null)->toBe(['Armour: +20 to maximum Life'])
+        ->and($reference['tooltip'])->toBe('Armour: +10% to Fire Resistance');
+});
+
+it('leaves a rune from an era before augment types to the app', function () {
+    Storage::disk('game-data')->put('resources/poe2/ggpk/runes.json', (string) json_encode([
+        'Old Rune' => ['levelRequirement' => null, 'effects' => ['+5 to Strength']],
+    ]));
+
+    $reference = (new IconResolver)->resolveReference('rune', 'Old Rune');
+
+    expect($reference)->not->toBeNull()
+        ->and($reference['augment'])->toBeNull();
 });
 
 it('returns empty unique mod data when no PoB sync is available', function () {
@@ -217,11 +236,12 @@ it('resolves a unique reference with GGPK flavour text even without synced mods'
         ->and($reference['baseType'])->toBeNull();
 });
 
-it('resolves a base reference with its implicits and category', function () {
+it('resolves a base reference with its implicits, category and item class', function () {
     $reference = (new IconResolver)->resolveReference('base', 'Gilded Circlet');
 
     expect($reference)->not->toBeNull()
         ->and($reference['category'])->toBe('Helmet')
+        ->and($reference['itemClass'] ?? null)->toBe('Helmet')
         ->and($reference['implicits'])->toBe(['+1 to Light Radius'])
         ->and($reference['icon'])->toBe('/icons/poe2/Helmets/Circlet.png');
 });
@@ -255,11 +275,6 @@ it('offers every gem before the first PoB gem list sync', function () {
     $resolver = new IconResolver(pobGemStore: app(PobGemStore::class));
 
     expect(array_column($resolver->searchReferences('gamma', ['gem']), 'id'))->toBe(['SkillGemGamma']);
-});
-
-it("lists a rune's bonded effects after its normal ones, prefixed like PoB", function () {
-    expect((new IconResolver)->runeData('Lesser Desert Rune')['effects'])
-        ->toBe(['Armour: +10% to Fire Resistance', 'Bonded: Armour: +20 to maximum Life']);
 });
 
 it('caches gem scaling and requirements per gem, building each index only once', function () {

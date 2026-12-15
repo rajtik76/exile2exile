@@ -1,3 +1,4 @@
+import type { AugmentSocket } from '@poe2-toolkit/tooltip-core';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
     BulletList,
@@ -5,13 +6,12 @@ import {
     MUTED_TEXT_COLOR,
     rarityFrame,
     rarityTone,
-    RUNE_TITLE_COLOR,
-    RuneTooltipBody,
     TooltipBadge,
     TooltipCard,
     TooltipRule,
 } from '@/components/build/tooltip';
-import type { TooltipAccent } from '@/components/build/tooltip';
+import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
+import type { PlanReference } from '@/lib/planReferences';
 import type { WeaponStatLine } from '@/lib/weaponStats';
 
 /**
@@ -68,8 +68,10 @@ export interface Item {
 export interface Rune {
     name: string;
     icon: string | null;
-    levelRequirement: number | null;
-    effects: string[];
+    /** The resolved rune reference its tooltip is drawn from; absent until it resolves. */
+    reference?: PlanReference;
+    /** The item's slots, for the lines of the rune that apply to it; `true` shows every line. */
+    socketed: true | AugmentSocket;
 }
 
 export type TooltipAlign = 'left' | 'center' | 'right';
@@ -295,12 +297,6 @@ function Filigree() {
     );
 }
 
-const RUNE_ACCENT: TooltipAccent = {
-    text: RUNE_TITLE_COLOR,
-    edge: '#7d6228',
-    glow: 'rgba(201,162,74,0.18)',
-};
-
 /** A socketed rune, shown as a round socket centred on the item, with its tooltip. */
 export function RuneBadge({
     rune,
@@ -311,30 +307,21 @@ export function RuneBadge({
 }) {
     return (
         <div
-            className="group/rune pointer-events-auto relative aspect-square w-full"
-            tabIndex={0}
+            className="pointer-events-auto relative aspect-square w-full"
             aria-label={rune.name}
             onMouseEnter={() => onActiveChange(true)}
             onMouseLeave={() => onActiveChange(false)}
             onFocus={() => onActiveChange(true)}
             onBlur={() => onActiveChange(false)}
         >
-            {/* Empty socket ring, with the game's rune star / soul-core orb over it. */}
-            <SocketIcon name={rune.name} />
-
-            <HoverTooltip show="group-focus-within/rune:block group-hover/rune:block">
-                <TooltipCard
-                    accent={RUNE_ACCENT}
-                    title={rune.name}
-                    frame="currency"
-                >
-                    <RuneTooltipBody
-                        category={isSoulCore(rune.name) ? 'Soul Core' : 'Rune'}
-                        levelRequirement={rune.levelRequirement}
-                        effects={rune.effects}
-                    />
-                </TooltipCard>
-            </HoverTooltip>
+            <ReferenceTooltip
+                reference={rune.reference}
+                socketed={rune.socketed}
+                className="block h-full w-full"
+            >
+                {/* Empty socket ring, with the game's rune star / soul-core orb over it. */}
+                <SocketIcon name={rune.name} />
+            </ReferenceTooltip>
         </div>
     );
 }

@@ -12,6 +12,7 @@
  * return, so it has to be part of the same union.
  */
 import type {
+    TooltipAugment,
     TooltipGem,
     TooltipGemRequirement,
     TooltipGemScaling,
@@ -86,8 +87,17 @@ export interface PlanReference {
     weapon?: ReferenceWeapon | null;
     /** The Spirit the base grants (GGPK `ItemSpirit`) - non-zero only on sceptres. */
     spirit?: number;
+    /** A base's or unique's GGPK item class (e.g. "Warstaff"): which of a socketed rune's lines apply. */
+    itemClass?: string | null;
     /** A rune/soul core's level requirement, or null when it has none. Absent for anything that isn't a rune. */
     levelRequirement?: number | null;
+    /** What tooltip-core draws a rune's (soul core's, idol's) tooltip from: the rune-extractor's own entry. Absent for anything else. */
+    augment?:
+        | (TooltipAugment & {
+              slotClasses?: Record<string, string[]>;
+              slotIds?: Record<string, string>;
+          })
+        | null;
 }
 
 /** A base type's own defensive stats, mirroring the server's `IconResolver::itemArmour`. */

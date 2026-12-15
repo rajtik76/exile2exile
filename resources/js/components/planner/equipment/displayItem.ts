@@ -1,4 +1,5 @@
 import type { Item, Rune } from '@/components/build/ItemDisplay';
+import { augmentSlots } from '@/lib/augmentSlots';
 import { aggregateModLines } from '@/lib/modLines';
 import { refKey } from '@/lib/planReferences';
 import type {
@@ -48,11 +49,12 @@ export function isEmptyItem(item: ItemPlan): boolean {
 /**
  * The item's filled rune sockets as display runes. Every filled socket renders (its
  * glyph comes from the name/id, so it shows even before the reference resolves); a
- * resolved reference just adds the icon and effects for the tooltip.
+ * resolved reference just adds the icon and the tooltip.
  */
 export function resolveRunes(
     sockets: (RuneRef | null)[],
     map: ReferenceMap,
+    itemClass: string | null = null,
 ): Rune[] {
     return sockets
         .filter((socket): socket is RuneRef => socket !== null)
@@ -60,15 +62,24 @@ export function resolveRunes(
             const reference: PlanReference | undefined =
                 map[refKey('rune', socket.id)];
 
+            const slotClasses = reference?.augment?.slotClasses;
+            const slotIds = reference?.augment?.slotIds;
+
             return {
                 name: reference?.name ?? socket.id,
                 icon: reference?.icon ?? null,
-                levelRequirement: null,
-                effects: reference?.tooltip
-                    ? reference.tooltip
-                          .split('\n')
-                          .filter((line) => line.trim() !== '')
-                    : [],
+                reference,
+                // Without the item's class every line shows.
+                socketed:
+                    itemClass && slotClasses && slotIds
+                        ? {
+                              slots: augmentSlots(
+                                  itemClass,
+                                  slotClasses,
+                                  slotIds,
+                              ),
+                          }
+                        : true,
             };
         });
 }
@@ -168,7 +179,7 @@ export function toDisplayItem(
         // Derived weapon-stat lines (base row + local mods + quality) - same computation
         // the editor's "Weapon" section uses, so the read-only tooltip matches it exactly.
         weaponStats: weaponStatLines(baseRef, item),
-        runes: resolveRunes(item.sockets, map),
+        runes: resolveRunes(item.sockets, map, baseRef?.itemClass ?? null),
         emptySockets: item.sockets.filter((socket) => socket === null).length,
         // A base's own fixed implicit lines (read-only), from the resolved base ref. For a
         // unique, its own synced implicit mods instead, with any stored rolled value

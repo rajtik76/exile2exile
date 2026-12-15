@@ -303,9 +303,9 @@ final readonly class IconResolver
     }
 
     /**
-     * Granted stats for a rune (level requirement + effect lines), or null if unknown.
+     * The rune-extractor's entry for an augment (rune, soul core, idol), or null if unknown.
      *
-     * @return array{levelRequirement: ?int, effects: list<string>}|null
+     * @return array{levelRequirement: ?int, effects: list<string>, bonded: list<string>}|null
      */
     public function runeData(?string $name): ?array
     {

@@ -43,7 +43,24 @@ const DATA: TooltipData = {
     },
     anointments: { Ire: { name: 'Diluted Liquid Ire', icon: 'Ire.dds' } },
     images: {},
-    strings: {},
+    strings: {
+        Level: 'Level',
+        ItemRequirementsLabel: 'Requires: ',
+        ItemDisplayStackSize: 'Stack Size',
+        JewelItemLimit: 'Limited to',
+        ItemDescriptionSoulCore: 'Place into an Augment Socket.',
+        SoulCoreCannotBeRemoved: 'Socket-bound',
+        ItemDisplayShamanOnly: 'Bonded:',
+    },
+    frames: {
+        Currency: {
+            header: HEADER,
+            headerDouble: HEADER,
+            doubleLine: false,
+            separator: 'S',
+            colour: '#aa9e82',
+        },
+    },
 } as unknown as TooltipData;
 
 function reference(overrides: Partial<PlanReference>): PlanReference {
@@ -81,6 +98,44 @@ test('a keystone node draws the keystone header', () => {
     );
 
     expect(tooltip?.frame).toBe('keystone');
+});
+
+const RUNE = reference({
+    type: 'rune',
+    name: 'Lesser Desert Rune',
+    augment: {
+        levelRequirement: null,
+        effects: ['Armour: +10% to Fire Resistance'],
+        bonded: ['Armour: +20 to maximum Life'],
+        type: 'Rune',
+        limit: null,
+        stackSize: 10,
+        description: null,
+        flavourText: null,
+        socketBound: false,
+    },
+});
+
+/** Every line of a tooltip as plain text. */
+function lines(tooltip: ReturnType<typeof toolkitTooltip>): string[] {
+    return (tooltip?.sections ?? []).flatMap((section) =>
+        section.map((line) => line.map((span) => span.text).join('')),
+    );
+}
+
+test('draws a rune from its augment entry with its bonded effects', () => {
+    const text = lines(toolkitTooltip(RUNE, DATA));
+
+    expect(text).toContain('Stack Size: 1/10');
+    expect(text).toContain('Bonded: Armour: +20 to maximum Life');
+});
+
+test('draws a socketed rune as an item shows it: no stack size, no bonded effects', () => {
+    const text = lines(toolkitTooltip(RUNE, DATA, true));
+
+    expect(text).toContain('Armour: +10% to Fire Resistance');
+    expect(text).not.toContain('Stack Size: 1/10');
+    expect(text).not.toContain('Bonded: Armour: +20 to maximum Life');
 });
 
 test('leaves items, runes and a reference without its toolkit data to the app', () => {
@@ -127,6 +182,30 @@ test('Alt holds the tooltip after the pointer leaves the trigger and lets the po
     fireEvent.keyUp(window, { key: 'Alt' });
 
     expect(card()).toBeNull();
+});
+
+test('a click inside the tooltip, its pin included, never reaches a clickable host', () => {
+    const hostClick = vi.fn();
+
+    render(
+        <div onClick={hostClick}>
+            <ReferenceTooltip reference={NOTABLE}>
+                <span>chip</span>
+            </ReferenceTooltip>
+        </div>,
+    );
+
+    fireEvent.mouseEnter(screen.getByText('chip').parentElement!, {
+        clientX: 10,
+        clientY: 10,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
+
+    expect(hostClick).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText('chip'));
+
+    expect(hostClick).toHaveBeenCalledTimes(1);
 });
 
 test('a tap pins the tooltip on a touch screen until a tap outside it', () => {

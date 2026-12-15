@@ -11,19 +11,14 @@ export { rarityFrame, rarityTone } from './tooltipText';
 export type { TooltipAccent, TooltipRarityFrame } from './tooltipText';
 
 /**
- * The app's own tooltip blocks, for what tooltip-react does not draw yet: items,
- * runes and soul cores. Passive nodes, notables and gems are tooltip-react's.
+ * The app's own tooltip blocks, for what tooltip-react does not draw yet: items.
+ * Passive nodes, notables, gems and runes are tooltip-react's.
  */
 
 /** Fontin SmallCaps - the game's own tooltip typeface, self-hosted (see app.css). */
 const FONTIN = { fontFamily: "'Fontin SmallCaps', serif" } as const;
 
-/** A rune/soul core's title colour, pixel-matched against poe2db's tooltips. */
-export const RUNE_TITLE_COLOR = '#aa9e82';
-/**
- * Muted grey shared across tooltip bodies: the dash inside a numeric range, and a
- * rune's type line ("Rune"/"Soul Core") plus its own "Requires:" label.
- */
+/** Muted grey shared across tooltip bodies: the dash inside a numeric range. */
 export const MUTED_TEXT_COLOR = '#7f7f7f';
 /**
  * The game's own mod-line blue (same value as the magic-item name colour in
@@ -141,12 +136,8 @@ export function TooltipRule({ color = '#c9a24a' }: { color?: string }) {
  * a leaf scroll for Unique); middle tiles between them.
  *
  * `white`/`magic`/`rare`/`unique` come from an item's rarity (see {@link rarityFrame}).
- * `currency` is the banner runes and soul cores use - both share one GGPK `ItemClass`
- * (`SoulCore`) and the game renders both with the currency banner; there is no
- * separate rune/soul-core header art in the GGPK (verified: `itemsheaderrune*` /
- * `itemsheadersoulcore*` don't exist, `itemsheadercurrency*` does and matches the
- * in-game tooltip). Passive nodes, notables and gems draw tooltip-react's own
- * tooltip, not this card. (The type and the `rarityFrame` mapping live in
+ * Passive nodes, notables, gems and runes draw tooltip-react's own tooltip, not
+ * this card. (The type and the `rarityFrame` mapping live in
  * {@link ./tooltipText} and are re-exported above.)
  */
 
@@ -180,7 +171,7 @@ function HeaderCap({
 /**
  * Shared tooltip card: a framed panel with an icon-led header and an optional
  * body. Every item and rune hover tooltip is built from this.
- * Pass `frame` (an item's rarity, or `currency` for runes/soul cores) to draw the
+ * Pass `frame` (an item's rarity) to draw the
  * game's own carved header banner; without it the header is a plain hairline.
  */
 export function TooltipCard({
@@ -201,7 +192,7 @@ export function TooltipCard({
     subtitle?: string;
     /** Subtitle colour override; defaults to `accent.text` (same as the title). */
     subtitleColor?: string;
-    /** An item's rarity, or `currency` for runes/soul cores - draws the game's own carved banner behind the header. */
+    /** An item's rarity - draws the game's own carved banner behind the header. */
     frame?: TooltipRarityFrame;
     children?: React.ReactNode;
 }) {
@@ -398,50 +389,6 @@ const SIGN_GUTTER = '0.6em';
 const LEADING_SIGN = /^[+-](?=[\d(])/;
 
 /**
- * A rune/soul-core tooltip's full body: its type line, an optional level
- * requirement, and its effect lines - everything below {@link TooltipCard}'s
- * header. Pixel-matched against a reference tooltip.
- */
-export function RuneTooltipBody({
-    category,
-    levelRequirement,
-    effects,
-}: {
-    category: string;
-    levelRequirement: number | null;
-    effects: string[];
-}) {
-    return (
-        <>
-            <div style={{ color: MUTED_TEXT_COLOR }}>{category}</div>
-
-            {(levelRequirement !== null || effects.length > 0) && (
-                <TooltipRule color={MUTED_TEXT_COLOR} />
-            )}
-
-            {levelRequirement !== null && (
-                <>
-                    <div>
-                        <span style={{ color: MUTED_TEXT_COLOR }}>
-                            REQUIRES:{' '}
-                        </span>
-                        <span style={{ color: '#fff' }}>
-                            LEVEL {levelRequirement}
-                        </span>
-                    </div>
-
-                    {effects.length > 0 && (
-                        <TooltipRule color={MUTED_TEXT_COLOR} />
-                    )}
-                </>
-            )}
-
-            {effects.length > 0 && <ModLines lines={effects} />}
-        </>
-    );
-}
-
-/**
  * Cursor-following tooltip wrapper: fixed beside the pointer, to its right when
  * it fits else to its left, clamped vertically into the viewport. Portalled to
  * the body so no panel clips it, and pointer-transparent so it never steals the
@@ -520,7 +467,9 @@ export function CursorTooltip({
             // wins over max-w on any viewport narrower than that (CSS min-width
             // always overrides a conflicting max-width), forcing the card wider
             // than the screen on mobile regardless of the max-w cap below.
-            className={`fixed z-[120] w-max max-w-[min(32rem,88vw)] min-w-[min(26rem,88vw)] ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+            // z-[220] keeps it over the planner's modal dialogs (Overlay, z-[200])
+            // and their pickers (z-[210]): a socketed rune hovered in the slot editor.
+            className={`fixed z-[220] w-max max-w-[min(32rem,88vw)] min-w-[min(26rem,88vw)] ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={{ left, top }}
         >
             {children}

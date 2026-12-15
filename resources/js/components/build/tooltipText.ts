@@ -51,8 +51,7 @@ export function rarityTone(rarity: string): TooltipAccent {
  * Which banner the tooltip card draws behind its header (see `tooltip.tsx`'s
  * {@link TooltipRarityFrame} doc for the full GGPK-art story).
  */
-export type TooltipRarityFrame =
-    'white' | 'magic' | 'rare' | 'unique' | 'currency';
+export type TooltipRarityFrame = 'white' | 'magic' | 'rare' | 'unique';
 
 /** Maps an item rarity string to its {@link TooltipRarityFrame} banner. */
 export function rarityFrame(rarity: string): TooltipRarityFrame {

@@ -1,12 +1,14 @@
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
-import type { Tooltip, TooltipData } from '@poe2-toolkit/tooltip-core';
+import type {
+    AugmentSocket,
+    Tooltip,
+    TooltipData,
+} from '@poe2-toolkit/tooltip-core';
 import { TooltipView, useTooltipPin } from '@poe2-toolkit/tooltip-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     CursorTooltip,
     MOD_TEXT_COLOR,
-    RUNE_TITLE_COLOR,
-    RuneTooltipBody,
     SpriteIcon,
     TooltipBadge,
     TooltipCard,
@@ -42,12 +44,15 @@ export function accentColor(type: string, color?: string | null): string {
 }
 
 /**
- * The tooltip tooltip-core builds for a reference it draws (a notable, a keystone or
- * a gem) from what the server passes for it; null for anything else.
+ * The tooltip tooltip-core builds for a reference it draws (a notable, a keystone, a
+ * gem or a rune) from what the server passes for it; null for anything else. A rune
+ * `socketed` in an item reads as the game shows it there; anywhere else it lists its
+ * bonded effects too.
  */
 export function toolkitTooltip(
     reference: PlanReference | undefined,
     data: TooltipData,
+    socketed: boolean | AugmentSocket = false,
 ): Tooltip | null {
     if (reference?.type === 'notable' && reference.node) {
         return buildTooltip({ kind: 'node', node: reference.node }, data);
@@ -65,13 +70,26 @@ export function toolkitTooltip(
         );
     }
 
+    if (reference?.type === 'rune' && reference.augment) {
+        return buildTooltip(
+            {
+                kind: 'augment',
+                name: reference.name,
+                augment: reference.augment,
+                socketed,
+                bonded: socketed === false,
+            },
+            data,
+        );
+    }
+
     return null;
 }
 
 /**
  * Wraps any trigger (an inline chip, an equipment slot icon…) with the reference's
- * tooltip on hover: tooltip-react's for a notable, keystone or gem, the app's own
- * {@link TooltipCard} for items and runes. Holding Alt (Option) keeps it still and
+ * tooltip on hover: tooltip-react's for a notable, keystone, gem or rune, the app's
+ * own {@link TooltipCard} for items. Holding Alt (Option) keeps it still and
  * lets the pointer onto it, its pin keeps it open (tooltip-react's hook, as on the
  * passive tree); on a touch screen a tap on the trigger pins it until a tap outside
  * it or on the trigger again, so its tabs and keyword links can be tapped.
@@ -81,12 +99,15 @@ export default function ReferenceTooltip({
     children,
     className,
     disabled = false,
+    socketed = false,
 }: {
     reference?: PlanReference;
     children: React.ReactNode;
     className?: string;
     /** Suppress the tooltip entirely (e.g. while a drag is in progress). */
     disabled?: boolean;
+    /** A rune socketed in an item, with the item's slots or `true` for all of them: drawn as the game shows it there. */
+    socketed?: boolean | AugmentSocket;
 }) {
     const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
     const triggerRef = useRef<HTMLSpanElement>(null);
@@ -179,11 +200,11 @@ export default function ReferenceTooltip({
     const tags = reference?.tags ?? [];
     const tooltip = reference?.tooltip ?? null;
     const flavour = reference?.flavour ?? null;
-    const levelRequirement = reference?.levelRequirement ?? null;
-    const isRune = type === 'rune';
     const isNotable = type === 'notable';
     const drawnByToolkit = Boolean(
-        (isNotable && reference?.node) || (type === 'gem' && reference?.gem),
+        (isNotable && reference?.node) ||
+        (type === 'gem' && reference?.gem) ||
+        (type === 'rune' && reference?.augment),
     );
     // Fetched the first time such a tooltip opens, not with the page.
     const tooltipData = useTooltipData(drawnByToolkit && cursor !== null);
@@ -195,23 +216,15 @@ export default function ReferenceTooltip({
         }
 
         try {
-            return toolkitTooltip(reference, tooltipData);
+            return toolkitTooltip(reference, tooltipData, socketed);
         } catch {
             return null;
         }
-    }, [reference, tooltipData]);
-
-    // A rune/soul core's own type ("Rune"/"Soul Core") moves into the body's own
-    // first line (see RuneTooltipBody) rather than the header subtitle, matching
-    // the game's own tooltip.
-    const effectLines = (tooltip ?? '')
-        .split('\n')
-        .filter((line) => line.trim() !== '');
+    }, [reference, tooltipData, socketed]);
 
     const color = accentColor(type, reference?.color);
     const accent: TooltipAccent = {
-        // A rune's title is the game's own tan, not the chip's colour.
-        text: isRune ? RUNE_TITLE_COLOR : color,
+        text: color,
         edge: color,
         glow: `${color}28`,
     };
@@ -222,12 +235,7 @@ export default function ReferenceTooltip({
 
     const hasTooltip = Boolean(
         reference &&
-        (drawnByToolkit ||
-            tooltip ||
-            tags.length ||
-            category ||
-            flavour ||
-            levelRequirement),
+        (drawnByToolkit || tooltip || tags.length || category || flavour),
     );
 
     return (
@@ -346,53 +354,37 @@ export default function ReferenceTooltip({
                                     ) : undefined
                                 }
                                 title={name}
-                                subtitle={
-                                    isRune ? undefined : (category ?? undefined)
-                                }
-                                frame={isRune ? 'currency' : undefined}
+                                subtitle={category ?? undefined}
                             >
-                                {isRune ? (
-                                    <RuneTooltipBody
-                                        category={category ?? 'Rune'}
-                                        levelRequirement={levelRequirement}
-                                        effects={effectLines}
-                                    />
-                                ) : (
+                                {tags.length > 0 && (
+                                    <div className="mb-2.5 flex flex-wrap gap-1.5">
+                                        {tags.map((tag, index) => (
+                                            <TooltipBadge key={index}>
+                                                {tag.charAt(0).toUpperCase() +
+                                                    tag.slice(1)}
+                                            </TooltipBadge>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {tooltip && (
                                     <>
-                                        {tags.length > 0 && (
-                                            <div className="mb-2.5 flex flex-wrap gap-1.5">
-                                                {tags.map((tag, index) => (
-                                                    <TooltipBadge key={index}>
-                                                        {tag
-                                                            .charAt(0)
-                                                            .toUpperCase() +
-                                                            tag.slice(1)}
-                                                    </TooltipBadge>
-                                                ))}
-                                            </div>
-                                        )}
-
-                                        {tooltip && (
-                                            <>
-                                                {tags.length > 0 && (
-                                                    <TooltipRule />
-                                                )}
-                                                <p
-                                                    style={{
-                                                        color: MOD_TEXT_COLOR,
-                                                    }}
-                                                >
-                                                    {tooltip}
-                                                </p>
-                                            </>
-                                        )}
-
-                                        {flavour && (
-                                            <p className="text-[15px] leading-snug whitespace-pre-line text-[#a08fd0] italic">
-                                                {flavour}
-                                            </p>
-                                        )}
+                                        {tags.length > 0 && <TooltipRule />}
+                                        <p
+                                            className="whitespace-pre-line"
+                                            style={{
+                                                color: MOD_TEXT_COLOR,
+                                            }}
+                                        >
+                                            {tooltip}
+                                        </p>
                                     </>
+                                )}
+
+                                {flavour && (
+                                    <p className="text-[15px] leading-snug whitespace-pre-line text-[#a08fd0] italic">
+                                        {flavour}
+                                    </p>
                                 )}
                             </TooltipCard>
                         )}
