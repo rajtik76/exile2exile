@@ -39,7 +39,7 @@ final class GemCatalog
      * @var array<string, true>
      */
     private const array TOOLTIP_GEM_FIELDS = [
-        'name' => true, 'kind' => true, 'tags' => true, 'tagsMarkup' => true,
+        'name' => true, 'kind' => true, 'req' => true, 'tags' => true, 'tagsMarkup' => true,
         'description' => true, 'descriptionMarkup' => true, 'hoverImage' => true,
         'icon' => true, 'itemArt' => true, 'lineage' => true, 'families' => true,
         'weaponRequirement' => true, 'tier' => true, 'flavourText' => true,

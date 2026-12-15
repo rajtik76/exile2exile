@@ -68,7 +68,7 @@ export interface PlanReference {
      * What tooltip-core draws a gem's tooltip from: the gem-extractor's own entries, the
      * gem without the fields the server leaves out. Absent for anything else.
      */
-    gem?: Omit<Gem, 'nameTemplate' | 'color' | 'req' | 'maxLevel'> | null;
+    gem?: Omit<Gem, 'nameTemplate' | 'color' | 'maxLevel'> | null;
     scaling?: GemScaling | null;
     requirement?: TooltipGemRequirement | null;
     /**

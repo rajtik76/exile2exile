@@ -303,6 +303,12 @@ it('carries the attribute a support gem takes from the support requirements', fu
         ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem'])->toHaveKey('supportRequirement', null);
 });
 
+it('carries the level a lineage support requires', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('gem', 'SupportGemSeraphsHeart')['gem']['req']['level'] ?? null)->toBe(65);
+});
+
 it('lists the skills a gem grants in the order the game shows them', function () {
     $resolver = new IconResolver;
     $names = static function (string $gemId) use ($resolver): array {
