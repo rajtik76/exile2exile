@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AddButton from '@/components/planner/AddButton';
 import Button, { SegmentedControl } from '@/components/planner/Button';
 import ReferencePicker from '@/components/planner/ReferencePicker';
@@ -6,6 +6,7 @@ import { useReferences } from '@/components/planner/ReferencesContext';
 import ReferenceTooltip, {
     accentColor,
 } from '@/components/planner/ReferenceTooltip';
+import { SupportSkillsProvider } from '@/components/planner/SupportSkillsContext';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
 import {
     excludedGemIds,
@@ -18,6 +19,7 @@ import type { GemsView } from '@/lib/gemsView';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import { moveById } from '@/lib/reorder';
+import { panelSkills } from '@/lib/supportSkills';
 import { useDragReorder } from '@/lib/useDragReorder';
 import { MAX_GEM_GROUPS, MAX_GEMS_PER_GROUP } from '@/types/planner';
 import type { GemGroup, ItemSlot } from '@/types/planner';
@@ -33,20 +35,37 @@ function uid(): string {
  * The visual gems panel: each group is one active
  * skill gem and its support gems, picked from the GGPK catalogue. Only the {type, id}
  * references are stored; icons/tooltips resolve live. The first gem in a group is the
- * active skill (shown larger), the rest are its supports.
+ * active skill (shown larger), the rest are its supports. A support's tooltip lists
+ * which of these groups' skills it supports.
  */
-export default function PlannerGems({
-    groups,
-    editable,
-    view = 'grid',
-    onChange,
-}: {
+export default function PlannerGems(props: PlannerGemsProps) {
+    const { map } = useReferences();
+    const skills = useMemo(
+        () => panelSkills(props.groups, map),
+        [props.groups, map],
+    );
+
+    return (
+        <SupportSkillsProvider value={skills}>
+            <GemGroups {...props} />
+        </SupportSkillsProvider>
+    );
+}
+
+interface PlannerGemsProps {
     groups: GemGroup[];
     editable: boolean;
     /** Layout: the compact icon grid, or a roomier list with visible gem names. */
     view?: GemsView;
     onChange?: (groups: GemGroup[]) => void;
-}) {
+}
+
+function GemGroups({
+    groups,
+    editable,
+    view = 'grid',
+    onChange,
+}: PlannerGemsProps) {
     const { addReference, map } = useReferences();
     const [picker, setPicker] = useState<{ group: number; gem: number } | null>(
         null,

@@ -34,9 +34,10 @@ final readonly class GameDataStore
      * notables their ascendancy id. v10: that gem entry's art is the web path of a
      * shipped file (an era's own icon base included) or null. v11: runes carry the
      * rune-extractor's own entry for tooltip-core and no longer prefix bonded effects.
-     * v12: tower shields, crest shields and targes carry the Shield category.
+     * v12: tower shields, crest shields and targes carry the Shield category. v13: the
+     * tooltip gem entry carries `skillTypes` and `supportRule`.
      */
-    public const string CACHE_SCHEMA = 'v12';
+    public const string CACHE_SCHEMA = 'v13';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

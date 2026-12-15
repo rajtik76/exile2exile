@@ -12,10 +12,15 @@
  * return, so it has to be part of the same union.
  */
 import type {
+    SkillTypes,
+    SupportRule,
+} from '@poe2-toolkit/gem-extractor/skill-types';
+import type {
     TooltipAugment,
     TooltipGem,
     TooltipGemRequirement,
     TooltipGemScaling,
+    TooltipGrantedSkill,
     TooltipNode,
 } from '@poe2-toolkit/tooltip-core';
 import type { UniqueVariantModel } from '@/lib/uniqueVariants';
@@ -66,8 +71,19 @@ export interface PlanReference {
     /** A notable or keystone as tooltip-core draws its tooltip. Absent for anything else. */
     node?: TooltipNode;
     /** What tooltip-core draws a gem's tooltip from: the gem-extractor's own entries. Absent for anything else. */
-    gem?: TooltipGem | null;
-    scaling?: TooltipGemScaling | null;
+    gem?:
+        | (TooltipGem & {
+              skillTypes?: SkillTypes | null;
+              supportRule?: SupportRule | null;
+          })
+        | null;
+    scaling?:
+        | (Omit<TooltipGemScaling, 'grantedSkills'> & {
+              grantedSkills: (TooltipGrantedSkill & {
+                  skillTypes?: SkillTypes | null;
+              })[];
+          })
+        | null;
     requirement?: TooltipGemRequirement | null;
     /**
      * A base type's own defensive stats (GGPK `ArmourTypes`/`ShieldTypes`) - which of

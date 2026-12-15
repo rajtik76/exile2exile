@@ -286,6 +286,16 @@ it('names support families and skill weapon requirements', function () {
         ->and($resolver->resolveReference('gem', 'SkillGemLeapSlam')['gem']['weaponRequirement']['text'] ?? null)->toBe('One Hand Mace, Two Hand Mace');
 });
 
+it('carries the skill types and support rules the support boxes read', function () {
+    $resolver = new IconResolver;
+
+    $chargedMarkTrigger = $resolver->gemScaling('SupportGemChargedMark')['grantedSkills'][0]['skillTypes']['types'] ?? [];
+
+    expect($resolver->resolveReference('gem', 'SupportGemStripAway')['gem']['supportRule']['requires'] ?? null)->toBe(['Hit', 'Spell', 'DamageOverTime', 'Attack'])
+        ->and($resolver->resolveReference('gem', 'SkillGemFreezingMark')['gem']['skillTypes']['types'] ?? [])->toContain('Mark')->not->toContain('Hit')
+        ->and($chargedMarkTrigger)->toContain('Hit');
+});
+
 it('lists the skills a gem grants in the order the game shows them', function () {
     $resolver = new IconResolver;
     $names = static function (string $gemId) use ($resolver): array {
