@@ -39,6 +39,7 @@ import {
     buildEssenceClasses,
 } from './mod-catalogue.mjs';
 import { GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
+import { stampVersion } from './tree/stamp.mjs';
 
 const TOOLS = fileURLToPath(new URL('./', import.meta.url));
 const TABLES_DIR = join(TOOLS, 'tables/English');
@@ -226,9 +227,11 @@ writeJson('runes', withPngArt(runes.data, ART_FIELDS.runes));
 writeJson('mods', mods);
 
 // The browser draws the tree's tooltips, so their data ships beside the tree's own
-// JSON; publish.mjs stamps every file there into the cache-busting hash.
+// JSON. Re-stamp right away: tooltips.json and the GGPK JSON above both feed the
+// cache-busting hash, and build-data can run without publish.mjs after it.
 mkdirSync(TREE_PUBLIC, { recursive: true });
 writeFileSync(join(TREE_PUBLIC, 'tooltips.json'), JSON.stringify(tooltips.data));
+stampVersion(patch);
 
 // --- icons --------------------------------------------------------------------
 // Every referenced icon must decode from the CDN; no committed fallback. Fail loud

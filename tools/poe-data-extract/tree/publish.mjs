@@ -6,12 +6,11 @@
 //
 // Usage: node tree/publish.mjs   (after the extractor wrote out/tree/)
 
-import { mkdirSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
-import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { GGPK_OUT, TREE_PUBLIC } from '../paths.mjs';
+import { stampVersion } from './stamp.mjs';
 
 const OUT = new URL('../out/tree/', import.meta.url);
 // DATA_OUT roots the published tree in a staging release dir (same repo-relative
@@ -84,42 +83,7 @@ if (!jsonOnly) {
 }
 console.log(`centre art: ${centre} -> webp`);
 
-// 4) content stamp. Hash everything just published into version.json. The app
-// reads it (via a <meta> tag) and appends ?v=<hash> to every tree asset URL, so
-// a data refresh busts the browser cache while unchanged data keeps the long
-// immutable cache served from the version-less /tree/current path. The hash is
-// order-stable and excludes the stamp file itself.
-const publicDir = fileURLToPath(PUBLIC);
-const stampHash = createHash('sha256');
-for (const rel of readdirSync(publicDir, { recursive: true }).sort()) {
-  if (rel === 'version.json') { continue; }
-  const abs = `${publicDir}${rel}`;
-  if (!statSync(abs).isFile()) { continue; }
-  stampHash.update(rel);
-  stampHash.update(readFileSync(abs));
-}
-const version = stampHash.digest('hex').slice(0, 12);
-// Stamp the patch the data was built from alongside the content hash, so the app can
-// show which game version its committed data is on. The patch is the caller's (the
-// workflow's PATCH env, originally the app's detected version) - this stamp proves the
-// export completed for that version.
-const patch = process.env.PATCH;
-if (!patch) {
-  throw new Error('PATCH env is required (the version this data was built for); set it before running publish.mjs.');
-}
-
-// 5) data fingerprint. The app keys every derived-data cache on it, so it must move
-// with ANY extracted data the server reads - the GGPK item/gem/rune/mod JSON as well
-// as the tree. `v` alone only tracks the tree, so a same-patch re-extraction that
-// changed only items would keep serving the old caches.
-const dataHash = createHash('sha256');
-dataHash.update(version);
-for (const file of readdirSync(GGPK_OUT).filter((name) => name.endsWith('.json')).sort()) {
-  dataHash.update(file);
-  dataHash.update(readFileSync(resolve(GGPK_OUT, file)));
-}
-const data = dataHash.digest('hex').slice(0, 12);
-
-writeFileSync(`${publicDir}version.json`, `${JSON.stringify({ v: version, data, patch })}\n`);
-console.log(`version stamp: ${version}, data ${data} (patch ${patch})`);
-console.log(`published to ${publicDir}`);
+// 4) content stamp. The patch is the caller's (the workflow's PATCH env, originally the
+// app's detected version) - the stamp proves the export completed for that version.
+stampVersion(process.env.PATCH);
+console.log(`published to ${TREE_PUBLIC}/`);
