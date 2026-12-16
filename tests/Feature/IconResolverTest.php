@@ -15,12 +15,12 @@ beforeEach(function () {
                 'SupportGemBeta' => ['name' => 'Beta', 'icon' => 'Support/Beta.png', 'color' => 'g', 'kind' => 'support', 'description' => 'A Curse support.', 'tags' => ['Curse', 'Support']],
             ],
             'resources/poe2/ggpk/items.json' => [
-                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet'],
-                'Grand Staff' => ['icon' => 'Weapons/Staff.png', 'itemClass' => 'Staff', 'twoHanded' => true],
-                'Big Mana Flask' => ['icon' => 'Flasks/Mana.png', 'itemClass' => 'ManaFlask'],
-                'Warding Charm' => ['icon' => 'Charms/Ward.png', 'itemClass' => 'UtilityFlask'],
+                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet'],
+                'Grand Staff' => ['icon' => 'Weapons/Staff.png', 'itemClass' => 'Staff', 'gearCategory' => 'Staff', 'twoHanded' => true],
+                'Big Mana Flask' => ['icon' => 'Flasks/Mana.png', 'itemClass' => 'ManaFlask', 'gearCategory' => 'Mana Flask'],
+                'Warding Charm' => ['icon' => 'Charms/Ward.png', 'itemClass' => 'UtilityFlask', 'gearCategory' => 'Charm'],
                 'Thornguard' => ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour'],
-                'Strider Vest' => ['icon' => 'Armours/Vest.png', 'itemClass' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 366, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
+                'Strider Vest' => ['icon' => 'Armours/Vest.png', 'itemClass' => 'Body Armour', 'gearCategory' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 366, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
             ],
         ],
         icons: [

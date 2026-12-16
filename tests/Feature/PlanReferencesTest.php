@@ -17,7 +17,7 @@ beforeEach(function () {
             ],
             'resources/poe2/ggpk/items.json' => [
                 'Bramblejack' => ['icon' => 'uniques/bramblejack.png', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['A thorny hide.']],
-                'Rune of Reach' => ['icon' => 'runes/reach.png', 'rarity' => 'normal', 'itemClass' => 'Ring'],
+                'Rune of Reach' => ['icon' => 'runes/reach.png', 'rarity' => 'normal', 'itemClass' => 'Ring', 'gearCategory' => 'Ring'],
             ],
             'resources/poe2/ggpk/runes.json' => [
                 'Rune of Reach' => ['levelRequirement' => 1, 'effects' => ['+# to range']],

@@ -16,57 +16,6 @@ namespace App\Pob\GameData;
 final class ItemCatalog
 {
     /**
-     * Maps a base item's raw GGPK `itemClass` to the canonical equipment category
-     * shared with uniques (which carry `category` directly). Non-equipment classes
-     * (currency, quest items, gems, …) are absent, so bases of those never surface as
-     * gear. This unifies the vocabulary so one slot category list matches both.
-     *
-     * @var array<string, string>
-     */
-    private const array EQUIPMENT_CLASS_CATEGORY = [
-        'Body Armour' => 'Body Armour',
-        'Helmet' => 'Helmet',
-        'Gloves' => 'Gloves',
-        'Boots' => 'Boots',
-        'Amulet' => 'Amulet',
-        'Ring' => 'Ring',
-        'Belt' => 'Belt',
-        'Talisman' => 'Talisman',
-        'Shield' => 'Shield',
-        'TowerShield' => 'Shield',
-        'CrestShield' => 'Shield',
-        'Targe' => 'Shield',
-        'Buckler' => 'Shield',
-        'Focus' => 'Focii',
-        'Quiver' => 'Quiver',
-        'One Hand Mace' => 'Mace',
-        'Two Hand Mace' => 'Mace',
-        'One Hand Axe' => 'Axe',
-        'Two Hand Axe' => 'Axe',
-        'One Hand Sword' => 'Sword',
-        'Two Hand Sword' => 'Sword',
-        'Claw' => 'Claw',
-        'Dagger' => 'Dagger',
-        'Flail' => 'Flail',
-        'Spear' => 'Spear',
-        'Bow' => 'Bow',
-        'Crossbow' => 'Crossbow',
-        'Staff' => 'Staff',
-        'Warstaff' => 'Warstaff',
-        'Sceptre' => 'Sceptre',
-        'Wand' => 'Wand',
-        'TrapTool' => 'Trap',
-        // Life and mana flasks are separate slot categories so a life-flask slot never
-        // offers a mana flask (and vice versa); they still share the "Flask" mod domain.
-        'LifeFlask' => 'Life Flask',
-        'ManaFlask' => 'Mana Flask',
-        // Utility flasks are PoE2's charms (they take the charm slots), even though they
-        // share the flask mod domain - the category is the slot grouping, not the domain.
-        'UtilityFlask' => 'Charm',
-        'Jewel' => 'Jewel',
-    ];
-
-    /**
      * @var array<string, ?string>|null Base type display name => icon web path (or null).
      */
     private ?array $itemIndex = null;
@@ -668,16 +617,11 @@ final class ItemCatalog
             $class = $value['itemClass'] ?? null;
             $classes[$name] = is_string($class) && $class !== '' ? $class : null;
 
-            // Uniques carry `category` directly; bases only an `itemClass` we map to
-            // the same canonical equipment category (non-gear classes map to null).
-            $category = $value['category'] ?? null;
-
-            if (! is_string($category) || $category === '') {
-                $itemClass = $value['itemClass'] ?? null;
-                $category = is_string($itemClass) ? (self::EQUIPMENT_CLASS_CATEGORY[$itemClass] ?? null) : null;
-            }
-
-            $categories[$name] = is_string($category) ? $category : null;
+            // The gear slot item-extractor files a base or a unique under ("Mace" for
+            // one- and two-handed maces alike, null for non-gear); an era's data from
+            // before it carries a unique's `category` alone.
+            $category = $value['gearCategory'] ?? $value['category'] ?? null;
+            $categories[$name] = is_string($category) && $category !== '' ? $category : null;
 
             $flavour = $value['flavourText'] ?? null;
             $lines = is_array($flavour) ? array_values(array_filter($flavour, is_string(...))) : [];

@@ -17,14 +17,14 @@ beforeEach(function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/items.json' => [
-                'Crude Bow' => ['rarity' => 'normal', 'twoHanded' => true, 'itemClass' => 'Bow'],
-                'Iron Focus' => ['rarity' => 'normal', 'itemClass' => 'Focus'],
+                'Crude Bow' => ['rarity' => 'normal', 'twoHanded' => true, 'itemClass' => 'Bow', 'gearCategory' => 'Bow'],
+                'Iron Focus' => ['rarity' => 'normal', 'itemClass' => 'Focus', 'gearCategory' => 'Focii'],
                 'Bramblejack' => ['rarity' => 'unique', 'category' => 'Body Armour'],
-                'Leather Vest' => ['rarity' => 'normal', 'itemClass' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 15, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
+                'Leather Vest' => ['rarity' => 'normal', 'itemClass' => 'Body Armour', 'gearCategory' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 15, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
                 // Bramblejack's own synced base type (see seedBramblejackMods) - a
                 // separate GGPK base entry, pure evasion, used to prove a unique's
                 // defensive properties gate against its *base's* stats too.
-                'Thornguard' => ['rarity' => 'normal', 'itemClass' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 200, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
+                'Thornguard' => ['rarity' => 'normal', 'itemClass' => 'Body Armour', 'gearCategory' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 200, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
             ],
             'resources/poe2/ggpk/gems.json' => [
                 'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.png', 'color' => 'b', 'kind' => 'active'],

@@ -50,7 +50,7 @@ function archivedEraPlan(): BuildPlan
     $root = fakeGameDataRoot();
     config()->set('poe.eras', ['4.4' => ['era' => '0.4', 'name' => 'Old Days'], '4.5' => '0.5']);
 
-    $circlet = ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet']];
+    $circlet = ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet']];
     $thornguard = ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour'];
     $uniques = fakePobUniquesRoot();
     File::ensureDirectoryExists($uniques);
@@ -66,7 +66,7 @@ function archivedEraPlan(): BuildPlan
 
     $archive = "{$root}/archive/4.4.3.1";
     $archived = [
-        'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard, 'Old Hat' => ['icon' => 'Armours/Hat.png', 'itemClass' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour']]],
+        'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard, 'Old Hat' => ['icon' => 'Armours/Hat.png', 'itemClass' => 'Body Armour', 'gearCategory' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour']]],
         'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => $alpha, 'SkillGemBeta' => ['name' => 'Beta', 'icon' => 'Skills/Beta.png', 'color' => 'r', 'kind' => 'active']],
         'resources/poe2/ggpk/mods.json' => archivedPlanMods(5, 15, true, 'default', 'LifeAlt'),
         'pob-uniques/current.json' => archivedThornguard('+(80-120) to maximum Life'),

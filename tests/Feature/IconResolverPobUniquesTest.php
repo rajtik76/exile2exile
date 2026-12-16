@@ -21,7 +21,7 @@ beforeEach(function () {
                 // Constricting Command's own synced base type (see the first test below) -
                 // a real GGPK base entry, so its defensive stats can resolve through it
                 // despite .dat carrying no unique-to-base-type link of its own.
-                'Viper Cap' => ['icon' => 'Bases/ViperCap.png', 'itemClass' => 'Helmet', 'armour' => ['armour' => 0, 'evasion' => 179, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
+                'Viper Cap' => ['icon' => 'Bases/ViperCap.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'armour' => ['armour' => 0, 'evasion' => 179, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
             ],
         ],
         icons: ['Uniques/ConstrictingCommand.png', 'Uniques/TheAnvil.png'],

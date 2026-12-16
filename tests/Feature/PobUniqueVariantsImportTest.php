@@ -22,7 +22,7 @@ beforeEach(function () {
             'resources/poe2/ggpk/items.json' => [
                 'Guiding Palm' => ['icon' => 'Uniques/GuidingPalm.png', 'rarity' => 'unique', 'category' => 'Sceptre'],
                 'Grand Spectrum' => ['icon' => 'Uniques/GrandSpectrum.png', 'rarity' => 'unique', 'category' => 'Jewel'],
-                'Shrine Sceptre' => ['icon' => 'Bases/ShrineSceptre.png', 'itemClass' => 'Sceptre'],
+                'Shrine Sceptre' => ['icon' => 'Bases/ShrineSceptre.png', 'itemClass' => 'Sceptre', 'gearCategory' => 'Sceptre'],
             ],
             ClassCatalog::PATH => [catalogClass(9, 'Druid')],
         ],

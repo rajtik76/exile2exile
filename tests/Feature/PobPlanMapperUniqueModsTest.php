@@ -174,7 +174,7 @@ test('a unique only Path of Building knows by that name is still a unique, shown
     fakeGameData(
         files: [
             'resources/poe2/ggpk/items.json' => [
-                'Wide Belt' => ['icon' => 'Belts/Belt03.png', 'rarity' => 'normal', 'itemClass' => 'Belt'],
+                'Wide Belt' => ['icon' => 'Belts/Belt03.png', 'rarity' => 'normal', 'itemClass' => 'Belt', 'gearCategory' => 'Belt'],
                 // GGPK's own spelling of the same belt.
                 'Brynabas' => ['icon' => 'Uniques/Byrnabas.png', 'rarity' => 'unique', 'category' => 'Belt'],
             ],
