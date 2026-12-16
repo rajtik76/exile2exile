@@ -55,6 +55,7 @@ beforeEach(function () {
                 'Painted Tower Shield' => ['itemClass' => 'TowerShield', 'modDomain' => 'Item'],
                 'Crest Shield' => ['itemClass' => 'CrestShield', 'modDomain' => 'Item'],
                 'Leather Targe' => ['itemClass' => 'Targe', 'modDomain' => 'Item'],
+                'Basket Trap' => ['itemClass' => 'TrapTool', 'modDomain' => 'Item', 'twoHanded' => true],
                 'Big Mana Flask' => ['icon' => 'Flasks/Mana.png', 'itemClass' => 'ManaFlask', 'modDomain' => 'Flask', 'tags' => ['flask', 'mana_flask']],
                 'Desert Soul Core' => ['icon' => 'Runes/Desert.png', 'itemClass' => 'SoulCore'],
                 'Thornguard' => ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['Guarded by thorns.', 'Forever.']],
@@ -250,6 +251,13 @@ it('files every shield class under the one Shield category', function () {
     expect($resolver->resolveReference('base', 'Painted Tower Shield')['category'] ?? null)->toBe('Shield')
         ->and($resolver->resolveReference('base', 'Crest Shield')['category'] ?? null)->toBe('Shield')
         ->and($resolver->resolveReference('base', 'Leather Targe')['category'] ?? null)->toBe('Shield');
+});
+
+it('gives a trap tool the Trap category, a two-handed weapon', function () {
+    $reference = (new IconResolver)->resolveReference('base', 'Basket Trap');
+
+    expect($reference['category'] ?? null)->toBe('Trap')
+        ->and($reference['twoHanded'] ?? null)->toBeTrue();
 });
 
 it('resolves a base reference with its implicits, category and item class', function () {

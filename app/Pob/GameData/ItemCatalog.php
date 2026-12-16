@@ -55,6 +55,7 @@ final class ItemCatalog
         'Warstaff' => 'Warstaff',
         'Sceptre' => 'Sceptre',
         'Wand' => 'Wand',
+        'TrapTool' => 'Trap',
         // Life and mana flasks are separate slot categories so a life-flask slot never
         // offers a mana flask (and vice versa); they still share the "Flask" mod domain.
         'LifeFlask' => 'Life Flask',

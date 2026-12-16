@@ -212,6 +212,7 @@ const WEAPON_CATEGORIES = [
     'Sceptre',
     'Wand',
     'Talisman',
+    'Trap',
 ];
 const OFFHAND_CATEGORIES = ['Shield', 'Focii', 'Quiver'];
 
