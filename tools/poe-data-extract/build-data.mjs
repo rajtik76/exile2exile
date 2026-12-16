@@ -23,19 +23,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
-import {
-    createCdnSource,
-    buildStatIndex,
-    encodePng,
-    mapConcurrent,
-} from '@poe2-toolkit/ggpk';
-
+import { createCdnSource } from '@poe2-toolkit/ggpk';
+import { buildModDescriptions } from '@poe2-toolkit/mod-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
 import {
     buildModCatalogue,
-    buildBaseImplicits,
+    buildImplicitMods,
     buildEssenceClasses,
 } from './mod-catalogue.mjs';
 import { GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
@@ -56,59 +51,6 @@ const source = await createCdnSource({
     cacheDir: CACHE_DIR,
     tablesDir: TABLES_DIR,
 });
-
-// The item tooltip's ornate header banner (rarity-tinted corner art + a repeating
-// middle strip), keyed by a stable logical output path - not the per-rarity GGPK
-// path itself, so the frontend never has to know the raw GGG naming. Same "no
-// committed fallback" policy as the icons below: a miss fails the build.
-const TOOLTIP_HEADER_TEXTURES = {
-    'ui/tooltip-header-white-left.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderwhiteleft.dds',
-    'ui/tooltip-header-white-middle.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderwhitemiddle.dds',
-    'ui/tooltip-header-white-right.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderwhiteright.dds',
-    'ui/tooltip-header-magic-left.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheadermagicleft.dds',
-    'ui/tooltip-header-magic-middle.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheadermagicmiddle.dds',
-    'ui/tooltip-header-magic-right.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheadermagicright.dds',
-    'ui/tooltip-header-rare-left.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderrareleft.dds',
-    'ui/tooltip-header-rare-middle.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderraremiddle.dds',
-    'ui/tooltip-header-rare-right.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderrareright.dds',
-    'ui/tooltip-header-unique-left.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderuniqueleft.dds',
-    'ui/tooltip-header-unique-middle.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderuniquemiddle.dds',
-    'ui/tooltip-header-unique-right.png':
-        'art/textures/interface/2d/2dart/uiimages/ingame/itemsheaderuniqueright.dds',
-};
-
-async function buildTooltipHeaderIcons() {
-    const icons = {};
-    let missing = 0;
-
-    const entries = Object.entries(TOOLTIP_HEADER_TEXTURES);
-    const decoded = await mapConcurrent(entries, 16, async ([outPath, ddsPath]) => {
-        const img = await source.dds(ddsPath);
-        return { outPath, img };
-    });
-
-    for (const { outPath, img } of decoded) {
-        if (!img) {
-            missing += 1;
-            continue;
-        }
-
-        icons[outPath] = encodePng(img.width, img.height, img.rgba);
-    }
-
-    return { icons, report: { packed: Object.keys(icons).length, missing } };
-}
 
 // The four table extractors (items/gems/runes/mods) are CPU-bound - table
 // parsing plus sharp DDS/PNG decode - so overlapping them with a plain
@@ -137,8 +79,7 @@ function runExtractor(name) {
     });
 }
 
-const [tooltipHeader, tooltips, items, gems, runes, modExtract] = await Promise.all([
-    buildTooltipHeaderIcons(),
+const [tooltips, items, gems, runes, modExtract] = await Promise.all([
     extractTooltips(source),
     runExtractor('items'),
     runExtractor('gems'),
@@ -173,42 +114,19 @@ if (skippedMods.length > 0) {
     );
 }
 
-// Base implicits are resolved from BaseItemTypes.Implicit_Mods (row indices into Mods),
-// rendered here through GGG's own stat descriptions, then folded onto each normal base
-// below. The full-column BaseItemTypes / Mods / Stats tables come from `extract.mjs` (the
-// toolkit source decodes only a subset of BaseItemTypes columns, without Implicit_Mods);
-// stat_descriptions.csd is UTF-16 text read straight from the GGPK.
-const STAT_DESCRIPTIONS_PATH = 'data/statdescriptions/stat_descriptions.csd';
-const baseRows = JSON.parse(
-    readFileSync(join(TABLES_DIR, 'BaseItemTypes.json'), 'utf8'),
-);
-const modRows = JSON.parse(readFileSync(join(TABLES_DIR, 'Mods.json'), 'utf8'));
-const statRows = JSON.parse(
-    readFileSync(join(TABLES_DIR, 'Stats.json'), 'utf8'),
-);
-const statCsd = await source.file(STAT_DESCRIPTIONS_PATH);
-
-if (!statCsd) {
-    throw new Error(
-        `stat descriptions not found in GGPK: ${STAT_DESCRIPTIONS_PATH}`,
-    );
-}
-
-const statIndex = buildStatIndex(Buffer.from(statCsd).toString('utf16le'));
-const { implicits, unresolved: unresolvedImplicits } = buildBaseImplicits(
-    statIndex,
-    baseRows,
-    modRows,
-    statRows,
+// A base's implicits are its `Mods.Id`s (item-extractor's `Item.implicits`); their mods
+// ship beside the items, for the lines the app shows and the item tooltip rolls.
+const { mods: implicitMods, unresolved: unresolvedImplicits } = buildImplicitMods(
+    items.data,
+    modData,
 );
 
-// Fold implicits onto their base so the item mapping carries them (like flavourText):
-// only normal bases have a known base type, and thus implicits.
-for (const [name, item] of Object.entries(items.data)) {
-    if (item.rarity !== 'unique' && implicits[name] !== undefined) {
-        item.implicits = implicits[name];
-    }
-}
+// The stat descriptions the item tooltip writes rolled mods through (tooltip-core),
+// only for the mods an item can carry: the affixes and the implicits.
+const itemModData = Object.fromEntries(
+    [...mods.map((mod) => mod.id), ...Object.keys(implicitMods)].map((id) => [id, modData[id]]),
+);
+const statDescriptions = await buildModDescriptions(source, itemModData);
 
 // --- mapping JSON (matches the legacy transform.mjs serialization 1:1) --------
 
@@ -225,11 +143,13 @@ writeJson('gem_requirements', gems.data.requirements);
 writeJson('gem_scaling', gems.data.scaling);
 writeJson('runes', withPngArt(runes.data, ART_FIELDS.runes));
 writeJson('mods', mods);
+writeJson('implicit_mods', implicitMods);
 
 // The browser draws the tree's tooltips, so their data ships beside the tree's own
 // JSON; the re-stamp at the end folds it into the cache-busting hash.
 mkdirSync(TREE_PUBLIC, { recursive: true });
 writeFileSync(join(TREE_PUBLIC, 'tooltips.json'), JSON.stringify(tooltips.data));
+writeFileSync(join(TREE_PUBLIC, 'stat-descriptions.json'), JSON.stringify(statDescriptions));
 
 // --- icons --------------------------------------------------------------------
 // Every referenced icon must decode from the CDN; no committed fallback. Fail loud
@@ -269,7 +189,6 @@ for (const [label, report] of [
     ['items', { missing: items.icons.report.missing - unshippedItemArt.length }],
     ['gems', gems.icons.report],
     ['runes', runes.icons.report],
-    ['tooltip header', tooltipHeader.report],
     ['tree tooltips', tooltips.icons.report],
 ]) {
     if (report.missing > 0) {
@@ -291,7 +210,6 @@ if (process.env.DATA_JSON_ONLY) {
         ...Object.entries(items.icons.icons),
         ...Object.entries(gems.icons.icons),
         ...Object.entries(runes.icons.icons),
-        ...Object.entries(tooltipHeader.icons),
         ...Object.entries(tooltips.icons.icons),
     ]) {
         const out = join(ICONS_OUT, path);
@@ -329,10 +247,10 @@ console.log(
     `tree tooltips: ${Object.keys(tooltips.data.keywords).length} keyword popups, ${Object.keys(tooltips.data.anointments).length} anointments (${tooltips.icons.report.packed} icons from GGPK)`,
 );
 console.log(
-    `mods: ${mods.length} item affixes; implicits on ${Object.keys(implicits).length} bases (${unresolvedImplicits} unresolved refs)`,
+    `mods: ${mods.length} item affixes, ${Object.keys(implicitMods).length} implicit mods (${unresolvedImplicits.length} unresolved${unresolvedImplicits.length > 0 ? `: ${unresolvedImplicits.join(', ')}` : ''}), descriptions for ${Object.keys(statDescriptions.stats).length} stats`,
 );
 
-// tooltips.json and the GGPK JSON feed the cache-busting hash, and build-data can run
+// tooltips.json, stat-descriptions.json and the GGPK JSON feed the cache-busting hash, and build-data can run
 // without publish.mjs after it, so re-stamp once everything above succeeded. The patch
 // stays the published tree's: only publish.mjs moves it, together with the tree.
 restampData(patch);

@@ -1,4 +1,4 @@
-// Builds the equipment mod catalogue and base implicits from GGPK. Source of truth:
+// Builds the equipment mod catalogue and the mods of base implicits from GGPK. Source of truth:
 // GGPK only, via @poe2-toolkit/mod-extractor (which reads GGG's Mods table and renders
 // each roll through GGG's own stat_descriptions.csd).
 //
@@ -8,8 +8,6 @@
 // range. Each entry is one Mods.Id (a single tier), carrying its rendered ranged line(s),
 // numeric ranges, prefix/suffix generation type, mutual-exclusion families and the
 // spawn-weight gate the app joins to a base's tags.
-
-import { renderBlock } from '@poe2-toolkit/ggpk';
 
 /**
  * The mod domains the planner offers as explicit affixes: "Item" for worn equipment,
@@ -30,9 +28,6 @@ const AFFIX_DOMAINS = new Set(['Item', 'Flask']);
  * validate them while keeping them apart from natural affixes.
  */
 const DESECRATED_DOMAIN = 'Unveiled';
-
-/** The Mods stat foreign-key + value columns, paired (Stat1 -> Stat1Value, …). */
-const STAT_SLOTS = [1, 2, 3, 4, 5, 6];
 
 /**
  * The `HandWraps*` mod family (elemental "gained as extra" damage, onslaught chance,
@@ -386,24 +381,9 @@ export function buildEssenceClasses(essenceModRows, categoryRows, itemClassRows,
     );
 }
 
-/**
- * Merge a min-rendered and max-rendered line into one: identical numbers collapse to
- * the plain value, differing ones become `(min-max)`. The two lines share a template,
- * so their numbers line up positionally.
- */
-function mergeRangeLine(minLine, maxLine) {
-    if (minLine === maxLine) {
-        return minLine;
-    }
-
-    const maxNumbers = maxLine.match(/-?\d+/g) ?? [];
-    let index = 0;
-
-    return minLine.replace(/-?\d+/g, (low) => {
-        const high = maxNumbers[index++] ?? low;
-
-        return low === high ? low : `(${low}-${high})`;
-    });
+/** Whether two roll lists hold the same ranges. */
+function sameRolls(a, b) {
+    return a.length === b.length && a.every((roll, index) => roll.min === b[index].min && roll.max === b[index].max);
 }
 
 /**
@@ -421,7 +401,7 @@ function mergeRangeLine(minLine, maxLine) {
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @param {Record<string, string[]>} essenceClasses  mod id => item classes its essence targets
- * @returns {{mods: Array<{id: string, name: string, domain: string, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, stats: string[], rolls: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, desecrated: boolean, essence: boolean, itemClasses: string[]}>, skipped: string[]}}
+ * @returns {{mods: Array<{id: string, name: string, domain: string, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, desecrated: boolean, essence: boolean, itemClasses: string[]}>, skipped: string[]}}
  */
 export function buildModCatalogue(modData, essenceClasses = {}) {
     const mods = [];
@@ -472,6 +452,7 @@ export function buildModCatalogue(modData, essenceClasses = {}) {
         // inherits its essence-sourced itemClasses from its covered tier-1 sibling.
         const tierSiblingId = ALLOY_TIER_SIBLING_ITEM_CLASSES[id];
         const tierSiblingItemClasses = tierSiblingId ? (essenceClasses[tierSiblingId] ?? []) : [];
+        const displayRolls = toDisplayRolls(stats, rawRolls);
 
         mods.push({
             id,
@@ -491,7 +472,12 @@ export function buildModCatalogue(modData, essenceClasses = {}) {
             // Re-derived in display scale from the rendered stats (see toDisplayRolls):
             // the raw extractor ranges are the undivided stat values, which the app never
             // rescales, so a divided stat (leech, %-with-decimals) would mismatch its text.
-            rolls: toDisplayRolls(stats, rawRolls),
+            rolls: displayRolls,
+            // The extractor's own rolls where the display scale differs from them: the
+            // item tooltip (tooltip-core) reads values on the raw scale.
+            ...(sameRolls(displayRolls, rawRolls) ? {} : { rawRolls }),
+            // The same lines with the game's keyword links, for the item tooltip.
+            statsMarkup: mod.statsMarkup ?? stats,
             families: mod.families ?? [],
             spawnWeights,
             desecrated,
@@ -531,88 +517,39 @@ export function buildModCatalogue(modData, essenceClasses = {}) {
 }
 
 /**
- * Resolve each base's implicit modifiers to rendered lines, keyed by base display name.
+ * The mods of the bases' implicits (item-extractor's `Item.implicits`, `Mods.Id`s), as
+ * tooltip-core reads a mod: its raw rolls, its rendered range lines with their keyword
+ * links. The app shows a base's implicit lines from `stats` and the item tooltip rolls
+ * them through tooltip-core.
  *
- * A base's implicits live in `BaseItemTypes.Implicit_Mods` as row indices into the Mods
- * table. Unlike its prefix/suffix affixes, an implicit is a fixed `Unique`-generation mod
- * the mod-extractor does not render, so we render it here from GGG's own stat descriptions:
- * each mod's stats (`Stat1..6` -> `Stats.Id`) and their `[min, max]` values (`Stat1Value..6`)
- * go through {@link renderBlock}; a min-pass and a max-pass are merged so a ranged implicit
- * shows `(min-max)` and a fixed one a plain number. Implicits are the base's own mods - the
- * author does not edit them - so the app shows them read-only above the explicit affixes.
- *
- * @param {import('@poe2-toolkit/ggpk').StatIndex} statIndex  parsed stat_descriptions.csd
- * @param {Array<{Name?: string, Implicit_Mods?: number[]}>} baseRows  BaseItemTypes rows (extract.mjs output)
- * @param {Array<Record<string, unknown>>} modRows  Mods rows (extract.mjs output), index-aligned with Implicit_Mods
- * @param {Array<{Id?: string}>} statRows  Stats rows (extract.mjs output), index-aligned with a mod's Stat1..6
- * @returns {{implicits: Record<string, string[]>, unresolved: number}}
+ * @param {Record<string, {implicits?: string[]}>} items  item-extractor data
+ * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
+ * @returns {{mods: Record<string, {name: string|null, generationType: string, level: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>}>, unresolved: string[]}}
  */
-export function buildBaseImplicits(statIndex, baseRows, modRows, statRows) {
-    /** @type {Record<string, string[]>} */
-    const implicits = {};
-    let unresolved = 0;
+export function buildImplicitMods(items, modData) {
+    const mods = {};
+    const unresolved = new Set();
 
-    for (const base of baseRows) {
-        const name = typeof base.Name === 'string' ? base.Name : '';
-        const refs = Array.isArray(base.Implicit_Mods) ? base.Implicit_Mods : [];
-
-        if (name === '' || refs.length === 0 || implicits[name] !== undefined) {
-            continue;
-        }
-
-        const lines = [];
-
-        for (const ref of refs) {
-            const mod = modRows[ref];
+    for (const item of Object.values(items)) {
+        for (const id of item.implicits ?? []) {
+            const mod = modData[id];
 
             if (mod === undefined) {
-                unresolved += 1;
+                unresolved.add(id);
 
                 continue;
             }
 
-            const statIds = [];
-            const mins = [];
-            const maxs = [];
-
-            for (const slot of STAT_SLOTS) {
-                const statIndexRef = mod[`Stat${slot}`];
-                const statId = statIndexRef != null ? statRows[statIndexRef]?.Id : null;
-
-                if (typeof statId !== 'string' || statId === '') {
-                    continue;
-                }
-
-                const value = mod[`Stat${slot}Value`];
-                const [min, max] = Array.isArray(value)
-                    ? [value[0] ?? 0, value[1] ?? value[0] ?? 0]
-                    : [value ?? 0, value ?? 0];
-
-                statIds.push(statId);
-                mins.push(min);
-                maxs.push(max);
-            }
-
-            if (statIds.length === 0) {
-                continue;
-            }
-
-            const low = renderBlock(statIndex, statIds, mins).lines;
-            const high = renderBlock(statIndex, statIds, maxs).lines;
-
-            if (low.length === 0) {
-                unresolved += 1;
-
-                continue;
-            }
-
-            low.forEach((line, index) => lines.push(mergeRangeLine(line, high[index] ?? line)));
-        }
-
-        if (lines.length > 0) {
-            implicits[name] = lines;
+            mods[id] ??= {
+                name: mod.name ?? null,
+                generationType: mod.generationType,
+                level: mod.level ?? 0,
+                stats: mod.stats ?? [],
+                statsMarkup: mod.statsMarkup ?? mod.stats ?? [],
+                rolls: (mod.rolls ?? []).map(({ stat, min, max }) => ({ stat, min, max })),
+            };
         }
     }
 
-    return { implicits, unresolved };
+    return { mods, unresolved: [...unresolved].sort() };
 }
