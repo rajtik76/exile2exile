@@ -978,9 +978,6 @@
    the larger regular cut, as in game. A keyword popup inside one is a tooltip of
    its own and keeps the plain title size. */
 .game-tooltip {
-    /* Fontin's italic, bold and small-caps cuts have no glyph for the "ffi"
-       ligature: "Suffix" would read "Su x". */
-    font-variant-ligatures: no-common-ligatures;
     --poe2-tooltip-font: 'Fontin', Georgia, serif;
     --poe2-tooltip-font-size: 14px;
     --poe2-tooltip-background: rgba(0, 0, 0, 0.85);
