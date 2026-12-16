@@ -65,6 +65,7 @@ export function toolkitTooltip(
     socketed: boolean | AugmentSocket = false,
     skills: readonly PanelSkill[] | null = null,
     socketedSupports: readonly SocketedGem[] | null = null,
+    advanced = false,
 ): Tooltip | null {
     if (reference?.type === 'notable' && reference.node) {
         return buildTooltip({ kind: 'node', node: reference.node }, data);
@@ -102,7 +103,11 @@ export function toolkitTooltip(
 
     if (reference?.type === 'unique') {
         return buildTooltip(
-            { kind: 'item', ...referenceToDisplayItem(reference).tooltip },
+            {
+                kind: 'item',
+                ...referenceToDisplayItem(reference).tooltip,
+                advanced,
+            },
             data,
         );
     }
@@ -118,6 +123,7 @@ export function toolkitTooltip(
                     implicits: baseImplicitSources(reference),
                     explicits: [],
                 }),
+                advanced,
             },
             data,
         );
@@ -250,6 +256,8 @@ export default function ReferenceTooltip({
         (type === 'base' && reference?.item) ||
         type === 'unique',
     );
+    // Alt shows an item's advanced view while it holds the tooltip.
+    const advanced = pin.frozen && heldAt !== null;
     // Fetched the first time such a tooltip opens, not with the page.
     const tooltipData = useTooltipData(drawnByToolkit && cursor !== null);
     // Until the tooltip data is in, or when it cannot build this reference (data
@@ -266,11 +274,12 @@ export default function ReferenceTooltip({
                 socketed,
                 skills,
                 socketedSupports,
+                advanced,
             );
         } catch {
             return null;
         }
-    }, [reference, tooltipData, socketed, skills, socketedSupports]);
+    }, [reference, tooltipData, socketed, skills, socketedSupports, advanced]);
 
     const color = accentColor(type, reference?.color);
     const accent: TooltipAccent = {

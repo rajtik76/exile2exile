@@ -13,9 +13,11 @@ import { rarityTone } from '@/components/build/tooltip';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
+import { withModTiers } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
+    useModTiers,
     useStatDescriptions,
     useTooltipData,
 } from '@/lib/tooltipData';
@@ -416,13 +418,25 @@ export function SocketCluster({
 export function ItemCard({
     item,
     pin,
+    advanced = false,
 }: {
     item: Item;
+    /** The game's advanced view (Alt held): each mod apart, with its range and tier. */
+    advanced?: boolean;
     /** The game's pin button (`useTooltipPin()`'s `pinned` and `toggle`); none without it. */
     pin?: { pinned: boolean; onToggle: () => void };
 }) {
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
+    // The tiers load the first time the advanced view shows; until then it shows none.
+    const tiers = useModTiers(advanced);
+    const mods = useMemo(
+        () =>
+            advanced && tiers
+                ? withModTiers(item.tooltip.mods, tiers)
+                : item.tooltip.mods,
+        [advanced, tiers, item.tooltip.mods],
+    );
     const tooltip = useMemo(() => {
         if (!tooltipData || !descriptions) {
             return null;
@@ -430,7 +444,13 @@ export function ItemCard({
 
         try {
             return buildTooltip(
-                { kind: 'item', ...item.tooltip, descriptions },
+                {
+                    kind: 'item',
+                    ...item.tooltip,
+                    mods,
+                    descriptions,
+                    advanced,
+                },
                 tooltipData,
             );
         } catch (error) {
@@ -438,7 +458,7 @@ export function ItemCard({
 
             return null;
         }
-    }, [item.tooltip, tooltipData, descriptions]);
+    }, [item.tooltip, mods, tooltipData, descriptions, advanced]);
 
     if (tooltip && tooltipData) {
         return (
@@ -468,10 +488,12 @@ export function ItemCard({
 export function ItemTooltip({
     item,
     held = false,
+    advanced = false,
     pin,
 }: {
     item: Item;
     held?: boolean;
+    advanced?: boolean;
     pin?: { pinned: boolean; onToggle: () => void };
 }) {
     return (
@@ -479,7 +501,7 @@ export function ItemTooltip({
             held={held}
             show="group-focus-within:block group-hover:block group-has-[[data-priority]:hover]:hidden! group-has-[[data-priority]:focus]:hidden!"
         >
-            <ItemCard item={item} pin={pin} />
+            <ItemCard item={item} pin={pin} advanced={advanced} />
         </HoverTooltip>
     );
 }
@@ -667,6 +689,8 @@ export function SlotTile({
                         <ItemTooltip
                             item={item}
                             held={held}
+                            // Alt shows the game's advanced view of the held tooltip.
+                            advanced={held && pin.frozen}
                             pin={
                                 coarsePointer
                                     ? undefined

@@ -140,7 +140,7 @@ function uniqueTooltip(
     uniqueMods: UniqueModStat[],
     extra: Pick<
         ItemTooltipParts,
-        'quality' | 'corrupted' | 'augments' | 'augmentSlots'
+        'quality' | 'corrupted' | 'augments' | 'augmentSlots' | 'itemLevel'
     > = {},
 ): ItemTooltipSource {
     const name = reference?.name ?? fallbackName;
@@ -224,6 +224,7 @@ export function toDisplayItem(
     const shared = {
         quality: item.props.quality || undefined,
         corrupted: item.corrupted,
+        itemLevel: item.itemLevel ?? undefined,
         augments,
         augmentSlots: socketedSlots(runes),
     };

@@ -277,12 +277,13 @@ it('resolves a base reference with the item tooltip-core draws and its implicits
         ->and($reference['implicitMods']['FireResistImplicitRing1']['statsMarkup'] ?? null)->toBe(['+(20-30)% to [Fire] Resistance']);
 });
 
-it('passes a flask\'s values and a base\'s granted skills to the tooltip item', function () {
+it('passes a flask\'s values, a base\'s granted skills and its mod tags to the tooltip item', function () {
     $resolver = new IconResolver;
 
     expect($resolver->resolveReference('base', 'Lesser Life Flask')['item']['flask'] ?? null)->toMatchArray(['kind' => 'life', 'recovery' => 50, 'chargesMax' => 60])
         ->and($resolver->resolveReference('base', 'Withered Wand')['item']['grantedSkills'][0]['name'] ?? null)->toBe('Chaos Bolt')
-        ->and($resolver->resolveReference('base', 'Ruby Ring')['item'] ?? [])->toHaveKey('flask', null);
+        ->and($resolver->resolveReference('base', 'Ruby Ring')['item'] ?? [])->toHaveKey('flask', null)
+        ->and($resolver->resolveReference('base', 'Gilded Circlet')['item'] ?? [])->toMatchArray(['tags' => ['helmet', 'int_armour'], 'modDomain' => 'Item']);
 });
 
 it('keeps an era\'s implicit lines when its items carry no mod ids', function () {
