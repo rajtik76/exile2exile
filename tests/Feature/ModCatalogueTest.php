@@ -40,6 +40,9 @@ function arbitraryMods(): array
         ['id' => 'ColdResist1', 'name' => 'of the Tundra', 'domain' => 'Item', 'group' => 'ColdResistance', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['+#% to Cold Resistance'], 'rolls' => [['stat' => 'cold_resist', 'min' => 5, 'max' => 10]], 'families' => ['ColdResist'], 'spawnWeights' => $default],
         ['id' => 'LightningResist1', 'name' => 'of the Storm', 'domain' => 'Item', 'group' => 'LightningResistance', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['+#% to Lightning Resistance'], 'rolls' => [['stat' => 'lightning_resist', 'min' => 5, 'max' => 10]], 'families' => ['LightningResist'], 'spawnWeights' => $default],
 
+        // A divided stat: shown as a percent, rolled in permyriad, with its keyword links.
+        ['id' => 'LifeLeech1', 'name' => 'of the Leech', 'domain' => 'Item', 'group' => 'LifeLeech', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['Leech (7-8)% of Physical Attack Damage as Life'], 'statsMarkup' => ['[Leech] (7-8)% of Physical Attack Damage as Life'], 'rolls' => [['stat' => 'leech_permyriad', 'min' => 7, 'max' => 8]], 'rawRolls' => [['stat' => 'leech_permyriad', 'min' => 700, 'max' => 800]], 'families' => ['LifeLeech'], 'spawnWeights' => [['tag' => 'gloves', 'weight' => 1000]]],
+
         // A fourth, distinct-family suffix so a rare can be pushed one over its suffix cap.
         ['id' => 'Strength1', 'name' => 'of the Brute', 'domain' => 'Item', 'group' => 'Strength', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to Strength'], 'rolls' => [['stat' => 'strength', 'min' => 4, 'max' => 8]], 'families' => ['Strength'], 'spawnWeights' => $default],
 
@@ -318,6 +321,17 @@ test('a boss-influence mod is legal on any base and flagged in search', function
 
     expect($groups->firstWhere('group', 'InfluenceMaxRage')['tiers'][0]['influence'])->toBeTrue()
         ->and($groups->firstWhere('group', 'FireResistance')['tiers'][0]['influence'])->toBeFalse();
+});
+
+test('resolve carries the keyword-linked lines and raw rolls the item tooltip reads', function () {
+    expect($this->catalogue->resolve('LifeLeech1'))->toMatchArray([
+        'statsMarkup' => ['[Leech] (7-8)% of Physical Attack Damage as Life'],
+        'rawRolls' => [['stat' => 'leech_permyriad', 'min' => 700, 'max' => 800]],
+    ])
+        ->and($this->catalogue->resolve('FireResist1'))->toMatchArray([
+            'statsMarkup' => ['+#% to Fire Resistance'],
+            'rawRolls' => [['stat' => 'fire_resist', 'min' => 5, 'max' => 10]],
+        ]);
 });
 
 test('resolve returns a mod tier line and null for the unknown', function () {

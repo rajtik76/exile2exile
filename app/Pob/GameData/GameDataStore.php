@@ -37,9 +37,10 @@ final readonly class GameDataStore
      * v12: tower shields, crest shields and targes carry the Shield category. v13: the
      * tooltip gem entry carries `skillTypes` and `supportRule`. v14: it carries
      * `supportRequirement`. v15: it carries `req`. v16: gems carry
-     * `offered`. v17: gems carry `variant`.
+     * `offered`. v17: gems carry `variant`. v18: items carry the tooltip-core item and
+     * their implicits' mods.
      */
-    public const string CACHE_SCHEMA = 'v17';
+    public const string CACHE_SCHEMA = 'v18';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

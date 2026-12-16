@@ -1,9 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import type { ReferenceMap } from '@/lib/planReferences';
 import type { ItemPlan } from '@/types/planner';
+
+vi.mock('@/lib/tooltipData', async () => {
+    const fixture = await import('@/components/build/itemTooltipData.fixture');
+
+    return {
+        useTooltipData: () => fixture.ITEM_TOOLTIP_DATA,
+        useStatDescriptions: () => fixture.NO_STAT_DESCRIPTIONS,
+        tooltipArtUrl: (reference: string) => reference,
+    };
+});
 
 const references: ReferenceMap = {
     'unique:Bramblejack': {
@@ -72,11 +82,14 @@ test('a unique item shows its flavour text in the tooltip', () => {
         },
     };
 
-    render(
+    const { container } = render(
         <ReferencesProvider map={references}>
             <PlannerEquipment editable={false} slots={slots} />
         </ReferencesProvider>,
     );
+
+    // The tooltip mounts on the tile's first hover.
+    fireEvent.mouseEnter(container.querySelector('[tabindex="0"]')!);
 
     // The flavour appears in both the paper-doll tile tooltip and the priority-strip
     // miniature tooltip, so there may be more than one.

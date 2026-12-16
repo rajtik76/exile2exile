@@ -108,31 +108,15 @@ it('ships item data whose first base icon exists on disk', function () {
 });
 
 /**
- * Fixed logical asset paths the frontend references as string literals (item
- * rarity tooltip banners and the rune/soul-core socket art) - not looked up through any
- * per-entity JSON, so nothing else in this suite would catch one going missing
- * from a release.
+ * Fixed logical asset paths the frontend references as string literals (the
+ * rune/soul-core socket art) - not looked up through any per-entity JSON, so nothing
+ * else in this suite would catch one going missing from a release.
  *
- * @see resources/js/components/build/tooltip.tsx
  * @see resources/js/components/build/ItemDisplay.tsx
- * @see tools/poe-data-extract/build-data.mjs (TOOLTIP_HEADER_TEXTURES)
  * @see @poe2-toolkit/rune-extractor's buildSockets.js
  */
-it('ships every fixed UI banner and socket asset the frontend hardcodes', function () {
-    $frames = ['white', 'magic', 'rare', 'unique'];
-    $sides = ['left', 'middle', 'right'];
-
-    $paths = [];
-
-    foreach ($frames as $frame) {
-        foreach ($sides as $side) {
-            $paths[] = "ui/tooltip-header-{$frame}-{$side}.png";
-        }
-    }
-
-    $paths[] = 'ui/rune-socket.png';
-    $paths[] = 'ui/soul-core-socket.png';
-    $paths[] = 'ui/socket-empty.png';
+it('ships every fixed socket asset the frontend hardcodes', function () {
+    $paths = ['ui/rune-socket.png', 'ui/soul-core-socket.png', 'ui/socket-empty.png'];
 
     $disk = Storage::disk('game-data');
 
@@ -403,11 +387,22 @@ it('breaks multi-line mod and implicit text with real line breaks, never a liter
     $literal = '\\n';
 
     $modLines = collect(gameData('resources/poe2/ggpk/mods.json'))->flatMap(fn (array $mod): array => $mod['stats'] ?? []);
-    $implicitLines = collect(gameData('resources/poe2/ggpk/items.json'))->flatMap(fn (array $item): array => $item['implicits'] ?? []);
+    $implicitLines = collect(gameData('resources/poe2/ggpk/implicit_mods.json'))->flatMap(fn (array $mod): array => $mod['stats'] ?? []);
 
     expect($modLines->filter(fn (string $line): bool => str_contains($line, $literal))->all())->toBe([])
         ->and($implicitLines->filter(fn (string $line): bool => str_contains($line, $literal))->all())->toBe([])
         ->and($modLines->contains(fn (string $line): bool => str_contains($line, "\n")))->toBeTrue();
+});
+
+it("ships the mod of every base's implicit and the descriptions its rolls are written through", function () {
+    $implicitMods = gameData('resources/poe2/ggpk/implicit_mods.json');
+    $implicitIds = collect(gameData('resources/poe2/ggpk/items.json'))->flatMap(fn (array $item): array => $item['implicits'] ?? [])->unique();
+    $descriptions = gameData('public/tree/current/stat-descriptions.json');
+
+    expect($implicitIds->reject(fn (string $id): bool => isset($implicitMods[$id]))->all())->toBe([])
+        ->and(collect($implicitMods)->reject(fn (array $mod): bool => count($mod['statsMarkup'] ?? []) === count($mod['stats']))->keys()->all())->toBe([])
+        ->and($descriptions['blocks'] ?? [])->not->toBeEmpty()
+        ->and($descriptions['stats']['base_maximum_life'] ?? null)->toBeInt();
 });
 
 it("writes a skill's quality bonus per level with the skill's own values in it", function () {

@@ -1,15 +1,10 @@
 import { expect, test } from 'vitest';
-import { rarityFrame, rarityTone, splitNumberedText } from './tooltipText';
+import { rarityTone, splitNumberedText } from './tooltipText';
 
-test('maps a rarity to its accent and header banner, defaulting to normal/white', function () {
+test('maps a rarity to its accent, defaulting to normal/white', function () {
     expect(rarityTone('unique').text).toBe('#ef6916');
     expect(rarityTone('MAGIC').text).toBe('#8888ff');
     expect(rarityTone('anything else').text).toBe('#f7f7f3');
-
-    expect(rarityFrame('magic')).toBe('magic');
-    expect(rarityFrame('rare')).toBe('rare');
-    expect(rarityFrame('UNIQUE')).toBe('unique');
-    expect(rarityFrame('normal')).toBe('white');
 });
 
 test('splits a line into text, number and range segments', function () {

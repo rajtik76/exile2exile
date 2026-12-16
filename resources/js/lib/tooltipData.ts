@@ -1,83 +1,107 @@
 import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
+import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { TooltipData } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
 import { TREE_BASE } from '@/lib/tree-scene';
-
-/**
- * The passive tree's tooltip data (tooltip-extractor's `tooltips.json`): the game's
- * text colours, keyword popups, header art and anointment items. Always the live
- * patch's, also under an archived tree: its colours and popups still apply, and its
- * art is the only one on disk.
- */
-let tooltipData: TooltipData | null = null;
-let tooltipDataPromise: Promise<TooltipData> | null = null;
-
-/** Fetch `tooltips.json` once; every caller shares the same request. */
-export function loadTooltipData(): Promise<TooltipData> {
-    tooltipDataPromise ??= fetch(withAssetVersion(`${TREE_BASE}/tooltips.json`))
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-
-            return response.json() as Promise<TooltipData>;
-        })
-        .then((loaded) => (tooltipData = loaded))
-        .catch((error: unknown) => {
-            tooltipDataPromise = null;
-
-            throw error;
-        });
-
-    return tooltipDataPromise;
-}
 
 /** How many times a failed load is tried again, and the wait before the first retry (doubling). */
 const RETRIES = 5;
 const RETRY_DELAY_MS = 2000;
 
 /**
- * The tooltip data, null until loaded (and while a load failed). Nothing is fetched
- * while `enabled` is false, so a page whose tooltips are not open yet (a build
- * guide's reference chips) does not download it up front. A failed load is tried
- * again a few times, waiting longer each time.
+ * A JSON file the tooltips read beside the tree's data: fetched once on first use,
+ * every caller sharing the same request, and a React hook over it. Always the live
+ * patch's, also under an archived tree.
  */
-export function useTooltipData(enabled = true): TooltipData | null {
-    const [data, setData] = useState(tooltipData);
-    const [attempt, setAttempt] = useState(0);
+function sharedTreeJson<T>(file: string): {
+    load: () => Promise<T>;
+    use: (enabled?: boolean) => T | null;
+} {
+    let loaded: T | null = null;
+    let pending: Promise<T> | null = null;
 
-    useEffect(() => {
-        if (data !== null || !enabled) {
-            return;
-        }
-
-        let cancelled = false;
-        let retry: ReturnType<typeof setTimeout> | undefined;
-
-        loadTooltipData()
-            .then((loaded) => {
-                if (!cancelled) {
-                    setData(loaded);
+    function load(): Promise<T> {
+        pending ??= fetch(withAssetVersion(`${TREE_BASE}/${file}`))
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
                 }
+
+                return response.json() as Promise<T>;
             })
-            .catch(() => {
-                if (!cancelled && attempt < RETRIES) {
-                    retry = setTimeout(
-                        () => setAttempt(attempt + 1),
-                        RETRY_DELAY_MS * 2 ** attempt,
-                    );
-                }
+            .then((value) => (loaded = value))
+            .catch((error: unknown) => {
+                pending = null;
+
+                throw error;
             });
 
-        return () => {
-            cancelled = true;
-            clearTimeout(retry);
-        };
-    }, [data, enabled, attempt]);
+        return pending;
+    }
 
-    return data;
+    /**
+     * The file's data, null until loaded (and while a load failed). Nothing is fetched
+     * while `enabled` is false, so a page whose tooltips are not open yet does not
+     * download it up front. A failed load is tried again a few times, waiting longer
+     * each time.
+     */
+    function use(enabled = true): T | null {
+        const [data, setData] = useState(loaded);
+        const [attempt, setAttempt] = useState(0);
+
+        useEffect(() => {
+            if (data !== null || !enabled) {
+                return;
+            }
+
+            let cancelled = false;
+            let retry: ReturnType<typeof setTimeout> | undefined;
+
+            load()
+                .then((value) => {
+                    if (!cancelled) {
+                        setData(value);
+                    }
+                })
+                .catch(() => {
+                    if (!cancelled && attempt < RETRIES) {
+                        retry = setTimeout(
+                            () => setAttempt(attempt + 1),
+                            RETRY_DELAY_MS * 2 ** attempt,
+                        );
+                    }
+                });
+
+            return () => {
+                cancelled = true;
+                clearTimeout(retry);
+            };
+        }, [data, enabled, attempt]);
+
+        return data;
+    }
+
+    return { load, use };
 }
+
+/**
+ * The tooltip data (tooltip-extractor's `tooltips.json`): the game's text colours,
+ * keyword popups, frames and art.
+ */
+const tooltipData = sharedTreeJson<TooltipData>('tooltips.json');
+
+/**
+ * The stat descriptions an item's rolled mods are written through (mod-extractor's
+ * descriptions of the mods an item can carry).
+ */
+const statDescriptions = sharedTreeJson<StatDescriptions>(
+    'stat-descriptions.json',
+);
+
+export const loadTooltipData = tooltipData.load;
+export const useTooltipData = tooltipData.use;
+export const useStatDescriptions = statDescriptions.use;
 
 /**
  * The URL of a tooltip image's PNG, given a UI sprite name or a DDS path, or the

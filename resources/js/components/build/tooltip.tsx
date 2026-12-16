@@ -3,16 +3,17 @@ import { createPortal } from 'react-dom';
 import { withAssetVersion } from '@/lib/assetVersion';
 import type { ReferenceSprite } from '@/lib/planReferences';
 import { splitNumberedText } from './tooltipText';
-import type { TooltipAccent, TooltipRarityFrame } from './tooltipText';
+import type { TooltipAccent } from './tooltipText';
 
 // The pure palette/number helpers live in tooltipText.ts (unit-tested there);
 // re-exported so existing importers keep one tooltip entry point.
-export { rarityFrame, rarityTone } from './tooltipText';
-export type { TooltipAccent, TooltipRarityFrame } from './tooltipText';
+export { rarityTone } from './tooltipText';
+export type { TooltipAccent } from './tooltipText';
 
 /**
- * The app's own tooltip blocks, for what tooltip-react does not draw yet: items.
- * Passive nodes, notables, gems and runes are tooltip-react's.
+ * The app's own tooltip blocks, for what tooltip-react does not draw: a reference
+ * an era's data cannot build. Passive nodes, notables, gems, runes and items are
+ * tooltip-react's.
  */
 
 /** Fontin SmallCaps - the game's own tooltip typeface, self-hosted (see app.css). */
@@ -129,50 +130,7 @@ export function TooltipRule({ color = '#c9a24a' }: { color?: string }) {
 }
 
 /**
- * Which banner {@link TooltipCard} draws behind its header, keyed to the game's
- * own `ItemsHeader{Variant}{Left,Middle,Right}` GGPK art (decoded by
- * `tools/poe-data-extract` into `public/icons/poe2/ui/tooltip-header-*`). Left/right
- * are the carved corner caps (a different motif per variant - spearhead for Rare,
- * a leaf scroll for Unique); middle tiles between them.
- *
- * `white`/`magic`/`rare`/`unique` come from an item's rarity (see {@link rarityFrame}).
- * Passive nodes, notables, gems and runes draw tooltip-react's own tooltip, not
- * this card. (The type and the `rarityFrame` mapping live in
- * {@link ./tooltipText} and are re-exported above.)
- */
-
-/**
- * One end cap of the rarity banner (the game's own carved corner art - a
- * spearhead for Rare, a leaf scroll for Unique, ...). A real `<img>`, not a
- * background-image on a sized box: browsers size an `<img>` with `height: 100%`
- * from its own intrinsic aspect ratio reliably, where a CSS `aspect-ratio` on an
- * absolutely-positioned box does not.
- */
-function HeaderCap({
-    frame,
-    side,
-}: {
-    frame: TooltipRarityFrame;
-    side: 'left' | 'right';
-}) {
-    return (
-        <img
-            aria-hidden
-            alt=""
-            src={withAssetVersion(
-                `/icons/poe2/ui/tooltip-header-${frame}-${side}.png`,
-            )}
-            className="pointer-events-none absolute top-0 h-full w-auto max-w-none"
-            style={{ [side]: 0 }}
-        />
-    );
-}
-
-/**
- * Shared tooltip card: a framed panel with an icon-led header and an optional
- * body. Every item and rune hover tooltip is built from this.
- * Pass `frame` (an item's rarity) to draw the
- * game's own carved header banner; without it the header is a plain hairline.
+ * Shared tooltip card: a framed panel with an icon-led header and an optional body.
  */
 export function TooltipCard({
     accent,
@@ -181,7 +139,6 @@ export function TooltipCard({
     title,
     subtitle,
     subtitleColor,
-    frame,
     children,
 }: {
     accent: TooltipAccent;
@@ -192,8 +149,6 @@ export function TooltipCard({
     subtitle?: string;
     /** Subtitle colour override; defaults to `accent.text` (same as the title). */
     subtitleColor?: string;
-    /** An item's rarity - draws the game's own carved banner behind the header. */
-    frame?: TooltipRarityFrame;
     children?: React.ReactNode;
 }) {
     return (
@@ -205,54 +160,24 @@ export function TooltipCard({
             }}
         >
             <div
-                className={`relative flex items-center justify-center gap-3 py-3 ${frame ? 'px-14' : 'px-4'}`}
-                style={
-                    frame
-                        ? undefined
-                        : {
-                              background: `linear-gradient(180deg, ${accent.glow}, transparent)`,
-                              borderTop: `2px solid ${accent.edge}`,
-                              borderBottom: `1px solid ${accent.edge}`,
-                          }
-                }
+                className="relative flex items-center justify-center gap-3 px-4 py-3"
+                style={{
+                    background: `linear-gradient(180deg, ${accent.glow}, transparent)`,
+                    borderTop: `2px solid ${accent.edge}`,
+                    borderBottom: `1px solid ${accent.edge}`,
+                }}
             >
-                {frame && (
-                    <>
-                        {/* Painted first (behind the caps): a later sibling with no
-                            z-index still wins the paint order in the same stacking
-                            context, so the caps must come after this or it covers them.
-                            Stretched to fill (not tiled): tiling this repeating strip
-                            at an arbitrary header width always leaves a visible seam
-                            at the tile boundary, since the header's width is never a
-                            whole multiple of the tile's native width. A single
-                            stretched copy has no boundary to seam at. */}
-                        <span
-                            aria-hidden
-                            className="pointer-events-none absolute inset-0"
-                            style={{
-                                backgroundPosition: 'center',
-                                backgroundSize: '100% 100%',
-                                backgroundRepeat: 'no-repeat',
-                                backgroundImage: `url(${withAssetVersion(`/icons/poe2/ui/tooltip-header-${frame}-middle.png`)})`,
-                            }}
-                        />
-                        <HeaderCap frame={frame} side="left" />
-                        <HeaderCap frame={frame} side="right" />
-                    </>
-                )}
-
-                {!frame &&
-                    (iconNode
-                        ? iconNode
-                        : icon && (
-                              <img
-                                  src={icon}
-                                  alt=""
-                                  aria-hidden
-                                  loading="lazy"
-                                  className="relative size-10 shrink-0 rounded-sm object-contain"
-                              />
-                          ))}
+                {iconNode
+                    ? iconNode
+                    : icon && (
+                          <img
+                              src={icon}
+                              alt=""
+                              aria-hidden
+                              loading="lazy"
+                              className="relative size-10 shrink-0 rounded-sm object-contain"
+                          />
+                      )}
                 <div className="relative min-w-0 text-center">
                     {/* Header in Fontin SmallCaps (the game's own tooltip face); the
                         second line smaller. The body below reads in the same face.

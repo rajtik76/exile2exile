@@ -53,6 +53,13 @@ const DATA: TooltipData = {
         ItemDisplayShamanOnly: 'Bonded:',
     },
     frames: {
+        Normal: {
+            header: HEADER,
+            headerDouble: HEADER,
+            doubleLine: false,
+            separator: 'S',
+            colour: '#c8c8c8',
+        },
         Currency: {
             header: HEADER,
             headerDouble: HEADER,
@@ -323,4 +330,43 @@ test('Alt holds only the tooltip that was open when it went down', () => {
     expect(
         screen.queryByText('Other', { selector: '.poe2-tooltip__title *' }),
     ).toBeNull();
+});
+
+test('draws a base reference as its item, its implicits from their mods', () => {
+    const tooltip = toolkitTooltip(
+        reference({
+            type: 'base',
+            name: 'Ruby Ring',
+            item: {
+                rarity: 'normal',
+                classLabel: 'Ring',
+                req: { str: 0, dex: 0, int: 0 },
+                armour: null,
+                weapon: null,
+                spirit: 0,
+                dropLevel: 8,
+                flavourText: null,
+                implicits: ['FireResistImplicitRing1'],
+            },
+            implicitMods: {
+                FireResistImplicitRing1: {
+                    name: null,
+                    generationType: 'Unique',
+                    level: 1,
+                    stats: ['+(20-30)% to Fire Resistance'],
+                    rolls: [
+                        {
+                            stat: 'base_fire_damage_resistance_%',
+                            min: 20,
+                            max: 30,
+                        },
+                    ],
+                },
+            },
+        }),
+        DATA,
+    );
+
+    expect(tooltip?.frame).toBe('item');
+    expect(lines(tooltip)).toContain('+(20-30)% to Fire Resistance');
 });

@@ -84,6 +84,21 @@ const references: ReferenceMap = {
             reloadTime: 800,
         },
         spirit: 0,
+        item: {
+            rarity: 'normal',
+            req: { str: 0, dex: 0, int: 0 },
+            armour: null,
+            weapon: {
+                damageMin: 7,
+                damageMax: 12,
+                critical: 500,
+                attackTime: 625,
+                reloadTime: 800,
+            },
+            spirit: 0,
+            dropLevel: 1,
+            flavourText: null,
+        },
     },
 };
 

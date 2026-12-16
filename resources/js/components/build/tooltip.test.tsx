@@ -1,29 +1,6 @@
 import { render, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { BulletList, ModLines, TooltipCard } from './tooltip';
-import type { TooltipRarityFrame } from './tooltipText';
-
-const ACCENT = { text: '#fff', edge: '#fff', glow: 'rgba(0,0,0,0)' };
-
-// Each call renders into its own container and is queried via `within` that
-// container, so back-to-back calls in one test (no `render` in between) don't
-// collide over multiple "Body text" matches across the whole document - render's
-// own bound queries default to `document.body`, not the call's own container.
-function renderCard(frame: TooltipRarityFrame) {
-    const { container } = render(
-        <TooltipCard accent={ACCENT} title="Title" frame={frame}>
-            Body text
-        </TooltipCard>,
-    );
-
-    return within(container).getByText('Body text');
-}
-
-test('an item rarity frame still renders its body in the small-caps face', () => {
-    const body = renderCard('rare');
-
-    expect(body.style.fontFamily).toContain('SmallCaps');
-});
+import { BulletList, ModLines } from './tooltip';
 
 test('hanging signs move a leading +/- into the gutter and keep the line text', () => {
     const { container } = render(

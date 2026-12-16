@@ -20,6 +20,7 @@ import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useSupportSkills } from '@/components/planner/SupportSkillsContext';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
+import { baseImplicitSources, itemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import { supportBracketsFor, supportPanelFor } from '@/lib/supportSkills';
 import type { SocketedGem } from '@/lib/supportSkills';
@@ -50,7 +51,8 @@ export function accentColor(type: string, color?: string | null): string {
 
 /**
  * The tooltip tooltip-core builds for a reference it draws (a notable, a keystone, a
- * gem or a rune) from what the server passes for it; null for anything else. A rune
+ * gem, a rune or a base item) from what the server passes for it; null for anything
+ * else. A rune
  * `socketed` in an item reads as the game shows it there; anywhere else it lists its
  * bonded effects too. A support gem given the phase's `skills` ends in the boxes of
  * the ones it does and does not support; given the phase's `socketedSupports`, its
@@ -92,6 +94,22 @@ export function toolkitTooltip(
                 augment: reference.augment,
                 socketed,
                 bonded: socketed === false,
+            },
+            data,
+        );
+    }
+
+    if (reference?.type === 'base' && reference.item) {
+        return buildTooltip(
+            {
+                kind: 'item',
+                ...itemTooltipSource({
+                    name: reference.name,
+                    item: reference.item,
+                    rarity: 'normal',
+                    implicits: baseImplicitSources(reference),
+                    explicits: [],
+                }),
             },
             data,
         );
@@ -220,7 +238,8 @@ export default function ReferenceTooltip({
     const drawnByToolkit = Boolean(
         (isNotable && reference?.node) ||
         (type === 'gem' && reference?.gem) ||
-        (type === 'rune' && reference?.augment),
+        (type === 'rune' && reference?.augment) ||
+        (type === 'base' && reference?.item),
     );
     // Fetched the first time such a tooltip opens, not with the page.
     const tooltipData = useTooltipData(drawnByToolkit && cursor !== null);

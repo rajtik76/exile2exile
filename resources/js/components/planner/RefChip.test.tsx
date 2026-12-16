@@ -1,8 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
 import type { ReferenceMap } from '@/lib/planReferences';
+
+vi.mock('@/lib/tooltipData', async () => {
+    const fixture = await import('@/components/build/itemTooltipData.fixture');
+
+    return {
+        useTooltipData: () => fixture.ITEM_TOOLTIP_DATA,
+        useStatDescriptions: () => fixture.NO_STAT_DESCRIPTIONS,
+        tooltipArtUrl: (reference: string) => reference,
+    };
+});
 
 const BRAMBLEJACK: ReferenceMap = {
     'unique:Bramblejack': {

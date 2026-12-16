@@ -1,14 +1,42 @@
 import { expect, test } from 'vitest';
+import type { Item } from '@/components/build/ItemDisplay';
 import {
     referenceToDisplayItem,
     toDisplayItem,
 } from '@/components/planner/equipment/displayItem';
+import type { ModInfo } from '@/lib/modLines';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import { EQUIPMENT_SLOTS } from '@/types/planner';
 import type { ItemPlan } from '@/types/planner';
 
 const slot = EQUIPMENT_SLOTS.find((s) => s.key === 'body')!;
+
+/** The tooltip's lines of one group: a text line as written, a rolled mod as id + values. */
+function lines(
+    display: Item,
+    group: 'implicits' | 'explicits',
+): Array<string | { id: string; values?: readonly number[] }> {
+    return (display.tooltip[group] ?? []).map((entry) =>
+        typeof entry === 'string'
+            ? entry.startsWith('text:')
+                ? display.tooltip.mods[entry].stats.join('\n')
+                : entry
+            : { id: entry.id, values: entry.values },
+    );
+}
+
+const life: ModInfo = {
+    id: 'Life1',
+    name: 'Hale',
+    group: 'IncreasedLife',
+    type: 'prefix',
+    tier: 1,
+    level: 1,
+    stats: ['+(10-19) to maximum Life'],
+    rolls: [{ stat: 'base_maximum_life', min: 10, max: 19 }],
+    families: ['IncreasedLife'],
+};
 
 function item(overrides: Partial<ItemPlan> = {}): ItemPlan {
     return {
@@ -60,15 +88,18 @@ test('referenceToDisplayItem adapts a bare unique reference to the same Item sha
     expect(display.name).toBe('Constricting Command');
     expect(display.baseType).toBe('Viper Cap');
     expect(display.icon).toBe('/icons/poe2/uniques/constricting-command.png');
-    expect(display.flavour).toBe(
+    expect(display.tooltip.flavourText).toEqual([
         'A serpent coils tighter the more it is provoked.',
-    );
+    ]);
+    // Drawn over its base, its own name as the title.
+    expect(display.tooltip.name).toBe('Viper Cap');
+    expect(display.tooltip.title).toBe('Constricting Command');
     // No ItemPlan context (no props/sockets/corrupted) - and no rolled value to
     // substitute, so a ranged mod line falls back to its range placeholder, same as
     // an equipped-but-unsynced unique would.
-    expect(display.explicitMods).toEqual(['+(80-120) to maximum Life']);
+    expect(lines(display, 'explicits')).toEqual(['+(80-120) to maximum Life']);
     expect(display.runes).toEqual([]);
-    expect(display.corrupted).toBeUndefined();
+    expect(display.tooltip.corrupted).toBeUndefined();
 });
 
 test('referenceToDisplayItem falls back to the unique name when no base type is synced', () => {
@@ -85,7 +116,7 @@ test('a unique item shows its synced base type, distinct from its own name', () 
         }),
     };
 
-    const display = toDisplayItem(slot, plan, map);
+    const display = toDisplayItem(slot, plan, map, {});
 
     expect(display.name).toBe('Constricting Command');
     expect(display.baseType).toBe('Viper Cap');
@@ -99,7 +130,7 @@ test('a unique with no synced base type falls back to its own name (no false sub
         }),
     };
 
-    const display = toDisplayItem(slot, plan, map);
+    const display = toDisplayItem(slot, plan, map, {});
 
     expect(display.baseType).toBe('Constricting Command');
 });
@@ -126,9 +157,9 @@ test('a unique item with no stored value shows its synced mod lines as ranges', 
         }),
     };
 
-    const display = toDisplayItem(slot, plan, map);
+    const display = toDisplayItem(slot, plan, map, {});
 
-    expect(display.explicitMods).toEqual([
+    expect(lines(display, 'explicits')).toEqual([
         '+(80-120) to maximum Life',
         '(8-12) Life Regeneration per second',
     ]);
@@ -159,9 +190,9 @@ test('a unique item substitutes its stored rolled value into the matching mod li
         }),
     };
 
-    const display = toDisplayItem(slot, plan, map);
+    const display = toDisplayItem(slot, plan, map, {});
 
-    expect(display.explicitMods).toEqual([
+    expect(lines(display, 'explicits')).toEqual([
         '+110 to maximum Life',
         '11.9 Life Regeneration per second',
     ]);
@@ -173,9 +204,9 @@ test('a unique whose sync has no mods yet still renders, just without them', () 
         [refKey('unique', 'Constricting Command')]: uniqueRef(),
     };
 
-    const display = toDisplayItem(slot, plan, map);
+    const display = toDisplayItem(slot, plan, map, {});
 
-    expect(display.explicitMods).toEqual([]);
+    expect(lines(display, 'explicits')).toEqual([]);
     expect(display.name).toBe('Constricting Command');
 });
 
@@ -205,10 +236,10 @@ test('a unique carries its synced implicit lines as implicitMods, substituted th
         }),
     };
 
-    const display = toDisplayItem(slot, plan, map);
+    const display = toDisplayItem(slot, plan, map, {});
 
-    expect(display.implicitMods).toEqual(['+35 to maximum Life']);
-    expect(display.explicitMods).toEqual(['10% reduced Movement Speed']);
+    expect(lines(display, 'implicits')).toEqual(['+35 to maximum Life']);
+    expect(lines(display, 'explicits')).toEqual(['10% reduced Movement Speed']);
 });
 
 test("a rare item shows its stats' own frozen text, unaffected by the unique path", () => {
@@ -236,9 +267,9 @@ test("a rare item shows its stats' own frozen text, unaffected by the unique pat
         },
     };
 
-    const display = toDisplayItem(slot, plan, map);
+    const display = toDisplayItem(slot, plan, map, {});
 
-    expect(display.explicitMods).toEqual(['+15 to maximum Life']);
+    expect(lines(display, 'explicits')).toEqual(['+15 to maximum Life']);
 });
 
 test('an unmatched (plain-text) stat still shows its own text', () => {
@@ -266,7 +297,105 @@ test('an unmatched (plain-text) stat still shows its own text', () => {
         },
     };
 
-    const display = toDisplayItem(slot, plan, map);
+    const display = toDisplayItem(slot, plan, map, {});
 
-    expect(display.explicitMods).toEqual(['Some custom or dead-affix line']);
+    expect(lines(display, 'explicits')).toEqual([
+        'Some custom or dead-affix line',
+    ]);
+});
+
+test('a rare item rolls its catalogue mods at their values, named over its base', () => {
+    const plan = item({
+        rarity: 'rare',
+        name: 'Doom Shell',
+        corrupted: true,
+        props: {
+            quality: 20,
+            armour: 0,
+            evasion: 0,
+            energyShield: 0,
+            block: 0,
+        },
+        base: { type: 'base', id: 'Viper Cap' },
+        stats: [
+            {
+                modId: 'Life1',
+                text: '+15 to maximum Life',
+                name: 'Hale',
+                type: 'prefix',
+                family: 'IncreasedLife',
+                tier: 1,
+                rolls: life.rolls,
+                values: [15],
+            },
+        ],
+    });
+    const map: ReferenceMap = {
+        [refKey('base', 'Viper Cap')]: {
+            type: 'base',
+            id: 'Viper Cap',
+            name: 'Viper Cap',
+            implicits: [],
+        },
+    };
+
+    const display = toDisplayItem(slot, plan, map, { Life1: life });
+
+    expect(lines(display, 'explicits')).toEqual([
+        { id: 'Life1', values: [15] },
+    ]);
+    expect(display.tooltip.name).toBe('Viper Cap');
+    expect(display.tooltip.title).toBe('Doom Shell');
+    expect(display.tooltip.quality).toBe(20);
+    expect(display.tooltip.corrupted).toBe(true);
+});
+
+test("a base's implicits are its implicit mods, or an era's lines without them", () => {
+    const plan = item({
+        rarity: 'normal',
+        base: { type: 'base', id: 'Ruby Ring' },
+    });
+    const ring: PlanReference = {
+        type: 'base',
+        id: 'Ruby Ring',
+        name: 'Ruby Ring',
+        implicits: ['+(20-30)% to Fire Resistance'],
+        item: {
+            rarity: 'normal',
+            req: { str: 0, dex: 0, int: 0 },
+            armour: null,
+            weapon: null,
+            spirit: 0,
+            dropLevel: 1,
+            flavourText: null,
+            implicits: ['FireResistImplicitRing1'],
+        },
+        implicitMods: {
+            FireResistImplicitRing1: {
+                name: null,
+                generationType: 'Unique',
+                level: 1,
+                stats: ['+(20-30)% to Fire Resistance'],
+                rolls: [
+                    { stat: 'base_fire_damage_resistance_%', min: 20, max: 30 },
+                ],
+            },
+        },
+    };
+
+    const display = toDisplayItem(
+        slot,
+        plan,
+        { [refKey('base', 'Ruby Ring')]: ring },
+        {},
+    );
+    const era = toDisplayItem(
+        slot,
+        plan,
+        { [refKey('base', 'Ruby Ring')]: { ...ring, implicitMods: {} } },
+        {},
+    );
+
+    expect(lines(display, 'implicits')).toEqual(['FireResistImplicitRing1']);
+    expect(lines(era, 'implicits')).toEqual(['+(20-30)% to Fire Resistance']);
 });

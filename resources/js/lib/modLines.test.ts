@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import {
-    aggregateModLines,
     defaultModValues,
     modDisplayLines,
     modValuesValid,
@@ -104,43 +103,6 @@ test('modDisplayLines yields a value token per ranged roll', () => {
 test('previewModLabel blanks every number to a #', () => {
     expect(previewModLabel(life.stats)).toBe('+# to maximum Life');
     expect(previewModLabel(addedCold.stats)).toBe('Adds # to # Cold Damage');
-});
-
-describe('aggregateModLines', () => {
-    test('sums lines that share the same wording into one, as the game does', () => {
-        expect(
-            aggregateModLines([
-                '94% increased Armour and Evasion',
-                '41% increased Armour and Evasion',
-                '+103 to maximum Life',
-                '+46 to maximum Life',
-            ]),
-        ).toEqual([
-            '135% increased Armour and Evasion',
-            '+149 to maximum Life',
-        ]);
-    });
-
-    test('passes a unique line through and keeps fractional sums', () => {
-        expect(
-            aggregateModLines([
-                '+30% to Lightning Resistance',
-                'Leech 7.24% of Physical Attack Damage as Life',
-            ]),
-        ).toEqual([
-            '+30% to Lightning Resistance',
-            'Leech 7.24% of Physical Attack Damage as Life',
-        ]);
-    });
-
-    test('sums both positions of a two-number line', () => {
-        expect(
-            aggregateModLines([
-                'Adds 3 to 8 Cold Damage',
-                'Adds 2 to 5 Cold Damage',
-            ]),
-        ).toEqual(['Adds 5 to 13 Cold Damage']);
-    });
 });
 
 test('renderModDetail shows value(min-max) for ranged rolls', () => {

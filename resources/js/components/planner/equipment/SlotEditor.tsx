@@ -2,7 +2,10 @@ import { Fragment, useState } from 'react';
 import { SocketCluster } from '@/components/build/ItemDisplay';
 import AddButton from '@/components/planner/AddButton';
 import Button from '@/components/planner/Button';
-import { resolveRunes } from '@/components/planner/equipment/displayItem';
+import {
+    resolveRunes,
+    toDisplayItem,
+} from '@/components/planner/equipment/displayItem';
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import EditorSection from '@/components/planner/equipment/EditorSection';
 import {
@@ -22,6 +25,7 @@ import { MOD_TYPE_STYLE } from '@/components/planner/equipment/style';
 import UniqueModRow from '@/components/planner/equipment/UniqueModRow';
 import UniqueVariantPicker from '@/components/planner/equipment/UniqueVariantPicker';
 import ModPicker from '@/components/planner/ModPicker';
+import { useMods } from '@/components/planner/ModsContext';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { INPUT_CLASS, TextInput } from '@/components/planner/ui/Field';
@@ -29,11 +33,11 @@ import { Modal } from '@/components/planner/ui/Overlay';
 import { Divider, LABEL_CLASS } from '@/components/planner/ui/Text';
 import { deriveRarity } from '@/lib/itemRarity';
 import { itemErrors } from '@/lib/itemRules';
+import { weaponLines as itemWeaponLines } from '@/lib/itemTooltip';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import { activeUniqueLines } from '@/lib/uniqueVariants';
 import type { UniqueVariantSelection } from '@/lib/uniqueVariants';
-import { weaponStatLines } from '@/lib/weaponStats';
 import {
     MAX_ITEM_LEVEL,
     MAX_ITEM_NAME_LENGTH,
@@ -221,9 +225,12 @@ export default function SlotEditor({
     // then stays visible), with a shield-name heuristic as block's fallback.
     const propFields = visiblePropFields(reference);
 
-    // The derived weapon-stat lines (base WeaponTypes row + local mods + quality);
+    // The weapon rows tooltip-core derives (base row + local mods, runes, quality);
     // empty for anything that isn't a weapon (or a Spirit-granting sceptre).
-    const weaponLines = weaponStatLines(reference, item);
+    const { map: mods } = useMods();
+    const weaponLines = itemWeaponLines(
+        toDisplayItem(slot, item, map, mods).tooltip,
+    );
 
     // Done stays disabled while the item is illegal (an already-committed error, e.g.
     // too many affixes) or a unique-mod field holds an uncommitted invalid value - the
@@ -506,7 +513,7 @@ export default function SlotEditor({
 
                             {/* The derived weapon lines, read-only - the game computes
                             these from the base row plus the item's LOCAL mods (and
-                            quality), and so does weaponStatLines. Values a mod changed
+                            quality), and so does tooltip-core. Values a mod changed
                             show in the game's augmented blue. */}
                             {weaponLines.length > 0 && (
                                 <>

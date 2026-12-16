@@ -47,26 +47,6 @@ export function rarityTone(rarity: string): TooltipAccent {
     }
 }
 
-/**
- * Which banner the tooltip card draws behind its header (see `tooltip.tsx`'s
- * {@link TooltipRarityFrame} doc for the full GGPK-art story).
- */
-export type TooltipRarityFrame = 'white' | 'magic' | 'rare' | 'unique';
-
-/** Maps an item rarity string to its {@link TooltipRarityFrame} banner. */
-export function rarityFrame(rarity: string): TooltipRarityFrame {
-    switch (rarity.toUpperCase()) {
-        case 'MAGIC':
-            return 'magic';
-        case 'RARE':
-            return 'rare';
-        case 'UNIQUE':
-            return 'unique';
-        default:
-            return 'white';
-    }
-}
-
 /** One coloured segment of a stat/mod line (see {@link splitNumberedText}). */
 export type NumberedSegment =
     | { kind: 'text'; text: string }

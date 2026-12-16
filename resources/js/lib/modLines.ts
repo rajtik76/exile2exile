@@ -32,6 +32,10 @@ export interface ModInfo {
     stats: string[];
     /** One entry per rollable value, in text order (min == max for a fixed roll). */
     rolls: ModRoll[];
+    /** The same lines with the game's keyword links, for the item tooltip. */
+    statsMarkup?: string[];
+    /** The rolls on the raw stat scale tooltip-core reads; absent where they are `rolls`. */
+    rawRolls?: ModRoll[];
     /** Mutual-exclusion group ids - two mods sharing one cannot both be on an item. */
     families: string[];
 }
@@ -80,50 +84,6 @@ export function renderModLines(mod: ModInfo, values: number[]): string[] {
             return String(value);
         }),
     );
-}
-
-/** Any number token in a rendered line (signed, decimals kept). */
-const NUMBER = /-?\d+(?:\.\d+)?/g;
-
-/** Render a summed value: whole numbers plain, fractional ones to two decimals. */
-function formatSum(value: number): string {
-    return Number.isInteger(value)
-        ? String(value)
-        : String(Math.round(value * 100) / 100);
-}
-
-/**
- * Sum rendered mod lines that share the same wording into one line, as the game does on
- * the item tooltip: two "increased Armour and Evasion" lines become their total, two
- * "+to maximum Life" lines add up, and so on. Lines are grouped by their number-free
- * template (identical wording ⇒ same stat), and the numbers at each position are summed;
- * a line whose wording is unique passes through unchanged. First-seen order is kept.
- */
-export function aggregateModLines(lines: string[]): string[] {
-    const groups = new Map<string, number[]>();
-    const order: string[] = [];
-
-    for (const line of lines) {
-        const template = line.replace(NUMBER, '#');
-        const numbers = (line.match(NUMBER) ?? []).map(Number);
-        const sums = groups.get(template);
-
-        if (sums === undefined) {
-            groups.set(template, numbers);
-            order.push(template);
-        } else {
-            numbers.forEach((value, index) => {
-                sums[index] = (sums[index] ?? 0) + value;
-            });
-        }
-    }
-
-    return order.map((template) => {
-        const sums = groups.get(template) ?? [];
-        let index = 0;
-
-        return template.replace(/#/g, () => formatSum(sums[index++] ?? 0));
-    });
 }
 
 /**

@@ -1,18 +1,23 @@
+import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { AugmentSocket } from '@poe2-toolkit/tooltip-core';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import {
-    BulletList,
-    MOD_TEXT_COLOR,
-    MUTED_TEXT_COLOR,
-    rarityFrame,
-    rarityTone,
-    TooltipBadge,
-    TooltipCard,
-    TooltipRule,
-} from '@/components/build/tooltip';
+    createContext,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import { rarityTone } from '@/components/build/tooltip';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
+import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
-import type { WeaponStatLine } from '@/lib/weaponStats';
+import {
+    tooltipArtUrl,
+    useStatDescriptions,
+    useTooltipData,
+} from '@/lib/tooltipData';
 
 /**
  * The equipment display used by the build planner. A {@link SlotTile} draws an item's
@@ -29,40 +34,11 @@ export interface Item {
     baseType: string;
     icon: string | null;
     twoHanded: boolean;
-    /** Whether the item is Corrupted - shown as a red footer line in the tooltip. */
-    corrupted?: boolean;
-    /** The GGPK item class (e.g. "Sceptre", "Gloves") - the game's own first tooltip line. */
-    category?: string | null;
-    /** The rolled item level (1-100), shown as its own line above Requirements. */
-    itemLevel?: number | null;
-    // Attribute requirements - optional; the planner does not author them, but an
-    // imported item may carry them.
-    requiredStrength?: number | null;
-    requiredDexterity?: number | null;
-    requiredIntelligence?: number | null;
-    // The item's own defensive/quality properties, shown above requirements (0/absent hides
-    // the line). Block is shields-only. These are what the planner authors instead of attributes.
-    quality?: number | null;
-    armour?: number | null;
-    evasion?: number | null;
-    energyShield?: number | null;
-    block?: number | null;
-    /**
-     * The derived weapon-stat lines (base WeaponTypes row + local mods + quality) -
-     * Physical/elemental damage, Critical Hit Chance, Attacks per Second, Reload Time,
-     * Weapon Range, and Spirit (sceptres) - in the game tooltip's order. Empty for
-     * anything that isn't a weapon or Spirit-granting base. See {@link weaponStatLines}.
-     */
-    weaponStats?: WeaponStatLine[];
     runes: Rune[];
     /** Empty rune sockets to draw (as bare rings) after the filled ones. */
     emptySockets?: number;
-    implicitMods: string[];
-    /** The explicit mods as the game shows them by default: same-stat mods summed into
-     *  one line (see aggregateModLines). */
-    explicitMods: string[];
-    /** Unique-item flavour/lore text (lines joined by "\n"), shown italic. */
-    flavour?: string | null;
+    /** What tooltip-core draws the item's tooltip from (see itemTooltipSource). */
+    tooltip: ItemTooltipSource;
 }
 
 export interface Rune {
@@ -75,20 +51,6 @@ export interface Rune {
 }
 
 export type TooltipAlign = 'left' | 'center' | 'right';
-
-/** Gem socket / attribute colour from the single-letter attribute (b/g/r/w). */
-export function socketColor(color: string | null): string {
-    switch (color) {
-        case 'r':
-            return '#d0584a';
-        case 'g':
-            return '#5fbf6a';
-        case 'b':
-            return '#4a8fe0';
-        default:
-            return '#cdc6b8';
-    }
-}
 
 /** Close any click-pinned tooltip when the pointer moves onto another trigger. */
 export function dismissPinnedTooltip() {
@@ -380,288 +342,51 @@ export function SocketCluster({
 }
 
 /**
- * Level and attribute requirements as badges: Level in white, STR/DEX/INT in their
- * game colours (the same red/green/blue as gem sockets).
- */
-/**
- * A weapon-stat elemental damage line's numeric value colour, by its {@link
- * weaponStatLines} label - the game's own per-element palette. The label itself always
- * stays muted, only the value is tinted.
- */
-const ELEMENTAL_DAMAGE_COLOR: Record<string, string> = {
-    'Fire Damage': 'rgb(150, 0, 0)',
-    'Cold Damage': 'rgb(54, 100, 146)',
-    'Lightning Damage': 'rgb(255, 215, 0)',
-    'Chaos Damage': 'rgb(208, 32, 144)',
-};
-
-/**
- * The item's defensive/quality properties (quality, the three defence types, block) and
- * the derived weapon-stat lines (Physical/elemental damage, Crit, Attacks per Second,
- * Reload Time, Weapon Range, Spirit) - one unified block, in the game tooltip's order.
- * A property at 0/absent is hidden; nothing renders when none are set. A weapon line the
- * item's own local mods or quality changed shows in the mod-text blue, same as the game's
- * augmented stats; an unmodified base line shows plain.
- */
-/** One property line: a label plus one or more colour-tinted value segments (comma-joined). */
-interface PropertyLine {
-    key: string;
-    label: string;
-    segments: Array<{ value: string; color: string }>;
-}
-
-/** Combines fire/cold/lightning weapon-stat lines into one "Elemental Damage" line, in
- * that fixed order - the game's own display convention. Chaos Damage never joins it,
- * always its own line (still coloured via {@link ELEMENTAL_DAMAGE_COLOR}). */
-const COMBINED_ELEMENT_ORDER = [
-    'Fire Damage',
-    'Cold Damage',
-    'Lightning Damage',
-] as const;
-
-function Properties({ item }: { item: Item }) {
-    const lines: PropertyLine[] = [];
-
-    if (item.quality) {
-        lines.push({
-            key: 'quality',
-            label: 'Quality',
-            segments: [{ value: `+${item.quality}%`, color: MOD_TEXT_COLOR }],
-        });
-    }
-
-    if (item.armour) {
-        lines.push({
-            key: 'armour',
-            label: 'Armour',
-            segments: [{ value: `${item.armour}`, color: MOD_TEXT_COLOR }],
-        });
-    }
-
-    if (item.evasion) {
-        lines.push({
-            key: 'evasion',
-            label: 'Evasion Rating',
-            segments: [{ value: `${item.evasion}`, color: MOD_TEXT_COLOR }],
-        });
-    }
-
-    if (item.energyShield) {
-        lines.push({
-            key: 'es',
-            label: 'Energy Shield',
-            segments: [
-                { value: `${item.energyShield}`, color: MOD_TEXT_COLOR },
-            ],
-        });
-    }
-
-    if (item.block) {
-        lines.push({
-            key: 'block',
-            label: 'Block',
-            segments: [{ value: `${item.block}%`, color: MOD_TEXT_COLOR }],
-        });
-    }
-
-    // Fire/Cold/Lightning weapon lines merge into one "Elemental Damage" line (fixed
-    // order, comma-joined); Chaos Damage never joins it and any other weapon-stat line
-    // (Physical Damage, Critical Hit Chance, ...) passes through untouched.
-    const weaponStats = item.weaponStats ?? [];
-    let elementalDamagePlaced = false;
-
-    for (const weaponLine of weaponStats) {
-        if (
-            (COMBINED_ELEMENT_ORDER as readonly string[]).includes(
-                weaponLine.label,
-            )
-        ) {
-            if (elementalDamagePlaced) {
-                continue;
-            }
-
-            elementalDamagePlaced = true;
-
-            const segments = COMBINED_ELEMENT_ORDER.flatMap((label) => {
-                const line = weaponStats.find((l) => l.label === label);
-
-                return line
-                    ? [
-                          {
-                              value: line.value,
-                              color: ELEMENTAL_DAMAGE_COLOR[label],
-                          },
-                      ]
-                    : [];
-            });
-
-            lines.push({
-                key: 'elemental-damage',
-                label: 'Elemental Damage',
-                segments,
-            });
-
-            continue;
-        }
-
-        lines.push({
-            key: weaponLine.label,
-            label: weaponLine.label,
-            segments: [
-                {
-                    value: weaponLine.value,
-                    color:
-                        ELEMENTAL_DAMAGE_COLOR[weaponLine.label] ??
-                        (weaponLine.modified ? MOD_TEXT_COLOR : '#fff'),
-                },
-            ],
-        });
-    }
-
-    if (lines.length === 0) {
-        return null;
-    }
-
-    return (
-        <div className="mt-0.5 space-y-0.5">
-            {lines.map((line) => (
-                <p key={line.key} style={{ color: MUTED_TEXT_COLOR }}>
-                    {line.label}:{' '}
-                    {line.segments.map((segment, index) => (
-                        <span key={index}>
-                            {index > 0 && ', '}
-                            <span style={{ color: segment.color }}>
-                                {segment.value}
-                            </span>
-                        </span>
-                    ))}
-                </p>
-            ))}
-        </div>
-    );
-}
-
-function Requirements({ item }: { item: Item }) {
-    const badges: Array<{ key: string; label: string; color: string }> = [];
-
-    if (item.requiredStrength) {
-        badges.push({
-            key: 'str',
-            label: `${item.requiredStrength} STR`,
-            color: socketColor('r'),
-        });
-    }
-
-    if (item.requiredDexterity) {
-        badges.push({
-            key: 'dex',
-            label: `${item.requiredDexterity} DEX`,
-            color: socketColor('g'),
-        });
-    }
-
-    if (item.requiredIntelligence) {
-        badges.push({
-            key: 'int',
-            label: `${item.requiredIntelligence} INT`,
-            color: socketColor('b'),
-        });
-    }
-
-    if (badges.length === 0) {
-        return null;
-    }
-
-    return (
-        <div className="mt-2">
-            <p
-                className="mb-1 text-xs font-semibold tracking-[0.12em] uppercase"
-                style={{ color: MUTED_TEXT_COLOR }}
-            >
-                Requirements
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-                {badges.map((badge) => (
-                    <TooltipBadge key={badge.key} color={badge.color}>
-                        {badge.label}
-                    </TooltipBadge>
-                ))}
-            </div>
-        </div>
-    );
-}
-
-/** In-game item tooltip, built from the shared card. */
-/**
- * The item tooltip's card - shared by the hover tooltip on a paper-doll tile and the
- * cursor tooltip on the priority strip, so both read identically.
+ * The item tooltip's card, drawn by tooltip-core: shared by the hover tooltip on a
+ * paper-doll tile, the cursor tooltip on the priority strip and a unique's inline
+ * reference, so all read identically. Its data loads the first time a card shows.
  */
 export function ItemCard({ item }: { item: Item }) {
-    const tone = rarityTone(item.rarity);
-    const hasName = item.name !== '' && item.name !== item.baseType;
-    const hasMods =
-        item.implicitMods.length > 0 || item.explicitMods.length > 0;
+    const tooltipData = useTooltipData();
+    const descriptions = useStatDescriptions();
+    const tooltip = useMemo(() => {
+        if (!tooltipData || !descriptions) {
+            return null;
+        }
+
+        try {
+            return buildTooltip(
+                { kind: 'item', ...item.tooltip, descriptions },
+                tooltipData,
+            );
+        } catch (error) {
+            console.error(error);
+
+            return null;
+        }
+    }, [item.tooltip, tooltipData, descriptions]);
+
+    if (tooltip && tooltipData) {
+        return (
+            <TooltipView
+                tooltip={tooltip}
+                data={tooltipData}
+                artUrl={tooltipArtUrl}
+                className="game-tooltip"
+            />
+        );
+    }
 
     return (
-        <TooltipCard
-            accent={tone}
-            icon={item.icon}
-            title={hasName ? item.name : item.baseType}
-            subtitle={hasName ? item.baseType : undefined}
-            frame={rarityFrame(item.rarity)}
+        <div
+            className="bg-black/75 px-4 py-3 text-center font-label text-paper shadow-2xl"
+            aria-busy={!tooltipData || !descriptions}
         >
-            {item.category && (
-                <p style={{ color: MUTED_TEXT_COLOR }}>{item.category}</p>
+            {item.tooltip.title ?? item.name}
+            {(!tooltipData || !descriptions) && (
+                <span className="mx-auto mt-2 block h-2 w-3/4 animate-pulse rounded-sm bg-white/10" />
             )}
-
-            <Properties item={item} />
-
-            {item.itemLevel != null && (
-                <>
-                    <TooltipRule />
-
-                    <p style={{ color: MUTED_TEXT_COLOR }}>
-                        Item Level:{' '}
-                        <span style={{ color: '#fff' }}>{item.itemLevel}</span>
-                    </p>
-                </>
-            )}
-
-            <Requirements item={item} />
-
-            {hasMods && <TooltipRule />}
-
-            {item.implicitMods.length > 0 && (
-                <BulletList lines={item.implicitMods} color={MOD_TEXT_COLOR} />
-            )}
-
-            {item.implicitMods.length > 0 && item.explicitMods.length > 0 && (
-                <TooltipRule />
-            )}
-
-            {item.explicitMods.length > 0 && (
-                <BulletList lines={item.explicitMods} color={MOD_TEXT_COLOR} />
-            )}
-
-            {item.flavour && (
-                <>
-                    <TooltipRule />
-                    <p
-                        className="text-[0.9375rem] leading-tight whitespace-pre-line italic"
-                        style={{ color: tone.text, opacity: 0.65 }}
-                    >
-                        {item.flavour}
-                    </p>
-                </>
-            )}
-
-            {item.corrupted && (
-                <>
-                    <TooltipRule />
-                    <p className="text-[#d20000]">Corrupted</p>
-                </>
-            )}
-        </TooltipCard>
+        </div>
     );
 }
 
@@ -718,6 +443,8 @@ export function SlotTile({
     const [artFailed, setArtFailed] = useState(false);
     // Hovering a rune suppresses the item tooltip, so they never overlap.
     const [runeActive, setRuneActive] = useState(false);
+    // The tooltip (and the data it loads) mounts on the tile's first hover or focus.
+    const [tooltipWanted, setTooltipWanted] = useState(false);
     const tone = item ? rarityTone(item.rarity) : null;
     const showArt = item?.icon && !artFailed;
     // Trinkets get their size inline (runtime value), so Tailwind never purges it.
@@ -746,7 +473,11 @@ export function SlotTile({
                 className={`group relative ${sizeClass} ${flask ? `flex ${flaskJustify}` : ''} ${onEdit ? 'cursor-pointer' : ''}`}
                 style={{ ...trinketStyle, ...style }}
                 tabIndex={item ? 0 : -1}
-                onMouseEnter={dismissPinnedTooltip}
+                onMouseEnter={() => {
+                    dismissPinnedTooltip();
+                    setTooltipWanted(true);
+                }}
+                onFocus={() => setTooltipWanted(true)}
                 onClick={onEdit}
             >
                 {/* The frame column: sized to the art (narrow for flasks), so the tooltip,
@@ -830,7 +561,9 @@ export function SlotTile({
                         />
                     )}
 
-                    {item && !runeActive && <ItemTooltip item={item} />}
+                    {item && tooltipWanted && !runeActive && (
+                        <ItemTooltip item={item} />
+                    )}
 
                     {onClear && item && (
                         <button

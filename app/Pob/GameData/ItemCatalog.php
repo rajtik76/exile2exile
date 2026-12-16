@@ -6,8 +6,11 @@ namespace App\Pob\GameData;
 
 /**
  * The item catalogue built from the GGPK-derived mapping, keyed by base type display
- * name: icons, equipment categories, mod-matching tags, implicits, requirements and
- * defensive stats for every base type and unique.
+ * name: icons, equipment categories, mod-matching tags, implicits, requirements,
+ * defensive stats and the item tooltip-core draws, for every base type and unique.
+ *
+ * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>}
  */
 final class ItemCatalog
 {
@@ -122,6 +125,17 @@ final class ItemCatalog
      * @var array<string, list<string>>|null Base type display name => rendered implicit lines.
      */
     private ?array $implicitIndex = null;
+
+    /**
+     * @var array<string, array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>}>|null
+     *                                                                                                                         Display name => the tooltip fields no other index holds.
+     */
+    private ?array $tooltipIndex = null;
+
+    /**
+     * @var array<string, ImplicitMod>|null `Mods.Id` => the mod of a base's implicit.
+     */
+    private ?array $implicitModIndex = null;
 
     /**
      * @var array<string, ?string>|null Base type display name => its GGPK mod domain
@@ -302,6 +316,58 @@ final class ItemCatalog
         $this->items();
 
         return $this->implicitIndex[$baseType] ?? [];
+    }
+
+    /**
+     * The mods of a base type's implicits, keyed by `Mods.Id`: what tooltip-core rolls
+     * them from. Empty for data from before the implicits were ids.
+     *
+     * @return array<string, ImplicitMod>
+     */
+    public function implicitMods(?string $baseType): array
+    {
+        $tooltip = $this->tooltipItem($baseType);
+
+        if ($tooltip === null) {
+            return [];
+        }
+
+        return array_intersect_key($this->implicitModIndex ?? [], array_flip($tooltip['implicits']));
+    }
+
+    /**
+     * The item as tooltip-core reads one (its `TooltipItem`), or null for an unknown
+     * name.
+     *
+     * @return TooltipItem|null
+     */
+    public function tooltipItem(?string $name): ?array
+    {
+        if ($name === null || $name === '') {
+            return null;
+        }
+
+        $this->items();
+        $tooltip = $this->tooltipIndex[$name] ?? null;
+
+        if ($tooltip === null) {
+            return null;
+        }
+
+        $flavour = $this->flavourIndex[$name] ?? null;
+
+        return [
+            'rarity' => $this->rarityIndex[$name] ?? 'normal',
+            'classLabel' => $tooltip['classLabel'],
+            'classLabelMarkup' => $tooltip['classLabelMarkup'],
+            'req' => $this->reqIndex[$name] ?? ['str' => 0, 'dex' => 0, 'int' => 0],
+            'armour' => $this->armourIndex[$name] ?? null,
+            'weapon' => $this->weaponIndex[$name] ?? null,
+            'spirit' => $this->spiritIndex[$name] ?? 0,
+            'dropLevel' => $tooltip['dropLevel'],
+            'flavourText' => $flavour !== null ? explode("\n", $flavour) : null,
+            'implicits' => $tooltip['implicits'],
+        ];
     }
 
     /**
@@ -509,6 +575,8 @@ final class ItemCatalog
         $this->rarityIndex = $built['rarity'];
         $this->tagIndex = $built['tag'];
         $this->implicitIndex = $built['implicit'];
+        $this->tooltipIndex = $built['tooltip'];
+        $this->implicitModIndex = $built['implicitMods'];
         $this->modDomainIndex = $built['modDomain'];
 
         return $this->itemIndex = $built['index'];
@@ -532,6 +600,8 @@ final class ItemCatalog
      *     rarity: array<string, string>,
      *     tag: array<string, list<string>>,
      *     implicit: array<string, list<string>>,
+     *     tooltip: array<string, array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>}>,
+     *     implicitMods: array<string, ImplicitMod>,
      *     modDomain: array<string, ?string>,
      * }
      */
@@ -549,7 +619,9 @@ final class ItemCatalog
         $rarities = [];
         $tags = [];
         $implicits = [];
+        $tooltips = [];
         $modDomains = [];
+        $implicitMods = $this->buildImplicitMods();
 
         foreach ($this->store->load('ggpk/items.json') as $name => $value) {
             $name = (string) $name;
@@ -564,9 +636,23 @@ final class ItemCatalog
             $tags[$name] = is_array($value['tags'] ?? null)
                 ? array_values(array_filter($value['tags'], is_string(...)))
                 : [];
-            $implicits[$name] = is_array($value['implicits'] ?? null)
+            // Implicits are `Mods.Id`s; an era's data from before that holds the lines.
+            $implicitEntries = is_array($value['implicits'] ?? null)
                 ? array_values(array_filter($value['implicits'], is_string(...)))
                 : [];
+            $implicitIds = array_values(array_filter($implicitEntries, static fn (string $entry): bool => isset($implicitMods[$entry])));
+            $implicits[$name] = $implicitIds === $implicitEntries && $implicitIds !== []
+                ? array_merge(...array_map(static fn (string $id): array => $implicitMods[$id]['stats'], $implicitIds))
+                : $implicitEntries;
+
+            $classLabel = $value['classLabel'] ?? null;
+            $classLabelMarkup = $value['classLabelMarkup'] ?? null;
+            $tooltips[$name] = [
+                'classLabel' => is_string($classLabel) && $classLabel !== '' ? $classLabel : null,
+                'classLabelMarkup' => is_string($classLabelMarkup) && $classLabelMarkup !== '' ? $classLabelMarkup : null,
+                'dropLevel' => is_numeric($value['dropLevel'] ?? null) ? (int) $value['dropLevel'] : 0,
+                'implicits' => $implicitIds,
+            ];
 
             $class = $value['itemClass'] ?? null;
             $classes[$name] = is_string($class) && $class !== '' ? $class : null;
@@ -635,7 +721,46 @@ final class ItemCatalog
             'rarity' => $rarities,
             'tag' => $tags,
             'implicit' => $implicits,
+            'tooltip' => $tooltips,
+            'implicitMods' => $implicitMods,
             'modDomain' => $modDomains,
         ];
+    }
+
+    /**
+     * The mods of the bases' implicits (`implicit_mods.json`), keyed by `Mods.Id`.
+     *
+     * @return array<string, ImplicitMod>
+     */
+    private function buildImplicitMods(): array
+    {
+        $mods = [];
+
+        foreach ($this->store->load('ggpk/implicit_mods.json') as $id => $mod) {
+            if (! is_array($mod['stats'] ?? null)) {
+                continue;
+            }
+
+            $stats = array_values(array_filter($mod['stats'], is_string(...)));
+            $markup = is_array($mod['statsMarkup'] ?? null) ? array_values(array_filter($mod['statsMarkup'], is_string(...))) : $stats;
+            $rolls = [];
+
+            foreach (is_array($mod['rolls'] ?? null) ? $mod['rolls'] : [] as $roll) {
+                if (is_array($roll) && is_string($roll['stat'] ?? null) && is_numeric($roll['min'] ?? null) && is_numeric($roll['max'] ?? null)) {
+                    $rolls[] = ['stat' => $roll['stat'], 'min' => $roll['min'] + 0, 'max' => $roll['max'] + 0];
+                }
+            }
+
+            $mods[(string) $id] = [
+                'name' => is_string($mod['name'] ?? null) ? $mod['name'] : null,
+                'generationType' => is_string($mod['generationType'] ?? null) ? $mod['generationType'] : 'Unique',
+                'level' => is_numeric($mod['level'] ?? null) ? (int) $mod['level'] : 0,
+                'stats' => $stats,
+                'statsMarkup' => $markup,
+                'rolls' => $rolls,
+            ];
+        }
+
+        return $mods;
     }
 }

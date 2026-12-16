@@ -48,6 +48,7 @@ beforeEach(function () {
             ],
             'resources/poe2/ggpk/items.json' => [
                 'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['+1 to Light Radius'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33]],
+                'Ruby Ring' => ['itemClass' => 'Ring', 'classLabel' => 'Ring', 'classLabelMarkup' => '[Ring]', 'modDomain' => 'Item', 'dropLevel' => 8, 'implicits' => ['FireResistImplicitRing1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 0]],
                 'Strider Vest' => ['icon' => 'Armours/Vest.png', 'itemClass' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour', 'dex_armour']],
                 'Painted Tower Shield' => ['itemClass' => 'TowerShield', 'modDomain' => 'Item'],
                 'Crest Shield' => ['itemClass' => 'CrestShield', 'modDomain' => 'Item'],
@@ -55,6 +56,9 @@ beforeEach(function () {
                 'Big Mana Flask' => ['icon' => 'Flasks/Mana.png', 'itemClass' => 'ManaFlask', 'modDomain' => 'Flask', 'tags' => ['flask', 'mana_flask']],
                 'Desert Soul Core' => ['icon' => 'Runes/Desert.png', 'itemClass' => 'SoulCore'],
                 'Thornguard' => ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['Guarded by thorns.', 'Forever.']],
+            ],
+            'resources/poe2/ggpk/implicit_mods.json' => [
+                'FireResistImplicitRing1' => ['name' => null, 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+(20-30)% to Fire Resistance'], 'statsMarkup' => ['+(20-30)% to [Fire] Resistance'], 'rolls' => [['stat' => 'base_fire_damage_resistance_%', 'min' => 20, 'max' => 30]]],
             ],
             'resources/poe2/ggpk/runes.json' => [
                 'Desert Soul Core' => ['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage'], 'bonded' => [], 'type' => 'Soul Core', 'icon' => 'Runes/Desert.png'],
@@ -254,6 +258,29 @@ it('resolves a base reference with its implicits, category and item class', func
         ->and($reference['itemClass'] ?? null)->toBe('Helmet')
         ->and($reference['implicits'])->toBe(['+1 to Light Radius'])
         ->and($reference['icon'])->toBe('/icons/poe2/Helmets/Circlet.png');
+});
+
+it('resolves a base reference with the item tooltip-core draws and its implicits\' mods', function () {
+    $reference = (new IconResolver)->resolveReference('base', 'Ruby Ring');
+
+    expect($reference['implicits'] ?? null)->toBe(['+(20-30)% to Fire Resistance'])
+        ->and($reference['item'] ?? null)->toMatchArray([
+            'rarity' => 'normal',
+            'classLabel' => 'Ring',
+            'classLabelMarkup' => '[Ring]',
+            'dropLevel' => 8,
+            'implicits' => ['FireResistImplicitRing1'],
+        ])
+        ->and(array_keys($reference['implicitMods'] ?? []))->toBe(['FireResistImplicitRing1'])
+        ->and($reference['implicitMods']['FireResistImplicitRing1']['statsMarkup'] ?? null)->toBe(['+(20-30)% to [Fire] Resistance']);
+});
+
+it('keeps an era\'s implicit lines when its items carry no mod ids', function () {
+    $reference = (new IconResolver)->resolveReference('base', 'Gilded Circlet');
+
+    expect($reference['implicits'] ?? null)->toBe(['+1 to Light Radius'])
+        ->and($reference['item']['implicits'] ?? null)->toBe([])
+        ->and($reference['implicitMods'] ?? null)->toBe([]);
 });
 
 it('leaves a notable sprite null when its art is missing from the atlas or the node has no icon', function () {

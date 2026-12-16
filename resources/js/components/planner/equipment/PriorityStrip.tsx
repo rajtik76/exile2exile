@@ -3,6 +3,7 @@ import { ItemCard } from '@/components/build/ItemDisplay';
 import { CursorTooltip, rarityTone } from '@/components/build/tooltip';
 import { toDisplayItem } from '@/components/planner/equipment/displayItem';
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
+import { useMods } from '@/components/planner/ModsContext';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
 import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
@@ -30,6 +31,7 @@ export default function PriorityStrip({
         x: number;
         y: number;
     } | null>(null);
+    const { map: mods } = useMods();
 
     const activeEntry = active
         ? items.find((entry) => entry.slot.key === active.slotKey)
@@ -123,6 +125,7 @@ export default function PriorityStrip({
                             activeEntry.slot,
                             activeEntry.item,
                             map,
+                            mods,
                         )}
                     />
                 </CursorTooltip>

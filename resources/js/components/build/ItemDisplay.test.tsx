@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { HoverTooltip, ItemCard } from '@/components/build/ItemDisplay';
 import type { Item } from '@/components/build/ItemDisplay';
+import { UNKNOWN_ITEM } from '@/lib/itemTooltip';
 
 function item(overrides: Partial<Item> = {}): Item {
     return {
@@ -11,70 +12,28 @@ function item(overrides: Partial<Item> = {}): Item {
         baseType: 'Expert Plate Vest',
         icon: null,
         twoHanded: false,
-        corrupted: false,
         runes: [],
-        implicitMods: [],
-        explicitMods: [],
+        tooltip: {
+            name: 'Expert Plate Vest',
+            item: UNKNOWN_ITEM,
+            mods: {},
+            rarity: 'rare',
+            title: 'Doom Shell',
+        },
         ...overrides,
     };
 }
 
-test('the tooltip shows the item defensive and quality properties', () => {
-    render(
-        <ItemCard
-            item={item({
-                quality: 20,
-                armour: 640,
-                energyShield: 120,
-                block: 25,
-            })}
-        />,
+test('the card names the item while its tooltip data loads', () => {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise(() => {})),
     );
 
-    expect(screen.getByText('Quality:')).toBeTruthy();
-    expect(screen.getByText('+20%')).toBeTruthy();
-    expect(screen.getByText('Armour:')).toBeTruthy();
-    expect(screen.getByText('640')).toBeTruthy();
-    expect(screen.getByText('Energy Shield:')).toBeTruthy();
-    expect(screen.getByText('Block:')).toBeTruthy();
-    expect(screen.getByText('25%')).toBeTruthy();
-});
+    render(<ItemCard item={item()} />);
 
-test('a property at 0 or absent is hidden', () => {
-    render(<ItemCard item={item({ armour: 500, evasion: 0 })} />);
-
-    expect(screen.getByText('Armour:')).toBeTruthy();
-    // Evasion is 0 and quality/ES/block absent, so those lines don't render.
-    expect(screen.queryByText('Evasion Rating:')).toBeNull();
-    expect(screen.queryByText('Quality:')).toBeNull();
-});
-
-test('explicit mod lines render as plain text, one per line', () => {
-    render(
-        <ItemCard
-            item={item({
-                explicitMods: [
-                    '135% increased Armour and Evasion',
-                    '+34% to Cold Resistance',
-                ],
-            })}
-        />,
-    );
-
-    expect(screen.getByText('135% increased Armour and Evasion')).toBeTruthy();
-    expect(screen.getByText('+34% to Cold Resistance')).toBeTruthy();
-});
-
-test('a corrupted item shows the red Corrupted footer', () => {
-    render(<ItemCard item={item({ corrupted: true })} />);
-
-    expect(screen.getByText('Corrupted')).toBeTruthy();
-});
-
-test('a non-corrupted item shows no Corrupted footer', () => {
-    render(<ItemCard item={item({ corrupted: false })} />);
-
-    expect(screen.queryByText('Corrupted')).toBeNull();
+    expect(screen.getByText('Doom Shell')).toBeTruthy();
+    vi.unstubAllGlobals();
 });
 
 /**

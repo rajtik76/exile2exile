@@ -9,6 +9,7 @@ import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import PrioritySelector from '@/components/planner/equipment/PrioritySelector';
 import PriorityStrip from '@/components/planner/equipment/PriorityStrip';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
+import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import ScaleToFit from '@/components/planner/ScaleToFit';
 import { refKey } from '@/lib/planReferences';
@@ -93,6 +94,7 @@ export default function PlannerEquipment({
     thirdRing?: boolean;
 }) {
     const { map } = useReferences();
+    const { map: mods } = useMods();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
     // The slot whose priority-strip miniature is hovered - its paper-doll tile lights up.
     const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
@@ -161,7 +163,7 @@ export default function PlannerEquipment({
         const blocked = slot.key === weapon2Slot.key && offhandBlocked;
         const ghostItem =
             blocked && mainWeapon && (!item || isEmptyItem(item))
-                ? toDisplayItem(slot, mainWeapon, map)
+                ? toDisplayItem(slot, mainWeapon, map, mods)
                 : null;
 
         return (
@@ -188,7 +190,9 @@ export default function PlannerEquipment({
                 <SlotTile
                     slot={slot.label}
                     item={
-                        item && !blocked ? toDisplayItem(slot, item, map) : null
+                        item && !blocked
+                            ? toDisplayItem(slot, item, map, mods)
+                            : null
                     }
                     ghostItem={ghostItem}
                     flask={slot.flask}

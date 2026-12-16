@@ -15,6 +15,8 @@ import type { Gem, GemScaling } from '@poe2-toolkit/gem-extractor';
 import type {
     TooltipAugment,
     TooltipGemRequirement,
+    TooltipItem,
+    TooltipMod,
     TooltipNode,
 } from '@poe2-toolkit/tooltip-core';
 import type { UniqueVariantModel } from '@/lib/uniqueVariants';
@@ -95,6 +97,10 @@ export interface PlanReference {
     itemClass?: string | null;
     /** A rune/soul core's level requirement, or null when it has none. Absent for anything that isn't a rune. */
     levelRequirement?: number | null;
+    /** What tooltip-core draws a base's or a unique's item tooltip from: the base's item-extractor entry (a unique's own without a synced base). */
+    item?: TooltipItem | null;
+    /** A base's implicits' mods by `Mods.Id`, as tooltip-core reads them. */
+    implicitMods?: Record<string, TooltipMod>;
     /** What tooltip-core draws a rune's (soul core's, idol's) tooltip from: the rune-extractor's own entry. Absent for anything else. */
     augment?:
         | (TooltipAugment & {
