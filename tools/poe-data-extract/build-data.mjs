@@ -121,12 +121,13 @@ const { mods: implicitMods, unresolved: unresolvedImplicits } = buildImplicitMod
     modData,
 );
 
-// The stat descriptions the item tooltip writes rolled mods through (tooltip-core),
-// only for the mods an item can carry: the affixes and the implicits.
+// The stat descriptions the item tooltip writes rolled mods and socketed augments
+// through (tooltip-core's `[mods, runes]`): the mods only those an item can carry (the
+// affixes and the implicits), the augments every one rune-extractor has.
 const itemModData = Object.fromEntries(
     [...mods.map((mod) => mod.id), ...Object.keys(implicitMods)].map((id) => [id, modData[id]]),
 );
-const statDescriptions = await buildModDescriptions(source, itemModData);
+const statDescriptions = [await buildModDescriptions(source, itemModData), runes.descriptions];
 
 // --- mapping JSON (matches the legacy transform.mjs serialization 1:1) --------
 
@@ -247,7 +248,7 @@ console.log(
     `tree tooltips: ${Object.keys(tooltips.data.keywords).length} keyword popups, ${Object.keys(tooltips.data.anointments).length} anointments (${tooltips.icons.report.packed} icons from GGPK)`,
 );
 console.log(
-    `mods: ${mods.length} item affixes, ${Object.keys(implicitMods).length} implicit mods (${unresolvedImplicits.length} unresolved${unresolvedImplicits.length > 0 ? `: ${unresolvedImplicits.join(', ')}` : ''}), descriptions for ${Object.keys(statDescriptions.stats).length} stats`,
+    `mods: ${mods.length} item affixes, ${Object.keys(implicitMods).length} implicit mods (${unresolvedImplicits.length} unresolved${unresolvedImplicits.length > 0 ? `: ${unresolvedImplicits.join(', ')}` : ''}), descriptions for ${Object.keys(statDescriptions[0].stats).length} mod and ${Object.keys(statDescriptions[1].stats).length} augment stats`,
 );
 
 // tooltips.json, stat-descriptions.json and the GGPK JSON feed the cache-busting hash, and build-data can run
