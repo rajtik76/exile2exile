@@ -43,7 +43,7 @@
         "@inertiajs/vite": "^3.0.0",
         "@laravel/passkeys": "^0.2.0",
         "@poe2-toolkit/gem-extractor": "^2.11.0",
-        "@poe2-toolkit/ggpk": "^1.9.0",
+        "@poe2-toolkit/ggpk": "^1.10.0",
         "@poe2-toolkit/tooltip-core": "^0.5.1",
         "@poe2-toolkit/tooltip-react": "^0.3.2",
         "@poe2-toolkit/tree-core": "^3.6.1",
