@@ -1,6 +1,6 @@
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { AugmentSocket } from '@poe2-toolkit/tooltip-core';
-import { TooltipView } from '@poe2-toolkit/tooltip-react';
+import { TooltipView, useTooltipPin } from '@poe2-toolkit/tooltip-react';
 import {
     createContext,
     useContext,
@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { rarityTone } from '@/components/build/tooltip';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
@@ -70,9 +71,12 @@ export const TooltipSideContext = createContext<'left' | 'right' | null>(null);
 /** Positioned, hover/focus-revealed tooltip anchored to its trigger. */
 export function HoverTooltip({
     show,
+    held = false,
     children,
 }: {
     show: string;
+    /** Held open (Alt or its pin): shown and taking the pointer whatever the hover. */
+    held?: boolean;
     children: React.ReactNode;
 }) {
     const forcedSide = useContext(TooltipSideContext);
@@ -149,7 +153,7 @@ export function HoverTooltip({
             // screen it alone would overflow every side (and top/bottom centred)
             // placement alike - drop it below the `sm` breakpoint so only the
             // 88vw ceiling governs there.
-            className={`pointer-events-none absolute z-[65] hidden w-max max-w-[min(32rem,88vw)] min-w-[26rem] select-text group-focus-within:pointer-events-auto group-focus-within/rune:pointer-events-auto max-sm:min-w-0 ${pos} ${show}`}
+            className={`${held ? 'pointer-events-auto block' : `pointer-events-none hidden ${show}`} absolute z-[65] w-max max-w-[min(32rem,88vw)] min-w-[26rem] select-text group-focus-within:pointer-events-auto group-focus-within/rune:pointer-events-auto max-sm:min-w-0 ${pos}`}
         >
             {children}
         </div>
@@ -346,7 +350,14 @@ export function SocketCluster({
  * paper-doll tile, the cursor tooltip on the priority strip and a unique's inline
  * reference, so all read identically. Its data loads the first time a card shows.
  */
-export function ItemCard({ item }: { item: Item }) {
+export function ItemCard({
+    item,
+    pin,
+}: {
+    item: Item;
+    /** The game's pin button (`useTooltipPin()`'s `pinned` and `toggle`); none without it. */
+    pin?: { pinned: boolean; onToggle: () => void };
+}) {
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
     const tooltip = useMemo(() => {
@@ -373,6 +384,7 @@ export function ItemCard({ item }: { item: Item }) {
                 data={tooltipData}
                 artUrl={tooltipArtUrl}
                 className="game-tooltip"
+                pin={pin}
             />
         );
     }
@@ -390,10 +402,21 @@ export function ItemCard({ item }: { item: Item }) {
     );
 }
 
-export function ItemTooltip({ item }: { item: Item }) {
+export function ItemTooltip({
+    item,
+    held = false,
+    pin,
+}: {
+    item: Item;
+    held?: boolean;
+    pin?: { pinned: boolean; onToggle: () => void };
+}) {
     return (
-        <HoverTooltip show="group-focus-within:block group-hover:block group-has-[[data-priority]:hover]:hidden! group-has-[[data-priority]:focus]:hidden!">
-            <ItemCard item={item} />
+        <HoverTooltip
+            held={held}
+            show="group-focus-within:block group-hover:block group-has-[[data-priority]:hover]:hidden! group-has-[[data-priority]:focus]:hidden!"
+        >
+            <ItemCard item={item} pin={pin} />
         </HoverTooltip>
     );
 }
@@ -445,6 +468,20 @@ export function SlotTile({
     const [runeActive, setRuneActive] = useState(false);
     // The tooltip (and the data it loads) mounts on the tile's first hover or focus.
     const [tooltipWanted, setTooltipWanted] = useState(false);
+    // Alt holds the open tooltip still and lets the pointer onto it, its pin keeps it
+    // open (tooltip-react's hook, as on the passive tree). Every tile's hook sees Alt,
+    // so only the tile hovered the moment the hold starts is held.
+    const pin = useTooltipPin();
+    const coarsePointer = useCoarsePointer();
+    const [hovering, setHovering] = useState(false);
+    const [held, setHeld] = useState(false);
+    const [wasHeld, setWasHeld] = useState(pin.held);
+
+    if (pin.held !== wasHeld) {
+        setWasHeld(pin.held);
+        setHeld(pin.held && (hovering || held) && !coarsePointer);
+    }
+
     const tone = item ? rarityTone(item.rarity) : null;
     const showArt = item?.icon && !artFailed;
     // Trinkets get their size inline (runtime value), so Tailwind never purges it.
@@ -476,7 +513,9 @@ export function SlotTile({
                 onMouseEnter={() => {
                     dismissPinnedTooltip();
                     setTooltipWanted(true);
+                    setHovering(true);
                 }}
+                onMouseLeave={() => setHovering(false)}
                 onFocus={() => setTooltipWanted(true)}
                 onClick={onEdit}
             >
@@ -561,8 +600,28 @@ export function SlotTile({
                         />
                     )}
 
-                    {item && tooltipWanted && !runeActive && (
-                        <ItemTooltip item={item} />
+                    {item && tooltipWanted && (!runeActive || held) && (
+                        <ItemTooltip
+                            item={item}
+                            held={held}
+                            pin={
+                                coarsePointer
+                                    ? undefined
+                                    : {
+                                          pinned: pin.pinned,
+                                          onToggle: () => {
+                                              // Its cross closes it: the click
+                                              // focused the tile, which would keep
+                                              // it open.
+                                              if (pin.pinned) {
+                                                  dismissPinnedTooltip();
+                                              }
+
+                                              pin.toggle();
+                                          },
+                                      }
+                            }
+                        />
                     )}
 
                     {onClear && item && (

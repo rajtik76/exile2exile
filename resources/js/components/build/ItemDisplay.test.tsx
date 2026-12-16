@@ -1,6 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { HoverTooltip, ItemCard } from '@/components/build/ItemDisplay';
+import {
+    HoverTooltip,
+    ItemCard,
+    SlotTile,
+} from '@/components/build/ItemDisplay';
 import type { Item } from '@/components/build/ItemDisplay';
 import { UNKNOWN_ITEM } from '@/lib/itemTooltip';
 
@@ -33,6 +37,37 @@ test('the card names the item while its tooltip data loads', () => {
     render(<ItemCard item={item()} />);
 
     expect(screen.getByText('Doom Shell')).toBeTruthy();
+    vi.unstubAllGlobals();
+});
+
+test("Alt holds the hovered tile's tooltip open after the pointer leaves", () => {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise(() => {})),
+    );
+
+    const { container } = render(<SlotTile slot="Body Armour" item={item()} />);
+    const tile = container.querySelector('[tabindex="0"]')!;
+    fireEvent.mouseEnter(tile);
+    act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt' }));
+    });
+    fireEvent.mouseLeave(tile);
+
+    const panel = screen
+        .getAllByText('Doom Shell')
+        .map((title) => title.closest('.absolute'))
+        .find(Boolean);
+
+    expect(panel?.className).toContain('block');
+    expect(panel?.className).not.toContain('hidden');
+    expect(panel?.className).toContain('pointer-events-auto');
+
+    act(() => {
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }));
+    });
+
+    expect(panel?.className).toContain('hidden');
     vi.unstubAllGlobals();
 });
 

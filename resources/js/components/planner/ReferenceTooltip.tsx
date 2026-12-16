@@ -16,6 +16,7 @@ import {
     TooltipRule,
 } from '@/components/build/tooltip';
 import type { TooltipAccent } from '@/components/build/tooltip';
+import { referenceToDisplayItem } from '@/components/planner/equipment/displayItem';
 import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useSupportSkills } from '@/components/planner/SupportSkillsContext';
@@ -51,8 +52,8 @@ export function accentColor(type: string, color?: string | null): string {
 
 /**
  * The tooltip tooltip-core builds for a reference it draws (a notable, a keystone, a
- * gem, a rune or a base item) from what the server passes for it; null for anything
- * else. A rune
+ * gem, a rune, a base item or a unique) from what the server passes for it; null for
+ * anything else. A rune
  * `socketed` in an item reads as the game shows it there; anywhere else it lists its
  * bonded effects too. A support gem given the phase's `skills` ends in the boxes of
  * the ones it does and does not support; given the phase's `socketedSupports`, its
@@ -95,6 +96,13 @@ export function toolkitTooltip(
                 socketed,
                 bonded: socketed === false,
             },
+            data,
+        );
+    }
+
+    if (reference?.type === 'unique') {
+        return buildTooltip(
+            { kind: 'item', ...referenceToDisplayItem(reference).tooltip },
             data,
         );
     }
@@ -239,7 +247,8 @@ export default function ReferenceTooltip({
         (isNotable && reference?.node) ||
         (type === 'gem' && reference?.gem) ||
         (type === 'rune' && reference?.augment) ||
-        (type === 'base' && reference?.item),
+        (type === 'base' && reference?.item) ||
+        type === 'unique',
     );
     // Fetched the first time such a tooltip opens, not with the page.
     const tooltipData = useTooltipData(drawnByToolkit && cursor !== null);

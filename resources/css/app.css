@@ -998,6 +998,11 @@
     .poe2-tooltip__title {
     font-family: 'Fontin', Georgia, serif;
 }
+/* An item's tooltip has no art behind its body (a gem's has): a darker backdrop
+   keeps the paper-doll under it from showing through. */
+.game-tooltip[data-frame='item'] {
+    --poe2-tooltip-background: rgba(0, 0, 0, 0.95);
+}
 /* The game sets a gem's and an item's (a rune's) tooltip in Fontin SmallCaps
    throughout, its italic description in the regular cut. */
 .game-tooltip:is([data-frame='gem'], [data-frame='item']) {
