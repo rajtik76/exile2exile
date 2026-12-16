@@ -92,10 +92,11 @@ function sharedTreeJson<T>(file: string): {
 const tooltipData = sharedTreeJson<TooltipData>('tooltips.json');
 
 /**
- * The stat descriptions an item's rolled mods are written through (mod-extractor's
- * descriptions of the mods an item can carry).
+ * The stat descriptions an item's rolled mods and socketed augments are written
+ * through: mod-extractor's of the mods an item can carry, rune-extractor's of the
+ * augments (tooltip-core's `[mods, runes]`).
  */
-const statDescriptions = sharedTreeJson<StatDescriptions>(
+const statDescriptions = sharedTreeJson<readonly StatDescriptions[]>(
     'stat-descriptions.json',
 );
 

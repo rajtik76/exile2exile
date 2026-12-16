@@ -394,15 +394,16 @@ it('breaks multi-line mod and implicit text with real line breaks, never a liter
         ->and($modLines->contains(fn (string $line): bool => str_contains($line, "\n")))->toBeTrue();
 });
 
-it("ships the mod of every base's implicit and the descriptions its rolls are written through", function () {
+it("ships the mod of every base's implicit and the descriptions mods and augments are written through", function () {
     $implicitMods = gameData('resources/poe2/ggpk/implicit_mods.json');
     $implicitIds = collect(gameData('resources/poe2/ggpk/items.json'))->flatMap(fn (array $item): array => $item['implicits'] ?? [])->unique();
     $descriptions = gameData('public/tree/current/stat-descriptions.json');
 
     expect($implicitIds->reject(fn (string $id): bool => isset($implicitMods[$id]))->all())->toBe([])
         ->and(collect($implicitMods)->reject(fn (array $mod): bool => count($mod['statsMarkup'] ?? []) === count($mod['stats']))->keys()->all())->toBe([])
-        ->and($descriptions['blocks'] ?? [])->not->toBeEmpty()
-        ->and($descriptions['stats']['base_maximum_life'] ?? null)->toBeInt();
+        ->and($descriptions)->toHaveCount(2)
+        ->and($descriptions[0]['stats']['base_maximum_life'] ?? null)->toBeInt()
+        ->and($descriptions[1]['stats']['base_fire_damage_resistance_%'] ?? null)->toBeInt();
 });
 
 it("writes a skill's quality bonus per level with the skill's own values in it", function () {

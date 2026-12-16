@@ -40,21 +40,14 @@ export const UNKNOWN_ITEM: TooltipItem = {
 export type ItemModSource =
     { id: string; mod: TooltipMod; values?: number[] } | { text: string };
 
-/**
- * A roll for a line known only as text. tooltip-core writes a mod without rolls
- * through the stat descriptions (nothing), not as its lines; a ranged roll it is
- * given no values for keeps the mod's own lines.
- */
-const TEXT_ROLL = { stat: '', min: 0, max: 1 };
-
-/** The tooltip mod of a line known only as text: it shows as written. */
+/** The tooltip mod of a line known only as text: nothing to roll, it shows as written. */
 function textMod(text: string): TooltipMod {
     return {
         name: null,
         generationType: 'Unique',
         level: 0,
         stats: text.split('\n'),
-        rolls: [TEXT_ROLL],
+        rolls: [],
     };
 }
 

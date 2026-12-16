@@ -15,7 +15,7 @@ const frame = (colour: string) => ({
 export const ITEM_TOOLTIP_DATA = {
     colours: {},
     keywords: {},
-    art: {},
+    art: { pin: { pin: 'P', close: 'C', background: 'B' } },
     anointments: {},
     images: {},
     strings: {},
@@ -27,5 +27,8 @@ export const ITEM_TOOLTIP_DATA = {
     },
 } as unknown as TooltipData;
 
-/** No stat descriptions: enough for an item without rolled values. */
-export const NO_STAT_DESCRIPTIONS: StatDescriptions = { blocks: [], stats: {} };
+/** No stat descriptions (mods, augments): enough for an item without rolled values. */
+export const NO_STAT_DESCRIPTIONS: readonly StatDescriptions[] = [
+    { blocks: [], stats: {} },
+    { blocks: [], stats: {} },
+];
