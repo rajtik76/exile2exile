@@ -2,7 +2,8 @@
 // @poe2-toolkit/ggpk's exportTables: every column each toolkit extractor reads (its
 // GGPK_COLUMNS) plus the tables this tool reads on its own (config.example.json:
 // build-data.mjs, mod-catalogue.mjs, pob-compare). Bundles come from the same .cache
-// the extractors read later, so tables and files stay on one patch.
+// the extractors read later, so tables and files stay on one patch. A second run on the
+// same patch decodes nothing; bundles of every other patch are pruned afterwards.
 //
 // Usage: npm run extract   (runs resolvePatch.mjs first via the "preextract" npm hook,
 // which writes the config.json this reads its patch from - `node extract.mjs` directly
@@ -12,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { exportTables } from '@poe2-toolkit/ggpk';
+import { exportTables, pruneCache } from '@poe2-toolkit/ggpk';
 import { GGPK_COLUMNS as GEM_COLUMNS } from '@poe2-toolkit/gem-extractor';
 import { GGPK_COLUMNS as ITEM_COLUMNS } from '@poe2-toolkit/item-extractor';
 import { GGPK_COLUMNS as MOD_COLUMNS } from '@poe2-toolkit/mod-extractor';
@@ -28,7 +29,9 @@ if (!config.patch) {
   process.exit(1);
 }
 
-await exportTables({
+const cacheDir = join(toolDir, '.cache');
+
+const { decoded, removed } = await exportTables({
   patch: config.patch,
   tables: [
     ...TREE_COLUMNS,
@@ -40,5 +43,13 @@ await exportTables({
     ...config.tables,
   ],
   tablesDir: join(toolDir, 'tables/English'),
-  cacheDir: join(toolDir, '.cache'),
+  cacheDir,
 });
+
+console.log(`tables: ${decoded.length} decoded, ${removed.length} removed`);
+
+const pruned = await pruneCache({ cacheDir, keep: [config.patch] });
+
+if (pruned.length > 0) {
+  console.log(`bundle cache pruned: ${pruned.join(', ')}`);
+}
