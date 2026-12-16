@@ -7,6 +7,7 @@ import {
 import {
     grantedSkillSources,
     itemTooltipSource,
+    planModSources,
     rawModValues,
     textSources,
     UNKNOWN_ITEM,
@@ -137,4 +138,32 @@ test("a unique's Grants Skill lines become its granted skills, its base's by the
             { name: 'Raise Shield' },
         ],
     });
+});
+
+test('a mod whose raw scale is unknown, or does not convert, shows its stored text', () => {
+    const leech = mod({
+        id: 'LifeLeech1',
+        stats: ['Leech (7-8)% of Physical Attack Damage as Life'],
+        rolls: [{ stat: 'leech_permyriad', min: 7, max: 8 }],
+        rawRolls: null,
+    });
+    const stat = {
+        modId: 'LifeLeech1',
+        text: 'Leech 7.5% of Physical Attack Damage as Life',
+        name: null,
+        type: 'suffix' as const,
+        family: null,
+        tier: 1,
+        rolls: leech.rolls,
+        values: [7.5],
+    };
+
+    expect(planModSources([stat], { LifeLeech1: leech })).toEqual([
+        { text: 'Leech 7.5% of Physical Attack Damage as Life' },
+    ]);
+    expect(
+        planModSources([{ ...stat, values: [] }], {
+            LifeLeech1: { ...leech, rawRolls: undefined },
+        }),
+    ).toEqual([{ text: 'Leech 7.5% of Physical Attack Damage as Life' }]);
 });

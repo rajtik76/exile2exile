@@ -37,7 +37,12 @@ function request(key: string): void {
         void fetchReferences(keys.map((id) => ({ type: 'gem', id }))).then(
             (references) => {
                 for (const id of keys) {
-                    gems.set(id, references[refKey('gem', id)] ?? null);
+                    if (references) {
+                        gems.set(id, references[refKey('gem', id)] ?? null);
+                    } else {
+                        // A failed request: the next hover asks again.
+                        requested.delete(id);
+                    }
                 }
 
                 listeners.forEach((listener) => listener());

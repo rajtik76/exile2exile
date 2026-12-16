@@ -55,3 +55,27 @@ test('a gem the server does not know shows no popup', async () => {
     await waitFor(() => expect(fetchReferences).toHaveBeenCalled());
     expect(result.current({ key: 'SkillGemUnknown' })).toBeNull();
 });
+
+test('a failed request is asked again on the next hover', async () => {
+    fetchReferences.mockReset();
+    fetchReferences.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        'gem:SkillGemFirebolt': {
+            type: 'gem',
+            id: 'SkillGemFirebolt',
+            name: 'Firebolt',
+            gem: { name: 'Firebolt' },
+        },
+    });
+
+    const { result } = renderHook(() => useGemTooltip({} as never));
+
+    expect(result.current({ key: 'SkillGemFirebolt' })).toBeNull();
+    await waitFor(() => expect(fetchReferences).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+        expect(result.current({ key: 'SkillGemFirebolt' })).toBeNull(),
+    );
+    await waitFor(() =>
+        expect(result.current({ key: 'SkillGemFirebolt' })).not.toBeNull(),
+    );
+    expect(fetchReferences).toHaveBeenCalledTimes(2);
+});

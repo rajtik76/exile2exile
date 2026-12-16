@@ -37,7 +37,7 @@ export function useNotableReferences(
         void fetchReferences(
             missing.map((name) => ({ type: 'notable', id: name })),
         ).then((references) => {
-            if (cancelled) {
+            if (cancelled || !references) {
                 return;
             }
 

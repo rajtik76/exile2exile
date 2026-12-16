@@ -93,7 +93,7 @@ final class ModCatalogue
      * The client-facing data for one mod id (its tier line, ranges and generation type),
      * or null when the id is unknown. The spawn-weight gate is internal, so it is dropped.
      *
-     * @return array{id: string, name: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>}|null
+     * @return array{id: string, name: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>}|null
      */
     public function resolve(string $modId): ?array
     {
@@ -161,7 +161,7 @@ final class ModCatalogue
      * @param  ?string  $modDomain  the base's mod domain; null = match none
      * @param  list<string>  $baseTags  the base's mod-matching tags; empty = match none
      * @param  ?string  $itemClass  the base's GGPK item class, gating essence-only mods; null = lenient
-     * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, desecrated: bool, essence: bool, genesis: bool, influence: bool, ladder: bool}>}>
+     * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, desecrated: bool, essence: bool, genesis: bool, influence: bool, ladder: bool}>}>
      */
     public function search(?string $modDomain, array $baseTags, string $query, int $limit = 60, ?string $itemClass = null): array
     {
@@ -527,7 +527,7 @@ final class ModCatalogue
      * The client-facing projection of a stored mod (drops the internal spawn-weight gate).
      *
      * @param  array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, essence?: bool, itemClasses?: list<string>}  $mod
-     * @return array{id: string, name: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>}
+     * @return array{id: string, name: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>}
      */
     private function present(array $mod): array
     {
@@ -547,16 +547,21 @@ final class ModCatalogue
 
     /**
      * What the item tooltip (tooltip-core) reads of a mod beyond the picker's own fields:
-     * its lines with their keyword links and its rolls on the raw stat scale. Data from
-     * before the catalogue carried them falls back to the plain lines and the rolls.
+     * its lines with their keyword links and its rolls on the raw stat scale. The
+     * catalogue that carries the links leaves `rawRolls` out where they are `rolls`;
+     * data from before it says nothing of the raw scale, so `rawRolls` is null there.
      *
      * @param  array{stats: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>}  $mod
-     * @return array{statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>}
+     * @return array{statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null}
      */
     private static function tooltipFields(array $mod): array
     {
+        if (! array_key_exists('statsMarkup', $mod)) {
+            return ['statsMarkup' => $mod['stats'], 'rawRolls' => null];
+        }
+
         return [
-            'statsMarkup' => $mod['statsMarkup'] ?? $mod['stats'],
+            'statsMarkup' => $mod['statsMarkup'],
             'rawRolls' => $mod['rawRolls'] ?? $mod['rolls'],
         ];
     }

@@ -434,3 +434,46 @@ test("a unique's granted skills are its own lines, in place of its base's", () =
     expect(display.tooltip.grantedSkills).toEqual([{ name: 'Purity of Ice' }]);
     expect(lines(display, 'explicits')).toEqual([]);
 });
+
+test("a rune not resolved adds no slots: the others' lines still show for the item's", () => {
+    const rune = (id: string): PlanReference => ({
+        type: 'rune',
+        id,
+        name: id,
+        augment: {
+            levelRequirement: null,
+            effects: ['Armour: +10% to Fire Resistance'],
+            bonded: [],
+            type: 'Rune',
+            limit: null,
+            stackSize: 10,
+            description: null,
+            flavourText: null,
+            socketBound: false,
+            slotClasses: { Armour: [] },
+            slotIds: { Armour: 'Armour' },
+        },
+    });
+    const plan = item({
+        rarity: 'rare',
+        base: { type: 'base', id: 'Strider Vest' },
+        sockets: [
+            { type: 'rune', id: 'Desert Rune' },
+            { type: 'rune', id: 'Gone Rune' },
+        ],
+    });
+    const map: ReferenceMap = {
+        [refKey('base', 'Strider Vest')]: {
+            type: 'base',
+            id: 'Strider Vest',
+            name: 'Strider Vest',
+            itemClass: 'Body Armour',
+        },
+        [refKey('rune', 'Desert Rune')]: rune('Desert Rune'),
+    };
+
+    const display = toDisplayItem(slot, plan, map, {});
+
+    expect(display.tooltip.augmentSlots).toEqual(['Armour']);
+    expect(display.tooltip.augments).toHaveLength(1);
+});

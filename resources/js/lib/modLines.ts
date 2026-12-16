@@ -34,8 +34,11 @@ export interface ModInfo {
     rolls: ModRoll[];
     /** The same lines with the game's keyword links, for the item tooltip. */
     statsMarkup?: string[];
-    /** The rolls on the raw stat scale tooltip-core reads; absent where they are `rolls`. */
-    rawRolls?: ModRoll[];
+    /**
+     * The rolls on the raw stat scale tooltip-core reads: absent where they are `rolls`,
+     * null for data from before the catalogue said (the scale is unknown).
+     */
+    rawRolls?: ModRoll[] | null;
     /** Mutual-exclusion group ids - two mods sharing one cannot both be on an item. */
     families: string[];
 }

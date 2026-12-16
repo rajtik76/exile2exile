@@ -111,13 +111,19 @@ function renderUniqueLines(
 }
 
 /**
- * The slots the augments' lines name that the item is (see {@link augmentSlots}), or
- * undefined to show every line: an item of unknown class, or none socketed.
+ * The slots the socketed augments' lines name that the item is (see {@link
+ * augmentSlots}), or undefined to show every line: an item of unknown class, or an
+ * augment from data without its slots. A rune not resolved adds no lines, so it
+ * decides nothing.
  */
 function socketedSlots(runes: Rune[]): string[] | undefined {
     const slots = new Set<string>();
 
     for (const rune of runes) {
+        if (!rune.reference?.augment) {
+            continue;
+        }
+
         if (rune.socketed === true) {
             return undefined;
         }
@@ -125,7 +131,7 @@ function socketedSlots(runes: Rune[]): string[] | undefined {
         rune.socketed.slots.forEach((slot) => slots.add(slot));
     }
 
-    return slots.size > 0 ? [...slots] : undefined;
+    return [...slots];
 }
 
 /**

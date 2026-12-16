@@ -323,14 +323,14 @@ test('a boss-influence mod is legal on any base and flagged in search', function
         ->and($groups->firstWhere('group', 'FireResistance')['tiers'][0]['influence'])->toBeFalse();
 });
 
-test('resolve carries the keyword-linked lines and raw rolls the item tooltip reads', function () {
+test('resolve carries the keyword-linked lines and raw rolls the item tooltip reads, null for data from before them', function () {
     expect($this->catalogue->resolve('LifeLeech1'))->toMatchArray([
         'statsMarkup' => ['[Leech] (7-8)% of Physical Attack Damage as Life'],
         'rawRolls' => [['stat' => 'leech_permyriad', 'min' => 700, 'max' => 800]],
     ])
         ->and($this->catalogue->resolve('FireResist1'))->toMatchArray([
             'statsMarkup' => ['+#% to Fire Resistance'],
-            'rawRolls' => [['stat' => 'fire_resist', 'min' => 5, 'max' => 10]],
+            'rawRolls' => null,
         ]);
 });
 

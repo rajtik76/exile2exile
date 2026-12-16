@@ -104,9 +104,13 @@ function rawFactor(shown: ModRoll, raw: ModRoll): number | null {
 /**
  * The values an item stores for a mod (one per roll, on the shown scale of `rolls`) on
  * the raw scale tooltip-core reads, or null when a ranged roll's two scales do not line
- * up.
+ * up or the raw scale is unknown.
  */
 export function rawModValues(mod: ModInfo, values: number[]): number[] | null {
+    if (mod.rawRolls === null) {
+        return null;
+    }
+
     const raw = mod.rawRolls ?? mod.rolls;
 
     if (values.length !== mod.rolls.length || raw.length !== values.length) {
@@ -141,8 +145,9 @@ export function rawModValues(mod: ModInfo, values: number[]): number[] | null {
 }
 
 /**
- * A planned item's explicit mods: a catalogue mod at its rolled values, its whole range
- * when they do not convert, and its stored text when the catalogue does not know it.
+ * A planned item's explicit mods: a catalogue mod at its rolled values; its stored
+ * text (the value it rolled) when they do not convert to the raw scale, or the
+ * catalogue does not know it.
  */
 export function planModSources(
     stats: ItemMod[],
@@ -150,18 +155,17 @@ export function planModSources(
 ): ItemModSource[] {
     return stats.flatMap((stat): ItemModSource[] => {
         const mod = stat.modId ? mods[stat.modId] : undefined;
+        const values = mod ? rawModValues(mod, stat.values) : null;
 
-        if (!mod) {
-            return stat.text ? [{ text: stat.text }] : [];
+        if (mod && values) {
+            return [{ id: mod.id, mod: tooltipMod(mod), values }];
         }
 
-        return [
-            {
-                id: mod.id,
-                mod: tooltipMod(mod),
-                values: rawModValues(mod, stat.values) ?? undefined,
-            },
-        ];
+        if (stat.text) {
+            return [{ text: stat.text }];
+        }
+
+        return mod ? [{ id: mod.id, mod: tooltipMod(mod) }] : [];
     });
 }
 
