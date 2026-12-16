@@ -998,6 +998,11 @@
     .poe2-tooltip__title {
     font-family: 'Fontin', Georgia, serif;
 }
+/* An image inside a tooltip line (a granted skill's icon) flows with the text:
+   Tailwind's preflight would make it a block on a line of its own. */
+.game-tooltip .poe2-tooltip__image {
+    display: inline;
+}
 /* An item's tooltip has no art behind its body (a gem's has): a darker backdrop
    keeps the paper-doll under it from showing through. */
 .game-tooltip[data-frame='item'] {
