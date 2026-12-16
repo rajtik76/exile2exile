@@ -394,6 +394,15 @@ it('breaks multi-line mod and implicit text with real line breaks, never a liter
         ->and($modLines->contains(fn (string $line): bool => str_contains($line, "\n")))->toBeTrue();
 });
 
+it('files every item under the gear category the app\'s slots filter on', function () {
+    $items = collect(gameData('resources/poe2/ggpk/items.json'));
+    $gearClasses = ['Body Armour', 'Helmet', 'Gloves', 'Boots', 'Amulet', 'Ring', 'Belt', 'One Hand Mace', 'Two Hand Sword', 'Bow', 'Sceptre', 'LifeFlask', 'UtilityFlask'];
+
+    expect($items->reject(fn (array $item): bool => array_key_exists('gearCategory', $item))->keys()->all())->toBe([])
+        ->and($items->filter(fn (array $item): bool => in_array($item['itemClass'] ?? null, $gearClasses, true) && ! is_string($item['gearCategory']))->keys()->all())->toBe([])
+        ->and($items->filter(fn (array $item): bool => ($item['rarity'] ?? null) === 'unique' && $item['gearCategory'] !== ($item['category'] ?? null))->keys()->all())->toBe([]);
+});
+
 it("ships the mod of every base's implicit and the descriptions mods and augments are written through", function () {
     $implicitMods = gameData('resources/poe2/ggpk/implicit_mods.json');
     $implicitIds = collect(gameData('resources/poe2/ggpk/items.json'))->flatMap(fn (array $item): array => $item['implicits'] ?? [])->unique();

@@ -38,9 +38,9 @@ final readonly class GameDataStore
      * tooltip gem entry carries `skillTypes` and `supportRule`. v14: it carries
      * `supportRequirement`. v15: it carries `req`. v16: gems carry
      * `offered`. v17: gems carry `variant`. v18: items carry the tooltip-core item and
-     * their implicits' mods. v19: the tooltip item carries `flask` and `grantedSkills`. v20: and `tags`, `modDomain`. v21: no `modDomain`. v22: trap tools carry the Trap category. v23: categories are item-extractor's `gearCategory`.
+     * their implicits' mods. v19: the tooltip item carries `flask` and `grantedSkills`. v20: and `tags`, `modDomain`. v21: no `modDomain`. v22: trap tools carry the Trap category. v23: categories are item-extractor's `gearCategory`. v24: an unknown implicit id is left out.
      */
-    public const string CACHE_SCHEMA = 'v23';
+    public const string CACHE_SCHEMA = 'v24';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

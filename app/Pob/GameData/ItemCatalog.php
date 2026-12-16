@@ -16,6 +16,56 @@ namespace App\Pob\GameData;
 final class ItemCatalog
 {
     /**
+     * A base's gear category by its GGPK item class, for an era's data from before
+     * item-extractor gave `gearCategory`: the same vocabulary, one- and two-handed
+     * weapons under one category, non-gear classes absent.
+     *
+     * @var array<string, string>
+     */
+    private const array LEGACY_CLASS_CATEGORY = [
+        'Body Armour' => 'Body Armour',
+        'Helmet' => 'Helmet',
+        'Gloves' => 'Gloves',
+        'Boots' => 'Boots',
+        'Amulet' => 'Amulet',
+        'Ring' => 'Ring',
+        'Belt' => 'Belt',
+        'Talisman' => 'Talisman',
+        'Shield' => 'Shield',
+        'TowerShield' => 'Shield',
+        'CrestShield' => 'Shield',
+        'Targe' => 'Shield',
+        'Buckler' => 'Shield',
+        'Focus' => 'Focii',
+        'Quiver' => 'Quiver',
+        'One Hand Mace' => 'Mace',
+        'Two Hand Mace' => 'Mace',
+        'One Hand Axe' => 'Axe',
+        'Two Hand Axe' => 'Axe',
+        'One Hand Sword' => 'Sword',
+        'Two Hand Sword' => 'Sword',
+        'Claw' => 'Claw',
+        'Dagger' => 'Dagger',
+        'Flail' => 'Flail',
+        'Spear' => 'Spear',
+        'Bow' => 'Bow',
+        'Crossbow' => 'Crossbow',
+        'Staff' => 'Staff',
+        'Warstaff' => 'Warstaff',
+        'Sceptre' => 'Sceptre',
+        'Wand' => 'Wand',
+        'TrapTool' => 'Trap',
+        // Life and mana flasks are separate slot categories so a life-flask slot never
+        // offers a mana flask (and vice versa); they still share the "Flask" mod domain.
+        'LifeFlask' => 'Life Flask',
+        'ManaFlask' => 'Mana Flask',
+        // Utility flasks are PoE2's charms (they take the charm slots), even though they
+        // share the flask mod domain - the category is the slot grouping, not the domain.
+        'UtilityFlask' => 'Charm',
+        'Jewel' => 'Jewel',
+    ];
+
+    /**
      * @var array<string, ?string>|null Base type display name => icon web path (or null).
      */
     private ?array $itemIndex = null;
@@ -590,14 +640,16 @@ final class ItemCatalog
             $tags[$name] = is_array($value['tags'] ?? null)
                 ? array_values(array_filter($value['tags'], is_string(...)))
                 : [];
-            // Implicits are `Mods.Id`s; an era's data from before that holds the lines.
+            // Implicits are `Mods.Id`s; an era's data from before that (no
+            // implicit_mods.json) holds the lines.
             $implicitEntries = is_array($value['implicits'] ?? null)
                 ? array_values(array_filter($value['implicits'], is_string(...)))
                 : [];
+            // An id the mods do not know is left out (build-data reports it), not shown.
             $implicitIds = array_values(array_filter($implicitEntries, static fn (string $entry): bool => isset($implicitMods[$entry])));
-            $implicits[$name] = $implicitIds === $implicitEntries && $implicitIds !== []
-                ? array_merge(...array_map(static fn (string $id): array => $implicitMods[$id]['stats'], $implicitIds))
-                : $implicitEntries;
+            $implicits[$name] = $implicitMods === []
+                ? $implicitEntries
+                : array_merge([], ...array_map(static fn (string $id): array => $implicitMods[$id]['stats'], $implicitIds));
 
             $classLabel = $value['classLabel'] ?? null;
             $classLabelMarkup = $value['classLabelMarkup'] ?? null;
@@ -618,9 +670,15 @@ final class ItemCatalog
             $classes[$name] = is_string($class) && $class !== '' ? $class : null;
 
             // The gear slot item-extractor files a base or a unique under ("Mace" for
-            // one- and two-handed maces alike, null for non-gear); an era's data from
-            // before it carries a unique's `category` alone.
-            $category = $value['gearCategory'] ?? $value['category'] ?? null;
+            // one- and two-handed maces alike, null for non-gear). An era's data from
+            // before it has a unique's `category` and a base's item class alone.
+            if (array_key_exists('gearCategory', $value)) {
+                $category = $value['gearCategory'];
+            } else {
+                $itemClass = $value['itemClass'] ?? null;
+                $category = $value['category'] ?? (is_string($itemClass) ? (self::LEGACY_CLASS_CATEGORY[$itemClass] ?? null) : null);
+            }
+
             $categories[$name] = is_string($category) && $category !== '' ? $category : null;
 
             $flavour = $value['flavourText'] ?? null;

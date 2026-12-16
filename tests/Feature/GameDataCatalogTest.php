@@ -47,7 +47,7 @@ beforeEach(function () {
                 ],
             ],
             'resources/poe2/ggpk/items.json' => [
-                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['+1 to Light Radius'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33]],
+                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['LightRadiusImplicitHelmet1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33]],
                 'Withered Wand' => ['itemClass' => 'Wand', 'gearCategory' => 'Wand', 'modDomain' => 'Item', 'grantedSkills' => [['gem' => 'SkillGemChaosbolt', 'name' => 'Chaos Bolt', 'icon' => 'Art/ChaosBolt.dds', 'maxLevel' => 20]]],
                 'Lesser Life Flask' => ['itemClass' => 'LifeFlask', 'gearCategory' => 'Life Flask', 'modDomain' => 'Flask', 'flask' => ['kind' => 'life', 'recovery' => 50, 'duration' => 30, 'chargesUsed' => 10, 'chargesMax' => 60, 'buff' => null]],
                 'Ruby Ring' => ['itemClass' => 'Ring', 'gearCategory' => 'Ring', 'classLabel' => 'Ring', 'classLabelMarkup' => '[Ring]', 'modDomain' => 'Item', 'dropLevel' => 8, 'implicits' => ['FireResistImplicitRing1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 0]],
@@ -62,6 +62,7 @@ beforeEach(function () {
                 'Thornguard' => ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour', 'flavourText' => ['Guarded by thorns.', 'Forever.']],
             ],
             'resources/poe2/ggpk/implicit_mods.json' => [
+                'LightRadiusImplicitHelmet1' => ['name' => null, 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+1 to Light Radius'], 'rolls' => [['stat' => 'local_light_radius', 'min' => 1, 'max' => 1]]],
                 'FireResistImplicitRing1' => ['name' => null, 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+(20-30)% to Fire Resistance'], 'statsMarkup' => ['+(20-30)% to [Fire] Resistance'], 'rolls' => [['stat' => 'base_fire_damage_resistance_%', 'min' => 20, 'max' => 30]]],
             ],
             'resources/poe2/ggpk/runes.json' => [
@@ -302,12 +303,36 @@ it('passes a flask\'s values, a base\'s granted skills and its mod tags to the t
         ->and($resolver->resolveReference('base', 'Gilded Circlet')['item'] ?? [])->toMatchArray(['tags' => ['helmet', 'int_armour']]);
 });
 
-it('keeps an era\'s implicit lines when its items carry no mod ids', function () {
-    $reference = (new IconResolver)->resolveReference('base', 'Gilded Circlet');
+it('keeps an era\'s implicit lines, and its bases\' categories by item class, from before the extractor gave them', function () {
+    fakeGameData([
+        'resources/poe2/ggpk/items.json' => [
+            'Gilded Circlet' => ['itemClass' => 'Helmet', 'implicits' => ['+1 to Light Radius']],
+            'Forge Maul' => ['itemClass' => 'Two Hand Mace', 'twoHanded' => true],
+        ],
+    ]);
+    $resolver = new IconResolver;
+    $reference = $resolver->resolveReference('base', 'Gilded Circlet');
 
     expect($reference['implicits'] ?? null)->toBe(['+1 to Light Radius'])
         ->and($reference['item']['implicits'] ?? null)->toBe([])
-        ->and($reference['implicitMods'] ?? null)->toBe([]);
+        ->and($reference['implicitMods'] ?? null)->toBe([])
+        ->and($reference['category'] ?? null)->toBe('Helmet')
+        ->and($resolver->resolveReference('base', 'Forge Maul')['category'] ?? null)->toBe('Mace');
+});
+
+it('leaves out an implicit id the mods do not know', function () {
+    fakeGameData([
+        'resources/poe2/ggpk/items.json' => [
+            'Ruby Ring' => ['itemClass' => 'Ring', 'gearCategory' => 'Ring', 'implicits' => ['FireResistImplicitRing1', 'UnknownImplicit']],
+        ],
+        'resources/poe2/ggpk/implicit_mods.json' => [
+            'FireResistImplicitRing1' => ['name' => null, 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+(20-30)% to Fire Resistance'], 'rolls' => [['stat' => 'base_fire_damage_resistance_%', 'min' => 20, 'max' => 30]]],
+        ],
+    ]);
+    $reference = (new IconResolver)->resolveReference('base', 'Ruby Ring');
+
+    expect($reference['implicits'] ?? null)->toBe(['+(20-30)% to Fire Resistance'])
+        ->and($reference['item']['implicits'] ?? null)->toBe(['FireResistImplicitRing1']);
 });
 
 it('leaves a notable sprite null when its art is missing from the atlas or the node has no icon', function () {
