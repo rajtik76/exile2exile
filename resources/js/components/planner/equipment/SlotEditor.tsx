@@ -14,7 +14,7 @@ import {
     familiesInUse as computeFamiliesInUse,
     fullTypesInUse as computeFullTypes,
     normalizeItem,
-    visiblePropFields,
+    PROP_FIELDS,
     withBasePicked,
     withUniqueModValues,
     withVariantPicked,
@@ -220,10 +220,6 @@ export default function SlotEditor({
         reference?.variants,
         item.variant,
     );
-    // The fields gated by the resolved base's own GGPK defensive stats (null when
-    // unresolved, or for a unique with no synced base type yet - every defence field
-    // then stays visible), with a shield-name heuristic as block's fallback.
-    const propFields = visiblePropFields(reference);
 
     // The weapon rows tooltip-core derives (base row + local mods, runes, quality);
     // empty for anything that isn't a weapon (or a Spirit-granting sceptre).
@@ -552,7 +548,7 @@ export default function SlotEditor({
                                 defaultOpen={wide}
                             >
                                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    {propFields.map((field) => (
+                                    {PROP_FIELDS.map((field) => (
                                         <label
                                             key={field.key}
                                             className="flex min-w-0 items-center gap-1.5"

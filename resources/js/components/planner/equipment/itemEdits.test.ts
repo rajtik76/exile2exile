@@ -8,7 +8,6 @@ import {
     familiesInUse,
     fullTypesInUse,
     normalizeItem,
-    visiblePropFields,
     withBasePicked,
     withUniqueModValues,
     withVariantPicked,
@@ -222,44 +221,6 @@ test('reports the generation types at their cap, freeing the row being swapped',
     expect(fullTypesInUse(stats, 1, 0)).toEqual(['suffix']);
     // Rare caps (3 + 3): nothing full.
     expect(fullTypesInUse(stats, 3)).toEqual([]);
-});
-
-test('gates the defence fields by the resolved base and falls back to the shield heuristic', function () {
-    // A pure-evasion base shows only Quality + Evasion.
-    const evasionBase = visiblePropFields(
-        reference({
-            armour: {
-                armour: 0,
-                evasion: 366,
-                energyShield: 0,
-                ward: 0,
-                block: 0,
-            },
-        }),
-    );
-
-    expect(evasionBase.map((field) => field.key)).toEqual([
-        'quality',
-        'evasion',
-    ]);
-
-    // No armour data: every defence shows; block only for shield-like categories.
-    expect(
-        visiblePropFields(reference({ category: 'Shield' })).map(
-            (field) => field.key,
-        ),
-    ).toEqual(['quality', 'armour', 'evasion', 'energyShield', 'block']);
-    expect(
-        visiblePropFields(reference({ category: 'Helmet' })).map(
-            (field) => field.key,
-        ),
-    ).toEqual(['quality', 'armour', 'evasion', 'energyShield']);
-    expect(visiblePropFields(undefined).map((field) => field.key)).toEqual([
-        'quality',
-        'armour',
-        'evasion',
-        'energyShield',
-    ]);
 });
 
 test('picking another variant keeps only the rolled values its lines still carry', () => {

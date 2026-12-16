@@ -170,7 +170,14 @@ function uniqueTooltip(
 
     return itemTooltipSource({
         name: overBase ? (reference.baseType as string) : name,
-        item: reference?.item ?? { ...UNKNOWN_ITEM, rarity: 'unique' },
+        // Its own mods are Path of Building text, which changes none of the base's
+        // numbers: its defences, damage and Spirit would read as final and be wrong.
+        item: {
+            ...(reference?.item ?? { ...UNKNOWN_ITEM, rarity: 'unique' }),
+            armour: null,
+            weapon: null,
+            spirit: 0,
+        },
         rarity: 'unique',
         title: overBase ? name : undefined,
         flavourText: reference?.flavour?.split('\n') ?? null,

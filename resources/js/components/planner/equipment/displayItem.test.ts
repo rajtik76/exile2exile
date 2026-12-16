@@ -435,6 +435,32 @@ test("a unique's granted skills are its own lines, in place of its base's", () =
     expect(lines(display, 'explicits')).toEqual([]);
 });
 
+test("a unique's base numbers stay out: its own mods are text, which changes none", () => {
+    const display = referenceToDisplayItem(
+        uniqueRef({
+            baseType: 'Strider Vest',
+            item: {
+                rarity: 'normal',
+                req: { str: 0, dex: 0, int: 0 },
+                armour: {
+                    armour: 0,
+                    evasion: 366,
+                    energyShield: 0,
+                    ward: 0,
+                    block: 0,
+                },
+                weapon: null,
+                spirit: 0,
+                dropLevel: 1,
+                flavourText: null,
+            },
+        }),
+    );
+
+    expect(display.tooltip.item.armour).toBeNull();
+    expect(display.tooltip.item.weapon).toBeNull();
+});
+
 test("a rune not resolved adds no slots: the others' lines still show for the item's", () => {
     const rune = (id: string): PlanReference => ({
         type: 'rune',

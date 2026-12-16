@@ -168,51 +168,11 @@ export function fullTypesInUse(
 }
 
 /**
- * The item's defensive/quality property fields. `defenceKey` gates a field
- * against the resolved base's own GGPK defensive stats: a base that's purely
- * Evasion (e.g. a dex-armour body armour) only shows the Evasion field,
- * matching how the game's own tooltip never shows a defence type the base
- * doesn't have. `shieldOnly` is the fallback for `block` when the base isn't
- * resolved yet (no GGPK data to gate on at all) - a category-name heuristic
- * (bucklers block; foci/quivers don't).
+ * The item's property fields the editor offers: its quality, which the tooltip
+ * (tooltip-core) applies to the base's defences and damage. The defences themselves
+ * it computes from the base, the mods and the runes, as the game does, so the editor
+ * offers none.
  */
-export const PROP_FIELDS: Array<{
-    key: keyof ItemProps;
-    label: string;
-    shieldOnly?: boolean;
-    defenceKey?: 'armour' | 'evasion' | 'energyShield' | 'block';
-}> = [
+export const PROP_FIELDS: Array<{ key: keyof ItemProps; label: string }> = [
     { key: 'quality', label: 'Quality' },
-    { key: 'armour', label: 'Armour', defenceKey: 'armour' },
-    { key: 'evasion', label: 'Evasion', defenceKey: 'evasion' },
-    {
-        key: 'energyShield',
-        label: 'Energy Shield',
-        defenceKey: 'energyShield',
-    },
-    { key: 'block', label: 'Block', shieldOnly: true, defenceKey: 'block' },
 ];
-
-/**
- * The property fields the editor shows for the resolved base: gated by the
- * base's own defensive stats when known, the shield heuristic for block when
- * not, everything else always visible.
- */
-export function visiblePropFields(
-    reference: PlanReference | undefined,
-): typeof PROP_FIELDS {
-    const baseArmour = reference?.armour ?? null;
-    const isShield = /shield|buckler/i.test(reference?.category ?? '');
-
-    return PROP_FIELDS.filter((field) => {
-        if (field.defenceKey && baseArmour) {
-            return baseArmour[field.defenceKey] !== 0;
-        }
-
-        if (field.shieldOnly) {
-            return isShield;
-        }
-
-        return true;
-    });
-}

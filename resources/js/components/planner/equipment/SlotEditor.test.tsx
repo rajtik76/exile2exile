@@ -242,7 +242,7 @@ test('closing (✕) with an invalid value on a freshly opened empty slot clears 
     expect(onClose).not.toHaveBeenCalled();
 });
 
-test('a pure-evasion base only shows the Evasion property field, not Armour or Energy Shield', () => {
+test('the editor offers the quality, not the defences the tooltip computes', () => {
     renderEditor(
         itemWith({
             rarity: 'normal',
@@ -252,18 +252,9 @@ test('a pure-evasion base only shows the Evasion property field, not Armour or E
     );
 
     expect(screen.getByText('Quality')).toBeTruthy();
-    expect(screen.getByText('Evasion')).toBeTruthy();
+    expect(screen.queryByText('Evasion')).toBeNull();
     expect(screen.queryByText('Armour')).toBeNull();
     expect(screen.queryByText('Energy Shield')).toBeNull();
-});
-
-test('an unresolved/unique base shows every property field (no defensive data to gate on)', () => {
-    renderEditor(itemWith());
-
-    expect(screen.getByText('Quality')).toBeTruthy();
-    expect(screen.getByText('Armour')).toBeTruthy();
-    expect(screen.getByText('Evasion')).toBeTruthy();
-    expect(screen.getByText('Energy Shield')).toBeTruthy();
 });
 
 test('a weapon base shows its derived weapon-stat lines, read-only', () => {
