@@ -21,6 +21,7 @@ import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useSupportSkills } from '@/components/planner/SupportSkillsContext';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
+import { useGemTooltip } from '@/lib/gemTooltip';
 import { baseImplicitSources, itemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import { supportBracketsFor, supportPanelFor } from '@/lib/supportSkills';
@@ -260,6 +261,7 @@ export default function ReferenceTooltip({
     const advanced = pin.frozen && heldAt !== null;
     // Fetched the first time such a tooltip opens, not with the page.
     const tooltipData = useTooltipData(drawnByToolkit && cursor !== null);
+    const gemTooltip = useGemTooltip(tooltipData);
     // Until the tooltip data is in, or when it cannot build this reference (data
     // it lacks), the app's own card shows the reference instead of nothing.
     const builtTooltip = useMemo(() => {
@@ -390,6 +392,7 @@ export default function ReferenceTooltip({
                                 data={tooltipData}
                                 artUrl={tooltipArtUrl}
                                 className="game-tooltip"
+                                gemTooltip={gemTooltip}
                                 pin={
                                     coarsePointer
                                         ? undefined

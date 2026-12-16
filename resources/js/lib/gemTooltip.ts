@@ -1,0 +1,105 @@
+import { buildTooltip } from '@poe2-toolkit/tooltip-core';
+import type { GemLink, TooltipData } from '@poe2-toolkit/tooltip-core';
+import type { GemPopup } from '@poe2-toolkit/tooltip-react';
+import { useCallback, useEffect, useState } from 'react';
+import { refKey } from '@/lib/planReferences';
+import type { PlanReference } from '@/lib/planReferences';
+import { fetchReferences } from '@/lib/resolveReferences';
+import { tooltipArtUrl } from '@/lib/tooltipData';
+
+/**
+ * The gems an item's "Grants Skill" line links to, by gem-extractor's key: resolved
+ * once through the reference endpoint and shared by every tooltip. `null` is a key
+ * the server does not know.
+ */
+const gems = new Map<string, PlanReference | null>();
+const requested = new Set<string>();
+const listeners = new Set<() => void>();
+let batch: string[] = [];
+
+/** Fetch the gems asked for in one tick together, then tell every tooltip. */
+function request(key: string): void {
+    if (requested.has(key)) {
+        return;
+    }
+
+    requested.add(key);
+    batch.push(key);
+
+    if (batch.length > 1) {
+        return;
+    }
+
+    queueMicrotask(() => {
+        const keys = batch;
+        batch = [];
+
+        void fetchReferences(keys.map((id) => ({ type: 'gem', id }))).then(
+            (references) => {
+                for (const id of keys) {
+                    gems.set(id, references[refKey('gem', id)] ?? null);
+                }
+
+                listeners.forEach((listener) => listener());
+            },
+        );
+    });
+}
+
+/**
+ * tooltip-react's `gemTooltip`: the tooltip of the gem a "Grants Skill" line names,
+ * at the item's level of it when the item gives one. Null until the gem has loaded
+ * (the callback changes then, so the open popup draws it) and for a gem the data
+ * cannot build.
+ */
+export function useGemTooltip(
+    data: TooltipData | null,
+): (gem: GemLink) => GemPopup | null {
+    const [version, setVersion] = useState(0);
+
+    useEffect(() => {
+        const listener = () => setVersion((current) => current + 1);
+        listeners.add(listener);
+
+        return () => {
+            listeners.delete(listener);
+        };
+    }, []);
+
+    return useCallback(
+        (gem: GemLink): GemPopup | null => {
+            const reference = gems.get(gem.key);
+
+            if (reference === undefined) {
+                request(gem.key);
+
+                return null;
+            }
+
+            if (!data || !reference?.gem) {
+                return null;
+            }
+
+            try {
+                return {
+                    tooltip: buildTooltip(
+                        {
+                            kind: 'gem',
+                            gem: reference.gem,
+                            scaling: reference.scaling ?? undefined,
+                            requirement: reference.requirement ?? undefined,
+                            level: gem.level,
+                        },
+                        data,
+                    ),
+                    artUrl: tooltipArtUrl,
+                };
+            } catch {
+                return null;
+            }
+        },
+        // `version` changes when gems land, so tooltip-react asks again.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [data, version],
+    );
+}

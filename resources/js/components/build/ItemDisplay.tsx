@@ -12,6 +12,7 @@ import {
 import { rarityTone } from '@/components/build/tooltip';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
+import { useGemTooltip } from '@/lib/gemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
@@ -427,6 +428,7 @@ export function ItemCard({
 }) {
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
+    const gemTooltip = useGemTooltip(tooltipData);
     // The ladders load the first time the advanced view shows; until then no tiers.
     const modLadders = useModLadders(advanced);
     const tooltip = useMemo(() => {
@@ -460,6 +462,7 @@ export function ItemCard({
                 artUrl={tooltipArtUrl}
                 className="game-tooltip"
                 pin={pin}
+                gemTooltip={gemTooltip}
             />
         );
     }
