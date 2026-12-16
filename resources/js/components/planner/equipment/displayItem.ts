@@ -147,7 +147,9 @@ function uniqueTooltip(
 
     return itemTooltipSource({
         name: overBase ? (reference.baseType as string) : name,
-        item: reference?.item ?? { ...UNKNOWN_ITEM, rarity: 'unique' },
+        // Its own lines name the skills it grants ("Grants Skill: ..."), not
+        // always its base's (Guiding Palm's variants), so the base's stay out.
+        item: { ...(reference?.item ?? UNKNOWN_ITEM), grantedSkills: [] },
         rarity: 'unique',
         title: overBase ? name : undefined,
         flavourText: reference?.flavour?.split('\n') ?? null,

@@ -48,6 +48,8 @@ beforeEach(function () {
             ],
             'resources/poe2/ggpk/items.json' => [
                 'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['+1 to Light Radius'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33]],
+                'Withered Wand' => ['itemClass' => 'Wand', 'modDomain' => 'Item', 'grantedSkills' => [['gem' => 'SkillGemChaosbolt', 'name' => 'Chaos Bolt', 'icon' => 'Art/ChaosBolt.dds', 'maxLevel' => 20]]],
+                'Lesser Life Flask' => ['itemClass' => 'LifeFlask', 'modDomain' => 'Flask', 'flask' => ['kind' => 'life', 'recovery' => 50, 'duration' => 30, 'chargesUsed' => 10, 'chargesMax' => 60, 'buff' => null]],
                 'Ruby Ring' => ['itemClass' => 'Ring', 'classLabel' => 'Ring', 'classLabelMarkup' => '[Ring]', 'modDomain' => 'Item', 'dropLevel' => 8, 'implicits' => ['FireResistImplicitRing1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 0]],
                 'Strider Vest' => ['icon' => 'Armours/Vest.png', 'itemClass' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour', 'dex_armour']],
                 'Painted Tower Shield' => ['itemClass' => 'TowerShield', 'modDomain' => 'Item'],
@@ -273,6 +275,14 @@ it('resolves a base reference with the item tooltip-core draws and its implicits
         ])
         ->and(array_keys($reference['implicitMods'] ?? []))->toBe(['FireResistImplicitRing1'])
         ->and($reference['implicitMods']['FireResistImplicitRing1']['statsMarkup'] ?? null)->toBe(['+(20-30)% to [Fire] Resistance']);
+});
+
+it('passes a flask\'s values and a base\'s granted skills to the tooltip item', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('base', 'Lesser Life Flask')['item']['flask'] ?? null)->toMatchArray(['kind' => 'life', 'recovery' => 50, 'chargesMax' => 60])
+        ->and($resolver->resolveReference('base', 'Withered Wand')['item']['grantedSkills'][0]['name'] ?? null)->toBe('Chaos Bolt')
+        ->and($resolver->resolveReference('base', 'Ruby Ring')['item'] ?? [])->toHaveKey('flask', null);
 });
 
 it('keeps an era\'s implicit lines when its items carry no mod ids', function () {

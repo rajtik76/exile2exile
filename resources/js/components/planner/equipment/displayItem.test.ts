@@ -399,3 +399,40 @@ test("a base's implicits are its implicit mods, or an era's lines without them",
     expect(lines(display, 'implicits')).toEqual(['FireResistImplicitRing1']);
     expect(lines(era, 'implicits')).toEqual(['+(20-30)% to Fire Resistance']);
 });
+
+test("a unique's granted skills are its own lines, not its base's", () => {
+    const display = referenceToDisplayItem(
+        uniqueRef({
+            baseType: 'Shrine Sceptre',
+            item: {
+                rarity: 'normal',
+                req: { str: 0, dex: 0, int: 0 },
+                armour: null,
+                weapon: null,
+                spirit: 100,
+                dropLevel: 1,
+                flavourText: null,
+                grantedSkills: [
+                    {
+                        gem: 'SkillGemPurityOfFire',
+                        name: 'Purity of Fire',
+                        icon: null,
+                        maxLevel: 20,
+                    },
+                ],
+            },
+            modLines: [
+                {
+                    key: 'Grants Skill: Level # Purity of Ice',
+                    template: 'Grants Skill: Level (1-20) Purity of Ice',
+                    rolls: [{ min: 1, max: 20 }],
+                },
+            ],
+        }),
+    );
+
+    expect(display.tooltip.item.grantedSkills).toEqual([]);
+    expect(lines(display, 'explicits')).toEqual([
+        'Grants Skill: Level (1-20) Purity of Ice',
+    ]);
+});

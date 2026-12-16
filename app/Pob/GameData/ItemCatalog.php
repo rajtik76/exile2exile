@@ -10,7 +10,8 @@ namespace App\Pob\GameData;
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>}
+ * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>}
  */
 final class ItemCatalog
 {
@@ -127,8 +128,7 @@ final class ItemCatalog
     private ?array $implicitIndex = null;
 
     /**
-     * @var array<string, array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>}>|null
-     *                                                                                                                         Display name => the tooltip fields no other index holds.
+     * @var array<string, TooltipFields>|null Display name => the tooltip fields no other index holds.
      */
     private ?array $tooltipIndex = null;
 
@@ -367,6 +367,8 @@ final class ItemCatalog
             'dropLevel' => $tooltip['dropLevel'],
             'flavourText' => $flavour !== null ? explode("\n", $flavour) : null,
             'implicits' => $tooltip['implicits'],
+            'flask' => $tooltip['flask'],
+            'grantedSkills' => $tooltip['grantedSkills'],
         ];
     }
 
@@ -600,7 +602,7 @@ final class ItemCatalog
      *     rarity: array<string, string>,
      *     tag: array<string, list<string>>,
      *     implicit: array<string, list<string>>,
-     *     tooltip: array<string, array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>}>,
+     *     tooltip: array<string, TooltipFields>,
      *     implicitMods: array<string, ImplicitMod>,
      *     modDomain: array<string, ?string>,
      * }
@@ -652,6 +654,12 @@ final class ItemCatalog
                 'classLabelMarkup' => is_string($classLabelMarkup) && $classLabelMarkup !== '' ? $classLabelMarkup : null,
                 'dropLevel' => is_numeric($value['dropLevel'] ?? null) ? (int) $value['dropLevel'] : 0,
                 'implicits' => $implicitIds,
+                // A flask's or charm's values and the skills a base grants, as
+                // item-extractor writes them: tooltip-core reads them as they are.
+                'flask' => is_array($value['flask'] ?? null) ? $value['flask'] : null,
+                'grantedSkills' => is_array($value['grantedSkills'] ?? null)
+                    ? array_values(array_filter($value['grantedSkills'], is_array(...)))
+                    : [],
             ];
 
             $class = $value['itemClass'] ?? null;
