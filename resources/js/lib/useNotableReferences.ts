@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { xsrfToken } from '@/lib/csrf';
 import { refKey } from '@/lib/planReferences';
-import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
-import { resolve as resolveReferences } from '@/routes/planner/references';
+import type { PlanReference } from '@/lib/planReferences';
+import { fetchReferences } from '@/lib/resolveReferences';
 
 /**
  * Resolve notable/keystone display data (name, sprite icon, tooltip) by name via the
@@ -35,46 +34,28 @@ export function useNotableReferences(
 
         let cancelled = false;
 
-        void fetch(resolveReferences.url(), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-XSRF-TOKEN': xsrfToken(),
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify({
-                refs: missing.map((name) => ({ type: 'notable', id: name })),
-            }),
-        })
-            .then((response) =>
-                response.ok
-                    ? (response.json() as Promise<{
-                          references?: ReferenceMap;
-                      }>)
-                    : { references: {} },
-            )
-            .then((body) => {
-                if (cancelled || !body.references) {
-                    return;
+        void fetchReferences(
+            missing.map((name) => ({ type: 'notable', id: name })),
+        ).then((references) => {
+            if (cancelled) {
+                return;
+            }
+
+            const added: Record<string, PlanReference> = {};
+
+            for (const name of missing) {
+                const reference = references[refKey('notable', name)];
+
+                if (reference) {
+                    cache.set(name, reference);
+                    added[name] = reference;
                 }
+            }
 
-                const added: Record<string, PlanReference> = {};
-
-                for (const name of missing) {
-                    const reference = body.references[refKey('notable', name)];
-
-                    if (reference) {
-                        cache.set(name, reference);
-                        added[name] = reference;
-                    }
-                }
-
-                if (Object.keys(added).length > 0) {
-                    setFetched((previous) => ({ ...previous, ...added }));
-                }
-            })
-            .catch(() => {});
+            if (Object.keys(added).length > 0) {
+                setFetched((previous) => ({ ...previous, ...added }));
+            }
+        });
 
         return () => {
             cancelled = true;
