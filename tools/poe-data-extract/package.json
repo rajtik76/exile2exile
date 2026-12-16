@@ -11,13 +11,13 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "file:../../../poe2-toolkit-packs/items-50-54-rc4/poe2-toolkit-gem-extractor-2.11.2-rc.4.tgz",
-    "@poe2-toolkit/ggpk": "file:../../../poe2-toolkit-packs/items-50-54-rc4/poe2-toolkit-ggpk-1.11.0-rc.4.tgz",
-    "@poe2-toolkit/item-extractor": "file:../../../poe2-toolkit-packs/items-50-54-rc4/poe2-toolkit-item-extractor-1.4.0-rc.4.tgz",
-    "@poe2-toolkit/mod-extractor": "file:../../../poe2-toolkit-packs/items-50-54-rc4/poe2-toolkit-mod-extractor-1.4.0-rc.4.tgz",
-    "@poe2-toolkit/rune-extractor": "file:../../../poe2-toolkit-packs/items-50-54-rc4/poe2-toolkit-rune-extractor-1.5.0-rc.4.tgz",
-    "@poe2-toolkit/tooltip-core": "file:../../../poe2-toolkit-packs/items-50-54-rc4/poe2-toolkit-tooltip-core-0.6.0-rc.4.tgz",
-    "@poe2-toolkit/tooltip-extractor": "file:../../../poe2-toolkit-packs/items-50-54-rc4/poe2-toolkit-tooltip-extractor-0.7.0-rc.4.tgz",
+    "@poe2-toolkit/gem-extractor": "file:../../../poe2-toolkit-packs/items-52-rc5/poe2-toolkit-gem-extractor-2.11.2-rc.5.tgz",
+    "@poe2-toolkit/ggpk": "file:../../../poe2-toolkit-packs/items-52-rc5/poe2-toolkit-ggpk-1.11.0-rc.5.tgz",
+    "@poe2-toolkit/item-extractor": "file:../../../poe2-toolkit-packs/items-52-rc5/poe2-toolkit-item-extractor-1.4.0-rc.5.tgz",
+    "@poe2-toolkit/mod-extractor": "file:../../../poe2-toolkit-packs/items-52-rc5/poe2-toolkit-mod-extractor-1.4.0-rc.5.tgz",
+    "@poe2-toolkit/rune-extractor": "file:../../../poe2-toolkit-packs/items-52-rc5/poe2-toolkit-rune-extractor-1.5.0-rc.5.tgz",
+    "@poe2-toolkit/tooltip-core": "file:../../../poe2-toolkit-packs/items-52-rc5/poe2-toolkit-tooltip-core-0.6.0-rc.5.tgz",
+    "@poe2-toolkit/tooltip-extractor": "file:../../../poe2-toolkit-packs/items-52-rc5/poe2-toolkit-tooltip-extractor-0.7.0-rc.5.tgz",
     "@poe2-toolkit/tree-extractor": "^2.5.0",
     "sharp": "^0.35.6"
   }
