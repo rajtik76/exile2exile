@@ -3,6 +3,7 @@ import type { Item, Rune } from '@/components/build/ItemDisplay';
 import { augmentSlots } from '@/lib/augmentSlots';
 import {
     baseImplicitSources,
+    grantedSkillSources,
     itemTooltipSource,
     planModSources,
     textSources,
@@ -144,35 +145,32 @@ function uniqueTooltip(
 ): ItemTooltipSource {
     const name = reference?.name ?? fallbackName;
     const overBase = reference?.baseType != null && reference.baseType !== name;
+    const lines = (all: UniqueModLine[]) =>
+        renderUniqueLines(
+            activeUniqueLines(all, reference?.variants, variant),
+            uniqueMods,
+        );
+    // Its own "Grants Skill" lines name the skills it grants, not always its base's
+    // (Guiding Palm's variants): they replace the base's in tooltip-core's section.
+    const baseSkills = reference?.item?.grantedSkills ?? [];
+    const implicits = grantedSkillSources(
+        lines(reference?.implicitLines ?? []),
+        baseSkills,
+    );
+    const explicits = grantedSkillSources(
+        lines(reference?.modLines ?? []),
+        baseSkills,
+    );
 
     return itemTooltipSource({
         name: overBase ? (reference.baseType as string) : name,
-        // Its own lines name the skills it grants ("Grants Skill: ..."), not
-        // always its base's (Guiding Palm's variants), so the base's stay out.
-        item: { ...(reference?.item ?? UNKNOWN_ITEM), grantedSkills: [] },
+        item: reference?.item ?? { ...UNKNOWN_ITEM, rarity: 'unique' },
         rarity: 'unique',
         title: overBase ? name : undefined,
         flavourText: reference?.flavour?.split('\n') ?? null,
-        implicits: textSources(
-            renderUniqueLines(
-                activeUniqueLines(
-                    reference?.implicitLines ?? [],
-                    reference?.variants,
-                    variant,
-                ),
-                uniqueMods,
-            ),
-        ),
-        explicits: textSources(
-            renderUniqueLines(
-                activeUniqueLines(
-                    reference?.modLines ?? [],
-                    reference?.variants,
-                    variant,
-                ),
-                uniqueMods,
-            ),
-        ),
+        implicits: textSources(implicits.lines),
+        explicits: textSources(explicits.lines),
+        grantedSkills: [...implicits.skills, ...explicits.skills],
         ...extra,
     });
 }

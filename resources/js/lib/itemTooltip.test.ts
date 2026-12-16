@@ -5,6 +5,7 @@ import {
     NO_STAT_DESCRIPTIONS,
 } from '@/components/build/itemTooltipData.fixture';
 import {
+    grantedSkillSources,
     itemTooltipSource,
     rawModValues,
     textSources,
@@ -106,4 +107,34 @@ test('a line known only as text shows as written in the tooltip', () => {
 
     expect(text).toContain('Used when you start Bleeding');
     expect(text).toContain('Creates Consecrated Ground on use');
+});
+
+test("a unique's Grants Skill lines become its granted skills, its base's by their gem", () => {
+    const base = [
+        {
+            gem: 'SkillGemPurityOfFire',
+            name: 'Purity of Fire',
+            icon: null,
+            maxLevel: 20,
+        },
+    ];
+
+    expect(
+        grantedSkillSources(
+            [
+                'Grants Skill: Level 15 Purity of Fire',
+                'Grants Skill: Level (1-20) Purity of Ice',
+                'Grants Skill: Raise Shield',
+                '+40 to Spirit',
+            ],
+            base,
+        ),
+    ).toEqual({
+        lines: ['+40 to Spirit'],
+        skills: [
+            { gem: 'SkillGemPurityOfFire', level: 15 },
+            { name: 'Purity of Ice' },
+            { name: 'Raise Shield' },
+        ],
+    });
 });

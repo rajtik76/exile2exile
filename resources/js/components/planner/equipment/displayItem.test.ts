@@ -400,7 +400,7 @@ test("a base's implicits are its implicit mods, or an era's lines without them",
     expect(lines(era, 'implicits')).toEqual(['+(20-30)% to Fire Resistance']);
 });
 
-test("a unique's granted skills are its own lines, not its base's", () => {
+test("a unique's granted skills are its own lines, in place of its base's", () => {
     const display = referenceToDisplayItem(
         uniqueRef({
             baseType: 'Shrine Sceptre',
@@ -431,8 +431,6 @@ test("a unique's granted skills are its own lines, not its base's", () => {
         }),
     );
 
-    expect(display.tooltip.item.grantedSkills).toEqual([]);
-    expect(lines(display, 'explicits')).toEqual([
-        'Grants Skill: Level (1-20) Purity of Ice',
-    ]);
+    expect(display.tooltip.grantedSkills).toEqual([{ name: 'Purity of Ice' }]);
+    expect(lines(display, 'explicits')).toEqual([]);
 });

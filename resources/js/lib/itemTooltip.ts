@@ -4,8 +4,10 @@ import type {
     ItemElement,
     ItemTooltipInput,
     ItemValue,
+    TooltipGrantedItemSkill,
     TooltipItem,
     TooltipItemAugment,
+    TooltipItemGrantedSkill,
     TooltipItemMod,
     TooltipMod,
     TooltipRarity,
@@ -182,6 +184,47 @@ export function textSources(lines: string[]): ItemModSource[] {
     return lines.map((text) => ({ text }));
 }
 
+/** A Path of Building "Grants Skill" line: its level, a number or a range, and the skill. */
+const GRANTS_SKILL = /^Grants Skill: (?:Level (\S+) )?(.+)$/;
+
+/**
+ * A unique's Path of Building lines with its "Grants Skill" lines taken out as the
+ * skills tooltip-core draws in their own section: a skill its base grants by its gem
+ * (its icon and level range from the base), a level only where the line has a single
+ * one (a rolled value, not a range).
+ */
+export function grantedSkillSources(
+    lines: string[],
+    baseSkills: readonly TooltipGrantedItemSkill[] = [],
+): { lines: string[]; skills: TooltipItemGrantedSkill[] } {
+    const rest: string[] = [];
+    const skills: TooltipItemGrantedSkill[] = [];
+
+    for (const line of lines) {
+        const match = GRANTS_SKILL.exec(line);
+
+        if (!match) {
+            rest.push(line);
+
+            continue;
+        }
+
+        const [, level, name] = match;
+        const gem = baseSkills.find((skill) => skill.name === name)?.gem;
+        const fixedLevel =
+            level !== undefined && /^\d+$/.test(level)
+                ? Number(level)
+                : undefined;
+
+        skills.push({
+            ...(gem ? { gem } : { name }),
+            ...(fixedLevel !== undefined ? { level: fixedLevel } : {}),
+        });
+    }
+
+    return { lines: rest, skills };
+}
+
 /** What an item's tooltip is made of, its mods as {@link ItemModSource}s. */
 export interface ItemTooltipParts {
     name: string;
@@ -195,6 +238,7 @@ export interface ItemTooltipParts {
     explicits: ItemModSource[];
     augments?: TooltipItemAugment[];
     augmentSlots?: string[];
+    grantedSkills?: TooltipItemGrantedSkill[];
 }
 
 /**
@@ -214,6 +258,7 @@ export function itemTooltipSource({
     explicits,
     augments,
     augmentSlots,
+    grantedSkills,
 }: ItemTooltipParts): ItemTooltipSource {
     const mods: Record<string, TooltipMod> = {};
 
@@ -246,6 +291,7 @@ export function itemTooltipSource({
         explicits: named(explicits),
         augments,
         augmentSlots,
+        grantedSkills,
     };
 }
 
