@@ -151,6 +151,21 @@ writeJson('implicit_mods', implicitMods);
 mkdirSync(TREE_PUBLIC, { recursive: true });
 writeFileSync(join(TREE_PUBLIC, 'tooltips.json'), JSON.stringify(tooltips.data));
 writeFileSync(join(TREE_PUBLIC, 'stat-descriptions.json'), JSON.stringify(statDescriptions));
+// What the advanced (Alt) item view counts a mod's tier from (tooltip-core's gameTier):
+// each affix's ladder fields as mod-extractor gives them, its own domain and spawn
+// weights, not the catalogue's folded domain or overlay weights.
+writeFileSync(
+    join(TREE_PUBLIC, 'mod-tiers.json'),
+    JSON.stringify(
+        Object.fromEntries(
+            mods.map(({ id }) => {
+                const { domain, generationType, group, level, tier, spawnWeights } = modData[id];
+
+                return [id, { domain, generationType, group, level, tier, spawnWeights }];
+            }),
+        ),
+    ),
+);
 
 // --- icons --------------------------------------------------------------------
 // Every referenced icon must decode from the CDN; no committed fallback. Fail loud
@@ -251,7 +266,7 @@ console.log(
     `mods: ${mods.length} item affixes, ${Object.keys(implicitMods).length} implicit mods (${unresolvedImplicits.length} unresolved${unresolvedImplicits.length > 0 ? `: ${unresolvedImplicits.join(', ')}` : ''}), descriptions for ${Object.keys(statDescriptions[0].stats).length} mod and ${Object.keys(statDescriptions[1].stats).length} augment stats`,
 );
 
-// tooltips.json, stat-descriptions.json and the GGPK JSON feed the cache-busting hash, and build-data can run
+// tooltips.json, stat-descriptions.json, mod-tiers.json and the GGPK JSON feed the cache-busting hash, and build-data can run
 // without publish.mjs after it, so re-stamp once everything above succeeded. The patch
 // stays the published tree's: only publish.mjs moves it, together with the tree.
 restampData(patch);
