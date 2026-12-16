@@ -68,6 +68,66 @@ export function dismissPinnedTooltip() {
  */
 export const TooltipSideContext = createContext<'left' | 'right' | null>(null);
 
+/**
+ * How far a sideways tooltip, centred on its trigger, moves down to clear a bar stuck
+ * to the top of the page (a `data-sticky-top` element above the trigger, which paints
+ * over it) and up to stay inside the viewport. Measured whenever the panel shows or
+ * changes size: it is `display: none` until hovered.
+ */
+function useStickyClearance(
+    ref: React.RefObject<HTMLDivElement | null>,
+    enabled: boolean,
+): number {
+    const [nudge, setNudge] = useState(0);
+
+    useEffect(() => {
+        const panel = ref.current;
+
+        if (!enabled || !panel || typeof ResizeObserver === 'undefined') {
+            setNudge(0);
+
+            return;
+        }
+
+        const fit = () => {
+            const rect = panel.getBoundingClientRect();
+            const trigger = panel.parentElement?.getBoundingClientRect();
+
+            if (rect.height === 0 || !trigger) {
+                return;
+            }
+
+            const bars = [
+                ...document.querySelectorAll<HTMLElement>('[data-sticky-top]'),
+            ]
+                .map((bar) => bar.getBoundingClientRect())
+                .filter((bar) => bar.top <= trigger.top);
+            const safeTop = Math.max(0, ...bars.map((bar) => bar.bottom));
+
+            setNudge((current) => {
+                const top = rect.top - current;
+                const down = Math.max(0, safeTop - top);
+                const up = Math.max(
+                    0,
+                    Math.min(
+                        rect.bottom - current + down - window.innerHeight,
+                        top + down - safeTop,
+                    ),
+                );
+
+                return down - up;
+            });
+        };
+
+        const observer = new ResizeObserver(fit);
+        observer.observe(panel);
+
+        return () => observer.disconnect();
+    }, [ref, enabled]);
+
+    return nudge;
+}
+
 /** Positioned, hover/focus-revealed tooltip anchored to its trigger. */
 export function HoverTooltip({
     show,
@@ -130,6 +190,8 @@ export function HoverTooltip({
     }, [forcedSide]);
 
     const side = forcedSide ?? autoSide;
+    const sideways = side === 'left' || side === 'right';
+    const nudge = useStickyClearance(ref, sideways);
     const pos =
         side === 'right'
             ? 'top-1/2 left-full ml-2 -translate-y-1/2'
@@ -154,6 +216,7 @@ export function HoverTooltip({
             // placement alike - drop it below the `sm` breakpoint so only the
             // 88vw ceiling governs there.
             className={`${held ? 'pointer-events-auto block' : `pointer-events-none hidden ${show}`} absolute z-[65] w-max max-w-[min(32rem,88vw)] min-w-[26rem] select-text group-focus-within:pointer-events-auto group-focus-within/rune:pointer-events-auto max-sm:min-w-0 ${pos}`}
+            style={nudge !== 0 ? { marginTop: nudge } : undefined}
         >
             {children}
         </div>

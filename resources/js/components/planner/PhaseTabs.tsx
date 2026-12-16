@@ -49,7 +49,7 @@ export default function PhaseTabs({
     const [hidden, setHidden] = useState(!defaultOpen);
 
     return (
-        <div className="sticky top-0 z-[90] -mt-8 mb-8">
+        <div className="sticky top-0 z-[90] -mt-8 mb-8" data-sticky-top>
             {/* Full-bleed bar spanning the viewport (like the top nav), broken out of
                 the page's max-width; content re-centred inside. */}
             {!hidden && (

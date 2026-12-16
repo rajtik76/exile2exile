@@ -150,3 +150,55 @@ test('HoverTooltip still opens to the side with room when one flank has space', 
 
     expect(panel?.className).toContain('right-full');
 });
+
+test('a sideways HoverTooltip moves down clear of a bar stuck to the top', () => {
+    setViewport(1200, 800);
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+        const rect = (top: number, bottom: number, left = 0, right = 100) =>
+            ({
+                top,
+                bottom,
+                left,
+                right,
+                width: right - left,
+                height: bottom - top,
+                x: left,
+                y: top,
+                toJSON() {},
+            }) as DOMRect;
+
+        if (this.hasAttribute('data-sticky-top')) {
+            return rect(0, 60);
+        }
+
+        return this.className.includes('z-[65]')
+            ? rect(10, 300, 200, 500)
+            : rect(100, 140, 100, 140);
+    };
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(private callback: () => void) {}
+
+            observe() {
+                this.callback();
+            }
+
+            disconnect() {}
+        },
+    );
+
+    render(
+        <>
+            <div data-sticky-top />
+            <div className="group">
+                <HoverTooltip show="group-hover:block">
+                    Tooltip body
+                </HoverTooltip>
+            </div>
+        </>,
+    );
+
+    expect(screen.getByText('Tooltip body').style.marginTop).toBe('50px');
+    vi.unstubAllGlobals();
+});
