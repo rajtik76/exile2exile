@@ -13,11 +13,10 @@ import { rarityTone } from '@/components/build/tooltip';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
-import { withModTiers } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
-    useModTiers,
+    useModLadders,
     useStatDescriptions,
     useTooltipData,
 } from '@/lib/tooltipData';
@@ -428,15 +427,8 @@ export function ItemCard({
 }) {
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
-    // The tiers load the first time the advanced view shows; until then it shows none.
-    const tiers = useModTiers(advanced);
-    const mods = useMemo(
-        () =>
-            advanced && tiers
-                ? withModTiers(item.tooltip.mods, tiers)
-                : item.tooltip.mods,
-        [advanced, tiers, item.tooltip.mods],
-    );
+    // The ladders load the first time the advanced view shows; until then no tiers.
+    const modLadders = useModLadders(advanced);
     const tooltip = useMemo(() => {
         if (!tooltipData || !descriptions) {
             return null;
@@ -447,9 +439,9 @@ export function ItemCard({
                 {
                     kind: 'item',
                     ...item.tooltip,
-                    mods,
                     descriptions,
                     advanced,
+                    modLadders: modLadders ?? undefined,
                 },
                 tooltipData,
             );
@@ -458,7 +450,7 @@ export function ItemCard({
 
             return null;
         }
-    }, [item.tooltip, mods, tooltipData, descriptions, advanced]);
+    }, [item.tooltip, tooltipData, descriptions, advanced, modLadders]);
 
     if (tooltip && tooltipData) {
         return (

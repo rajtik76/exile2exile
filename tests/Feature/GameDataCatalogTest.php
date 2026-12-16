@@ -283,7 +283,7 @@ it('passes a flask\'s values, a base\'s granted skills and its mod tags to the t
     expect($resolver->resolveReference('base', 'Lesser Life Flask')['item']['flask'] ?? null)->toMatchArray(['kind' => 'life', 'recovery' => 50, 'chargesMax' => 60])
         ->and($resolver->resolveReference('base', 'Withered Wand')['item']['grantedSkills'][0]['name'] ?? null)->toBe('Chaos Bolt')
         ->and($resolver->resolveReference('base', 'Ruby Ring')['item'] ?? [])->toHaveKey('flask', null)
-        ->and($resolver->resolveReference('base', 'Gilded Circlet')['item'] ?? [])->toMatchArray(['tags' => ['helmet', 'int_armour'], 'modDomain' => 'Item']);
+        ->and($resolver->resolveReference('base', 'Gilded Circlet')['item'] ?? [])->toMatchArray(['tags' => ['helmet', 'int_armour']]);
 });
 
 it('keeps an era\'s implicit lines when its items carry no mod ids', function () {

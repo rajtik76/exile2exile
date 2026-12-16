@@ -23,44 +23,6 @@ import type { ItemMod } from '@/types/planner';
  */
 export type ItemTooltipSource = Omit<ItemTooltipInput, 'descriptions'>;
 
-/** The fields of a mod tooltip-core counts the advanced view's tier from (mod-extractor's). */
-export type ModTier = Required<
-    Pick<
-        TooltipMod,
-        | 'domain'
-        | 'generationType'
-        | 'group'
-        | 'level'
-        | 'tier'
-        | 'spawnWeights'
-    >
->;
-
-/** Every affix's tier fields, by `Mods.Id`: `mod-tiers.json`. */
-export type ModTiers = Readonly<Record<string, ModTier>>;
-
-/**
- * An item's mods with every affix's tier fields beside them, as the advanced view's
- * tier needs the whole ladder of a mod and not only the item's own mods. An affix the
- * item does not carry is there for its ladder alone.
- */
-export function withModTiers(
-    mods: Readonly<Record<string, TooltipMod>>,
-    tiers: ModTiers,
-): Record<string, TooltipMod> {
-    const merged: Record<string, TooltipMod> = {};
-
-    for (const [id, tier] of Object.entries(tiers)) {
-        merged[id] = { name: null, stats: [], rolls: [], ...tier };
-    }
-
-    for (const [id, mod] of Object.entries(mods)) {
-        merged[id] = tiers[id] ? { ...mod, ...tiers[id] } : mod;
-    }
-
-    return merged;
-}
-
 /** A base nothing is known of: the tooltip shows the item's name alone. */
 export const UNKNOWN_ITEM: TooltipItem = {
     rarity: 'normal',

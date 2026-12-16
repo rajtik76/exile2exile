@@ -1,9 +1,8 @@
 import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
-import type { TooltipData } from '@poe2-toolkit/tooltip-core';
+import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
-import type { ModTiers } from '@/lib/itemTooltip';
 import { TREE_BASE } from '@/lib/tree-scene';
 
 /** How many times a failed load is tried again, and the wait before the first retry (doubling). */
@@ -101,13 +100,16 @@ const statDescriptions = sharedTreeJson<readonly StatDescriptions[]>(
     'stat-descriptions.json',
 );
 
-/** The affixes' ladder fields the advanced (Alt) item view counts a mod's tier from. */
-const modTiers = sharedTreeJson<ModTiers>('mod-tiers.json');
+/** The rungs of every tier ladder (mod-extractor's): what the advanced (Alt) item view counts a mod's tier over. */
+const modLadders =
+    sharedTreeJson<Readonly<Record<string, TooltipModRung>>>(
+        'mod-ladders.json',
+    );
 
 export const loadTooltipData = tooltipData.load;
 export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;
-export const useModTiers = modTiers.use;
+export const useModLadders = modLadders.use;
 
 /**
  * The URL of a tooltip image's PNG, given a UI sprite name or a DDS path, or the

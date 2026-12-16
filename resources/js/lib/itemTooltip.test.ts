@@ -10,7 +10,6 @@ import {
     rawModValues,
     textSources,
     UNKNOWN_ITEM,
-    withModTiers,
 } from '@/lib/itemTooltip';
 import type { ModInfo } from '@/lib/modLines';
 
@@ -137,35 +136,5 @@ test("a unique's Grants Skill lines become its granted skills, its base's by the
             { name: 'Purity of Ice' },
             { name: 'Raise Shield' },
         ],
-    });
-});
-
-test("an item's mods take their tier fields, its affixes' ladders join them", () => {
-    const tier = (level: number, rung: number) => ({
-        domain: 'Item',
-        generationType: 'Prefix',
-        group: 'IncreasedMana',
-        level,
-        tier: rung,
-        spawnWeights: [{ tag: 'default', weight: 1 }],
-    });
-    const mana = {
-        name: 'Beryl',
-        generationType: 'Prefix',
-        level: 1,
-        stats: ['+(10-14) to maximum Mana'],
-        rolls: [{ stat: 'base_maximum_mana', min: 10, max: 14 }],
-    };
-
-    const merged = withModTiers(
-        { IncreasedMana1: mana },
-        { IncreasedMana1: tier(1, 1), IncreasedMana2: tier(10, 2) },
-    );
-
-    expect(merged.IncreasedMana1).toEqual({ ...mana, ...tier(1, 1) });
-    expect(merged.IncreasedMana2).toMatchObject({
-        stats: [],
-        rolls: [],
-        tier: 2,
     });
 });

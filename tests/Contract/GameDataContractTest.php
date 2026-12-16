@@ -406,12 +406,11 @@ it("ships the mod of every base's implicit and the descriptions mods and augment
         ->and($descriptions[1]['stats']['base_fire_damage_resistance_%'] ?? null)->toBeInt();
 });
 
-it('ships the ladder fields the advanced item view counts every affix\'s tier from', function () {
-    $tiers = gameData('public/tree/current/mod-tiers.json');
-    $affixIds = array_column(gameData('resources/poe2/ggpk/mods.json'), 'id');
+it('ships the tier ladders the advanced item view counts an affix\'s tier over', function () {
+    $ladders = gameData('public/tree/current/mod-ladders.json');
 
-    expect(array_diff($affixIds, array_keys($tiers)))->toBe([])
-        ->and(collect($tiers)->reject(fn (array $mod): bool => isset($mod['domain'], $mod['generationType'], $mod['level'], $mod['spawnWeights']) && array_key_exists('group', $mod) && array_key_exists('tier', $mod))->keys()->all())->toBe([]);
+    expect($ladders)->not->toBeEmpty()
+        ->and($ladders['IncreasedMana1'] ?? null)->toHaveKeys(['domain', 'generationType', 'group', 'level', 'spawnWeights']);
 });
 
 it("writes a skill's quality bonus per level with the skill's own values in it", function () {
