@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { equipmentOptions } from '@poe2-toolkit/tree-core';
 import { useState } from 'react';
 import {
     useLiveGameVersion,
@@ -25,7 +26,6 @@ import { Eyebrow, Heading } from '@/components/planner/ui/Text';
 import { useGemsView } from '@/hooks/use-gems-view';
 import { classPortraitUrl, useClassCatalog } from '@/lib/classCatalog';
 import type { ModMap } from '@/lib/modLines';
-import { offHandRules } from '@/lib/offHandRules';
 import {
     activeSectionKey,
     emptyAllocation,
@@ -318,7 +318,8 @@ export default function PlannerShow({
  */
 /**
  * The phase's read-only paper doll, its off hand rules (Giant's Blood) from the phase's
- * tree once the tree section has loaded it: reading it here must not start the download.
+ * tree (tree-core's `equipmentOptions`) once the tree section has loaded it: reading it
+ * here must not start the download.
  */
 function ReadEquipment({
     slots,
@@ -335,11 +336,10 @@ function ReadEquipment({
             slots={slots}
             offHandRules={
                 treeData !== null
-                    ? offHandRules(
-                          treeData,
-                          allocation?.allocated ?? [],
-                          allocation?.variantChoices,
-                      )
+                    ? equipmentOptions(treeData, {
+                          allocated: allocation?.allocated ?? [],
+                          variantChoices: allocation?.variantChoices,
+                      }).offHandRules
                     : []
             }
         />

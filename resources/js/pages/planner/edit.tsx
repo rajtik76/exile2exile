@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { weaponSetCount } from '@poe2-toolkit/tree-core';
+import { equipmentOptions } from '@poe2-toolkit/tree-core';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -38,7 +38,6 @@ import {
 import { xsrfToken } from '@/lib/csrf';
 import { useLoadedGameData } from '@/lib/gameEra';
 import type { ModInfo, ModMap } from '@/lib/modLines';
-import { offHandRules } from '@/lib/offHandRules';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
     activeSectionKey,
@@ -61,7 +60,6 @@ import {
 import type { PlanDraft } from '@/lib/planner';
 import { collectTokens, refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
-import { hasThirdRingSlot } from '@/lib/ringSlots';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
@@ -512,47 +510,31 @@ function PlannerEdit({
     const tabs = data.tabs as PlanTab[];
     const sectionKey = activeSectionKey(mode, activeTabId);
     const currentSection = sectionFor(data as PlanData, sectionKey);
-    // The phase's tree grants a third weapon set (Manifold Master), so its gear may
-    // fill one: from the tree once it is loaded (it follows every tree edit). Until
-    // then the server's answer holds only while the phase's tree is still the saved
-    // one - a restored draft or an import may have changed it, and set III gear
-    // already planned shows either way.
-    const thirdWeaponSet =
+    // What the phase's tree lets its gear use (tree-core's `equipmentOptions`): a third
+    // weapon set (Manifold Master), a third ring (Unfurled Finger), an off hand beside a
+    // two-handed weapon (Giant's Blood). From the tree once it is loaded (it follows every
+    // tree edit). Until then the server's answer on the third set and ring holds only
+    // while the phase's tree is still the saved one - a restored draft or an import may
+    // have changed it, and gear already planned shows either way.
+    const savedTree = sameTreeAllocation(
+        currentSection.tree.allocation,
+        sectionFor(plan, sectionKey).tree.allocation,
+    );
+    const equipment =
         treeData !== null
-            ? weaponSetCount(
-                  treeData,
-                  currentSection.tree.allocation?.allocated ?? [],
-                  currentSection.tree.allocation?.variantChoices,
-              ) === 3
-            : thirdWeaponSets.includes(sectionKey) &&
-              sameTreeAllocation(
-                  currentSection.tree.allocation,
-                  sectionFor(plan, sectionKey).tree.allocation,
-              );
-    // The same for a third ring slot (the Ritualist's Unfurled Finger).
-    const thirdRing =
-        treeData !== null
-            ? hasThirdRingSlot(
-                  treeData,
-                  currentSection.tree.allocation?.allocated ?? [],
-                  currentSection.tree.allocation?.variantChoices,
-              )
-            : thirdRings.includes(sectionKey) &&
-              sameTreeAllocation(
-                  currentSection.tree.allocation,
-                  sectionFor(plan, sectionKey).tree.allocation,
-              );
-
-    // The phase's passives that let an off hand beside a two-handed weapon (Giant's
-    // Blood): from the tree once it is loaded, none before.
-    const phaseOffHandRules =
-        treeData !== null
-            ? offHandRules(
-                  treeData,
-                  currentSection.tree.allocation?.allocated ?? [],
-                  currentSection.tree.allocation?.variantChoices,
-              )
-            : [];
+            ? equipmentOptions(treeData, {
+                  allocated: currentSection.tree.allocation?.allocated ?? [],
+                  variantChoices:
+                      currentSection.tree.allocation?.variantChoices,
+              })
+            : {
+                  weaponSets:
+                      thirdWeaponSets.includes(sectionKey) && savedTree
+                          ? (3 as const)
+                          : (2 as const),
+                  thirdRing: thirdRings.includes(sectionKey) && savedTree,
+                  offHandRules: [],
+              };
 
     // The chosen class/ascendancy drives the gallery gate, the header label and the
     // faded backdrop, and the portrait is the game's own centre art. The display name
@@ -1102,13 +1084,14 @@ function PlannerEdit({
                                                         <PlannerEquipment
                                                             editable
                                                             offHandRules={
-                                                                phaseOffHandRules
+                                                                equipment.offHandRules
                                                             }
                                                             thirdWeaponSet={
-                                                                thirdWeaponSet
+                                                                equipment.weaponSets ===
+                                                                3
                                                             }
                                                             thirdRing={
-                                                                thirdRing
+                                                                equipment.thirdRing
                                                             }
                                                             slots={
                                                                 currentSection

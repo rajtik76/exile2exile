@@ -13,7 +13,7 @@ import type {
 } from '@poe2-toolkit/paperdoll-react';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { dismissPinnedTooltip } from '@/components/build/ItemDisplay';
 import {
     emptyItem,
@@ -28,6 +28,7 @@ import SlotEditor from '@/components/planner/equipment/SlotEditor';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
+import { useGemTooltip } from '@/lib/gemTooltip';
 import { withRawValues } from '@/lib/itemTooltip';
 import {
     dollBase,
@@ -39,6 +40,7 @@ import {
 import { refKey } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
+    useModLadders,
     usePaperdollLayout,
     useStatDescriptions,
     useTooltipData,
@@ -67,6 +69,29 @@ const HIDDEN_REASON: Record<string, string> = {
     'not-unlocked': 'the passive tree does not give this slot',
     'no-slot': 'the doll has no such slot',
 };
+
+/** Whether Alt has been pressed on the page yet; it stays true once it has. */
+function useAltPressed(): boolean {
+    const [pressed, setPressed] = useState(false);
+
+    useEffect(() => {
+        if (pressed) {
+            return;
+        }
+
+        const onKey = (event: KeyboardEvent): void => {
+            if (event.key === 'Alt') {
+                setPressed(true);
+            }
+        };
+
+        window.addEventListener('keydown', onKey);
+
+        return () => window.removeEventListener('keydown', onKey);
+    }, [pressed]);
+
+    return pressed;
+}
 
 /** The width of an element, followed as it resizes. */
 function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
@@ -122,6 +147,9 @@ export default function PlannerEquipment({
     const layout = usePaperdollLayout();
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
+    // The tier ladders load the first time Alt is held: the advanced view's tiers.
+    const modLadders = useModLadders(useAltPressed());
+    const gemTooltip = useGemTooltip(tooltipData);
     const [containerRef, containerWidth] = useWidth();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
     // The slot whose priority-strip miniature is hovered - its doll slot lights up.
@@ -160,8 +188,7 @@ export default function PlannerEquipment({
         data ? buildScene(data, equipment, set, options) : null;
     const scene = sceneOf(activeSet);
 
-    // Off-hand slot keys a two-hander in their own set blocks, by the doll's rules: an
-    // item there is not drawn, an empty one shows the two-hander's ghost.
+    // Off-hand slot keys a two-hander in their own set blocks, by the doll's rules.
     const blockedOffhands = new Set(
         sets.flatMap((set) => {
             const [, offhand] = WEAPON_SET_SLOTS[set];
@@ -169,9 +196,7 @@ export default function PlannerEquipment({
                 (each) => each.id === SCENE_SLOT[offhand.key],
             );
 
-            return slot?.problem === 'blocked' || slot?.ghost
-                ? [offhand.key]
-                : [];
+            return slot?.blocked ? [offhand.key] : [];
         }),
     );
 
@@ -202,7 +227,10 @@ export default function PlannerEquipment({
         setOpenSlot((open) => (open === key ? null : key));
     }
 
-    function tooltip(target: PaperdollTarget): Tooltip | null {
+    function tooltip(
+        target: PaperdollTarget,
+        { held }: { held: boolean },
+    ): Tooltip | null {
         const key = PLANNER_SLOT[target.slot];
         const item = key ? slots[key] : undefined;
 
@@ -238,6 +266,10 @@ export default function PlannerEquipment({
                     kind: 'item',
                     ...withRawValues(source.tooltip, descriptions),
                     descriptions,
+                    // Held (Alt, or pinned): the game's advanced view, each mod apart with
+                    // its range and tier.
+                    advanced: held,
+                    modLadders: modLadders ?? undefined,
                 },
                 tooltipData,
             );
@@ -369,6 +401,8 @@ export default function PlannerEquipment({
                             data: tooltipData,
                             artUrl: tooltipArtUrl,
                             tooltip,
+                            className: 'game-tooltip',
+                            gemTooltip,
                         }}
                         onSelect={editable ? select : undefined}
                         slotOverlay={overlay}
