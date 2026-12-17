@@ -5,6 +5,7 @@ import {
     FIELD_ICON_BUTTON,
     LABEL,
 } from '@/components/passive-tree/chrome';
+import { useAbsoluteUrl } from '@/hooks/use-absolute-url';
 import { cn } from '@/lib/utils';
 import shared from '@/routes/shared';
 
@@ -34,8 +35,8 @@ export default function TreeSharePanel({
     const pageErrors = usePage().props.errors as Record<string, string>;
     const [deleting, setDeleting] = useState(() => Boolean(pageErrors?.token));
 
-    const publicUrl = resolve(shared.show.url({ sharedTree: slug }));
-    const editUrl = resolve(shared.edit.url({ sharedTree: slug }));
+    const publicUrl = useAbsoluteUrl(shared.show.url({ sharedTree: slug }));
+    const editUrl = useAbsoluteUrl(shared.edit.url({ sharedTree: slug }));
 
     return (
         <div className="dialog absolute top-full right-[6%] left-[6%] z-30 mt-2 flex max-h-[calc(100dvh-160px)] flex-col font-ui min-[821px]:right-[min(3.4%,76px)] sm:left-auto sm:w-[36rem] sm:max-w-[calc(100%-3rem)]">
@@ -108,13 +109,6 @@ export default function TreeSharePanel({
             </div>
         </div>
     );
-}
-
-/** Absolute URL for a path, so the copied link works pasted anywhere. */
-function resolve(path: string): string {
-    return typeof window !== 'undefined'
-        ? new URL(path, window.location.origin).toString()
-        : path;
 }
 
 /**

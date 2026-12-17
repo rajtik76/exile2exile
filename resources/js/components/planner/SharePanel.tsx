@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Button from '@/components/planner/Button';
 import { TextInput } from '@/components/planner/ui/Field';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import { useAbsoluteUrl } from '@/hooks/use-absolute-url';
 import { clearDraft, draftKeyFor } from '@/lib/planner';
 import planner from '@/routes/planner';
 
@@ -92,10 +93,7 @@ function LinkRow({
     url: string;
     divider: boolean;
 }) {
-    const resolved =
-        typeof window !== 'undefined'
-            ? new URL(url, window.location.origin).toString()
-            : url;
+    const resolved = useAbsoluteUrl(url);
 
     return (
         <div
