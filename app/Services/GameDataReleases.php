@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Pob\Uniques\PobUniqueStore;
+use App\Support\AtomicSymlink;
 use App\Support\GameEra;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -170,17 +171,7 @@ class GameDataReleases
         $this->freezeOutgoingEra($era);
         $this->captureTree($version);
 
-        $tmp = $this->currentLink().'.'.bin2hex(random_bytes(4));
-
-        if (! @symlink("releases/{$version}", $tmp)) {
-            throw new RuntimeException("could not create the swap symlink at {$tmp}");
-        }
-
-        if (! @rename($tmp, $this->currentLink())) {
-            @unlink($tmp);
-
-            throw new RuntimeException('could not swap the current symlink');
-        }
+        AtomicSymlink::point($this->currentLink(), "releases/{$version}");
     }
 
     /**
