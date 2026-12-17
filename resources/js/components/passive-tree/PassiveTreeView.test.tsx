@@ -120,6 +120,7 @@ vi.mock('@poe2-toolkit/tree-core', async (importOriginal) => ({
     buildAscendancyGraph: vi.fn(),
     toggleAllocationInMode: vi.fn(),
     toggleAscendancyAllocation: vi.fn(),
+    migrateVariantChoices: vi.fn(),
     classOverrideNode: (
         _data: TreeData,
         _classId: number | null,
@@ -132,10 +133,15 @@ vi.mock('@poe2-toolkit/tree-core', async (importOriginal) => ({
 
 const { default: PassiveTreeView } = await import('./PassiveTreeView');
 
-beforeEach(() => {
+beforeEach(async () => {
     latestTreeViewProps = {};
     coarsePointer = true;
     tooltipData = TOOLTIP_DATA;
+
+    const core = await import('@poe2-toolkit/tree-core');
+    vi.mocked(core.migrateVariantChoices).mockImplementation(
+        (_data, allocation) => allocation,
+    );
 });
 
 test('a mobile tap shows the node detail tooltip in read-only mode', () => {
@@ -518,4 +524,92 @@ test('a mobile tap tooltip keeps its button while the tooltip data is missing', 
 
     expect(screen.queryByText('Test Notable')).toBeNull();
     expect(screen.getByRole('button', { name: 'Allocate' })).toBeTruthy();
+});
+
+/** Edits a build the way a stored Pathfinder pick migrates: node 777 joins the loaded build. */
+async function editWithPathfinderMigration() {
+    coarsePointer = false;
+    const core = await import('@poe2-toolkit/tree-core');
+    vi.mocked(core.buildTreeGraph).mockReturnValue(new Map());
+    vi.mocked(core.migrateVariantChoices).mockImplementation(
+        (_data, allocation) => ({
+            ...allocation,
+            allocated: [...allocation.allocated, 777],
+        }),
+    );
+    vi.mocked(core.toggleAllocationInMode).mockImplementation(
+        (_data, _start, current) => ({
+            ...current,
+            allocated: [...current.allocated, 101],
+        }),
+    );
+
+    return core;
+}
+
+test('a loaded build is edited in its migrated form', async () => {
+    await editWithPathfinderMigration();
+    const onAllocationChange = vi.fn();
+
+    render(
+        <PassiveTreeView
+            editable
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [5] }}
+            onAllocationChange={onAllocationChange}
+        />,
+    );
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(101, { x: 0, y: 0 });
+    });
+
+    expect(onAllocationChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ allocated: [5, 777, 101] }),
+    );
+});
+
+test('an edit that comes back from the page is not migrated again', async () => {
+    const core = await editWithPathfinderMigration();
+    const onAllocationChange = vi.fn();
+    const props = {
+        editable: true,
+        classId: 0,
+        ascendancy: null,
+        showSearch: false,
+        showPointsCounter: false,
+        onAllocationChange,
+    } as const;
+
+    const { rerender } = render(
+        <PassiveTreeView {...props} allocation={{ allocated: [5] }} />,
+    );
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(101, { x: 0, y: 0 });
+    });
+
+    rerender(
+        <PassiveTreeView
+            {...props}
+            allocation={{ allocated: [5, 777, 101] }}
+        />,
+    );
+    vi.mocked(core.toggleAllocationInMode).mockClear();
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(102, { x: 0, y: 0 });
+    });
+
+    expect(core.toggleAllocationInMode).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ allocated: [5, 777, 101] }),
+        102,
+        expect.anything(),
+        expect.anything(),
+    );
 });

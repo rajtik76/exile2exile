@@ -195,15 +195,22 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // The only consumer that blits the GGG sprite sheets, so the only one that asks for
     // them - see {@link useTreeData} on why the atlases are opt-in.
     const { data, resources, error } = useTreeData({ resources: true });
+    // The nodes of the last edit made here. An allocation that comes back as that edit is
+    // drawn as is: migrating it would re-add a Pathfinder path the player just removed.
+    const [editedNodes, setEditedNodes] = useState<readonly number[] | null>(
+        null,
+    );
     // A build saved before 1.0.0.5.2 stored its Pathfinder path as a variant pick; the
     // next edit saves the migrated form.
-    const allocation = useMemo(
-        () =>
-            data && props.allocation
-                ? migrateVariantChoices(data, props.allocation)
-                : (props.allocation ?? null),
-        [data, props.allocation],
-    );
+    const allocation = useMemo(() => {
+        const loaded = props.allocation ?? null;
+
+        if (!data || !loaded || sameNodes(loaded.allocated, editedNodes)) {
+            return loaded;
+        }
+
+        return migrateVariantChoices(data, loaded);
+    }, [data, props.allocation, editedNodes]);
     const tooltipData = useTooltipData();
     const budget = data?.points;
 
@@ -483,6 +490,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         }
 
         const kept = new Set(next.allocated);
+        setEditedNodes(next.allocated);
 
         onAllocationChange?.({
             classId,
@@ -1288,5 +1296,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     )}
             </div>
         </div>
+    );
+}
+
+function sameNodes(a: readonly number[], b: readonly number[] | null): boolean {
+    return (
+        b !== null &&
+        a.length === b.length &&
+        a.every((id, index) => id === b[index])
     );
 }
