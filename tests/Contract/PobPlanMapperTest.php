@@ -125,13 +125,13 @@ it('produces items that pass the planner and affix validation rules', function (
     $icons = new IconResolver;
     $catalogue = new ModCatalogue;
 
-    foreach ($slots as $item) {
+    foreach ($slots as $slotKey => $item) {
         $isBase = ($item['base']['type'] ?? null) === 'base';
         $domain = $isBase ? $icons->itemModDomain($item['base']['id']) : null;
         $tags = $isBase ? $icons->itemTags($item['base']['id']) : [];
         $itemClass = $isBase ? $icons->itemClass($item['base']['id']) : null;
 
-        expect(PlanSchema::itemErrors($item, $item['base'] !== null ? $icons->itemLimits($item['base']) : null))->toBe([])
+        expect(PlanSchema::itemErrors($slotKey, $item, $item['base'] !== null ? $icons->itemLimits($item['base']) : null))->toBe([])
             ->and($catalogue->modErrors($item['rarity'], $item['stats'], $domain, $tags, $itemClass))->toBe([]);
     }
 })->with([WITCH_BUILD, MERC_BUILD, DESECRATED_BUILD]);

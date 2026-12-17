@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
-import { equipmentData, itemInstance, itemLimits } from '@/lib/paperdoll';
+import type { ModInfo } from '@/lib/modLines';
+import {
+    equipmentData,
+    itemInstance,
+    itemLimits,
+    slotLimits,
+} from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import type { ItemPlan } from '@/types/planner';
@@ -111,20 +117,94 @@ test('an item without a known base is no item-core item', () => {
     ).toBeNull();
 });
 
-test("an item's limits are item-core's, an Exceptional base counted; a unique may fill its cells", () => {
-    expect(itemLimits(item({}), map, {})).toEqual({
+test("an item's limits are item-core's, an Exceptional base counted; a unique may fill its cells up to four", () => {
+    expect(itemLimits('helmet', item({}), map, {})).toEqual({
         sockets: 2,
         quality: 30,
         rarities: ['normal', 'magic', 'rare', 'unique'],
     });
     expect(
         itemLimits(
+            'helmet',
             item({
                 rarity: 'unique',
                 base: { type: 'unique', id: 'Greymake' },
             }),
             map,
             {},
-        )?.sockets,
+        ).sockets,
     ).toBe(4);
+
+    const bigHelmet = baseReference('Test Helmet', {
+        itemClass: 'Helmet',
+        inventoryType: 'Helm',
+        width: 2,
+        height: 4,
+    });
+
+    expect(
+        itemLimits(
+            'helmet',
+            item({
+                rarity: 'unique',
+                base: { type: 'unique', id: 'Greymake' },
+            }),
+            {
+                ...map,
+                [refKey('unique', 'Greymake')]: {
+                    ...bigHelmet,
+                    type: 'unique',
+                    id: 'Greymake',
+                    name: 'Greymake',
+                    baseType: 'Test Helmet',
+                },
+            },
+            {},
+        ).sockets,
+    ).toBe(4);
+});
+
+test("an item whose base is not known takes its slot's limits", () => {
+    expect(itemLimits('amulet', item({ base: null }), map, {})).toEqual(
+        slotLimits('amulet'),
+    );
+    expect(slotLimits('amulet').sockets).toBe(0);
+    expect(slotLimits('body')).toEqual({
+        sockets: 4,
+        quality: 100,
+        rarities: null,
+    });
+});
+
+test('a mod whose values do not read back counts at the top of its range', () => {
+    const life: ModInfo = {
+        id: 'Life1',
+        name: '',
+        group: null,
+        type: 'prefix',
+        tier: 1,
+        level: 1,
+        stats: ['+(10-19) to maximum Life'],
+        rolls: [{ stat: 'base_maximum_life', min: 10, max: 19 }],
+        families: [],
+    };
+    const planned = item({
+        stats: [
+            {
+                modId: 'Life1',
+                text: '+15 to maximum Life',
+                name: null,
+                type: 'prefix',
+                family: null,
+                tier: 1,
+                rolls: life.rolls,
+                values: [15],
+            },
+        ],
+    });
+
+    // No stat descriptions yet: nothing reads the 15 back.
+    expect(itemInstance(planned, map, { Life1: life })?.explicits).toEqual([
+        { id: 'Life1', values: [19] },
+    ]);
 });

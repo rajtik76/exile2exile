@@ -16,9 +16,9 @@ import type {
  * sees the problem immediately; the backend re-checks the whole request on submit, so this
  * is a UX gate, not the security boundary.
  *
- * Shape rules: quality, sockets and rarity stay within the item's limits (item-core's, see
- * {@link ItemLimits}; unchecked while its base is unknown), and a unique carries no author
- * modifiers. Affix rules (from each stat's own frozen snapshot -
+ * Shape rules: quality, sockets and rarity stay within the item's limits (item-core's, its
+ * slot's while its base is unknown: see {@link ItemLimits}), and a unique carries no
+ * author modifiers. Affix rules (from each stat's own frozen snapshot -
  * see {@link ItemMod}): per-rarity prefix/suffix counts (normal 0, magic 1+1, rare 3+3), one
  * mod per mutual-exclusion family, and every value inside its tier's range. A stat with no
  * `modId` (unmatched plain text) carries none of that metadata, so it is skipped entirely -
@@ -28,7 +28,7 @@ import type {
  */
 export function itemErrors(
     item: ItemPlan,
-    limits: ItemLimits | null,
+    limits: ItemLimits,
     reference?: PlanReference,
 ): string[] {
     const errors: string[] = [];
@@ -39,9 +39,7 @@ export function itemErrors(
         );
     }
 
-    if (limits !== null) {
-        errors.push(...limitErrors(item, limits));
-    }
+    errors.push(...limitErrors(item, limits));
 
     // A unique's modifiers are fixed by the unique itself, so the author adds none; its
     // defensive properties (checked above) are legitimate to record. It may only carry the

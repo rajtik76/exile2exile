@@ -36,8 +36,24 @@ final class PlanItemSchema
      */
     private const int MIN_MODS_FOR_RARE = 3;
 
-    /** Most rune sockets an item may carry (a corrupted weapon/body: 3 natural + 1 Vaal). */
+    /** Most rune sockets an item may carry: a unique's own (Greymake wears four on a helmet). */
     private const int MAX_ITEM_SOCKETS = 4;
+
+    /**
+     * Slots whose items take no rune socket (jewellery, belts, flasks, charms): what an
+     * item whose base is not known is held to.
+     *
+     * @var list<string>
+     */
+    private const array SOCKETLESS_SLOTS = ['amulet', 'ring1', 'ring2', 'ring3', 'belt', 'flask1', 'flask2', 'charm1', 'charm2', 'charm3'];
+
+    /**
+     * Slots whose items have no rare tier (flasks, charms): what an item whose base is
+     * not known is held to.
+     *
+     * @var list<string>
+     */
+    private const array NO_RARE_SLOTS = ['flask1', 'flask2', 'charm1', 'charm2', 'charm3'];
 
     /** Longest author-typed item name (e.g. a rare's rolled name, "Rift Pelt"). */
     public const int MAX_ITEM_NAME_LENGTH = 60;
@@ -132,16 +148,17 @@ final class PlanItemSchema
      * Shape-level validation messages for one authored equipment item, empty when it is
      * legal. These mirror the paper doll's own limits so a forged payload can't bypass
      * what the UI already prevents: a rarity its base takes, sockets within what its base
-     * takes by every route (`socketCap`; a unique's as many as its base's cells, as its
-     * own sockets are no data), and a unique carrying no author-typed modifiers (its real
-     * stats come from the GGPK unique it references). `$limits` is the base's
-     * ({@see IconResolver::itemLimits}), null where unknown.
+     * takes by every route (`socketCap`; a unique's as many as its base's cells, at most
+     * four, as its own sockets are no data), and a unique carrying no author-typed
+     * modifiers (its real stats come from the GGPK unique it references). `$limits` is the
+     * base's ({@see IconResolver::itemLimits}); null where the base is not known, and then
+     * the slot's ({@see slotLimits}).
      *
      * @param  array<string, mixed>  $item
      * @param  array{socketCap: int, rarities: list<string>|null, cells: int}|null  $limits
      * @return list<string>
      */
-    public static function itemErrors(array $item, ?array $limits): array
+    public static function itemErrors(string $slot, array $item, ?array $limits): array
     {
         $errors = [];
         $stats = is_array($item['stats'] ?? null) ? array_values($item['stats']) : [];
@@ -169,15 +186,15 @@ final class PlanItemSchema
             $errors[] = 'Quality cannot exceed '.self::MAX_ITEM_QUALITY.'%.';
         }
 
-        if ($limits !== null && $limits['rarities'] !== null && ! in_array($rarity, $limits['rarities'], true)) {
+        $limits ??= self::slotLimits($slot);
+
+        if ($limits['rarities'] !== null && ! in_array($rarity, $limits['rarities'], true)) {
             $errors[] = "This item cannot be {$rarity}.";
         }
 
-        $maxSockets = match (true) {
-            $limits === null => self::MAX_ITEM_SOCKETS,
-            $isUnique && $limits['socketCap'] > 0 => max($limits['socketCap'], $limits['cells']),
-            default => $limits['socketCap'],
-        };
+        $maxSockets = $isUnique && $limits['socketCap'] > 0
+            ? min(max($limits['socketCap'], $limits['cells']), self::MAX_ITEM_SOCKETS)
+            : $limits['socketCap'];
 
         if (count($sockets) > $maxSockets) {
             $errors[] = $maxSockets === 0
@@ -199,6 +216,22 @@ final class PlanItemSchema
         }
 
         return $errors;
+    }
+
+    /**
+     * The limits of an item in `$slot` whose base is not known (none picked, a unique not
+     * synced yet, data from before item-extractor 1.5): its slot's, loose. Mirrors the
+     * client's `slotLimits`.
+     *
+     * @return array{socketCap: int, rarities: list<string>|null, cells: int}
+     */
+    private static function slotLimits(string $slot): array
+    {
+        return [
+            'socketCap' => in_array($slot, self::SOCKETLESS_SLOTS, true) ? 0 : self::MAX_ITEM_SOCKETS,
+            'rarities' => in_array($slot, self::NO_RARE_SLOTS, true) ? ['normal', 'magic', 'unique'] : null,
+            'cells' => 0,
+        ];
     }
 
     /**

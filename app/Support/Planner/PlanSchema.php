@@ -167,9 +167,9 @@ final class PlanSchema
      * @param  array{socketCap: int, rarities: list<string>|null, cells: int}|null  $limits
      * @return list<string>
      */
-    public static function itemErrors(array $item, ?array $limits): array
+    public static function itemErrors(string $slot, array $item, ?array $limits): array
     {
-        return PlanItemSchema::itemErrors($item, $limits);
+        return PlanItemSchema::itemErrors($slot, $item, $limits);
     }
 
     /**

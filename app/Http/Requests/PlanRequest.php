@@ -199,7 +199,7 @@ abstract class PlanRequest extends FormRequest
                 $rarity = PlanItemSchema::rarityOf(is_array($item['base'] ?? null) ? $item['base'] : null, $stats);
 
                 $messages = [
-                    ...PlanSchema::itemErrors($item, is_array($item['base'] ?? null) && is_string($item['base']['type'] ?? null) && is_string($item['base']['id'] ?? null) ? $icons->itemLimits($item['base']) : null),
+                    ...PlanSchema::itemErrors((string) $slot, $item, is_array($item['base'] ?? null) && is_string($item['base']['type'] ?? null) && is_string($item['base']['id'] ?? null) ? $icons->itemLimits($item['base']) : null),
                     ...$catalogue->modErrors($rarity, $stats, self::baseModDomain($item, $icons), self::baseTags($item, $icons), self::baseItemClass($item, $icons)),
                     ...self::uniqueModErrors($item, $icons),
                 ];

@@ -198,8 +198,8 @@ export function equipmentData(
 /**
  * The planner's item as item-core holds it: its base (a unique by its base), rarity,
  * quality, corruption, the runes in its sockets by name and its catalogue mods at their
- * raw values, read back through the stat descriptions (none before they load). Null for
- * an item without a known base.
+ * raw values, read back through the stat descriptions. Null for an item without a known
+ * base.
  */
 export function itemInstance(
     item: ItemPlan,
@@ -217,15 +217,24 @@ export function itemInstance(
 
     for (const stat of item.stats) {
         const mod = stat.modId ? mods[stat.modId] : undefined;
-        // A mod whose raw scale the catalogue does not know reads as no values.
+
+        if (!mod) {
+            continue;
+        }
+
+        // A mod whose values do not read back (before the descriptions load, a raw scale
+        // the catalogue does not know) counts at the top of its range, as item-core counts
+        // an implicit without values: a limit it raises is never read too low.
+        const rolls = tooltipMod(mod);
         const values =
-            mod && mod.rawRolls !== null
-                ? plannedRawValues(tooltipMod(mod), stat, descriptions)
+            mod.rawRolls !== null
+                ? plannedRawValues(rolls, stat, descriptions)
                 : null;
 
-        if (mod && values) {
-            explicits.push({ id: mod.id, values });
-        }
+        explicits.push({
+            id: mod.id,
+            values: values ?? rolls.rolls.map((roll) => roll.max),
+        });
     }
 
     return {
@@ -273,30 +282,71 @@ export interface ItemLimits {
     rarities: readonly ItemRarity[] | null;
 }
 
+/** Most rune sockets any item carries: a unique's own (Greymake wears four on a helmet). Mirrors PlanItemSchema. */
+export const MAX_ITEM_SOCKETS = 4;
+
+/** The loosest quality an item whose base is unknown may have. Mirrors PlanItemSchema. */
+export const MAX_ITEM_QUALITY = 100;
+
+/** Planner slots whose items take no rune socket: jewellery, belts, flasks and charms. */
+const SOCKETLESS_SLOTS = new Set([
+    'amulet',
+    'ring1',
+    'ring2',
+    'ring3',
+    'belt',
+    'flask1',
+    'flask2',
+    'charm1',
+    'charm2',
+    'charm3',
+]);
+
+/** Planner slots whose items have no rare tier: flasks and charms. */
+const NO_RARE_SLOTS = new Set([
+    'flask1',
+    'flask2',
+    'charm1',
+    'charm2',
+    'charm3',
+]);
+
+/**
+ * The limits of an item in `slotKey` whose base is not known (none picked, a unique not
+ * synced yet, data from before item-extractor 1.5): its slot's, loose. Mirrors
+ * PlanItemSchema::slotLimits.
+ */
+export function slotLimits(slotKey: string): ItemLimits {
+    return {
+        sockets: SOCKETLESS_SLOTS.has(slotKey) ? 0 : MAX_ITEM_SOCKETS,
+        quality: MAX_ITEM_QUALITY,
+        rarities: NO_RARE_SLOTS.has(slotKey)
+            ? ['normal', 'magic', 'unique']
+            : null,
+    };
+}
+
 /**
  * An item's limits by item-core (`socketLimit`, `qualityLimit`): its base's, what its mods
  * add and corruption gives. The planner keeps no Exceptional flag, so a base that takes
  * one counts as one. A unique's own sockets are no mod the data has (its lines are Path
- * of Building's), so a unique may have as many as its base's cells. Null for an item
- * without a known base, or on data without the bases' limits.
+ * of Building's), so a unique may have as many as its base's cells, at most
+ * {@link MAX_ITEM_SOCKETS}. An item whose base is not known takes its slot's
+ * ({@link slotLimits}).
  */
 export function itemLimits(
+    slotKey: string,
     item: ItemPlan,
     map: ReferenceMap,
     mods: ModMap,
     descriptions: readonly StatDescriptions[] | null = null,
-): ItemLimits | null {
+): ItemLimits {
     const instance = itemInstance(item, map, mods, descriptions);
-
-    if (!instance) {
-        return null;
-    }
-
     const data = equipmentData([item], map, mods);
-    const base = data.items[instance.base];
+    const base = instance ? data.items[instance.base] : undefined;
 
-    if (!base) {
-        return null;
+    if (!instance || !base) {
+        return slotLimits(slotKey);
     }
 
     const cells = (base.width ?? 0) * (base.height ?? 0);
@@ -305,7 +355,7 @@ export function itemLimits(
     return {
         sockets:
             instance.unique !== undefined && base.socketCap !== 0
-                ? Math.max(sockets, cells)
+                ? Math.min(Math.max(sockets, cells), MAX_ITEM_SOCKETS)
                 : sockets,
         quality: qualityLimit(data, instance),
         rarities: base.rarities,

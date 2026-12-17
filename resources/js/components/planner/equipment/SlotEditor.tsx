@@ -190,10 +190,10 @@ export default function SlotEditor({
     const isUnique = item.base?.type === 'unique';
     const { map: mods } = useMods();
     const descriptions = useStatDescriptions();
-    // Its sockets, quality and rarities by item-core: none before a base is picked.
-    const limits = itemLimits(item, map, mods, descriptions);
-    const maxSockets = limits?.sockets ?? 0;
-    const maxQuality = limits?.quality ?? 0;
+    // Its sockets, quality and rarities by item-core; its slot's while its base is unknown.
+    const limits = itemLimits(slot.key, item, map, mods, descriptions);
+    const maxSockets = limits.sockets;
+    const maxQuality = limits.quality;
     const runes = resolveRunes(item.sockets, map, dollBase(reference, null));
 
     // Author modifiers apply to any non-unique base (a unique carries its own). A base
@@ -201,7 +201,7 @@ export default function SlotEditor({
     // Rare (3 + 3).
     const showMods = !!item.base && !isUnique;
     const maxPerType =
-        limits?.rarities && !limits.rarities.includes('rare')
+        limits.rarities && !limits.rarities.includes('rare')
             ? MODS_PER_RARITY.magic
             : MODS_PER_RARITY.rare;
     const modCounts = countModTypes(item.stats);

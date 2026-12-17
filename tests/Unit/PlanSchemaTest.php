@@ -491,12 +491,12 @@ test('a rarity the base does not take is rejected', function () {
     $flask = ['socketCap' => 0, 'rarities' => ['normal', 'magic', 'unique'], 'cells' => 2];
     $gear = ['socketCap' => 4, 'rarities' => ['normal', 'magic', 'rare', 'unique'], 'cells' => 6];
 
-    expect(PlanSchema::itemErrors(['stats' => $threeStats], $flask))
+    expect(PlanSchema::itemErrors('body', ['stats' => $threeStats], $flask))
         ->toContain('This item cannot be rare.')
-        ->and(PlanSchema::itemErrors(['stats' => $threeStats], $gear))
+        ->and(PlanSchema::itemErrors('body', ['stats' => $threeStats], $gear))
         ->not->toContain('This item cannot be rare.')
         // A flask with 1-2 stats derives magic, which is fine.
-        ->and(PlanSchema::itemErrors(['stats' => [['text' => 'a']]], $flask))
+        ->and(PlanSchema::itemErrors('body', ['stats' => [['text' => 'a']]], $flask))
         ->not->toContain('This item cannot be rare.');
 });
 
@@ -504,12 +504,27 @@ test('sockets past what the base takes are rejected, a unique may fill its cells
     $helmet = ['socketCap' => 3, 'rarities' => null, 'cells' => 4];
     $four = array_fill(0, 4, ['type' => 'rune', 'id' => 'A']);
 
-    expect(PlanSchema::itemErrors(['sockets' => $four], $helmet))
+    expect(PlanSchema::itemErrors('body', ['sockets' => $four], $helmet))
         ->toContain('This item holds at most 3 rune sockets.')
-        ->and(PlanSchema::itemErrors(['base' => ['type' => 'unique', 'id' => 'Greymake'], 'sockets' => $four], $helmet))
+        ->and(PlanSchema::itemErrors('body', ['base' => ['type' => 'unique', 'id' => 'Greymake'], 'sockets' => $four], $helmet))
         ->toBe([])
-        ->and(PlanSchema::itemErrors(['sockets' => [['type' => 'rune', 'id' => 'A']]], ['socketCap' => 0, 'rarities' => null, 'cells' => 1]))
-        ->toContain('This item cannot hold rune sockets.');
+        ->and(PlanSchema::itemErrors('body', ['sockets' => [['type' => 'rune', 'id' => 'A']]], ['socketCap' => 0, 'rarities' => null, 'cells' => 1]))
+        ->toContain('This item cannot hold rune sockets.')
+        // A unique on a big base still carries four at most: what canonicalize keeps.
+        ->and(PlanSchema::itemErrors('body', ['base' => ['type' => 'unique', 'id' => 'X'], 'sockets' => [...$four, ...$four]], ['socketCap' => 4, 'rarities' => null, 'cells' => 6]))
+        ->toContain('This item holds at most 4 rune sockets.');
+});
+
+test("an item whose base is not known is held to its slot's limits", function () {
+    $socket = [['type' => 'rune', 'id' => 'A']];
+    $threeStats = [['text' => 'a'], ['text' => 'b'], ['text' => 'c']];
+
+    expect(PlanSchema::itemErrors('amulet', ['sockets' => $socket], null))
+        ->toContain('This item cannot hold rune sockets.')
+        ->and(PlanSchema::itemErrors('flask1', ['stats' => $threeStats], null))
+        ->toContain('This item cannot be rare.')
+        ->and(PlanSchema::itemErrors('helmet', ['sockets' => $socket, 'stats' => $threeStats], null))
+        ->toBe([]);
 });
 
 test('item quality is clamped to the ceiling and flagged when a raw payload exceeds it', function () {
@@ -525,14 +540,14 @@ test('item quality is clamped to the ceiling and flagged when a raw payload exce
 
     expect($data['sections']['act-1']['items']['slots']['body']['props']['quality'])->toBe(100)
         // …while itemErrors flags a raw over-cap payload.
-        ->and(PlanSchema::itemErrors(['rarity' => 'rare', 'props' => ['quality' => 101]], null))
+        ->and(PlanSchema::itemErrors('body', ['rarity' => 'rare', 'props' => ['quality' => 101]], null))
         ->toContain('Quality cannot exceed 100%.')
-        ->and(PlanSchema::itemErrors(['rarity' => 'rare', 'props' => ['quality' => 73]], null))
+        ->and(PlanSchema::itemErrors('body', ['rarity' => 'rare', 'props' => ['quality' => 73]], null))
         ->toBe([]);
 });
 
 test('all three defence types at once are legal (triple-hybrid bases exist)', function () {
-    expect(PlanSchema::itemErrors(['rarity' => 'rare', 'props' => ['armour' => 100, 'evasion' => 100, 'energyShield' => 100]], null))
+    expect(PlanSchema::itemErrors('body', ['rarity' => 'rare', 'props' => ['armour' => 100, 'evasion' => 100, 'energyShield' => 100]], null))
         ->toBe([]);
 });
 

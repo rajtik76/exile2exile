@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { itemErrors } from '@/lib/itemRules';
+import { slotLimits } from '@/lib/paperdoll';
 import type { ItemLimits } from '@/lib/paperdoll';
 import { MAX_ITEM_NAME_LENGTH } from '@/types/planner';
 import type { ItemMod, ItemPlan } from '@/types/planner';
@@ -28,7 +29,7 @@ const BODY_ARMOUR: ItemLimits = {
 };
 
 /** The item's errors against its base's limits, a body armour's by default. */
-function errorsOf(plan: ItemPlan, limits: ItemLimits | null = BODY_ARMOUR) {
+function errorsOf(plan: ItemPlan, limits: ItemLimits = BODY_ARMOUR) {
     return itemErrors(plan, limits);
 }
 
@@ -199,11 +200,13 @@ test('any socket on an item that takes none is an error', () => {
     ).toContain('This item cannot hold rune sockets.');
 });
 
-test('an item whose base is unknown is not checked against limits', () => {
+test("an item whose base is unknown is held to its slot's loose limits", () => {
+    const rune = { type: 'rune' as const, id: 'A' };
+
     expect(
         errorsOf(
             item({
-                sockets: [{ type: 'rune', id: 'A' }],
+                sockets: [rune],
                 props: {
                     quality: 50,
                     armour: 0,
@@ -212,9 +215,15 @@ test('an item whose base is unknown is not checked against limits', () => {
                     block: 0,
                 },
             }),
-            null,
+            slotLimits('helmet'),
         ),
     ).toEqual([]);
+    expect(errorsOf(item({ sockets: [rune] }), slotLimits('amulet'))).toContain(
+        'This item cannot hold rune sockets.',
+    );
+    expect(errorsOf(item({ rarity: 'rare' }), slotLimits('flask1'))).toContain(
+        'This item cannot be rare.',
+    );
 });
 
 test('a unique with author modifiers is an error, but its properties are allowed', () => {
