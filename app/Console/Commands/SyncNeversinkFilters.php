@@ -42,7 +42,7 @@ class SyncNeversinkFilters extends Command
             return self::FAILURE;
         }
 
-        $live = $releases->currentTag() ?? $this->vendoredTag() ?? 'none';
+        $live = $releases->currentTag() ?? $this->vendoredTag($validator) ?? 'none';
 
         if ($tag === $live) {
             $this->info("NeverSink {$tag} is already live.");
@@ -67,7 +67,6 @@ class SyncNeversinkFilters extends Command
 
         $problems = $validator->problems(
             $staging,
-            $tag,
             $releases->currentPath() ?? NeversinkFilterRepository::vendoredPath(),
         );
 
@@ -92,8 +91,12 @@ class SyncNeversinkFilters extends Command
         return self::SUCCESS;
     }
 
-    /** The version of the vendored copy, read from its default filter's header. */
-    private function vendoredTag(): ?string
+    /**
+     * The version of the vendored copy, read from its default filter's header. A header that
+     * drops the tag's letter (0.10.4 for 0.10.4a) only costs one fetch of a release that then
+     * goes live under its tag.
+     */
+    private function vendoredTag(NeversinkReleaseValidator $validator): ?string
     {
         $path = sprintf(
             '%s/%s/%s.filter',
@@ -103,6 +106,6 @@ class SyncNeversinkFilters extends Command
         );
         $head = is_file($path) ? (string) file_get_contents($path, length: 1024) : '';
 
-        return preg_match('/^# VERSION:\s+(\S+)/m', $head, $match) === 1 ? $match[1] : null;
+        return $validator->stamp($head, 'VERSION');
     }
 }

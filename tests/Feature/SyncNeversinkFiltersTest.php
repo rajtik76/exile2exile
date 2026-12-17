@@ -118,6 +118,17 @@ test('the filters fall back to the vendored copy until a release has been synced
     expect($body)->toBe(File::get(NeversinkFilterRepository::vendoredPath().'/default/1-regular.filter'));
 });
 
+test('a release whose files drop the tag letter still goes live', function () {
+    seedLiveNeversink($this->neversinkRoot);
+    fakeNeversinkGithub(NEVERSINK_TAG, neversinkArchive(
+        fn (string $name, string $body): string => str_replace('# VERSION:  1.0.1a', '# VERSION:  1.0.1', $body),
+    ));
+
+    $this->artisan('poe2:sync-neversink')->assertSuccessful();
+
+    expect(app(NeversinkReleases::class)->currentTag())->toBe(NEVERSINK_TAG);
+});
+
 test('nothing is downloaded when the latest release is already live', function () {
     fakeNeversinkGithub(NEVERSINK_TAG);
 
@@ -147,8 +158,16 @@ test('a release that fails its checks keeps the live one', function (Closure $ed
         'aura/3-strict.filter: missing',
     ],
     'a file stamped with another version' => [
-        fn (string $name, string $body): string => str_replace('# VERSION:  1.0.1a', '# VERSION:  1.0.0a', $body),
-        'header VERSION is not 1.0.1a',
+        fn (string $name, string $body): string => $name === 'vaal/2-semi-strict'
+            ? str_replace('# VERSION:  1.0.1a', '# VERSION:  1.0.0a', $body)
+            : $body,
+        'files carry different versions: 1.0.1a (62), 1.0.0a (1)',
+    ],
+    'a file of another strictness' => [
+        fn (string $name, string $body): string => $name === 'cobalt/3-strict'
+            ? str_replace('# TYPE:     3-STRICT', '# TYPE:     4-VERY-STRICT', $body)
+            : $body,
+        'cobalt/3-strict.filter: header TYPE is not 3-STRICT',
     ],
     'a renamed tier marker' => [
         fn (string $name, string $body): string => str_replace('$type->uniques $tier->t1', '$type->uniques $tier->top', $body),
