@@ -9,7 +9,7 @@ use App\Filter\Neversink\NeversinkStyleExtractor;
 use App\Filter\Neversink\NeversinkStyleTheme;
 
 test('every style and strictness pair has a vendored NeverSink file', function () {
-    $repo = NeversinkFilterRepository::default();
+    $repo = new NeversinkFilterRepository(NeversinkFilterRepository::vendoredPath());
 
     foreach (NeversinkStyle::cases() as $style) {
         foreach (NeversinkStrictness::cases() as $strictness) {
@@ -21,7 +21,7 @@ test('every style and strictness pair has a vendored NeverSink file', function (
 });
 
 test('the vendored body is an unmodified NeverSink filter', function () {
-    $body = NeversinkFilterRepository::default()->body(NeversinkStyle::Cobalt, NeversinkStrictness::Strict);
+    $body = new NeversinkFilterRepository(NeversinkFilterRepository::vendoredPath())->body(NeversinkStyle::Cobalt, NeversinkStrictness::Strict);
 
     expect($body)
         ->toContain("NeverSink's Indepth Loot Filter")
@@ -30,7 +30,7 @@ test('the vendored body is an unmodified NeverSink filter', function () {
 });
 
 test('the style extractor pulls a block styling verbatim', function () {
-    $body = NeversinkFilterRepository::default()->body(NeversinkStyle::Default, NeversinkStrictness::SemiStrict);
+    $body = new NeversinkFilterRepository(NeversinkFilterRepository::vendoredPath())->body(NeversinkStyle::Default, NeversinkStrictness::SemiStrict);
     $actions = new NeversinkStyleExtractor($body)->style('$type->currency $tier->s');
 
     $rendered = array_map(static fn ($action): string => $action->render(), $actions);
@@ -43,7 +43,7 @@ test('the style extractor pulls a block styling verbatim', function () {
 });
 
 test('the style theme maps a visual tier onto a NeverSink marker', function () {
-    $body = NeversinkFilterRepository::default()->body(NeversinkStyle::Default, NeversinkStrictness::SemiStrict);
+    $body = new NeversinkFilterRepository(NeversinkFilterRepository::vendoredPath())->body(NeversinkStyle::Default, NeversinkStrictness::SemiStrict);
     $extractor = new NeversinkStyleExtractor($body);
     $theme = new NeversinkStyleTheme($extractor, [['$type->currency $tier->s']]);
 
@@ -53,7 +53,7 @@ test('the style theme maps a visual tier onto a NeverSink marker', function () {
 });
 
 test('the extractor falls back down the marker ladder', function () {
-    $body = NeversinkFilterRepository::default()->body(NeversinkStyle::Default, NeversinkStrictness::SemiStrict);
+    $body = new NeversinkFilterRepository(NeversinkFilterRepository::vendoredPath())->body(NeversinkStyle::Default, NeversinkStrictness::SemiStrict);
     $extractor = new NeversinkStyleExtractor($body);
 
     // A bogus first marker, a real second one: firstStyle should skip to the real block.

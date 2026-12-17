@@ -7,10 +7,11 @@ namespace App\Filter\Neversink;
 use RuntimeException;
 
 /**
- * Reads the vendored NeverSink filter files (resources/neversink/filters/<style>/<strictness>.filter).
- * These are NeverSink's own files, dropped in verbatim under the MIT License, and are the base
- * every generated filter starts from: with no app overrides on top, the download is byte-for-byte
- * a NeverSink filter.
+ * Reads NeverSink's filter files (<style>/<strictness>.filter): the live release synced from
+ * GitHub ({@see NeversinkReleases}), else the copy vendored in resources/neversink/filters.
+ * These are NeverSink's own files, used verbatim under the MIT License, and are the base every
+ * generated filter starts from: with no app overrides on top, the download is byte-for-byte a
+ * NeverSink filter.
  */
 final readonly class NeversinkFilterRepository
 {
@@ -18,7 +19,12 @@ final readonly class NeversinkFilterRepository
 
     public static function default(): self
     {
-        return new self(dirname(__DIR__, 3).'/resources/neversink/filters');
+        return new self(app(NeversinkReleases::class)->currentPath() ?? self::vendoredPath());
+    }
+
+    public static function vendoredPath(): string
+    {
+        return dirname(__DIR__, 3).'/resources/neversink/filters';
     }
 
     /** The vendored NeverSink filter body for a style and strictness. */
@@ -51,7 +57,9 @@ final readonly class NeversinkFilterRepository
     {
         $files = glob("{$this->basePath}/{$style->value}/*.filter") ?: [];
 
-        $stamps = [];
+        // The resolved release directory, so a swap of `current` changes the key even if the
+        // new release's files happen to carry the same mtimes.
+        $stamps = ['release' => realpath($this->basePath) ?: $this->basePath];
 
         foreach ($files as $file) {
             $stamps[$file] = filemtime($file);

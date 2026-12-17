@@ -161,4 +161,32 @@ return [
         'max_drop_ratio' => (float) env('POB_UNIQUES_MAX_DROP_RATIO', 0.5),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | NeverSink filter releases
+    |--------------------------------------------------------------------------
+    |
+    | The loot filters start from NeverSink's own files. The copy vendored in
+    | resources/neversink is the fallback; poe2:sync-neversink fetches each new
+    | GitHub release, checks every style and strictness, and only then points
+    | `current` at it. Lives on the persistent game-data volume, outside the
+    | game-data release swap.
+    |
+    */
+
+    'neversink' => [
+        'repo' => env('NEVERSINK_REPO', 'NeverSinkDev/NeverSink-Filter-for-PoE2'),
+
+        'storage_path' => env('NEVERSINK_STORAGE_PATH') ?: storage_path('game-data/neversink'),
+
+        // Releases kept besides the live one, for a manual rollback.
+        'keep_releases' => (int) env('NEVERSINK_KEEP_RELEASES', 2),
+
+        // Refuse a release whose file lost more than this fraction of the live one's blocks.
+        'max_block_drop_ratio' => (float) env('NEVERSINK_MAX_BLOCK_DROP_RATIO', 0.3),
+
+        // Push-monitor URL pinged after a successful check. Blank = off.
+        'heartbeat_url' => env('NEVERSINK_SYNC_HEARTBEAT_URL'),
+    ],
+
 ];

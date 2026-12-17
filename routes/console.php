@@ -53,3 +53,16 @@ $pobUniquesHeartbeatUrl = config('poe.pob_uniques.heartbeat_url');
 if (is_string($pobUniquesHeartbeatUrl) && $pobUniquesHeartbeatUrl !== '') {
     $pobUniquesSync->pingOnSuccess($pobUniquesHeartbeatUrl);
 }
+
+// Move the loot filters' NeverSink base to NeverSink's latest GitHub release. A release
+// goes live only once its files check out; until then the filters keep the one they have.
+$neversinkSync = Schedule::command('poe2:sync-neversink')
+    ->hourly()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+$neversinkHeartbeatUrl = config('poe.neversink.heartbeat_url');
+
+if (is_string($neversinkHeartbeatUrl) && $neversinkHeartbeatUrl !== '') {
+    $neversinkSync->pingOnSuccess($neversinkHeartbeatUrl);
+}
