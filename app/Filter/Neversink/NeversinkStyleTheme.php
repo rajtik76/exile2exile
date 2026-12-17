@@ -18,6 +18,52 @@ use App\Filter\StyleTheme;
  */
 final readonly class NeversinkStyleTheme implements StyleTheme
 {
+    /** Currency price tier (1 = dearest) to the NeverSink currency markers to style it like. */
+    public const array CURRENCY_LADDER = [
+        ['$type->currency $tier->s', '$type->currency $tier->a'],
+        ['$type->currency $tier->a', '$type->currency $tier->b'],
+        ['$type->currency $tier->b', '$type->currency $tier->c'],
+        ['$type->currency $tier->c', '$type->currency $tier->d'],
+        ['$type->currency $tier->d', '$type->currency $tier->e', '$type->currency $tier->c'],
+    ];
+
+    /** Unique price tier (1 = dearest) to the NeverSink unique markers to style it like. */
+    public const array UNIQUE_LADDER = [
+        ['$type->uniques $tier->t1'],
+        ['$type->uniques $tier->t2', '$type->uniques $tier->t1'],
+        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
+        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
+        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
+    ];
+
+    /** Build-overlay visual tiers: wanted mods loudest, base upgrades a notch below. */
+    public const array BUILD_LADDER = [
+        ['$type->currency $tier->s', '$type->uniques $tier->t1'],
+        ['$type->uniques $tier->t2', '$type->currency $tier->b'],
+    ];
+
+    /** Every ladder the filter generator styles through, by name. */
+    public const array LADDERS = [
+        'currency' => self::CURRENCY_LADDER,
+        'unique' => self::UNIQUE_LADDER,
+        'build' => self::BUILD_LADDER,
+    ];
+
+    public static function currency(NeversinkStyleExtractor $extractor): self
+    {
+        return new self($extractor, self::CURRENCY_LADDER);
+    }
+
+    public static function unique(NeversinkStyleExtractor $extractor): self
+    {
+        return new self($extractor, self::UNIQUE_LADDER);
+    }
+
+    public static function build(NeversinkStyleExtractor $extractor): self
+    {
+        return new self($extractor, self::BUILD_LADDER);
+    }
+
     /**
      * @param  list<list<string>>  $markerLadder  per visual tier (index 0 = tier 1), the list
      *                                            of NeverSink markers to try, most-preferred

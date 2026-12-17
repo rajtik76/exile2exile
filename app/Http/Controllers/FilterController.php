@@ -33,30 +33,6 @@ use Illuminate\Http\Response;
  */
 class FilterController extends Controller
 {
-    /** Currency price tier (1 = dearest) to the NeverSink currency markers to style it like. */
-    private const array CURRENCY_LADDER = [
-        ['$type->currency $tier->s', '$type->currency $tier->a'],
-        ['$type->currency $tier->a', '$type->currency $tier->b'],
-        ['$type->currency $tier->b', '$type->currency $tier->c'],
-        ['$type->currency $tier->c', '$type->currency $tier->d'],
-        ['$type->currency $tier->d', '$type->currency $tier->e', '$type->currency $tier->c'],
-    ];
-
-    /** Unique price tier (1 = dearest) to the NeverSink unique markers to style it like. */
-    private const array UNIQUE_LADDER = [
-        ['$type->uniques $tier->t1'],
-        ['$type->uniques $tier->t2', '$type->uniques $tier->t1'],
-        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
-        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
-        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
-    ];
-
-    /** Build-overlay visual tiers: wanted mods loudest, base upgrades a notch below. */
-    private const array BUILD_LADDER = [
-        ['$type->currency $tier->s', '$type->uniques $tier->t1'],
-        ['$type->uniques $tier->t2', '$type->currency $tier->b'],
-    ];
-
     /**
      * Stream the economy-only filter for a league: a NeverSink filter with the app's live
      * poe2scout highlights prepended. The league defaults to the configured/most-stocked one;
@@ -153,9 +129,9 @@ class FilterController extends Controller
         $custom = (new CustomFilterTransformer)->apply($body, $disabled);
         $body = $custom->body;
 
-        $currencyTheme = new NeversinkStyleTheme($extractor, self::CURRENCY_LADDER);
-        $uniqueTheme = new NeversinkStyleTheme($extractor, self::UNIQUE_LADDER);
-        $buildTheme = new NeversinkStyleTheme($extractor, self::BUILD_LADDER);
+        $currencyTheme = NeversinkStyleTheme::currency($extractor);
+        $uniqueTheme = NeversinkStyleTheme::unique($extractor);
+        $buildTheme = NeversinkStyleTheme::build($extractor);
 
         /** @var list<FilterBlock> $overlay */
         $overlay = [];
