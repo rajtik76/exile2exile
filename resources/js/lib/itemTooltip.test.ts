@@ -1,3 +1,4 @@
+import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import { expect, test } from 'vitest';
 import {
@@ -8,9 +9,9 @@ import {
     grantedSkillSources,
     itemTooltipSource,
     planModSources,
-    rawModValues,
     textSources,
     UNKNOWN_ITEM,
+    withRawValues,
 } from '@/lib/itemTooltip';
 import type { ModInfo } from '@/lib/modLines';
 
@@ -28,64 +29,6 @@ function mod(overrides: Partial<ModInfo>): ModInfo {
         ...overrides,
     };
 }
-
-test('a stat shown on the raw scale keeps its value', () => {
-    const life = mod({
-        rolls: [{ stat: 'base_maximum_life', min: 10, max: 19 }],
-    });
-
-    expect(rawModValues(life, [15])).toEqual([15]);
-});
-
-test('a divided stat goes back to its raw scale', () => {
-    const leech = mod({
-        rolls: [{ stat: 'leech_permyriad', min: 7, max: 8 }],
-        rawRolls: [{ stat: 'leech_permyriad', min: 700, max: 800 }],
-    });
-    const charges = mod({
-        rolls: [{ stat: 'charges_per_minute', min: 0.13, max: 0.27 }],
-        rawRolls: [{ stat: 'charges_per_minute', min: 8, max: 16 }],
-    });
-
-    expect(rawModValues(leech, [7.5])).toEqual([750]);
-    expect(rawModValues(charges, [0.2])).toEqual([12]);
-});
-
-test('a "reduced" stat goes back to its negative raw value', () => {
-    const duration = mod({
-        rolls: [{ stat: 'self_bleed_duration_+%', min: 36, max: 40 }],
-        rawRolls: [{ stat: 'self_bleed_duration_+%', min: -40, max: -36 }],
-    });
-
-    expect(rawModValues(duration, [38])).toEqual([-38]);
-});
-
-test('a fixed roll whose scales differ takes its raw value', () => {
-    const reflect = mod({
-        rolls: [
-            { stat: 'damage_per_poison', min: 20, max: 35 },
-            { stat: 'poison_reflected_to_self', min: 75, max: 75 },
-        ],
-        rawRolls: [
-            { stat: 'damage_per_poison', min: 20, max: 35 },
-            { stat: 'poison_reflected_to_self', min: 1, max: 1 },
-        ],
-    });
-
-    expect(rawModValues(reflect, [30, 75])).toEqual([30, 1]);
-});
-
-test('a ranged roll whose scales are not one factor apart gives no values', () => {
-    const empower = mod({
-        rolls: [{ stat: 'warcry_empowers', min: 2, max: 2 }],
-        rawRolls: [{ stat: 'warcry_empowers', min: 1, max: 2 }],
-    });
-
-    expect(rawModValues(empower, [2])).toBeNull();
-    expect(
-        rawModValues(mod({ rolls: [{ stat: 'a', min: 1, max: 2 }] }), []),
-    ).toBeNull();
-});
 
 test('a line known only as text shows as written in the tooltip', () => {
     const tooltip = buildTooltip(
@@ -140,30 +83,134 @@ test("a unique's Grants Skill lines become its granted skills, its base's by the
     });
 });
 
-test('a mod whose raw scale is unknown, or does not convert, shows its stored text', () => {
-    const leech = mod({
-        id: 'LifeLeech1',
-        stats: ['Leech (7-8)% of Physical Attack Damage as Life'],
-        rolls: [{ stat: 'leech_permyriad', min: 7, max: 8 }],
-        rawRolls: null,
-    });
-    const stat = {
-        modId: 'LifeLeech1',
-        text: 'Leech 7.5% of Physical Attack Damage as Life',
+/** The description blocks of three stats: one as is, one "reduced" when negative, one per minute shown per second. */
+const DESCRIPTIONS: readonly StatDescriptions[] = [
+    {
+        blocks: [
+            {
+                stats: ['base_maximum_life'],
+                lines: ['# "{0:+d} to maximum Life"'],
+                order: 1,
+            },
+            {
+                stats: ['self_bleed_duration_+%'],
+                lines: [
+                    '1|# "{0}% increased Duration of Bleeding on You"',
+                    '#|-1 "{0}% reduced Duration of Bleeding on You" negate 1',
+                ],
+                order: 2,
+            },
+            {
+                stats: ['generate_x_charges_for_any_flask_per_minute'],
+                lines: [
+                    '# "Flasks gain {0} charges per Second" per_minute_to_per_second_2dp_if_required 1',
+                ],
+                order: 3,
+            },
+        ],
+        stats: {
+            base_maximum_life: 0,
+            'self_bleed_duration_+%': 1,
+            generate_x_charges_for_any_flask_per_minute: 2,
+        },
+    },
+] as unknown as readonly StatDescriptions[];
+
+/** A planned stat of `modInfo` at the numbers its line shows. */
+function planned(modInfo: ModInfo, text: string, values: number[]) {
+    return {
+        modId: modInfo.id,
+        text,
         name: null,
-        type: 'suffix' as const,
+        type: modInfo.type,
         family: null,
         tier: 1,
-        rolls: leech.rolls,
-        values: [7.5],
+        rolls: modInfo.rolls,
+        values,
     };
+}
 
-    expect(planModSources([stat], { LifeLeech1: leech })).toEqual([
-        { text: 'Leech 7.5% of Physical Attack Damage as Life' },
-    ]);
-    expect(
-        planModSources([{ ...stat, values: [] }], {
-            LifeLeech1: { ...leech, rawRolls: undefined },
+const life = mod({
+    id: 'Life1',
+    rolls: [{ stat: 'base_maximum_life', min: 10, max: 19 }],
+});
+const bleed = mod({
+    id: 'Bleed1',
+    rolls: [{ stat: 'self_bleed_duration_+%', min: 36, max: 40 }],
+    rawRolls: [{ stat: 'self_bleed_duration_+%', min: -40, max: -36 }],
+});
+const charges = mod({
+    id: 'Charges1',
+    rolls: [
+        {
+            stat: 'generate_x_charges_for_any_flask_per_minute',
+            min: 0.13,
+            max: 0.27,
+        },
+    ],
+    rawRolls: [
+        {
+            stat: 'generate_x_charges_for_any_flask_per_minute',
+            min: 8,
+            max: 16,
+        },
+    ],
+});
+
+/** The tooltip input of an item with these planned stats, its mods at raw values. */
+function rawInput(
+    stats: ReturnType<typeof planned>[],
+    descriptions: readonly StatDescriptions[] | null = DESCRIPTIONS,
+) {
+    return withRawValues(
+        itemTooltipSource({
+            name: 'Vaal Cuirass',
+            item: UNKNOWN_ITEM,
+            rarity: 'rare',
+            implicits: [],
+            explicits: planModSources(stats, {
+                Life1: life,
+                Bleed1: bleed,
+                Charges1: charges,
+            }),
         }),
-    ).toEqual([{ text: 'Leech 7.5% of Physical Attack Damage as Life' }]);
+        descriptions,
+    );
+}
+
+test("a planned mod's shown numbers become its raw values through the stat descriptions", () => {
+    expect(
+        rawInput([
+            planned(life, '+15 to maximum Life', [15]),
+            planned(bleed, '38% reduced Duration of Bleeding on You', [38]),
+            planned(charges, 'Flasks gain 0.2 charges per Second', [0.2]),
+        ]).explicits,
+    ).toEqual([
+        { id: 'Life1', values: [15] },
+        { id: 'Bleed1', values: [-38] },
+        { id: 'Charges1', values: [12] },
+    ]);
+});
+
+test('a planned mod whose numbers no value of its range shows reads as its stored line', () => {
+    const input = rawInput([planned(life, '+99 to maximum Life', [99])]);
+
+    expect(input.explicits).toEqual(['text:+99 to maximum Life']);
+    expect(input.mods['text:+99 to maximum Life'].stats).toEqual([
+        '+99 to maximum Life',
+    ]);
+});
+
+test('before the stat descriptions load, a planned mod shows its whole range', () => {
+    expect(
+        rawInput([planned(life, '+15 to maximum Life', [15])], null).explicits,
+    ).toEqual(['Life1']);
+});
+
+test('a mod whose raw scale the catalogue does not know shows its stored text', () => {
+    expect(
+        planModSources([planned(life, '+15 to maximum Life', [15])], {
+            Life1: { ...life, rawRolls: null },
+        }),
+    ).toEqual([{ text: '+15 to maximum Life' }]);
 });

@@ -66,7 +66,7 @@ test('every phase of every seeded build is fully populated with resolvable data'
             $slots = $section['items']['slots'];
             $rares = 0;
 
-            foreach ($slots as $slotKey => $item) {
+            foreach ($slots as $item) {
                 $base = $item['base'];
                 expect($icons->resolveReference($base['type'], $base['id']))->not->toBeNull();
 
@@ -87,7 +87,7 @@ test('every phase of every seeded build is fully populated with resolvable data'
                         $icons->itemModDomain($base['id']),
                         $icons->itemTags($base['id']),
                     );
-                    $shapeErrors = PlanSchema::itemErrors($slotKey, $item);
+                    $shapeErrors = PlanSchema::itemErrors($item, $icons->itemLimits($base));
 
                     expect($modErrors)->toBe([])
                         ->and($shapeErrors)->toBe([]);

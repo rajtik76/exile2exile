@@ -34,17 +34,17 @@ import { Divider, LABEL_CLASS } from '@/components/planner/ui/Text';
 import { deriveRarity } from '@/lib/itemRarity';
 import { itemErrors } from '@/lib/itemRules';
 import { weaponLines as itemWeaponLines } from '@/lib/itemTooltip';
+import { dollBase, itemLimits } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
+import { useStatDescriptions } from '@/lib/tooltipData';
 import { activeUniqueLines } from '@/lib/uniqueVariants';
 import type { UniqueVariantSelection } from '@/lib/uniqueVariants';
 import {
     MAX_ITEM_LEVEL,
     MAX_ITEM_NAME_LENGTH,
-    MAX_ITEM_SOCKETS,
     MODS_PER_RARITY,
     RARITY_COLOR,
-    SLOT_MAX_SOCKETS,
 } from '@/types/planner';
 import type { ItemMod, ItemPlan, ItemProps, RuneRef } from '@/types/planner';
 
@@ -188,19 +188,20 @@ export default function SlotEditor({
     const rarity = deriveRarity(item.base, item.stats);
     const rarityColor = RARITY_COLOR[rarity];
     const isUnique = item.base?.type === 'unique';
-    // A unique can carry more sockets than its slot's rares (Greymake wears four on a
-    // helmet), so uniques take the global ceiling instead of the slot's.
-    const slotSockets = SLOT_MAX_SOCKETS[slot.key] ?? 0;
-    const maxSockets =
-        isUnique && slotSockets > 0 ? MAX_ITEM_SOCKETS : slotSockets;
-    const runes = resolveRunes(item.sockets, map, reference?.itemClass ?? null);
+    const { map: mods } = useMods();
+    const descriptions = useStatDescriptions();
+    // Its sockets, quality and rarities by item-core: none before a base is picked.
+    const limits = itemLimits(item, map, mods, descriptions);
+    const maxSockets = limits?.sockets ?? 0;
+    const maxQuality = limits?.quality ?? 0;
+    const runes = resolveRunes(item.sockets, map, dollBase(reference, null));
 
-    // Author modifiers apply to any non-unique base (a unique carries its own). Flasks
-    // and charms have no rare tier, so they cap at Magic (1 prefix + 1 suffix); gear at
+    // Author modifiers apply to any non-unique base (a unique carries its own). A base
+    // with no rare tier (flasks, charms) caps at Magic (1 prefix + 1 suffix); gear at
     // Rare (3 + 3).
     const showMods = !!item.base && !isUnique;
     const maxPerType =
-        slot.flask || slot.trinket
+        limits?.rarities && !limits.rarities.includes('rare')
             ? MODS_PER_RARITY.magic
             : MODS_PER_RARITY.rare;
     const modCounts = countModTypes(item.stats);
@@ -223,16 +224,16 @@ export default function SlotEditor({
 
     // The weapon rows tooltip-core derives (base row + local mods, runes, quality);
     // empty for anything that isn't a weapon (or a Spirit-granting sceptre).
-    const { map: mods } = useMods();
     const weaponLines = itemWeaponLines(
         toDisplayItem(slot, item, map, mods).tooltip,
+        descriptions,
     );
 
     // Done stays disabled while the item is illegal (an already-committed error, e.g.
     // too many affixes) or a unique-mod field holds an uncommitted invalid value - the
     // author fixes it (or clears the slot) first, so a broken item never reaches the
     // form. The server re-validates the whole request on submit either way.
-    const errors = itemErrors(slot.key, item, reference);
+    const errors = itemErrors(item, limits, reference);
     const doneDisabled = errors.length > 0 || hasInvalidInput;
 
     // Unlike Done, closing (✕ / Esc / clicking the backdrop) always works - Cancel
@@ -283,7 +284,10 @@ export default function SlotEditor({
     function setProp(key: keyof ItemProps, value: number): void {
         commit({
             ...item,
-            props: { ...item.props, [key]: clampedProp(key, value) },
+            props: {
+                ...item.props,
+                [key]: clampedProp(key, value, maxQuality),
+            },
         });
     }
 

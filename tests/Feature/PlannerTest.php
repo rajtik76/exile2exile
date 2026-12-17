@@ -25,6 +25,12 @@ beforeEach(function () {
                 // separate GGPK base entry, pure evasion, used to prove a unique's
                 // defensive properties gate against its *base's* stats too.
                 'Thornguard' => ['rarity' => 'normal', 'itemClass' => 'Body Armour', 'gearCategory' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 200, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
+                // Bases with item-extractor's limits: what a base takes by every route.
+                'Iron Hat' => ['rarity' => 'normal', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'socketCap' => 3, 'width' => 2, 'height' => 2, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
+                'Iron Ring' => ['rarity' => 'normal', 'itemClass' => 'Ring', 'gearCategory' => 'Ring', 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
+                'Crimson Amulet' => ['rarity' => 'normal', 'itemClass' => 'Amulet', 'gearCategory' => 'Amulet', 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
+                'Rawhide Belt' => ['rarity' => 'normal', 'itemClass' => 'Belt', 'gearCategory' => 'Belt', 'socketCap' => 0, 'width' => 2, 'height' => 1, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
+                'Lesser Life Flask' => ['rarity' => 'normal', 'itemClass' => 'LifeFlask', 'gearCategory' => 'Life Flask', 'socketCap' => 0, 'width' => 1, 'height' => 2, 'rarities' => ['normal', 'magic', 'unique']],
             ],
             'resources/poe2/ggpk/gems.json' => [
                 'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.png', 'color' => 'b', 'kind' => 'active'],
@@ -1139,11 +1145,11 @@ test('body armour accepts three rune sockets', function () {
     expect($sockets)->toHaveCount(3);
 });
 
-test('more rune sockets than the slot allows is rejected', function () {
-    // A rare helmet takes at most three runes (two natural + one Vaal); a fourth is over.
+test('more rune sockets than the base takes is rejected', function () {
+    // A helmet takes at most three runes by every route; a fourth is over.
     $this->post(route('planner.store'), planWithItem('helmet', [
         'rarity' => 'rare',
-        'base' => ['type' => 'base', 'id' => 'Helm1'],
+        'base' => ['type' => 'base', 'id' => 'Iron Hat'],
         'sockets' => [
             ['type' => 'rune', 'id' => 'RuneA'],
             ['type' => 'rune', 'id' => 'RuneB'],
@@ -1171,15 +1177,26 @@ test('a unique helmet carries up to the global socket ceiling', function () {
     expect(BuildPlan::count())->toBe(1);
 });
 
-test('rune sockets on jewellery or a belt are rejected', function (string $slot) {
+test('rune sockets on a base that takes none are rejected', function (string $slot, string $base) {
     $this->post(route('planner.store'), planWithItem($slot, [
         'rarity' => 'rare',
-        'base' => ['type' => 'base', 'id' => 'Trinket1'],
+        'base' => ['type' => 'base', 'id' => $base],
         'sockets' => [['type' => 'rune', 'id' => 'RuneA']],
     ]))->assertInvalid(["sections.act-1.items.slots.{$slot}"]);
 
     expect(BuildPlan::count())->toBe(0);
-})->with(['amulet', 'ring1', 'ring2', 'belt']);
+})->with([['amulet', 'Crimson Amulet'], ['ring1', 'Iron Ring'], ['belt', 'Rawhide Belt']]);
+
+test('a rarity the base does not take is rejected', function () {
+    // Three mods make a rare, and a flask has no rare tier.
+    $this->post(route('planner.store'), planWithItem('flask1', [
+        'rarity' => 'rare',
+        'base' => ['type' => 'base', 'id' => 'Lesser Life Flask'],
+        'stats' => [['text' => 'a'], ['text' => 'b'], ['text' => 'c']],
+    ]))->assertInvalid(['sections.act-1.items.slots.flask1' => 'This item cannot be rare.']);
+
+    expect(BuildPlan::count())->toBe(0);
+});
 
 test('a unique item with author modifiers is rejected', function () {
     $this->post(route('planner.store'), planWithItem('body', [

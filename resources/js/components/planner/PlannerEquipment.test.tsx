@@ -1,424 +1,308 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
+import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
+import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import type { ItemPlan } from '@/types/planner';
 
 vi.mock('@/lib/tooltipData', async () => {
     const fixture = await import('@/components/build/itemTooltipData.fixture');
+    const layout = await import('@/components/planner/paperdollLayout.fixture');
 
     return {
         useTooltipData: () => fixture.ITEM_TOOLTIP_DATA,
         useStatDescriptions: () => fixture.NO_STAT_DESCRIPTIONS,
         useModLadders: () => null,
+        usePaperdollLayout: () => layout.PAPERDOLL_LAYOUT,
         tooltipArtUrl: (reference: string) => reference,
     };
 });
 
-const references: ReferenceMap = {
-    'unique:Bramblejack': {
-        type: 'unique',
-        id: 'Bramblejack',
-        name: 'Bramblejack',
-        icon: '/icons/poe2/bramblejack.png',
-        category: 'Unique Body Armour',
-        flavour: 'It is safer to be feared than to be loved.',
-    },
-};
-
-test('renders a filled slot with the resolved item icon', () => {
-    const slots: Record<string, ItemPlan> = {
-        body: {
-            rarity: 'unique',
-            base: { type: 'unique', id: 'Bramblejack' },
-            name: '',
-            corrupted: false,
-            itemLevel: null,
-            props: {
-                quality: 0,
-                armour: 0,
-                evasion: 0,
-                energyShield: 0,
-                block: 0,
-            },
-            stats: [],
-            uniqueMods: [],
-            sockets: [],
-            priority: null,
-        },
-    };
-
-    const { container } = render(
-        <ReferencesProvider map={references}>
-            <PlannerEquipment editable={false} slots={slots} />
-        </ReferencesProvider>,
-    );
-
-    const icon = container.querySelector('img');
-    expect(icon?.getAttribute('src')).toBe('/icons/poe2/bramblejack.png');
-    // Empty slots still show their labels.
-    expect(screen.getByText('Helmet')).toBeTruthy();
-});
-
-test('a unique item shows its flavour text in the tooltip', () => {
-    const slots: Record<string, ItemPlan> = {
-        body: {
-            rarity: 'unique',
-            base: { type: 'unique', id: 'Bramblejack' },
-            name: '',
-            corrupted: false,
-            itemLevel: null,
-            props: {
-                quality: 0,
-                armour: 0,
-                evasion: 0,
-                energyShield: 0,
-                block: 0,
-            },
-            stats: [],
-            uniqueMods: [],
-            sockets: [],
-            priority: null,
-        },
-    };
-
-    const { container } = render(
-        <ReferencesProvider map={references}>
-            <PlannerEquipment editable={false} slots={slots} />
-        </ReferencesProvider>,
-    );
-
-    // The tooltip mounts on the tile's first hover.
-    fireEvent.mouseEnter(container.querySelector('[tabindex="0"]')!);
-
-    // The flavour appears in both the paper-doll tile tooltip and the priority-strip
-    // miniature tooltip, so there may be more than one.
-    expect(
-        screen.getAllByText('It is safer to be feared than to be loved.')
-            .length,
-    ).toBeGreaterThan(0);
-});
-
-test('an empty doll shows a label for every slot', () => {
-    render(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment editable={false} slots={{}} />
-        </ReferencesProvider>,
-    );
-
-    expect(screen.getByText('Body Armour')).toBeTruthy();
-    expect(screen.getByText('Boots')).toBeTruthy();
-});
-
-/** Open the slot editor for the tile carrying the given label. */
-function openSlotEditor(label: string): void {
-    render(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment editable slots={{}} onChange={() => {}} />
-        </ReferencesProvider>,
-    );
-
-    // "Ring" labels two tiles (ring1/ring2); the first is enough to open one.
-    fireEvent.click(screen.getAllByText(label)[0]);
-}
-
-test('a socketable slot offers rune sockets in the editor', () => {
-    openSlotEditor('Weapon');
-
-    expect(screen.getByText('Rune sockets')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Socket' })).toBeTruthy();
-});
-
-test.each(['Amulet', 'Ring', 'Belt'])(
-    'a %s slot hides rune sockets in the editor',
-    (label) => {
-        openSlotEditor(label);
-
-        expect(screen.queryByText('Rune sockets')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Socket' })).toBeNull();
-    },
+const references: ReferenceMap = Object.fromEntries(
+    [
+        baseReference('Test Cuirass', {
+            itemClass: 'Body Armour',
+            inventoryType: 'BodyArmour',
+            classFlags: ['ARMOUR'],
+            maxSockets: 2,
+            socketCap: 4,
+            height: 3,
+        }),
+        baseReference('Test Maul', {
+            itemClass: 'Two Hand Mace',
+            inventoryType: 'Weapon',
+            classFlags: ['WEAPON'],
+            twoHanded: true,
+            height: 4,
+        }),
+        baseReference('Test Sword', {
+            itemClass: 'One Hand Sword',
+            inventoryType: 'Weapon',
+            classFlags: ['WEAPON', 'ONE_HAND'],
+            height: 3,
+        }),
+        baseReference('Test Shield', {
+            itemClass: 'Shield',
+            inventoryType: 'Offhand',
+            classFlags: ['ARMOUR'],
+            height: 3,
+        }),
+        baseReference('Test Ring', {
+            itemClass: 'Ring',
+            inventoryType: 'Ring',
+            classFlags: ['JEWELLERY'],
+            width: 1,
+            height: 1,
+            maxSockets: 0,
+            socketCap: 0,
+        }),
+        baseReference('Test Charm', {
+            itemClass: 'UtilityFlask',
+            inventoryType: 'Flask',
+            classFlags: ['FLASK'],
+            width: 1,
+            height: 1,
+            rarities: ['normal', 'magic', 'unique'],
+        }),
+    ].map((reference) => [refKey('base', reference.id), reference]),
 );
 
-// A no-icon reference so the filled tile renders its name as clickable text.
-const textRefs: ReferenceMap = {
-    'unique:Bramblejack': {
-        type: 'unique',
-        id: 'Bramblejack',
-        name: 'Bramblejack',
-        category: 'Unique Body Armour',
-    },
-};
-
-test('the editor refuses to close on an illegal item', () => {
-    // A unique carrying an author modifier is illegal - opening its slot and trying
-    // to close must keep the editor up with the reason shown.
-    const slots: Record<string, ItemPlan> = {
-        body: {
-            rarity: 'unique',
-            base: { type: 'unique', id: 'Bramblejack' },
-            name: '',
-            corrupted: false,
-            itemLevel: null,
-            props: {
-                quality: 0,
-                armour: 0,
-                evasion: 0,
-                energyShield: 0,
-                block: 0,
-            },
-            stats: [
-                {
-                    modId: 'IncreasedLife1',
-                    text: '+100 to maximum Life',
-                    name: null,
-                    type: 'prefix',
-                    family: 'IncreasedLife',
-                    tier: 1,
-                    rolls: [{ stat: 'base_maximum_life', min: 10, max: 100 }],
-                    values: [100],
-                },
-            ],
-            uniqueMods: [],
-            sockets: [],
-            priority: null,
-        },
+/** A planned item of a base above, rare by default. */
+function item(base: string, overrides: Partial<ItemPlan> = {}): ItemPlan {
+    return {
+        rarity: 'rare',
+        base: { type: 'base', id: base },
+        name: '',
+        corrupted: false,
+        itemLevel: null,
+        props: { quality: 0, armour: 0, evasion: 0, energyShield: 0, block: 0 },
+        stats: [],
+        uniqueMods: [],
+        sockets: [],
+        priority: null,
+        ...overrides,
     };
+}
 
-    render(
-        <ReferencesProvider map={textRefs}>
-            <PlannerEquipment editable slots={slots} onChange={() => {}} />
+function doll(
+    props: Partial<React.ComponentProps<typeof PlannerEquipment>> = {},
+) {
+    return render(
+        <ReferencesProvider map={references}>
+            <PlannerEquipment editable={false} slots={{}} {...props} />
         </ReferencesProvider>,
     );
+}
 
-    fireEvent.click(screen.getAllByText('Bramblejack')[0]);
+test('a planned item is drawn in its slot with its art', () => {
+    const { container } = doll({ slots: { body: item('Test Cuirass') } });
+
+    const body = container.querySelector('[data-slot="BodyArmour1"]');
+
+    expect(body?.querySelector('img')?.getAttribute('src')).toBe(
+        '/icons/poe2/Test Cuirass.png',
+    );
+    expect(screen.getByRole('button', { name: 'Test Cuirass' })).toBeTruthy();
+});
+
+test('an empty slot opens its editor', () => {
+    doll({ editable: true, onChange: () => {} });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Helm1' }));
+
+    expect(screen.getByRole('heading', { name: 'Helmet' })).toBeTruthy();
+});
+
+test('a read-only doll offers no empty slot to fill', () => {
+    doll();
+
+    expect(screen.queryByRole('button', { name: 'Helm1' })).toBeNull();
+});
+
+test('an off-hand beside a two-handed weapon is not drawn, and the doll says why', () => {
+    doll({
+        slots: { weapon1: item('Test Maul'), weapon2: item('Test Shield') },
+    });
+
+    expect(screen.queryByRole('button', { name: 'Test Shield' })).toBeNull();
+    expect(
+        screen.getByText(/the main hand holds a two-handed weapon/),
+    ).toBeTruthy();
+});
+
+test("Giant's Blood lets an off-hand beside a two-handed mace", () => {
+    doll({
+        slots: { weapon1: item('Test Maul'), weapon2: item('Test Shield') },
+        offHandRules: ['giantsBlood'],
+    });
+
+    expect(screen.getByRole('button', { name: 'Test Shield' })).toBeTruthy();
+});
+
+test('a blocked off-hand slot opens no editor', () => {
+    doll({
+        editable: true,
+        onChange: () => {},
+        slots: { weapon1: item('Test Maul') },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Offhand1' }));
+
+    expect(screen.queryByRole('heading', { name: 'Off-hand' })).toBeNull();
+});
+
+test('a charm the belt does not open is listed as not shown', () => {
+    doll({ slots: { charm1: item('Test Charm', { rarity: 'magic' }) } });
+
+    expect(screen.queryByRole('button', { name: 'Test Charm' })).toBeNull();
+    expect(
+        screen.getByText(/the belt does not open this charm slot/),
+    ).toBeTruthy();
+});
+
+test('a weapon set tab shows that set in the weapon slots', () => {
+    doll({
+        slots: {
+            weapon1: item('Test Maul'),
+            weapon1swap: item('Test Sword'),
+        },
+    });
+
+    expect(screen.queryByRole('button', { name: 'Test Sword' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Weapon set 2' }));
+
+    expect(screen.getByRole('button', { name: 'Test Sword' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Test Maul' })).toBeNull();
+});
+
+test('the third weapon set is offered once the tree grants it, or while it holds an item', () => {
+    const { unmount } = doll();
+
+    expect(screen.queryByRole('button', { name: 'Weapon set 3' })).toBeNull();
+    unmount();
+
+    doll({ thirdWeaponSet: true });
+    expect(screen.getByRole('button', { name: 'Weapon set 3' })).toBeTruthy();
+});
+
+test('a planned third-set weapon keeps its set without the tree grant', () => {
+    doll({ slots: { weapon1set3: item('Test Sword') } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Weapon set 3' }));
+
+    expect(screen.getByRole('button', { name: 'Test Sword' })).toBeTruthy();
+});
+
+test('the third ring slot shows once the tree grants it, or while it holds a ring', () => {
+    const { container, unmount } = doll();
+
+    expect(container.querySelector('[data-slot="Ring3"]')).toBeNull();
+    unmount();
+
+    const granted = doll({ thirdRing: true });
+    expect(granted.container.querySelector('[data-slot="Ring3"]')).toBeTruthy();
+    granted.unmount();
+
+    doll({ slots: { ring3: item('Test Ring') } });
+    expect(screen.getByRole('button', { name: 'Test Ring' })).toBeTruthy();
+});
+
+test('a chase-order item hovered highlights its slot on the doll', () => {
+    const { container } = doll({
+        slots: { body: item('Test Cuirass', { priority: 1 }) },
+    });
+
+    expect(container.querySelector('.poe2-paperdoll-highlight')).toBeNull();
+
+    fireEvent.mouseEnter(
+        screen
+            .getByText('Chase order')
+            .nextElementSibling!.querySelector('div')!,
+    );
+
+    expect(container.querySelector('.poe2-paperdoll-highlight')).toBeTruthy();
+});
+
+test("an item's clear button empties its slot", () => {
+    const onChange = vi.fn();
+
+    doll({
+        editable: true,
+        onChange,
+        slots: { body: item('Test Cuirass'), helmet: item('Test Cuirass') },
+    });
+
+    fireEvent.click(screen.getAllByTitle('Clear slot')[0]);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(Object.keys(onChange.mock.calls[0][0])).toHaveLength(1);
+});
+
+test('the editor refuses to close on an illegal item', () => {
+    doll({
+        editable: true,
+        onChange: () => {},
+        // An uncorrupted body armour takes its two sockets and an Exceptional base's one.
+        slots: {
+            body: item('Test Cuirass', {
+                sockets: Array.from({ length: 5 }, () => null),
+            }),
+        },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test Cuirass' }));
 
     expect(
-        screen.getByText(
-            'A unique item carries its own modifiers and cannot add more.',
-        ),
+        screen.getByText('This item holds at most 3 rune sockets.'),
     ).toBeTruthy();
 
     const done = screen.getByText('Done').closest('button');
     expect(done?.disabled).toBe(true);
-
-    // Clicking Done leaves the editor open (Properties section still present).
-    fireEvent.click(screen.getByText('Done'));
-    expect(screen.getByText('Properties')).toBeTruthy();
-});
-
-test('the Swap toggle shows the swap weapon set in the same doll cells', () => {
-    const slots: Record<string, ItemPlan> = {
-        weapon1: {
-            rarity: 'unique',
-            base: { type: 'unique', id: 'Bramblejack' },
-            name: '',
-            corrupted: false,
-            itemLevel: null,
-            props: {
-                quality: 0,
-                armour: 0,
-                evasion: 0,
-                energyShield: 0,
-                block: 0,
-            },
-            stats: [],
-            uniqueMods: [],
-            sockets: [],
-            priority: null,
-        },
-    };
-
-    render(
-        <ReferencesProvider map={textRefs}>
-            <PlannerEquipment editable={false} slots={slots} />
-        </ReferencesProvider>,
-    );
-
-    // The main set's weapon shows by default.
-    expect(screen.getAllByText('Bramblejack').length).toBeGreaterThan(0);
-
-    // The toggle is rendered twice - once above the weapon tile, once above the
-    // off-hand - either copy switches the whole doll.
-    fireEvent.click(screen.getAllByRole('button', { name: 'II' })[0]);
-
-    // Switching to the swap set clears the visible tile (weapon1swap is empty) and
-    // relabels the doll cell for it.
-    expect(screen.queryByText('Bramblejack')).toBeNull();
-    expect(screen.getByText('Weapon (Swap)')).toBeTruthy();
-});
-
-test('the third weapon set is offered only once the tree grants it', () => {
-    const { rerender } = render(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment editable slots={{}} onChange={() => {}} />
-        </ReferencesProvider>,
-    );
-
-    expect(screen.queryAllByRole('button', { name: 'III' })).toHaveLength(0);
-
-    rerender(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment
-                editable
-                thirdWeaponSet
-                slots={{}}
-                onChange={() => {}}
-            />
-        </ReferencesProvider>,
-    );
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'III' })[0]);
-    expect(screen.getByText('Weapon (Set III)')).toBeTruthy();
-});
-
-test('a planned third-set weapon keeps its set on the doll without the tree grant', () => {
-    render(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment
-                editable={false}
-                slots={{
-                    weapon1set3: { rarity: 'normal', base: null } as never,
-                }}
-            />
-        </ReferencesProvider>,
-    );
-
-    expect(
-        screen.getAllByRole('button', { name: 'III' }).length,
-    ).toBeGreaterThan(0);
-});
-
-test('the third ring slot is offered only once the tree grants it', () => {
-    const { rerender } = render(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment editable slots={{}} onChange={() => {}} />
-        </ReferencesProvider>,
-    );
-
-    expect(screen.getAllByText('Ring')).toHaveLength(2);
-
-    rerender(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment
-                editable
-                thirdRing
-                slots={{}}
-                onChange={() => {}}
-            />
-        </ReferencesProvider>,
-    );
-
-    expect(screen.getAllByText('Ring')).toHaveLength(3);
-});
-
-test('a planned third ring keeps its slot on the doll without the tree grant', () => {
-    const { container } = render(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment
-                editable={false}
-                slots={{
-                    ring3: {
-                        rarity: 'normal',
-                        base: null,
-                        name: 'Third',
-                        corrupted: false,
-                        itemLevel: null,
-                        props: {
-                            quality: 0,
-                            armour: 0,
-                            evasion: 0,
-                            energyShield: 0,
-                            block: 0,
-                        },
-                        stats: [],
-                        uniqueMods: [],
-                        sockets: [],
-                        priority: null,
-                    },
-                }}
-            />
-        </ReferencesProvider>,
-    );
-
-    // The third slot's own cell, opposite the amulet.
-    expect(
-        Array.from(container.querySelectorAll('div')).filter(
-            (cell) =>
-                cell.style.gridColumn === '4' && cell.style.gridRow === '3',
-        ),
-    ).toHaveLength(1);
-});
-
-test('switching weapon sets closes an editor left open on the other set', () => {
-    render(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment editable slots={{}} onChange={() => {}} />
-        </ReferencesProvider>,
-    );
-
-    // Open the main weapon's editor.
-    fireEvent.click(screen.getAllByText('Weapon')[0]);
-    expect(screen.getByText('Properties')).toBeTruthy();
-
-    // Switch to the swap set - weapon1's cell now renders weapon1swap, a different
-    // slot key, so the editor open for weapon1 must close rather than linger.
-    fireEvent.click(screen.getAllByRole('button', { name: 'II' })[0]);
-    expect(screen.queryByText('Properties')).toBeNull();
-
-    // Switching back to the main set must not silently reopen the editor - it should
-    // still be closed until the author clicks the tile again.
-    fireEvent.click(screen.getAllByRole('button', { name: 'I' })[0]);
-    expect(screen.queryByText('Properties')).toBeNull();
-});
-
-test('switching weapon sets leaves an editor open on an unrelated slot alone', () => {
-    render(
-        <ReferencesProvider map={{}}>
-            <PlannerEquipment editable slots={{}} onChange={() => {}} />
-        </ReferencesProvider>,
-    );
-
-    // Open the helmet's editor - nothing to do with the weapon-set toggle.
-    fireEvent.click(screen.getByText('Helmet'));
-    expect(screen.getByText('Properties')).toBeTruthy();
-
-    // Toggling the weapon set must not close an editor open elsewhere.
-    fireEvent.click(screen.getAllByRole('button', { name: 'II' })[0]);
-    expect(screen.getByText('Properties')).toBeTruthy();
 });
 
 test('the editor closes on a legal item', () => {
-    const slots: Record<string, ItemPlan> = {
-        body: {
-            rarity: 'rare',
-            base: { type: 'unique', id: 'Bramblejack' },
-            name: '',
-            corrupted: false,
-            itemLevel: null,
-            props: {
-                quality: 0,
-                armour: 0,
-                evasion: 0,
-                energyShield: 0,
-                block: 0,
-            },
-            stats: [],
-            uniqueMods: [],
-            sockets: [],
-            priority: null,
-        },
-    };
+    doll({
+        editable: true,
+        onChange: () => {},
+        slots: { body: item('Test Cuirass') },
+    });
 
-    render(
-        <ReferencesProvider map={textRefs}>
-            <PlannerEquipment editable slots={slots} onChange={() => {}} />
-        </ReferencesProvider>,
-    );
-
-    fireEvent.click(screen.getAllByText('Bramblejack')[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Test Cuirass' }));
     expect(screen.getByText('Properties')).toBeTruthy();
 
     fireEvent.click(screen.getByText('Done'));
     expect(screen.queryByText('Properties')).toBeNull();
+});
+
+test('a unique whose base is not known yet is listed as not shown', () => {
+    render(
+        <ReferencesProvider
+            map={{
+                ...references,
+                [refKey('unique', 'Windripper')]: {
+                    type: 'unique',
+                    id: 'Windripper',
+                    name: 'Windripper',
+                    baseType: null,
+                },
+            }}
+        >
+            <PlannerEquipment
+                editable={false}
+                slots={{
+                    weapon1: item('Test Sword', {
+                        rarity: 'unique',
+                        base: { type: 'unique', id: 'Windripper' },
+                    }),
+                }}
+            />
+        </ReferencesProvider>,
+    );
+
+    expect(
+        screen.getByText('Weapon is not shown: its base is not known yet.'),
+    ).toBeTruthy();
 });

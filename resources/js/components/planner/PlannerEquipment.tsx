@@ -1,8 +1,24 @@
-import { useState } from 'react';
-import { dismissPinnedTooltip, SlotTile } from '@/components/build/ItemDisplay';
+import { buildScene } from '@poe2-toolkit/paperdoll-core';
+import type {
+    OffHandRule,
+    PaperdollCoreData,
+    PaperdollScene,
+    SceneOptions,
+    SceneSlot,
+} from '@poe2-toolkit/paperdoll-core';
+import { PaperdollView } from '@poe2-toolkit/paperdoll-react';
+import type {
+    PaperdollSelection,
+    PaperdollTarget,
+} from '@poe2-toolkit/paperdoll-react';
+import { buildTooltip } from '@poe2-toolkit/tooltip-core';
+import type { Tooltip } from '@poe2-toolkit/tooltip-core';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { dismissPinnedTooltip } from '@/components/build/ItemDisplay';
 import {
     emptyItem,
     isEmptyItem,
+    resolveRunes,
     toDisplayItem,
 } from '@/components/planner/equipment/displayItem';
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
@@ -11,72 +27,77 @@ import PriorityStrip from '@/components/planner/equipment/PriorityStrip';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
-import ScaleToFit from '@/components/planner/ScaleToFit';
+import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
+import { withRawValues } from '@/lib/itemTooltip';
+import {
+    dollBase,
+    equipmentData,
+    PLANNER_SLOT,
+    plannerEquipment,
+    SCENE_SLOT,
+} from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
-import { cn } from '@/lib/utils';
+import {
+    tooltipArtUrl,
+    usePaperdollLayout,
+    useStatDescriptions,
+    useTooltipData,
+} from '@/lib/tooltipData';
 import {
     ALL_EQUIPMENT_SLOTS,
-    EQUIPMENT_SLOTS,
     THIRD_RING_SLOT,
     WEAPON_SET_SLOTS,
 } from '@/types/planner';
 import type { ItemPlan, WeaponSetNumber } from '@/types/planner';
 
-const WEAPON_SET_TITLE: Record<WeaponSetNumber, string> = {
-    1: 'Main weapon set',
-    2: 'Swap weapon set',
-    3: 'Third weapon set',
+/** The widest the doll is drawn, in CSS pixels: the game's panel at about two thirds. */
+const MAX_DOLL_WIDTH = 640;
+
+/** Each planner slot by its key. */
+const SLOT_BY_KEY: Readonly<Record<string, SlotDef>> = Object.fromEntries(
+    ALL_EQUIPMENT_SLOTS.map((slot) => [slot.key, slot]),
+);
+
+/** Why a planned item is not drawn on the doll, as the author reads it. */
+const HIDDEN_REASON: Record<string, string> = {
+    blocked: 'the main hand holds a two-handed weapon',
+    locked: 'the belt does not open this charm slot',
+    slot: 'this slot does not take it',
+    unknown: 'its base is not known yet',
+    'not-unlocked': 'the passive tree does not give this slot',
+    'no-slot': 'the doll has no such slot',
 };
 
-const WEAPON_SET_LABEL: Record<WeaponSetNumber, string> = {
-    1: 'I',
-    2: 'II',
-    3: 'III',
-};
+/** The width of an element, followed as it resizes. */
+function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+    const ref = useRef<HTMLDivElement>(null);
+    const [width, setWidth] = useState(0);
 
-/**
- * A small switch sitting just above a weapon/off-hand tile that swaps the whole doll between
- * its weapon sets. Rendered twice - once per column - so either hand can trigger the
- * switch without reaching across the doll.
- */
-function WeaponSetToggle({
-    sets,
-    active,
-    onChange,
-}: {
-    sets: WeaponSetNumber[];
-    active: WeaponSetNumber;
-    onChange: (set: WeaponSetNumber) => void;
-}) {
-    return (
-        <div className="absolute -top-2 left-1/2 z-20 flex -translate-x-1/2 -translate-y-full rounded-[2px] border border-line bg-void p-px">
-            {sets.map((set) => (
-                <button
-                    key={set}
-                    type="button"
-                    title={WEAPON_SET_TITLE[set]}
-                    aria-pressed={active === set}
-                    onClick={() => onChange(set)}
-                    className={cn(
-                        'pl-text-xs flex h-5 min-w-5 items-center justify-center px-1 font-semibold transition-colors',
-                        active === set
-                            ? 'bg-stone-700 text-paper shadow-[inset_0_-2px_0_var(--color-ember-500)]'
-                            : 'text-mist hover:text-paper',
-                    )}
-                >
-                    {WEAPON_SET_LABEL[set]}
-                </button>
-            ))}
-        </div>
-    );
+    useLayoutEffect(() => {
+        const element = ref.current;
+
+        if (!element || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        const observer = new ResizeObserver(() =>
+            setWidth(element.clientWidth),
+        );
+        setWidth(element.clientWidth);
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, []);
+
+    return [ref, width];
 }
 
 /**
- * The items paper-doll: a grid of equipment slots the author
- * fills. Each slot holds a full PoB-style item - a rarity, a GGPK base/unique (its
- * icon + implicits), attribute requirements, real GGPK affixes rolled to a value, and
- * rune sockets - edited in a modal. Only the base/unique ref, rune refs and mod ids are
- * stored; icons, wording and ranges all resolve live.
+ * The items paper doll: the game's equipment panel (`@poe2-toolkit/paperdoll-react`) with
+ * the phase's items in their slots, each a full PoB-style item - a rarity, a GGPK
+ * base/unique, real GGPK affixes rolled to a value and rune sockets - edited in a modal.
+ * Only the base/unique ref, rune refs and mod ids are stored; icons, wording and ranges
+ * all resolve live.
  */
 export default function PlannerEquipment({
     slots,
@@ -84,6 +105,7 @@ export default function PlannerEquipment({
     onChange,
     thirdWeaponSet = false,
     thirdRing = false,
+    offHandRules = [],
 }: {
     slots: Record<string, ItemPlan>;
     editable: boolean;
@@ -92,39 +114,66 @@ export default function PlannerEquipment({
     thirdWeaponSet?: boolean;
     /** Whether the phase's tree grants a third ring slot (Unfurled Finger), as PoB offers it. */
     thirdRing?: boolean;
+    /** The phase's passives that let an off hand beside a two-handed weapon (Giant's Blood). */
+    offHandRules?: readonly OffHandRule[];
 }) {
     const { map } = useReferences();
     const { map: mods } = useMods();
+    const layout = usePaperdollLayout();
+    const tooltipData = useTooltipData();
+    const descriptions = useStatDescriptions();
+    const [containerRef, containerWidth] = useWidth();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
-    // The slot whose priority-strip miniature is hovered - its paper-doll tile lights up.
+    // The slot whose priority-strip miniature is hovered - its doll slot lights up.
     const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
-    // Which weapon pair the doll shows/edits right now - every set is stored under
-    // its own slot keys (weapon1swap, weapon1set3, ...) but never rendered alongside
-    // another, so a toggle switches the same two grid cells between them.
+    // Which weapon set the doll shows right now; every set is stored under its own
+    // slot keys (weapon1swap, weapon1set3, ...).
     const [selectedSet, setSelectedSet] = useState<WeaponSetNumber>(1);
 
-    // The third set shows once the tree grants it, or while it still holds a weapon
-    // (a tree change never hides gear the author already planned).
+    // The third set and ring show once the tree grants them, or while they still hold
+    // an item (a tree change never hides gear the author already planned).
     const sets: WeaponSetNumber[] =
         thirdWeaponSet ||
         WEAPON_SET_SLOTS[3].some((slot) => slots[slot.key] !== undefined)
             ? [1, 2, 3]
             : [1, 2];
     const activeSet = sets.includes(selectedSet) ? selectedSet : 1;
+    const showThirdRing = thirdRing || slots[THIRD_RING_SLOT.key] !== undefined;
 
-    const [weapon1Slot, weapon2Slot] = WEAPON_SET_SLOTS[activeSet];
+    const data: PaperdollCoreData | null = useMemo(
+        () =>
+            layout
+                ? { layout, ...equipmentData(Object.values(slots), map, mods) }
+                : null,
+        [layout, slots, map, mods],
+    );
+    const equipment = useMemo(
+        () => plannerEquipment(slots, map, mods, descriptions),
+        [slots, map, mods, descriptions],
+    );
+    const options: SceneOptions = {
+        weaponSets: sets.length === 3 ? 3 : 2,
+        thirdRing: showThirdRing,
+        offHandRules,
+    };
+    const sceneOf = (set: WeaponSetNumber): PaperdollScene | null =>
+        data ? buildScene(data, equipment, set, options) : null;
+    const scene = sceneOf(activeSet);
 
-    // Switching weapon sets swaps which slot key the same grid cell renders
-    // (weapon1 <-> weapon1swap) - an editor left open on one of THOSE two cells would
-    // either vanish (its cell no longer matches `openSlot`) or, worse, silently
-    // reappear if the author toggles back, so it closes with the switch. An editor
-    // open on an unrelated slot (e.g. helmet) is untouched.
-    function selectSetAndCloseEditor(set: WeaponSetNumber): void {
-        setSelectedSet(set);
-        setOpenSlot((open) =>
-            open === weapon1Slot.key || open === weapon2Slot.key ? null : open,
-        );
-    }
+    // Off-hand slot keys a two-hander in their own set blocks, by the doll's rules: an
+    // item there is not drawn, an empty one shows the two-hander's ghost.
+    const blockedOffhands = new Set(
+        sets.flatMap((set) => {
+            const [, offhand] = WEAPON_SET_SLOTS[set];
+            const slot = sceneOf(set)?.slots.find(
+                (each) => each.id === SCENE_SLOT[offhand.key],
+            );
+
+            return slot?.problem === 'blocked' || slot?.ghost
+                ? [offhand.key]
+                : [];
+        }),
+    );
 
     function setItem(slotKey: string, item: ItemPlan): void {
         onChange?.({ ...slots, [slotKey]: item });
@@ -137,125 +186,117 @@ export default function PlannerEquipment({
         setOpenSlot(null);
     }
 
-    // A two-handed main weapon claims the off-hand: it can't be edited, and shows a
-    // dimmed ghost of the weapon when empty (as the game does). Checked per weapon set -
-    // the pairs are independent, so a two-hander in one doesn't block another's off-hand.
-    function isTwoHanded(item?: ItemPlan): boolean {
-        const ref = item?.base
-            ? map[refKey(item.base.type, item.base.id)]
-            : undefined;
-
-        return ref?.twoHanded ?? false;
+    function selectSet(set: 1 | 2 | 3): void {
+        setSelectedSet(set);
     }
 
-    const mainWeapon = slots[weapon1Slot.key];
-    const offhandBlocked = isTwoHanded(mainWeapon);
-    // Off-hand slot keys a two-hander in their own set blocks.
-    const blockedOffhands = new Set(
-        Object.values(WEAPON_SET_SLOTS)
-            .filter(([weapon]) => isTwoHanded(slots[weapon.key]))
-            .map(([, offhand]) => offhand.key),
-    );
+    function select(target: PaperdollSelection): void {
+        const key = PLANNER_SLOT[target.slot];
 
-    /** One paper-doll cell: its item, editor and priority controls. */
-    function renderSlot(slot: SlotDef): React.ReactNode {
-        const item = slots[slot.key];
-        const blocked = slot.key === weapon2Slot.key && offhandBlocked;
-        const ghostItem =
-            blocked && mainWeapon && (!item || isEmptyItem(item))
-                ? toDisplayItem(slot, mainWeapon, map, mods)
-                : null;
+        if (!key || blockedOffhands.has(key)) {
+            return;
+        }
+
+        // Drop the hover/focus tooltip so it never shows above the open modal.
+        dismissPinnedTooltip();
+        setOpenSlot((open) => (open === key ? null : key));
+    }
+
+    function tooltip(target: PaperdollTarget): Tooltip | null {
+        const key = PLANNER_SLOT[target.slot];
+        const item = key ? slots[key] : undefined;
+
+        if (!tooltipData || !descriptions || !item || !key) {
+            return null;
+        }
+
+        try {
+            if (target.kind === 'augment') {
+                const socket = item.sockets[target.index];
+                const reference = socket
+                    ? map[refKey('rune', socket.id)]
+                    : undefined;
+                const base = dollBase(
+                    item.base
+                        ? map[refKey(item.base.type, item.base.id)]
+                        : undefined,
+                    null,
+                );
+
+                return toolkitTooltip(
+                    reference,
+                    tooltipData,
+                    resolveRunes(socket ? [socket] : [], map, base)[0]
+                        ?.socketed ?? true,
+                );
+            }
+
+            const source = toDisplayItem(SLOT_BY_KEY[key], item, map, mods);
+
+            return buildTooltip(
+                {
+                    kind: 'item',
+                    ...withRawValues(source.tooltip, descriptions),
+                    descriptions,
+                },
+                tooltipData,
+            );
+        } catch (error) {
+            console.error(error);
+
+            return null;
+        }
+    }
+
+    function overlay(slot: SceneSlot): React.ReactNode {
+        const key = PLANNER_SLOT[slot.id];
+        const item = key ? slots[key] : undefined;
+
+        if (!key || !item || isEmptyItem(item) || slot.item === null) {
+            return null;
+        }
 
         return (
-            <div
-                key={slot.key}
-                // Charms sit inside the shared flex wrapper below; every other slot
-                // is placed directly on the grid.
-                style={
-                    slot.trinket
-                        ? undefined
-                        : { gridColumn: slot.column, gridRow: slot.row }
-                }
-                className="relative"
-            >
-                {(slot.key === weapon1Slot.key ||
-                    slot.key === weapon2Slot.key) && (
-                    <WeaponSetToggle
-                        sets={sets}
-                        active={activeSet}
-                        onChange={selectSetAndCloseEditor}
-                    />
-                )}
-
-                <SlotTile
-                    slot={slot.label}
-                    item={
-                        item && !blocked
-                            ? toDisplayItem(slot, item, map, mods)
-                            : null
-                    }
-                    ghostItem={ghostItem}
-                    flask={slot.flask}
-                    trinket={slot.trinket}
-                    trinketSize="3.5rem"
-                    align={slot.align}
-                    highlighted={hoveredSlot === slot.key}
-                    overlay={
-                        item && !isEmptyItem(item) && !blocked ? (
-                            <PrioritySelector
-                                editable={editable}
-                                rarity={item.rarity}
-                                priority={item.priority}
-                                slots={slots}
-                                slotKey={slot.key}
-                                onSet={(priority) =>
-                                    setItem(slot.key, { ...item, priority })
-                                }
-                            />
-                        ) : undefined
-                    }
-                    onEdit={
-                        editable && !blocked
-                            ? () => {
-                                  // Drop the hover/focus tooltip so it never shows
-                                  // above the open modal.
-                                  dismissPinnedTooltip();
-                                  setOpenSlot((open) =>
-                                      open === slot.key ? null : slot.key,
-                                  );
-                              }
-                            : undefined
-                    }
-                    onClear={
-                        editable && item && !blocked
-                            ? () => clearSlot(slot.key)
-                            : undefined
-                    }
+            <div className="pointer-events-auto">
+                <PrioritySelector
+                    editable={editable}
+                    rarity={item.rarity}
+                    priority={item.priority}
+                    slots={slots}
+                    slotKey={key}
+                    onSet={(priority) => setItem(key, { ...item, priority })}
                 />
 
-                {editable && !blocked && openSlot === slot.key && (
-                    <SlotEditor
-                        slot={slot}
-                        item={item ?? emptyItem()}
-                        onChange={(next) => setItem(slot.key, next)}
-                        onClear={() => clearSlot(slot.key)}
-                        onClose={() => {
-                            if (item && isEmptyItem(item)) {
-                                clearSlot(slot.key);
-                            }
-
-                            setOpenSlot(null);
+                {editable && (
+                    <button
+                        type="button"
+                        title="Clear slot"
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            clearSlot(key);
                         }}
-                    />
+                        className="absolute top-1.5 right-1.5 z-[61] flex size-5 items-center justify-center rounded-[2px] bg-stone-900 text-blood-lit shadow-[inset_0_0_0_1px_var(--color-blood),0_1px_4px_rgba(0,0,0,0.6)] transition-colors hover:bg-blood hover:text-white"
+                    >
+                        <svg
+                            aria-hidden
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            className="size-2.5"
+                        >
+                            <path d="M4 4 L12 12 M12 4 L4 12" />
+                        </svg>
+                    </button>
                 )}
             </div>
         );
     }
 
-    // Only slots with a priority set, in that order, for the strip under the doll - an
-    // item with no priority has no place in it. Every weapon pair counts, even those
-    // not currently shown on the doll: the strip is a gearing shopping list, not a view
-    // of the visible tiles. A two-hander's blocked off-hand is excluded from its own pair.
+    // Only slots with a priority set, in that order, for the strip under the doll. Every
+    // weapon set counts, even those not shown: the strip is a gearing shopping list, not
+    // a view of the doll. A two-hander's blocked off-hand is left out of its own set.
     const orderedItems = ALL_EQUIPMENT_SLOTS.map((slot) => ({
         slot,
         item: slots[slot.key],
@@ -270,58 +311,102 @@ export default function PlannerEquipment({
         )
         .sort((a, b) => (a.item.priority ?? 0) - (b.item.priority ?? 0));
 
-    // The doll's fixed 15-cell layout with the active weapon pair substituted in - every
-    // other pair occupies the exact same two grid cells, never rendered alongside it.
-    const dollSlots = EQUIPMENT_SLOTS.map((slot) => {
-        if (slot.key === 'weapon1') {
-            return weapon1Slot;
-        }
+    // The planned items the doll does not draw, and why: an author never loses one
+    // silently. An item whose base is not known (a unique not synced yet) is no item the
+    // doll can place.
+    const hidden = scene
+        ? [
+              ...Object.keys(slots).flatMap((key) =>
+                  SCENE_SLOT[key] && !(SCENE_SLOT[key] in equipment)
+                      ? [{ key, reason: 'unknown' }]
+                      : [],
+              ),
+              ...scene.slots.flatMap((slot) =>
+                  slot.problem !== null && PLANNER_SLOT[slot.id]
+                      ? [{ key: PLANNER_SLOT[slot.id], reason: slot.problem }]
+                      : [],
+              ),
+              ...scene.unshown.flatMap((entry) =>
+                  PLANNER_SLOT[entry.slot]
+                      ? [
+                            {
+                                key: PLANNER_SLOT[entry.slot],
+                                reason: entry.reason,
+                            },
+                        ]
+                      : [],
+              ),
+          ].filter(({ key }) => !isEmptyItem(slots[key]))
+        : [];
+    // One line per slot label and reason: three charms read as one.
+    const hiddenLines = [
+        ...new Set(
+            hidden.map(
+                ({ key, reason }) =>
+                    `${SLOT_BY_KEY[key]?.label ?? key} is not shown: ${HIDDEN_REASON[reason] ?? reason}.`,
+            ),
+        ),
+    ];
 
-        if (slot.key === 'weapon2') {
-            return weapon2Slot;
-        }
-
-        return slot;
-    });
-
-    // The third ring shows once the tree grants it, or while it still holds a ring
-    // (a tree change never hides gear the author already planned).
-    if (thirdRing || slots[THIRD_RING_SLOT.key] !== undefined) {
-        dollSlots.push(THIRD_RING_SLOT);
-    }
+    // Until the container is measured (and where it cannot be), the doll's widest.
+    const width = Math.min(containerWidth || MAX_DOLL_WIDTH, MAX_DOLL_WIDTH);
+    const openDef = openSlot ? SLOT_BY_KEY[openSlot] : undefined;
+    const hoveredId = hoveredSlot ? SCENE_SLOT[hoveredSlot] : undefined;
 
     return (
         <div className="flex flex-col items-center gap-4">
-            {/* The doll is a rigid 10-column grid, wider than a phone - scale it down to
-                fit rather than overflow. Its geometry is untouched. z-10 lifts the whole
-                doll (ScaleToFit's transform traps the tooltip's own z-index in a stacking
-                context) above the later priority strip, so a hovered item's tooltip is
-                never painted under the strip's miniatures. mt-5 clears room above row 1
-                for the weapon-set toggles, which sit just above their own tile. */}
-            <ScaleToFit className="z-10 mt-5">
-                <div
-                    className="grid w-fit gap-1.5 sm:gap-3"
-                    style={{
-                        gridTemplateColumns: 'repeat(10, 3.5rem)',
-                        gridAutoRows: '3.5rem',
-                    }}
-                >
-                    {dollSlots.filter((slot) => !slot.trinket).map(renderSlot)}
-
-                    {/* Charms: three squares centred on the bottom row, between the flasks. */}
-                    <div
-                        className="flex items-center justify-center gap-1.5 sm:gap-3"
-                        style={{
-                            gridColumn: '4 / span 4',
-                            gridRow: '7 / span 2',
+            <div ref={containerRef} className="flex w-full justify-center">
+                {scene && tooltipData ? (
+                    <PaperdollView
+                        scene={scene}
+                        artUrl={tooltipArtUrl}
+                        width={width}
+                        hiRes={
+                            width * window.devicePixelRatio > scene.view.width
+                        }
+                        onWeaponSet={selectSet}
+                        tooltips={{
+                            data: tooltipData,
+                            artUrl: tooltipArtUrl,
+                            tooltip,
                         }}
-                    >
-                        {dollSlots
-                            .filter((slot) => slot.trinket)
-                            .map(renderSlot)}
-                    </div>
-                </div>
-            </ScaleToFit>
+                        onSelect={editable ? select : undefined}
+                        slotOverlay={overlay}
+                        highlighted={hoveredId ? [hoveredId] : []}
+                    />
+                ) : (
+                    <div
+                        aria-busy
+                        className="aspect-[980/734] w-full max-w-[640px] animate-pulse bg-[var(--pl-panel-2)]"
+                    />
+                )}
+            </div>
+
+            {hiddenLines.length > 0 && (
+                <ul className="pl-text-sm text-mist">
+                    {hiddenLines.map((line) => (
+                        <li key={line}>{line}</li>
+                    ))}
+                </ul>
+            )}
+
+            {editable && openSlot && openDef && (
+                <SlotEditor
+                    slot={openDef}
+                    item={slots[openSlot] ?? emptyItem()}
+                    onChange={(next) => setItem(openSlot, next)}
+                    onClear={() => clearSlot(openSlot)}
+                    onClose={() => {
+                        const item = slots[openSlot];
+
+                        if (item && isEmptyItem(item)) {
+                            clearSlot(openSlot);
+                        }
+
+                        setOpenSlot(null);
+                    }}
+                />
+            )}
 
             {orderedItems.length > 0 && (
                 <PriorityStrip

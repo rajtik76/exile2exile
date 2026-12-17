@@ -13,6 +13,7 @@ import { rarityTone } from '@/components/build/tooltip';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useGemTooltip } from '@/lib/gemTooltip';
+import { withRawValues } from '@/lib/itemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
@@ -440,7 +441,7 @@ export function ItemCard({
             return buildTooltip(
                 {
                     kind: 'item',
-                    ...item.tooltip,
+                    ...withRawValues(item.tooltip, descriptions),
                     descriptions,
                     advanced,
                     modLadders: modLadders ?? undefined,

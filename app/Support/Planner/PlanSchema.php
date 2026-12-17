@@ -89,13 +89,7 @@ final class PlanSchema
     /** @var list<string> */
     public const array EQUIPMENT_SLOTS = PlanItemSchema::EQUIPMENT_SLOTS;
 
-    /** @var list<string> */
-    public const array NO_RARE_SLOTS = PlanItemSchema::NO_RARE_SLOTS;
-
     public const int MAX_PRIORITY = PlanItemSchema::MAX_PRIORITY;
-
-    /** @var array<string, int> */
-    public const array SLOT_MAX_SOCKETS = PlanItemSchema::SLOT_MAX_SOCKETS;
 
     /** Upper bound on allocated passive nodes stored per phase tree. */
     private const int MAX_ALLOCATED = TreeAllocation::MAX_NODES;
@@ -170,11 +164,12 @@ final class PlanSchema
      * is legal (see {@see PlanItemSchema::itemErrors}).
      *
      * @param  array<string, mixed>  $item
+     * @param  array{socketCap: int, rarities: list<string>|null, cells: int}|null  $limits
      * @return list<string>
      */
-    public static function itemErrors(string $slot, array $item): array
+    public static function itemErrors(array $item, ?array $limits): array
     {
-        return PlanItemSchema::itemErrors($slot, $item);
+        return PlanItemSchema::itemErrors($item, $limits);
     }
 
     /**

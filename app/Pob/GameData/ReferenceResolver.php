@@ -319,7 +319,7 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item: TooltipItem|null}
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item: TooltipItem|null, implicitMods: array<string, ImplicitMod>}
      */
     private function uniqueReference(string $id): array
     {
@@ -382,6 +382,8 @@ final readonly class ReferenceResolver
             // tooltip-core draws a unique over its base; without a synced base, over its
             // own entry.
             'item' => $this->items->tooltipItem($base) ?? $this->items->tooltipItem($art),
+            // Its base's implicits' mods: what the paper doll counts a belt's charm slots by.
+            'implicitMods' => $this->items->implicitMods($base),
         ];
     }
 

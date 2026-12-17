@@ -10,7 +10,8 @@ namespace App\Pob\GameData;
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null}
+ * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, rarities: list<string>|null}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>}
  */
 final class ItemCatalog
@@ -131,6 +132,11 @@ final class ItemCatalog
      * @var array<string, TooltipFields>|null Display name => the tooltip fields no other index holds.
      */
     private ?array $tooltipIndex = null;
+
+    /**
+     * @var array<string, CoreFields>|null Display name => what item-core and the paper doll read of a base.
+     */
+    private ?array $coreIndex = null;
 
     /**
      * @var array<string, ImplicitMod>|null `Mods.Id` => the mod of a base's implicit.
@@ -336,8 +342,8 @@ final class ItemCatalog
     }
 
     /**
-     * The item as tooltip-core reads one (its `TooltipItem`), or null for an unknown
-     * name.
+     * The item as tooltip-core reads one (its `TooltipItem`), with what item-core and the
+     * paper doll read of its base, or null for an unknown name.
      *
      * @return TooltipItem|null
      */
@@ -371,6 +377,8 @@ final class ItemCatalog
             'grantedSkills' => $tooltip['grantedSkills'],
             // Where its mods roll: what the advanced (Alt) view counts a mod's tier by.
             'tags' => $this->tagIndex[$name] ?? [],
+            // What item-core and the paper doll read of the base: its slot, size and limits.
+            ...($this->coreIndex[$name] ?? []),
         ];
     }
 
@@ -417,6 +425,33 @@ final class ItemCatalog
         $this->items();
 
         return ($this->rarityIndex[$name] ?? null) === 'normal';
+    }
+
+    /**
+     * What a base takes by every route the game has (item-extractor's `socketCap`, its
+     * `rarities`) and its size in cells, or null for a base the data has no limits of (an
+     * unknown name, a unique's own entry, data from before item-extractor 1.5).
+     *
+     * @return array{socketCap: int, rarities: list<string>|null, cells: int}|null
+     */
+    public function limits(?string $baseType): ?array
+    {
+        if ($baseType === null || $baseType === '') {
+            return null;
+        }
+
+        $this->items();
+        $core = $this->coreIndex[$baseType] ?? null;
+
+        if ($core === null || $core['socketCap'] === null) {
+            return null;
+        }
+
+        return [
+            'socketCap' => $core['socketCap'],
+            'rarities' => $core['rarities'],
+            'cells' => ($core['width'] ?? 0) * ($core['height'] ?? 0),
+        ];
     }
 
     /**
@@ -580,6 +615,7 @@ final class ItemCatalog
         $this->tagIndex = $built['tag'];
         $this->implicitIndex = $built['implicit'];
         $this->tooltipIndex = $built['tooltip'];
+        $this->coreIndex = $built['core'];
         $this->implicitModIndex = $built['implicitMods'];
         $this->modDomainIndex = $built['modDomain'];
 
@@ -605,6 +641,7 @@ final class ItemCatalog
      *     tag: array<string, list<string>>,
      *     implicit: array<string, list<string>>,
      *     tooltip: array<string, TooltipFields>,
+     *     core: array<string, CoreFields>,
      *     implicitMods: array<string, ImplicitMod>,
      *     modDomain: array<string, ?string>,
      * }
@@ -624,6 +661,7 @@ final class ItemCatalog
         $tags = [];
         $implicits = [];
         $tooltips = [];
+        $cores = [];
         $modDomains = [];
         $implicitMods = $this->buildImplicitMods();
 
@@ -668,6 +706,7 @@ final class ItemCatalog
 
             $class = $value['itemClass'] ?? null;
             $classes[$name] = is_string($class) && $class !== '' ? $class : null;
+            $cores[$name] = self::coreFields($value, $classes[$name], $twoHanded[$name]);
 
             // The gear slot item-extractor files a base or a unique under ("Mace" for
             // one- and two-handed maces alike, null for non-gear). An era's data from
@@ -735,8 +774,39 @@ final class ItemCatalog
             'tag' => $tags,
             'implicit' => $implicits,
             'tooltip' => $tooltips,
+            'core' => $cores,
             'implicitMods' => $implicitMods,
             'modDomain' => $modDomains,
+        ];
+    }
+
+    /**
+     * What item-core and paperdoll-core read of a base, as item-extractor writes it: its slot, size,
+     * socket and quality limits and rarities. Null where the data has none (a unique's own entry, an
+     * era's data from before item-extractor 1.5).
+     *
+     * @param  array<string, mixed>  $value
+     * @return CoreFields
+     */
+    private static function coreFields(array $value, ?string $itemClass, bool $twoHanded): array
+    {
+        $string = static fn (string $key): ?string => is_string($value[$key] ?? null) && $value[$key] !== '' ? $value[$key] : null;
+        $int = static fn (string $key): ?int => is_numeric($value[$key] ?? null) ? (int) $value[$key] : null;
+        $strings = static fn (string $key): ?array => is_array($value[$key] ?? null) ? array_values(array_filter($value[$key], is_string(...))) : null;
+
+        return [
+            'itemClass' => $itemClass,
+            'inventoryType' => $string('inventoryType'),
+            'classFlags' => $strings('classFlags'),
+            'twoHanded' => $twoHanded,
+            'width' => $int('width'),
+            'height' => $int('height'),
+            'maxSockets' => $int('maxSockets'),
+            'maxQuality' => $int('maxQuality'),
+            'socketCap' => $int('socketCap'),
+            'qualityCap' => $int('qualityCap'),
+            'socketsAs' => $string('socketsAs'),
+            'rarities' => $strings('rarities'),
         ];
     }
 

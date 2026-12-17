@@ -1,6 +1,7 @@
+import { augmentSlots } from '@poe2-toolkit/item-core';
+import type { CoreAugment, CoreBase } from '@poe2-toolkit/item-core';
 import type { TooltipRarity } from '@poe2-toolkit/tooltip-core';
 import type { Item, Rune } from '@/components/build/ItemDisplay';
-import { augmentSlots } from '@/lib/augmentSlots';
 import {
     baseImplicitSources,
     grantedSkillSources,
@@ -11,6 +12,7 @@ import {
 } from '@/lib/itemTooltip';
 import type { ItemTooltipParts, ItemTooltipSource } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
+import { dollBase } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type {
     PlanReference,
@@ -58,39 +60,39 @@ export function isEmptyItem(item: ItemPlan): boolean {
 /**
  * The item's filled rune sockets as display runes. Every filled socket renders (its
  * glyph comes from the name/id, so it shows even before the reference resolves); a
- * resolved reference just adds the icon and the tooltip.
+ * resolved reference just adds the icon and the tooltip. `base` is the item's base as
+ * item-core reads it: the lines of a rune's slots that apply to it (item-core's
+ * `augmentSlots`); without it, or a rune from data without its slots, every line shows.
  */
 export function resolveRunes(
     sockets: (RuneRef | null)[],
     map: ReferenceMap,
-    itemClass: string | null = null,
+    base: CoreBase | null = null,
 ): Rune[] {
     return sockets
         .filter((socket): socket is RuneRef => socket !== null)
         .map((socket) => {
             const reference: PlanReference | undefined =
                 map[refKey('rune', socket.id)];
-
-            const slotClasses = reference?.augment?.slotClasses;
-            const slotIds = reference?.augment?.slotIds;
+            const augment = reference?.augment;
 
             return {
                 name: reference?.name ?? socket.id,
                 icon: reference?.icon ?? null,
                 reference,
-                // Without the item's class every line shows.
                 socketed:
-                    itemClass && slotClasses && slotIds
-                        ? {
-                              slots: augmentSlots(
-                                  itemClass,
-                                  slotClasses,
-                                  slotIds,
-                              ),
-                          }
+                    base && augment && isCoreAugment(augment)
+                        ? { slots: augmentSlots(base, augment) }
                         : true,
             };
         });
+}
+
+/** Whether a rune's data carries what item-core reads of it (rune-extractor 1.6 on). */
+function isCoreAugment(
+    augment: NonNullable<PlanReference['augment']>,
+): augment is NonNullable<PlanReference['augment']> & CoreAugment {
+    return augment.slotClasses !== undefined && augment.slotFlags !== undefined;
 }
 
 /**
@@ -230,7 +232,7 @@ export function toDisplayItem(
     const baseRef = item.base
         ? map[refKey(item.base.type, item.base.id)]
         : undefined;
-    const runes = resolveRunes(item.sockets, map, baseRef?.itemClass ?? null);
+    const runes = resolveRunes(item.sockets, map, dollBase(baseRef, null));
     const augments = runes.flatMap((rune) =>
         rune.reference?.augment ? [{ augment: rune.reference.augment }] : [],
     );

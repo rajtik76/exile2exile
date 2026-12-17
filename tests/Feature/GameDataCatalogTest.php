@@ -47,7 +47,7 @@ beforeEach(function () {
                 ],
             ],
             'resources/poe2/ggpk/items.json' => [
-                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['LightRadiusImplicitHelmet1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33]],
+                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['LightRadiusImplicitHelmet1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33], 'inventoryType' => 'Helm', 'classFlags' => ['ARMOUR'], 'width' => 2, 'height' => 2, 'maxSockets' => 1, 'maxQuality' => 20, 'socketCap' => 3, 'qualityCap' => 30, 'socketsAs' => null, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
                 'Withered Wand' => ['itemClass' => 'Wand', 'gearCategory' => 'Wand', 'modDomain' => 'Item', 'grantedSkills' => [['gem' => 'SkillGemChaosbolt', 'name' => 'Chaos Bolt', 'icon' => 'Art/ChaosBolt.dds', 'maxLevel' => 20]]],
                 'Lesser Life Flask' => ['itemClass' => 'LifeFlask', 'gearCategory' => 'Life Flask', 'modDomain' => 'Flask', 'flask' => ['kind' => 'life', 'recovery' => 50, 'duration' => 30, 'chargesUsed' => 10, 'chargesMax' => 60, 'buff' => null]],
                 'Ruby Ring' => ['itemClass' => 'Ring', 'gearCategory' => 'Ring', 'classLabel' => 'Ring', 'classLabelMarkup' => '[Ring]', 'modDomain' => 'Item', 'dropLevel' => 8, 'implicits' => ['FireResistImplicitRing1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 0]],
@@ -292,6 +292,29 @@ it('resolves a base reference with the item tooltip-core draws and its implicits
         ])
         ->and(array_keys($reference['implicitMods'] ?? []))->toBe(['FireResistImplicitRing1'])
         ->and($reference['implicitMods']['FireResistImplicitRing1']['statsMarkup'] ?? null)->toBe(['+(20-30)% to [Fire] Resistance']);
+});
+
+it('passes what item-core and the paper doll read of a base to the tooltip item, and its limits', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->resolveReference('base', 'Gilded Circlet')['item'] ?? null)->toMatchArray([
+        'itemClass' => 'Helmet',
+        'inventoryType' => 'Helm',
+        'classFlags' => ['ARMOUR'],
+        'twoHanded' => false,
+        'width' => 2,
+        'height' => 2,
+        'maxSockets' => 1,
+        'maxQuality' => 20,
+        'socketCap' => 3,
+        'qualityCap' => 30,
+        'socketsAs' => null,
+        'rarities' => ['normal', 'magic', 'rare', 'unique'],
+    ])
+        ->and($resolver->itemLimits(['type' => 'base', 'id' => 'Gilded Circlet']))
+        ->toBe(['socketCap' => 3, 'rarities' => ['normal', 'magic', 'rare', 'unique'], 'cells' => 4])
+        // Data from before item-extractor 1.5 has no limits to check against.
+        ->and($resolver->itemLimits(['type' => 'base', 'id' => 'Ruby Ring']))->toBeNull();
 });
 
 it('passes a flask\'s values, a base\'s granted skills and its mod tags to the tooltip item', function () {

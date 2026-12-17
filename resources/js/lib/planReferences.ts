@@ -13,6 +13,12 @@
  */
 import type { Gem, GemScaling } from '@poe2-toolkit/gem-extractor';
 import type {
+    CoreAugment,
+    CoreBase,
+    ItemRarity,
+} from '@poe2-toolkit/item-core';
+import type { DollAugment, DollItem } from '@poe2-toolkit/paperdoll-core';
+import type {
     TooltipAugment,
     TooltipGemRequirement,
     TooltipItem,
@@ -97,18 +103,26 @@ export interface PlanReference {
     itemClass?: string | null;
     /** A rune/soul core's level requirement, or null when it has none. Absent for anything that isn't a rune. */
     levelRequirement?: number | null;
-    /** What tooltip-core draws a base's or a unique's item tooltip from: the base's item-extractor entry (a unique's own without a synced base). */
-    item?: TooltipItem | null;
+    /**
+     * What tooltip-core draws a base's or a unique's item tooltip from: the base's item-extractor entry (a unique's own
+     * without a synced base), with what item-core and the paper doll read of the base (absent on data from before
+     * item-extractor 1.5).
+     */
+    item?: (TooltipItem & Partial<ReferenceItemBase>) | null;
     /** A base's implicits' mods by `Mods.Id`, as tooltip-core reads them. */
     implicitMods?: Record<string, TooltipMod>;
     /** What tooltip-core draws a rune's (soul core's, idol's) tooltip from: the rune-extractor's own entry. Absent for anything else. */
-    augment?:
-        | (TooltipAugment & {
-              slotClasses?: Record<string, string[]>;
-              slotIds?: Record<string, string>;
-          })
-        | null;
+    augment?: (TooltipAugment & Partial<CoreAugment & DollAugment>) | null;
 }
+
+/** What item-core and the paper doll read of a base beside its tooltip, as the server's `ItemCatalog::coreFields` gives it. */
+export type ReferenceItemBase = Omit<
+    CoreBase & DollItem,
+    'implicits' | 'icon' | 'twoHanded'
+> & {
+    twoHanded: boolean;
+    rarities: ItemRarity[] | null;
+};
 
 /** A base type's own defensive stats, mirroring the server's `IconResolver::itemArmour`. */
 export interface ReferenceArmour {

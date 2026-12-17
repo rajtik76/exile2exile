@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import type { PlanReference } from '@/lib/planReferences';
-import { MAX_ITEM_QUALITY } from '@/types/planner';
 import type { ItemMod, ItemPlan } from '@/types/planner';
 import {
     clampedProp,
@@ -187,13 +186,11 @@ test('setting a unique-mod value replaces its prior roll only', function () {
     ]);
 });
 
-test('clamps quality to its cap and floors every property at zero', function () {
-    expect(clampedProp('quality', MAX_ITEM_QUALITY + 50)).toBe(
-        MAX_ITEM_QUALITY,
-    );
-    expect(clampedProp('quality', -5)).toBe(0);
-    expect(clampedProp('armour', -10)).toBe(0);
-    expect(clampedProp('armour', 5000)).toBe(5000);
+test("clamps quality to the item's limit and floors every property at zero", function () {
+    expect(clampedProp('quality', 80, 30)).toBe(30);
+    expect(clampedProp('quality', -5, 30)).toBe(0);
+    expect(clampedProp('armour', -10, 30)).toBe(0);
+    expect(clampedProp('armour', 5000, 30)).toBe(5000);
 });
 
 test('lists the mutual-exclusion families in use, skipping the row being changed', function () {

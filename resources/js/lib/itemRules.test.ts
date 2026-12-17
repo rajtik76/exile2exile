@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { itemErrors } from '@/lib/itemRules';
+import type { ItemLimits } from '@/lib/paperdoll';
 import { MAX_ITEM_NAME_LENGTH } from '@/types/planner';
 import type { ItemMod, ItemPlan } from '@/types/planner';
 
@@ -17,6 +18,18 @@ function item(overrides: Partial<ItemPlan> = {}): ItemPlan {
         priority: null,
         ...overrides,
     };
+}
+
+/** A body armour's limits, as item-core gives them: four sockets once corrupted, 30% quality. */
+const BODY_ARMOUR: ItemLimits = {
+    sockets: 4,
+    quality: 30,
+    rarities: ['normal', 'magic', 'rare', 'unique'],
+};
+
+/** The item's errors against its base's limits, a body armour's by default. */
+function errorsOf(plan: ItemPlan, limits: ItemLimits | null = BODY_ARMOUR) {
+    return itemErrors(plan, limits);
 }
 
 /** A matched stat, defaulting to a single-range life prefix. */
@@ -47,8 +60,7 @@ const fireResist = (overrides: Partial<ItemMod> = {}) =>
 
 test('a legal item has no errors', () => {
     expect(
-        itemErrors(
-            'body',
+        errorsOf(
             item({
                 stats: [fireResist()],
                 sockets: [{ type: 'rune', id: 'RuneA' }],
@@ -57,18 +69,18 @@ test('a legal item has no errors', () => {
     ).toEqual([]);
 });
 
-test('a rare flask or charm is an error, a rare gear item is not', () => {
-    const rare = item({ rarity: 'rare' });
+test('a rarity the base does not take is an error', () => {
+    const flask: ItemLimits = {
+        sockets: 0,
+        quality: 20,
+        rarities: ['normal', 'magic', 'unique'],
+    };
 
-    expect(itemErrors('flask1', rare)).toContain(
-        'A flask or charm cannot be rare.',
+    expect(errorsOf(item({ rarity: 'rare' }), flask)).toContain(
+        'This item cannot be rare.',
     );
-    expect(itemErrors('charm2', rare)).toContain(
-        'A flask or charm cannot be rare.',
-    );
-    expect(itemErrors('body', rare)).not.toContain(
-        'A flask or charm cannot be rare.',
-    );
+    expect(errorsOf(item({ rarity: 'magic' }), flask)).toEqual([]);
+    expect(errorsOf(item({ rarity: 'rare' }))).toEqual([]);
 });
 
 test('an item name above the max length is an error', () => {
@@ -76,26 +88,22 @@ test('an item name above the max length is an error', () => {
         name: 'x'.repeat(MAX_ITEM_NAME_LENGTH + 1),
     });
 
-    expect(itemErrors('body', over)).toContain(
+    expect(errorsOf(over)).toContain(
         `Item name cannot exceed ${MAX_ITEM_NAME_LENGTH} characters.`,
     );
-    expect(
-        itemErrors('body', item({ name: 'x'.repeat(MAX_ITEM_NAME_LENGTH) })),
-    ).toEqual([]);
+    expect(errorsOf(item({ name: 'x'.repeat(MAX_ITEM_NAME_LENGTH) }))).toEqual(
+        [],
+    );
 });
 
 test('a value outside its tier range is an error', () => {
-    const errors = itemErrors(
-        'body',
-        item({ stats: [fireResist({ values: [99] })] }),
-    );
+    const errors = errorsOf(item({ stats: [fireResist({ values: [99] })] }));
 
     expect(errors).toContain("A modifier's value is outside its tier's range.");
 });
 
 test('an unmatched (plain-text) stat is never an error', () => {
-    const errors = itemErrors(
-        'body',
+    const errors = errorsOf(
         item({
             stats: [
                 {
@@ -116,8 +124,7 @@ test('an unmatched (plain-text) stat is never an error', () => {
 });
 
 test('a normal item with any modifier is an error', () => {
-    const errors = itemErrors(
-        'body',
+    const errors = errorsOf(
         item({
             rarity: 'normal',
             stats: [fireResist()],
@@ -128,8 +135,7 @@ test('a normal item with any modifier is an error', () => {
 });
 
 test('a magic item carries at most one prefix', () => {
-    const errors = itemErrors(
-        'body',
+    const errors = errorsOf(
         item({
             rarity: 'magic',
             stats: [
@@ -151,8 +157,7 @@ test('a magic item carries at most one prefix', () => {
 });
 
 test('two modifiers from the same family are an error', () => {
-    const errors = itemErrors(
-        'body',
+    const errors = errorsOf(
         item({
             stats: [
                 stat({ modId: 'IncreasedLife1', family: 'IncreasedLife' }),
@@ -169,56 +174,58 @@ test('two modifiers from the same family are an error', () => {
     expect(errors).toContain('Two modifiers share a mutual-exclusion group.');
 });
 
-test('more sockets than the slot allows is an error', () => {
+test('more sockets than the item takes is an error', () => {
     const sockets = [
         { type: 'rune' as const, id: 'A' },
         { type: 'rune' as const, id: 'B' },
         { type: 'rune' as const, id: 'C' },
         { type: 'rune' as const, id: 'D' },
     ];
+    const helmet: ItemLimits = { ...BODY_ARMOUR, sockets: 3 };
 
-    // Three fit a helmet (two natural plus one from a Vaal corruption), four do not.
-    expect(
-        itemErrors('helmet', item({ sockets: sockets.slice(0, 3) })),
-    ).toEqual([]);
-    expect(itemErrors('helmet', item({ sockets }))).toContain(
-        'This slot holds at most 3 rune sockets.',
+    expect(errorsOf(item({ sockets: sockets.slice(0, 3) }), helmet)).toEqual(
+        [],
     );
+    expect(errorsOf(item({ sockets }), helmet)).toContain(
+        'This item holds at most 3 rune sockets.',
+    );
+});
 
-    // A unique takes the global ceiling (Greymake wears four on a helmet).
+test('any socket on an item that takes none is an error', () => {
+    const ring: ItemLimits = { ...BODY_ARMOUR, sockets: 0, quality: 0 };
+
     expect(
-        itemErrors(
-            'helmet',
+        errorsOf(item({ sockets: [{ type: 'rune', id: 'A' }] }), ring),
+    ).toContain('This item cannot hold rune sockets.');
+});
+
+test('an item whose base is unknown is not checked against limits', () => {
+    expect(
+        errorsOf(
             item({
-                rarity: 'unique',
-                base: { type: 'unique', id: 'Greymake' },
-                sockets,
+                sockets: [{ type: 'rune', id: 'A' }],
+                props: {
+                    quality: 50,
+                    armour: 0,
+                    evasion: 0,
+                    energyShield: 0,
+                    block: 0,
+                },
             }),
+            null,
         ),
     ).toEqual([]);
 });
 
-test('any socket on jewellery or a belt is an error', () => {
-    const withSocket = item({ sockets: [{ type: 'rune', id: 'A' }] });
-
-    for (const slot of ['amulet', 'ring1', 'ring2', 'belt']) {
-        expect(itemErrors(slot, withSocket)).toContain(
-            'This slot cannot hold rune sockets.',
-        );
-    }
-});
-
 test('a unique with author modifiers is an error, but its properties are allowed', () => {
-    const withMod = itemErrors(
-        'body',
+    const withMod = errorsOf(
         item({
             rarity: 'unique',
             stats: [stat({ values: [100] })],
         }),
     );
     // A unique's defences are the only way to record them, so they're legal.
-    const withProps = itemErrors(
-        'body',
+    const withProps = errorsOf(
         item({
             rarity: 'unique',
             name: 'Constricting Command',
@@ -238,42 +245,27 @@ test('a unique with author modifiers is an error, but its properties are allowed
     expect(withProps).toEqual([]);
 });
 
-test('quality above the ceiling is an error, 73% is legal', () => {
-    const overCap = itemErrors(
-        'body',
+test("quality above the item's limit is an error", () => {
+    const quality = (value: number) =>
         item({
             props: {
-                quality: 101,
+                quality: value,
                 armour: 0,
                 evasion: 0,
                 energyShield: 0,
                 block: 0,
             },
-        }),
-    );
+        });
 
-    // "+X% to Maximum Quality" mods and implicits stack well past the ordinary 20%
-    // (a corrupted Refined Breach Ring shows +73%), so the ceiling is generous.
-    expect(overCap).toContain('Quality cannot exceed 100%.');
+    expect(errorsOf(quality(31))).toContain('Quality cannot exceed 30%.');
+    expect(errorsOf(quality(30))).toEqual([]);
     expect(
-        itemErrors(
-            'body',
-            item({
-                props: {
-                    quality: 73,
-                    armour: 0,
-                    evasion: 0,
-                    energyShield: 0,
-                    block: 0,
-                },
-            }),
-        ),
-    ).toEqual([]);
+        errorsOf(quality(5), { ...BODY_ARMOUR, sockets: 0, quality: 0 }),
+    ).toContain('This item cannot have quality.');
 });
 
 test('all three defence types at once are legal (triple-hybrid bases exist)', () => {
-    const errors = itemErrors(
-        'body',
+    const errors = errorsOf(
         item({
             props: {
                 quality: 0,
@@ -289,8 +281,7 @@ test('all three defence types at once are legal (triple-hybrid bases exist)', ()
 });
 
 test('a hybrid item with two defence types is legal', () => {
-    const errors = itemErrors(
-        'body',
+    const errors = errorsOf(
         item({
             props: {
                 quality: 20,
@@ -307,8 +298,7 @@ test('a hybrid item with two defence types is legal', () => {
 
 test('a clean unique is legal', () => {
     expect(
-        itemErrors(
-            'body',
+        errorsOf(
             item({
                 rarity: 'unique',
                 base: { type: 'unique', id: 'Bramblejack' },

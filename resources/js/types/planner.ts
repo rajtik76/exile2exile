@@ -452,22 +452,8 @@ export const ALL_EQUIPMENT_SLOTS: EquipmentSlot[] = [
 /** Total equipment slots, and thus the count of distinct gearing-priority numbers. */
 export const MAX_PRIORITY = ALL_EQUIPMENT_SLOTS.length;
 
-/** Slot keys with no rare tier in the game (flasks and charms cap at magic). */
-export const NO_RARE_SLOTS = new Set(
-    EQUIPMENT_SLOTS.filter((slot) => slot.flask || slot.trinket).map(
-        (slot) => slot.key,
-    ),
-);
-
 /** Longest author-typed item name (e.g. a rare's rolled name, "Rift Pelt"). */
 export const MAX_ITEM_NAME_LENGTH = 60;
-
-/**
- * Validation ceiling for item quality. Ordinary gear caps at 20%, but "+X% to Maximum
- * Quality" modifiers and implicits stack well past it (a corrupted Refined Breach Ring
- * shows +73%), so the ceiling is generous rather than a game rule. Mirrors PlanSchema.
- */
-export const MAX_ITEM_QUALITY = 100;
 
 /**
  * Item-level bounds. The game's item level tracks the monster level of the zone an
@@ -478,40 +464,6 @@ export const MAX_ITEM_LEVEL = 100;
 
 /** The three defence types; triple-hybrid bases carry all of them at once. */
 export const ITEM_DEFENCE_KEYS = ['armour', 'evasion', 'energyShield'] as const;
-
-/**
- * Most rune sockets any item carries; uniques reach it even on small gear
- * (Greymake wears four on a helmet). Mirrors PlanSchema.
- */
-export const MAX_ITEM_SOCKETS = 4;
-
-/**
- * Max rune sockets per slot: the natural maximum plus the one socket a Vaal
- * corruption can add. Runes go in weapons and armour only - rings, amulets
- * and belts take none. (PoE2 runecrafting is a game rule, not a GGPK data column.)
- */
-export const SLOT_MAX_SOCKETS: Record<string, number> = {
-    weapon1: 4,
-    weapon2: 4,
-    weapon1swap: 4,
-    weapon2swap: 4,
-    weapon1set3: 4,
-    weapon2set3: 4,
-    body: 4,
-    helmet: 3,
-    gloves: 3,
-    boots: 3,
-    belt: 0,
-    amulet: 0,
-    ring1: 0,
-    ring2: 0,
-    ring3: 0,
-    flask1: 0,
-    flask2: 0,
-    charm1: 0,
-    charm2: 0,
-    charm3: 0,
-};
 
 /** Most custom phases an author can add after the fixed base tabs. */
 export const MAX_CUSTOM_TABS = 4;

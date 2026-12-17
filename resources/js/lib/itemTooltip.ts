@@ -1,3 +1,6 @@
+import { statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import { rawModValues } from '@poe2-toolkit/mod-extractor/values';
 import { itemProperties } from '@poe2-toolkit/tooltip-core';
 import type {
     ItemDamage,
@@ -12,16 +15,26 @@ import type {
     TooltipMod,
     TooltipRarity,
 } from '@poe2-toolkit/tooltip-core';
-import type { ModInfo, ModMap, ModRoll } from '@/lib/modLines';
+import type { ModInfo, ModMap } from '@/lib/modLines';
 import type { PlanReference } from '@/lib/planReferences';
 import type { ItemMod } from '@/types/planner';
 
 /**
  * An item's tooltip as tooltip-core builds it, from what the planner knows of the item:
  * everything of `buildTooltip({ kind: 'item' })`'s input but the stat descriptions,
- * which load on their own.
+ * which load on their own. A planned mod's values are still the numbers its line shows
+ * (`shownValues`, by mod id): {@link withRawValues} turns them into the raw values once
+ * the descriptions are there.
  */
-export type ItemTooltipSource = Omit<ItemTooltipInput, 'descriptions'>;
+export type ItemTooltipSource = Omit<ItemTooltipInput, 'descriptions'> & {
+    shownValues?: Readonly<Record<string, ShownValues>>;
+};
+
+/** A planned mod's values as its line shows them, and that line. */
+interface ShownValues {
+    values: number[];
+    text: string;
+}
 
 /** A base nothing is known of: the tooltip shows the item's name alone. */
 export const UNKNOWN_ITEM: TooltipItem = {
@@ -36,11 +49,14 @@ export const UNKNOWN_ITEM: TooltipItem = {
 
 /**
  * One mod line of an item: a mod tooltip-core rolls (with the values it rolled, on the
- * raw scale), or a line known only as text (a unique's Path of Building line, an
- * imported mod the catalogue does not match).
+ * raw scale), a planned mod with the numbers its line shows (`shown`, turned raw by
+ * {@link withRawValues}), or a line known only as text (a unique's Path of Building
+ * line, an imported mod the catalogue does not match).
  */
 export type ItemModSource =
-    { id: string; mod: TooltipMod; values?: number[] } | { text: string };
+    | { id: string; mod: TooltipMod; values?: number[] }
+    | { id: string; mod: TooltipMod; shown: number[]; text: string }
+    | { text: string };
 
 /** The tooltip mod of a line known only as text: nothing to roll, it shows as written. */
 function textMod(text: string): TooltipMod {
@@ -66,88 +82,8 @@ export function tooltipMod(mod: ModInfo): TooltipMod {
 }
 
 /**
- * The scales a shown roll is its raw stat divided by: as is, tenths (metres), per
- * minute shown per second, permyriad or hundredths shown as percent, milliseconds
- * shown as seconds; each also negated (a "reduced" line of a negative stat).
- */
-const RAW_FACTORS = [1, 10, 60, 100, 1000].flatMap((factor) => [
-    factor,
-    -factor,
-]);
-
-/** How many decimals a shown number has. */
-function decimals(value: number): number {
-    return String(value).split('.')[1]?.length ?? 0;
-}
-
-/**
- * The factor a roll's raw range is its shown range times, checked on both ends with
- * the rounding the shown range carries ("0.13" charges per second of 8 a minute), or
- * null when no factor gives one from the other.
- */
-function rawFactor(shown: ModRoll, raw: ModRoll): number | null {
-    const places = Math.max(decimals(shown.min), decimals(shown.max));
-    const round = (value: number): number => Number(value.toFixed(places));
-
-    return (
-        RAW_FACTORS.find((factor) => {
-            const ends = [raw.min / factor, raw.max / factor].map(round);
-
-            return (
-                Math.min(...ends) === shown.min &&
-                Math.max(...ends) === shown.max
-            );
-        }) ?? null
-    );
-}
-
-/**
- * The values an item stores for a mod (one per roll, on the shown scale of `rolls`) on
- * the raw scale tooltip-core reads, or null when a ranged roll's two scales do not line
- * up or the raw scale is unknown.
- */
-export function rawModValues(mod: ModInfo, values: number[]): number[] | null {
-    if (mod.rawRolls === null) {
-        return null;
-    }
-
-    const raw = mod.rawRolls ?? mod.rolls;
-
-    if (values.length !== mod.rolls.length || raw.length !== values.length) {
-        return null;
-    }
-
-    const converted: number[] = [];
-
-    for (const [index, value] of values.entries()) {
-        const shown = mod.rolls[index];
-        const target = raw[index];
-
-        if (shown.min === target.min && shown.max === target.max) {
-            converted.push(value);
-
-            continue;
-        }
-
-        const factor = rawFactor(shown, target);
-
-        if (factor !== null) {
-            converted.push(Math.round(value * factor));
-        } else if (target.min === target.max) {
-            // Nothing to roll: the raw value is the only one.
-            converted.push(target.min);
-        } else {
-            return null;
-        }
-    }
-
-    return converted;
-}
-
-/**
- * A planned item's explicit mods: a catalogue mod at its rolled values; its stored
- * text (the value it rolled) when they do not convert to the raw scale, or the
- * catalogue does not know it.
+ * A planned item's explicit mods: a catalogue mod at the values its line shows; its
+ * stored text when the catalogue does not know the mod's raw scale, or does not know it.
  */
 export function planModSources(
     stats: ItemMod[],
@@ -155,10 +91,16 @@ export function planModSources(
 ): ItemModSource[] {
     return stats.flatMap((stat): ItemModSource[] => {
         const mod = stat.modId ? mods[stat.modId] : undefined;
-        const values = mod ? rawModValues(mod, stat.values) : null;
 
-        if (mod && values) {
-            return [{ id: mod.id, mod: tooltipMod(mod), values }];
+        if (mod && mod.rawRolls !== null && stat.values.length > 0) {
+            return [
+                {
+                    id: mod.id,
+                    mod: tooltipMod(mod),
+                    shown: stat.values,
+                    text: stat.text,
+                },
+            ];
         }
 
         if (stat.text) {
@@ -267,10 +209,11 @@ export function itemTooltipSource({
     itemLevel,
 }: ItemTooltipParts): ItemTooltipSource {
     const mods: Record<string, TooltipMod> = {};
+    const shownValues: Record<string, ShownValues> = {};
 
     const named = (sources: ItemModSource[]): TooltipItemMod[] =>
         sources.map((source) => {
-            if ('text' in source) {
+            if (!('id' in source)) {
                 const key = `text:${source.text}`;
                 mods[key] = textMod(source.text);
 
@@ -278,6 +221,15 @@ export function itemTooltipSource({
             }
 
             mods[source.id] = source.mod;
+
+            if ('shown' in source) {
+                shownValues[source.id] = {
+                    values: source.shown,
+                    text: source.text,
+                };
+
+                return source.id;
+            }
 
             return source.values
                 ? { id: source.id, values: source.values }
@@ -299,7 +251,89 @@ export function itemTooltipSource({
         augmentSlots,
         grantedSkills,
         itemLevel,
+        shownValues,
     };
+}
+
+/** The stat descriptions' indexes, made once per loaded set. */
+const statIndexes = new WeakMap<
+    readonly StatDescriptions[],
+    ReturnType<typeof statIndexOf>[]
+>();
+
+/**
+ * A planned mod's raw values, read back from the numbers its line shows through the stat
+ * descriptions (mod-extractor's `rawModValues`, "reduced" told from "increased" by the
+ * line's words), or null without descriptions or where no value of its range shows so.
+ */
+export function plannedRawValues(
+    mod: TooltipMod,
+    shown: { values: number[]; text: string },
+    descriptions: readonly StatDescriptions[] | null,
+): number[] | null {
+    if (descriptions === null || shown.values.length === 0) {
+        return null;
+    }
+
+    let index = statIndexes.get(descriptions);
+
+    if (!index) {
+        index = descriptions.map((set) => statIndexOf(set));
+        statIndexes.set(descriptions, index);
+    }
+
+    const values = rawModValues(
+        index,
+        mod,
+        shown.values,
+        shown.text.split('\n'),
+    );
+
+    return values.every((value): value is number => value !== null)
+        ? values
+        : null;
+}
+
+/**
+ * The tooltip-core input of an item: its planned mods at their raw values
+ * ({@link plannedRawValues}). A mod whose numbers no value of its range shows reads as
+ * its stored line. Without descriptions, each planned mod shows its whole range.
+ */
+export function withRawValues(
+    source: ItemTooltipSource,
+    descriptions: readonly StatDescriptions[] | null,
+): Omit<ItemTooltipInput, 'descriptions'> {
+    const { shownValues = {}, ...input } = source;
+
+    if (descriptions === null || Object.keys(shownValues).length === 0) {
+        return input;
+    }
+
+    const mods = { ...input.mods };
+    const explicits = (input.explicits ?? []).map((entry): TooltipItemMod => {
+        const shown = typeof entry === 'string' ? shownValues[entry] : null;
+
+        if (!shown || typeof entry !== 'string') {
+            return entry;
+        }
+
+        const values = plannedRawValues(mods[entry], shown, descriptions);
+
+        if (values) {
+            return { id: entry, values };
+        }
+
+        if (!shown.text) {
+            return entry;
+        }
+
+        const key = `text:${shown.text}`;
+        mods[key] = textMod(shown.text);
+
+        return key;
+    });
+
+    return { ...input, mods, explicits };
 }
 
 /** One row of the editor's read-only weapon panel; `modified` marks a value mods changed. */
@@ -320,11 +354,14 @@ const ELEMENT_LABELS: Record<ItemElement, string> = {
  * Spirit, as tooltip-core's `itemProperties` computes them; empty for anything without
  * either, or an item tooltip-core cannot read.
  */
-export function weaponLines(source: ItemTooltipSource): WeaponLine[] {
+export function weaponLines(
+    source: ItemTooltipSource,
+    descriptions: readonly StatDescriptions[] | null,
+): WeaponLine[] {
     let properties: ReturnType<typeof itemProperties>;
 
     try {
-        properties = itemProperties(source);
+        properties = itemProperties(withRawValues(source, descriptions));
     } catch {
         return [];
     }

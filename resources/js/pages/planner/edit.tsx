@@ -38,6 +38,7 @@ import {
 import { xsrfToken } from '@/lib/csrf';
 import { useLoadedGameData } from '@/lib/gameEra';
 import type { ModInfo, ModMap } from '@/lib/modLines';
+import { offHandRules } from '@/lib/offHandRules';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
     activeSectionKey,
@@ -541,6 +542,17 @@ function PlannerEdit({
                   currentSection.tree.allocation,
                   sectionFor(plan, sectionKey).tree.allocation,
               );
+
+    // The phase's passives that let an off hand beside a two-handed weapon (Giant's
+    // Blood): from the tree once it is loaded, none before.
+    const phaseOffHandRules =
+        treeData !== null
+            ? offHandRules(
+                  treeData,
+                  currentSection.tree.allocation?.allocated ?? [],
+                  currentSection.tree.allocation?.variantChoices,
+              )
+            : [];
 
     // The chosen class/ascendancy drives the gallery gate, the header label and the
     // faded backdrop, and the portrait is the game's own centre art. The display name
@@ -1089,6 +1101,9 @@ function PlannerEdit({
                                                     ) : key === 'items' ? (
                                                         <PlannerEquipment
                                                             editable
+                                                            offHandRules={
+                                                                phaseOffHandRules
+                                                            }
                                                             thirdWeaponSet={
                                                                 thirdWeaponSet
                                                             }

@@ -301,6 +301,18 @@ final readonly class IconResolver
     }
 
     /**
+     * The limits of an item's base (see {@see ItemCatalog::limits}): a unique's by its
+     * synced base type. Null for an unknown base or one the data has no limits of.
+     *
+     * @param  array{type: string, id: string}  $base
+     * @return array{socketCap: int, rarities: list<string>|null, cells: int}|null
+     */
+    public function itemLimits(array $base): ?array
+    {
+        return $this->items->limits($base['type'] === 'unique' ? $this->uniques->baseType($base['id']) : $base['id']);
+    }
+
+    /**
      * The rune-extractor's entry for an augment (rune, soul core, idol), or null if unknown.
      *
      * @return array{levelRequirement: ?int, effects: list<string>, bonded: list<string>}|null

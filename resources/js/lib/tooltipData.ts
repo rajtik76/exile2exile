@@ -1,5 +1,6 @@
 import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { DollLayout } from '@poe2-toolkit/paperdoll-core';
 import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
@@ -106,7 +107,11 @@ const modLadders =
         'mod-ladders.json',
     );
 
+/** The equipment panel the paper doll is drawn on (paperdoll-extractor's `paperdoll.json`). */
+const paperdollLayout = sharedTreeJson<DollLayout>('paperdoll.json');
+
 export const loadTooltipData = tooltipData.load;
+export const usePaperdollLayout = paperdollLayout.use;
 export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;
 export const useModLadders = modLadders.use;

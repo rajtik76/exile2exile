@@ -1,14 +1,8 @@
+import type { ItemLimits } from '@/lib/paperdoll';
 import type { PlanReference } from '@/lib/planReferences';
 import { uniqueModValuesValid } from '@/lib/uniqueModLines';
 import { activeUniqueLines } from '@/lib/uniqueVariants';
-import {
-    MAX_ITEM_NAME_LENGTH,
-    MAX_ITEM_QUALITY,
-    MAX_ITEM_SOCKETS,
-    MODS_PER_RARITY,
-    NO_RARE_SLOTS,
-    SLOT_MAX_SOCKETS,
-} from '@/types/planner';
+import { MAX_ITEM_NAME_LENGTH, MODS_PER_RARITY } from '@/types/planner';
 import type {
     ItemMod,
     ItemPlan,
@@ -22,8 +16,9 @@ import type {
  * sees the problem immediately; the backend re-checks the whole request on submit, so this
  * is a UX gate, not the security boundary.
  *
- * Shape rules: sockets stay within the slot's ceiling (jewellery and belts take none), and
- * a unique carries no author modifiers. Affix rules (from each stat's own frozen snapshot -
+ * Shape rules: quality, sockets and rarity stay within the item's limits (item-core's, see
+ * {@link ItemLimits}; unchecked while its base is unknown), and a unique carries no author
+ * modifiers. Affix rules (from each stat's own frozen snapshot -
  * see {@link ItemMod}): per-rarity prefix/suffix counts (normal 0, magic 1+1, rare 3+3), one
  * mod per mutual-exclusion family, and every value inside its tier's range. A stat with no
  * `modId` (unmatched plain text) carries none of that metadata, so it is skipped entirely -
@@ -32,8 +27,8 @@ import type {
  * @returns one message per broken rule, empty when the item is legal.
  */
 export function itemErrors(
-    slotKey: string,
     item: ItemPlan,
+    limits: ItemLimits | null,
     reference?: PlanReference,
 ): string[] {
     const errors: string[] = [];
@@ -44,28 +39,8 @@ export function itemErrors(
         );
     }
 
-    if (item.props.quality > MAX_ITEM_QUALITY) {
-        errors.push(`Quality cannot exceed ${MAX_ITEM_QUALITY}%.`);
-    }
-
-    if (item.rarity === 'rare' && NO_RARE_SLOTS.has(slotKey)) {
-        errors.push('A flask or charm cannot be rare.');
-    }
-
-    const slotSockets = SLOT_MAX_SOCKETS[slotKey] ?? 0;
-    // A unique can carry more sockets than its slot's rares (Greymake wears four on
-    // a helmet), so uniques take the global ceiling instead of the slot's.
-    const maxSockets =
-        item.rarity === 'unique' && slotSockets > 0
-            ? MAX_ITEM_SOCKETS
-            : slotSockets;
-
-    if (item.sockets.length > maxSockets) {
-        errors.push(
-            maxSockets === 0
-                ? 'This slot cannot hold rune sockets.'
-                : `This slot holds at most ${maxSockets} rune sockets.`,
-        );
+    if (limits !== null) {
+        errors.push(...limitErrors(item, limits));
     }
 
     // A unique's modifiers are fixed by the unique itself, so the author adds none; its
@@ -91,6 +66,33 @@ export function itemErrors(
     }
 
     return [...errors, ...modErrors(item.rarity, item.stats)];
+}
+
+/** The messages of the item's quality, sockets and rarity past its limits. */
+function limitErrors(item: ItemPlan, limits: ItemLimits): string[] {
+    const errors: string[] = [];
+
+    if (item.props.quality > limits.quality) {
+        errors.push(
+            limits.quality === 0
+                ? 'This item cannot have quality.'
+                : `Quality cannot exceed ${limits.quality}%.`,
+        );
+    }
+
+    if (limits.rarities !== null && !limits.rarities.includes(item.rarity)) {
+        errors.push(`This item cannot be ${item.rarity}.`);
+    }
+
+    if (item.sockets.length > limits.sockets) {
+        errors.push(
+            limits.sockets === 0
+                ? 'This item cannot hold rune sockets.'
+                : `This item holds at most ${limits.sockets} rune sockets.`,
+        );
+    }
+
+    return errors;
 }
 
 /**

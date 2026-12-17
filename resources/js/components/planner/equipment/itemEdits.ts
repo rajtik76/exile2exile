@@ -2,7 +2,6 @@ import { deriveRarity } from '@/lib/itemRarity';
 import type { PlanReference } from '@/lib/planReferences';
 import { activeUniqueLines } from '@/lib/uniqueVariants';
 import type { UniqueVariantSelection } from '@/lib/uniqueVariants';
-import { MAX_ITEM_QUALITY } from '@/types/planner';
 import type { ItemMod, ItemPlan, ItemProps } from '@/types/planner';
 
 /**
@@ -107,10 +106,14 @@ export function withVariantPicked(
     };
 }
 
-/** A property value clamped to its legal range: quality caps at {@link MAX_ITEM_QUALITY}; every property floors at 0. */
-export function clampedProp(key: keyof ItemProps, value: number): number {
+/** A property value clamped to its legal range: quality caps at `maxQuality`, the item's limit; every property floors at 0. */
+export function clampedProp(
+    key: keyof ItemProps,
+    value: number,
+    maxQuality: number,
+): number {
     return key === 'quality'
-        ? Math.min(MAX_ITEM_QUALITY, Math.max(0, value))
+        ? Math.min(maxQuality, Math.max(0, value))
         : Math.max(0, value);
 }
 

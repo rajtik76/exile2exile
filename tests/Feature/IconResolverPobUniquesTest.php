@@ -21,7 +21,10 @@ beforeEach(function () {
                 // Constricting Command's own synced base type (see the first test below) -
                 // a real GGPK base entry, so its defensive stats can resolve through it
                 // despite .dat carrying no unique-to-base-type link of its own.
-                'Viper Cap' => ['icon' => 'Bases/ViperCap.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'armour' => ['armour' => 0, 'evasion' => 179, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
+                'Viper Cap' => ['icon' => 'Bases/ViperCap.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'armour' => ['armour' => 0, 'evasion' => 179, 'energyShield' => 0, 'ward' => 0, 'block' => 0], 'implicits' => ['LightRadiusImplicitHelmet1']],
+            ],
+            'resources/poe2/ggpk/implicit_mods.json' => [
+                'LightRadiusImplicitHelmet1' => ['name' => null, 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+1 to Light Radius'], 'rolls' => [['stat' => 'light_radius', 'min' => 1, 'max' => 1]]],
             ],
         ],
         icons: ['Uniques/ConstrictingCommand.png', 'Uniques/TheAnvil.png'],
@@ -72,7 +75,9 @@ test('a unique reference carries its synced explicit mods as one tooltip string'
             'energyShield' => 0,
             'ward' => 0,
             'block' => 0,
-        ]);
+        ])
+        // Its base's implicits' mods: what the paper doll counts a belt's charm slots by.
+        ->and(array_keys($reference['implicitMods']))->toBe(['LightRadiusImplicitHelmet1']);
 });
 
 test("a unique's defensive stats are null when it has no synced base type yet", function () {

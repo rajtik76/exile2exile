@@ -25,6 +25,7 @@ import { Eyebrow, Heading } from '@/components/planner/ui/Text';
 import { useGemsView } from '@/hooks/use-gems-view';
 import { classPortraitUrl, useClassCatalog } from '@/lib/classCatalog';
 import type { ModMap } from '@/lib/modLines';
+import { offHandRules } from '@/lib/offHandRules';
 import {
     activeSectionKey,
     emptyAllocation,
@@ -34,15 +35,18 @@ import {
 import type { ReferenceMap } from '@/lib/planReferences';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
+import { useSettledTreeData } from '@/lib/useTreeData';
 import planner from '@/routes/planner';
 import { SECTION_META } from '@/types/planner';
 import type {
+    ItemPlan,
     PlanBuild,
     PlanData,
     PlanGroup,
     PlanMode,
     SectionKey,
 } from '@/types/planner';
+import type { TreeAllocation } from '@/types/tree';
 
 /**
  * The read-only build guide, resolved by public slug. It mirrors the editor's layout
@@ -260,11 +264,14 @@ export default function PlannerShow({
                                                         }
                                                     />
                                                 ) : key === 'items' ? (
-                                                    <PlannerEquipment
-                                                        editable={false}
+                                                    <ReadEquipment
                                                         slots={
                                                             section.items
                                                                 .slots ?? {}
+                                                        }
+                                                        allocation={
+                                                            section.tree
+                                                                .allocation
                                                         }
                                                     />
                                                 ) : key === 'gems' &&
@@ -309,6 +316,36 @@ export default function PlannerShow({
 /**
  * Old-era guides get no loot filter: its item tiers belong to the live game.
  */
+/**
+ * The phase's read-only paper doll, its off hand rules (Giant's Blood) from the phase's
+ * tree once the tree section has loaded it: reading it here must not start the download.
+ */
+function ReadEquipment({
+    slots,
+    allocation,
+}: {
+    slots: Record<string, ItemPlan>;
+    allocation: TreeAllocation | null | undefined;
+}) {
+    const treeData = useSettledTreeData();
+
+    return (
+        <PlannerEquipment
+            editable={false}
+            slots={slots}
+            offHandRules={
+                treeData !== null
+                    ? offHandRules(
+                          treeData,
+                          allocation?.allocated ?? [],
+                          allocation?.variantChoices,
+                      )
+                    : []
+            }
+        />
+    );
+}
+
 function ArchiveNotice({ slug }: { slug: string }) {
     return (
         <Panel className="mb-4">

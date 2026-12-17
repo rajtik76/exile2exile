@@ -983,6 +983,19 @@
     --poe2-tooltip-background: rgba(0, 0, 0, 0.85);
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
 }
+/* A long title stays on one line, as in game; the tooltip widens to it. */
+.game-tooltip,
+.poe2-paperdoll-tooltip {
+    --poe2-tooltip-title-white-space: nowrap;
+    min-width: min-content;
+}
+/* The paper doll draws its tooltips itself, without the class above: an item's (and
+   a rune's) face and backdrop are set on the popup and inherited. */
+.poe2-paperdoll-tooltip {
+    --poe2-tooltip-font: 'Fontin SmallCaps', 'Fontin', Georgia, serif;
+    --poe2-tooltip-font-size: 14px;
+    --poe2-tooltip-background: rgba(0, 0, 0, 0.95);
+}
 .game-tooltip:is([data-frame='notable'], [data-frame='keystone']) {
     --poe2-tooltip-title-size: 20px;
 }
@@ -1019,7 +1032,8 @@
     font-family: 'Fontin', Georgia, serif;
 }
 @media (width >= 40rem) {
-    .game-tooltip {
+    .game-tooltip,
+    .poe2-paperdoll-tooltip {
         --poe2-tooltip-font-size: 16px;
     }
     .game-tooltip:is([data-frame='notable'], [data-frame='keystone']) {

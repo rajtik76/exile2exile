@@ -80,35 +80,10 @@ final class PlanItemSchema
     ];
 
     /**
-     * Flask and charm slots: these items have no rare tier in the game (they cap at magic),
-     * so a "rare" rarity here is rejected.
-     *
-     * @var list<string>
-     */
-    public const array NO_RARE_SLOTS = ['flask1', 'flask2', 'charm1', 'charm2', 'charm3'];
-
-    /**
      * Distinct gearing-priority numbers an author can assign - one per equipment slot,
      * so the whole gearing order is expressible without a collision.
      */
     public const int MAX_PRIORITY = 20;
-
-    /**
-     * Per-slot rune-socket ceiling. Weapons and body armour take the most, smaller
-     * armour fewer; jewellery and belts take none. Each cap is the natural maximum
-     * plus the one socket a Vaal corruption can add. Mirrors the client's
-     * SLOT_MAX_SOCKETS so a forged payload can't exceed what the paper-doll allows.
-     *
-     * @var array<string, int>
-     */
-    public const array SLOT_MAX_SOCKETS = [
-        'weapon1' => 4, 'weapon2' => 4, 'weapon1swap' => 4, 'weapon2swap' => 4,
-        'weapon1set3' => 4, 'weapon2set3' => 4, 'body' => 4,
-        'helmet' => 3, 'gloves' => 3, 'boots' => 3,
-        'belt' => 0, 'amulet' => 0, 'ring1' => 0, 'ring2' => 0, 'ring3' => 0,
-        'flask1' => 0, 'flask2' => 0,
-        'charm1' => 0, 'charm2' => 0, 'charm3' => 0,
-    ];
 
     /**
      * The equipment slot map: known slot => an item (rarity, base/unique ref, attribute
@@ -155,15 +130,18 @@ final class PlanItemSchema
 
     /**
      * Shape-level validation messages for one authored equipment item, empty when it is
-     * legal. These mirror the paper-doll's own limits so a forged payload can't bypass
-     * what the UI already prevents: sockets within the slot's ceiling (jewellery/belts
-     * take none) and a unique carrying no author-typed modifiers (its real stats come
-     * from the GGPK unique it references).
+     * legal. These mirror the paper doll's own limits so a forged payload can't bypass
+     * what the UI already prevents: a rarity its base takes, sockets within what its base
+     * takes by every route (`socketCap`; a unique's as many as its base's cells, as its
+     * own sockets are no data), and a unique carrying no author-typed modifiers (its real
+     * stats come from the GGPK unique it references). `$limits` is the base's
+     * ({@see IconResolver::itemLimits}), null where unknown.
      *
      * @param  array<string, mixed>  $item
+     * @param  array{socketCap: int, rarities: list<string>|null, cells: int}|null  $limits
      * @return list<string>
      */
-    public static function itemErrors(string $slot, array $item): array
+    public static function itemErrors(array $item, ?array $limits): array
     {
         $errors = [];
         $stats = is_array($item['stats'] ?? null) ? array_values($item['stats']) : [];
@@ -173,8 +151,8 @@ final class PlanItemSchema
         // The author's own `rarity` input is never trusted here, same as
         // {@see canonicalItem} - it is re-derived from the base/stats so a forged
         // payload can't slip a rarity its own equipment wouldn't actually produce
-        // (e.g. a flask claiming `normal` while carrying 3 stats, to dodge the
-        // {@see NO_RARE_SLOTS} rule below).
+        // (e.g. a flask claiming `normal` while carrying 3 stats, to dodge the rarity
+        // rule below).
         $rawBase = is_array($item['base'] ?? null) ? $item['base'] : null;
         $rarity = self::rarityOf($rawBase, $stats);
         $isUnique = $rarity === 'unique';
@@ -191,22 +169,20 @@ final class PlanItemSchema
             $errors[] = 'Quality cannot exceed '.self::MAX_ITEM_QUALITY.'%.';
         }
 
-        if ($rarity === 'rare' && in_array($slot, self::NO_RARE_SLOTS, true)) {
-            $errors[] = 'A flask or charm cannot be rare.';
+        if ($limits !== null && $limits['rarities'] !== null && ! in_array($rarity, $limits['rarities'], true)) {
+            $errors[] = "This item cannot be {$rarity}.";
         }
 
-        $maxSockets = self::SLOT_MAX_SOCKETS[$slot] ?? 0;
-
-        // A unique can carry more sockets than its slot's rares (Greymake and The
-        // Bringer of Rain wear four on a helmet), so uniques take the global ceiling.
-        if ($isUnique && $maxSockets > 0) {
-            $maxSockets = self::MAX_ITEM_SOCKETS;
-        }
+        $maxSockets = match (true) {
+            $limits === null => self::MAX_ITEM_SOCKETS,
+            $isUnique && $limits['socketCap'] > 0 => max($limits['socketCap'], $limits['cells']),
+            default => $limits['socketCap'],
+        };
 
         if (count($sockets) > $maxSockets) {
             $errors[] = $maxSockets === 0
-                ? 'This slot cannot hold rune sockets.'
-                : "This slot holds at most {$maxSockets} rune sockets.";
+                ? 'This item cannot hold rune sockets.'
+                : "This item holds at most {$maxSockets} rune sockets.";
         }
 
         // A unique's modifiers are fixed by the unique itself, so the author picks none -

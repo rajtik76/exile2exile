@@ -4,6 +4,7 @@ import {
     referenceToDisplayItem,
     toDisplayItem,
 } from '@/components/planner/equipment/displayItem';
+import { UNKNOWN_ITEM } from '@/lib/itemTooltip';
 import type { ModInfo } from '@/lib/modLines';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
@@ -304,7 +305,7 @@ test('an unmatched (plain-text) stat still shows its own text', () => {
     ]);
 });
 
-test('a rare item rolls its catalogue mods at their values, named over its base', () => {
+test('a rare item keeps its catalogue mods at the numbers their lines show, named over its base', () => {
     const plan = item({
         rarity: 'rare',
         name: 'Doom Shell',
@@ -341,9 +342,11 @@ test('a rare item rolls its catalogue mods at their values, named over its base'
 
     const display = toDisplayItem(slot, plan, map, { Life1: life });
 
-    expect(lines(display, 'explicits')).toEqual([
-        { id: 'Life1', values: [15] },
-    ]);
+    // The raw values are read back once the stat descriptions load (withRawValues).
+    expect(lines(display, 'explicits')).toEqual(['Life1']);
+    expect(display.tooltip.shownValues).toEqual({
+        Life1: { values: [15], text: '+15 to maximum Life' },
+    });
     expect(display.tooltip.name).toBe('Viper Cap');
     expect(display.tooltip.title).toBe('Doom Shell');
     expect(display.tooltip.quality).toBe(20);
@@ -476,8 +479,11 @@ test("a rune not resolved adds no slots: the others' lines still show for the it
             description: null,
             flavourText: null,
             socketBound: false,
+            canSocketInUniqueItems: true,
+            canSocketInJewellery: false,
+            canSocketInCorruptedSanctified: true,
             slotClasses: { Armour: [] },
-            slotIds: { Armour: 'Armour' },
+            slotFlags: { Armour: 'ARMOUR' },
         },
     });
     const plan = item({
@@ -494,6 +500,12 @@ test("a rune not resolved adds no slots: the others' lines still show for the it
             id: 'Strider Vest',
             name: 'Strider Vest',
             itemClass: 'Body Armour',
+            item: {
+                ...UNKNOWN_ITEM,
+                itemClass: 'Body Armour',
+                classFlags: ['ARMOUR'],
+                inventoryType: 'BodyArmour',
+            },
         },
         [refKey('rune', 'Desert Rune')]: rune('Desert Rune'),
     };
