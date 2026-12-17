@@ -18,6 +18,7 @@ const RETRY_DELAY_MS = 2000;
 function sharedTreeJson<T>(file: string): {
     load: () => Promise<T>;
     use: (enabled?: boolean) => T | null;
+    useState: (enabled?: boolean) => { data: T | null; failed: boolean };
 } {
     let loaded: T | null = null;
     let pending: Promise<T> | null = null;
@@ -45,11 +46,12 @@ function sharedTreeJson<T>(file: string): {
      * The file's data, null until loaded (and while a load failed). Nothing is fetched
      * while `enabled` is false, so a page whose tooltips are not open yet does not
      * download it up front. A failed load is tried again a few times, waiting longer
-     * each time.
+     * each time; `failed` once the last try has failed too.
      */
-    function use(enabled = true): T | null {
+    function useLoadState(enabled = true): { data: T | null; failed: boolean } {
         const [data, setData] = useState(loaded);
         const [attempt, setAttempt] = useState(0);
+        const [failed, setFailed] = useState(false);
 
         useEffect(() => {
             if (data !== null || !enabled) {
@@ -66,11 +68,17 @@ function sharedTreeJson<T>(file: string): {
                     }
                 })
                 .catch(() => {
-                    if (!cancelled && attempt < RETRIES) {
+                    if (cancelled) {
+                        return;
+                    }
+
+                    if (attempt < RETRIES) {
                         retry = setTimeout(
                             () => setAttempt(attempt + 1),
                             RETRY_DELAY_MS * 2 ** attempt,
                         );
+                    } else {
+                        setFailed(true);
                     }
                 });
 
@@ -80,10 +88,14 @@ function sharedTreeJson<T>(file: string): {
             };
         }, [data, enabled, attempt]);
 
-        return data;
+        return { data, failed };
     }
 
-    return { load, use };
+    function use(enabled = true): T | null {
+        return useLoadState(enabled).data;
+    }
+
+    return { load, use, useState: useLoadState };
 }
 
 /**
@@ -111,7 +123,7 @@ const modLadders =
 const paperdollLayout = sharedTreeJson<DollLayout>('paperdoll.json');
 
 export const loadTooltipData = tooltipData.load;
-export const usePaperdollLayout = paperdollLayout.use;
+export const usePaperdollLayout = paperdollLayout.useState;
 export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;
 export const useModLadders = modLadders.use;

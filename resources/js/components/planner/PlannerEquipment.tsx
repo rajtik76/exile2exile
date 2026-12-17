@@ -63,6 +63,7 @@ const SLOT_BY_KEY: Readonly<Record<string, SlotDef>> = Object.fromEntries(
 /** Why a planned item is not drawn on the doll, as the author reads it. */
 const HIDDEN_REASON: Record<string, string> = {
     blocked: 'the main hand holds a two-handed weapon',
+    mainHand: "it does not go beside the main hand's weapon",
     locked: 'the belt does not open this charm slot',
     slot: 'this slot does not take it',
     unknown: 'its base is not known yet',
@@ -144,7 +145,7 @@ export default function PlannerEquipment({
 }) {
     const { map } = useReferences();
     const { map: mods } = useMods();
-    const layout = usePaperdollLayout();
+    const { data: layout, failed: layoutFailed } = usePaperdollLayout();
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
     // The tier ladders load the first time Alt is held: the advanced view's tiers.
@@ -229,7 +230,7 @@ export default function PlannerEquipment({
 
     function tooltip(
         target: PaperdollTarget,
-        { held }: { held: boolean },
+        { alt }: { alt: boolean; held: boolean },
     ): Tooltip | null {
         const key = PLANNER_SLOT[target.slot];
         const item = key ? slots[key] : undefined;
@@ -266,9 +267,9 @@ export default function PlannerEquipment({
                     kind: 'item',
                     ...withRawValues(source.tooltip, descriptions),
                     descriptions,
-                    // Held (Alt, or pinned): the game's advanced view, each mod apart with
-                    // its range and tier.
-                    advanced: held,
+                    // Alt shows the game's advanced view, each mod apart with its range
+                    // and tier; a tooltip pinned by its pin is held but not advanced.
+                    advanced: alt,
                     modLadders: modLadders ?? undefined,
                 },
                 tooltipData,
@@ -355,7 +356,17 @@ export default function PlannerEquipment({
               ),
               ...scene.slots.flatMap((slot) =>
                   slot.problem !== null && PLANNER_SLOT[slot.id]
-                      ? [{ key: PLANNER_SLOT[slot.id], reason: slot.problem }]
+                      ? [
+                            {
+                                key: PLANNER_SLOT[slot.id],
+                                // Blocked by no two-hander: an off-hand the main hand's
+                                // weapon does not take (a quiver without a bow).
+                                reason:
+                                    slot.problem === 'blocked' && !slot.blocked
+                                        ? 'mainHand'
+                                        : slot.problem,
+                            },
+                        ]
                       : [],
               ),
               ...scene.unshown.flatMap((entry) =>
@@ -408,6 +419,14 @@ export default function PlannerEquipment({
                         slotOverlay={overlay}
                         highlighted={hoveredId ? [hoveredId] : []}
                     />
+                ) : layoutFailed ? (
+                    <p
+                        role="alert"
+                        className="pl-text-sm flex aspect-[980/734] w-full max-w-[640px] items-center justify-center bg-[var(--pl-panel-2)] px-6 text-center text-mist"
+                    >
+                        The equipment panel could not load. Reload the page to
+                        try again.
+                    </p>
                 ) : (
                     <div
                         aria-busy

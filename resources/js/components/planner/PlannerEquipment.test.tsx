@@ -1,23 +1,37 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
-import { baseReference } from '@/components/planner/paperdollLayout.fixture';
+import { beforeEach, expect, test, vi } from 'vitest';
+import {
+    baseReference,
+    PAPERDOLL_LAYOUT,
+} from '@/components/planner/paperdollLayout.fixture';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import type { ItemPlan } from '@/types/planner';
 
+/** What the panel's load gives: the fixture, unless a test makes it fail. */
+const paperdollLayout = vi.hoisted(() =>
+    vi.fn<() => { data: unknown; failed: boolean }>(),
+);
+
 vi.mock('@/lib/tooltipData', async () => {
     const fixture = await import('@/components/build/itemTooltipData.fixture');
-    const layout = await import('@/components/planner/paperdollLayout.fixture');
 
     return {
         useTooltipData: () => fixture.ITEM_TOOLTIP_DATA,
         useStatDescriptions: () => fixture.NO_STAT_DESCRIPTIONS,
         useModLadders: () => null,
-        usePaperdollLayout: () => layout.PAPERDOLL_LAYOUT,
+        usePaperdollLayout: () => paperdollLayout(),
         tooltipArtUrl: (reference: string) => reference,
     };
+});
+
+beforeEach(() => {
+    paperdollLayout.mockReturnValue({
+        data: PAPERDOLL_LAYOUT,
+        failed: false,
+    });
 });
 
 const references: ReferenceMap = Object.fromEntries(
@@ -47,6 +61,12 @@ const references: ReferenceMap = Object.fromEntries(
             itemClass: 'Shield',
             inventoryType: 'Offhand',
             classFlags: ['ARMOUR'],
+            height: 3,
+        }),
+        baseReference('Test Quiver', {
+            itemClass: 'Quiver',
+            inventoryType: 'Offhand',
+            classFlags: [],
             height: 3,
         }),
         baseReference('Test Ring', {
@@ -304,5 +324,26 @@ test('a unique whose base is not known yet is listed as not shown', () => {
 
     expect(
         screen.getByText('Weapon is not shown: its base is not known yet.'),
+    ).toBeTruthy();
+});
+
+test('a panel that cannot load says so instead of loading for ever', () => {
+    paperdollLayout.mockReturnValue({ data: null, failed: true });
+
+    doll({ slots: { body: item('Test Cuirass') } });
+
+    expect(screen.getByRole('alert').textContent).toContain(
+        'The equipment panel could not load.',
+    );
+});
+
+test("an off-hand the main hand's weapon does not take is listed as not shown", () => {
+    doll({
+        slots: { weapon1: item('Test Sword'), weapon2: item('Test Quiver') },
+    });
+
+    expect(screen.queryByRole('button', { name: 'Test Quiver' })).toBeNull();
+    expect(
+        screen.getByText(/it does not go beside the main hand's weapon/),
     ).toBeTruthy();
 });
