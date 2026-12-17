@@ -1,17 +1,8 @@
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { AugmentSocket } from '@poe2-toolkit/tooltip-core';
-import { TooltipView, useTooltipPin } from '@poe2-toolkit/tooltip-react';
-import {
-    createContext,
-    useContext,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
-import { rarityTone } from '@/components/build/tooltip';
+import { TooltipView } from '@poe2-toolkit/tooltip-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
-import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import { withRawValues } from '@/lib/itemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
@@ -24,10 +15,10 @@ import {
 } from '@/lib/tooltipData';
 
 /**
- * The equipment display used by the build planner. A {@link SlotTile} draws an item's
- * art, overlays its socketed runes and reveals the full {@link ItemTooltip} on hover;
- * passing `onEdit` makes the tile interactive for editing. Callers feed the
- * {@link Item} shape, so the visual is defined in exactly one place.
+ * The item pieces the build planner shows beside its paper doll: an item's tooltip card
+ * ({@link ItemCard}), its socketed runes ({@link SocketCluster}) and the hover tooltip
+ * that holds them. Callers feed the {@link Item} shape, so the visual is defined in
+ * exactly one place.
  */
 
 export interface Item {
@@ -54,8 +45,6 @@ export interface Rune {
     socketed: true | AugmentSocket;
 }
 
-export type TooltipAlign = 'left' | 'center' | 'right';
-
 /** Close any click-pinned tooltip when the pointer moves onto another trigger. */
 export function dismissPinnedTooltip() {
     const active = document.activeElement;
@@ -64,12 +53,6 @@ export function dismissPinnedTooltip() {
         active.blur();
     }
 }
-
-/**
- * Forces every item/rune tooltip beneath it to open on a fixed side; null lets each
- * tooltip auto-flip by viewport fit.
- */
-export const TooltipSideContext = createContext<'left' | 'right' | null>(null);
 
 /**
  * How far a sideways tooltip, centred on its trigger, moves down to clear a bar stuck
@@ -142,17 +125,12 @@ export function HoverTooltip({
     held?: boolean;
     children: React.ReactNode;
 }) {
-    const forcedSide = useContext(TooltipSideContext);
     const ref = useRef<HTMLDivElement>(null);
     const [autoSide, setAutoSide] = useState<
         'right' | 'left' | 'top' | 'bottom'
     >('right');
 
     useEffect(() => {
-        if (forcedSide) {
-            return;
-        }
-
         const trigger = ref.current?.parentElement;
 
         if (!trigger) {
@@ -190,9 +168,9 @@ export function HoverTooltip({
         window.addEventListener('resize', place);
 
         return () => window.removeEventListener('resize', place);
-    }, [forcedSide]);
+    }, []);
 
-    const side = forcedSide ?? autoSide;
+    const side = autoSide;
     const sideways = side === 'left' || side === 'right';
     const nudge = useStickyClearance(ref, sideways);
     const pos =
@@ -287,45 +265,6 @@ export function EmptySocketBadge() {
         <span className="pointer-events-none block aspect-square w-full">
             <SocketIcon />
         </span>
-    );
-}
-
-/** Curled quatrefoil filigree, four-fold symmetric: the mark of an empty charm slot. */
-function Filigree() {
-    const curl = 'M20 9 C 12 9 10 16 15.5 18 C 19 19.2 18 13.5 15.5 13.5';
-    const arc = 'M20 11.5 C 16.5 14.5 16.5 17 20 18.5';
-
-    return (
-        <svg
-            viewBox="0 0 40 40"
-            className="h-full w-full"
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden
-        >
-            <g
-                fill="none"
-                stroke="#364454"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-            >
-                <circle cx="20" cy="20" r="3" />
-                {[0, 90, 180, 270].map((deg) => (
-                    <path
-                        key={`c${deg}`}
-                        d={curl}
-                        transform={`rotate(${deg} 20 20)`}
-                    />
-                ))}
-                {[45, 135, 225, 315].map((deg) => (
-                    <path
-                        key={`a${deg}`}
-                        d={arc}
-                        transform={`rotate(${deg} 20 20)`}
-                        opacity="0.65"
-                    />
-                ))}
-            </g>
-        </svg>
     );
 }
 
@@ -478,262 +417,5 @@ export function ItemCard({
                 <span className="mx-auto mt-2 block h-2 w-3/4 animate-pulse rounded-sm bg-white/10" />
             )}
         </div>
-    );
-}
-
-export function ItemTooltip({
-    item,
-    held = false,
-    advanced = false,
-    pin,
-}: {
-    item: Item;
-    held?: boolean;
-    advanced?: boolean;
-    pin?: { pinned: boolean; onToggle: () => void };
-}) {
-    return (
-        <HoverTooltip
-            held={held}
-            show="group-focus-within:block group-hover:block group-has-[[data-priority]:hover]:hidden! group-has-[[data-priority]:focus]:hidden!"
-        >
-            <ItemCard item={item} pin={pin} advanced={advanced} />
-        </HoverTooltip>
-    );
-}
-
-/**
- * A single paper-doll cell: the item's art in a rarity-toned frame, its socketed
- * runes overlaid, and the item tooltip on hover. Read-only by default; pass `onEdit`
- * (planner) to make the cell open its editor on click and show a clear button.
- */
-export function SlotTile({
-    slot,
-    item,
-    ghostItem = null,
-    align = 'center',
-    strip = false,
-    flask = false,
-    trinket = false,
-    trinketSize = '2.6rem',
-    highlighted = false,
-    style,
-    onEdit,
-    onClear,
-    overlay,
-}: {
-    slot: string;
-    item: Item | null;
-    ghostItem?: Item | null;
-    align?: TooltipAlign;
-    strip?: boolean;
-    flask?: boolean;
-    trinket?: boolean;
-    /** Trinket tile edge length; the planner's larger paper-doll overrides the default. */
-    trinketSize?: string;
-    /** Ring the item's actual frame (not the wider grid cell) - used for the priority
-     *  strip's cross-highlight, so a narrow flask lights up at its own width. */
-    highlighted?: boolean;
-    style?: React.CSSProperties;
-    onEdit?: () => void;
-    onClear?: () => void;
-    /**
-     * Corner controls drawn over the tile (planner priority square / picker). A `[data-priority]`
-     * element inside it hides the item tooltip on hover via CSS `:has` (see {@link ItemTooltip}),
-     * so its own hint shows instead of the big item card - with no mount-timing flash.
-     */
-    overlay?: React.ReactNode;
-}) {
-    const [artFailed, setArtFailed] = useState(false);
-    // Hovering a rune suppresses the item tooltip, so they never overlap.
-    const [runeActive, setRuneActive] = useState(false);
-    // The tooltip (and the data it loads) mounts on the tile's first hover or focus.
-    const [tooltipWanted, setTooltipWanted] = useState(false);
-    // Alt holds the open tooltip still and lets the pointer onto it, its pin keeps it
-    // open (tooltip-react's hook, as on the passive tree). Every tile's hook sees Alt,
-    // so only the tile hovered the moment the hold starts is held.
-    const pin = useTooltipPin();
-    const coarsePointer = useCoarsePointer();
-    const [hovering, setHovering] = useState(false);
-    const [held, setHeld] = useState(false);
-    const [wasHeld, setWasHeld] = useState(pin.held);
-
-    if (pin.held !== wasHeld) {
-        setWasHeld(pin.held);
-        setHeld(pin.held && (hovering || held) && !coarsePointer);
-    }
-
-    const tone = item ? rarityTone(item.rarity) : null;
-    const showArt = item?.icon && !artFailed;
-    // Trinkets get their size inline (runtime value), so Tailwind never purges it.
-    const trinketStyle: React.CSSProperties | undefined = trinket
-        ? { width: trinketSize, height: trinketSize }
-        : undefined;
-    const sizeClass = strip ? 'size-[3.25rem]' : trinket ? '' : 'h-full w-full';
-    const flaskJustify =
-        align === 'left'
-            ? 'justify-start'
-            : align === 'right'
-              ? 'justify-end'
-              : 'justify-center';
-
-    // A right-side slot opens its tooltip to the left (and vice versa), so it never
-    // runs off the doll's edge. An ancestor that forces a side (a whole column) still
-    // wins over the per-slot align.
-    const ancestorSide = useContext(TooltipSideContext);
-    const alignedSide: 'left' | 'right' | null =
-        align === 'right' ? 'left' : align === 'left' ? 'right' : null;
-    const tooltipSide = ancestorSide ?? alignedSide;
-
-    return (
-        <TooltipSideContext.Provider value={tooltipSide}>
-            <div
-                className={`group relative ${sizeClass} ${flask ? `flex ${flaskJustify}` : ''} ${onEdit ? 'cursor-pointer' : ''}`}
-                style={{ ...trinketStyle, ...style }}
-                tabIndex={item ? 0 : -1}
-                onMouseEnter={() => {
-                    dismissPinnedTooltip();
-                    setTooltipWanted(true);
-                    setHovering(true);
-                }}
-                onMouseLeave={() => setHovering(false)}
-                onFocus={() => setTooltipWanted(true)}
-                onClick={onEdit}
-            >
-                {/* The frame column: sized to the art (narrow for flasks), so the tooltip,
-                clear button and priority overlay all anchor to the item, not the wider
-                grid cell a left/right-justified flask leaves around it. */}
-                <div
-                    className={`relative flex h-full items-center justify-center rounded-[2px] ${flask ? 'w-[45%] min-w-[1.6rem]' : 'w-full'} ${highlighted ? 'outline-2 outline-offset-2 outline-ember-400' : ''}`}
-                >
-                    <div
-                        className={`flex h-full w-full items-center justify-center overflow-hidden rounded-[2px] border border-line bg-void transition-colors duration-[120ms] ${onEdit && !item ? 'group-hover:border-pewter-500' : ''}`}
-                        // A filled tile carries the rarity's own colour: its border and
-                        // a glow fading into the dark field (as the game's inventory
-                        // does), so the art stays readable. An empty one is a plain
-                        // dark field.
-                        style={
-                            tone
-                                ? {
-                                      borderColor: tone.edge,
-                                      background: `radial-gradient(85% 85% at 50% 18%, ${tone.glow} 0%, transparent 70%), var(--color-void)`,
-                                      boxShadow: `inset 0 0 26px -12px ${tone.glow}`,
-                                  }
-                                : undefined
-                        }
-                    >
-                        {item ? (
-                            showArt ? (
-                                <img
-                                    src={item.icon as string}
-                                    alt={item.name || item.baseType}
-                                    loading="lazy"
-                                    onError={() => setArtFailed(true)}
-                                    className="h-full w-full object-contain p-1"
-                                />
-                            ) : (
-                                <span
-                                    className="line-clamp-3 px-1 text-center text-[9px] leading-tight font-medium"
-                                    style={{ color: tone?.text }}
-                                >
-                                    {item.name || item.baseType}
-                                </span>
-                            )
-                        ) : ghostItem?.icon ? (
-                            <img
-                                src={ghostItem.icon}
-                                alt=""
-                                aria-hidden
-                                loading="lazy"
-                                className="h-full w-full object-contain p-1 opacity-50"
-                            />
-                        ) : trinket ? (
-                            <Filigree />
-                        ) : (
-                            <span className="flex flex-col items-center gap-1">
-                                {onEdit && (
-                                    <svg
-                                        aria-hidden
-                                        viewBox="0 0 16 16"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="1.6"
-                                        strokeLinecap="round"
-                                        className="size-3 text-mist transition-colors group-hover:text-paper"
-                                    >
-                                        <path d="M8 3.5 V12.5 M3.5 8 H12.5" />
-                                    </svg>
-                                )}
-                                <span
-                                    className={`px-1 text-center font-label text-[11px] leading-tight tracking-[0.05em] text-mist transition-colors ${onEdit ? 'group-hover:text-paper' : 'opacity-60'}`}
-                                >
-                                    {slot}
-                                </span>
-                            </span>
-                        )}
-                    </div>
-
-                    {item && (
-                        <SocketCluster
-                            runes={item.runes}
-                            emptySockets={item.emptySockets ?? 0}
-                            onRuneActiveChange={setRuneActive}
-                        />
-                    )}
-
-                    {item && tooltipWanted && (!runeActive || held) && (
-                        <ItemTooltip
-                            item={item}
-                            held={held}
-                            // Alt shows the game's advanced view of the held tooltip.
-                            advanced={held && pin.frozen}
-                            pin={
-                                coarsePointer
-                                    ? undefined
-                                    : {
-                                          pinned: pin.pinned,
-                                          onToggle: () => {
-                                              // Its cross closes it: the click
-                                              // focused the tile, which would keep
-                                              // it open.
-                                              if (pin.pinned) {
-                                                  dismissPinnedTooltip();
-                                              }
-
-                                              pin.toggle();
-                                          },
-                                      }
-                            }
-                        />
-                    )}
-
-                    {onClear && item && (
-                        <button
-                            type="button"
-                            title="Clear slot"
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                onClear();
-                            }}
-                            className="pointer-events-none absolute top-1.5 right-1.5 z-[61] flex size-5 items-center justify-center rounded-[2px] bg-stone-900 text-blood-lit opacity-0 shadow-[inset_0_0_0_1px_var(--color-blood),0_1px_4px_rgba(0,0,0,0.6)] transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-blood hover:text-white"
-                        >
-                            <svg
-                                aria-hidden
-                                viewBox="0 0 16 16"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                className="size-2.5"
-                            >
-                                <path d="M4 4 L12 12 M12 4 L4 12" />
-                            </svg>
-                        </button>
-                    )}
-
-                    {overlay}
-                </div>
-            </div>
-        </TooltipSideContext.Provider>
     );
 }

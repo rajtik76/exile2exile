@@ -33,7 +33,6 @@ export default function PrioritySelector({
     // inset placement on the opposite corner), styled like the app's other tinted
     // badges (TooltipBadge, CorruptedToggle): a soft colour-wash fill and a matching
     // tinted border, rather than a solid frame-coloured square.
-    // `data-priority` hides the item tooltip on hover via CSS `:has` (see ItemTooltip).
     const cornerStyle: React.CSSProperties = {
         borderColor: `${tone.edge}66`,
         backgroundColor: `${tone.edge}26`,
@@ -52,7 +51,7 @@ export default function PrioritySelector({
 
     if (!editable) {
         return priority !== null ? (
-            <span className={cornerClass} style={cornerStyle} data-priority>
+            <span className={cornerClass} style={cornerStyle}>
                 {priority}
                 {hint}
             </span>
@@ -68,7 +67,6 @@ export default function PrioritySelector({
         <>
             <button
                 type="button"
-                data-priority
                 onClick={toggle}
                 className={`${cornerClass} transition hover:brightness-125`}
                 style={cornerStyle}
