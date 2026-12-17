@@ -1,6 +1,7 @@
 import {
     ascendancyNodeOwner,
     chosenVariantOption,
+    migrateVariantChoices,
     pruneAllocation,
 } from '@poe2-toolkit/tree-core';
 import type {
@@ -46,13 +47,15 @@ export interface TreeMigration {
  * 1.0 folded six multiple-choice nodes into variant nodes, keeping each old
  * choice's skill id as the variant's effect id (Path Seeker's 12795/57253, ...).
  * An allocated old choice that the new tree offers as a variant becomes that
- * node's pick instead of a dropped node.
+ * node's pick instead of a dropped node. 1.0.0.5.2 turned Path Seeker back into a
+ * multiple-choice node, so its stored pick becomes the allocated path node.
  */
 export function migrateTree(
     previous: TreeData,
     current: TreeData,
-    build: TreeSnapshot,
+    stored: TreeSnapshot,
 ): TreeMigration {
+    const build = migrateVariantChoices(current, stored);
     const report: TreeMigrationReport = {
         classMissing: false,
         ascendancyMissing: false,

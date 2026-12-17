@@ -8,6 +8,7 @@ import {
     buildScene,
     buildTreeGraph,
     chooseVariant,
+    migrateVariantChoices,
     nodeBounds,
     pointUsage,
     shownNode,
@@ -188,13 +189,21 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     } = props;
 
     const editable = props.editable;
-    const allocation = props.allocation ?? null;
     const onAllocationChange = props.onAllocationChange;
     const onClearBuild = props.onClearBuild;
 
     // The only consumer that blits the GGG sprite sheets, so the only one that asks for
     // them - see {@link useTreeData} on why the atlases are opt-in.
     const { data, resources, error } = useTreeData({ resources: true });
+    // A build saved before 1.0.0.5.2 stored its Pathfinder path as a variant pick; the
+    // next edit saves the migrated form.
+    const allocation = useMemo(
+        () =>
+            data && props.allocation
+                ? migrateVariantChoices(data, props.allocation)
+                : (props.allocation ?? null),
+        [data, props.allocation],
+    );
     const tooltipData = useTooltipData();
     const budget = data?.points;
 

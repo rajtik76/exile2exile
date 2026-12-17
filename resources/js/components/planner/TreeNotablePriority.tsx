@@ -1,4 +1,4 @@
-import { shownNode } from '@poe2-toolkit/tree-core';
+import { migrateVariantChoices, shownNode } from '@poe2-toolkit/tree-core';
 import type { BuildAllocation } from '@poe2-toolkit/tree-core';
 import { useMemo } from 'react';
 import { SpriteIcon } from '@/components/build/tooltip';
@@ -75,22 +75,26 @@ function NotablePriorityList({
         () => (data ? resolveAscendancyName(data, className, ascendId) : null),
         [data, className, ascendId],
     );
-    const allocation = useMemo<BuildAllocation>(
-        () => ({
+    const allocation = useMemo<BuildAllocation>(() => {
+        const stored = {
             classId: classId ?? undefined,
             ascendId: ascendancy ?? undefined,
             allocated,
             variantChoices,
-        }),
-        [classId, ascendancy, allocated, variantChoices],
-    );
+        };
+
+        return data ? migrateVariantChoices(data, stored) : stored;
+    }, [data, classId, ascendancy, allocated, variantChoices]);
 
     // Always display the allocation reconciled against the stored order, so newly
     // allocated notables show at once and de-allocated ones drop - even for a legacy
     // plan whose stored priority is empty.
     const ordered = useMemo(
-        () => (data ? reconcileNotablePriority(priority, allocated, data) : []),
-        [priority, allocated, data],
+        () =>
+            data
+                ? reconcileNotablePriority(priority, allocation.allocated, data)
+                : [],
+        [priority, allocation.allocated, data],
     );
 
     const names = useMemo(
