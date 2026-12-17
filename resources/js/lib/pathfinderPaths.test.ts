@@ -9,10 +9,15 @@ import {
     toggleAllocationInMode,
     toggleAscendancyAllocation,
 } from '@poe2-toolkit/tree-core';
-import type { TreeData, WeaponSetAllocation } from '@poe2-toolkit/tree-core';
+import type {
+    ClassDef,
+    TreeData,
+    TreeGraph,
+    WeaponSetAllocation,
+} from '@poe2-toolkit/tree-core';
 import { normalizeGggTree } from '@poe2-toolkit/tree-core/ggg';
 import type { GggTreeJson } from '@poe2-toolkit/tree-core/ggg';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { TREE_VERSION } from '@/lib/tree-scene';
 
 /*
@@ -44,13 +49,21 @@ function liveTree(): TreeData | null {
 const data = liveTree();
 
 describe.skipIf(data === null)('Pathfinder paths on the live tree', () => {
-    const tree = data as TreeData;
-    const ranger = tree.classes.find((cls) => cls.name === 'Ranger')!;
-    const pathfinder = ranger.ascendancies.find(
-        (asc) => asc.name === 'Pathfinder',
-    )!;
-    const owner = ascendancyNodeOwner(tree, pathfinder.id);
-    const graph = buildTreeGraph(tree, ranger.startNode);
+    // Collection runs this body even when skipped, so the tree is read in beforeAll.
+    let tree: TreeData;
+    let ranger: ClassDef;
+    let owner: string;
+    let graph: TreeGraph;
+
+    beforeAll(() => {
+        tree = data as TreeData;
+        ranger = tree.classes.find((cls) => cls.name === 'Ranger')!;
+        const pathfinder = ranger.ascendancies.find(
+            (asc) => asc.name === 'Pathfinder',
+        )!;
+        owner = ascendancyNodeOwner(tree, pathfinder.id);
+        graph = buildTreeGraph(tree, ranger.startNode);
+    });
 
     const loaded = (saved: WeaponSetAllocation): WeaponSetAllocation =>
         pruneAllocation(
