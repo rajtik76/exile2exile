@@ -146,8 +146,11 @@ export default function PlannerEquipment({
     const { map } = useReferences();
     const { map: mods } = useMods();
     const { data: layout, failed: layoutFailed } = usePaperdollLayout();
-    const tooltipData = useTooltipData();
-    const descriptions = useStatDescriptions();
+    // The tooltips' data loads the first time the pointer or the focus reaches the doll:
+    // a page whose doll is never touched does not download it up front.
+    const [engaged, setEngaged] = useState(false);
+    const tooltipData = useTooltipData(engaged);
+    const descriptions = useStatDescriptions(engaged);
     // The tier ladders load the first time Alt is held: the advanced view's tiers.
     const modLadders = useModLadders(useAltPressed());
     const gemTooltip = useGemTooltip(tooltipData);
@@ -398,8 +401,13 @@ export default function PlannerEquipment({
 
     return (
         <div className="flex flex-col items-center gap-4">
-            <div ref={containerRef} className="flex w-full justify-center">
-                {scene && tooltipData ? (
+            <div
+                ref={containerRef}
+                className="flex w-full justify-center"
+                onPointerEnter={() => setEngaged(true)}
+                onFocusCapture={() => setEngaged(true)}
+            >
+                {scene ? (
                     <PaperdollView
                         scene={scene}
                         artUrl={tooltipArtUrl}
@@ -408,13 +416,17 @@ export default function PlannerEquipment({
                             width * window.devicePixelRatio > scene.view.width
                         }
                         onWeaponSet={selectSet}
-                        tooltips={{
-                            data: tooltipData,
-                            artUrl: tooltipArtUrl,
-                            tooltip,
-                            className: 'game-tooltip',
-                            gemTooltip,
-                        }}
+                        tooltips={
+                            tooltipData
+                                ? {
+                                      data: tooltipData,
+                                      artUrl: tooltipArtUrl,
+                                      tooltip,
+                                      className: 'game-tooltip',
+                                      gemTooltip,
+                                  }
+                                : undefined
+                        }
                         onSelect={editable ? select : undefined}
                         slotOverlay={overlay}
                         highlighted={hoveredId ? [hoveredId] : []}
