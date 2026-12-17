@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 test('the Swap toggle shows the swap weapon set in the same doll cells', function () {
     // Nebuloch is the main weapon and Amor Mandragora (a two-handed talisman) the swap
-    // weapon, with no swap off-hand - so the swap off-hand cell shows the talisman's
-    // ghost instead of an empty, labelled slot. No passives, so no tree change can
+    // weapon, with no swap off-hand - so the swap off-hand slot shows the talisman's
+    // ghost. No passives, so no tree change can
     // make the import itself fail.
     $xml = <<<'XML'
     <PathOfBuilding2>
@@ -47,17 +47,18 @@ test('the Swap toggle shows the swap weapon set in the same doll cells', functio
         ->click('Import build')
         ->assertNoJavaScriptErrors()
         // The doll shows the primary set by default.
-        ->assertPresent('img[alt="Nebuloch"]')
-        ->assertNotPresent('img[alt="Amor Mandragora"]')
-        ->click('II')
-        // Switching to the swap set shows its weapon in the same cell; the
-        // two-hander blocks the off-hand, so its empty-slot label never shows.
-        ->assertPresent('img[alt="Amor Mandragora"]')
-        ->assertNotPresent('img[alt="Nebuloch"]')
-        ->assertDontSee('Off-hand (Swap)')
-        ->click('I')
+        ->assertPresent('button[aria-label="Nebuloch"]')
+        ->assertNotPresent('button[aria-label="Amor Mandragora"]')
+        // The set tabs sit over both hands; either switches the doll.
+        ->click(':nth-match(button[aria-label="Weapon set 2"], 1)')
+        // Switching to the swap set shows its weapon in the same slot; the two-hander
+        // blocks the off-hand, which shows its ghost.
+        ->assertPresent('button[aria-label="Amor Mandragora"]')
+        ->assertNotPresent('button[aria-label="Nebuloch"]')
+        ->assertPresent('.poe2-paperdoll-ghost')
+        ->click(':nth-match(button[aria-label="Weapon set 1"], 1)')
         // Switching back restores the primary set.
-        ->assertPresent('img[alt="Nebuloch"]')
-        ->assertNotPresent('img[alt="Amor Mandragora"]')
+        ->assertPresent('button[aria-label="Nebuloch"]')
+        ->assertNotPresent('button[aria-label="Amor Mandragora"]')
         ->assertNoJavaScriptErrors();
 });
