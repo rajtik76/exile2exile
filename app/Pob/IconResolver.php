@@ -301,6 +301,18 @@ final readonly class IconResolver
     }
 
     /**
+     * Which hand an item's base goes in (see {@see ItemCatalog::handKind}): a unique's by
+     * its synced base type. Null for an unknown base.
+     *
+     * @param  array{type: string, id: string}  $base
+     * @return array{itemClass: ?string, inventoryType: ?string, twoHanded: bool}|null
+     */
+    public function itemHandKind(array $base): ?array
+    {
+        return $this->items->handKind($base['type'] === 'unique' ? $this->uniques->baseType($base['id']) : $base['id']);
+    }
+
+    /**
      * The limits of an item's base (see {@see ItemCatalog::limits}): a unique's by its
      * synced base type. Null for an unknown base or one the data has no limits of.
      *

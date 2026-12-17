@@ -24,15 +24,29 @@ final class CachedTreeIndex implements TreeIndex
      * Derived-index cache schema. Bump when an index's SHAPE changes (not its data),
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged. v2: classes carry `ascendancyOverrides`.
-     * v4: classes drop `ascendancies` (names come from the ClassCatalog).
+     * v4: classes drop `ascendancies` (names come from the ClassCatalog). v5: off hand
+     * rule grants.
      */
-    public const string CACHE_SCHEMA = 'v4';
+    public const string CACHE_SCHEMA = 'v5';
 
     /** tree-core's (and PoB's) `AdditionalWeaponSet` stat line. */
     private const string ADDITIONAL_WEAPON_SET = '/^gain an additional weapon set$/i';
 
     /** PoB's `AdditionalRingSlot` stat line. */
     private const string ADDITIONAL_RING_SLOT = '/^\+1 ring slot$/i';
+
+    /**
+     * Each passive that lets an off hand beside a two-handed weapon by the stat the game
+     * gives it with: tree-core's `EQUIPMENT_RULES`.
+     *
+     * @var array<string, string>
+     */
+    private const array OFF_HAND_RULE_STATS = [
+        'giantsBlood' => 'keystone_giants_blood',
+        'lordOfTheWilds' => 'keystone_lord_of_the_wilds',
+        'instrumentsOfPower' => 'can_equip_staff_with_focus',
+        'arcaneArchery' => 'keystone_arcane_archery',
+    ];
 
     /** @var array<int, array{name: string, kind: string, variants: array<int, string>}>|null */
     private ?array $nodes = null;
@@ -45,6 +59,9 @@ final class CachedTreeIndex implements TreeIndex
 
     /** @var array<int, true|list<int>>|null */
     private ?array $ringSlotGrants = null;
+
+    /** @var array<string, array<int, true|list<int>>>|null */
+    private ?array $offHandRuleGrants = null;
 
     public function __construct(
         private readonly Cache $cache,
@@ -87,6 +104,45 @@ final class CachedTreeIndex implements TreeIndex
             "ggg.tree.ring-slot-grants:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildGrants(self::ADDITIONAL_RING_SLOT),
         );
+    }
+
+    #[\Override]
+    public function offHandRuleGrants(): array
+    {
+        return $this->offHandRuleGrants ??= $this->cache->rememberForever(
+            "ggg.tree.off-hand-rule-grants:{$this->dataVersion}:".self::CACHE_SCHEMA,
+            fn (): array => array_map($this->buildStatGrants(...), self::OFF_HAND_RULE_STATS),
+        );
+    }
+
+    /**
+     * The nodes with the stat `$stat` (tree-extractor's `statIds`): `true` for a node whose
+     * own stats have it, or the effect ids that do for a variant node.
+     *
+     * @return array<int, true|list<int>>
+     */
+    private function buildStatGrants(string $stat): array
+    {
+        $grants = [];
+
+        foreach ($this->readJson($this->treeDataPath)['nodes'] ?? [] as $id => $node) {
+            if (! is_numeric($id) || ! is_array($node)) {
+                continue;
+            }
+
+            $effects = array_values(array_map(
+                static fn (array $variant): int => (int) ($variant['effect'] ?? 0),
+                array_filter($node['variantEffects'] ?? [], static fn (mixed $variant): bool => is_array($variant) && in_array($stat, $variant['statIds'] ?? [], true)),
+            ));
+
+            if ($effects !== []) {
+                $grants[(int) $id] = $effects;
+            } elseif (in_array($stat, $node['statIds'] ?? [], true)) {
+                $grants[(int) $id] = true;
+            }
+        }
+
+        return $grants;
     }
 
     /**

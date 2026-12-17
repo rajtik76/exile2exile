@@ -428,6 +428,29 @@ final class ItemCatalog
     }
 
     /**
+     * What decides which hand a base goes in: its item class, its slot (item-extractor's
+     * `inventoryType`, null on data from before 1.5) and whether it is two-handed. Null for
+     * an unknown name.
+     *
+     * @return array{itemClass: ?string, inventoryType: ?string, twoHanded: bool}|null
+     */
+    public function handKind(?string $baseType): ?array
+    {
+        if ($baseType === null || $baseType === '') {
+            return null;
+        }
+
+        $this->items();
+        $core = $this->coreIndex[$baseType] ?? null;
+
+        return $core === null ? null : [
+            'itemClass' => $core['itemClass'],
+            'inventoryType' => $core['inventoryType'],
+            'twoHanded' => $core['twoHanded'],
+        ];
+    }
+
+    /**
      * What a base takes by every route the game has (item-extractor's `socketCap`, its
      * `rarities`) and its size in cells, or null for a base the data has no limits of (an
      * unknown name, a unique's own entry, data from before item-extractor 1.5).

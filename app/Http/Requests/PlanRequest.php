@@ -8,8 +8,11 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\VariantSelection;
 use App\Rules\LiveGameEra;
+use App\Support\Planner\OffHandRule;
 use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanSchema;
+use App\Tree\OffHandRules;
+use App\Tree\TreeAllocation;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -177,6 +180,7 @@ abstract class PlanRequest extends FormRequest
 
         $catalogue = app(ModCatalogue::class);
         $icons = app(IconResolver::class);
+        $offHandRules = app(OffHandRules::class);
 
         foreach ($sections as $sectionKey => $section) {
             $slots = $section['items']['slots'] ?? null;
@@ -219,43 +223,53 @@ abstract class PlanRequest extends FormRequest
                 }
             }
 
-            // A two-handed main weapon claims the off-hand, so the off-hand must be empty -
-            // checked for every weapon set independently.
+            // What each set's main hand lets in its off hand, by the doll's rules and the
+            // phase's passives (Giant's Blood) - checked for every weapon set.
+            $rules = $offHandRules->of(TreeAllocation::fromArray(is_array($section['tree']['allocation'] ?? null) ? $section['tree']['allocation'] : []));
+
             foreach (self::WEAPON_PAIRS as $weapon => $offhand) {
-                if (self::slotIsTwoHanded($slots[$weapon] ?? null, $icons) && self::slotHasBase($slots[$offhand] ?? null)) {
-                    $validation->errors()->add(
-                        "sections.{$sectionKey}.items.slots.{$offhand}",
-                        'An off-hand cannot be used with a two-handed weapon.',
-                    );
+                $main = self::handKind($slots[$weapon] ?? null, $icons);
+
+                // A main hand whose base is not known (a unique not synced yet) decides nothing.
+                if ($main === null && self::hasBase($slots[$weapon] ?? null)) {
+                    continue;
+                }
+
+                $problem = OffHandRule::problem(
+                    $main,
+                    self::handKind($slots[$offhand] ?? null, $icons),
+                    (($slots[$offhand]['base']['type'] ?? null) === 'unique'),
+                    $rules,
+                );
+
+                if ($problem !== null) {
+                    $validation->errors()->add("sections.{$sectionKey}.items.slots.{$offhand}", $problem);
                 }
             }
         }
     }
 
-    /** Whether a slot holds a weapon whose base (or unique) is two-handed. */
-    private static function slotIsTwoHanded(mixed $item, IconResolver $icons): bool
-    {
-        if (! is_array($item)) {
-            return false;
-        }
-
-        $base = $item['base'] ?? null;
-
-        return is_array($base)
-            && is_string($base['id'] ?? null)
-            && $icons->isTwoHanded($base['id']);
-    }
-
     /** Whether a slot holds an item with a chosen base/unique. */
-    private static function slotHasBase(mixed $item): bool
+    private static function hasBase(mixed $item): bool
     {
-        if (! is_array($item)) {
-            return false;
-        }
-
-        $base = $item['base'] ?? null;
+        $base = is_array($item) ? ($item['base'] ?? null) : null;
 
         return is_array($base) && is_string($base['id'] ?? null) && $base['id'] !== '';
+    }
+
+    /**
+     * Which hand a slot's item goes in ({@see IconResolver::itemHandKind}), or null for an
+     * empty slot or an item whose base is not known.
+     *
+     * @return array{itemClass: ?string, inventoryType: ?string, twoHanded: bool}|null
+     */
+    private static function handKind(mixed $item, IconResolver $icons): ?array
+    {
+        $base = is_array($item) ? ($item['base'] ?? null) : null;
+
+        return is_array($base) && is_string($base['type'] ?? null) && is_string($base['id'] ?? null) && $base['id'] !== ''
+            ? $icons->itemHandKind(['type' => $base['type'], 'id' => $base['id']])
+            : null;
     }
 
     /**

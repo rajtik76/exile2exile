@@ -19,6 +19,8 @@ beforeEach(function () {
             'resources/poe2/ggpk/items.json' => [
                 'Crude Bow' => ['rarity' => 'normal', 'twoHanded' => true, 'itemClass' => 'Bow', 'gearCategory' => 'Bow'],
                 'Iron Focus' => ['rarity' => 'normal', 'itemClass' => 'Focus', 'gearCategory' => 'Focii'],
+                'Broadhead Quiver' => ['rarity' => 'normal', 'itemClass' => 'Quiver', 'gearCategory' => 'Quiver', 'inventoryType' => 'Offhand'],
+                'Temple Maul' => ['rarity' => 'normal', 'twoHanded' => true, 'itemClass' => 'Two Hand Mace', 'gearCategory' => 'Mace', 'inventoryType' => 'Weapon'],
                 'Bramblejack' => ['rarity' => 'unique', 'category' => 'Body Armour'],
                 'Leather Vest' => ['rarity' => 'normal', 'itemClass' => 'Body Armour', 'gearCategory' => 'Body Armour', 'armour' => ['armour' => 0, 'evasion' => 15, 'energyShield' => 0, 'ward' => 0, 'block' => 0]],
                 // Bramblejack's own synced base type (see seedBramblejackMods) - a
@@ -31,6 +33,12 @@ beforeEach(function () {
                 'Crimson Amulet' => ['rarity' => 'normal', 'itemClass' => 'Amulet', 'gearCategory' => 'Amulet', 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
                 'Rawhide Belt' => ['rarity' => 'normal', 'itemClass' => 'Belt', 'gearCategory' => 'Belt', 'socketCap' => 0, 'width' => 2, 'height' => 1, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
                 'Lesser Life Flask' => ['rarity' => 'normal', 'itemClass' => 'LifeFlask', 'gearCategory' => 'Life Flask', 'socketCap' => 0, 'width' => 1, 'height' => 2, 'rarities' => ['normal', 'magic', 'unique']],
+            ],
+            // Giant's Blood, by the stat the off hand rules read it by.
+            'public/tree/current/data.json' => [
+                'nodes' => ['32349' => ['name' => "Giant's Blood", 'statIds' => ['keystone_giants_blood']]],
+                'skillOverrides' => [],
+                'classes' => [],
             ],
             'resources/poe2/ggpk/gems.json' => [
                 'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.png', 'color' => 'b', 'kind' => 'active'],
@@ -658,6 +666,36 @@ test('an off-hand alongside a two-handed weapon is rejected in every weapon set'
     'main set' => ['weapon1', 'weapon2'],
     'swap set' => ['weapon1swap', 'weapon2swap'],
     'third set' => ['weapon1set3', 'weapon2set3'],
+]);
+
+test('a quiver beside a bow is accepted', function () {
+    $this->post(route('planner.store'), planPayload([
+        'sections' => ['act-1' => ['items' => ['notes' => '', 'entries' => [], 'slots' => [
+            'weapon1' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Crude Bow']],
+            'weapon2' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Broadhead Quiver']],
+        ]]]],
+    ]))->assertRedirect();
+
+    expect(BuildPlan::count())->toBe(1);
+});
+
+test("an off-hand beside a two-handed mace is accepted only with Giant's Blood", function (array $allocated, bool $accepted) {
+    $response = $this->post(route('planner.store'), planPayload([
+        'sections' => ['act-1' => [
+            'items' => ['notes' => '', 'entries' => [], 'slots' => [
+                'weapon1' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Temple Maul']],
+                'weapon2' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Iron Focus']],
+            ]],
+            'tree' => ['notes' => '', 'entries' => [], 'allocation' => ['allocated' => $allocated]],
+        ]],
+    ]));
+
+    $accepted
+        ? $response->assertRedirect()
+        : $response->assertInvalid(['sections.act-1.items.slots.weapon2' => 'An off-hand cannot be used with a two-handed weapon.']);
+})->with([
+    "with Giant's Blood" => [[32349], true],
+    'without' => [[], false],
 ]);
 
 test('a two-handed weapon with an empty off-hand is accepted', function () {

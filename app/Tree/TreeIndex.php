@@ -50,4 +50,13 @@ interface TreeIndex
      * @return array<int, true|list<int>>
      */
     public function ringSlotGrants(): array;
+
+    /**
+     * The nodes that let an off hand beside a two-handed weapon, by tree-core's rule name
+     * (`giantsBlood`, `lordOfTheWilds`, `instrumentsOfPower`, `arcaneArchery`), each in the
+     * shape of {@see weaponSetGrants}: read by the stat the game gives them with.
+     *
+     * @return array<string, array<int, true|list<int>>>
+     */
+    public function offHandRuleGrants(): array;
 }
