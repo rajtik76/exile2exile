@@ -157,6 +157,56 @@ it('ships the tree tooltip data with every image it names', function () {
 });
 
 /**
+ * The equipment panel the planner draws its paper doll on (paperdoll-extractor): every
+ * slot the planner maps its items to, and every piece of art it names on disk. Without
+ * it no planned item shows.
+ *
+ * @see resources/js/lib/paperdoll.ts
+ */
+it('ships the paper doll panel with every slot the planner fills and every image it names', function () {
+    $panel = gameData('public/tree/current/paperdoll.json');
+
+    expect(array_column($panel['slots'] ?? [], 'id'))->toContain(
+        'Weapon1', 'Offhand1', 'Weapon2', 'Offhand2', 'Weapon3', 'Offhand3', 'Helm1', 'BodyArmour1', 'Gloves1', 'Boots1',
+        'Belt1', 'Amulet1', 'Ring1', 'Ring2', 'Ring3', 'LifeFlask', 'ManaFlask', 'Charm1', 'Charm2', 'Charm3',
+    );
+
+    $references = [$panel['sockets']['ring'] ?? 'missing socket ring'];
+
+    array_walk_recursive($panel, function (mixed $value, string|int $key) use (&$references): void {
+        if (in_array($key, ['image', 'image4k'], true)) {
+            $references[] = $value;
+        }
+    });
+
+    $disk = Storage::disk('game-data');
+
+    foreach ($references as $reference) {
+        $png = preg_replace('/\.dds$/i', '', (string) $reference).'.png';
+
+        expect($disk->exists("public/icons/poe2/{$png}"))
+            ->toBeTrue("missing paper doll image: {$png}");
+    }
+});
+
+it('gives every base what item-core and the paper doll read, every rune its socket art', function () {
+    $items = collect(gameData('resources/poe2/ggpk/items.json'));
+    $runes = collect(gameData('resources/poe2/ggpk/runes.json'));
+    $bases = $items->filter(fn (array $item): bool => ($item['rarity'] ?? null) !== 'unique' && ($item['inventoryType'] ?? null) !== null);
+
+    expect($bases)->not->toBeEmpty()
+        ->and($bases->reject(fn (array $item): bool => is_int($item['socketCap'] ?? null) && is_int($item['qualityCap'] ?? null) && is_array($item['rarities'] ?? null) && is_int($item['width'] ?? null))->keys()->all())->toBe([])
+        ->and($items['Vaal Cuirass']['inventoryType'] ?? null)->toBe('BodyArmour')
+        ->and($runes->reject(fn (array $rune): bool => array_key_exists('socketArtShown', $rune) && is_array($rune['slotFlags'] ?? null))->keys()->all())->toBe([]);
+});
+
+it('names the stats of the passives that change what a character equips', function () {
+    $statIds = collect(gameData('public/tree/current/data.json')['nodes'])->flatMap(fn (array $node): array => $node['statIds'] ?? []);
+
+    expect($statIds)->toContain('keystone_giants_blood', 'enable_ring_slot_3', 'enable_third_weapon_set');
+});
+
+/**
  * Every gem whose data claims a hoverImage must have the actual file on disk -
  * checked directly against the disk rather than through IconResolver::gemHoverImage,
  * since that method silently falls back to the game's generic art when the specific
