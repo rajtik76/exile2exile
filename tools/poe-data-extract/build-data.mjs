@@ -25,6 +25,7 @@ import { Worker } from 'node:worker_threads';
 
 import { createCdnSource } from '@poe2-toolkit/ggpk';
 import { buildModDescriptions } from '@poe2-toolkit/mod-extractor';
+import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
@@ -79,8 +80,9 @@ function runExtractor(name) {
     });
 }
 
-const [tooltips, items, gems, runes, modExtract] = await Promise.all([
+const [tooltips, paperdoll, items, gems, runes, modExtract] = await Promise.all([
     extractTooltips(source),
+    extractPaperdoll(source),
     runExtractor('items'),
     runExtractor('gems'),
     runExtractor('runes'),
@@ -154,6 +156,8 @@ writeFileSync(join(TREE_PUBLIC, 'stat-descriptions.json'), JSON.stringify(statDe
 // The rungs of every tier ladder (mod-extractor's `ladders`): what the advanced (Alt)
 // item view counts a mod's tier over, without the whole mod data in the browser.
 writeFileSync(join(TREE_PUBLIC, 'mod-ladders.json'), JSON.stringify(modExtract.ladders));
+// The equipment panel the browser draws the paper doll on (paperdoll-extractor), its art by GGPK reference.
+writeFileSync(join(TREE_PUBLIC, 'paperdoll.json'), JSON.stringify(paperdoll.data));
 
 // --- icons --------------------------------------------------------------------
 // Every referenced icon must decode from the CDN; no committed fallback. Fail loud
@@ -194,6 +198,7 @@ for (const [label, report] of [
     ['gems', gems.icons.report],
     ['runes', runes.icons.report],
     ['tree tooltips', tooltips.icons.report],
+    ['paperdoll', paperdoll.icons.report],
 ]) {
     if (report.missing > 0) {
         throw new Error(
@@ -215,6 +220,7 @@ if (process.env.DATA_JSON_ONLY) {
         ...Object.entries(gems.icons.icons),
         ...Object.entries(runes.icons.icons),
         ...Object.entries(tooltips.icons.icons),
+        ...Object.entries(paperdoll.icons.icons),
     ]) {
         const out = join(ICONS_OUT, path);
         mkdirSync(dirname(out), { recursive: true });

@@ -17,6 +17,7 @@ import { exportTables, pruneCache } from '@poe2-toolkit/ggpk';
 import { GGPK_COLUMNS as GEM_COLUMNS } from '@poe2-toolkit/gem-extractor';
 import { GGPK_COLUMNS as ITEM_COLUMNS } from '@poe2-toolkit/item-extractor';
 import { GGPK_COLUMNS as MOD_COLUMNS } from '@poe2-toolkit/mod-extractor';
+import { GGPK_COLUMNS as PAPERDOLL_COLUMNS } from '@poe2-toolkit/paperdoll-extractor';
 import { GGPK_COLUMNS as RUNE_COLUMNS } from '@poe2-toolkit/rune-extractor';
 import { GGPK_COLUMNS as TOOLTIP_COLUMNS } from '@poe2-toolkit/tooltip-extractor';
 import { GGPK_COLUMNS as TREE_COLUMNS } from '@poe2-toolkit/tree-extractor';
@@ -39,6 +40,7 @@ const { decoded, removed } = await exportTables({
     ...GEM_COLUMNS,
     ...RUNE_COLUMNS,
     ...MOD_COLUMNS,
+    ...PAPERDOLL_COLUMNS,
     ...TOOLTIP_COLUMNS,
     ...config.tables,
   ],
