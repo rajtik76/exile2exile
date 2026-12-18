@@ -18,7 +18,7 @@
     "@poe2-toolkit/paperdoll-extractor": "^0.1.1",
     "@poe2-toolkit/rune-extractor": "^1.6.0",
     "@poe2-toolkit/tooltip-extractor": "^0.8.0",
-    "@poe2-toolkit/tree-extractor": "^2.6.0",
+    "@poe2-toolkit/tree-extractor": "^2.6.1",
     "sharp": "^0.35.6"
   }
 }
