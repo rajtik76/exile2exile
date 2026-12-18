@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Asks GitHub Actions to validate a staged game-data release.
  *
- * Dispatches the data-contract workflow with the staged version and its
+ * Dispatches the data-contract workflow with the staged release and its
  * tarball checksum; the workflow downloads the tarball from this app, verifies
  * the checksum, runs the Contract suite against it, and on green calls the
  * activation endpoint to swap the release live. No-ops when no dispatch token
@@ -23,7 +23,7 @@ class TriggerContractRun implements ShouldQueue
     public int $tries = 5;
 
     public function __construct(
-        public string $version,
+        public string $release,
         public string $checksum,
     ) {}
 
@@ -60,7 +60,7 @@ class TriggerContractRun implements ShouldQueue
             ->post("https://api.github.com/repos/{$repository}/actions/workflows/{$workflow}/dispatches", [
                 'ref' => config()->string('services.github.ref'),
                 'inputs' => [
-                    'version' => $this->version,
+                    'release' => $this->release,
                     'sha256' => $this->checksum,
                 ],
             ])

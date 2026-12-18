@@ -26,8 +26,7 @@ function fakeRefreshData(): void
         }
 
         if ($process->command[0] === 'tar') {
-            $releasePath = $process->command[4];
-            File::put("{$releasePath}.tar.gz", 'tarball-bytes');
+            File::put($process->command[2], 'tarball-bytes');
         }
 
         return Process::result();
@@ -42,10 +41,12 @@ test('staging a new version extracts, packs and dispatches CI validation', funct
     new StageGameData('4.5.5.0')->handle(app(GameDataReleases::class));
 
     $releases = app(GameDataReleases::class);
-    expect($releases->has('4.5.5.0'))->toBeTrue()
-        ->and($releases->checksum('4.5.5.0'))->not->toBeNull();
+    $release = $releases->latestRelease('4.5.5.0');
 
-    Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->version === '4.5.5.0');
+    expect($release)->toStartWith('4.5.5.0-')
+        ->and($releases->checksum($release))->not->toBeNull();
+
+    Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->release === $release);
 });
 
 test('a patch of no configured game era is held before anything is extracted, with one discord notice', function () {
@@ -89,11 +90,11 @@ test('the extracted data is warmed into the cache before it is published', funct
         }
 
         if (in_array('--root='.$releases->stagingPath('4.5.5.0'), $process->command, true)) {
-            $warmedUnpublished = ! $releases->has('4.5.5.0');
+            $warmedUnpublished = $releases->latestRelease('4.5.5.0') === null;
         }
 
         if ($process->command[0] === 'tar') {
-            File::put($process->command[4].'.tar.gz', 'tarball-bytes');
+            File::put($process->command[2], 'tarball-bytes');
         }
 
         return Process::result();
@@ -102,7 +103,7 @@ test('the extracted data is warmed into the cache before it is published', funct
     new StageGameData('4.5.5.0')->handle($releases);
 
     expect($warmedUnpublished)->toBeTrue()
-        ->and($releases->has('4.5.5.0'))->toBeTrue();
+        ->and($releases->latestRelease('4.5.5.0'))->not->toBeNull();
 });
 
 test('staging an already-staged version without force skips extraction and reuses the checksum', function () {
@@ -119,21 +120,25 @@ test('staging an already-staged version without force skips extraction and reuse
     Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->checksum === 'old-checksum');
 });
 
-test('force re-extracts and repacks an already-staged version instead of failing', function () {
+test('force re-extracts the live version into a release of its own, leaving the live one untouched', function () {
     fakeGameDataRoot();
     fakeGameDataRelease('4.5.5.0');
     $releases = app(GameDataReleases::class);
+    $releases->activate('4.5.5.0');
     File::put($releases->checksumPath('4.5.5.0'), "old-checksum\n");
     fakeRefreshData();
     Bus::fake([TriggerContractRun::class]);
 
     new StageGameData('4.5.5.0', force: true)->handle($releases);
 
-    expect($releases->has('4.5.5.0'))->toBeTrue()
-        ->and($releases->checksum('4.5.5.0'))->toBe(hash('sha256', 'tarball-bytes'))
-        ->and($releases->checksum('4.5.5.0'))->not->toBe('old-checksum');
+    $release = $releases->latestRelease('4.5.5.0');
 
-    Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->checksum === hash('sha256', 'tarball-bytes'));
+    expect($release)->toStartWith('4.5.5.0-')
+        ->and($releases->currentRelease())->toBe('4.5.5.0')
+        ->and($releases->checksum('4.5.5.0'))->toBe('old-checksum')
+        ->and($releases->checksum($release))->toBe(hash('sha256', 'tarball-bytes'));
+
+    Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->release === $release);
 });
 
 test('an invalid version refuses to run', function () {

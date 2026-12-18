@@ -7,7 +7,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('poe2:pack-release {version : The staged release to pack, e.g. 4.5.4.3}')]
+#[Signature('poe2:pack-release {release : The staged release to pack, e.g. 4.5.4.3-20261218103000}')]
 #[Description('Pack a staged game-data release into its CI download tarball')]
 class PackGameDataRelease extends Command
 {
@@ -18,23 +18,23 @@ class PackGameDataRelease extends Command
      */
     public function handle(GameDataReleases $releases): int
     {
-        $version = (string) $this->argument('version');
+        $release = (string) $this->argument('release');
 
-        if (! GameDataReleases::isValidVersion($version)) {
-            $this->error("Invalid version: {$version}");
-
-            return self::FAILURE;
-        }
-
-        if (! $releases->has($version)) {
-            $this->error("Release {$version} is not staged under {$releases->releasePath($version)}.");
+        if (! GameDataReleases::isValidRelease($release)) {
+            $this->error("Invalid release: {$release}");
 
             return self::FAILURE;
         }
 
-        $checksum = $releases->pack($version);
+        if (! $releases->has($release)) {
+            $this->error("Release {$release} is not staged under {$releases->releasePath($release)}.");
 
-        $this->info("Packed {$releases->tarballPath($version)}");
+            return self::FAILURE;
+        }
+
+        $checksum = $releases->pack($release);
+
+        $this->info("Packed {$releases->tarballPath($release)}");
         $this->info("sha256: {$checksum}");
 
         return self::SUCCESS;

@@ -8,10 +8,11 @@ use Illuminate\Support\Facades\Route;
 // Contract suite on it, and on green calls activate to swap it live. The
 // download is public (the site serves the same data); activation requires the
 // shared bearer token.
-Route::get('data/releases/{version}.tar.gz', [GameDataReleaseController::class, 'download'])
-    ->where('version', '[0-9]+(?:\.[0-9]+)*');
-Route::get('data/releases/{version}.tar.gz.sha256', [GameDataReleaseController::class, 'checksum'])
-    ->where('version', '[0-9]+(?:\.[0-9]+)*');
+Route::get('data/releases/{release}.tar.gz', [GameDataReleaseController::class, 'download'])
+    ->where('release', '[0-9]+(?:\.[0-9]+)*(?:-[0-9]+)?');
+Route::get('data/releases/{release}.tar.gz.sha256', [GameDataReleaseController::class, 'checksum'])
+    ->where('release', '[0-9]+(?:\.[0-9]+)*(?:-[0-9]+)?');
+Route::get('data/current', [GameDataReleaseController::class, 'current']);
 Route::post('data/activate', [GameDataReleaseController::class, 'activate'])
     ->middleware('throttle:10,1');
 

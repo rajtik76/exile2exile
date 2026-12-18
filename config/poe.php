@@ -51,7 +51,7 @@ return [
     | Game-data releases (staged extraction + validated activation)
     |--------------------------------------------------------------------------
     |
-    | A new patch is extracted into releases/<version> under this root while the
+    | A new patch is extracted into releases/<version>-<time> under this root while the
     | app keeps serving the live release through the `current` symlink. CI
     | downloads the staged release as a tarball, runs the Contract suite on it,
     | and on green calls the activation endpoint (bearer-token protected), which

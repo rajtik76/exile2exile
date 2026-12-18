@@ -17,19 +17,20 @@ use RuntimeException;
  *
  * The extractor pipeline (`npm run refresh:data`) runs with the detected version
  * and DATA_OUT pointed at releases/<version>.staging, so the live release behind
- * the `current` symlink is never touched. On success the staging dir becomes
- * releases/<version>, is packed into a tarball for CI to download, and the
- * data-contract workflow is dispatched with the version and the tarball's
+ * the `current` symlink is never touched. On success its caches are warmed, so
+ * no web request meets them cold, the staging dir becomes a new release
+ * (releases/<version>-<time>), is packed into a tarball for CI to download, and
+ * the data-contract workflow is dispatched with the release and the tarball's
  * checksum. The swap to the new release happens only when that workflow goes
- * green and calls the activation endpoint. Its caches are warmed before the
- * staging dir is published, so no web request meets them cold. Source of truth:
- * GGPK only.
+ * green and calls the activation endpoint. Source of truth: GGPK only.
  *
  * Re-dispatching for an already staged version skips the extraction and only
- * re-triggers the CI validation, so the watcher can safely nudge a release that
- * never went live (a lost dispatch, a failed run fixed later). Pass force to
- * re-run the extraction anyway - needed when only the extractor packages
- * changed (poe2:restage-data), since the game patch itself did not move.
+ * re-triggers the CI validation of its newest release, so the watcher can safely
+ * nudge a release that never went live (a lost dispatch, a failed run fixed
+ * later). Pass force to re-run the extraction anyway - needed when only the
+ * extractor packages changed (poe2:restage-data), since the game patch itself did
+ * not move. Even for the live patch that stages a release of its own, which goes
+ * live through the same CI gate and swap as a new patch.
  *
  * A patch that belongs to no configured game era (`poe.eras`) is put on hold
  * before anything is downloaded: an era change is a human call, and a new era
@@ -76,18 +77,12 @@ class StageGameData implements ShouldQueue
             return;
         }
 
-        $extracted = $this->force || ! $releases->has($this->version);
+        $release = $this->force ? null : $releases->latestRelease($this->version);
+        $release ??= $this->extract($releases);
 
-        if ($extracted) {
-            $this->extract($releases);
-        }
+        $checksum = $releases->checksum($release) ?? $releases->pack($release);
 
-        // A forced re-extraction overwrites the release dir with fresh output, so
-        // a stale tarball/checksum from before must be repacked rather than reused.
-        $checksum = $extracted ? null : $releases->checksum($this->version);
-        $checksum ??= $releases->pack($this->version);
-
-        TriggerContractRun::dispatch($this->version, $checksum);
+        TriggerContractRun::dispatch($release, $checksum);
     }
 
     /**
@@ -104,7 +99,10 @@ class StageGameData implements ShouldQueue
         }
     }
 
-    private function extract(GameDataReleases $releases): void
+    /**
+     * Extract the version into a new release and return its name.
+     */
+    private function extract(GameDataReleases $releases): string
     {
         $staging = $releases->stagingPath($this->version);
 
@@ -117,16 +115,16 @@ class StageGameData implements ShouldQueue
             ->run(['npm', 'run', 'refresh:data'])
             ->throw();
 
-        // Warm before publishing: a forced re-extraction of the live patch overwrites the
-        // very release `current` points at, so the move below is already the swap.
         WarmGameDataCache::dispatchSync($staging);
 
         // The rename publishes the staging dir as a release only once the whole
         // extraction succeeded; a failed run leaves at most a .staging leftover.
-        // overwrite: true lets a forced re-extraction replace an already staged
-        // release dir instead of failing because the destination exists.
-        if (! File::moveDirectory($staging, $releases->releasePath($this->version), overwrite: true)) {
-            throw new RuntimeException("could not publish {$staging} as a release");
+        $release = GameDataReleases::newRelease($this->version);
+
+        if (! File::moveDirectory($staging, $releases->releasePath($release))) {
+            throw new RuntimeException("could not publish {$staging} as release {$release}");
         }
+
+        return $release;
     }
 }

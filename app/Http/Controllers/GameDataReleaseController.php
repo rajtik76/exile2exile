@@ -24,12 +24,12 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class GameDataReleaseController extends Controller
 {
-    public function download(GameDataReleases $releases, string $version): BinaryFileResponse
+    public function download(GameDataReleases $releases, string $release): BinaryFileResponse
     {
-        abort_unless(GameDataReleases::isValidVersion($version), 404);
-        abort_unless(is_file($releases->tarballPath($version)), 404);
+        abort_unless(GameDataReleases::isValidRelease($release), 404);
+        abort_unless(is_file($releases->tarballPath($release)), 404);
 
-        return response()->download($releases->tarballPath($version));
+        return response()->download($releases->tarballPath($release));
     }
 
     /**
@@ -37,15 +37,28 @@ class GameDataReleaseController extends Controller
      * this, so a re-extraction of the SAME patch (an extractor change) busts the
      * cache - the version.json `v` stamp only moves with the tree data.
      */
-    public function checksum(GameDataReleases $releases, string $version): Response
+    public function checksum(GameDataReleases $releases, string $release): Response
     {
-        abort_unless(GameDataReleases::isValidVersion($version), 404);
+        abort_unless(GameDataReleases::isValidRelease($release), 404);
 
-        $checksum = $releases->checksum($version);
+        $checksum = $releases->checksum($release);
 
         abort_if($checksum === null, 404);
 
         return response($checksum, 200, ['Content-Type' => 'text/plain']);
+    }
+
+    /**
+     * The live release's name, as plain text: what a code push's Contract run
+     * downloads, since a patch can have more than one release.
+     */
+    public function current(GameDataReleases $releases): Response
+    {
+        $release = $releases->currentRelease();
+
+        abort_if($release === null, 404);
+
+        return response($release, 200, ['Content-Type' => 'text/plain']);
     }
 
     public function activate(Request $request, GameDataReleases $releases, GameEra $eras): JsonResponse
@@ -55,21 +68,21 @@ class GameDataReleaseController extends Controller
         abort_if($token === '', 503, 'Activation is not configured.');
         abort_unless(hash_equals($token, (string) $request->bearerToken()), 401);
 
-        $version = $request->string('version')->toString();
+        $release = $request->string('release')->toString();
 
-        abort_unless(GameDataReleases::isValidVersion($version), 422, 'Invalid version.');
+        abort_unless(GameDataReleases::isValidRelease($release), 422, 'Invalid release.');
 
-        if ($releases->currentVersion() === $version) {
-            return response()->json(['status' => 'already-active', 'version' => $version]);
+        if ($releases->currentRelease() === $release) {
+            return response()->json(['status' => 'already-active', 'release' => $release]);
         }
 
-        abort_unless($releases->has($version), 404, "Release {$version} is not staged.");
+        abort_unless($releases->has($release), 404, "Release {$release} is not staged.");
 
         // An era change is a human call: a patch with no mapping in poe.eras stays
         // staged until someone maps it, however green its Contract run was.
-        abort_if($eras->forPatch($version) === null, 409, "Release {$version} belongs to no configured game era.");
+        abort_if($eras->forPatch(GameDataReleases::versionOf($release)) === null, 409, "Release {$release} belongs to no configured game era.");
 
-        $releases->activate($version);
+        $releases->activate($release);
         $releases->prune();
 
         // The cache stamp is read from the swapped-in version.json at runtime, but a
@@ -80,6 +93,6 @@ class GameDataReleaseController extends Controller
 
         WarmGameDataCache::dispatch();
 
-        return response()->json(['status' => 'activated', 'version' => $version]);
+        return response()->json(['status' => 'activated', 'release' => $release]);
     }
 }

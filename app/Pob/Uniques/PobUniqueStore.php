@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\File;
 
 /**
  * The on-disk store for synced PoB unique mods, deliberately outside
- * storage/game-data/releases/<version> and its `current` symlink: a GGPK patch swap must
+ * storage/game-data/releases and its `current` symlink: a GGPK patch swap must
  * never touch this, since unique mods update on their own daily cadence, not the patch
  * cycle. Same persistent volume, sibling directory.
  *

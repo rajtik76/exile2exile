@@ -96,10 +96,12 @@ sequenceDiagram
 How it holds together:
 
 - The app serves data through a single `current` symlink
-  (`storage/game-data/current -> releases/<version>`). Activation is one atomic
-  `rename`, so a request never sees a half-switched release. Old releases stay
-  on disk as instant rollback targets (`POST /api/data/activate` with an older
-  staged version swaps back without re-extracting).
+  (`storage/game-data/current -> releases/<version>-<time>`). Activation is one
+  atomic `rename`, so a request never sees a half-switched release. Every
+  extraction is a release of its own, so re-extracting the live patch goes live
+  the same way a new patch does. Old releases stay on disk as instant rollback
+  targets (`POST /api/data/activate` with an older staged release swaps back
+  without re-extracting).
 - The Contract suite ([`tests/Contract`](tests/Contract)) guards the app <->
   data contract against the real extract: tree structure, icons on disk, PoB
   import, seeded plans. Ordinary pushes to `main` run it too, against the

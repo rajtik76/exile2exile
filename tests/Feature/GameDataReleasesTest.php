@@ -109,6 +109,35 @@ test('an era keeps a single archive: freezing it again replaces the older one', 
     expect($releases->archivedVersions())->toBe(['4.5.5.1', '5.0.0.1']);
 });
 
+test('a release of a new era freezes the live release by its patch, whatever the release is named', function () {
+    $root = fakeGameDataRoot();
+    fakePobUniquesRoot();
+    config()->set('poe.eras', ['4.5' => '0.5', '5.0' => '1.0']);
+    fakeGameDataRelease('4.5.5.0-20261218103000');
+    fakeGameDataRelease('5.0.0.1-20261219103000');
+    $releases = app(GameDataReleases::class);
+    $releases->activate('4.5.5.0-20261218103000');
+
+    $releases->activate('5.0.0.1-20261219103000');
+
+    expect($releases->archivedVersions())->toBe(['4.5.5.0'])
+        ->and(json_decode((string) File::get("{$root}/archive/4.5.5.0/public/tree/current/version.json"), true)['patch'])->toBe('4.5.5.0');
+});
+
+test('pruning keeps the live release, not every release of its patch', function () {
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.5.0');
+    fakeGameDataRelease('4.5.5.0-20261218103000');
+    $releases = app(GameDataReleases::class);
+    $releases->activate('4.5.5.0-20261218103000');
+
+    $removed = $releases->prune(keep: 0);
+
+    expect($removed['releases'])->toBe(['4.5.5.0'])
+        ->and($releases->currentRelease())->toBe('4.5.5.0-20261218103000')
+        ->and($releases->has('4.5.5.0-20261218103000'))->toBeTrue();
+});
+
 test('activating a release of the same era freezes nothing', function () {
     $root = fakeGameDataRoot();
     fakeGameDataRelease('4.5.4.0');
@@ -238,9 +267,9 @@ test('activating a staged release over the api swaps it live and warms its cache
     fakeGameDataRoot();
     fakeGameDataRelease('4.5.5.0');
 
-    $this->postJson('/api/data/activate', ['version' => '4.5.5.0'], activateHeaders())
+    $this->postJson('/api/data/activate', ['release' => '4.5.5.0'], activateHeaders())
         ->assertOk()
-        ->assertJson(['status' => 'activated', 'version' => '4.5.5.0']);
+        ->assertJson(['status' => 'activated', 'release' => '4.5.5.0']);
 
     expect(app(GameDataReleases::class)->currentVersion())->toBe('4.5.5.0')
         // Long-running workers restart, so they drop catalogues keyed on the old stamp.
@@ -255,9 +284,9 @@ test('activating the already live release is an idempotent no-op', function () {
     fakeGameDataRelease('4.5.5.0');
     app(GameDataReleases::class)->activate('4.5.5.0');
 
-    $this->postJson('/api/data/activate', ['version' => '4.5.5.0'], activateHeaders())
+    $this->postJson('/api/data/activate', ['release' => '4.5.5.0'], activateHeaders())
         ->assertOk()
-        ->assertJson(['status' => 'already-active', 'version' => '4.5.5.0']);
+        ->assertJson(['status' => 'already-active', 'release' => '4.5.5.0']);
 
     Bus::assertNotDispatched(WarmGameDataCache::class);
 });
@@ -267,7 +296,7 @@ test('activation rejects a wrong bearer token', function () {
     fakeGameDataRoot();
     fakeGameDataRelease('4.5.5.0');
 
-    $this->postJson('/api/data/activate', ['version' => '4.5.5.0'], activateHeaders('wrong'))
+    $this->postJson('/api/data/activate', ['release' => '4.5.5.0'], activateHeaders('wrong'))
         ->assertUnauthorized();
 
     expect(app(GameDataReleases::class)->currentVersion())->toBeNull();
@@ -277,7 +306,7 @@ test('activation is disabled entirely without a configured token', function () {
     config()->set('poe.data.activate_token', '');
     fakeGameDataRoot();
 
-    $this->postJson('/api/data/activate', ['version' => '4.5.5.0'], activateHeaders(''))
+    $this->postJson('/api/data/activate', ['release' => '4.5.5.0'], activateHeaders(''))
         ->assertStatus(503);
 });
 
@@ -285,7 +314,7 @@ test('activation rejects a malformed version', function () {
     config()->set('poe.data.activate_token', 'secret-token');
     fakeGameDataRoot();
 
-    $this->postJson('/api/data/activate', ['version' => '../evil'], activateHeaders())
+    $this->postJson('/api/data/activate', ['release' => '../evil'], activateHeaders())
         ->assertStatus(422);
 });
 
@@ -294,7 +323,7 @@ test('activation over the api leaves a release of an unmapped era staged', funct
     fakeGameDataRoot();
     fakeGameDataRelease('5.0.0.1');
 
-    $this->postJson('/api/data/activate', ['version' => '5.0.0.1'], activateHeaders())
+    $this->postJson('/api/data/activate', ['release' => '5.0.0.1'], activateHeaders())
         ->assertStatus(409);
 
     expect(app(GameDataReleases::class)->currentVersion())->toBeNull();
@@ -304,8 +333,43 @@ test('activation 404s for a version that is not staged', function () {
     config()->set('poe.data.activate_token', 'secret-token');
     fakeGameDataRoot();
 
-    $this->postJson('/api/data/activate', ['version' => '4.5.5.0'], activateHeaders())
+    $this->postJson('/api/data/activate', ['release' => '4.5.5.0'], activateHeaders())
         ->assertNotFound();
+});
+
+test('a re-extraction of the live version goes live over the api like a new patch', function () {
+    Bus::fake([WarmGameDataCache::class]);
+    config()->set('poe.data.activate_token', 'secret-token');
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.5.0');
+    fakeGameDataRelease('4.5.5.0-20261218103000');
+    $releases = app(GameDataReleases::class);
+    $releases->activate('4.5.5.0');
+
+    $this->postJson('/api/data/activate', ['release' => '4.5.5.0-20261218103000'], activateHeaders())
+        ->assertOk()
+        ->assertJson(['status' => 'activated', 'release' => '4.5.5.0-20261218103000']);
+
+    expect($releases->currentRelease())->toBe('4.5.5.0-20261218103000')
+        ->and($releases->currentVersion())->toBe('4.5.5.0')
+        ->and($releases->has('4.5.5.0'))->toBeTrue()
+        ->and(cache()->get('illuminate:queue:restart'))->not->toBeNull();
+});
+
+test('the live release name is served for a code push to validate', function () {
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.5.0-20261218103000');
+    app(GameDataReleases::class)->activate('4.5.5.0-20261218103000');
+
+    $this->get('/api/data/current')
+        ->assertOk()
+        ->assertContent('4.5.5.0-20261218103000');
+});
+
+test('the live release name 404s while nothing is live', function () {
+    fakeGameDataRoot();
+
+    $this->get('/api/data/current')->assertNotFound();
 });
 
 /*
@@ -366,7 +430,7 @@ test('poe2:pack-release rebuilds a missing tarball from the release dir', functi
         return Process::result();
     });
 
-    $this->artisan('poe2:pack-release', ['version' => '4.5.5.0'])->assertSuccessful();
+    $this->artisan('poe2:pack-release', ['release' => '4.5.5.0'])->assertSuccessful();
 
     expect($releases->checksum('4.5.5.0'))->toBe(hash('sha256', 'tarball-bytes'));
 });
@@ -375,7 +439,7 @@ test('poe2:pack-release fails for a version that is not staged', function () {
     fakeGameDataRoot();
     Process::fake();
 
-    $this->artisan('poe2:pack-release', ['version' => '4.5.5.0'])->assertFailed();
+    $this->artisan('poe2:pack-release', ['release' => '4.5.5.0'])->assertFailed();
 
     Process::assertNothingRan();
 });

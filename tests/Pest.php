@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\GameDataReleases;
 use App\Services\TreeSnapshots;
 use App\Support\GameEra;
 use App\Tree\ClassCatalog;
@@ -128,13 +129,13 @@ function fakePobUniquesRoot(): string
  * Drop a minimal staged release (just its version.json stamp) into the fake
  * releases root, so GameDataReleases::has() and activation see it.
  */
-function fakeGameDataRelease(string $version, ?string $patch = null): void
+function fakeGameDataRelease(string $release, ?string $patch = null): void
 {
-    $dir = config()->string('poe.data.releases_root')."/releases/{$version}/public/tree/current";
+    $dir = config()->string('poe.data.releases_root')."/releases/{$release}/public/tree/current";
     File::ensureDirectoryExists($dir);
     File::put($dir.'/version.json', (string) json_encode([
-        'v' => substr(hash('sha256', $version), 0, 12),
-        'patch' => $patch ?? $version,
+        'v' => substr(hash('sha256', $release), 0, 12),
+        'patch' => $patch ?? GameDataReleases::versionOf($release),
     ]));
 }
 

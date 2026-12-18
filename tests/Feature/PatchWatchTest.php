@@ -185,7 +185,7 @@ test('staging extracts into a staging dir, publishes the release, packs it and a
         }
 
         if ($process->command[0] === 'tar') {
-            File::put($releases->tarballPath('4.5.3.2.0'), 'tarball-bytes');
+            File::put($process->command[2], 'tarball-bytes');
         }
 
         return Process::result();
@@ -193,13 +193,15 @@ test('staging extracts into a staging dir, publishes the release, packs it and a
 
     new StageGameData('4.5.3.2.0')->handle($releases);
 
-    expect($releases->has('4.5.3.2.0'))->toBeTrue()
+    $release = $releases->latestRelease('4.5.3.2.0');
+
+    expect($release)->toStartWith('4.5.3.2.0-')
         ->and(File::isDirectory($releases->stagingPath('4.5.3.2.0')))->toBeFalse()
-        ->and($releases->checksum('4.5.3.2.0'))->toBe(hash('sha256', 'tarball-bytes'));
+        ->and($releases->checksum($release))->toBe(hash('sha256', 'tarball-bytes'));
 
     Process::assertRan(fn ($process) => $process->command === ['npm', 'run', 'refresh:data']
         && ($process->environment['PATCH'] ?? null) === '4.5.3.2.0');
-    Queue::assertPushed(fn (TriggerContractRun $job) => $job->version === '4.5.3.2.0'
+    Queue::assertPushed(fn (TriggerContractRun $job) => $job->release === $release
         && $job->checksum === hash('sha256', 'tarball-bytes'));
 });
 
@@ -227,7 +229,7 @@ test('staging fails loud when the extractor errors and publishes nothing', funct
 
     expect(fn () => new StageGameData('4.5.3.2.0')->handle($releases))
         ->toThrow(ProcessFailedException::class)
-        ->and($releases->has('4.5.3.2.0'))->toBeFalse();
+        ->and($releases->latestRelease('4.5.3.2.0'))->toBeNull();
 
     Queue::assertNothingPushed();
 });
@@ -241,7 +243,7 @@ test('staging refuses a version that is not a dotted patch number', function () 
     Process::assertNothingRan();
 });
 
-test('the contract-run dispatch posts the staged version and checksum to GitHub', function () {
+test('the contract-run dispatch posts the staged release and checksum to GitHub', function () {
     config()->set('services.github', [
         'token' => 'gh-token',
         'repository' => 'owner/repo',
@@ -250,12 +252,12 @@ test('the contract-run dispatch posts the staged version and checksum to GitHub'
     ]);
     Http::fake();
 
-    new TriggerContractRun('4.5.3.2.0', 'cafe123')->handle();
+    new TriggerContractRun('4.5.3.2.0-20261218103000', 'cafe123')->handle();
 
     Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/owner/repo/actions/workflows/data-contract.yml/dispatches'
         && $request->hasHeader('Authorization', 'Bearer gh-token')
         && $request['ref'] === 'main'
-        && $request['inputs']['version'] === '4.5.3.2.0'
+        && $request['inputs']['release'] === '4.5.3.2.0-20261218103000'
         && $request['inputs']['sha256'] === 'cafe123');
 });
 

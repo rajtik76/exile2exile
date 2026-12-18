@@ -16,11 +16,12 @@ use Throwable;
  *
  * Layout (under the configured root, storage/game-data by default):
  *
- *   releases/<version>/             one full extraction output, repo-relative
+ *   releases/<release>/             one full extraction output, repo-relative
  *                                   layout inside (public/tree/current,
  *                                   public/icons/poe2, resources/poe2/ggpk)
- *   releases/<version>.tar.gz       the same release packed for CI to download
- *   current -> releases/<version>   the live release, swapped atomically
+ *   releases/<release>.tar.gz       the same release packed for CI to download
+ *   releases/<version>.staging/     an extraction in progress
+ *   current -> releases/<release>   the live release, swapped atomically
  *   archive/<version>/              the last live release of a finished game era,
  *                                   frozen (with the PoB unique mods) when a
  *                                   release of the next era is activated. Named
@@ -28,6 +29,10 @@ use Throwable;
  *                                   build's; one archive per era, never pruned
  *   trees/<patch>/                  see TreeSnapshots
  *   era-icons/<patch>               link to an archive's icons, served as /icons/eras/<patch>
+ *
+ * A release is named `<version>-<extraction time>`, so re-extracting a patch that is
+ * already live stages a new release next to it, never over it, and goes live the same
+ * way a new patch does. A bare `<version>` is a release staged before that naming.
  *
  * The app's own public/tree/current, public/icons/poe2 and resources/poe2/ggpk
  * are static symlinks through `current`, so one rename() flips all three at
@@ -55,25 +60,43 @@ class GameDataReleases
         return preg_match('/^\d+(\.\d+){1,8}$/', $version) === 1;
     }
 
+    /** A release name: a valid version, optionally followed by its extraction time. Also the path-safety gate. */
+    public static function isValidRelease(string $release): bool
+    {
+        return preg_match('/^\d+(\.\d+){1,8}(-\d{14})?$/', $release) === 1;
+    }
+
+    /** The patch version a release was extracted from. */
+    public static function versionOf(string $release): string
+    {
+        return explode('-', $release, 2)[0];
+    }
+
+    /** A fresh release name for an extraction of the version finishing now. */
+    public static function newRelease(string $version): string
+    {
+        return $version.'-'.now()->utc()->format('YmdHis');
+    }
+
     public function root(): string
     {
         return rtrim(config()->string('poe.data.releases_root'), '/');
     }
 
-    public function releasePath(string $version): string
+    public function releasePath(string $release): string
     {
-        return $this->root()."/releases/{$version}";
+        return $this->root()."/releases/{$release}";
     }
 
-    /** Extraction builds here first; the dir is renamed to the release on success. */
+    /** Extraction builds here first; the dir is renamed to a new release on success. */
     public function stagingPath(string $version): string
     {
         return $this->releasePath($version).'.staging';
     }
 
-    public function tarballPath(string $version): string
+    public function tarballPath(string $release): string
     {
-        return $this->releasePath($version).'.tar.gz';
+        return $this->releasePath($release).'.tar.gz';
     }
 
     /** Where the frozen release of a finished game era lives, named by its patch. */
@@ -128,9 +151,9 @@ class GameDataReleases
         }
     }
 
-    public function checksumPath(string $version): string
+    public function checksumPath(string $release): string
     {
-        return $this->tarballPath($version).'.sha256';
+        return $this->tarballPath($release).'.sha256';
     }
 
     /** The version the live `current` release is stamped with, or null when nothing is live. */
@@ -139,10 +162,32 @@ class GameDataReleases
         return $this->stampedPatch($this->currentLink());
     }
 
-    /** True when the release is fully staged: dir present and stamped with this version. */
-    public function has(string $version): bool
+    /** The live release, or null when nothing is live. */
+    public function currentRelease(): ?string
     {
-        return $this->stampedPatch($this->releasePath($version)) === $version;
+        $target = @readlink($this->currentLink());
+
+        return $target !== false && self::isValidRelease(basename($target)) ? basename($target) : null;
+    }
+
+    /** True when the release is fully staged: dir present and stamped with its version. */
+    public function has(string $release): bool
+    {
+        return self::isValidRelease($release)
+            && $this->stampedPatch($this->releasePath($release)) === self::versionOf($release);
+    }
+
+    /** The newest fully staged release of a version, or null when none is. */
+    public function latestRelease(string $version): ?string
+    {
+        $releases = array_filter(
+            $this->stagedReleases(),
+            fn (string $release): bool => self::versionOf($release) === $version && $this->has($release),
+        );
+
+        usort($releases, strnatcmp(...));
+
+        return $releases === [] ? null : end($releases);
     }
 
     /**
@@ -156,22 +201,22 @@ class GameDataReleases
      * build saved on it is stamped with that era. When it starts a new era, the
      * outgoing release is frozen first, so the builds of the ending era keep their data.
      */
-    public function activate(string $version): void
+    public function activate(string $release): void
     {
-        if (! $this->has($version)) {
-            throw new RuntimeException("release {$version} is not staged");
+        if (! $this->has($release)) {
+            throw new RuntimeException("release {$release} is not staged");
         }
 
-        $era = $this->eras->forPatch($version);
+        $era = $this->eras->forPatch(self::versionOf($release));
 
         if ($era === null) {
-            throw new RuntimeException("release {$version} belongs to no configured game era");
+            throw new RuntimeException("release {$release} belongs to no configured game era");
         }
 
         $this->freezeOutgoingEra($era);
-        $this->captureTree($version);
+        $this->captureTree($release);
 
-        AtomicSymlink::point($this->currentLink(), "releases/{$version}");
+        AtomicSymlink::point($this->currentLink(), "releases/{$release}");
     }
 
     /**
@@ -183,31 +228,31 @@ class GameDataReleases
      *
      * @return string the tarball's sha256 checksum
      */
-    public function pack(string $version): string
+    public function pack(string $release): string
     {
-        if (! $this->has($version)) {
-            throw new RuntimeException("release {$version} is not staged");
+        if (! $this->has($release)) {
+            throw new RuntimeException("release {$release} is not staged");
         }
 
         Process::timeout(600)
-            ->run(['tar', '-czf', $this->tarballPath($version), '-C', $this->releasePath($version), 'public', 'resources'])
+            ->run(['tar', '-czf', $this->tarballPath($release), '-C', $this->releasePath($release), 'public', 'resources'])
             ->throw();
 
-        $checksum = hash_file('sha256', $this->tarballPath($version));
+        $checksum = hash_file('sha256', $this->tarballPath($release));
 
         if ($checksum === false) {
-            throw new RuntimeException("tarball missing after pack: {$this->tarballPath($version)}");
+            throw new RuntimeException("tarball missing after pack: {$this->tarballPath($release)}");
         }
 
-        file_put_contents($this->checksumPath($version), $checksum."\n");
+        file_put_contents($this->checksumPath($release), $checksum."\n");
 
         return $checksum;
     }
 
     /** The stored checksum of a packed release, or null when it was never packed. */
-    public function checksum(string $version): ?string
+    public function checksum(string $release): ?string
     {
-        $raw = @file_get_contents($this->checksumPath($version));
+        $raw = @file_get_contents($this->checksumPath($release));
 
         return $raw === false ? null : (trim($raw) ?: null);
     }
@@ -227,28 +272,24 @@ class GameDataReleases
     public function prune(?int $keep = null): array
     {
         $keep ??= config()->integer('poe.data.keep_releases');
-        $current = $this->currentVersion();
+        $current = $this->currentRelease();
 
         $candidates = [];
 
-        foreach (glob($this->root().'/releases/*', GLOB_ONLYDIR) ?: [] as $dir) {
-            $version = basename($dir);
-
-            if ($version === $current || ! self::isValidVersion($version)) {
-                continue;
+        foreach ($this->stagedReleases() as $release) {
+            if ($release !== $current) {
+                $candidates[$release] = filemtime($this->releasePath($release)) ?: 0;
             }
-
-            $candidates[$version] = filemtime($dir) ?: 0;
         }
 
         arsort($candidates);
         $removed = [];
 
-        foreach (array_slice(array_keys($candidates), $keep) as $version) {
-            File::deleteDirectory($this->releasePath($version));
-            @unlink($this->tarballPath($version));
-            @unlink($this->checksumPath($version));
-            $removed[] = $version;
+        foreach (array_slice(array_keys($candidates), $keep) as $release) {
+            File::deleteDirectory($this->releasePath($release));
+            @unlink($this->tarballPath($release));
+            @unlink($this->checksumPath($release));
+            $removed[] = $release;
         }
 
         return [
@@ -320,9 +361,10 @@ class GameDataReleases
     private function freezeOutgoingEra(string $incomingEra): void
     {
         $current = $this->currentVersion();
+        $currentRelease = $this->currentRelease();
         $outgoingEra = $this->eras->forPatch($current);
 
-        if ($current === null || $outgoingEra === null || $outgoingEra === $incomingEra) {
+        if ($current === null || $currentRelease === null || $outgoingEra === null || $outgoingEra === $incomingEra) {
             return;
         }
 
@@ -330,7 +372,7 @@ class GameDataReleases
         $staging = $target.'.staging';
 
         File::deleteDirectory($staging);
-        $this->directories->mirror($this->releasePath($current), $staging);
+        $this->directories->mirror($this->releasePath($currentRelease), $staging);
 
         if (is_file($this->uniques->path())) {
             File::ensureDirectoryExists($staging.'/pob-uniques');
@@ -361,13 +403,25 @@ class GameDataReleases
      * A missing snapshot only costs old trees of this patch their exact tree (they fall
      * back to their era's newest one), so it must never keep a validated patch offline.
      */
-    private function captureTree(string $version): void
+    private function captureTree(string $release): void
     {
         try {
-            $this->trees->capture($this->releasePath($version).'/public/tree/current');
+            $this->trees->capture($this->releasePath($release).'/public/tree/current');
         } catch (Throwable $e) {
-            Log::error("Passive tree of release {$version} was not snapshotted: {$e->getMessage()}");
+            Log::error("Passive tree of release {$release} was not snapshotted: {$e->getMessage()}");
         }
+    }
+
+    /**
+     * The release directories by name, staged fully or not.
+     *
+     * @return list<string>
+     */
+    private function stagedReleases(): array
+    {
+        $releases = array_map(basename(...), glob($this->root().'/releases/*', GLOB_ONLYDIR) ?: []);
+
+        return array_values(array_filter($releases, self::isValidRelease(...)));
     }
 
     private function currentLink(): string

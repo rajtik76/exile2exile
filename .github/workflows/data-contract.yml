@@ -7,11 +7,11 @@ name: data-contract
 # Three ways in:
 #   push to main         - download the CURRENT release (what production serves
 #                          right now) and run the Contract suite against it.
-#   dispatch w/ version  - sent by the app's patch watcher for a freshly staged
-#                          release: download that release, verify its checksum,
+#   dispatch w/ release  - sent by the app for a freshly staged release (a new
+#                          patch or a re-extraction): download it, verify its checksum,
 #                          run the suite, and on green call the activation
 #                          endpoint so production swaps to it atomically.
-#   dispatch mode=extract - full GGPK extraction (the version input, or whatever
+#   dispatch mode=extract - full GGPK extraction (the release input's patch, or what
 #                          GGG currently serves if omitted); for changes to the
 #                          extractor itself. Never activates anything.
 #
@@ -35,8 +35,8 @@ on:
       - 'phpunit.xml'
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Staged release to validate and (on green) activate, e.g. 4.5.5.0'
+      release:
+        description: 'Staged release to validate and (on green) activate, e.g. 4.5.5.0-20261218103000'
         required: false
         default: ''
       sha256:
@@ -54,10 +54,10 @@ on:
 permissions:
   contents: read
 
-# One run per staged version (a re-dispatch supersedes the last), one per ref
+# One run per staged release (a re-dispatch supersedes the last), one per ref
 # for code pushes.
 concurrency:
-  group: data-contract-${{ inputs.version || github.ref }}
+  group: data-contract-${{ inputs.release || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -111,38 +111,40 @@ jobs:
         run: npm run build
 
       # A dispatch names the staged release to validate; a code push validates
-      # against whatever production serves right now (its own version stamp).
-      - name: Resolve release version
+      # against whatever production serves right now.
+      - name: Resolve release
         id: release
         env:
           BASE_URL: ${{ vars.DATA_BASE_URL }}
-          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_RELEASE: ${{ inputs.release }}
           INPUT_SHA256: ${{ inputs.sha256 }}
         run: |
           if [ -z "$BASE_URL" ]; then
             echo "::error::vars.DATA_BASE_URL is not configured."
             exit 1
           fi
-          if [ -n "$INPUT_VERSION" ]; then
-            VERSION="$INPUT_VERSION"
+          if [ -n "$INPUT_RELEASE" ]; then
+            RELEASE="$INPUT_RELEASE"
             CACHE_SUFFIX="$INPUT_SHA256"
           else
             STAMP=$(curl -fsSL --retry 3 "$BASE_URL/tree/current/version.json")
-            VERSION=$(echo "$STAMP" | jq -r '.patch // empty')
+            # A server from before release names had one release per patch, named by it.
+            RELEASE=$(curl -fsSL --retry 3 "$BASE_URL/api/data/current" \
+              || echo "$STAMP" | jq -r '.patch // empty')
             # Key the tarball cache on the tarball's own checksum. The fallback is the
             # version.json `data` fingerprint of everything extracted; only data
             # stamped before it existed falls back to `v`, which moves with the tree
             # alone and so misses a same-patch re-extraction that changed items.
-            CACHE_SUFFIX=$(curl -fsSL --retry 3 "$BASE_URL/api/data/releases/$VERSION.tar.gz.sha256" \
+            CACHE_SUFFIX=$(curl -fsSL --retry 3 "$BASE_URL/api/data/releases/$RELEASE.tar.gz.sha256" \
               || echo "$STAMP" | jq -r '.data // .v // empty')
           fi
-          if [ -z "$VERSION" ]; then
-            echo "::error::Could not resolve a release version (no input, no live stamp)."
+          if [ -z "$RELEASE" ]; then
+            echo "::error::Could not resolve a release (no input, no live release)."
             exit 1
           fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "cache-key=game-data-$VERSION-$CACHE_SUFFIX" >> "$GITHUB_OUTPUT"
-          echo "Validating release $VERSION"
+          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+          echo "cache-key=game-data-$RELEASE-$CACHE_SUFFIX" >> "$GITHUB_OUTPUT"
+          echo "Validating release $RELEASE"
 
       # Repeat runs against the same release hit the Actions cache instead of
       # re-downloading the tarball from the app.
@@ -157,7 +159,7 @@ jobs:
         if: steps.tarball-cache.outputs.cache-hit != 'true'
         env:
           BASE_URL: ${{ vars.DATA_BASE_URL }}
-        run: curl -fsSL --retry 3 -o data.tar.gz "$BASE_URL/api/data/releases/${{ steps.release.outputs.version }}.tar.gz"
+        run: curl -fsSL --retry 3 -o data.tar.gz "$BASE_URL/api/data/releases/${{ steps.release.outputs.release }}.tar.gz"
 
       # Proves CI got exactly the artifact the watcher staged - even if another
       # patch landed in between.
@@ -190,7 +192,7 @@ jobs:
       # The swap on the server is atomic and idempotent; production never serves
       # a release that did not pass the suite above.
       - name: Activate the validated release
-        if: inputs.version != ''
+        if: inputs.release != ''
         env:
           BASE_URL: ${{ vars.DATA_BASE_URL }}
         run: |
@@ -198,7 +200,7 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.DATA_ACTIVATE_TOKEN }}" \
             -H "Content-Type: application/json" \
             -H "Accept: application/json" \
-            -d '{"version":"${{ steps.release.outputs.version }}"}'
+            -d '{"release":"${{ steps.release.outputs.release }}"}'
 
   # Manual-only: exercises the extractor pipeline end to end against the GGPK
   # patch CDN. Use it for pull requests that change tools/poe-data-extract. It
@@ -241,15 +243,15 @@ jobs:
 
       # No committed pin anywhere (tools/poe-data-extract/config.json is
       # gitignored, regenerated fresh on every run - see resolvePatch.mjs): an
-      # explicit version input wins, otherwise ask GGG's own patch server live via
-      # the same command the extractor itself falls back to.
+      # explicit release input's patch wins, otherwise ask GGG's own patch server
+      # live via the same command the extractor itself falls back to.
       - name: Resolve the patch to extract
         id: datapatch
         env:
-          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_RELEASE: ${{ inputs.release }}
         run: |
-          if [ -n "$INPUT_VERSION" ]; then
-            echo "patch=$INPUT_VERSION" >> "$GITHUB_OUTPUT"
+          if [ -n "$INPUT_RELEASE" ]; then
+            echo "patch=${INPUT_RELEASE%%-*}" >> "$GITHUB_OUTPUT"
           else
             patch=$(php artisan poe2:current-patch)
             echo "patch=$patch" >> "$GITHUB_OUTPUT"
