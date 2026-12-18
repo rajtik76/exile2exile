@@ -52,8 +52,8 @@ import {
 } from '@/types/planner';
 import type { ItemPlan, WeaponSetNumber } from '@/types/planner';
 
-/** The widest the doll is drawn, in CSS pixels: the game's panel at about two thirds. */
-const MAX_DOLL_WIDTH = 640;
+/** The doll's width, in CSS pixels, until its container is measured. */
+const UNMEASURED_DOLL_WIDTH = 640;
 
 /** Each planner slot by its key. */
 const SLOT_BY_KEY: Readonly<Record<string, SlotDef>> = Object.fromEntries(
@@ -394,8 +394,8 @@ export default function PlannerEquipment({
         ),
     ];
 
-    // Until the container is measured (and where it cannot be), the doll's widest.
-    const width = Math.min(containerWidth || MAX_DOLL_WIDTH, MAX_DOLL_WIDTH);
+    // The doll fills the panel's width, as the notes below it do.
+    const width = containerWidth || UNMEASURED_DOLL_WIDTH;
     const openDef = openSlot ? SLOT_BY_KEY[openSlot] : undefined;
     const hoveredId = hoveredSlot ? SCENE_SLOT[hoveredSlot] : undefined;
 
@@ -434,7 +434,7 @@ export default function PlannerEquipment({
                 ) : layoutFailed ? (
                     <p
                         role="alert"
-                        className="pl-text-sm flex aspect-[980/734] w-full max-w-[640px] items-center justify-center bg-[var(--pl-panel-2)] px-6 text-center text-mist"
+                        className="pl-text-sm flex aspect-[980/734] w-full items-center justify-center bg-[var(--pl-panel-2)] px-6 text-center text-mist"
                     >
                         The equipment panel could not load. Reload the page to
                         try again.
@@ -442,7 +442,7 @@ export default function PlannerEquipment({
                 ) : (
                     <div
                         aria-busy
-                        className="aspect-[980/734] w-full max-w-[640px] animate-pulse bg-[var(--pl-panel-2)]"
+                        className="aspect-[980/734] w-full animate-pulse bg-[var(--pl-panel-2)]"
                     />
                 )}
             </div>
