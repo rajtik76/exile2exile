@@ -119,6 +119,7 @@ function fakePobUniquesRoot(): string
     $root = storage_path('framework/testing/pob-uniques-'.getmypid());
     File::deleteDirectory($root);
     config()->set('poe.pob_uniques.storage_path', $root);
+    config()->set('poe.pob_uniques.manual_path', $root.'/manual-uniques.json');
 
     return $root;
 }

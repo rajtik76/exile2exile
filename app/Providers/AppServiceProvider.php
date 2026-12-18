@@ -15,6 +15,7 @@ use App\Pob\Reference\LeagueReference;
 use App\Pob\Source\BuildSourceRegistry;
 use App\Pob\Source\PobbinSource;
 use App\Pob\Source\RawPobCodeSource;
+use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Support\GameDataCachePruner;
 use App\Support\TreeDataVersion;
@@ -45,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
             $app->make(Cache::class),
             TreeDataVersion::cacheStamp(),
             $app->make(PobUniqueStore::class),
+            manualUniqueStore: $app->make(ManualUniqueStore::class),
         ));
 
         $this->app->singleton(ModCatalogue::class, fn ($app): ModCatalogue => new ModCatalogue(

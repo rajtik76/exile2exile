@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Pob\GameData;
 
+use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobItemVariants;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Pob\Uniques\TaggedLine;
@@ -16,7 +17,8 @@ use App\Pob\Uniques\VariantSelection;
  * files (see {@see PobUniqueStore}).
  *
  * A unique is addressed by its id: its name, or "Name, Base" for a name PoB has on more
- * than one base (see SyncPobUniques). Its lines carry PoB's variant tags, so which lines
+ * than one base (see SyncPobUniques). The hand-kept list ({@see ManualUniqueStore}) lies
+ * over PoB's: its entry replaces PoB's under the same id. Its lines carry PoB's variant tags, so which lines
  * are its mods depends on the picked variant ({@see PobItemVariants}).
  */
 final class UniqueCatalog
@@ -26,7 +28,10 @@ final class UniqueCatalog
      */
     private ?array $entries = null;
 
-    public function __construct(private readonly ?PobUniqueStore $store = null) {}
+    public function __construct(
+        private readonly ?PobUniqueStore $store = null,
+        private readonly ?ManualUniqueStore $manual = null,
+    ) {}
 
     /**
      * Every synced unique, keyed by id. Read straight from {@see PobUniqueStore} rather than
@@ -47,7 +52,7 @@ final class UniqueCatalog
         $snapshot = $this->store?->read();
         $entries = [];
 
-        foreach ($snapshot['uniques'] ?? [] as $id => $unique) {
+        foreach ([...$snapshot['uniques'] ?? [], ...$this->manual?->read() ?? []] as $id => $unique) {
             $entries[(string) $id] = [
                 'name' => $unique['name'],
                 'base' => $unique['base'],

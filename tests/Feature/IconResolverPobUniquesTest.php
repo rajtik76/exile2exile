@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueStore;
+use Illuminate\Support\Facades\File;
 
 /**
  * IconResolver::uniqueReference() joins a unique's GGPK identity (icon, category,
@@ -102,6 +103,47 @@ test('a unique Path of Building has no base for takes the slot and size of a bas
     ]);
 });
 
+test('the hand-kept list supplies a unique Path of Building has no entry for', function () {
+    writeManualUniques([
+        'Constricting Command' => [
+            'name' => 'Constricting Command',
+            'base' => 'Viper Cap',
+            'league' => null,
+            'variants' => null,
+            'lines' => [['text' => '+(80-120) to maximum Life', 'implicit' => false]],
+        ],
+    ]);
+
+    $reference = app(IconResolver::class)->resolveReference('unique', 'Constricting Command');
+
+    expect($reference['baseType'])->toBe('Viper Cap')
+        ->and($reference['tooltip'])->toBe('+(80-120) to maximum Life');
+});
+
+test("the hand-kept list replaces Path of Building's entry under the same id", function () {
+    app(PobUniqueStore::class)->write([
+        'Constricting Command' => [
+            'name' => 'Constricting Command',
+            'base' => 'Viper Cap',
+            'league' => null,
+            'lines' => [['text' => '+(10-15) to all Attributes', 'implicit' => false]],
+        ],
+    ], 'repo@sha');
+    writeManualUniques([
+        'Constricting Command' => [
+            'name' => 'Constricting Command',
+            'base' => 'Viper Cap',
+            'league' => null,
+            'variants' => null,
+            'lines' => [['text' => '+(80-120) to maximum Life', 'implicit' => false]],
+        ],
+    ]);
+
+    $reference = app(IconResolver::class)->resolveReference('unique', 'Constricting Command');
+
+    expect($reference['tooltip'])->toBe('+(80-120) to maximum Life');
+});
+
 test('implicitCount splits the leading mod lines into implicits, the rest into the tooltip', function () {
     app(PobUniqueStore::class)->write([
         'The Anvil' => [
@@ -156,3 +198,13 @@ test('a container-free IconResolver (no PobUniqueStore) degrades the same way', 
         ->and($reference['baseType'])->toBeNull()
         ->and($reference['icon'])->not->toBeNull();
 });
+
+/**
+ * @param  array<string, array<string, mixed>>  $uniques
+ */
+function writeManualUniques(array $uniques): void
+{
+    $path = config()->string('poe.pob_uniques.manual_path');
+    File::ensureDirectoryExists(dirname($path));
+    File::put($path, (string) json_encode($uniques));
+}

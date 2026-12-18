@@ -149,6 +149,10 @@ return [
         // directory, own atomic write (see PobUniqueStore).
         'storage_path' => env('POB_UNIQUES_STORAGE_PATH') ?: storage_path('game-data/pob-uniques'),
 
+        // The hand-kept list laid over the synced snapshot, for uniques PoB lacks or has
+        // wrong (see ManualUniqueStore). In the repo, so it ships with a deploy.
+        'manual_path' => resource_path('manual-uniques.json'),
+
         // Push-monitor URL (e.g. Uptime Kuma) pinged after a successful sync; the
         // scheduler in routes/console.php only wires the ping when this is set, so a
         // failed or skipped run withholds it and the monitor raises the alarm. Blank = off.

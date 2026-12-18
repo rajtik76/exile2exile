@@ -1,0 +1,20 @@
+{
+    "Screamcatcher": {
+        "name": "Screamcatcher",
+        "base": "Roaring Staff",
+        "league": null,
+        "variants": null,
+        "lines": [
+            { "text": "Grants Skill: Unleash", "implicit": true },
+            { "text": "Grants Skill: Level 12 Eternal Screams", "implicit": false },
+            { "text": "(83-97)% more Spell Damage", "implicit": false },
+            { "text": "+30 to Intelligence", "implicit": false },
+            { "text": "+3 to Level of all Physical Spell Skills", "implicit": false },
+            { "text": "Debuffs you inflict have (20-30)% increased Slow Magnitude", "implicit": false },
+            { "text": "Deal no Elemental Damage", "implicit": false },
+            { "text": "Enemies Pinned by you are Pacified", "implicit": false },
+            { "text": "50% increased Pin Buildup", "implicit": false },
+            { "text": "Trigger Eternal Screams when you Pin a target", "implicit": false }
+        ]
+    }
+}

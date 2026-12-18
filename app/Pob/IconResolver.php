@@ -11,6 +11,7 @@ use App\Pob\GameData\NotableCatalog;
 use App\Pob\GameData\ReferenceResolver;
 use App\Pob\GameData\RuneCatalog;
 use App\Pob\GameData\UniqueCatalog;
+use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobItemVariants;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Pob\Uniques\UniqueModLine;
@@ -57,13 +58,14 @@ final readonly class IconResolver
         ?PobUniqueStore $pobUniqueStore = null,
         GemRequirements $gemRequirements = new GemRequirements,
         ?GameDataStore $store = null,
+        ?ManualUniqueStore $manualUniqueStore = null,
     ) {
         $store ??= new GameDataStore($cache, $dataVersion);
 
         $this->gems = new GemCatalog($store, $gemRequirements);
         $this->items = new ItemCatalog($store);
         $this->runes = new RuneCatalog($store);
-        $this->uniques = new UniqueCatalog($pobUniqueStore);
+        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore);
         $this->notables = new NotableCatalog($store);
         $this->references = new ReferenceResolver(
             $this->gems,
