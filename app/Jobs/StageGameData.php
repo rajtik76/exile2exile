@@ -6,6 +6,7 @@ use App\Services\GameDataReleases;
 use App\Support\GameEra;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -17,12 +18,14 @@ use RuntimeException;
  *
  * The extractor pipeline (`npm run refresh:data`) runs with the detected version
  * and DATA_OUT pointed at releases/<version>.staging, so the live release behind
- * the `current` symlink is never touched. On success its caches are warmed, so
- * no web request meets them cold, the staging dir becomes a new release
- * (releases/<version>-<time>), is packed into a tarball for CI to download, and
- * the data-contract workflow is dispatched with the release and the tarball's
- * checksum. The swap to the new release happens only when that workflow goes
- * green and calls the activation endpoint. Source of truth: GGPK only.
+ * the `current` symlink is never touched. On success the staging dir becomes a new
+ * release (releases/<version>-<time>) and is packed into a tarball for CI to
+ * download. A chain then warms its caches, so no web request meets them cold, and
+ * only after that dispatches the data-contract workflow with the release and the
+ * tarball's checksum: a failed warm-up retries on its own, never the extraction,
+ * and keeps the release from going live. The swap to the new release happens only
+ * when that workflow goes green and calls the activation endpoint. Source of
+ * truth: GGPK only.
  *
  * Re-dispatching for an already staged version skips the extraction and only
  * re-triggers the CI validation of its newest release, so the watcher can safely
@@ -82,7 +85,10 @@ class StageGameData implements ShouldQueue
 
         $checksum = $releases->checksum($release) ?? $releases->pack($release);
 
-        TriggerContractRun::dispatch($release, $checksum);
+        Bus::chain([
+            new WarmGameDataCache($releases->releasePath($release)),
+            new TriggerContractRun($release, $checksum),
+        ])->dispatch();
     }
 
     /**
@@ -114,8 +120,6 @@ class StageGameData implements ShouldQueue
             ->timeout($this->timeout)
             ->run(['npm', 'run', 'refresh:data'])
             ->throw();
-
-        WarmGameDataCache::dispatchSync($staging);
 
         // The rename publishes the staging dir as a release only once the whole
         // extraction succeeded; a failed run leaves at most a .staging leftover.

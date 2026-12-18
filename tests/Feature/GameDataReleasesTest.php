@@ -356,6 +356,20 @@ test('a re-extraction of the live version goes live over the api like a new patc
         ->and(cache()->get('illuminate:queue:restart'))->not->toBeNull();
 });
 
+test('an older re-extraction of the live patch cannot replace a newer one over the api', function () {
+    config()->set('poe.data.activate_token', 'secret-token');
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.5.0-20261218103000');
+    fakeGameDataRelease('4.5.5.0-20261218113000');
+    $releases = app(GameDataReleases::class);
+    $releases->activate('4.5.5.0-20261218113000');
+
+    $this->postJson('/api/data/activate', ['release' => '4.5.5.0-20261218103000'], activateHeaders())
+        ->assertStatus(409);
+
+    expect($releases->currentRelease())->toBe('4.5.5.0-20261218113000');
+});
+
 test('the live release name is served for a code push to validate', function () {
     fakeGameDataRoot();
     fakeGameDataRelease('4.5.5.0-20261218103000');

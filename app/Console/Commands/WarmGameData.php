@@ -45,7 +45,8 @@ class WarmGameData extends Command
                 return self::FAILURE;
             }
 
-            $stamp = TreeDataVersion::cacheStamp($root.'/public/tree/current/version.json');
+            // Never the POE_DATA_VERSION override: that would write unvalidated data under the live keys.
+            $stamp = TreeDataVersion::stamp($root.'/public/tree/current/version.json');
             $disk = Storage::build(['driver' => 'local', 'root' => $root, 'throw' => false, 'report' => false]);
 
             $icons = new IconResolver(

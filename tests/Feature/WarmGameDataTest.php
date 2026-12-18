@@ -51,6 +51,18 @@ test('the warm-up command builds a release directory under the stamp its data wi
     expect($resolver->gemScaling('SkillGemAlpha')['name'])->toBe('Alpha');
 });
 
+test('the warm-up command never builds a release directory under the data version override', function () {
+    fakeGameData();
+    config()->set('poe.data_version', 'pinned');
+    $root = fakeGameDataRoot().'/releases/4.5.5.0.staging';
+    File::ensureDirectoryExists($root.'/public/tree/current');
+    File::put($root.'/public/tree/current/version.json', (string) json_encode(['patch' => '4.5.5.0', 'data' => 'staged']));
+
+    $this->artisan('poe2:warm-game-data', ['--root' => $root])
+        ->expectsOutputToContain('4.5.5.0:staged')
+        ->assertSuccessful();
+});
+
 test('the warm-up command refuses a missing release directory', function () {
     $this->artisan('poe2:warm-game-data', ['--root' => '/nonexistent/release'])->assertFailed();
 });
@@ -66,7 +78,7 @@ test('the warm-up job runs the command in its own process', function () {
 test('the warm-up job passes a release directory on to the command', function () {
     Process::fake();
 
-    (new WarmGameDataCache('/releases/4.5.5.0.staging'))->handle();
+    new WarmGameDataCache('/releases/4.5.5.0.staging')->handle();
 
     Process::assertRan(fn (PendingProcess $process): bool => in_array('--root=/releases/4.5.5.0.staging', (array) $process->command, true));
 });

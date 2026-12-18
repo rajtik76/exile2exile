@@ -215,7 +215,7 @@ test('staging an already staged release skips extraction and only re-triggers va
 
     new StageGameData('4.5.3.2.0')->handle($releases);
 
-    Process::assertNothingRan();
+    Process::assertDidntRun(fn ($process) => $process->command[0] === 'npm');
     Queue::assertPushed(fn (TriggerContractRun $job) => $job->checksum === 'deadbeef');
 });
 

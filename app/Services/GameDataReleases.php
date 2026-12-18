@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Support\AtomicSymlink;
 use App\Support\GameEra;
+use App\Support\TreeDataVersion;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
@@ -177,11 +178,24 @@ class GameDataReleases
             && $this->stampedPatch($this->releasePath($release)) === self::versionOf($release);
     }
 
+    /**
+     * Whether the release is an older extraction of the live patch than the live one: a
+     * re-extraction whose CI run finished after a newer one's went live.
+     */
+    public function isSuperseded(string $release): bool
+    {
+        $current = $this->currentRelease();
+
+        return $current !== null
+            && self::versionOf($current) === self::versionOf($release)
+            && strnatcmp($release, $current) < 0;
+    }
+
     /** The newest fully staged release of a version, or null when none is. */
     public function latestRelease(string $version): ?string
     {
         $releases = array_filter(
-            $this->stagedReleases(),
+            $this->releases(),
             fn (string $release): bool => self::versionOf($release) === $version && $this->has($release),
         );
 
@@ -276,7 +290,7 @@ class GameDataReleases
 
         $candidates = [];
 
-        foreach ($this->stagedReleases() as $release) {
+        foreach ($this->releases() as $release) {
             if ($release !== $current) {
                 $candidates[$release] = filemtime($this->releasePath($release)) ?: 0;
             }
@@ -417,11 +431,26 @@ class GameDataReleases
      *
      * @return list<string>
      */
-    private function stagedReleases(): array
+    public function releases(): array
     {
         $releases = array_map(basename(...), glob($this->root().'/releases/*', GLOB_ONLYDIR) ?: []);
 
         return array_values(array_filter($releases, self::isValidRelease(...)));
+    }
+
+    /**
+     * The cache stamp each release's data carries ({@see TreeDataVersion::stamp()}).
+     *
+     * @return list<string>
+     */
+    public function releaseStamps(): array
+    {
+        $stamps = array_map(
+            fn (string $release): string => TreeDataVersion::stamp($this->releasePath($release).'/public/tree/current/version.json'),
+            $this->releases(),
+        );
+
+        return array_values(array_unique(array_diff($stamps, [TreeDataVersion::UNVERSIONED])));
     }
 
     private function currentLink(): string

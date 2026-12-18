@@ -20,7 +20,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * Activate: called by the data-contract workflow after a green run. Swaps the
  * `current` symlink to the validated release atomically; the app never serves a
  * release that has not passed the Contract suite. Guarded by a shared bearer
- * token and idempotent, so a re-run of the workflow is harmless.
+ * token and idempotent, so a re-run of the workflow is harmless. An older
+ * extraction of the live patch is refused, so of two re-extractions validated
+ * out of order the newer one stays live.
  */
 class GameDataReleaseController extends Controller
 {
@@ -77,6 +79,8 @@ class GameDataReleaseController extends Controller
         }
 
         abort_unless($releases->has($release), 404, "Release {$release} is not staged.");
+
+        abort_if($releases->isSuperseded($release), 409, "Release {$release} is older than the live release of its patch.");
 
         // An era change is a human call: a patch with no mapping in poe.eras stays
         // staged until someone maps it, however green its Contract run was.

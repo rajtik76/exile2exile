@@ -19,15 +19,20 @@ use Redis;
 /**
  * Deletes the forever-cached game-data entries of every data version and cache schema
  * other than the live ones, which nothing reads once a release or a schema bump has
- * moved the keys on.
+ * moved the keys on. The data versions of staged releases count as live too: their
+ * caches are warmed before CI validates them, and must still be there once they go live.
  */
 final readonly class GameDataCachePruner
 {
     private const int SCAN_CHUNK = 1000;
 
+    /**
+     * @param  list<string>  $stagedVersions  data versions of releases staged but not live
+     */
     public function __construct(
         private Cache $cache,
         private string $dataVersion,
+        private array $stagedVersions = [],
     ) {}
 
     /**
@@ -78,47 +83,49 @@ final readonly class GameDataCachePruner
 
     /**
      * Whether a cache key (without the store prefix) belongs to a game-data namespace
-     * but carries a data version or schema other than the live one. A key is live when
-     * its namespace's marker is followed by `:` or the key's end, so `v1` never passes
-     * for `v10`.
+     * but carries a data version or schema other than a live one. A key is live when
+     * one of its namespace's markers is followed by `:` or the key's end, so `v1` never
+     * passes for `v10`.
      */
     public function isStale(string $key): bool
     {
-        foreach ($this->liveMarkers() as $namespace => $marker) {
+        foreach ($this->liveMarkers() as $namespace => $markers) {
             if (! str_starts_with($key, $namespace)) {
                 continue;
             }
 
-            $position = strpos($key, $marker);
+            foreach ($markers as $marker) {
+                $position = strpos($key, $marker);
 
-            if ($position === false) {
-                return true;
+                if ($position !== false && ($key[$position + strlen($marker)] ?? ':') === ':') {
+                    return false;
+                }
             }
 
-            $next = $key[$position + strlen($marker)] ?? ':';
-
-            return $next !== ':';
+            return true;
         }
 
         return false;
     }
 
     /**
-     * The game-data key namespaces, each with the substring only its live keys carry.
+     * The game-data key namespaces, each with the substrings only its live keys carry.
      *
-     * @return array<string, string>
+     * @return array<string, list<string>>
      */
     private function liveMarkers(): array
     {
-        $stamp = $this->dataVersion;
+        $markers = [];
 
-        return [
-            'icons.' => ":{$stamp}:".GameDataStore::CACHE_SCHEMA,
-            'mods.' => ":{$stamp}:".ModCatalogue::CACHE_SCHEMA,
-            'ggg.tree.' => ":{$stamp}:".CachedTreeIndex::CACHE_SCHEMA,
-            'ggg.ref.' => ":{$stamp}:".LeagueReference::CACHE_SCHEMA,
-            'tree.summary:' => 'tree.summary:v'.SharedTreeController::SUMMARY_VERSION.":{$stamp}",
-        ];
+        foreach (array_unique([$this->dataVersion, ...$this->stagedVersions]) as $stamp) {
+            $markers['icons.'][] = ":{$stamp}:".GameDataStore::CACHE_SCHEMA;
+            $markers['mods.'][] = ":{$stamp}:".ModCatalogue::CACHE_SCHEMA;
+            $markers['ggg.tree.'][] = ":{$stamp}:".CachedTreeIndex::CACHE_SCHEMA;
+            $markers['ggg.ref.'][] = ":{$stamp}:".LeagueReference::CACHE_SCHEMA;
+            $markers['tree.summary:'][] = 'tree.summary:v'.SharedTreeController::SUMMARY_VERSION.":{$stamp}";
+        }
+
+        return $markers;
     }
 
     /**

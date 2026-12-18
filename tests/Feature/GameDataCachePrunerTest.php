@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\SharedTreeController;
 use App\Pob\GameData\GameDataStore;
 use App\Pob\ModCatalogue;
+use App\Services\GameDataReleases;
 use App\Support\GameDataCachePruner;
 use App\Support\TreeDataVersion;
 use Illuminate\Contracts\Cache\Repository;
@@ -36,6 +37,22 @@ test('keys of another data version or schema are stale', function (string $key) 
     'schema sharing the live one as prefix' => 'mods.all:1.0.0.2:abc:'.ModCatalogue::CACHE_SCHEMA.'0',
     'older summary version' => 'tree.summary:v1:1.0.0.2:abc:slug',
 ]);
+
+test('keys of a staged release are kept until it goes live', function () {
+    $pruner = new GameDataCachePruner(Cache::store('array'), '1.0.0.2:abc', ['1.0.0.2:new']);
+
+    expect($pruner->isStale('icons.gem_scaling.split:1.0.0.2:new:'.GameDataStore::CACHE_SCHEMA))->toBeFalse()
+        ->and($pruner->isStale('icons.gems:1.0.0.2:abc:'.GameDataStore::CACHE_SCHEMA))->toBeFalse()
+        ->and($pruner->isStale('icons.gems:1.0.0.2:old:'.GameDataStore::CACHE_SCHEMA))->toBeTrue();
+});
+
+test('the pruner command spares the data versions of every release on disk', function () {
+    fakeGameDataRoot();
+    fakeGameDataRelease('1.0.0.2-20261218103000');
+    $staged = TreeDataVersion::stamp(app(GameDataReleases::class)->releasePath('1.0.0.2-20261218103000').'/public/tree/current/version.json');
+
+    expect(app(GameDataCachePruner::class)->isStale('mods.all:'.$staged.':'.ModCatalogue::CACHE_SCHEMA))->toBeFalse();
+});
 
 test('pruning deletes only the stale entries from Redis', function (string $client) {
     config(['database.redis.client' => $client]);

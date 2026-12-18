@@ -3,6 +3,7 @@
 use App\Jobs\SendDiscordUnmappedEraNotification;
 use App\Jobs\StageGameData;
 use App\Jobs\TriggerContractRun;
+use App\Jobs\WarmGameDataCache;
 use App\Services\GameDataReleases;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
@@ -76,34 +77,20 @@ test('the unmapped-era discord notice names the patch and what to do', function 
         && str_contains($request['embeds'][0]['description'], 'poe.eras'));
 });
 
-test('the extracted data is warmed into the cache before it is published', function () {
+test('the new release is warmed into the cache before CI is asked to validate it', function () {
     fakeGameDataRoot();
-    Bus::fake([TriggerContractRun::class]);
+    fakeRefreshData();
+    Bus::fake();
     $releases = app(GameDataReleases::class);
-    $warmedUnpublished = null;
-
-    Process::fake(function ($process) use ($releases, &$warmedUnpublished) {
-        if ($process->command[0] === 'npm') {
-            $out = $process->environment['DATA_OUT'];
-            File::ensureDirectoryExists($out.'/public/tree/current');
-            File::put($out.'/public/tree/current/version.json', (string) json_encode(['v' => 'stub', 'patch' => '4.5.5.0']));
-        }
-
-        if (in_array('--root='.$releases->stagingPath('4.5.5.0'), $process->command, true)) {
-            $warmedUnpublished = $releases->latestRelease('4.5.5.0') === null;
-        }
-
-        if ($process->command[0] === 'tar') {
-            File::put($process->command[2], 'tarball-bytes');
-        }
-
-        return Process::result();
-    });
 
     new StageGameData('4.5.5.0')->handle($releases);
 
-    expect($warmedUnpublished)->toBeTrue()
-        ->and($releases->latestRelease('4.5.5.0'))->not->toBeNull();
+    $release = $releases->latestRelease('4.5.5.0');
+
+    Bus::assertChained([
+        fn (WarmGameDataCache $job): bool => $job->root === $releases->releasePath($release),
+        fn (TriggerContractRun $job): bool => $job->release === $release,
+    ]);
 });
 
 test('staging an already-staged version without force skips extraction and reuses the checksum', function () {
@@ -116,7 +103,7 @@ test('staging an already-staged version without force skips extraction and reuse
 
     new StageGameData('4.5.5.0')->handle($releases);
 
-    Process::assertNothingRan();
+    Process::assertDidntRun(fn ($process) => $process->command[0] === 'npm');
     Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->checksum === 'old-checksum');
 });
 
