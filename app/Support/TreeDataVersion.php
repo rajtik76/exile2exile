@@ -33,13 +33,14 @@ class TreeDataVersion
      * The stamp every derived-data cache key carries: the POE_DATA_VERSION override
      * when set, otherwise {@see stamp()} read from version.json right now. Never taken
      * from a cached config, so swapping the data in place (a same-patch re-extraction)
-     * moves the key without a config rebuild.
+     * moves the key without a config rebuild. $path names another release's
+     * version.json, for the stamp its data will carry once live.
      */
-    public static function cacheStamp(): string
+    public static function cacheStamp(?string $path = null): string
     {
         $override = config('poe.data_version');
 
-        return is_string($override) && $override !== '' ? $override : self::stamp();
+        return is_string($override) && $override !== '' ? $override : self::stamp($path);
     }
 
     /**

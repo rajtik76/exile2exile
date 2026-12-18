@@ -75,6 +75,36 @@ test('the unmapped-era discord notice names the patch and what to do', function 
         && str_contains($request['embeds'][0]['description'], 'poe.eras'));
 });
 
+test('the extracted data is warmed into the cache before it is published', function () {
+    fakeGameDataRoot();
+    Bus::fake([TriggerContractRun::class]);
+    $releases = app(GameDataReleases::class);
+    $warmedUnpublished = null;
+
+    Process::fake(function ($process) use ($releases, &$warmedUnpublished) {
+        if ($process->command[0] === 'npm') {
+            $out = $process->environment['DATA_OUT'];
+            File::ensureDirectoryExists($out.'/public/tree/current');
+            File::put($out.'/public/tree/current/version.json', (string) json_encode(['v' => 'stub', 'patch' => '4.5.5.0']));
+        }
+
+        if (in_array('--root='.$releases->stagingPath('4.5.5.0'), $process->command, true)) {
+            $warmedUnpublished = ! $releases->has('4.5.5.0');
+        }
+
+        if ($process->command[0] === 'tar') {
+            File::put($process->command[4].'.tar.gz', 'tarball-bytes');
+        }
+
+        return Process::result();
+    });
+
+    new StageGameData('4.5.5.0')->handle($releases);
+
+    expect($warmedUnpublished)->toBeTrue()
+        ->and($releases->has('4.5.5.0'))->toBeTrue();
+});
+
 test('staging an already-staged version without force skips extraction and reuses the checksum', function () {
     fakeGameDataRoot();
     fakeGameDataRelease('4.5.5.0');

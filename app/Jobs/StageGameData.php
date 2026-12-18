@@ -21,7 +21,9 @@ use RuntimeException;
  * releases/<version>, is packed into a tarball for CI to download, and the
  * data-contract workflow is dispatched with the version and the tarball's
  * checksum. The swap to the new release happens only when that workflow goes
- * green and calls the activation endpoint. Source of truth: GGPK only.
+ * green and calls the activation endpoint. Its caches are warmed before the
+ * staging dir is published, so no web request meets them cold. Source of truth:
+ * GGPK only.
  *
  * Re-dispatching for an already staged version skips the extraction and only
  * re-triggers the CI validation, so the watcher can safely nudge a release that
@@ -114,6 +116,10 @@ class StageGameData implements ShouldQueue
             ->timeout($this->timeout)
             ->run(['npm', 'run', 'refresh:data'])
             ->throw();
+
+        // Warm before publishing: a forced re-extraction of the live patch overwrites the
+        // very release `current` points at, so the move below is already the swap.
+        WarmGameDataCache::dispatchSync($staging);
 
         // The rename publishes the staging dir as a release only once the whole
         // extraction succeeded; a failed run leaves at most a .staging leftover.
