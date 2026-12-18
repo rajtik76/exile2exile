@@ -361,11 +361,15 @@ final class ItemCatalog
         }
 
         $flavour = $this->flavourIndex[$name] ?? null;
+        $standIn = $this->standInBase($name);
+        $standInCore = $standIn !== null ? ($this->coreIndex[$standIn] ?? null) : null;
+        $standInTooltip = $standIn !== null ? ($this->tooltipIndex[$standIn] ?? null) : null;
+        $label = $standInTooltip !== null && $tooltip['classLabel'] === null ? $standInTooltip : $tooltip;
 
         return [
             'rarity' => $this->rarityIndex[$name] ?? 'normal',
-            'classLabel' => $tooltip['classLabel'],
-            'classLabelMarkup' => $tooltip['classLabelMarkup'],
+            'classLabel' => $label['classLabel'],
+            'classLabelMarkup' => $label['classLabelMarkup'],
             'req' => $this->reqIndex[$name] ?? ['str' => 0, 'dex' => 0, 'int' => 0],
             'armour' => $this->armourIndex[$name] ?? null,
             'weapon' => $this->weaponIndex[$name] ?? null,
@@ -379,6 +383,60 @@ final class ItemCatalog
             'tags' => $this->tagIndex[$name] ?? [],
             // What item-core and the paper doll read of the base: its slot, size and limits.
             ...($this->coreIndex[$name] ?? []),
+            ...($standInCore !== null ? self::slotFields($standInCore) : []),
+        ];
+    }
+
+    /**
+     * The base a unique with no slot of its own borrows its slot, size, limits and class
+     * label from: the first normal base of its gear category and handedness. item-extractor
+     * leaves those null on a unique (it goes where its base goes) and only Path of Building
+     * names that base, so a unique PoB lacks would otherwise have no slot to be drawn in.
+     * Null for a non-unique, a unique with a slot of its own, or one of no gear category.
+     */
+    private function standInBase(string $name): ?string
+    {
+        $category = $this->categoryIndex[$name] ?? null;
+
+        if (($this->rarityIndex[$name] ?? null) !== 'unique'
+            || ($this->coreIndex[$name]['inventoryType'] ?? null) !== null
+            || $category === null) {
+            return null;
+        }
+
+        $twoHanded = $this->twoHandedIndex[$name] ?? false;
+
+        foreach ($this->coreIndex ?? [] as $base => $core) {
+            if (($this->rarityIndex[$base] ?? null) === 'normal'
+                && $core['inventoryType'] !== null
+                && $core['twoHanded'] === $twoHanded
+                && ($this->categoryIndex[$base] ?? null) === $category) {
+                return (string) $base;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The fields of a base's core that place an item in a slot and size it.
+     *
+     * @param  CoreFields  $core
+     * @return array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string}
+     */
+    private static function slotFields(array $core): array
+    {
+        return [
+            'itemClass' => $core['itemClass'],
+            'inventoryType' => $core['inventoryType'],
+            'classFlags' => $core['classFlags'],
+            'width' => $core['width'],
+            'height' => $core['height'],
+            'maxSockets' => $core['maxSockets'],
+            'maxQuality' => $core['maxQuality'],
+            'socketCap' => $core['socketCap'],
+            'qualityCap' => $core['qualityCap'],
+            'socketsAs' => $core['socketsAs'],
         ];
     }
 

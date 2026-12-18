@@ -106,6 +106,33 @@ test('a unique is given by its base, its own art under its own name', () => {
     });
 });
 
+test('a unique Path of Building has no base for stands as its own base', () => {
+    const unique = item({
+        rarity: 'unique',
+        base: { type: 'unique', id: 'Screamcatcher' },
+    });
+    const withoutBase: ReferenceMap = {
+        [refKey('unique', 'Screamcatcher')]: {
+            ...helmet,
+            type: 'unique',
+            id: 'Screamcatcher',
+            name: 'Screamcatcher',
+            icon: '/icons/poe2/Screamcatcher.png',
+        },
+    };
+
+    expect(itemInstance(unique, withoutBase, {})).toMatchObject({
+        base: 'Screamcatcher',
+        unique: 'Screamcatcher',
+    });
+    expect(equipmentData([unique], withoutBase, {}).items).toMatchObject({
+        Screamcatcher: {
+            inventoryType: 'Helm',
+            icon: '/icons/poe2/Screamcatcher.png',
+        },
+    });
+});
+
 test('an item without a known base is no item-core item', () => {
     expect(itemInstance(item({ base: null }), map, {})).toBeNull();
     expect(

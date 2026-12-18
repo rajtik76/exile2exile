@@ -122,10 +122,14 @@ export function instanceNames(
         return null;
     }
 
+    // A unique Path of Building has no base for stands as its own base: the server gives
+    // its entry the slot and size of a base of its kind.
     if (item.base.type === 'unique') {
-        return reference.baseType
-            ? { base: reference.baseType, unique: reference.name, reference }
-            : null;
+        return {
+            base: reference.baseType ?? reference.name,
+            unique: reference.name,
+            reference,
+        };
     }
 
     return { base: reference.name, reference };

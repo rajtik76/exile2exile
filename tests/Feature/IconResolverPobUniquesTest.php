@@ -21,7 +21,7 @@ beforeEach(function () {
                 // Constricting Command's own synced base type (see the first test below) -
                 // a real GGPK base entry, so its defensive stats can resolve through it
                 // despite .dat carrying no unique-to-base-type link of its own.
-                'Viper Cap' => ['icon' => 'Bases/ViperCap.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'armour' => ['armour' => 0, 'evasion' => 179, 'energyShield' => 0, 'ward' => 0, 'block' => 0], 'implicits' => ['LightRadiusImplicitHelmet1']],
+                'Viper Cap' => ['icon' => 'Bases/ViperCap.png', 'itemClass' => 'Helmet', 'classLabel' => 'Helmet', 'gearCategory' => 'Helmet', 'inventoryType' => 'Helm', 'width' => 2, 'height' => 2, 'maxSockets' => 1, 'armour' => ['armour' => 0, 'evasion' => 179, 'energyShield' => 0, 'ward' => 0, 'block' => 0], 'implicits' => ['LightRadiusImplicitHelmet1']],
             ],
             'resources/poe2/ggpk/implicit_mods.json' => [
                 'LightRadiusImplicitHelmet1' => ['name' => null, 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+1 to Light Radius'], 'rolls' => [['stat' => 'light_radius', 'min' => 1, 'max' => 1]]],
@@ -86,6 +86,20 @@ test("a unique's defensive stats are null when it has no synced base type yet", 
 
     expect($reference['baseType'])->toBeNull()
         ->and($reference['armour'])->toBeNull();
+});
+
+test('a unique Path of Building has no base for takes the slot and size of a base of its kind', function () {
+    $item = app(IconResolver::class)->resolveReference('unique', 'Constricting Command')['item'];
+
+    expect($item)->toMatchArray([
+        'rarity' => 'unique',
+        'classLabel' => 'Helmet',
+        'itemClass' => 'Helmet',
+        'inventoryType' => 'Helm',
+        'width' => 2,
+        'height' => 2,
+        'maxSockets' => 1,
+    ]);
 });
 
 test('implicitCount splits the leading mod lines into implicits, the rest into the tooltip', function () {
