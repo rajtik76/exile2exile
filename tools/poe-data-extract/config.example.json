@@ -49,35 +49,11 @@
       ]
     },
     {
-      "name": "ItemClasses",
-      "columns": [
-        "Id",
-        "Name",
-        "ItemClassCategory"
-      ]
-    },
-    {
       "name": "SoulCoreStatCategories",
       "columns": [
         "Id",
         "Display",
         "TargetItemClasses"
-      ]
-    },
-    {
-      "name": "EssenceMods",
-      "columns": [
-        "Mod",
-        "DisplayMod",
-        "OutcomeMods",
-        "TargetItemCategory"
-      ]
-    },
-    {
-      "name": "EssenceTargetItemCategories",
-      "columns": [
-        "Id",
-        "ItemClasses"
       ]
     }
   ]

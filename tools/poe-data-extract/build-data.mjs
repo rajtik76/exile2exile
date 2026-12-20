@@ -29,11 +29,7 @@ import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
-import {
-    buildModCatalogue,
-    buildImplicitMods,
-    buildEssenceClasses,
-} from './mod-catalogue.mjs';
+import { buildModCatalogue, buildImplicitMods } from './mod-catalogue.mjs';
 import { GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
 import { restampData } from './tree/stamp.mjs';
 
@@ -90,25 +86,8 @@ const [tooltips, paperdoll, items, gems, runes, modExtract] = await Promise.all(
 ]);
 const modData = modExtract.data;
 
-// Essence-granted mods carry no positive spawn weight (an essence targets item
-// classes directly), so their class gate is joined from the EssenceMods table.
-const essenceClasses = buildEssenceClasses(
-    JSON.parse(readFileSync(join(TABLES_DIR, 'EssenceMods.json'), 'utf8')),
-    JSON.parse(
-        readFileSync(
-            join(TABLES_DIR, 'EssenceTargetItemCategories.json'),
-            'utf8',
-        ),
-    ),
-    JSON.parse(readFileSync(join(TABLES_DIR, 'ItemClasses.json'), 'utf8')),
-    JSON.parse(readFileSync(join(TABLES_DIR, 'Mods.json'), 'utf8')),
-);
-
 // The explicit-affix catalogue (item prefix/suffix mods) the modifier picker searches.
-const { mods, skipped: skippedMods } = buildModCatalogue(
-    modData,
-    essenceClasses,
-);
+const { mods, skipped: skippedMods } = buildModCatalogue(modData);
 
 if (skippedMods.length > 0) {
     console.log(

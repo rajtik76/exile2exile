@@ -20,16 +20,6 @@
 const AFFIX_DOMAINS = new Set(['Item', 'Flask']);
 
 /**
- * PoE2's desecrated (Well of Souls) equipment mods live in their own mod domain,
- * number 28, which the extractor's PoE1-era enum table names "Unveiled". They are
- * ordinary prefixes/suffixes scoped by their spawn-weight tags (weapon, helmet, …);
- * they just never roll naturally - only desecration puts them on an item. They are
- * folded into the Item domain carrying `desecrated: true`, so the app can offer and
- * validate them while keeping them apart from natural affixes.
- */
-const DESECRATED_DOMAIN = 'Unveiled';
-
-/**
  * The `HandWraps*` mod family (elemental "gained as extra" damage, onslaught chance,
  * crit chance, resistances, attributes, life/mana, local defenses, leech, rarity) is
  * GGG's affix pool for Runeforged gloves - confirmed against a real Runeforged Fists
@@ -117,7 +107,7 @@ function isRuneforgedHandWrapsMod(id) {
  * affix label with "(Crafted)" - and NOT tied to the Runeforged base mechanism
  * despite the shared currency name), but 48 of its 51 ids are independently
  * referenced by `EssenceMods` and already flow through the existing `essence`
- * flag / {@link buildEssenceClasses} itemClasses gate below - no Alloy-specific
+ * flag / `essenceItemClasses` gate below - no Alloy-specific
  * code needed. That essence-sourced scoping was spot-checked against 4 mods
  * verified on real trade listings (Wand, Staff, Helmet, and the One Hand Mace/
  * Spear/Talisman subset of the essence-granted Weapons category) and matched
@@ -298,87 +288,20 @@ const TRADE_VERIFIED = Object.fromEntries(
 );
 
 /**
- * A number token in a rendered stat line: a `(min-max)` range or a lone value.
- * Ranged is tried first so `(8-10)` and `(-5--3)` are read as one range, not two values.
- */
-const ROLL_TOKEN = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)|(-?\d+(?:\.\d+)?)/g;
-
-/**
- * Re-derive a mod's roll ranges in DISPLAY scale from its already-rendered `stats`.
+ * A mod's rolls on the scale its line shows them (mod-extractor's `displayMin`/`displayMax`:
+ * leech 700 -> 7, "reduced" -10 -> 10), which is the scale the app reads ranges and rolled
+ * values in. A roll no line shows a number for (a hidden stat, "Instant Recovery") keeps its
+ * raw value: the app self-fills such fixed rolls, so they stay in the list.
  *
- * The extractor keeps `rolls` in the raw stat scale (e.g. leech `700`), while `stats`
- * are rendered through GGG's stat descriptions in display scale (e.g. `Leech (7-8)%`).
- * The app reads a roll's range and the author's rolled value in the same (display) scale
- * the text shows - it never applies the per-stat divisor - so a raw range breaks value
- * matching and the tier value inputs for any divided stat. The rendered numbers are the
- * source of truth for the display scale, so we read the ranges back out of the text: each
- * `(min-max)` token (or lone number for a fixed roll) in order, aligned one-to-one with
- * `rawRolls`. Each roll's `stat` id is preserved from `rawRolls` (only min/max are
- * rescaled). When the token count doesn't line up (flavour lines with no numbers, or
- * templates carrying a literal constant) the raw rolls are kept - those are scale-1 mods.
- *
- * @param {string[]} stats  the rendered ranged line(s)
- * @param {Array<{stat: string, min: number, max: number}>} rawRolls  the extractor's raw ranges, in text order
+ * @param {Array<import('@poe2-toolkit/mod-extractor').ModRoll>} rolls
  * @returns {Array<{stat: string, min: number, max: number}>}
  */
-export function toDisplayRolls(stats, rawRolls) {
-    const text = stats.join(' ');
-    const tokens = [];
-
-    for (const match of text.matchAll(ROLL_TOKEN)) {
-        tokens.push(
-            match[1] !== undefined
-                ? { min: Number(match[1]), max: Number(match[2]) }
-                : { min: Number(match[3]), max: Number(match[3]) },
-        );
-    }
-
-    if (tokens.length !== rawRolls.length) {
-        return rawRolls;
-    }
-
-    // Keep each roll's stat id (the aggregation key); only min/max come from the text.
-    return tokens.map((token, index) => ({ stat: rawRolls[index].stat, ...token }));
-}
-
-/**
- * Map each essence-granted mod to the item classes its essence can put it on, from
- * the EssenceMods table (mod, display mod and outcome mods all count) joined through
- * EssenceTargetItemCategories to ItemClasses ids. Essence mods carry no positive
- * spawn weight - an essence targets item classes directly - so this list is the only
- * gate the app can apply.
- *
- * @param {Array<{TargetItemCategory?: number, Mod?: number, DisplayMod?: number, OutcomeMods?: number[]}>} essenceModRows
- * @param {Array<{Id?: string, ItemClasses?: number[]}>} categoryRows
- * @param {Array<{Id?: string}>} itemClassRows
- * @param {Array<{Id?: string}>} modRows
- * @returns {Record<string, string[]>} mod id => sorted item-class ids
- */
-export function buildEssenceClasses(essenceModRows, categoryRows, itemClassRows, modRows) {
-    /** @type {Record<string, Set<string>>} */
-    const classesByMod = {};
-
-    for (const row of essenceModRows) {
-        const category = row.TargetItemCategory != null ? categoryRows[row.TargetItemCategory] : undefined;
-        const classes = (category?.ItemClasses ?? [])
-            .map((index) => itemClassRows[index]?.Id)
-            .filter((id) => typeof id === 'string');
-
-        for (const ref of [row.Mod, row.DisplayMod, ...(row.OutcomeMods ?? [])]) {
-            const id = ref != null ? modRows[ref]?.Id : undefined;
-
-            if (typeof id !== 'string' || id === '') {
-                continue;
-            }
-
-            const set = (classesByMod[id] ??= new Set());
-            classes.forEach((itemClass) => set.add(itemClass));
-        }
-    }
-
-    return Object.fromEntries(
-        Object.entries(classesByMod).map(([id, set]) => [id, [...set].sort()]),
-    );
+export function toDisplayRolls(rolls) {
+    return rolls.map(({ stat, min, max, displayMin, displayMax }) => ({
+        stat,
+        min: displayMin ?? min,
+        max: displayMax ?? max,
+    }));
 }
 
 /** Whether two roll lists hold the same ranges. */
@@ -393,22 +316,21 @@ function sameRolls(a, b) {
  * (group, type) into a tier ladder and filter by a base's tags via {@link Mod.spawnWeights}.
  *
  * Beyond naturally rolling affixes the catalogue carries two craft-only groups: the
- * desecrated domain's mods (flagged `desecrated`, see {@link DESECRATED_DOMAIN}) and
- * essence-granted mods (flagged `essence`, gated by `itemClasses` from
- * {@link buildEssenceClasses} since their spawn weights are all zero). The Verisium-
+ * desecrated pool (mod-extractor's `desecrated`, flagged as such) and essence-granted mods
+ * (flagged `essence`, gated by `itemClasses` from mod-extractor's `essenceItemClasses`
+ * since their spawn weights are all zero). The Verisium-
  * crafted `Alloy*` family (see {@link ALLOY_TIER_SIBLING_ITEM_CLASSES} above) rides
  * the same essence `itemClasses` gate without its own flag - see that comment for why.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
- * @param {Record<string, string[]>} essenceClasses  mod id => item classes its essence targets
  * @returns {{mods: Array<{id: string, name: string, domain: string, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, desecrated: boolean, essence: boolean, itemClasses: string[]}>, skipped: string[]}}
  */
-export function buildModCatalogue(modData, essenceClasses = {}) {
+export function buildModCatalogue(modData) {
     const mods = [];
     const skipped = [];
 
     for (const [id, mod] of Object.entries(modData)) {
-        const desecrated = mod.domain === DESECRATED_DOMAIN;
+        const desecrated = mod.desecrated === true;
 
         if (!AFFIX_DOMAINS.has(mod.domain) && !desecrated) {
             continue;
@@ -418,7 +340,7 @@ export function buildModCatalogue(modData, essenceClasses = {}) {
             continue;
         }
 
-        const rawRolls = (mod.rolls ?? []).map((roll) => ({ stat: roll.stat, min: roll.min, max: roll.max }));
+        const rawRolls = (mod.rolls ?? []).map(({ stat, min, max }) => ({ stat, min, max }));
         const stats = mod.stats ?? [];
 
         // A mod the stat-description renderer produced no line for is unusable: the
@@ -433,7 +355,7 @@ export function buildModCatalogue(modData, essenceClasses = {}) {
 
         // Essences also grant naturally rolling mods (their outcome tiers); those stay
         // plain natural affixes. The essence flag marks only mods an essence is the sole
-        // route to: referenced by EssenceMods and without any positive spawn weight.
+        // route to: carrying `essenceItemClasses` and without any positive spawn weight.
         // The curated runeforged-gloves pool (see RUNEFORGED_TAG above) gets a synthetic
         // positive weight on the runeforged tag injected here, before the essence check,
         // so it joins the picker/import tag gate exactly like a naturally-weighted mod.
@@ -447,12 +369,12 @@ export function buildModCatalogue(modData, essenceClasses = {}) {
             : TRADE_VERIFIED[id]
                 ? [...TRADE_VERIFIED[id].tags.map((tag) => ({ tag, weight: 1 })), ...(mod.spawnWeights ?? [])]
                 : (mod.spawnWeights ?? []);
-        const essence = essenceClasses[id] !== undefined && !spawnWeights.some((gate) => gate.weight > 0);
+        const essence = mod.essenceItemClasses !== undefined && !spawnWeights.some((gate) => gate.weight > 0);
         // The one Alloy tier-sibling patch (see ALLOY_TIER_SIBLING_ITEM_CLASSES above):
         // inherits its essence-sourced itemClasses from its covered tier-1 sibling.
         const tierSiblingId = ALLOY_TIER_SIBLING_ITEM_CLASSES[id];
-        const tierSiblingItemClasses = tierSiblingId ? (essenceClasses[tierSiblingId] ?? []) : [];
-        const displayRolls = toDisplayRolls(stats, rawRolls);
+        const tierSiblingItemClasses = tierSiblingId ? (modData[tierSiblingId]?.essenceItemClasses ?? []) : [];
+        const displayRolls = toDisplayRolls(mod.rolls ?? []);
 
         mods.push({
             id,
@@ -469,9 +391,8 @@ export function buildModCatalogue(modData, essenceClasses = {}) {
             // app can offer one bounded input per range and validate the author's roll.
             // Each roll keeps its `stat` id - the key the app groups on to sum same-stat
             // rolls across an item's mods into one displayed line, exactly as the game does.
-            // Re-derived in display scale from the rendered stats (see toDisplayRolls):
-            // the raw extractor ranges are the undivided stat values, which the app never
-            // rescales, so a divided stat (leech, %-with-decimals) would mismatch its text.
+            // On the line's own scale (see toDisplayRolls): the raw ranges are the
+            // undivided stat values, which the app never rescales.
             rolls: displayRolls,
             // The extractor's own rolls where the display scale differs from them: the
             // item tooltip (tooltip-core) reads values on the raw scale.
@@ -489,7 +410,7 @@ export function buildModCatalogue(modData, essenceClasses = {}) {
             // patch), and restricting to just one route's list would silently drop
             // items only reachable through another.
             itemClasses: [...new Set([
-                ...(essence ? essenceClasses[id] : []),
+                ...(essence ? mod.essenceItemClasses : []),
                 ...tierSiblingItemClasses,
                 ...(ALLOY_VERIFIED_ITEM_CLASSES[id] ?? []),
                 ...(TRADE_VERIFIED[id]?.itemClasses ?? []),

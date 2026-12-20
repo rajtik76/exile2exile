@@ -1,38 +1,19 @@
-// Unit tests for the mod catalogue's pure transforms: display-scale roll derivation,
-// essence class mapping and the craft-only (desecrated/essence) flags on catalogue
-// entries. No CDN or table I/O.
+// Unit tests for the mod catalogue's pure transforms: display-scale rolls and the
+// craft-only (desecrated/essence) flags on catalogue entries. No CDN or table I/O.
 
 import { describe, expect, it } from 'vitest';
 
-import { buildEssenceClasses, buildModCatalogue, toDisplayRolls } from './mod-catalogue.mjs';
+import { buildModCatalogue, toDisplayRolls } from './mod-catalogue.mjs';
 
 describe('toDisplayRolls', () => {
-    it('reads the per-second display range of a per-minute stat from its rendered line', () => {
-        expect(toDisplayRolls(
-            ['Gains 0.25 Charges per Second'],
-            [{ stat: 'local_flask_gain_X_charges_every_minute', min: 15, max: 15 }],
-        )).toEqual([{ stat: 'local_flask_gain_X_charges_every_minute', min: 0.25, max: 0.25 }]);
-    });
-});
-
-describe('buildEssenceClasses', () => {
-    it('maps mods to item classes through their target categories, unioned across rows', () => {
-        const modRows = [{ Id: 'EssenceColdA' }, { Id: 'EssenceColdB' }, { Id: 'OutcomeMod' }];
-        const itemClassRows = [{ Id: 'Crossbow' }, { Id: 'Bow' }, { Id: 'Ring' }];
-        const categoryRows = [
-            { Id: 'TwoHand', ItemClasses: [0, 1] },
-            { Id: 'Jewellery', ItemClasses: [2] },
-        ];
-        const essenceModRows = [
-            { TargetItemCategory: 0, Mod: 0, DisplayMod: null, OutcomeMods: [2] },
-            { TargetItemCategory: 1, Mod: 0, DisplayMod: 1, OutcomeMods: [] },
-        ];
-
-        expect(buildEssenceClasses(essenceModRows, categoryRows, itemClassRows, modRows)).toEqual({
-            EssenceColdA: ['Bow', 'Crossbow', 'Ring'],
-            EssenceColdB: ['Ring'],
-            OutcomeMod: ['Bow', 'Crossbow'],
-        });
+    it('takes the range the line shows and keeps the raw value of a roll no line shows', () => {
+        expect(toDisplayRolls([
+            { stat: 'local_flask_recovers_instantly', min: 1, max: 1, displayMin: null, displayMax: null },
+            { stat: 'local_flask_amount_to_recover_+%', min: -50, max: -50, displayMin: 50, displayMax: 50 },
+        ])).toEqual([
+            { stat: 'local_flask_recovers_instantly', min: 1, max: 1 },
+            { stat: 'local_flask_amount_to_recover_+%', min: 50, max: 50 },
+        ]);
     });
 });
 
@@ -43,13 +24,14 @@ describe('buildModCatalogue craft-only flags', () => {
         tier: 1,
         level: 1,
         stats: ['+(1-10) to maximum Life'],
-        rolls: [{ stat: 'base_maximum_life', min: 1, max: 10 }],
+        rolls: [{ stat: 'base_maximum_life', min: 1, max: 10, displayMin: 1, displayMax: 10 }],
         families: [],
+        desecrated: false,
     };
 
-    it('folds the desecrated domain into Item mods flagged desecrated', () => {
+    it('folds the desecrated pool into Item mods flagged desecrated', () => {
         const { mods } = buildModCatalogue({
-            BoneMod: { ...base, domain: 'Unveiled', generationType: 'Suffix', spawnWeights: [{ tag: 'weapon', weight: 1 }, { tag: 'default', weight: 0 }] },
+            BoneMod: { ...base, domain: 'Unveiled', desecrated: true, generationType: 'Suffix', spawnWeights: [{ tag: 'weapon', weight: 1 }, { tag: 'default', weight: 0 }] },
         });
 
         expect(mods).toHaveLength(1);
@@ -57,23 +39,17 @@ describe('buildModCatalogue craft-only flags', () => {
     });
 
     it('flags essence-only mods (no positive weight) and carries their item classes', () => {
-        const { mods } = buildModCatalogue(
-            {
-                EssenceOnly: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }] },
-            },
-            { EssenceOnly: ['Crossbow', 'Bow'] },
-        );
+        const { mods } = buildModCatalogue({
+            EssenceOnly: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }], essenceItemClasses: ['Crossbow', 'Bow'] },
+        });
 
         expect(mods[0]).toMatchObject({ essence: true, itemClasses: ['Crossbow', 'Bow'], desecrated: false });
     });
 
     it('keeps an essence-granted mod natural when it also rolls naturally', () => {
-        const { mods } = buildModCatalogue(
-            {
-                NaturalTier: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'ring', weight: 500 }, { tag: 'default', weight: 0 }] },
-            },
-            { NaturalTier: ['Body Armour'] },
-        );
+        const { mods } = buildModCatalogue({
+            NaturalTier: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'ring', weight: 500 }, { tag: 'default', weight: 0 }], essenceItemClasses: ['Body Armour'] },
+        });
 
         expect(mods[0]).toMatchObject({ essence: false, itemClasses: [] });
     });
