@@ -262,7 +262,7 @@ export default function ModPicker({
                                 </span>
                             ) : null,
                         )}
-                        <span className="pl-text-2xs shrink-0 whitespace-nowrap text-[var(--pl-faint)]">
+                        <span className="pl-text-2xs mt-0.5 shrink-0 py-px whitespace-nowrap text-[var(--pl-faint)]">
                             lvl {option.tier.level}
                         </span>
                     </>
