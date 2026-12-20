@@ -485,6 +485,40 @@ final class ModCatalogue
     }
 
     /**
+     * Fit values stored against an older scale of the mod's rolls back into their live
+     * ranges: a value out of range takes the roll's only value when the roll is fixed,
+     * or its negation when that fits (a "reduced" roll once stored as -50, now 50). Any
+     * other value is left as is, so a genuinely wrong one still fails validation.
+     *
+     * @param  list<mixed>  $values
+     * @return list<mixed>
+     */
+    public function fitValues(string $modId, array $values): array
+    {
+        $rolls = $this->index()[$modId]['rolls'] ?? null;
+
+        if ($rolls === null || count($rolls) !== count($values)) {
+            return $values;
+        }
+
+        foreach ($rolls as $index => $roll) {
+            $value = $values[$index];
+
+            if ((! is_int($value) && ! is_float($value)) || ($value >= $roll['min'] && $value <= $roll['max'])) {
+                continue;
+            }
+
+            if ($roll['min'] === $roll['max']) {
+                $values[$index] = $roll['min'];
+            } elseif (-$value >= $roll['min'] && -$value <= $roll['max']) {
+                $values[$index] = -$value;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * Whether the author's values fit the tier's rolls: one value per roll, each within
      * its `[min, max]`.
      *

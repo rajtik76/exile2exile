@@ -48,6 +48,10 @@ beforeEach(function () {
             'resources/poe2/ggpk/mods.json' => [
                 ['id' => 'IncreasedLife1', 'name' => 'Hale', 'domain' => 'Item', 'group' => 'IncreasedLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 5, 'max' => 25]], 'families' => ['IncreasedLife'], 'spawnWeights' => [['tag' => 'default', 'weight' => 1000]]],
                 ['id' => 'FireResist1', 'name' => 'of the Kiln', 'domain' => 'Item', 'group' => 'FireResistance', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['+#% to Fire Resistance'], 'rolls' => [['stat' => 'fire_resist', 'min' => 5, 'max' => 10]], 'families' => ['FireResist'], 'spawnWeights' => [['tag' => 'default', 'weight' => 1000]]],
+                // Rolls on the line's own scale whose plans may still hold the raw one:
+                // a hidden fixed roll beside a fixed "reduced" one, and a "less" range.
+                ['id' => 'InstantRecovery1', 'name' => 'Seething', 'domain' => 'Item', 'group' => 'InstantRecovery', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['Instant Recovery', '50% reduced Amount Recovered'], 'rolls' => [['stat' => 'instant', 'min' => 1, 'max' => 1], ['stat' => 'recovery', 'min' => 50, 'max' => 50]], 'families' => ['InstantRecovery'], 'spawnWeights' => [['tag' => 'default', 'weight' => 1000]]],
+                ['id' => 'LessDuration1', 'name' => 'of Haste', 'domain' => 'Item', 'group' => 'LessDuration', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['(45-49)% less Duration'], 'rolls' => [['stat' => 'duration', 'min' => 45, 'max' => 49]], 'families' => ['LessDuration'], 'spawnWeights' => [['tag' => 'default', 'weight' => 1000]]],
             ],
         ],
         icons: ['gems/ice-nova.png'],
@@ -1080,6 +1084,21 @@ test('an item modifier rolled inside its tier range is accepted', function () {
     $stats = BuildPlan::first()->data['sections']['act-1']['items']['slots']['body']['stats'];
 
     expect($stats[0])->toBe(['modId' => 'FireResist1', 'text' => '+8% to Fire Resistance', 'name' => null, 'type' => null, 'family' => null, 'tier' => null, 'rolls' => null, 'values' => [8]]);
+});
+
+test('an item modifier stored on an older scale of its rolls is fitted on save', function () {
+    $this->post(route('planner.store'), planWithItem('body', [
+        'rarity' => 'rare',
+        'base' => ['type' => 'base', 'id' => 'BodyStr1'],
+        'stats' => [
+            ['modId' => 'InstantRecovery1', 'text' => "Instant Recovery\n50% reduced Amount Recovered", 'values' => [1, -50]],
+            ['modId' => 'LessDuration1', 'text' => '47% less Duration', 'values' => [-47]],
+        ],
+    ]))->assertRedirect();
+
+    $stats = BuildPlan::first()->data['sections']['act-1']['items']['slots']['body']['stats'];
+
+    expect(array_column($stats, 'values'))->toBe([[1, 50], [47]]);
 });
 
 test('an item name above the max length is rejected', function () {

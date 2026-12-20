@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Support\Planner\PlanSchema;
 use Illuminate\Support\Facades\Storage;
@@ -83,4 +84,18 @@ it('canonicalize re-freezes an old-shape stat (modId + values, no text) instead 
             'values' => [65],
         ],
     ]);
+});
+
+it('fits a flask mod rolled before its reduced roll moved to the line scale', function () {
+    $icons = app(IconResolver::class);
+    $catalogue = new ModCatalogue;
+    $base = 'Ultimate Life Flask';
+
+    // Plans imported before the extract took the line's own scale stored the raw -50
+    // of "50% reduced Amount Recovered"; the live range is 50..50.
+    $values = $catalogue->fitValues('FlaskFullInstantRecovery1', [1, -50]);
+    $stats = [['modId' => 'FlaskFullInstantRecovery1', 'values' => $values, 'text' => "Instant Recovery\n50% reduced Amount Recovered"]];
+
+    expect($values)->toBe([1, 50])
+        ->and($catalogue->modErrors('magic', $stats, $icons->itemModDomain($base), $icons->itemTags($base), $icons->itemClass($base)))->toBe([]);
 });

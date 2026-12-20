@@ -45,6 +45,39 @@ abstract class PlanRequest extends FormRequest
     }
 
     /**
+     * Fit every matched modifier's values into its live ranges before validation (see
+     * {@see ModCatalogue::fitValues}): a plan saved before an extract changed a roll's
+     * scale stays savable instead of failing on a value its author never touched.
+     */
+    protected function prepareForValidation(): void
+    {
+        $sections = $this->input('sections');
+
+        if (! is_array($sections)) {
+            return;
+        }
+
+        $catalogue = app(ModCatalogue::class);
+
+        foreach ($sections as $sectionKey => $section) {
+            $slots = is_array($section) && is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [];
+
+            foreach ($slots as $slotKey => $item) {
+                $stats = is_array($item) && is_array($item['stats'] ?? null) ? $item['stats'] : [];
+
+                foreach ($stats as $statKey => $stat) {
+                    if (is_array($stat) && is_string($stat['modId'] ?? null) && is_array($stat['values'] ?? null)) {
+                        $sections[$sectionKey]['items']['slots'][$slotKey]['stats'][$statKey]['values']
+                            = $catalogue->fitValues($stat['modId'], array_values($stat['values']));
+                    }
+                }
+            }
+        }
+
+        $this->merge(['sections' => $sections]);
+    }
+
+    /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
