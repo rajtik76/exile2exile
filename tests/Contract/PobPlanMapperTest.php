@@ -312,13 +312,15 @@ it('matches flask mods across per-minute renders and the instant-recovery hybrid
     // PoB renders "Gains 0.25 Charges per Second" while GGPK stores the roll per minute
     // (a 15); the stored value always sits in the tier's own scale, whichever the live
     // extract uses. The Seething hybrid renders its lines in reverse stat order, shows
-    // no number for the boolean "Instant Recovery" roll and its -50 roll as "50% reduced".
+    // no number for the boolean "Instant Recovery" roll and its -50 roll as "50% reduced"
+    // (stored as 50 since the extract takes the line's own scale, -50 before).
     $flask = array_column($slots['flask1']['stats'], 'values', 'modId');
     $charm = array_column($slots['charm2']['stats'], 'values', 'modId');
 
     expect($flask['FlaskFillChargesPerMinute3'] ?? null)
         ->toBe([$catalogue->resolve('FlaskFillChargesPerMinute3')['rolls'][0]['max']])
-        ->and($flask['FlaskFullInstantRecovery1'] ?? null)->toBe([1, -50])
+        ->and($flask['FlaskFullInstantRecovery1'] ?? null)
+        ->toBe([1, $catalogue->resolve('FlaskFullInstantRecovery1')['rolls'][1]['max']])
         ->and($charm['FlaskFillChargesPerMinute1'] ?? null)
         ->toBe([$catalogue->resolve('FlaskFillChargesPerMinute1')['rolls'][0]['max']]);
 });
