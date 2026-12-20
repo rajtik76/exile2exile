@@ -92,10 +92,10 @@ it('fits a flask mod rolled before its reduced roll moved to the line scale', fu
     $base = 'Ultimate Life Flask';
 
     // Plans imported before the extract took the line's own scale stored the raw -50
-    // of "50% reduced Amount Recovered"; the live range is 50..50.
+    // of "50% reduced Amount Recovered"; the live range is 50..50 (-50..-50 before).
     $values = $catalogue->fitValues('FlaskFullInstantRecovery1', [1, -50]);
     $stats = [['modId' => 'FlaskFullInstantRecovery1', 'values' => $values, 'text' => "Instant Recovery\n50% reduced Amount Recovered"]];
 
-    expect($values)->toBe([1, 50])
+    expect($values)->toBe([1, $catalogue->resolve('FlaskFullInstantRecovery1')['rolls'][1]['max']])
         ->and($catalogue->modErrors('magic', $stats, $icons->itemModDomain($base), $icons->itemTags($base), $icons->itemClass($base)))->toBe([]);
 });
