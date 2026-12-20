@@ -291,17 +291,18 @@ const TRADE_VERIFIED = Object.fromEntries(
  * A mod's rolls on the scale its line shows them (mod-extractor's `displayMin`/`displayMax`:
  * leech 700 -> 7, "reduced" -10 -> 10), which is the scale the app reads ranges and rolled
  * values in. A roll no line shows a number for (a hidden stat, "Instant Recovery") keeps its
- * raw value: the app self-fills such fixed rolls, so they stay in the list.
+ * raw value: the app self-fills such fixed rolls, so they stay in the list. So does a roll
+ * whose line shows only one end, as mixing the two scales would give a range like 700-8.
  *
  * @param {Array<import('@poe2-toolkit/mod-extractor').ModRoll>} rolls
  * @returns {Array<{stat: string, min: number, max: number}>}
  */
 export function toDisplayRolls(rolls) {
-    return rolls.map(({ stat, min, max, displayMin, displayMax }) => ({
-        stat,
-        min: displayMin ?? min,
-        max: displayMax ?? max,
-    }));
+    return rolls.map(({ stat, min, max, displayMin, displayMax }) =>
+        displayMin != null && displayMax != null
+            ? { stat, min: displayMin, max: displayMax }
+            : { stat, min, max },
+    );
 }
 
 /** Whether two roll lists hold the same ranges. */

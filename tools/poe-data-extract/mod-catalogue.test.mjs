@@ -15,6 +15,12 @@ describe('toDisplayRolls', () => {
             { stat: 'local_flask_amount_to_recover_+%', min: 50, max: 50 },
         ]);
     });
+
+    it('keeps the raw range of a roll whose line shows only one end', () => {
+        expect(toDisplayRolls([
+            { stat: 'base_life_leech_permyriad', min: 700, max: 800, displayMin: null, displayMax: 8 },
+        ])).toEqual([{ stat: 'base_life_leech_permyriad', min: 700, max: 800 }]);
+    });
 });
 
 describe('buildModCatalogue craft-only flags', () => {
