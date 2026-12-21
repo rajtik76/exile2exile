@@ -114,8 +114,9 @@ export function planModSources(
 /** A base's implicits: its implicits' mods, or the lines of an era that has no ids. */
 export function baseImplicitSources(
     reference: PlanReference | undefined,
+    row: string | null = null,
 ): ItemModSource[] {
-    const ids = reference?.item?.implicits ?? [];
+    const ids = baseRow(reference, row)?.implicits ?? [];
     const mods = reference?.implicitMods ?? {};
 
     if (ids.length > 0 && ids.every((id) => mods[id] !== undefined)) {
@@ -123,6 +124,25 @@ export function baseImplicitSources(
     }
 
     return (reference?.implicits ?? []).map((text) => ({ text }));
+}
+
+/**
+ * The base an item is read as: its reference's, or the row of its base's name it names
+ * (item-extractor's `baseVariants`), which is a whole base of its own.
+ */
+export function baseRow(
+    reference: PlanReference | undefined,
+    row: string | null = null,
+): PlanReference['item'] {
+    const base = reference?.item;
+
+    // The server gives each row as the whole base it is (ItemCatalog::tooltipItem).
+    const variant = row
+        ? (base?.baseVariants?.find((candidate) => candidate.id === row) as
+              PlanReference['item'] | undefined)
+        : undefined;
+
+    return variant ?? base;
 }
 
 /** Lines known only as text. */

@@ -113,6 +113,7 @@ abstract class PlanRequest extends FormRequest
             'sections.*.items.slots.*.name' => ['nullable', 'string', 'max:'.PlanSchema::MAX_ITEM_NAME_LENGTH],
             'sections.*.items.slots.*.corrupted' => ['nullable', 'boolean'],
             'sections.*.items.slots.*.sanctified' => ['nullable', 'boolean'],
+            'sections.*.items.slots.*.baseVariant' => ['nullable', 'string', 'max:80'],
             // The jewels in an item's jewel sockets: each empty, or a jewel base with its
             // affixes, the same frozen snapshots as an item's `stats`.
             'sections.*.items.slots.*.jewels' => ['nullable', 'array', 'max:6'],
@@ -250,6 +251,7 @@ abstract class PlanRequest extends FormRequest
                     ...$catalogue->modErrors($rarity, $stats, self::baseModDomain($item, $icons), self::baseTags($item, $icons), self::baseItemClass($item, $icons)),
                     ...self::uniqueModErrors($item, $icons),
                     ...self::jewelErrors($item, $icons, $catalogue),
+                    ...self::baseVariantErrors($item, $icons),
                 ];
 
                 $priority = $item['priority'] ?? null;
@@ -446,6 +448,31 @@ abstract class PlanRequest extends FormRequest
         }
 
         return $errors;
+    }
+
+    /**
+     * The row of its base's name an item names: one of its base's rows (item-extractor's
+     * `baseVariants`), and not a row only a unique is on.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private static function baseVariantErrors(array $item, IconResolver $icons): array
+    {
+        $row = $item['baseVariant'] ?? null;
+        $base = is_array($item['base'] ?? null) ? $item['base'] : null;
+
+        if (! is_string($row) || $row === '' || ($base['type'] ?? null) !== 'base' || ! is_string($base['id'] ?? null)) {
+            return [];
+        }
+
+        foreach ($icons->baseRows($base['id']) as $candidate) {
+            if ($candidate['id'] === $row) {
+                return $candidate['uniqueOnly'] ? ['Only a unique item is on this base\'s row.'] : [];
+            }
+        }
+
+        return ['This base has no such row.'];
     }
 
     /**

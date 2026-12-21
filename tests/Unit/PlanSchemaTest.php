@@ -246,6 +246,7 @@ test('canonicalize coerces equipment items and drops empty or unknown slots', fu
             // "rare" - see PlanItemSchema::rarityOf.
             'rarity' => 'magic',
             'base' => ['type' => 'base', 'id' => 'Advanced Plate Vest'],
+            'baseVariant' => null,
             'name' => '',
             'corrupted' => false,
             'sanctified' => false,

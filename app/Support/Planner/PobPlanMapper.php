@@ -285,7 +285,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, sanctified: bool, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, name: string, corrupted: bool, sanctified: bool, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -302,6 +302,9 @@ final class PobPlanMapper
         return [
             'rarity' => $rarity,
             'base' => $base,
+            // The row of its base's name its implicits show (a Two-Stone Ring's own pair of
+            // resistances, a Shrine Sceptre's Purity); a unique's is its definition's.
+            'baseVariant' => $base !== null && $base['type'] === 'base' ? $this->icons->baseRowShown($base['id'], $item->implicitMods()) : null,
             // A unique's own name equals the reference it resolves through (the game's
             // canonical unique name), so it never duplicates as a redundant subtitle;
             // canonicalize() trims/caps this before storage.

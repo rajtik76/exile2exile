@@ -32,13 +32,17 @@ import ModPicker from '@/components/planner/ModPicker';
 import { useMods } from '@/components/planner/ModsContext';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
-import { INPUT_CLASS, TextInput } from '@/components/planner/ui/Field';
+import {
+    INPUT_CLASS,
+    SelectInput,
+    TextInput,
+} from '@/components/planner/ui/Field';
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Divider, LABEL_CLASS } from '@/components/planner/ui/Text';
 import { itemProblems, problemMessages } from '@/lib/itemAssembly';
 import { deriveRarity } from '@/lib/itemRarity';
 import { itemErrors } from '@/lib/itemRules';
-import { weaponLines as itemWeaponLines } from '@/lib/itemTooltip';
+import { baseRow, weaponLines as itemWeaponLines } from '@/lib/itemTooltip';
 import { dollBase, itemInstance, itemLimits } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
@@ -224,7 +228,36 @@ export default function SlotEditor({
             : MODS_PER_RARITY.rare;
     const modCounts = countModTypes(item.stats);
 
-    const implicits = reference?.implicits ?? [];
+    // The implicits of the row of its base's name it is, the base's own without one.
+    const rowImplicits = baseRow(
+        reference,
+        item.baseVariant ?? null,
+    )?.implicits;
+    const implicits =
+        item.baseVariant && rowImplicits
+            ? rowImplicits.flatMap(
+                  (id) => reference?.implicitMods?.[id]?.stats ?? [],
+              )
+            : (reference?.implicits ?? []);
+    // The rows of its base's name an item of its own can be (a Two-Stone Ring's pairs of
+    // resistances, a Shrine Sceptre's Purities), each named by what it has of its own.
+    const baseRows = (reference?.item?.baseVariants ?? [])
+        .filter((row) => !row.uniqueOnly)
+        .map((row) => {
+            const own = [
+                ...(row.implicits ?? []).flatMap(
+                    (id) => reference?.implicitMods?.[id]?.stats ?? [],
+                ),
+                ...(
+                    (row as { grantedSkills?: { name?: string }[] })
+                        .grantedSkills ?? []
+                ).flatMap((skill) =>
+                    skill.name ? [`Grants Skill: ${skill.name}`] : [],
+                ),
+            ];
+
+            return { id: row.id, label: own.join(', ') || row.id };
+        });
     // A unique's own mods, its definition's at its options picked - rendered with
     // editable value inputs instead of the base's plain-text `implicits` above (which
     // stays as read-only GGPK data for a non-unique). See UniqueModRow.
@@ -572,6 +605,35 @@ export default function SlotEditor({
                                         />
                                     </div>
                                 </div>
+                            )}
+
+                            {!isUnique && baseRows.length > 1 && (
+                                <label className="flex min-w-0 flex-col">
+                                    <span className={SECTION_LABEL}>
+                                        Base variant
+                                    </span>
+                                    <SelectInput
+                                        value={
+                                            item.baseVariant ?? baseRows[0].id
+                                        }
+                                        onChange={(event) =>
+                                            commit({
+                                                ...item,
+                                                baseVariant:
+                                                    event.target.value ===
+                                                    baseRows[0].id
+                                                        ? null
+                                                        : event.target.value,
+                                            })
+                                        }
+                                    >
+                                        {baseRows.map((row) => (
+                                            <option key={row.id} value={row.id}>
+                                                {row.label}
+                                            </option>
+                                        ))}
+                                    </SelectInput>
+                                </label>
                             )}
 
                             {/* The derived weapon lines, read-only - the game computes

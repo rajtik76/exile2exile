@@ -10,9 +10,10 @@ namespace App\Pob\GameData;
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null, modDomain?: ?string}
- * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, rarities: list<string>|null}
- * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null, modDomain?: ?string, baseVariants?: list<array<string, mixed>>}
+ * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, rarities: list<string>|null, modDomain: ?string}
+ * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, core: CoreFields}
+ * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>}
  */
 final class ItemCatalog
 {
@@ -338,7 +339,10 @@ final class ItemCatalog
             return [];
         }
 
-        return array_intersect_key($this->implicitModIndex ?? [], array_flip($tooltip['implicits']));
+        // Its rows' implicits too: an item on another row of its name has those.
+        $ids = [...$tooltip['implicits'], ...array_merge([], ...array_column($tooltip['baseVariants'] ?? [], 'implicits'))];
+
+        return array_intersect_key($this->implicitModIndex ?? [], array_flip($ids));
     }
 
     /**
@@ -384,6 +388,26 @@ final class ItemCatalog
             // What item-core and the paper doll read of the base: its slot, size and limits.
             ...($this->coreIndex[$name] ?? []),
             ...($standInCore !== null ? self::slotFields($standInCore) : []),
+            // Each row of its name a whole base: its own art, implicits, skills and stats.
+            'baseVariants' => array_map(fn (array $row): array => [
+                'rarity' => $this->rarityIndex[$name] ?? 'normal',
+                'classLabel' => $label['classLabel'],
+                'classLabelMarkup' => $label['classLabelMarkup'],
+                'req' => $row['req'] ?? ['str' => 0, 'dex' => 0, 'int' => 0],
+                'armour' => $row['armour'],
+                'weapon' => $row['weapon'],
+                'spirit' => $row['spirit'],
+                'dropLevel' => $tooltip['dropLevel'],
+                'flavourText' => null,
+                'implicits' => $row['implicits'],
+                'flask' => $tooltip['flask'],
+                'grantedSkills' => $row['grantedSkills'],
+                'tags' => $row['tags'],
+                ...$row['core'],
+                'id' => $row['id'],
+                'uniqueOnly' => $row['uniqueOnly'],
+                'icon' => $this->store->webPathIfPresent($row['icon']),
+            ], $tooltip['baseVariants']),
         ];
     }
 
@@ -783,6 +807,12 @@ final class ItemCatalog
                 'grantedSkills' => is_array($value['grantedSkills'] ?? null)
                     ? array_values(array_filter($value['grantedSkills'], is_array(...)))
                     : [],
+                // The rows of its name, each a base of its own (item-extractor's
+                // baseVariants): an item names its row (a Shrine Sceptre of Purity of Ice).
+                'baseVariants' => array_map(
+                    fn (array $row): array => $this->baseRow($row, $implicitMods),
+                    array_values(array_filter(is_array($value['baseVariants'] ?? null) ? $value['baseVariants'] : [], is_array(...))),
+                ),
             ];
 
             $class = $value['itemClass'] ?? null;
@@ -805,40 +835,10 @@ final class ItemCatalog
             $lines = is_array($flavour) ? array_values(array_filter($flavour, is_string(...))) : [];
             $flavours[$name] = $lines === [] ? null : implode("\n", $lines);
 
-            $req = $value['req'] ?? null;
-            $reqs[$name] = is_array($req)
-                ? [
-                    'str' => (int) ($req['str'] ?? 0),
-                    'dex' => (int) ($req['dex'] ?? 0),
-                    'int' => (int) ($req['int'] ?? 0),
-                ]
-                : null;
-
-            $armour = $value['armour'] ?? null;
-            $armours[$name] = is_array($armour)
-                ? [
-                    'armour' => (int) ($armour['armour'] ?? 0),
-                    'evasion' => (int) ($armour['evasion'] ?? 0),
-                    'energyShield' => (int) ($armour['energyShield'] ?? 0),
-                    'ward' => (int) ($armour['ward'] ?? 0),
-                    'block' => (int) ($armour['block'] ?? 0),
-                ]
-                : null;
-
-            $weapon = $value['weapon'] ?? null;
-            $weapons[$name] = is_array($weapon)
-                ? [
-                    'damageMin' => (int) ($weapon['damageMin'] ?? 0),
-                    'damageMax' => (int) ($weapon['damageMax'] ?? 0),
-                    'critical' => (int) ($weapon['critical'] ?? 0),
-                    'attackTime' => (int) ($weapon['attackTime'] ?? 0),
-                    'rangeMax' => (int) ($weapon['rangeMax'] ?? 0),
-                    'reloadTime' => (int) ($weapon['reloadTime'] ?? 0),
-                ]
-                : null;
-
-            $spirit = $value['spirit'] ?? 0;
-            $spirits[$name] = is_numeric($spirit) ? (int) $spirit : 0;
+            $reqs[$name] = self::reqOf($value);
+            $armours[$name] = self::armourOf($value);
+            $weapons[$name] = self::weaponOf($value);
+            $spirits[$name] = is_numeric($value['spirit'] ?? 0) ? (int) ($value['spirit'] ?? 0) : 0;
         }
 
         return [
@@ -859,6 +859,87 @@ final class ItemCatalog
             'implicitMods' => $implicitMods,
             'modDomain' => $modDomains,
         ];
+    }
+
+    /**
+     * One row of a base's name as the index keeps it: its id, whether only a unique is on
+     * it, its art (a PNG path), and what it has of its own (implicits by `Mods.Id`, granted
+     * skills, tags, requirements, defences, weapon, Spirit, slot fields).
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array<string, ImplicitMod>  $implicitMods
+     * @return BaseRow
+     */
+    private function baseRow(array $row, array $implicitMods): array
+    {
+        $class = is_string($row['itemClass'] ?? null) && $row['itemClass'] !== '' ? $row['itemClass'] : null;
+
+        return [
+            'id' => (string) ($row['id'] ?? ''),
+            'uniqueOnly' => (bool) ($row['uniqueOnly'] ?? false),
+            'icon' => is_string($row['icon'] ?? null) ? $row['icon'] : null,
+            'implicits' => array_values(array_filter(
+                is_array($row['implicits'] ?? null) ? array_values(array_filter($row['implicits'], is_string(...))) : [],
+                static fn (string $id): bool => isset($implicitMods[$id]),
+            )),
+            'grantedSkills' => is_array($row['grantedSkills'] ?? null) ? array_values(array_filter($row['grantedSkills'], is_array(...))) : [],
+            'tags' => is_array($row['tags'] ?? null) ? array_values(array_filter($row['tags'], is_string(...))) : [],
+            'req' => self::reqOf($row),
+            'armour' => self::armourOf($row),
+            'weapon' => self::weaponOf($row),
+            'spirit' => is_numeric($row['spirit'] ?? 0) ? (int) ($row['spirit'] ?? 0) : 0,
+            'core' => self::coreFields($row, $class, (bool) ($row['twoHanded'] ?? false)),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $value
+     * @return array{str: int, dex: int, int: int}|null
+     */
+    private static function reqOf(array $value): ?array
+    {
+        $req = $value['req'] ?? null;
+
+        return is_array($req) ? ['str' => (int) ($req['str'] ?? 0), 'dex' => (int) ($req['dex'] ?? 0), 'int' => (int) ($req['int'] ?? 0)] : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $value
+     * @return array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null
+     */
+    private static function armourOf(array $value): ?array
+    {
+        $armour = $value['armour'] ?? null;
+
+        return is_array($armour)
+            ? [
+                'armour' => (int) ($armour['armour'] ?? 0),
+                'evasion' => (int) ($armour['evasion'] ?? 0),
+                'energyShield' => (int) ($armour['energyShield'] ?? 0),
+                'ward' => (int) ($armour['ward'] ?? 0),
+                'block' => (int) ($armour['block'] ?? 0),
+            ]
+            : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $value
+     * @return array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null
+     */
+    private static function weaponOf(array $value): ?array
+    {
+        $weapon = $value['weapon'] ?? null;
+
+        return is_array($weapon)
+            ? [
+                'damageMin' => (int) ($weapon['damageMin'] ?? 0),
+                'damageMax' => (int) ($weapon['damageMax'] ?? 0),
+                'critical' => (int) ($weapon['critical'] ?? 0),
+                'attackTime' => (int) ($weapon['attackTime'] ?? 0),
+                'rangeMax' => (int) ($weapon['rangeMax'] ?? 0),
+                'reloadTime' => (int) ($weapon['reloadTime'] ?? 0),
+            ]
+            : null;
     }
 
     /**

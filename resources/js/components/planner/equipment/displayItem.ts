@@ -9,6 +9,7 @@ import type {
 import type { Item, Rune } from '@/components/build/ItemDisplay';
 import {
     baseImplicitSources,
+    baseRow,
     grantedSkillSources,
     itemTooltipSource,
     planModSources,
@@ -290,10 +291,15 @@ export function toDisplayItem(
                 ? uniqueTooltip(baseRef, item.name || slot.label, item, runes)
                 : itemTooltipSource({
                       name: baseName,
-                      item: baseRef?.item ?? UNKNOWN_ITEM,
+                      item:
+                          baseRow(baseRef, item.baseVariant ?? null) ??
+                          UNKNOWN_ITEM,
                       rarity: item.rarity as TooltipRarity,
                       title: itemTitle(item, baseName),
-                      implicits: baseImplicitSources(baseRef),
+                      implicits: baseImplicitSources(
+                          baseRef,
+                          item.baseVariant ?? null,
+                      ),
                       explicits: planModSources(item.stats, mods),
                       ...shared,
                   }),

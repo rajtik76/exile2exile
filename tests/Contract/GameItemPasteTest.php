@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Pob\IconResolver;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -56,4 +57,33 @@ it('reads the advanced copy (Ctrl+Alt+C): its mod headers and ranges left out', 
 
 it('refuses text that is no item copied from the game', function () {
     pasteItem('just some words', 'helmet')->assertUnprocessable()->assertJsonValidationErrors('text');
+});
+
+it('reads the row of a base its implicit shows', function () {
+    $response = pasteItem(implode("\n", [
+        'Item Class: Rings',
+        'Rarity: Rare',
+        'Gale Coil',
+        'Two-Stone Ring',
+        '--------',
+        'Item Level: 80',
+        '--------',
+        '+12% to Fire and Lightning Resistances (implicit)',
+        '--------',
+        '+40 to maximum Life',
+    ]), 'ring1')->assertOk();
+
+    expect($response->json('item.baseVariant'))->toBe('FourRing13b')
+        ->and(array_column($response->json('references.base:Two-Stone Ring.item.baseVariants'), 'id'))->toBe(['FourRing13a', 'FourRing13b', 'FourRing13c']);
+});
+
+it("names a unique's skill by its base's row", function () {
+    $definition = app(IconResolver::class)->uniqueDefinition('Palm of the Dreamer');
+
+    if ($definition === null) {
+        $this->markTestSkipped('No synced Path of Building definitions.');
+    }
+
+    expect($definition['baseVariant'] ?? null)->toBe('FourSceptreUnique1')
+        ->and(array_column($definition['implicits'] ?? [], 'text'))->not->toContain('Grants Skill: Level (1-20) Impurity');
 });

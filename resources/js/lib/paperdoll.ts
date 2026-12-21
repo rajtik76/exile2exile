@@ -309,6 +309,7 @@ export function itemInstance(
         ...(item.props.quality > 0 ? { quality: item.props.quality } : {}),
         ...(item.corrupted ? { corrupted: true } : {}),
         ...(item.sanctified ? { sanctified: true } : {}),
+        ...(item.baseVariant ? { baseVariant: item.baseVariant } : {}),
         ...(explicits.length > 0 ? { explicits } : {}),
         sockets: item.sockets.map((socket) =>
             socket ? (map[refKey('rune', socket.id)]?.name ?? socket.id) : null,

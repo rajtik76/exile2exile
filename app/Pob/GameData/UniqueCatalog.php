@@ -103,6 +103,65 @@ final class UniqueCatalog
     }
 
     /**
+     * A unique's "Grants Skill: ..." lines (Path of Building writes the skill its base's row
+     * grants as text) as that row of its base (item-extractor's `baseVariants`): the row on
+     * the definition for a line every option has, on the options for a line that comes with
+     * them (Guiding Palm's Purity of Ice on a Shrine Sceptre's FourSceptre6b). A skill its
+     * base's first row grants needs no row; a skill no row grants stays a text line.
+     *
+     * @param  array<string, mixed>  $unique
+     * @param  list<array<string, mixed>>  $implicits
+     * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>}
+     */
+    private function withSkillRows(array $unique, array $implicits): array
+    {
+        $item = $this->items?->tooltipItem((string) $unique['base']);
+        $rows = is_array($item['baseVariants'] ?? null) ? $item['baseVariants'] : [];
+        $first = array_column($item['grantedSkills'] ?? [], 'name');
+        $kept = [];
+
+        foreach ($implicits as $line) {
+            $skill = is_string($line['text'] ?? null) && preg_match('/^Grants Skill: (?:Level \S+ )?(.+)$/', $line['text'], $match) === 1 ? $match[1] : null;
+            $row = null;
+
+            foreach ($rows as $candidate) {
+                if (in_array($skill, array_column($candidate['grantedSkills'] ?? [], 'name'), true)) {
+                    $row = $candidate;
+                    break;
+                }
+            }
+
+            if ($skill === null || ($row === null && ! in_array($skill, $first, true))) {
+                $kept[] = $line;
+
+                continue;
+            }
+
+            // The base's first row is the base itself: no row to name.
+            $id = $row !== null && $row !== $rows[0] ? (string) $row['id'] : null;
+            $when = is_array($line['when'] ?? null) ? $line['when'] : [];
+
+            if ($when === []) {
+                if ($id !== null) {
+                    $unique['baseVariant'] = $id;
+                }
+
+                continue;
+            }
+
+            foreach ($unique['choices'] ?? [] as $c => $choice) {
+                foreach ($choice['options'] as $o => $option) {
+                    if (in_array((string) $option['id'], $when[$choice['id']] ?? [], true) && $id !== null) {
+                        $unique['choices'][$c]['options'][$o]['baseVariant'] = $id;
+                    }
+                }
+            }
+        }
+
+        return [$unique, $kept];
+    }
+
+    /**
      * The implicits a unique takes from its base: its base's, or each base's its options put
      * it on, that base's coming with that option (Grand Spectrum on a Ruby or an Emerald).
      *
@@ -194,8 +253,9 @@ final class UniqueCatalog
     private function definition(string $key, array $unique): array
     {
         $baseImplicits = ($unique['baseImplicits'] ?? false) === true ? $this->baseImplicits($unique) : [];
-        $implicits = [...$baseImplicits, ...(is_array($unique['implicits'] ?? null) ? $unique['implicits'] : [])];
+        $implicits = [...$baseImplicits, ...(is_array($unique['implicits'] ?? null) ? array_values(array_filter($unique['implicits'], is_array(...))) : [])];
         unset($unique['baseImplicits'], $unique['implicits']);
+        [$unique, $implicits] = $this->withSkillRows($unique, $implicits);
 
         return array_filter(
             [...$unique, 'unique' => $key, 'implicits' => $implicits],

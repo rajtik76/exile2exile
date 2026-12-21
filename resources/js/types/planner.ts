@@ -107,6 +107,12 @@ export interface ItemPlan {
     rarity: ItemRarity;
     base: ItemRef | null;
     /**
+     * The row of its base's name it is (item-extractor's `baseVariants`: a Two-Stone Ring of
+     * its own resistances, a Shrine Sceptre of Purity of Ice), by the row's id; absent or null
+     * for the base itself. A unique's row is its definition's.
+     */
+    baseVariant?: string | null;
+    /**
      * The item's own rolled name (e.g. "Rift Pelt" on a "Slipstrike Vest"), author-typed
      * or carried over from a PoB import. Empty falls back to the base/unique's own name
      * wherever the item is displayed - {@link MAX_ITEM_NAME_LENGTH} caps it.

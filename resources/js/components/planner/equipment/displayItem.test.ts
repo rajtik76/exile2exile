@@ -481,3 +481,55 @@ test("a rune not resolved adds no slots: the others' lines still show for the it
     expect(display.tooltip.augmentSlots).toEqual(['Armour']);
     expect(display.tooltip.augments).toHaveLength(1);
 });
+
+test("an item on a row of its base's name is read as that row: its implicits", () => {
+    const ring = baseReference('Two-Stone Ring', {
+        itemClass: 'Ring',
+        inventoryType: 'Ring',
+    });
+    const reference: PlanReference = {
+        ...ring,
+        item: {
+            ...ring.item!,
+            implicits: ['FireCold1'],
+            baseVariants: [
+                { ...ring.item!, id: 'FourRing13a', implicits: ['FireCold1'] },
+                {
+                    ...ring.item!,
+                    id: 'FourRing13b',
+                    implicits: ['FireLightning1'],
+                },
+            ] as unknown as NonNullable<PlanReference['item']>['baseVariants'],
+        },
+        implicitMods: {
+            FireCold1: {
+                name: null,
+                generationType: 'Unique',
+                level: 1,
+                stats: ['+(12-16)% to Fire and Cold Resistances'],
+                rolls: [],
+            },
+            FireLightning1: {
+                name: null,
+                generationType: 'Unique',
+                level: 1,
+                stats: ['+(12-16)% to Fire and Lightning Resistances'],
+                rolls: [],
+            },
+        },
+    };
+    const plan = item({
+        rarity: 'normal',
+        base: { type: 'base', id: 'Two-Stone Ring' },
+        baseVariant: 'FourRing13b',
+    });
+
+    const display = toDisplayItem(
+        slot,
+        plan,
+        { [refKey('base', 'Two-Stone Ring')]: reference },
+        {},
+    );
+
+    expect(lines(display, 'implicits')).toEqual(['FireLightning1']);
+});

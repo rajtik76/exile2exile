@@ -14,6 +14,7 @@ use App\Pob\GameData\UniqueCatalog;
 use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueStore;
+use App\Pob\Uniques\UniqueModLine;
 use Illuminate\Contracts\Cache\Repository as Cache;
 
 /**
@@ -355,6 +356,59 @@ final readonly class IconResolver
     public function uniqueDefinition(string $key): ?array
     {
         return $this->uniques->find($key);
+    }
+
+    /**
+     * The rows of a base's name (item-extractor's `baseVariants`), each a whole base with its
+     * `id` and `uniqueOnly`; none for a base of one row.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function baseRows(string $baseType): array
+    {
+        return $this->items->tooltipItem($baseType)['baseVariants'] ?? [];
+    }
+
+    /**
+     * The row of a base's name an item's implicit lines show (its implicits' lines, the skill
+     * its "Grants Skill" line names), or null for the base itself or no row that shows them.
+     * A row only a unique is on is never one.
+     *
+     * @param  list<string>  $lines
+     */
+    public function baseRowShown(string $baseType, array $lines): ?string
+    {
+        $rows = $this->baseRows($baseType);
+        $mods = $this->items->implicitMods($baseType);
+        $best = null;
+        $bestScore = 0;
+
+        foreach ($rows as $row) {
+            if ($row['uniqueOnly'] ?? false) {
+                continue;
+            }
+
+            $templates = array_map(UniqueModLine::parse(...), array_merge([], ...array_map(
+                static fn (string $id): array => $mods[$id]['stats'] ?? [],
+                $row['implicits'] ?? [],
+            )));
+            $skills = array_column($row['grantedSkills'] ?? [], 'name');
+            $score = 0;
+
+            foreach ($lines as $line) {
+                $skill = preg_match('/^Grants Skill: (?:Level \S+ )?(.+)$/', $line, $match) === 1 ? $match[1] : null;
+
+                if (($skill !== null && in_array($skill, $skills, true)) || array_any($templates, static fn (UniqueModLine $template): bool => $template->matchConcrete($line) !== null)) {
+                    $score++;
+                }
+            }
+
+            if ($score > $bestScore) {
+                [$best, $bestScore] = [$row, $score];
+            }
+        }
+
+        return $best !== null && $best !== $rows[0] ? (string) $best['id'] : null;
     }
 
     /** Whether any unique definition is loaded (a PoB snapshot of definitions, the hand-kept list). */

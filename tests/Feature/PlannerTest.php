@@ -1513,3 +1513,25 @@ test('an item holds no more jewels than it has jewel sockets', function () {
         ],
     ]))->assertInvalid(['sections.act-1.items.slots.body']);
 });
+
+test("an item names a row of its base's name, never one only a unique is on", function (string $row, bool $valid) {
+    Storage::disk('game-data')->put('resources/poe2/ggpk/items.json', (string) json_encode([
+        'Shrine Sceptre' => ['icon' => 'Sceptre.png', 'itemClass' => 'Sceptre', 'gearCategory' => 'Sceptre', 'baseVariants' => [
+            ['id' => 'FourSceptre6a', 'uniqueOnly' => false],
+            ['id' => 'FourSceptre6b', 'uniqueOnly' => false],
+            ['id' => 'FourSceptreUnique1', 'uniqueOnly' => true],
+        ]],
+    ]));
+
+    $response = $this->post(route('planner.store'), planPayload([
+        'sections' => ['act-1' => ['items' => ['notes' => '', 'entries' => [], 'slots' => [
+            'weapon1' => ['base' => ['type' => 'base', 'id' => 'Shrine Sceptre'], 'baseVariant' => $row],
+        ]]]],
+    ]));
+
+    $valid ? $response->assertValid() : $response->assertInvalid(['sections.act-1.items.slots.weapon1']);
+})->with([
+    'a row of its own' => ['FourSceptre6b', true],
+    'a unique\'s row' => ['FourSceptreUnique1', false],
+    'no such row' => ['FourSceptre9z', false],
+]);
