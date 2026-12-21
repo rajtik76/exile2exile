@@ -10,6 +10,7 @@ use App\Pob\Uniques\VariantSelection;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * PobPlanMapper reads a unique's rendered PoB lines (each at its exact rolled value) off its
@@ -191,4 +192,34 @@ test('a unique only a definition knows, GGPK lacking it, is still a unique, show
         ->and(array_column($icons->searchReferences('Byrnabas', ['unique'], ['Belt']), 'id'))->toBe(['Byrnabas'])
         ->and($icons->searchReferences('Byrnabas', ['unique'], ['Helmet']))->toBe([])
         ->and($icons->resolveReference('unique', 'Nobody Knows This'))->toBeNull();
+});
+
+test('a line with a range of its own reads its number along the mod\'s shown range', function () {
+    app(PobUniqueStore::class)->write([
+        'Constricting Command' => ['unique' => 'Constricting Command', 'base' => 'Viper Cap', 'explicits' => [
+            // 600-720 per minute is 10-12 per second.
+            ['id' => 'UniqueLifeRegeneration1', 'rolls' => [[600, 720]]],
+        ]],
+    ], 'repo@sha');
+
+    expect(importedHelmet(['10 Life Regeneration per second'])['uniqueMods'])
+        ->toBe([['id' => 'UniqueLifeRegeneration1', 'values' => [600]]]);
+});
+
+test('a mod whose lines show another count of ranges than it rolls reads no number into a roll', function () {
+    Storage::disk('game-data')->put('resources/poe2/ggpk/unique_mods.json', (string) json_encode([
+        'UniqueTwoRolls1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ['Adds (10-20) to (30-40) Fire Damage'], 'rolls' => [
+            ['stat' => 'a', 'min' => 10, 'max' => 20, 'displayMin' => 10, 'displayMax' => 20],
+            ['stat' => 'b', 'min' => 30, 'max' => 40, 'displayMin' => 30, 'displayMax' => 40],
+        ]],
+    ]));
+    app(PobUniqueStore::class)->write([
+        'Constricting Command' => ['unique' => 'Constricting Command', 'base' => 'Viper Cap', 'explicits' => [
+            // Its first roll fixed: one roll rolls, the line still shows two ranges.
+            ['id' => 'UniqueTwoRolls1', 'rolls' => [[15, 15], [30, 40]]],
+        ]],
+    ], 'repo@sha');
+
+    expect(importedHelmet(['Adds 15 to 33 Fire Damage'])['uniqueMods'])
+        ->toBe([['id' => 'UniqueTwoRolls1', 'values' => [15, 40]]]);
 });

@@ -19,6 +19,7 @@ use App\Pob\ModCatalogue;
 use App\Services\ArchivedGameData;
 use App\Support\ArchivedBuild;
 use App\Support\GameEra;
+use App\Support\Planner\LegacyUniqueMods;
 use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanReferences;
@@ -279,7 +280,7 @@ class PlannerController extends Controller
      * link is honoured once - it unlocks the session and redirects to the clean URL, so
      * the token never lingers in the address bar, history or server logs.
      */
-    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes, WeaponSets $weaponSets, RingSlots $ringSlots): Response|RedirectResponse
+    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes, WeaponSets $weaponSets, RingSlots $ringSlots, LegacyUniqueMods $legacy): Response|RedirectResponse
     {
         // A plan from an older game era is read-only: it has no editor at all.
         if (! $plan->isFromCurrentEra()) {
@@ -301,6 +302,9 @@ class PlannerController extends Controller
             ]);
         }
 
+        // A plan saved before schema v5 moves onto the unique definitions before it can be
+        // edited: the editor would save its uniques without their stored lines.
+        $legacy->upgrade($plan);
         $data = PlanSchema::normalize($plan->data, $plan->schema_version);
 
         return Inertia::render('planner/edit', [

@@ -173,3 +173,28 @@ function writeManualUniques(array $uniques): void
     File::ensureDirectoryExists(dirname($path));
     File::put($path, (string) json_encode($uniques));
 }
+
+test("a unique on several bases takes each base's implicits with that base", function () {
+    fakeGameData(files: [
+        'resources/poe2/ggpk/items.json' => [
+            'Ruby' => ['icon' => 'Jewels/Ruby.png', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'implicits' => ['RubyImplicit1']],
+            'Emerald' => ['icon' => 'Jewels/Emerald.png', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'implicits' => ['EmeraldImplicit1']],
+        ],
+        'resources/poe2/ggpk/implicit_mods.json' => [
+            'RubyImplicit1' => ['name' => null, 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+1 to Strength'], 'rolls' => [['stat' => 's', 'min' => 1, 'max' => 1]]],
+            'EmeraldImplicit1' => ['name' => null, 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+1 to Dexterity'], 'rolls' => [['stat' => 'd', 'min' => 1, 'max' => 1]]],
+        ],
+    ]);
+    app(PobUniqueStore::class)->write(['Grand Spectrum' => [
+        'unique' => 'Grand Spectrum',
+        'base' => 'Ruby',
+        'baseImplicits' => true,
+        'explicits' => [],
+        'choices' => [['id' => 'base', 'label' => 'Base', 'options' => [['id' => 'Ruby', 'label' => 'Ruby', 'base' => 'Ruby'], ['id' => 'Emerald', 'label' => 'Emerald', 'base' => 'Emerald']]]],
+    ]], 'repo@sha');
+
+    expect(app(IconResolver::class)->uniqueDefinition('Grand Spectrum')['implicits'])->toBe([
+        ['id' => 'RubyImplicit1', 'when' => ['base' => ['Ruby']]],
+        ['id' => 'EmeraldImplicit1', 'when' => ['base' => ['Emerald']]],
+    ]);
+});

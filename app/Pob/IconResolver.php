@@ -357,6 +357,12 @@ final readonly class IconResolver
         return $this->uniques->find($key);
     }
 
+    /** Whether any unique definition is loaded (a PoB snapshot of definitions, the hand-kept list). */
+    public function hasUniqueDefinitions(): bool
+    {
+        return $this->uniques->definitions() !== [];
+    }
+
     /**
      * The mods a unique's definition names, keyed by id (see {@see UniqueModCatalog}).
      *

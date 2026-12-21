@@ -61,6 +61,10 @@ final readonly class UniqueModMatcher
             $values = array_map(static fn (array $roll): int|float => $roll['max'], $rolls);
             $ranged = array_keys(array_filter($rolls, static fn (array $roll): bool => $roll['min'] !== $roll['max']));
             $token = 0;
+            // The ranges in its lines stand for its rolls that roll, in order: where they
+            // count otherwise, no number is read into a roll it may not be.
+            $ranges = array_sum(array_map(static fn (mixed $stat): int => count(UniqueModLine::parse((string) $stat)->rolls), $record['stats'] ?? []));
+            $readsValues = $ranges === count($ranged);
 
             foreach ($record['stats'] ?? [] as $stat) {
                 $template = UniqueModLine::parse((string) $stat);
@@ -73,7 +77,7 @@ final readonly class UniqueModMatcher
                         continue;
                     }
 
-                    foreach ($shown as $offset => $number) {
+                    foreach ($readsValues ? $shown : [] as $offset => $number) {
                         $roll = $ranged[$token + $offset] ?? null;
 
                         if ($roll !== null) {
@@ -200,15 +204,46 @@ final readonly class UniqueModMatcher
     private static function rolls(array $record, ?array $override): array
     {
         return array_map(static function (array $roll, int $index) use ($override): array {
+            $own = [
+                'min' => $roll['min'],
+                'max' => $roll['max'],
+                'displayMin' => $roll['displayMin'] ?? null,
+                'displayMax' => $roll['displayMax'] ?? null,
+            ];
             $range = $override[$index] ?? null;
 
+            if ($range === null) {
+                return $own;
+            }
+
+            // The line's own range, shown along the mod's own display range (420-720 per
+            // minute shows 7-12 per second, so does any part of it).
             return [
-                'min' => $range[0] ?? $roll['min'],
-                'max' => $range[1] ?? $roll['max'],
-                'displayMin' => $range === null ? ($roll['displayMin'] ?? null) : null,
-                'displayMax' => $range === null ? ($roll['displayMax'] ?? null) : null,
+                'min' => $range[0],
+                'max' => $range[1],
+                'displayMin' => self::shown($own, $range[0]),
+                'displayMax' => self::shown($own, $range[1]),
             ];
         }, array_values($record['rolls'] ?? []), array_keys(array_values($record['rolls'] ?? [])));
+    }
+
+    /**
+     * A raw value as its line shows it, along the roll's display range; the value itself
+     * where the roll shows its raw value.
+     *
+     * @param  array{min: int|float, max: int|float, displayMin: int|float|null, displayMax: int|float|null}  $roll
+     */
+    private static function shown(array $roll, int|float $raw): int|float|null
+    {
+        if ($roll['displayMin'] === null || $roll['displayMax'] === null) {
+            return null;
+        }
+
+        if ($roll['min'] === $roll['max']) {
+            return $roll['displayMax'];
+        }
+
+        return $roll['displayMin'] + ($raw - $roll['min']) * ($roll['displayMax'] - $roll['displayMin']) / ($roll['max'] - $roll['min']);
     }
 
     /**

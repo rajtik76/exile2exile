@@ -103,6 +103,34 @@ final class UniqueCatalog
     }
 
     /**
+     * The implicits a unique takes from its base: its base's, or each base's its options put
+     * it on, that base's coming with that option (Grand Spectrum on a Ruby or an Emerald).
+     *
+     * @param  array<string, mixed>  $unique
+     * @return list<array<string, mixed>>
+     */
+    private function baseImplicits(array $unique): array
+    {
+        $implicits = fn (string $base): array => $this->items?->tooltipItem($base)['implicits'] ?? [];
+
+        foreach ($unique['choices'] ?? [] as $choice) {
+            $bases = array_filter($choice['options'], static fn (array $option): bool => is_string($option['base'] ?? null));
+
+            if ($bases !== []) {
+                return array_merge([], ...array_map(
+                    static fn (array $option): array => array_map(
+                        static fn (string $id): array => ['id' => $id, 'when' => [$choice['id'] => [(string) $option['id']]]],
+                        $implicits($option['base']),
+                    ),
+                    array_values($bases),
+                ));
+            }
+        }
+
+        return array_map(static fn (string $id): array => ['id' => $id], $implicits((string) $unique['base']));
+    }
+
+    /**
      * A definition's lines of one kind at the options picked, each choice its first option
      * where `$picks` names none: item-core's `uniqueLines` rule (a line comes when every
      * choice its `when` names is picked to one of its options).
@@ -140,10 +168,16 @@ final class UniqueCatalog
         if ($this->shownNames === null) {
             $this->shownNames = [];
 
-            foreach ($this->data?->load('ggpk/uniques.json') ?? [] as $unique) {
-                $shown = (string) $unique['name'];
-                $this->shownNames[(string) ($unique['internalName'] ?? $shown)] = $shown;
-                $this->shownNames[$shown] = $shown;
+            $list = $this->data?->load('ggpk/uniques.json') ?? [];
+
+            // A shown name is always its own unique's; an internal name only where no unique
+            // shows that name.
+            foreach ($list as $unique) {
+                $this->shownNames[(string) $unique['name']] = (string) $unique['name'];
+            }
+
+            foreach ($list as $unique) {
+                $this->shownNames[(string) ($unique['internalName'] ?? $unique['name'])] ??= (string) $unique['name'];
             }
         }
 
@@ -159,9 +193,7 @@ final class UniqueCatalog
      */
     private function definition(string $key, array $unique): array
     {
-        $baseImplicits = ($unique['baseImplicits'] ?? false) === true
-            ? array_map(static fn (string $id): array => ['id' => $id], $this->items?->tooltipItem($unique['base'])['implicits'] ?? [])
-            : [];
+        $baseImplicits = ($unique['baseImplicits'] ?? false) === true ? $this->baseImplicits($unique) : [];
         $implicits = [...$baseImplicits, ...(is_array($unique['implicits'] ?? null) ? $unique['implicits'] : [])];
         unset($unique['baseImplicits'], $unique['implicits']);
 

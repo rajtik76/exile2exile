@@ -112,6 +112,21 @@ final class PlanConversion
     {
         $base = is_array($item['base'] ?? null) ? $item['base'] : null;
 
+        // A unique under the live data's key: the name the game shows, a name once on
+        // several bases ("Grand Spectrum, Ruby") the name with its base as an option.
+        if (($base['type'] ?? null) === 'unique' && is_string($base['id'] ?? null)) {
+            $key = $this->icons->uniqueKey($base['id']);
+
+            if (! $this->icons->knowsUnique($key) && str_contains($base['id'], ', ')) {
+                [$name, $baseName] = explode(', ', $base['id'], 2);
+                $key = $this->icons->uniqueKey($name);
+                $item['picks'] = ['base' => $baseName, ...(is_array($item['picks'] ?? null) ? $item['picks'] : [])];
+            }
+
+            $base = ['type' => 'unique', 'id' => $key];
+            $item['base'] = $base;
+        }
+
         if ($base !== null && ! $this->keepReference($base, 'item', $phase)) {
             return null;
         }
@@ -149,6 +164,10 @@ final class PlanConversion
         }
 
         $item['stats'] = $stats;
+        $item['jewels'] = array_map(
+            fn (mixed $jewel): ?array => is_array($jewel) ? $this->convertJewel($jewel, $phase) : null,
+            is_array($item['jewels'] ?? null) ? array_values($item['jewels']) : [],
+        );
 
         if (($base['type'] ?? null) === 'unique' && is_string($base['id'] ?? null)) {
             [$item['picks'], $item['uniqueMods']] = $this->convertUniqueMods($base['id'], $item, $phase);
@@ -210,6 +229,42 @@ final class PlanConversion
         }
 
         return $this->mods->modErrors($rarity, $stats, $this->icons->itemModDomain($id), $this->icons->itemTags($id), $this->icons->itemClass($id)) === [];
+    }
+
+    /**
+     * A jewel on the live data: gone with its base, its affixes kept while they still fit
+     * it, as an item's are.
+     *
+     * @param  array<string, mixed>  $jewel
+     * @return array<string, mixed>|null
+     */
+    private function convertJewel(array $jewel, ?string $phase): ?array
+    {
+        $base = is_array($jewel['base'] ?? null) ? $jewel['base'] : null;
+
+        if ($base === null || ! is_string($base['id'] ?? null) || ! $this->keepReference($base, 'item', $phase)) {
+            return null;
+        }
+
+        $stats = [];
+
+        foreach (is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [] as $stat) {
+            $converted = is_array($stat) ? $this->convertMod($stat, $phase) : null;
+
+            if ($converted === null) {
+                continue;
+            }
+
+            if (! $this->fits($base['id'], PlanItemSchema::rarityOf($base, [...$stats, $converted['stat']]), [...$stats, $converted['stat']])) {
+                $this->drop('mod', is_string($stat['text'] ?? null) ? $stat['text'] : '', $phase);
+
+                continue;
+            }
+
+            $stats[] = $converted['stat'];
+        }
+
+        return ['base' => $base, 'stats' => $stats];
     }
 
     /**

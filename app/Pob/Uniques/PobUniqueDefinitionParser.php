@@ -30,6 +30,16 @@ final class PobUniqueDefinitionParser
     /** Whole lines that flag the item, never a mod of it. */
     private const array FLAG_LINES = ['Corrupted', 'Mirrored', 'Historic', 'Sanctified', 'Twice Corrupted'];
 
+    /**
+     * The spec names of a block (`Name: value` lines that describe the unique, never a mod
+     * of it), as PoB's export reads them; `Has Alt Variant...` and `Selected ...` too.
+     */
+    private const array SPEC_NAMES = [
+        'Variant', 'Version', 'Sockets', 'League', 'Source', 'LevelReq', 'Requires Level',
+        'Base Implicits', 'Implicits', 'Allow Duplicate Variants', 'Base Type Id',
+        'Limited to', 'Radius', 'Crafted', 'Unreleased',
+    ];
+
     /** @var array<int, string> alt variant slot => its spec suffix */
     private const array ALT_SLOTS = [1 => '', 2 => ' Two', 3 => ' Three', 4 => ' Four', 5 => ' Five'];
 
@@ -87,7 +97,7 @@ final class PobUniqueDefinitionParser
         $afterBase = false;
 
         foreach ($lines as $line) {
-            if ($implicitsLeft === 0 && ! str_starts_with($line, '{') && preg_match('/^([A-Za-z ]+): (.+)$/', $line, $spec) === 1) {
+            if ($implicitsLeft === 0 && ! str_starts_with($line, '{') && preg_match('/^([A-Za-z ]+): (.+)$/', $line, $spec) === 1 && self::isSpec($spec[1])) {
                 [, $key, $value] = $spec;
                 $value = trim($value);
 
@@ -169,6 +179,12 @@ final class PobUniqueDefinitionParser
             'explicits' => $explicits,
             'choices' => $choices,
         ], static fn (mixed $value): bool => $value !== null && $value !== []) + ['explicits' => []];
+    }
+
+    /** Whether a `Name: value` line's name is a spec of the block, not a mod line ("Grants Skill: ..."). */
+    private static function isSpec(string $name): bool
+    {
+        return in_array($name, self::SPEC_NAMES, true) || str_starts_with($name, 'Has Alt Variant') || str_starts_with($name, 'Selected ');
     }
 
     /**
@@ -425,9 +441,20 @@ final class PobUniqueDefinitionParser
                 array_push($merged[$kind], ...array_map($withBase, $definition[$kind] ?? []));
             }
 
+            // A choice several bases share takes the options of each.
             foreach ($definition['choices'] ?? [] as $choice) {
-                if (! in_array($choice['id'], array_column($choices, 'id'), true)) {
+                $at = array_search($choice['id'], array_column($choices, 'id'), true);
+
+                if ($at === false) {
                     $choices[] = $choice;
+
+                    continue;
+                }
+
+                foreach ($choice['options'] as $option) {
+                    if (! in_array($option['id'], array_column($choices[$at]['options'], 'id'), true)) {
+                        $choices[$at]['options'][] = $option;
+                    }
                 }
             }
         }

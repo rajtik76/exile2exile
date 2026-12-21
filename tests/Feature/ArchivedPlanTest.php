@@ -6,6 +6,7 @@ use App\Services\TreeSnapshots;
 use App\Support\Planner\PlanSchema;
 use App\Tree\ClassCatalog;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 
 /*
@@ -224,4 +225,25 @@ test('icons that cannot be published do not keep a new era from going live', fun
 
     expect($releases->currentVersion())->toBe('5.0.0.1')
         ->and($releases->archivedVersions())->toBe(['4.5.5.0']);
+});
+
+test('converting a guide names its uniques as the live data does', function () {
+    $plan = archivedEraPlan();
+    $data = $plan->data;
+    $data['sections']['act-2']['items']['slots']['body']['base'] = ['type' => 'unique', 'id' => 'Kingsguard'];
+    $plan->update(['data' => $data]);
+
+    $disk = Storage::disk('game-data');
+    $items = json_decode((string) $disk->get('resources/poe2/ggpk/items.json'), true);
+    $items['The Biting Gale'] = ['icon' => 'Uniques/Kingsguard.png', 'rarity' => 'unique', 'category' => 'Body Armour'];
+    $disk->put('resources/poe2/ggpk/items.json', (string) json_encode($items));
+    $disk->put('resources/poe2/ggpk/uniques.json', (string) json_encode([
+        ['name' => 'The Biting Gale', 'internalName' => 'Kingsguard', 'category' => 'Body Armour', 'gearCategory' => 'Body Armour', 'variants' => []],
+    ]));
+
+    $this->get(route('planner.convert', $plan))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('plan.sections.act-2.items.slots.body.base', ['type' => 'unique', 'id' => 'The Biting Gale'])
+        );
 });
