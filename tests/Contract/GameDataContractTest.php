@@ -472,6 +472,17 @@ it('ships the tier ladders the advanced item view counts an affix\'s tier over',
         ->and($ladders['IncreasedMana1'] ?? null)->toHaveKeys(['domain', 'generationType', 'group', 'level', 'spawnWeights']);
 });
 
+it('ships the bones the server and the browser check a desecrated mod by', function () {
+    $bones = gameData('resources/poe2/ggpk/bones.json');
+    $classes = collect(gameData('resources/poe2/ggpk/items.json'))->pluck('itemClass')->unique();
+
+    expect($bones)->not->toBeEmpty()
+        ->and($bones[0])->toHaveKeys(['itemClasses', 'maxItemLevel', 'minModLevel', 'tag'])
+        ->and(gameData('public/tree/current/bones.json'))->toBe($bones)
+        ->and(collect($bones)->firstWhere('name', 'Altered Collarbone')['tag'] ?? null)->toBe('breach_desecration')
+        ->and(collect($bones)->flatMap(fn (array $bone): array => $bone['itemClasses'])->unique()->diff($classes)->all())->toBe([]);
+});
+
 it("writes a skill's quality bonus per level with the skill's own values in it", function () {
     $resolver = new IconResolver;
 

@@ -141,6 +141,8 @@ writeJson('runes', withPngArt(runes.data, ART_FIELDS.runes));
 writeJson('mods', mods);
 writeJson('implicit_mods', implicitMods);
 writeJson('unique_mods', uniqueMods);
+// The Abyssal bones (mod-extractor's `Bone`): which desecrated mods go on which item.
+writeJson('bones', modExtract.bones);
 // Every unique by the name the game shows, with its internal name: what unique data from elsewhere maps to.
 writeJson('uniques', uniqueList(items.data));
 
@@ -152,6 +154,9 @@ writeFileSync(join(TREE_PUBLIC, 'stat-descriptions.json'), JSON.stringify(statDe
 // The rungs of every tier ladder (mod-extractor's `ladders`): what the advanced (Alt)
 // item view counts a mod's tier over, without the whole mod data in the browser.
 writeFileSync(join(TREE_PUBLIC, 'mod-ladders.json'), JSON.stringify(modExtract.ladders));
+// The Abyssal bones, for the browser: item-core checks a desecrated mod by them, the
+// advanced view counts its tier with the tag they give.
+writeFileSync(join(TREE_PUBLIC, 'bones.json'), JSON.stringify(modExtract.bones));
 // The equipment panel the browser draws the paper doll on (paperdoll-extractor), its art by GGPK reference.
 writeFileSync(join(TREE_PUBLIC, 'paperdoll.json'), JSON.stringify(paperdoll.data));
 
@@ -258,7 +263,7 @@ console.log(
     `mods: ${mods.length} item affixes, ${Object.keys(implicitMods).length} implicit mods, ${Object.keys(uniqueMods).length} unique mods (${unresolvedImplicits.length} unresolved${unresolvedImplicits.length > 0 ? `: ${unresolvedImplicits.join(', ')}` : ''}), descriptions for ${Object.keys(statDescriptions[0].stats).length} mod and ${Object.keys(statDescriptions[1].stats).length} augment stats`,
 );
 
-// tooltips.json, stat-descriptions.json, mod-ladders.json and the GGPK JSON feed the cache-busting hash, and build-data can run
+// tooltips.json, stat-descriptions.json, mod-ladders.json, bones.json and the GGPK JSON feed the cache-busting hash, and build-data can run
 // without publish.mjs after it, so re-stamp once everything above succeeded. The patch
 // stays the published tree's: only publish.mjs moves it, together with the tree.
 restampData(patch);

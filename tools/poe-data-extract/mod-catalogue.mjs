@@ -350,7 +350,7 @@ function sameRolls(a, b) {
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @param {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]} sources
- * @returns {{mods: Array<{id: string, name: string, domain: string, domainId: number|null, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, sources?: Array<{itemClasses: string[], tags?: string[], source: string}>}>, skipped: string[]}}
+ * @returns {{mods: Array<{id: string, name: string, domain: string, domainId: number|null, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, spawnLevel: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, sources?: Array<{itemClasses: string[], tags?: string[], source: string}>}>, skipped: string[]}}
  */
 export function buildModCatalogue(modData, sources = []) {
     const mods = [];
@@ -394,6 +394,8 @@ export function buildModCatalogue(modData, sources = []) {
             type: mod.generationType === 'Prefix' ? 'prefix' : 'suffix',
             tier: mod.tier ?? null,
             level: mod.level ?? 0,
+            // The lowest item level it goes on at, which its level need not be (an abyss mod's is 1).
+            spawnLevel: mod.spawnLevel ?? mod.level ?? 0,
             // The rendered ranged line(s), e.g. "(170-179)% increased Physical Damage".
             stats,
             // The numeric ranges behind each `(min-max)` token, in text order, so the
