@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Storage;
  * the seam that turns an id back into its display data and enforces the game's rules
  * (per-rarity prefix/suffix counts, one mod per mutual-exclusion family, values in range,
  * and that the mod can even roll on the base).
+ *
+ * @phpstan-type ModSource array{itemClasses: list<string>, tags?: list<string>, source: string}
  */
 final class ModCatalogue
 {
@@ -60,12 +62,12 @@ final class ModCatalogue
     private const array INFLUENCE_TAGS = ['berserking', 'marksman', 'destruction', 'decay', 'chronomancy'];
 
     /**
-     * @var list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, essence?: bool, itemClasses?: list<string>}>|null
+     * @var list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
      */
     private ?array $mods = null;
 
     /**
-     * @var array<string, array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, essence?: bool, itemClasses?: list<string>}>|null
+     * @var array<string, array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
      */
     private ?array $byId = null;
 
@@ -160,7 +162,7 @@ final class ModCatalogue
      *
      * @param  ?string  $modDomain  the base's mod domain; null = match none
      * @param  list<string>  $baseTags  the base's mod-matching tags; empty = match none
-     * @param  ?string  $itemClass  the base's GGPK item class, gating essence-only mods; null = lenient
+     * @param  ?string  $itemClass  the base's GGPK item class, which a mod's sources name; null = lenient
      * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, desecrated: bool, essence: bool, genesis: bool, influence: bool, ladder: bool}>}>
      */
     public function search(?string $modDomain, array $baseTags, string $query, int $limit = 60, ?string $itemClass = null): array
@@ -191,6 +193,7 @@ final class ModCatalogue
             }
 
             $key = ($mod['group'] ?? $mod['id']).'|'.$mod['type'];
+            $source = $this->rollsNaturally($mod, $baseTags) ? null : $this->fittingSource($mod, $baseTags, $itemClass);
 
             $groups[$key] ??= [
                 'group' => $mod['group'] ?? $mod['id'],
@@ -213,18 +216,17 @@ final class ModCatalogue
                 'rolls' => $mod['rolls'],
                 ...self::tooltipFields($mod),
                 'families' => $mod['families'],
-                // A weight-gated-out tier reached the base through the ladder fallback,
-                // which is desecration's doing (a tier bump past the natural ceiling).
+                // A weight-gated-out tier no source puts there reached the base through
+                // the ladder fallback, which is desecration's doing (a tier bump past the
+                // natural ceiling).
                 'desecrated' => $this->isDesecratedOnly($mod, $baseTags)
-                    || (($mod['essence'] ?? false) !== true
-                        && ($this->matchingWeight($mod, $baseTags)['weight'] ?? 0) <= 0),
-                'essence' => ($mod['essence'] ?? false) === true,
+                    || ($source === null && ! $this->rollsNaturally($mod, $baseTags)),
+                'essence' => $source === 'essence',
                 'genesis' => $this->isGenesisOnly($mod, $baseTags),
                 'influence' => $this->isInfluenceOnly($mod, $baseTags),
                 // Reached only through the ladder fallback: callers preferring a
                 // directly gated variant (e.g. the import's reverse-match) rank these last.
-                'ladder' => ($mod['essence'] ?? false) !== true
-                    && ($this->matchingWeight($mod, $baseTags)['weight'] ?? 0) <= 0,
+                'ladder' => $source === null && ! $this->rollsNaturally($mod, $baseTags),
             ];
         }
 
@@ -266,7 +268,7 @@ final class ModCatalogue
      * @param  list<mixed>  $stats  the item's raw author modifiers (untrusted shape)
      * @param  ?string  $modDomain  the base's mod domain, or null when no base is chosen
      * @param  list<string>  $baseTags  the base's tags, or empty when no base is chosen
-     * @param  ?string  $itemClass  the base's GGPK item class, gating essence-only mods; null = lenient
+     * @param  ?string  $itemClass  the base's GGPK item class, which a mod's sources name; null = lenient
      * @return list<string>
      */
     public function modErrors(string $rarity, array $stats, ?string $modDomain = null, array $baseTags = [], ?string $itemClass = null): array
@@ -334,21 +336,19 @@ final class ModCatalogue
      * Heist, …) carry a positive default weight and would otherwise leak through the
      * tag gate alone.
      *
-     * A mod carrying a non-empty `itemClasses` list must also match the base's GGPK item
-     * class, tag weight notwithstanding - most mods carry none (unrestricted), but a
-     * cross-slot spawn tag (e.g. "runeforged", shared by every runeforged equipment
-     * slot) needs this AND on top of the tag OR to stay slot-scoped. Essence-only mods
-     * fail the weight gate by definition (an essence targets item classes directly and
-     * the mod's weights are all zero), so they rely on this same check exclusively. A
-     * null $itemClass (no base chosen, or a caller without class data) is lenient.
+     * A mod its weights keep off goes on where one of its `sources` puts it
+     * (mod-extractor's `ModSource`, `sourceFits`: the base's item class is one of the
+     * source's, and the base has one of its tags where it names any): an essence's, or
+     * the catalogue's own (the Runeforged gloves pool, trade-verified mods). A null
+     * $itemClass (no base chosen, or a caller without class data) is lenient.
      *
-     * Any other weight-gated-out tier falls back to its ladder: desecration bumps a
-     * mod past its natural ceiling, either into a tier that zeroes the slot's own tag
-     * (gloves take "% increased Energy Shield" to T4 naturally, the Well of Souls to
-     * T5+) or into a tier with no positive weight at all (Dexterity T9). Such a tier
-     * still lands wherever a sibling tier of the same ladder rolls naturally.
+     * Any other weight-gated-out tier, one without sources, falls back to its ladder:
+     * desecration bumps a mod past its natural ceiling, either into a tier that zeroes the
+     * slot's own tag (gloves take "% increased Energy Shield" to T4 naturally, the Well of
+     * Souls to T5+) or into a tier with no positive weight at all (Dexterity T9). Such a
+     * tier still lands wherever a sibling tier of the same ladder rolls naturally.
      *
-     * @param  array{id: string, domain: string, group: ?string, type: string, spawnWeights: list<array{tag: string, weight: int}>, essence?: bool, itemClasses?: list<string>}  $mod
+     * @param  array{id: string, domain: string, group: ?string, type: string, spawnWeights: list<array{tag: string, weight: int}>, sources?: list<ModSource>, itemClasses?: list<string>}  $mod
      * @param  list<string>  $baseTags
      * @param  ?array<string, true>  $naturalLadders  precomputed "group|type" keys with a
      *                                                naturally rolling tier on the base; null = scan per mod
@@ -359,46 +359,72 @@ final class ModCatalogue
             return false;
         }
 
-        // A positive tag weight is normally sufficient on its own, but a mod whose spawn
-        // tag is shared across every equipment slot (e.g. a runeforging-only pool gated
-        // on the cross-slot "runeforged" tag, not a slot-specific one) still needs its
-        // itemClasses list respected as an AND - not just for essence mods, otherwise a
-        // Gloves-only pool leaks onto a runeforged Body Armour too.
-        if (($this->matchingWeight($mod, $baseTags)['weight'] ?? 0) > 0) {
-            return $this->classAllows($mod, $itemClass);
+        if ($this->rollsNaturally($mod, $baseTags)) {
+            return true;
         }
 
-        if (($mod['essence'] ?? false) === true) {
-            return $this->classAllows($mod, $itemClass);
+        if (self::sourcesOf($mod) !== []) {
+            return $this->fittingSource($mod, $baseTags, $itemClass) !== null;
         }
 
         if (($mod['group'] ?? null) === null) {
             return false;
         }
 
-        // Same AND as the weight/essence branches above: a natural-ladder sibling's
-        // weight can come from an always-carried tag (desecration/genesis/influence,
-        // see matchingWeight()) that ignores baseTags entirely - without this gate, a
-        // mod sharing a group with such a sibling would roll on every item class
-        // regardless of its own itemClasses restriction.
-        $ladderRolls = $naturalLadders !== null
+        return $naturalLadders !== null
             ? isset($naturalLadders[$mod['group'].'|'.$mod['type']])
             : $this->ladderRollsOn($mod, $baseTags);
-
-        return $ladderRolls && $this->classAllows($mod, $itemClass);
     }
 
     /**
-     * Whether a mod's itemClasses allowlist (when it carries one) includes the base's
-     * GGPK item class - an empty list or an unknown base class means unrestricted.
+     * Whether the first of the mod's spawn weights whose tag the base has is positive.
      *
-     * @param  array{itemClasses?: list<string>}  $mod
+     * @param  array{spawnWeights: list<array{tag: string, weight: int}>}  $mod
+     * @param  list<string>  $baseTags
      */
-    private function classAllows(array $mod, ?string $itemClass): bool
+    private function rollsNaturally(array $mod, array $baseTags): bool
     {
+        return ($this->matchingWeight($mod, $baseTags)['weight'] ?? 0) > 0;
+    }
+
+    /**
+     * How the first of the mod's sources that puts it on the base is known ("essence",
+     * "trade listing", ...), or null when none does: the base's item class is one of the
+     * source's, and the base has one of its tags where it names any.
+     *
+     * @param  array{sources?: list<ModSource>, itemClasses?: list<string>}  $mod
+     * @param  list<string>  $baseTags
+     */
+    private function fittingSource(array $mod, array $baseTags, ?string $itemClass): ?string
+    {
+        foreach (self::sourcesOf($mod) as $source) {
+            $classFits = $itemClass === null || in_array($itemClass, $source['itemClasses'], true);
+            $tagFits = ! isset($source['tags']) || array_intersect($source['tags'], $baseTags) !== [];
+
+            if ($classFits && $tagFits) {
+                return $source['source'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A mod's sources. Data extracted before them gated an essence-only mod by its
+     * `itemClasses` alone, which reads as one essence source.
+     *
+     * @param  array{sources?: list<ModSource>, itemClasses?: list<string>}  $mod
+     * @return list<ModSource>
+     */
+    private static function sourcesOf(array $mod): array
+    {
+        if (isset($mod['sources'])) {
+            return $mod['sources'];
+        }
+
         $classes = $mod['itemClasses'] ?? [];
 
-        return $classes === [] || $itemClass === null || in_array($itemClass, $classes, true);
+        return $classes !== [] ? [['itemClasses' => $classes, 'source' => 'essence']] : [];
     }
 
     /**
@@ -559,10 +585,11 @@ final class ModCatalogue
 
     /**
      * The client-facing projection of a stored mod: its lines and rolls, and where it rolls
-     * (domain, spawn weights, families), which poe2-toolkit's assembleItem checks an item by.
+     * (domain, spawn weights, sources, families), which poe2-toolkit's assembleItem checks an
+     * item by.
      *
-     * @param  array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, essence?: bool, itemClasses?: list<string>}  $mod
-     * @return array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>}
+     * @param  array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}  $mod
+     * @return array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, sources: list<ModSource>}
      */
     private function present(array $mod): array
     {
@@ -579,6 +606,7 @@ final class ModCatalogue
             ...self::tooltipFields($mod),
             'families' => $mod['families'],
             'spawnWeights' => $mod['spawnWeights'],
+            'sources' => self::sourcesOf($mod),
         ];
     }
 
@@ -604,7 +632,7 @@ final class ModCatalogue
     }
 
     /**
-     * @return array<string, array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, essence?: bool, itemClasses?: list<string>}>
+     * @return array<string, array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>
      */
     private function index(): array
     {
@@ -622,7 +650,7 @@ final class ModCatalogue
     }
 
     /**
-     * @return list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, essence?: bool, itemClasses?: list<string>}>
+     * @return list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>
      */
     private function all(): array
     {
@@ -639,7 +667,7 @@ final class ModCatalogue
                 return [];
             }
 
-            /** @var list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, essence?: bool, itemClasses?: list<string>}> $decoded */
+            /** @var list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}> $decoded */
             return $decoded;
         });
     }

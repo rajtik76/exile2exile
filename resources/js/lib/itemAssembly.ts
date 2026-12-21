@@ -13,6 +13,7 @@ import type {
     ItemParts,
     ItemProblem,
 } from '@poe2-toolkit/item-core';
+import type { ModSource } from '@poe2-toolkit/mod-extractor/rolls';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import { equipmentData, itemInstance } from '@/lib/paperdoll';
 import type { ReferenceMap } from '@/lib/planReferences';
@@ -85,7 +86,11 @@ export function itemProblems(
     const data = {
         ...equipment,
         mods: { ...equipment.mods },
-    } as unknown as AssembleData & { mods: Record<string, AssembleMod> };
+        modSources: [] as ModSource[],
+    } as unknown as AssembleData & {
+        mods: Record<string, AssembleMod>;
+        modSources: ModSource[];
+    };
     const ids = [
         ...item.stats,
         ...(item.jewels ?? []).flatMap((jewel) => jewel?.stats ?? []),
@@ -99,6 +104,9 @@ export function itemProblems(
         }
 
         data.mods[id] = { ...data.mods[id], ...mod };
+        data.modSources.push(
+            ...(mods[id].sources ?? []).map((source) => ({ mod: id, ...source })),
+        );
     }
 
     try {

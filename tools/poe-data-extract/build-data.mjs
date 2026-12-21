@@ -26,11 +26,12 @@ import { Worker } from 'node:worker_threads';
 import { createCdnSource } from '@poe2-toolkit/ggpk';
 import { uniqueList } from '@poe2-toolkit/item-extractor';
 import { buildModDescriptions } from '@poe2-toolkit/mod-extractor';
+import { checkModSources } from '@poe2-toolkit/mod-extractor/rolls';
 import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
-import { buildModCatalogue, buildImplicitMods, buildUniqueMods } from './mod-catalogue.mjs';
+import { buildModCatalogue, buildImplicitMods, buildUniqueMods, modSources } from './mod-catalogue.mjs';
 import { GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
 import { restampData } from './tree/stamp.mjs';
 
@@ -87,8 +88,17 @@ const [tooltips, paperdoll, items, gems, runes, modExtract] = await Promise.all(
 ]);
 const modData = modExtract.data;
 
+// The ways mods go on items their spawn weights keep them off: a source naming a mod the
+// data lacks, or no affix, is a stale overlay entry and fails the run.
+const sources = modSources(modData);
+const sourceIssues = checkModSources(modData, sources);
+
+if (sourceIssues.length > 0) {
+    throw new Error(`mod sources that do not fit the data:\n  ${sourceIssues.map(({ mod, problem, source }) => `${mod}: ${problem} (${source})`).join('\n  ')}`);
+}
+
 // The explicit-affix catalogue (item prefix/suffix mods) the modifier picker searches.
-const { mods, skipped: skippedMods } = buildModCatalogue(modData);
+const { mods, skipped: skippedMods } = buildModCatalogue(modData, sources);
 
 if (skippedMods.length > 0) {
     console.log(

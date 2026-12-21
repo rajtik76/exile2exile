@@ -11,6 +11,8 @@
  * ranged rolls, matched to their `(min-max)` tokens in text order.
  */
 
+import type { ModSource } from '@poe2-toolkit/mod-extractor/rolls';
+
 /** One roll's numeric range (min == max for a fixed roll). */
 export interface ModRoll {
     /** The GGPK stat id this roll feeds (`local_armour_and_evasion_+%`), the key the
@@ -44,6 +46,8 @@ export interface ModInfo {
     /** The domain it rolls in and its spawn weights: where it rolls (item-core's assembleItem reads them). */
     domain?: string;
     spawnWeights?: { tag: string; weight: number }[];
+    /** The ways it goes on items its spawn weights keep it off: mod-extractor's `ModSource`s, without the id. */
+    sources?: Omit<ModSource, 'mod'>[];
 }
 
 /** Resolved mods keyed by `Mods.Id`. */

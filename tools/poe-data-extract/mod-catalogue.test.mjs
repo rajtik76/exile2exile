@@ -1,9 +1,9 @@
 // Unit tests for the mod catalogue's pure transforms: display-scale rolls and the
-// craft-only (desecrated/essence) flags on catalogue entries. No CDN or table I/O.
+// desecrated flag and the mod sources on catalogue entries. No CDN or table I/O.
 
 import { describe, expect, it } from 'vitest';
 
-import { buildModCatalogue, buildUniqueMods, toDisplayRolls } from './mod-catalogue.mjs';
+import { appModSources, buildModCatalogue, buildUniqueMods, modSources, toDisplayRolls } from './mod-catalogue.mjs';
 
 describe('toDisplayRolls', () => {
     it('takes the range the line shows and keeps the raw value of a roll no line shows', () => {
@@ -23,7 +23,7 @@ describe('toDisplayRolls', () => {
     });
 });
 
-describe('buildModCatalogue craft-only flags', () => {
+describe('buildModCatalogue', () => {
     const base = {
         name: null,
         group: 'G',
@@ -41,23 +41,18 @@ describe('buildModCatalogue craft-only flags', () => {
         });
 
         expect(mods).toHaveLength(1);
-        expect(mods[0]).toMatchObject({ id: 'BoneMod', domain: 'Item', type: 'suffix', desecrated: true, essence: false });
+        expect(mods[0]).toMatchObject({ id: 'BoneMod', domain: 'Item', type: 'suffix', desecrated: true });
     });
 
-    it('flags essence-only mods (no positive weight) and carries their item classes', () => {
-        const { mods } = buildModCatalogue({
+    it('lists the sources of a mod under it, without its id', () => {
+        const data = {
             EssenceOnly: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }], essenceItemClasses: ['Crossbow', 'Bow'] },
-        });
+            Plain: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 1 }] },
+        };
+        const { mods } = buildModCatalogue(data, modSources(data));
 
-        expect(mods[0]).toMatchObject({ essence: true, itemClasses: ['Crossbow', 'Bow'], desecrated: false });
-    });
-
-    it('keeps an essence-granted mod natural when it also rolls naturally', () => {
-        const { mods } = buildModCatalogue({
-            NaturalTier: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'ring', weight: 500 }, { tag: 'default', weight: 0 }], essenceItemClasses: ['Body Armour'] },
-        });
-
-        expect(mods[0]).toMatchObject({ essence: false, itemClasses: [] });
+        expect(mods.find((mod) => mod.id === 'EssenceOnly').sources).toEqual([{ itemClasses: ['Crossbow', 'Bow'], source: 'essence' }]);
+        expect(mods.find((mod) => mod.id === 'Plain')).not.toHaveProperty('sources');
     });
 
     it('still excludes foreign domains and non-affix generation types', () => {
@@ -69,66 +64,6 @@ describe('buildModCatalogue craft-only flags', () => {
         expect(mods).toEqual([]);
     });
 
-    it('injects the runeforged-gloves overlay weight before the native default entry', () => {
-        // The app's matchingWeight() (App\Pob\ModCatalogue) takes the FIRST spawnWeight
-        // entry whose tag the base carries - GGG's own first-match semantics. Every
-        // native HandWraps* mod already starts with an unconditional
-        // {tag: "default", weight: 0}; appended after it, the injected runeforged
-        // weight would never be reached. Regression for that exact bug.
-        const { mods } = buildModCatalogue({
-            HandWrapsAddedColdDamage9: {
-                ...base,
-                domain: 'Item',
-                generationType: 'Prefix',
-                spawnWeights: [{ tag: 'default', weight: 0 }],
-            },
-        });
-
-        expect(mods[0].spawnWeights).toEqual([
-            { tag: 'runeforged', weight: 1 },
-            { tag: 'default', weight: 0 },
-        ]);
-    });
-
-    it('injects the trade-verified overlay weight and itemClasses for a signal-less mod', () => {
-        const { mods } = buildModCatalogue({
-            LifeLeechPermyriadLocalEssence1: {
-                ...base,
-                domain: 'Item',
-                generationType: 'Suffix',
-                spawnWeights: [{ tag: 'default', weight: 0 }],
-            },
-        });
-
-        expect(mods[0]).toMatchObject({
-            spawnWeights: [
-                { tag: 'warstaff', weight: 1 },
-                { tag: 'default', weight: 0 },
-            ],
-            itemClasses: ['Warstaff'],
-        });
-    });
-
-    it('injects multiple trade-verified overlay tags and itemClasses when a mod is confirmed on more than one class', () => {
-        const { mods } = buildModCatalogue({
-            GlobalChaosSpellGemsLevel1: {
-                ...base,
-                domain: 'Item',
-                generationType: 'Prefix',
-                spawnWeights: [{ tag: 'default', weight: 0 }],
-            },
-        });
-
-        expect(mods[0]).toMatchObject({
-            spawnWeights: [
-                { tag: 'wand', weight: 1 },
-                { tag: 'staff', weight: 1 },
-                { tag: 'default', weight: 0 },
-            ],
-            itemClasses: ['Wand', 'Staff'],
-        });
-    });
-
     it('skips mods the renderer produced no stat line for, and reports them', () => {
         const { mods, skipped } = buildModCatalogue({
             Rendered: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 1 }] },
@@ -137,6 +72,33 @@ describe('buildModCatalogue craft-only flags', () => {
 
         expect(mods.map((mod) => mod.id)).toEqual(['Rendered']);
         expect(skipped).toEqual(['Unrendered']);
+    });
+});
+
+describe('appModSources', () => {
+    const mod = { domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }] };
+
+    it('puts the runeforged-gloves pool on gloves that carry the runeforged tag', () => {
+        expect(appModSources({ HandWrapsAddedColdDamage9: mod, HandWrapsAbyssMod1: mod }).filter((source) => source.mod.startsWith('HandWraps') && source.tags?.includes('runeforged'))).toEqual([
+            { mod: 'HandWrapsAddedColdDamage9', itemClasses: ['Gloves'], tags: ['runeforged'], source: 'Path of Building (Runeforged gloves)' },
+        ]);
+    });
+
+    it('gives a trade-verified mod one source per class it was seen on', () => {
+        expect(appModSources({ GlobalChaosSpellGemsLevel1: mod }).filter((source) => source.mod === 'GlobalChaosSpellGemsLevel1')).toEqual([
+            { mod: 'GlobalChaosSpellGemsLevel1', itemClasses: ['Wand'], tags: ['wand'], source: 'trade listing' },
+            { mod: 'GlobalChaosSpellGemsLevel1', itemClasses: ['Staff'], tags: ['staff'], source: 'trade listing' },
+        ]);
+    });
+
+    it('gives an Alloy tier its sibling\'s essence classes', () => {
+        const sources = appModSources({ AlloyLocalWardIncreasePercent1: { ...mod, essenceItemClasses: ['Gloves', 'Boots'] }, AlloyLocalWardIncreasePercent2: mod });
+
+        expect(sources.find((source) => source.mod === 'AlloyLocalWardIncreasePercent2')).toEqual({
+            mod: 'AlloyLocalWardIncreasePercent2',
+            itemClasses: ['Gloves', 'Boots'],
+            source: 'tier sibling of AlloyLocalWardIncreasePercent1',
+        });
     });
 });
 
