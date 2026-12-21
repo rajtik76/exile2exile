@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { buildModCatalogue, toDisplayRolls } from './mod-catalogue.mjs';
+import { buildModCatalogue, buildUniqueMods, toDisplayRolls } from './mod-catalogue.mjs';
 
 describe('toDisplayRolls', () => {
     it('takes the range the line shows and keeps the raw value of a roll no line shows', () => {
@@ -137,5 +137,21 @@ describe('buildModCatalogue craft-only flags', () => {
 
         expect(mods.map((mod) => mod.id)).toEqual(['Rendered']);
         expect(skipped).toEqual(['Unrendered']);
+    });
+});
+
+describe('buildUniqueMods', () => {
+    it('keeps the unique and corruption mods of an item domain, and the desecrated ones', () => {
+        const mod = (domain, generationType) => ({ domain, generationType, stats: [], rolls: [] });
+        const mods = buildUniqueMods({
+            UniqueIncreasedMana9: mod('Item', 'Unique'),
+            UniqueFlask1: mod('Flask', 'Unique'),
+            CorruptionLife1: mod('Item', 'Corrupted'),
+            UnveiledLife1: mod('Unveiled', 'Prefix'),
+            IncreasedLife1: mod('Item', 'Prefix'),
+            MonsterUnique1: mod('Monster', 'Unique'),
+        });
+
+        expect(Object.keys(mods)).toEqual(['UniqueIncreasedMana9', 'UniqueFlask1', 'CorruptionLife1', 'UnveiledLife1']);
     });
 });

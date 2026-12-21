@@ -30,7 +30,7 @@ import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
-import { buildModCatalogue, buildImplicitMods } from './mod-catalogue.mjs';
+import { buildModCatalogue, buildImplicitMods, buildUniqueMods } from './mod-catalogue.mjs';
 import { GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
 import { restampData } from './tree/stamp.mjs';
 
@@ -103,11 +103,14 @@ const { mods: implicitMods, unresolved: unresolvedImplicits } = buildImplicitMod
     modData,
 );
 
+// The mods a unique can carry; its definition (Path of Building's mod ids) picks among them.
+const uniqueMods = buildUniqueMods(modData);
+
 // The stat descriptions the item tooltip writes rolled mods and socketed augments
 // through (tooltip-core's `[mods, runes]`): the mods only those an item can carry (the
-// affixes and the implicits), the augments every one rune-extractor has.
+// affixes, the implicits and the uniques' own), the augments every one rune-extractor has.
 const itemModData = Object.fromEntries(
-    [...mods.map((mod) => mod.id), ...Object.keys(implicitMods)].map((id) => [id, modData[id]]),
+    [...mods.map((mod) => mod.id), ...Object.keys(implicitMods), ...Object.keys(uniqueMods)].map((id) => [id, modData[id]]),
 );
 const statDescriptions = [await buildModDescriptions(source, itemModData), runes.descriptions];
 
@@ -127,6 +130,7 @@ writeJson('gem_scaling', gems.data.scaling);
 writeJson('runes', withPngArt(runes.data, ART_FIELDS.runes));
 writeJson('mods', mods);
 writeJson('implicit_mods', implicitMods);
+writeJson('unique_mods', uniqueMods);
 // Every unique by the name the game shows, with its internal name: what unique data from elsewhere maps to.
 writeJson('uniques', uniqueList(items.data));
 
@@ -239,7 +243,7 @@ console.log(
     `tree tooltips: ${Object.keys(tooltips.data.keywords).length} keyword popups, ${Object.keys(tooltips.data.anointments).length} anointments (${tooltips.icons.report.packed} icons from GGPK)`,
 );
 console.log(
-    `mods: ${mods.length} item affixes, ${Object.keys(implicitMods).length} implicit mods (${unresolvedImplicits.length} unresolved${unresolvedImplicits.length > 0 ? `: ${unresolvedImplicits.join(', ')}` : ''}), descriptions for ${Object.keys(statDescriptions[0].stats).length} mod and ${Object.keys(statDescriptions[1].stats).length} augment stats`,
+    `mods: ${mods.length} item affixes, ${Object.keys(implicitMods).length} implicit mods, ${Object.keys(uniqueMods).length} unique mods (${unresolvedImplicits.length} unresolved${unresolvedImplicits.length > 0 ? `: ${unresolvedImplicits.join(', ')}` : ''}), descriptions for ${Object.keys(statDescriptions[0].stats).length} mod and ${Object.keys(statDescriptions[1].stats).length} augment stats`,
 );
 
 // tooltips.json, stat-descriptions.json, mod-ladders.json and the GGPK JSON feed the cache-busting hash, and build-data can run

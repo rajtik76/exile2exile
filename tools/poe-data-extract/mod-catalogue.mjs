@@ -475,3 +475,27 @@ export function buildImplicitMods(items, modData) {
 
     return { mods, unresolved: [...unresolved].sort() };
 }
+
+/** The generation types a unique's own mods are of: its fixed mods, and those corruption gives. */
+const UNIQUE_GENERATION_TYPES = new Set(['Unique', 'Corrupted']);
+
+/** The mod domains an item's mods are of, a unique's included. */
+const ITEM_DOMAINS = new Set(['Item', 'Flask', 'Base Jewel', 'Abyss Jewel', 'Atlas', 'Unveiled']);
+
+/**
+ * The mods a unique can carry, whole, as mod-extractor writes them: the game's data does not
+ * say which unique has which, so a unique's definition (Path of Building's mod ids) picks
+ * among them, and poe2-toolkit reads them as `data.mods` (rolls, families, levels) and the
+ * tooltip draws their lines. Every unique or corruption mod of an item domain, and every
+ * desecrated (unveiled) mod.
+ *
+ * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
+ * @returns {Record<string, import('@poe2-toolkit/mod-extractor').Mod>}
+ */
+export function buildUniqueMods(modData) {
+    return Object.fromEntries(
+        Object.entries(modData).filter(
+            ([, mod]) => ITEM_DOMAINS.has(mod.domain) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || mod.domain === 'Unveiled'),
+        ),
+    );
+}
