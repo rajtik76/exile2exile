@@ -53,3 +53,23 @@ test('an item copied from the game: its skill and implicits, its explicits, not 
         ->and($item->corrupted)->toBeFalse()
         ->and($item->socketCount)->toBe(1);
 });
+
+test("an item copied from the game: what its runes add, the advanced form's ranges and the marker taken off", function () {
+    $lines = app(GameItemText::class)->runeLines(implode("\n", [
+        'Item Class: Belts',
+        'Rarity: Rare',
+        'Doom Cord',
+        'Wide Belt',
+        '--------',
+        'Sockets: S S',
+        '--------',
+        'Item Level: 65',
+        '--------',
+        '+14% to Lightning Resistance (rune)',
+        '10(8-12)% increased Armour (rune)',
+        '--------',
+        '+53 to maximum Mana',
+    ]));
+
+    expect($lines)->toBe(['+14% to Lightning Resistance', '10% increased Armour']);
+});

@@ -19,7 +19,7 @@ use InvalidArgumentException;
  * explicits; a later one is its flavour or its description. The advanced form adds a
  * `{ Prefix Modifier "Hale" (Tier: 1) ... }` line ahead of each mod and its range after each
  * value (`31(25-34)`), both left out here. The game names no rune it holds: only how many
- * sockets it has (`Sockets: S S`).
+ * sockets it has (`Sockets: S S`) and what its runes add ({@see runeLines}).
  */
 final readonly class GameItemText
 {
@@ -123,6 +123,27 @@ final readonly class GameItemText
             sanctified: in_array('Sanctified', $lines, true),
             socketCount: $sockets === null ? 0 : substr_count(strtoupper($sockets), 'S'),
         );
+    }
+
+    /**
+     * The lines a copied item's socketed augments add (`(rune)`, the marker taken off):
+     * the game names no augment, only what they add, summed.
+     *
+     * @return list<string>
+     */
+    public function runeLines(string $text): array
+    {
+        $lines = [];
+
+        foreach (preg_split('/\r\n|\r|\n/', trim($text)) ?: [] as $line) {
+            $mod = self::modLine(trim($line));
+
+            if ($mod !== null && $mod[1] === 'rune') {
+                $lines[] = $mod[0];
+            }
+        }
+
+        return $lines;
     }
 
     /**

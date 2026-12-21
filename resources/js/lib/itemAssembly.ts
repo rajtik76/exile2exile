@@ -14,6 +14,8 @@ import type {
     ItemProblem,
 } from '@poe2-toolkit/item-core';
 import type { ModSource } from '@poe2-toolkit/mod-extractor/rolls';
+import { augmentsFromLines } from '@poe2-toolkit/tooltip-core';
+import type { ItemInstanceData } from '@poe2-toolkit/tooltip-core';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import { equipmentData, itemInstance } from '@/lib/paperdoll';
 import type { ReferenceMap } from '@/lib/planReferences';
@@ -119,6 +121,45 @@ export function itemProblems(
         }
 
         throw error;
+    }
+}
+
+/**
+ * The ways to fill a pasted item's sockets with the augments its rune lines say it holds
+ * (tooltip-core's `augmentsFromLines`: the copied text names no augment, only what they
+ * add), fewest augments first; several where the lines cannot tell them apart. `runes` are
+ * the augments to look among. Null where it cannot be read: no known base, no stat
+ * descriptions yet.
+ */
+export function socketFillings(
+    item: ItemPlan,
+    map: ReferenceMap,
+    mods: ModMap,
+    descriptions: readonly StatDescriptions[] | null,
+    runes: ReferenceMap,
+    lines: readonly string[],
+): (string | null)[][] | null {
+    const instance = itemInstance(item, map, mods, descriptions);
+
+    if (!instance || descriptions === null) {
+        return null;
+    }
+
+    const augments = Object.fromEntries(
+        Object.values(runes).flatMap((rune) =>
+            rune.augment ? [[rune.name, rune.augment]] : [],
+        ),
+    );
+    const data = {
+        ...equipmentData([item], map, mods),
+        augments,
+        descriptions,
+    } as unknown as ItemInstanceData;
+
+    try {
+        return augmentsFromLines(data, instance, lines);
+    } catch {
+        return null;
     }
 }
 

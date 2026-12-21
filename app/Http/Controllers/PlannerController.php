@@ -125,8 +125,9 @@ class PlannerController extends Controller
     /**
      * An item copied from the game (Ctrl+C on it), read into the planner's shape for the
      * slot it is pasted in: its mods matched as an imported build's are, its references
-     * and catalogue mods beside it. Whether the item is one the game can have is
-     * poe2-toolkit's rule (`assembleItem`), checked by the editor before it takes it.
+     * and catalogue mods beside it, and its rune lines with every augment to find its runes
+     * among. Whether the item is one the game can have is poe2-toolkit's rule
+     * (`assembleItem`), checked by the editor before it takes it.
      */
     public function pasteItem(Request $request, GameItemText $parser, PobPlanMapper $mapper, IconResolver $icons, ModCatalogue $catalogue): JsonResponse
     {
@@ -164,11 +165,19 @@ class PlannerController extends Controller
             }
         }
 
+        $runeLines = $parser->runeLines($validated['text']);
+
         return response()->json([
             'item' => $item,
             'dropped' => $mapper->droppedMods()[$validated['slot']] ?? [],
             'references' => (object) $references,
             'mods' => (object) $mods,
+            // What its runes add and how many sockets hold them (a stored item keeps no
+            // empty socket): the editor finds the runes among every augment's
+            // (poe2-toolkit's augmentsFromLines), as the game names none.
+            'runeLines' => $runeLines,
+            'socketCount' => $equipped->socketCount ?? 0,
+            'runes' => (object) ($runeLines !== [] ? $icons->runeReferences() : []),
         ]);
     }
 

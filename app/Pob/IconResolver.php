@@ -340,6 +340,28 @@ final readonly class IconResolver
     }
 
     /**
+     * Every augment's reference (rune, soul core, idol), keyed as the planner's reference
+     * map keys them (`rune:<name>`): what the editor finds the augments of a pasted item's
+     * rune lines among.
+     *
+     * @return array<string, ReferenceEntry>
+     */
+    public function runeReferences(): array
+    {
+        $references = [];
+
+        foreach (array_keys($this->runes->all()) as $name) {
+            $reference = $this->references->resolve('rune', (string) $name);
+
+            if ($reference !== null) {
+                $references['rune:'.$name] = $reference;
+            }
+        }
+
+        return $references;
+    }
+
+    /**
      * Icon for a rune (soul core). Runes carry no art of their own - the icon lives
      * on the matching SoulCore base type in the item table, keyed by the same name.
      */
