@@ -29,6 +29,8 @@ beforeEach(function () {
                 'UniqueIncreasedLife1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+(80-120) to maximum Life'], 'rolls' => [['stat' => 'base_maximum_life', 'min' => 80, 'max' => 120]]],
                 'UniqueAllAttributes1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+(10-15) to all Attributes'], 'rolls' => [['stat' => 'additional_all_attributes', 'min' => 10, 'max' => 15]]],
                 'UniqueGrantsHeraldOfAsh1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => [], 'rolls' => [], 'grantedSkills' => [['gem' => 'SkillGemHeraldOfAsh', 'name' => 'Herald of Ash', 'icon' => 'Skills/HeraldOfAsh.dds', 'maxLevel' => 20]]],
+                // Its gem named apart from the skill its line names.
+                'UniqueGrantsRequiem1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => [], 'rolls' => [], 'grantedSkills' => [['gem' => 'SkillGemRequiem', 'name' => 'Requiem', 'skillName' => 'Compose Requiem', 'icon' => null, 'maxLevel' => 20]]],
             ],
             'resources/poe2/ggpk/gems.json' => [
                 'SkillGemManaDrain' => ['name' => 'Mana Drain', 'skillName' => 'Mana Drain', 'icon' => 'Skills/ManaDrain.png', 'maxLevel' => 20],
@@ -230,13 +232,13 @@ test("an option shows the art variant its label names, the variants' order where
 test("a definition's Grants Skill lines: a mod's skill goes, a skill no mod grants names its gem", function () {
     app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand([
         'implicits' => [['text' => 'Grants Skill: Level (1-20) Mana Drain']],
-        'explicits' => [['id' => 'UniqueGrantsHeraldOfAsh1'], ['text' => 'Grants Skill: Herald of Ash'], ['text' => 'Grants Skill: Unheard Of']],
+        'explicits' => [['id' => 'UniqueGrantsHeraldOfAsh1'], ['text' => 'Grants Skill: Herald of Ash'], ['id' => 'UniqueGrantsRequiem1'], ['text' => 'Grants Skill: Compose Requiem'], ['text' => 'Grants Skill: Unheard Of']],
     ])], 'repo@sha');
 
     $reference = app(IconResolver::class)->resolveReference('unique', 'Constricting Command');
 
-    expect($reference['definition']['explicits'])->toBe([['id' => 'UniqueGrantsHeraldOfAsh1'], ['text' => 'Grants Skill: Unheard Of']])
+    expect($reference['definition']['explicits'])->toBe([['id' => 'UniqueGrantsHeraldOfAsh1'], ['id' => 'UniqueGrantsRequiem1'], ['text' => 'Grants Skill: Unheard Of']])
         ->and($reference['definition']['implicits'])->toContain(['skill' => 'SkillGemManaDrain'])
         ->and($reference['gems'])->toBe(['SkillGemManaDrain' => ['name' => 'Mana Drain', 'skillName' => 'Mana Drain', 'icon' => 'Skills/ManaDrain.png', 'maxLevel' => 20]])
-        ->and($reference['tooltip'])->toBe("Grants Skill: Herald of Ash\nGrants Skill: Unheard Of");
+        ->and($reference['tooltip'])->toBe("Grants Skill: Herald of Ash\nGrants Skill: Compose Requiem\nGrants Skill: Unheard Of");
 });

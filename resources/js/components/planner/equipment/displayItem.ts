@@ -3,6 +3,7 @@ import type { CoreAugment, CoreBase } from '@poe2-toolkit/item-core';
 import { itemInstanceInput } from '@poe2-toolkit/tooltip-core';
 import type {
     TooltipAugment,
+    TooltipItemGrantedSkill,
     TooltipItemMod,
     TooltipRarity,
 } from '@poe2-toolkit/tooltip-core';
@@ -127,6 +128,51 @@ function shownRanges(
     );
 }
 
+/** A "Grants Skill" line: its level, a number or a range, and the skill. */
+const GRANTS_SKILL = /^Grants Skill: (?:Level (\S+) )?(.+)$/;
+
+/**
+ * A unique's tooltip with its "Grants Skill" text lines (a skill no gem of the data has,
+ * so its definition keeps the line as text) drawn as its skills, named alone, a level only
+ * where the line has a single one.
+ */
+function withTextSkills(source: ItemTooltipSource): ItemTooltipSource {
+    const skills: TooltipItemGrantedSkill[] = [];
+    const kept = (mods: readonly TooltipItemMod[] | undefined) =>
+        mods?.filter((mod) => {
+            const match =
+                typeof mod === 'object' && 'text' in mod
+                    ? GRANTS_SKILL.exec(mod.text)
+                    : null;
+
+            if (match) {
+                const [, level, name] = match;
+
+                skills.push({
+                    name,
+                    ...(level !== undefined && /^\d+$/.test(level)
+                        ? { level: Number(level) }
+                        : {}),
+                });
+            }
+
+            return !match;
+        });
+    const implicits = kept(source.implicits);
+    const explicits = kept(source.explicits);
+
+    if (skills.length === 0) {
+        return source;
+    }
+
+    return {
+        ...source,
+        implicits,
+        explicits,
+        grantedSkills: [...(source.grantedSkills ?? []), ...skills],
+    };
+}
+
 /**
  * A unique's tooltip, as tooltip-core builds it from the unique as item-core holds it
  * (`itemInstanceInput`): its definition at its options picked, each mod at its planned
@@ -166,7 +212,8 @@ function uniqueTooltip(
 
     if (data && instance && input) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { kind, descriptions, ...source } = input;
+        const { kind, descriptions, ...built } = input;
+        const source = withTextSkills(built);
 
         return item
             ? source

@@ -439,6 +439,28 @@ test("a unique's skill lines are its granted skills, in place of its base's", ()
     expect(lines(display, 'implicits')).toEqual([]);
 });
 
+test("a unique's Grants Skill line no gem has is its skill named alone", () => {
+    const display = referenceToDisplayItem(
+        uniqueRef({
+            baseType: 'Viper Cap',
+            item: VIPER_CAP,
+            baseItems: { 'Viper Cap': VIPER_CAP },
+            uniqueItem: null,
+            definition: {
+                unique: 'Constricting Command',
+                base: 'Viper Cap',
+                implicits: [{ text: 'Grants Skill: Level 15 Raise Shield' }],
+                explicits: [],
+            },
+        }),
+    );
+
+    expect(display.tooltip.grantedSkills).toEqual([
+        { name: 'Raise Shield', level: 15 },
+    ]);
+    expect(lines(display, 'implicits')).toEqual([]);
+});
+
 test("a rune not resolved adds no slots: the others' lines still show for the item's", () => {
     const rune = (id: string): PlanReference => ({
         type: 'rune',

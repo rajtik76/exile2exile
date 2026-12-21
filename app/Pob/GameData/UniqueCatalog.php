@@ -169,8 +169,9 @@ final class UniqueCatalog
         $names = [];
 
         foreach ($this->mods?->mods($ids) ?? [] as $mod) {
+            // A line names the skill (`skillName`), else its gem.
             foreach (is_array($mod['grantedSkills'] ?? null) ? $mod['grantedSkills'] : [] as $skill) {
-                $names[] = (string) ($skill['name'] ?? '');
+                array_push($names, ...array_filter([$skill['skillName'] ?? null, $skill['name'] ?? null], is_string(...)));
             }
         }
 
