@@ -59,8 +59,8 @@ export function validPicks(
 
 /**
  * The data of a unique reference: the bases its options put it on, its own entry (its
- * flavour), the mods its definition names, the definition itself, and the augments in
- * its sockets. Null for a unique without a definition.
+ * flavour), the mods its definition names, the gems its skill lines name, the definition
+ * itself, and the augments in its sockets. Null for a unique without a definition.
  */
 export function uniqueData(
     reference: PlanReference | undefined,
@@ -93,6 +93,7 @@ export function uniqueData(
         // An augment from data without its slots goes in no socket: item-core says so.
         augments: augments as Record<string, TooltipAugment & CoreAugment>,
         mods: reference.uniqueMods ?? {},
+        gems: reference.gems ?? {},
         uniques: [definition],
     };
 }
@@ -223,6 +224,13 @@ function shownRolls(
     });
 }
 
+/** The "Grants Skill" lines of the skills a mod grants that its own lines do not write. */
+function grantsLines(record: UniqueModRecord): string[] {
+    return (record.grantedSkills ?? [])
+        .map((skill) => `Grants Skill: ${skill.skillName ?? skill.name}`)
+        .filter((line) => !record.stats.includes(line));
+}
+
 /**
  * The line the editor writes a mod by, and which of its rolls each range in it stands
  * for: the mod's text, its ranges those of its line where the definition gives its own.
@@ -237,7 +245,7 @@ export function uniqueModLine(
     const ranged = rolls.flatMap((roll, index) =>
         roll.min !== roll.max ? [index] : [],
     );
-    const text = record.stats.join('\n');
+    const text = [...record.stats, ...grantsLines(record)].join('\n');
     const ranges = text.match(RANGE) ?? [];
 
     if (ranges.length !== ranged.length) {
@@ -309,8 +317,8 @@ export interface UniqueRow {
 
 /**
  * A planned unique's lines at its options picked, as the editor shows them: each mod (its
- * implicits', then its explicits') at its planned values, then its text lines. None for a
- * unique without a definition.
+ * implicits', then its explicits') at its planned values, then its text and skill lines.
+ * None for a unique without a definition.
  */
 export function uniqueRows(
     item: ItemPlan,
@@ -345,19 +353,24 @@ export function uniqueRows(
             },
         ];
     });
-    const textRows = all.flatMap((line): UniqueRow[] =>
-        line.text === undefined
+    const textRows = all.flatMap((line): UniqueRow[] => {
+        const gem = line.skill === undefined ? undefined : data.gems?.[line.skill];
+        const text =
+            line.text ??
+            (gem ? `Grants Skill: ${gem.skillName ?? gem.name}` : undefined);
+
+        return text === undefined
             ? []
             : [
                   {
-                      key: `text:${line.text}`,
+                      key: `text:${text}`,
                       id: null,
-                      line: { template: line.text, rolls: [] },
+                      line: { template: text, rolls: [] },
                       shown: [],
                       raw: () => [],
                   },
-              ],
-    );
+              ];
+    });
 
     return [...modRows, ...textRows];
 }

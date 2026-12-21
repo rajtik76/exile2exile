@@ -17,6 +17,7 @@ import type {
     TooltipAugment,
     TooltipItem,
     TooltipMod,
+    TooltipSkillGem,
 } from '@poe2-toolkit/tooltip-core';
 import { plannedRawValues, tooltipMod } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
@@ -81,6 +82,8 @@ export interface EquipmentData {
     mods: Record<string, DollMod & TooltipMod>;
     /** The definitions of the uniques among the items. */
     uniques: UniqueDefinition[];
+    /** The gems their definitions' skill lines name. */
+    gems: Record<string, TooltipSkillGem>;
 }
 
 /** The base of a base or unique reference as the toolkit reads it, or null on data without its slot fields. */
@@ -166,6 +169,7 @@ export function equipmentData(
         augments: {},
         mods: {},
         uniques: [],
+        gems: {},
     };
 
     for (const item of all) {
@@ -198,6 +202,7 @@ export function equipmentData(
                 }
 
                 Object.assign(data.mods, reference.uniqueMods ?? {});
+                Object.assign(data.gems, reference.gems ?? {});
                 data.uniques.push(reference.definition);
             } else if (names.unique) {
                 const base = dollBase(reference, null);

@@ -195,6 +195,7 @@ for (const [label, report] of [
     ['runes', runes.icons.report],
     ['tree tooltips', tooltips.icons.report],
     ['paperdoll', paperdoll.icons.report],
+    ['mod skills', modExtract.icons.report],
 ]) {
     if (report.missing > 0) {
         throw new Error(
@@ -217,6 +218,7 @@ if (process.env.DATA_JSON_ONLY) {
         ...Object.entries(runes.icons.icons),
         ...Object.entries(tooltips.icons.icons),
         ...Object.entries(paperdoll.icons.icons),
+        ...Object.entries(modExtract.icons.icons),
     ]) {
         const out = join(ICONS_OUT, path);
         mkdirSync(dirname(out), { recursive: true });

@@ -15,6 +15,7 @@ use App\Support\Planner\PlanReferences;
  * requirement curve, passed through as they are.
  *
  * @phpstan-type TooltipGem array<string, mixed>
+ * @phpstan-type SkillGem array{name: string, skillName: ?string, icon: ?string, maxLevel: int}
  * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, offered: bool, variant: ?string, tooltip: TooltipGem}
  * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, storedUses?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float, qualityStats?: list<array{text: string, min: float, max: float}>, qualityRange?: list<string>}
  * @phpstan-type GemRangeValue array{from: float|int|null, to: float|int|null}
@@ -62,6 +63,11 @@ final class GemCatalog
      * @var array<string, array{name: string, levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}>|null
      */
     private ?array $gemRequirementsIndex = null;
+
+    /**
+     * @var array{byName: array<string, string>, byKey: array<string, SkillGem>}|null
+     */
+    private ?array $skillGemIndex = null;
 
     public function __construct(
         private readonly GameDataStore $store,
@@ -183,6 +189,53 @@ final class GemCatalog
         }
 
         return $this->gems()[$gemId]['tooltip'] ?? null;
+    }
+
+    /**
+     * The key of the gem whose skill an item's "Grants Skill" line names, by the skill's
+     * name (gem-extractor's `skillName`, else the gem's own name), or null when no gem
+     * has it.
+     */
+    public function skillGemKey(string $skillName): ?string
+    {
+        return $this->skillGems()['byName'][$skillName] ?? null;
+    }
+
+    /**
+     * A gem by its key as an item's skill line draws it (tooltip-core's `TooltipSkillGem`),
+     * or null for an unknown gem.
+     *
+     * @return SkillGem|null
+     */
+    public function skillGemByKey(string $key): ?array
+    {
+        return $this->skillGems()['byKey'][$key] ?? null;
+    }
+
+    /**
+     * @return array{byName: array<string, string>, byKey: array<string, SkillGem>}
+     */
+    private function skillGems(): array
+    {
+        return $this->skillGemIndex ??= $this->store->remembered('skill_gems', function (): array {
+            $index = ['byName' => [], 'byKey' => []];
+
+            foreach ($this->store->load('ggpk/gems.json') as $key => $value) {
+                $gem = [
+                    'name' => (string) ($value['name'] ?? ''),
+                    'skillName' => is_string($value['skillName'] ?? null) ? $value['skillName'] : null,
+                    'icon' => self::artPath($value['icon'] ?? null),
+                    'maxLevel' => (int) ($value['maxLevel'] ?? 0),
+                ];
+                $index['byKey'][(string) $key] = $gem;
+
+                foreach (array_filter([$gem['skillName'], $gem['name']]) as $name) {
+                    $index['byName'][$name] ??= (string) $key;
+                }
+            }
+
+            return $index;
+        });
     }
 
     /**

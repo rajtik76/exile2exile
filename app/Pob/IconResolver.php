@@ -66,8 +66,8 @@ final readonly class IconResolver
         $this->gems = new GemCatalog($store, $gemRequirements);
         $this->items = new ItemCatalog($store);
         $this->runes = new RuneCatalog($store);
-        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items);
         $this->uniqueMods = new UniqueModCatalog($store);
+        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems);
         $this->notables = new NotableCatalog($store);
         $this->references = new ReferenceResolver(
             $this->gems,

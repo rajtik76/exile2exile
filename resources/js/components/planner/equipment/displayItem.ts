@@ -10,7 +10,6 @@ import type { Item, Rune } from '@/components/build/ItemDisplay';
 import {
     baseImplicitSources,
     baseRow,
-    grantedSkillSources,
     itemTooltipSource,
     planModSources,
     UNKNOWN_ITEM,
@@ -119,6 +118,15 @@ function socketedSlots(runes: Rune[]): string[] | undefined {
     return [...slots];
 }
 
+/** A unique's mods without values: each shows its range, as no planned item rolled them. */
+function shownRanges(
+    mods: readonly TooltipItemMod[] | undefined,
+): TooltipItemMod[] | undefined {
+    return mods?.map((mod): TooltipItemMod =>
+        typeof mod === 'object' && 'id' in mod ? mod.id : mod,
+    );
+}
+
 /**
  * A unique's tooltip, as tooltip-core builds it from the unique as item-core holds it
  * (`itemInstanceInput`): its definition at its options picked, each mod at its planned
@@ -159,42 +167,14 @@ function uniqueTooltip(
     if (data && instance && input) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { kind, descriptions, ...source } = input;
-        const baseSkills = data.items[instance.base]?.grantedSkills ?? [];
-        // Its "Grants Skill" text lines name the skills it grants, not always its base's
-        // (Guiding Palm's variants): they replace the base's in tooltip-core's section.
-        const shown = (mods: readonly TooltipItemMod[] | undefined) => {
-            const lines = (mods ?? []).flatMap((mod) =>
-                typeof mod === 'object' && 'text' in mod ? [mod.text] : [],
-            );
-            const { skills } = grantedSkillSources(lines, baseSkills);
-            const kept = (mods ?? []).filter(
-                (mod) =>
-                    !(
-                        typeof mod === 'object' &&
-                        'text' in mod &&
-                        mod.text.startsWith('Grants Skill:')
-                    ),
-            );
 
-            return {
-                skills,
-                mods: item
-                    ? kept
-                    : kept.map((mod): TooltipItemMod =>
-                          typeof mod === 'object' && 'id' in mod ? mod.id : mod,
-                      ),
-            };
-        };
-        const implicits = shown(source.implicits);
-        const explicits = shown(source.explicits);
-        const skills = [...implicits.skills, ...explicits.skills];
-
-        return {
-            ...source,
-            implicits: implicits.mods,
-            explicits: explicits.mods,
-            ...(skills.length > 0 ? { grantedSkills: skills } : {}),
-        };
+        return item
+            ? source
+            : {
+                  ...source,
+                  implicits: shownRanges(source.implicits),
+                  explicits: shownRanges(source.explicits),
+              };
     }
 
     const name = reference?.name ?? fallbackName;

@@ -396,7 +396,7 @@ test("a base's implicits are its implicit mods, or an era's lines without them",
     expect(lines(era, 'implicits')).toEqual(['+(20-30)% to Fire Resistance']);
 });
 
-test("a unique's Grants Skill lines are its granted skills, in place of its base's", () => {
+test("a unique's skill lines are its granted skills, in place of its base's", () => {
     const sceptre = {
         ...VIPER_CAP,
         spirit: 100,
@@ -415,18 +415,27 @@ test("a unique's Grants Skill lines are its granted skills, in place of its base
             item: sceptre,
             baseItems: { 'Shrine Sceptre': sceptre },
             uniqueItem: null,
+            gems: {
+                SkillGemPurityOfIce: {
+                    name: 'Purity of Ice',
+                    skillName: 'Purity of Ice',
+                    icon: 'Skills/PurityOfIce.png',
+                    maxLevel: 20,
+                },
+            },
             definition: {
                 unique: 'Constricting Command',
                 base: 'Shrine Sceptre',
-                implicits: [
-                    { text: 'Grants Skill: Level (1-20) Purity of Ice' },
-                ],
+                implicits: [{ skill: 'SkillGemPurityOfIce' }],
                 explicits: [],
             },
         }),
     );
 
-    expect(display.tooltip.grantedSkills).toEqual([{ name: 'Purity of Ice' }]);
+    expect(display.tooltip.grantedSkills).toEqual([
+        { gem: 'SkillGemPurityOfIce' },
+    ]);
+    expect(display.tooltip.gems).toHaveProperty('SkillGemPurityOfIce');
     expect(lines(display, 'implicits')).toEqual([]);
 });
 

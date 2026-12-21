@@ -34,6 +34,8 @@ final class UniqueCatalog
         private readonly ?ManualUniqueStore $manual = null,
         private readonly ?GameDataStore $data = null,
         private readonly ?ItemCatalog $items = null,
+        private readonly ?UniqueModCatalog $mods = null,
+        private readonly ?GemCatalog $gems = null,
     ) {}
 
     /**
@@ -152,6 +154,63 @@ final class UniqueCatalog
         }
 
         return [$unique, $kept];
+    }
+
+    /**
+     * The names of the skills the mods of a definition's lines grant (mod-extractor's
+     * `grantedSkills`): tooltip-core draws their "Grants Skill" lines from the mods.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<string>
+     */
+    private function modSkills(array $lines): array
+    {
+        $ids = array_values(array_filter(array_column($lines, 'id'), is_string(...)));
+        $names = [];
+
+        foreach ($this->mods?->mods($ids) ?? [] as $mod) {
+            foreach (is_array($mod['grantedSkills'] ?? null) ? $mod['grantedSkills'] : [] as $skill) {
+                $names[] = (string) ($skill['name'] ?? '');
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * A definition's lines with its "Grants Skill: ..." text lines as item-core's skill
+     * lines (`UniqueModLine.skill`, gem-extractor's key of the skill's gem): a line whose
+     * skill a mod of the definition grants goes, as the mod draws it; one no mod grants
+     * names its gem (Grasp of Undeath's Mana Drain). A skill no gem has stays a text line.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  list<string>  $granted  the skills the definition's mods grant
+     * @return list<array<string, mixed>>
+     */
+    private function skillLines(array $lines, array $granted): array
+    {
+        $kept = [];
+
+        foreach ($lines as $line) {
+            $skill = is_string($line['text'] ?? null) && preg_match('/^Grants Skill: (?:Level \S+ )?(.+)$/', $line['text'], $match) === 1 ? $match[1] : null;
+
+            if ($skill === null) {
+                $kept[] = $line;
+
+                continue;
+            }
+
+            if (in_array($skill, $granted, true)) {
+                continue;
+            }
+
+            $gem = $this->gems?->skillGemKey($skill);
+            $kept[] = $gem !== null
+                ? array_filter(['skill' => $gem, 'when' => $line['when'] ?? null], static fn (mixed $value): bool => $value !== null)
+                : $line;
+        }
+
+        return $kept;
     }
 
     /**
@@ -302,6 +361,10 @@ final class UniqueCatalog
         $implicits = [...$baseImplicits, ...(is_array($unique['implicits'] ?? null) ? array_values(array_filter($unique['implicits'], is_array(...))) : [])];
         unset($unique['baseImplicits'], $unique['implicits']);
         [$unique, $implicits] = $this->withSkillRows($unique, $implicits);
+        $explicits = is_array($unique['explicits'] ?? null) ? array_values(array_filter($unique['explicits'], is_array(...))) : [];
+        $granted = $this->modSkills([...$implicits, ...$explicits]);
+        $implicits = $this->skillLines($implicits, $granted);
+        $unique['explicits'] = $this->skillLines($explicits, $granted);
         $unique = $this->withArtVariants($key, $unique);
 
         return array_filter(
