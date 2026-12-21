@@ -454,7 +454,7 @@ final class PobImport implements BuildDecoder
 
         $rarity = strtoupper($this->stripPrefix($lines[0] ?? '', 'Rarity:'));
         $name = $lines[1] ?? '';
-        $baseType = (new ItemBaseNames($this->icons()))->baseType($rarity, $name, $lines[2] ?? '');
+        $baseType = new ItemBaseNames($this->icons())->baseType($rarity, $name, $lines[2] ?? '');
         $requirements = $this->icons()->itemRequirements($baseType);
 
         $implicitsCount = 0;

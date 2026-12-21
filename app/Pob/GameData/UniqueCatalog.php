@@ -122,14 +122,7 @@ final class UniqueCatalog
 
         foreach ($implicits as $line) {
             $skill = is_string($line['text'] ?? null) && preg_match('/^Grants Skill: (?:Level \S+ )?(.+)$/', $line['text'], $match) === 1 ? $match[1] : null;
-            $row = null;
-
-            foreach ($rows as $candidate) {
-                if (in_array($skill, array_column($candidate['grantedSkills'] ?? [], 'name'), true)) {
-                    $row = $candidate;
-                    break;
-                }
-            }
+            $row = array_find($rows, fn ($candidate) => in_array($skill, array_column($candidate['grantedSkills'] ?? [], 'name'), true));
 
             if ($skill === null || ($row === null && ! in_array($skill, $first, true))) {
                 $kept[] = $line;

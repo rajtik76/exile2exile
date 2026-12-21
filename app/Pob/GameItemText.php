@@ -62,7 +62,7 @@ final readonly class GameItemText
         }
 
         $name = $header[1];
-        $baseType = (new ItemBaseNames($this->icons))->baseType($rarity, $name, $header[2] ?? '');
+        $baseType = new ItemBaseNames($this->icons)->baseType($rarity, $name, $header[2] ?? '');
         $lines = array_merge([], ...$sections);
         $implicits = [];
         $explicits = null;
