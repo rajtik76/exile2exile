@@ -32,7 +32,7 @@ if (!config.patch) {
 
 const cacheDir = join(toolDir, '.cache');
 
-const exportOptions = {
+const { decoded, removed } = await exportTables({
   patch: config.patch,
   tables: [
     ...TREE_COLUMNS,
@@ -46,26 +46,7 @@ const exportOptions = {
   ],
   tablesDir: join(toolDir, 'tables/English'),
   cacheDir,
-  refreshSchema: process.env.REFRESH_SCHEMA === '1',
-};
-
-// A schema kept from an earlier export may predate a column a newer extractor reads;
-// the toolkit then asks for a refresh, so one retry with the latest schema follows.
-const exportWithFreshSchemaOnDemand = async () => {
-  try {
-    return await exportTables(exportOptions);
-  } catch (error) {
-    if (exportOptions.refreshSchema || !String(error?.message).includes('refreshSchema')) {
-      throw error;
-    }
-
-    console.warn(`kept table schema is stale, decoding again with the latest:\n${error.message}`);
-
-    return exportTables({ ...exportOptions, refreshSchema: true });
-  }
-};
-
-const { decoded, removed } = await exportWithFreshSchemaOnDemand();
+});
 
 console.log(`tables: ${decoded.length} decoded, ${removed.length} removed`);
 
