@@ -50,6 +50,10 @@ Route::post('build-planner', [PlannerController::class, 'store'])
 Route::post('build-planner/import', [PlannerController::class, 'import'])
     ->middleware('throttle:10,1')
     ->name('planner.import');
+// An item copied from the game, read into the planner's shape for a slot.
+Route::post('build-planner/items/paste', [PlannerController::class, 'pasteItem'])
+    ->middleware('throttle:30,1')
+    ->name('planner.items.paste');
 // Catalogue endpoints for the inline-reference picker (gems/runes/uniques).
 // Declared before the slug viewer so the literal "references" segment isn't
 // swallowed as a slug. `resolve` turns tokens back into live data on editor load,

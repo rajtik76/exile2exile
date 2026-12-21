@@ -25,9 +25,11 @@ final readonly class UniqueModMatcher
     /**
      * @param  array<string, string>  $picks  the unique's options picked
      * @param  list<string>  $rawLines
+     * @param  bool  $clamp  whether a value outside its roll is kept within it (a build's older
+     *                       item) or kept as shown (an item pasted from the game, checked after)
      * @return array{mods: list<array{id: string, values: list<int|float>}>, unmatched: list<string>}
      */
-    public function match(string $unique, array $picks, array $rawLines): array
+    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true): array
     {
         $definition = $this->icons->uniqueDefinition($unique);
 
@@ -75,7 +77,7 @@ final readonly class UniqueModMatcher
                         $roll = $ranged[$token + $offset] ?? null;
 
                         if ($roll !== null) {
-                            $values[$roll] = self::raw($rolls[$roll], $number);
+                            $values[$roll] = self::raw($rolls[$roll], $number, $clamp);
                         }
                     }
 
@@ -210,12 +212,12 @@ final readonly class UniqueModMatcher
     }
 
     /**
-     * A shown number's raw value along the roll's display range, kept within the roll; the
-     * number itself where the roll shows its raw value.
+     * A shown number's raw value along the roll's display range, kept within the roll where
+     * `$clamp`; the number itself where the roll shows its raw value.
      *
      * @param  array{min: int|float, max: int|float, displayMin: int|float|null, displayMax: int|float|null}  $roll
      */
-    private static function raw(array $roll, float $shown): int|float
+    private static function raw(array $roll, float $shown, bool $clamp): int|float
     {
         $low = min($roll['min'], $roll['max']);
         $high = max($roll['min'], $roll['max']);
@@ -226,7 +228,7 @@ final readonly class UniqueModMatcher
             ? $shown
             : $roll['min'] + ($shown - $displayMin) * ($roll['max'] - $roll['min']) / ($displayMax - $displayMin);
 
-        $raw = max($low, min($high, $raw));
+        $raw = $clamp ? max($low, min($high, $raw)) : $raw;
 
         return is_int($roll['min']) && is_int($roll['max']) ? (int) round($raw) : $raw;
     }

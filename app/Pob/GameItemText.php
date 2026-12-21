@@ -1,0 +1,170 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Pob;
+
+use App\Pob\Data\EquippedItem;
+use InvalidArgumentException;
+
+/**
+ * An item as the game copies it (Ctrl+C on an item; Ctrl+Alt+C for its advanced form), read
+ * the way Path of Building reads it (`Classes/Item.lua` ParseRaw): sections between
+ * `--------` lines, the first its class, rarity and names, then its properties,
+ * requirements, sockets and item level, then its mods.
+ *
+ * A mod line carries where it comes from after it: `(implicit)`, `(rune)` (a socketed
+ * augment's, never the item's own), `(enchant)`, `(desecrated)`, `(fractured)`,
+ * `(crafted)`. The first section of other mods after the item level is the item's
+ * explicits; a later one is its flavour or its description. The advanced form adds a
+ * `{ Prefix Modifier "Hale" (Tier: 1) ... }` line ahead of each mod and its range after each
+ * value (`31(25-34)`), both left out here. The game names no rune it holds: only how many
+ * sockets it has (`Sockets: S S`).
+ */
+final readonly class GameItemText
+{
+    private const string SEPARATOR = '--------';
+
+    /** Whole lines that flag the item, never a mod of it. */
+    private const array FLAG_LINES = ['Corrupted', 'Sanctified', 'Mirrored', 'Unidentified', 'Twice Corrupted'];
+
+    /** The sources a mod line names after it that are the item's own mods. */
+    private const array OWN_SOURCES = ['desecrated', 'fractured', 'crafted'];
+
+    public function __construct(private IconResolver $icons) {}
+
+    /**
+     * @throws InvalidArgumentException for text that is no item the game copied.
+     */
+    public function parse(string $text): EquippedItem
+    {
+        $sections = [[]];
+
+        foreach (preg_split('/\r\n|\r|\n/', trim($text)) ?: [] as $line) {
+            $line = trim($line);
+
+            if ($line === self::SEPARATOR) {
+                $sections[] = [];
+            } elseif ($line !== '') {
+                $sections[array_key_last($sections)][] = $line;
+            }
+        }
+
+        $header = array_shift($sections);
+        $header = array_values(array_filter($header, static fn (string $line): bool => ! str_starts_with($line, 'Item Class:')));
+        $rarity = str_starts_with($header[0] ?? '', 'Rarity:') ? strtoupper(trim(substr($header[0], 7))) : '';
+
+        if (! in_array($rarity, ['NORMAL', 'MAGIC', 'RARE', 'UNIQUE'], true) || ! isset($header[1])) {
+            throw new InvalidArgumentException('This is not an item copied from the game.');
+        }
+
+        $name = $header[1];
+        $baseType = (new ItemBaseNames($this->icons))->baseType($rarity, $name, $header[2] ?? '');
+        $lines = array_merge([], ...$sections);
+        $implicits = [];
+        $explicits = null;
+        $afterItemLevel = false;
+
+        foreach ($sections as $section) {
+            if (self::meta($section, 'Item Level:') !== null) {
+                $afterItemLevel = true;
+
+                continue;
+            }
+
+            if (! $afterItemLevel) {
+                continue;
+            }
+
+            $own = [];
+
+            foreach ($section as $line) {
+                $mod = self::modLine($line);
+
+                if ($mod === null) {
+                    continue;
+                }
+
+                [$text, $source] = $mod;
+
+                if ($source === 'implicit') {
+                    $implicits[] = $text;
+                } elseif ($source === null || in_array($source, self::OWN_SOURCES, true)) {
+                    $own[] = $text;
+                }
+            }
+
+            if ($own !== [] && $explicits === null) {
+                $explicits = $own;
+            }
+        }
+
+        $sockets = self::meta($lines, 'Sockets:');
+
+        return new EquippedItem(
+            slot: '',
+            rarity: $rarity,
+            name: $name,
+            baseType: $baseType,
+            itemLevel: self::number(self::meta($lines, 'Item Level:')),
+            implicitsCount: count($implicits),
+            mods: [...$implicits, ...$explicits ?? []],
+            twoHanded: $this->icons->isTwoHanded($baseType),
+            itemClass: $this->icons->itemClass($baseType),
+            quality: self::number(self::meta($lines, 'Quality:')),
+            armour: self::number(self::meta($lines, 'Armour:')),
+            evasion: self::number(self::meta($lines, 'Evasion Rating:')),
+            energyShield: self::number(self::meta($lines, 'Energy Shield:')),
+            block: self::number(self::meta($lines, 'Block chance:') ?? self::meta($lines, 'Chance to Block:')),
+            corrupted: in_array('Corrupted', $lines, true) || in_array('Twice Corrupted', $lines, true),
+            sanctified: in_array('Sanctified', $lines, true),
+            socketCount: $sockets === null ? 0 : substr_count(strtoupper($sockets), 'S'),
+        );
+    }
+
+    /**
+     * A mod line's text and where it comes from (null: the item's own), or null for a line
+     * that is no mod (a flag, an advanced mod header, a meta line).
+     *
+     * @return array{0: string, 1: ?string}|null
+     */
+    private static function modLine(string $line): ?array
+    {
+        if (in_array($line, self::FLAG_LINES, true) || str_starts_with($line, '{') || preg_match('/^[A-Za-z ]+:\s/', $line) === 1) {
+            return null;
+        }
+
+        $line = trim((string) preg_replace('/\s*—\s*Unscalable Value$/u', '', $line));
+        $source = null;
+
+        if (preg_match('/^(.*?)\s*\((implicit|rune|enchant|desecrated|fractured|crafted)\)$/', $line, $match) === 1) {
+            [, $line, $source] = $match;
+        }
+
+        // The advanced form's range after a value: "31(25-34)" is 31.
+        $line = (string) preg_replace('/(\d+(?:\.\d+)?)\(-?\d+(?:\.\d+)?-\d+(?:\.\d+)?\)/', '$1', $line);
+
+        return $line === '' ? null : [$line, $source];
+    }
+
+    /**
+     * The value after a meta line's name, or null where no line has it.
+     *
+     * @param  list<string>  $lines
+     */
+    private static function meta(array $lines, string $prefix): ?string
+    {
+        foreach ($lines as $line) {
+            if (str_starts_with($line, $prefix)) {
+                return trim(substr($line, strlen($prefix)));
+            }
+        }
+
+        return null;
+    }
+
+    private static function number(?string $value): ?int
+    {
+        return $value !== null && preg_match('/-?\d+/', $value, $match) === 1 ? (int) $match[0] : null;
+    }
+}

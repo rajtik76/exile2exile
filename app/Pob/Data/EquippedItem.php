@@ -17,6 +17,7 @@ final readonly class EquippedItem
      * @param  bool  $twoHanded  Whether this is a two-handed weapon (occupies the off-hand).
      * @param  list<array{name: string, icon: ?string, levelRequirement: ?int, effects: list<string>}>  $runes  Runes socketed into the item.
      * @param  ?VariantSelection  $variantSelection  The item's own PoB variant pick (normalised), null when it has no variants.
+     * @param  ?int  $socketCount  How many rune sockets it has where its runes are not named (the game's text), null where they are.
      */
     public function __construct(
         public string $slot,
@@ -41,6 +42,8 @@ final readonly class EquippedItem
         public ?int $block = null,
         public bool $corrupted = false,
         public ?VariantSelection $variantSelection = null,
+        public bool $sanctified = false,
+        public ?int $socketCount = null,
     ) {}
 
     /**

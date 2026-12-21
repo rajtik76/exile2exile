@@ -8,6 +8,7 @@ import {
 } from '@/components/planner/equipment/displayItem';
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import EditorSection from '@/components/planner/equipment/EditorSection';
+import GameItemPaste from '@/components/planner/equipment/GameItemPaste';
 import {
     clampedProp,
     countModTypes,
@@ -15,7 +16,10 @@ import {
     fullTypesInUse as computeFullTypes,
     normalizeItem,
     PROP_FIELDS,
+    itemAsJewel,
+    jewelAsItem,
     withBasePicked,
+    withJewel,
     withPicks,
     withUniqueModValues,
 } from '@/components/planner/equipment/itemEdits';
@@ -31,15 +35,17 @@ import { useReferences } from '@/components/planner/ReferencesContext';
 import { INPUT_CLASS, TextInput } from '@/components/planner/ui/Field';
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Divider, LABEL_CLASS } from '@/components/planner/ui/Text';
+import { itemProblems, problemMessages } from '@/lib/itemAssembly';
 import { deriveRarity } from '@/lib/itemRarity';
 import { itemErrors } from '@/lib/itemRules';
 import { weaponLines as itemWeaponLines } from '@/lib/itemTooltip';
-import { dollBase, itemLimits } from '@/lib/paperdoll';
+import { dollBase, itemInstance, itemLimits } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import { useStatDescriptions } from '@/lib/tooltipData';
 import { uniqueRows } from '@/lib/uniqueItems';
 import {
+    JEWEL_SLOT,
     MAX_ITEM_LEVEL,
     MAX_ITEM_NAME_LENGTH,
     MODS_PER_RARITY,
@@ -82,15 +88,22 @@ function NumberField({
 /** The game's own Corrupted red - matches the tooltip's footer line. */
 const CORRUPTED_COLOR = '#d20000';
 
+/** The game's Sanctified colour - the tooltip's line, drawn in the fractured colour. */
+const SANCTIFIED_COLOR = '#a29162';
+
 /** The game's "augmented" blue - a stat line a modifier (or quality) has changed. */
 const AUGMENTED_COLOR = '#8888ff';
 
 /** A toggle for the item's Corrupted flag, tinted the tooltip's own Corrupted
  * red so it reads the same way in both places. */
-function CorruptedToggle({
+function FlagToggle({
+    label,
+    color,
     active,
     onToggle,
 }: {
+    label: string;
+    color: string;
     active: boolean;
     onToggle: (active: boolean) => void;
 }) {
@@ -103,9 +116,9 @@ function CorruptedToggle({
             style={
                 active
                     ? {
-                          color: CORRUPTED_COLOR,
-                          borderColor: `${CORRUPTED_COLOR}66`,
-                          backgroundColor: `${CORRUPTED_COLOR}1f`,
+                          color,
+                          borderColor: `${color}66`,
+                          backgroundColor: `${color}1f`,
                       }
                     : {
                           color: 'var(--pl-muted)',
@@ -113,7 +126,7 @@ function CorruptedToggle({
                       }
             }
         >
-            Corrupted
+            {label}
         </button>
     );
 }
@@ -135,6 +148,7 @@ export default function SlotEditor({
     const [pickerOpen, setPickerOpen] = useState(!item.base);
     const [modPickerOpen, setModPickerOpen] = useState(false);
     const [socketPicker, setSocketPicker] = useState<number | null>(null);
+    const [jewelEditor, setJewelEditor] = useState<number | null>(null);
     // Every unique-mod input currently holding a typed-but-uncommitted invalid value,
     // keyed by `${mod id}#${rollIndex}` - reported live by UniqueModRow. While any
     // exist, Done and every other mutating control (sockets, Corrupted, the base
@@ -192,6 +206,9 @@ export default function SlotEditor({
     // Its sockets, quality and rarities by item-core; its slot's while its base is unknown.
     const limits = itemLimits(slot.key, item, map, mods, descriptions);
     const maxSockets = limits.sockets;
+    // Its jewel sockets: a unique's own (Tabula Rasa's six), those an augment makes.
+    const jewelSockets =
+        itemInstance(item, map, mods, descriptions)?.jewels?.length ?? 0;
     const maxQuality = limits.quality;
     const runes = resolveRunes(item.sockets, map, dollBase(reference, null));
 
@@ -222,7 +239,15 @@ export default function SlotEditor({
     // too many affixes) or a unique-mod field holds an uncommitted invalid value - the
     // author fixes it (or clears the slot) first, so a broken item never reaches the
     // form. The server re-validates the whole request on submit either way.
-    const errors = itemErrors(item, limits, reference);
+    const problems = itemProblems(item, map, mods, descriptions);
+    const errors = itemErrors(
+        item,
+        limits,
+        reference,
+        problems
+            ? problemMessages(problems, { ...reference?.uniqueMods, ...mods })
+            : null,
+    );
     const doneDisabled = errors.length > 0 || hasInvalidInput;
 
     // Unlike Done, closing (✕ / Esc / clicking the backdrop) always works - Cancel
@@ -435,9 +460,15 @@ export default function SlotEditor({
                                         // makes the item Unique; a base leaves rarity to derive
                                         // from the mods you add). Categories keep a life-flask
                                         // slot from ever listing a wand.
-                                        lockType="item"
+                                        lockType={
+                                            slot.basesOnly ? 'base' : 'item'
+                                        }
                                         categories={slot.categories}
-                                        placeholder={`Find a ${slot.label.toLowerCase()} (base or unique)…`}
+                                        placeholder={
+                                            slot.basesOnly
+                                                ? `Find a ${slot.label.toLowerCase()}…`
+                                                : `Find a ${slot.label.toLowerCase()} (base or unique)…`
+                                        }
                                         onPick={pickBase}
                                         onClose={() =>
                                             item.base && setPickerOpen(false)
@@ -466,39 +497,65 @@ export default function SlotEditor({
                                 )}
                             </div>
 
-                            <div className="flex items-end gap-2">
-                                <label className="min-w-0 flex-1">
-                                    <p className={SECTION_LABEL}>Name</p>
-                                    <TextInput
-                                        value={item.name}
-                                        onChange={(event) =>
-                                            setName(event.target.value)
-                                        }
-                                        maxLength={MAX_ITEM_NAME_LENGTH}
-                                        placeholder="Optional custom name…"
-                                        className="w-full"
-                                    />
-                                </label>
-                                <label className="w-20 shrink-0">
-                                    <p
-                                        className={SECTION_LABEL}
-                                        title="Item Level"
-                                    >
-                                        Item lvl
-                                    </p>
-                                    <NumberField
-                                        value={item.itemLevel ?? 0}
-                                        onChange={setItemLevel}
-                                        className={NUMBER_INPUT}
-                                    />
-                                </label>
-                                <div className="shrink-0 pb-1">
-                                    <CorruptedToggle
-                                        active={item.corrupted}
-                                        onToggle={setCorrupted}
-                                    />
+                            {!slot.basesOnly && (
+                                <GameItemPaste
+                                    slotKey={slot.key}
+                                    onPasted={(pasted) => {
+                                        commit({
+                                            ...pasted,
+                                            priority: item.priority,
+                                        });
+                                        setPickerOpen(false);
+                                    }}
+                                />
+                            )}
+
+                            {/* A jewel in a jewel socket keeps its base and affixes alone. */}
+                            {!slot.basesOnly && (
+                                <div className="flex items-end gap-2">
+                                    <label className="min-w-0 flex-1">
+                                        <p className={SECTION_LABEL}>Name</p>
+                                        <TextInput
+                                            value={item.name}
+                                            onChange={(event) =>
+                                                setName(event.target.value)
+                                            }
+                                            maxLength={MAX_ITEM_NAME_LENGTH}
+                                            placeholder="Optional custom name…"
+                                            className="w-full"
+                                        />
+                                    </label>
+                                    <label className="w-20 shrink-0">
+                                        <p
+                                            className={SECTION_LABEL}
+                                            title="Item Level"
+                                        >
+                                            Item lvl
+                                        </p>
+                                        <NumberField
+                                            value={item.itemLevel ?? 0}
+                                            onChange={setItemLevel}
+                                            className={NUMBER_INPUT}
+                                        />
+                                    </label>
+                                    <div className="flex shrink-0 gap-1 pb-1">
+                                        <FlagToggle
+                                            label="Corrupted"
+                                            color={CORRUPTED_COLOR}
+                                            active={item.corrupted}
+                                            onToggle={setCorrupted}
+                                        />
+                                        <FlagToggle
+                                            label="Sanctified"
+                                            color={SANCTIFIED_COLOR}
+                                            active={item.sanctified ?? false}
+                                            onToggle={(sanctified) =>
+                                                commit({ ...item, sanctified })
+                                            }
+                                        />
+                                    </div>
                                 </div>
-                            </div>
+                            )}
 
                             {/* The derived weapon lines, read-only - the game computes
                             these from the base row plus the item's LOCAL mods (and
@@ -534,32 +591,39 @@ export default function SlotEditor({
                                 </>
                             )}
 
-                            <Divider />
+                            {!slot.basesOnly && <Divider />}
 
-                            <EditorSection
-                                label="Properties"
-                                defaultOpen={wide}
-                            >
-                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    {PROP_FIELDS.map((field) => (
-                                        <label
-                                            key={field.key}
-                                            className="flex min-w-0 items-center gap-1.5"
-                                        >
-                                            <span className="pl-text-xs shrink-0 basis-24 text-[var(--pl-muted)]">
-                                                {field.label}
-                                            </span>
-                                            <NumberField
-                                                value={item.props[field.key]}
-                                                onChange={(value) =>
-                                                    setProp(field.key, value)
-                                                }
-                                                className={`${NUMBER_INPUT} min-w-0`}
-                                            />
-                                        </label>
-                                    ))}
-                                </div>
-                            </EditorSection>
+                            {!slot.basesOnly && (
+                                <EditorSection
+                                    label="Properties"
+                                    defaultOpen={wide}
+                                >
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        {PROP_FIELDS.map((field) => (
+                                            <label
+                                                key={field.key}
+                                                className="flex min-w-0 items-center gap-1.5"
+                                            >
+                                                <span className="pl-text-xs shrink-0 basis-24 text-[var(--pl-muted)]">
+                                                    {field.label}
+                                                </span>
+                                                <NumberField
+                                                    value={
+                                                        item.props[field.key]
+                                                    }
+                                                    onChange={(value) =>
+                                                        setProp(
+                                                            field.key,
+                                                            value,
+                                                        )
+                                                    }
+                                                    className={`${NUMBER_INPUT} min-w-0`}
+                                                />
+                                            </label>
+                                        ))}
+                                    </div>
+                                </EditorSection>
+                            )}
 
                             {/* A base's own fixed implicit lines are read-only GGPK data - a
                             unique's implicits/mods below are its own, editable, synced
@@ -777,84 +841,170 @@ export default function SlotEditor({
 
                             {/* Shown past the limit too, so runes a new base no longer
                             takes can be taken out. */}
-                            {(maxSockets > 0 || item.sockets.length > 0) && (
+                            {!slot.basesOnly &&
+                                (maxSockets > 0 || item.sockets.length > 0) && (
+                                    <>
+                                        <Divider />
+                                        <EditorSection
+                                            label="Rune sockets"
+                                            meta={`${item.sockets.length}/${maxSockets}`}
+                                            defaultOpen={
+                                                wide || item.sockets.length > 0
+                                            }
+                                        >
+                                            <div className="flex flex-col gap-1.5">
+                                                {item.sockets.map(
+                                                    (socket, index) => (
+                                                        <Socket
+                                                            key={index}
+                                                            rune={socket}
+                                                            pickerOpen={
+                                                                socketPicker ===
+                                                                index
+                                                            }
+                                                            onOpen={() =>
+                                                                setSocketPicker(
+                                                                    (open) =>
+                                                                        open ===
+                                                                        index
+                                                                            ? null
+                                                                            : index,
+                                                                )
+                                                            }
+                                                            onPick={(rune) => {
+                                                                setSocket(
+                                                                    index,
+                                                                    rune,
+                                                                );
+                                                                setSocketPicker(
+                                                                    null,
+                                                                );
+                                                            }}
+                                                            onClosePicker={() =>
+                                                                setSocketPicker(
+                                                                    null,
+                                                                )
+                                                            }
+                                                            onRemove={() =>
+                                                                commit({
+                                                                    ...item,
+                                                                    sockets:
+                                                                        item.sockets.filter(
+                                                                            (
+                                                                                _,
+                                                                                position,
+                                                                            ) =>
+                                                                                position !==
+                                                                                index,
+                                                                        ),
+                                                                })
+                                                            }
+                                                        />
+                                                    ),
+                                                )}
+
+                                                {item.sockets.length <
+                                                    maxSockets && (
+                                                    <AddButton
+                                                        leadingPlus
+                                                        className="self-start"
+                                                        onClick={() =>
+                                                            commit({
+                                                                ...item,
+                                                                sockets: [
+                                                                    ...item.sockets,
+                                                                    null,
+                                                                ],
+                                                            })
+                                                        }
+                                                    >
+                                                        Socket
+                                                    </AddButton>
+                                                )}
+                                            </div>
+                                        </EditorSection>
+                                    </>
+                                )}
+
+                            {jewelSockets > 0 && (
                                 <>
                                     <Divider />
                                     <EditorSection
-                                        label="Rune sockets"
-                                        meta={`${item.sockets.length}/${maxSockets}`}
-                                        defaultOpen={
-                                            wide || item.sockets.length > 0
-                                        }
+                                        label="Jewel sockets"
+                                        meta={`${(item.jewels ?? []).filter(Boolean).length}/${jewelSockets}`}
+                                        defaultOpen
                                     >
                                         <div className="flex flex-col gap-1.5">
-                                            {item.sockets.map(
-                                                (socket, index) => (
-                                                    <Socket
-                                                        key={index}
-                                                        rune={socket}
-                                                        pickerOpen={
-                                                            socketPicker ===
-                                                            index
-                                                        }
-                                                        onOpen={() =>
-                                                            setSocketPicker(
-                                                                (open) =>
-                                                                    open ===
-                                                                    index
-                                                                        ? null
-                                                                        : index,
-                                                            )
-                                                        }
-                                                        onPick={(rune) => {
-                                                            setSocket(
-                                                                index,
-                                                                rune,
-                                                            );
-                                                            setSocketPicker(
-                                                                null,
-                                                            );
-                                                        }}
-                                                        onClosePicker={() =>
-                                                            setSocketPicker(
-                                                                null,
-                                                            )
-                                                        }
-                                                        onRemove={() =>
-                                                            commit({
-                                                                ...item,
-                                                                sockets:
-                                                                    item.sockets.filter(
-                                                                        (
-                                                                            _,
-                                                                            position,
-                                                                        ) =>
-                                                                            position !==
-                                                                            index,
-                                                                    ),
-                                                            })
-                                                        }
-                                                    />
-                                                ),
-                                            )}
+                                            {Array.from(
+                                                { length: jewelSockets },
+                                                (_, index) => {
+                                                    const jewel =
+                                                        item.jewels?.[index] ??
+                                                        null;
 
-                                            {item.sockets.length <
-                                                maxSockets && (
-                                                <AddButton
-                                                    leadingPlus
-                                                    className="self-start"
-                                                    onClick={() =>
-                                                        commit({
-                                                            ...item,
-                                                            sockets: [
-                                                                ...item.sockets,
-                                                                null,
-                                                            ],
-                                                        })
-                                                    }
-                                                >
-                                                    Socket
-                                                </AddButton>
+                                                    return (
+                                                        <div
+                                                            key={index}
+                                                            className="flex items-center justify-between gap-2 rounded-[var(--pl-radius)] border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] px-2 py-1.5"
+                                                        >
+                                                            <span
+                                                                className="pl-text-sm"
+                                                                style={{
+                                                                    color: jewel
+                                                                        ? RARITY_COLOR[
+                                                                              jewel
+                                                                                  .rarity
+                                                                          ]
+                                                                        : 'var(--pl-faint)',
+                                                                }}
+                                                            >
+                                                                {jewel
+                                                                    ? (map[
+                                                                          refKey(
+                                                                              'base',
+                                                                              jewel
+                                                                                  .base
+                                                                                  .id,
+                                                                          )
+                                                                      ]?.name ??
+                                                                      jewel.base
+                                                                          .id)
+                                                                    : 'Empty jewel socket'}
+                                                            </span>
+                                                            <span className="flex gap-1">
+                                                                <Button
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        setJewelEditor(
+                                                                            index,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {jewel
+                                                                        ? 'Change'
+                                                                        : 'Socket a jewel'}
+                                                                </Button>
+                                                                {jewel && (
+                                                                    <Button
+                                                                        variant="danger"
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            commit(
+                                                                                withJewel(
+                                                                                    item,
+                                                                                    index,
+                                                                                    null,
+                                                                                ),
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Remove
+                                                                    </Button>
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                },
                                             )}
                                         </div>
                                     </EditorSection>
@@ -895,6 +1045,21 @@ export default function SlotEditor({
                     </Button>
                 </div>
             </div>
+
+            {jewelEditor !== null && (
+                <SlotEditor
+                    slot={JEWEL_SLOT}
+                    item={jewelAsItem(item.jewels?.[jewelEditor] ?? null)}
+                    onChange={(next) =>
+                        commit(withJewel(item, jewelEditor, itemAsJewel(next)))
+                    }
+                    onClear={() => {
+                        commit(withJewel(item, jewelEditor, null));
+                        setJewelEditor(null);
+                    }}
+                    onClose={() => setJewelEditor(null)}
+                />
+            )}
         </Modal>
     );
 }

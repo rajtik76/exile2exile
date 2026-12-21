@@ -29,9 +29,6 @@ final class PobImport implements BuildDecoder
     /** Largest accepted decoded XML, bounding zlib-bomb expansion (real builds are tens of KB). */
     public const int MAX_DECODED_BYTES = 4194304;
 
-    /** Words the game puts ahead of a normal item's base type for its quality. */
-    private const array QUALITY_PREFIXES = ['Superior ', 'Exceptional '];
-
     public function __construct(
         private ?IconResolver $icons = null,
         private ?ClassCatalog $classes = null,
@@ -457,7 +454,7 @@ final class PobImport implements BuildDecoder
 
         $rarity = strtoupper($this->stripPrefix($lines[0] ?? '', 'Rarity:'));
         $name = $lines[1] ?? '';
-        $baseType = $this->resolveBaseType($rarity, $name, $lines[2] ?? '');
+        $baseType = (new ItemBaseNames($this->icons()))->baseType($rarity, $name, $lines[2] ?? '');
         $requirements = $this->icons()->itemRequirements($baseType);
 
         $implicitsCount = 0;
@@ -613,46 +610,6 @@ final class PobImport implements BuildDecoder
         }
 
         return $runes;
-    }
-
-    /**
-     * Resolve an item's base type per rarity (see {@see parseItemText}).
-     */
-    private function resolveBaseType(string $rarity, string $name, string $afterName): string
-    {
-        if ($rarity === 'NORMAL') {
-            return $this->withoutQualityPrefix($name);
-        }
-
-        if ($rarity === 'MAGIC') {
-            return $this->icons()->matchBaseType($name) ?? $name;
-        }
-
-        // RARE / UNIQUE carry the base on the next line - unless that is already a
-        // metadata line (contains ':'), in which case fall back to name matching.
-        if ($afterName !== '' && ! str_contains($afterName, ':')) {
-            return $afterName;
-        }
-
-        return $this->icons()->matchBaseType($name) ?? $afterName;
-    }
-
-    /**
-     * A normal item's base type without the word the game puts ahead of it for its
-     * quality ("Superior Changeling Talisman"), kept as is when what follows isn't a
-     * known base type.
-     */
-    private function withoutQualityPrefix(string $name): string
-    {
-        foreach (self::QUALITY_PREFIXES as $prefix) {
-            $base = $this->stripPrefix($name, $prefix);
-
-            if ($base !== $name && $this->icons()->knowsBaseType($base)) {
-                return $base;
-            }
-        }
-
-        return $name;
     }
 
     private function stripPrefix(string $line, string $prefix): string

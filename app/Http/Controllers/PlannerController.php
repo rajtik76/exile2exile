@@ -13,12 +13,14 @@ use App\Http\Requests\ImportPlanRequest;
 use App\Http\Requests\StorePlanRequest;
 use App\Http\Requests\UpdatePlanRequest;
 use App\Models\BuildPlan;
+use App\Pob\GameItemText;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Services\ArchivedGameData;
 use App\Support\ArchivedBuild;
 use App\Support\GameEra;
 use App\Support\Planner\PlanConversion;
+use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanReferences;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
@@ -32,8 +34,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
@@ -114,6 +118,56 @@ class PlannerController extends Controller
             // Author-mod lines the reverse-match could not resolve, keyed by slot, so the
             // editor can tell the author what the import left off (read after map()).
             'droppedMods' => $mapper->droppedMods(),
+        ]);
+    }
+
+    /**
+     * An item copied from the game (Ctrl+C on it), read into the planner's shape for the
+     * slot it is pasted in: its mods matched as an imported build's are, its references
+     * and catalogue mods beside it. Whether the item is one the game can have is
+     * poe2-toolkit's rule (`assembleItem`), checked by the editor before it takes it.
+     */
+    public function pasteItem(Request $request, GameItemText $parser, PobPlanMapper $mapper, IconResolver $icons, ModCatalogue $catalogue): JsonResponse
+    {
+        $validated = $request->validate([
+            'text' => ['required', 'string', 'max:20000'],
+            'slot' => ['required', 'string', 'in:'.implode(',', PlanSchema::EQUIPMENT_SLOTS)],
+        ]);
+
+        try {
+            $equipped = $parser->parse($validated['text']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['text' => $e->getMessage()]);
+        }
+
+        $item = PlanItemSchema::canonicalSlots([$validated['slot'] => $mapper->mapItem($equipped, $validated['slot'])])[$validated['slot']] ?? null;
+
+        if ($item === null) {
+            throw ValidationException::withMessages(['text' => 'The game data knows no item of this name.']);
+        }
+
+        $references = [];
+        $reference = $item['base'] !== null ? $icons->resolveReference($item['base']['type'], $item['base']['id']) : null;
+
+        if ($reference !== null) {
+            $references[$item['base']['type'].':'.$item['base']['id']] = $reference;
+        }
+
+        $mods = [];
+
+        foreach ($item['stats'] as $stat) {
+            $mod = is_string($stat['modId']) ? $catalogue->resolve($stat['modId']) : null;
+
+            if ($mod !== null) {
+                $mods[$stat['modId']] = $mod;
+            }
+        }
+
+        return response()->json([
+            'item' => $item,
+            'dropped' => $mapper->droppedMods()[$validated['slot']] ?? [],
+            'references' => (object) $references,
+            'mods' => (object) $mods,
         ]);
     }
 

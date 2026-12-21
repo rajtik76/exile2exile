@@ -94,6 +94,13 @@ final class PobPlanMapper
      */
     private array $droppedMods = [];
 
+    /**
+     * Whether a unique's values are kept as its item shows them (one pasted from the game,
+     * which the editor checks), not within their rolls (a build's, maybe of an older
+     * version).
+     */
+    private bool $keepShownValues = false;
+
     private readonly AffixMatcher $affixMatcher;
 
     private readonly UniqueModMatcher $uniqueMatcher;
@@ -140,7 +147,25 @@ final class PobPlanMapper
     }
 
     /**
-     * The author-mod lines the last {@see map} dropped, keyed by planner slot, in the
+     * One item in the planner's shape, for the slot it goes in (an item pasted from the
+     * game); what it dropped is read after it, as after {@see map}.
+     *
+     * @return array<string, mixed>
+     */
+    public function mapItem(EquippedItem $item, string $slotKey): array
+    {
+        $this->droppedMods = [];
+        $this->keepShownValues = true;
+
+        try {
+            return $this->item($item, $slotKey);
+        } finally {
+            $this->keepShownValues = false;
+        }
+    }
+
+    /**
+     * The author-mod lines the last {@see map} or {@see mapItem} dropped, keyed by planner slot, in the
      * order they appeared on the item. Empty when everything mapped. Read after map().
      *
      * @return array<string, list<string>>
@@ -260,7 +285,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, sanctified: bool, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -282,6 +307,7 @@ final class PobPlanMapper
             // canonicalize() trims/caps this before storage.
             'name' => $item->name,
             'corrupted' => $item->corrupted,
+            'sanctified' => $item->sanctified,
             // The PoB export's "Item Level:" line; canonicalize() clamps it to 1..100.
             'itemLevel' => $item->itemLevel,
             // The item's computed defensive properties as the game shows them; block is
@@ -335,7 +361,7 @@ final class PobPlanMapper
      */
     private function matchUniqueMods(EquippedItem $item, string $key, array $picks, string $slotKey): array
     {
-        $result = $this->uniqueMatcher->match($key, $picks, $item->mods);
+        $result = $this->uniqueMatcher->match($key, $picks, $item->mods, ! $this->keepShownValues);
         $this->recordDropped($slotKey, $result['unmatched']);
 
         return $result['mods'];
@@ -408,12 +434,17 @@ final class PobPlanMapper
 
     /**
      * The item's socketed runes as planner rune references, keeping only runes that
-     * resolve to a known GGPK rune. Trailing empties are trimmed by canonicalisation.
+     * resolve to a known GGPK rune; empty sockets where its runes are not named.
      *
-     * @return list<array{type: string, id: string}>
+     * @return list<array{type: string, id: string}|null>
      */
     private function sockets(EquippedItem $item): array
     {
+        // The game's text names no rune: its sockets are there, empty.
+        if ($item->socketCount !== null) {
+            return array_fill(0, $item->socketCount, null);
+        }
+
         $sockets = [];
 
         foreach ($item->runes as $rune) {
