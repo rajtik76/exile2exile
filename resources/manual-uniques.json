@@ -9,15 +9,15 @@
         "unique": "From Nothing",
         "base": "Diamond",
         "explicits": [
-            { "text": "Passives in Radius of Keystone can be Allocated without being connected to your tree" }
+            {
+                "text": "Passives in Radius of Keystone can be Allocated without being connected to your tree"
+            }
         ]
     },
     "Graveturn Bell": {
         "unique": "Graveturn Bell",
         "base": "Torture Wand",
-        "implicits": [
-            { "text": "Grants Skill: Chaos Bolt" }
-        ],
+        "implicits": [{ "text": "Grants Skill: Chaos Bolt" }],
         "explicits": []
     },
     "Grip of Kulemak": {
@@ -46,9 +46,7 @@
     "Megalomaniac": {
         "unique": "Megalomaniac",
         "base": "Diamond",
-        "explicits": [
-            { "text": "Allocates 2-3 Random Notable Passive Skills" }
-        ]
+        "explicits": [{ "text": "Allocates 2-3 Random Notable Passive Skills" }]
     },
     "Prism of Belief": {
         "unique": "Prism of Belief",
