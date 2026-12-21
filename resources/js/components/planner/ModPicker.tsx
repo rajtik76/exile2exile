@@ -38,7 +38,8 @@ interface ModGroup {
 /**
  * What of the item decides which affixes go on it beyond its base: the runes in its
  * sockets give it tags (a warping rune's `soul` on a body armour), and a bone desecrates
- * a rare item with no desecrated mod yet unless it is corrupted.
+ * a rare item with no desecrated mod yet unless it is corrupted, some bones only up to an
+ * item level.
  */
 export interface ModPickerItem {
     rarity: ItemRarity;
@@ -46,6 +47,7 @@ export interface ModPickerItem {
     /** The ids of the mods it has (the row being changed left out). */
     mods: string[];
     corrupted: boolean;
+    itemLevel: number | null;
 }
 
 /** One suggestion row: one tier of one affix, or the free-typed text itself. */
@@ -164,6 +166,7 @@ export default function ModPicker({
                 runes: item.runes.length > 0 ? item.runes.join(',') : undefined,
                 mods: item.mods.length > 0 ? item.mods.join(',') : undefined,
                 corrupted: item.corrupted ? 1 : undefined,
+                itemLevel: item.itemLevel ?? undefined,
             },
         });
 

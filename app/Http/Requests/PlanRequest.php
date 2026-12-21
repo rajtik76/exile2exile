@@ -257,6 +257,7 @@ abstract class PlanRequest extends FormRequest
                         self::baseAugmentTags($item, $icons),
                         ($item['corrupted'] ?? false) === true,
                         self::baseImplicitRolls($item, $icons),
+                        is_numeric($item['itemLevel'] ?? null) ? (int) $item['itemLevel'] : null,
                     ),
                     ...self::uniqueModErrors($item, $icons),
                     ...self::jewelErrors($item, $icons, $catalogue),

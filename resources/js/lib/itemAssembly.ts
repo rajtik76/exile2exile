@@ -13,7 +13,8 @@ import type {
     ItemParts,
     ItemProblem,
 } from '@poe2-toolkit/item-core';
-import type { ModSource } from '@poe2-toolkit/mod-extractor/rolls';
+import { isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
+import type { Bone, ModSource } from '@poe2-toolkit/mod-extractor/rolls';
 import { augmentsFromLines } from '@poe2-toolkit/tooltip-core';
 import type { ItemInstanceData } from '@poe2-toolkit/tooltip-core';
 import type { ModInfo, ModMap } from '@/lib/modLines';
@@ -33,6 +34,7 @@ function assembleMod(mod: ModInfo): AssembleMod | null {
         generationType: mod.type === 'prefix' ? 'Prefix' : 'Suffix',
         group: mod.group,
         level: mod.level,
+        ...(mod.spawnLevel !== undefined ? { spawnLevel: mod.spawnLevel } : {}),
         tier: mod.tier,
         spawnWeights: mod.spawnWeights,
         families: mod.families,
@@ -69,13 +71,15 @@ export function itemParts(instance: ItemInstance): ItemParts {
 
 /**
  * What does not fit in a planned item by the game's rules, or null where it cannot be
- * checked: no known base, a mod whose data does not say where it rolls (an older era's).
+ * checked: no known base, a mod whose data does not say where it rolls (an older era's), a
+ * desecrated mod before the bones that put it there are loaded.
  */
 export function itemProblems(
     item: ItemPlan,
     map: ReferenceMap,
     mods: ModMap,
     descriptions: readonly StatDescriptions[] | null,
+    bones: readonly Bone[] | null,
 ): readonly ItemProblem[] | null {
     const instance = itemInstance(item, map, mods, descriptions);
 
@@ -90,6 +94,7 @@ export function itemProblems(
         ...equipment,
         mods: { ...equipment.mods },
         modSources: [] as ModSource[],
+        ...(bones ? { bones } : {}),
     } as unknown as AssembleData & {
         mods: Record<string, AssembleMod>;
         modSources: ModSource[];
@@ -102,7 +107,7 @@ export function itemProblems(
     for (const id of ids) {
         const mod = mods[id] ? assembleMod(mods[id]) : null;
 
-        if (!mod) {
+        if (!mod || (!bones && isDesecrated(mod))) {
             return null;
         }
 
@@ -190,6 +195,7 @@ const PROBLEMS: Record<string, string> = {
     corrupted: 'does not go in a corrupted item',
     only: 'is not the kind this item takes',
     'not-jewel': 'is not a jewel',
+    'not-rare': 'needs a rare item',
 };
 
 /** The lines of the mods a problem can name: the catalogue's, a unique's own. */
@@ -207,6 +213,10 @@ function partName(problem: ItemProblem, mods: ModLines): string {
             return `Rune "${problem.id}"`;
         case 'jewel':
             return `Jewel ${(problem.index ?? 0) + 1}`;
+        case 'corrupted':
+            return 'Corruption';
+        case 'sanctified':
+            return 'Sanctification';
         case 'itemLevel':
             return 'Item level';
         case 'pick':

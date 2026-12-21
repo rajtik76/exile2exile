@@ -68,6 +68,7 @@ class PlannerReferenceController extends Controller
             'runes' => ['nullable', 'string', 'max:600'],
             'mods' => ['nullable', 'string', 'max:1200'],
             'corrupted' => ['nullable', 'boolean'],
+            'itemLevel' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $hasBase = isset($validated['base']) && $validated['base'] !== '';
@@ -101,6 +102,7 @@ class PlannerReferenceController extends Controller
                 rarity: $validated['rarity'] ?? null,
                 augmentTags: $augmentTags,
                 desecratedTaken: $desecratedTaken,
+                itemLevel: isset($validated['itemLevel']) ? (int) $validated['itemLevel'] : null,
             ),
         ]);
     }

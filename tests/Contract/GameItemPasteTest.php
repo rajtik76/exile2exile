@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use App\Pob\IconResolver;
+use App\Pob\ModCatalogue;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -86,4 +87,29 @@ it("names a unique's skill by its base's row", function () {
 
     expect($definition['baseVariant'] ?? null)->toBe('FourSceptreUnique1')
         ->and(array_column($definition['implicits'] ?? [], 'text'))->not->toContain('Grants Skill: Level (1-20) Impurity');
+});
+
+it('takes a mace of item level 47 with an abyss mod of level 65', function () {
+    $stats = [
+        ['modId' => 'ReducedLocalAttributeRequirements3', 'values' => [25]],
+        ['modId' => 'WeaponElementalDamage2', 'values' => [45]],
+        ['modId' => 'LifeGainPerTargetLocal2', 'values' => [3]],
+        ['modId' => 'StunDamageIncrease1', 'values' => [22]],
+        ['modId' => 'AbyssMod1HMaceAmanamuPrefixDamageAgainstFullyArmourBrokenEnemies', 'values' => [44]],
+    ];
+    $icons = app(IconResolver::class);
+    $catalogue = app(ModCatalogue::class);
+    $base = 'Morning Star';
+
+    expect($catalogue->modErrors('rare', $stats, $icons->itemModDomain($base), $icons->itemTags($base), $icons->itemClass($base), implicitRolls: $icons->itemImplicitRolls($base), itemLevel: 47))->toBe([])
+        ->and($catalogue->resolve('AbyssMod1HMaceAmanamuPrefixDamageAgainstFullyArmourBrokenEnemies'))->toMatchArray(['level' => 65, 'spawnLevel' => 1])
+        ->and($catalogue->resolve('EvasionGrantsDeflection1'))->toMatchArray(['level' => 1, 'spawnLevel' => 30]);
+});
+
+it('offers a ring the mod the Altered Collarbone alone puts on, a magic ring none', function () {
+    $ids = fn (string $rarity) => collect(test()->getJson(route('planner.mods', ['base' => 'Iron Ring', 'rarity' => $rarity, 'q' => 'puppet master']))->assertOk()->json('results'))
+        ->flatMap(fn (array $group): array => array_column($group['tiers'], 'id'));
+
+    expect($ids('rare'))->toContain('GenesisTreeRingMinionPuppetMaster')
+        ->and($ids('magic'))->not->toContain('GenesisTreeRingMinionPuppetMaster');
 });

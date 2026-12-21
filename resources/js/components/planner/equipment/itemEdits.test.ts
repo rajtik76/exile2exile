@@ -312,3 +312,12 @@ test('an edited jewel is the jewel on its base; a unique is none', () => {
         itemAsJewel(item({ base: { type: 'unique', id: 'Megalomaniac' } })),
     ).toBeNull();
 });
+
+test('an item that is no longer rare loses Sanctified, a rare one keeps it', () => {
+    const sanctified = item({ sanctified: true });
+
+    expect(normalizeItem(sanctified).sanctified).toBe(true);
+    expect(normalizeItem({ ...sanctified, rarity: 'magic' }).sanctified).toBe(
+        false,
+    );
+});

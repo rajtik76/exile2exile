@@ -54,6 +54,7 @@ import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
+    useBones,
     useStatDescriptions,
     useTooltipData,
 } from '@/lib/tooltipData';
@@ -217,6 +218,7 @@ export default function SlotEditor({
         : undefined;
     const { map: mods } = useMods();
     const descriptions = useStatDescriptions();
+    const bones = useBones();
     // Its sockets, quality, rarities and affixes by item-core; its slot's while its base
     // is unknown.
     const limits = itemLimits(slot.key, item, map, mods, descriptions);
@@ -243,6 +245,8 @@ export default function SlotEditor({
     // Jewels past its sockets (a plan from before its base changed) are listed to take out.
     const jewelRows = Math.max(jewelSockets, item.jewels?.length ?? 0);
     const maxQuality = limits.quality;
+    // False only where the data says so (item-extractor's `canBeCorrupted`).
+    const canBeCorrupted = reference?.item?.canBeCorrupted !== false;
     const runes = resolveRunes(item.sockets, map, dollBase(reference, null));
 
     // Author modifiers apply to any non-unique base (a unique carries its own), as many
@@ -301,7 +305,7 @@ export default function SlotEditor({
     // too many affixes) or a unique-mod field holds an uncommitted invalid value - the
     // author fixes it (or clears the slot) first, so a broken item never reaches the
     // form. The server re-validates the whole request on submit either way.
-    const problems = itemProblems(item, map, mods, descriptions);
+    const problems = itemProblems(item, map, mods, descriptions, bones);
     const errors = [
         ...itemErrors(
             item,
@@ -425,8 +429,8 @@ export default function SlotEditor({
     }
 
     // What of the item the picker's affixes depend on: its rarity, its runes' tags,
-    // whether it has a desecrated mod (`exceptIndex`, the row being changed, left out)
-    // and corruption.
+    // whether it has a desecrated mod (`exceptIndex`, the row being changed, left out),
+    // corruption and its level.
     function pickerItem(exceptIndex?: number): ModPickerItem {
         return {
             rarity,
@@ -437,6 +441,7 @@ export default function SlotEditor({
                 stat.modId && index !== exceptIndex ? [stat.modId] : [],
             ),
             corrupted: item.corrupted,
+            itemLevel: item.itemLevel,
         };
     }
 
@@ -637,20 +642,30 @@ export default function SlotEditor({
                                         />
                                     </label>
                                     <div className="flex shrink-0 gap-1 pb-1">
-                                        <FlagToggle
-                                            label="Corrupted"
-                                            color={CORRUPTED_COLOR}
-                                            active={item.corrupted}
-                                            onToggle={setCorrupted}
-                                        />
-                                        <FlagToggle
-                                            label="Sanctified"
-                                            color={SANCTIFIED_COLOR}
-                                            active={item.sanctified ?? false}
-                                            onToggle={(sanctified) =>
-                                                commit({ ...item, sanctified })
-                                            }
-                                        />
+                                        {/* A stored flag the base cannot have stays shown, to turn off. */}
+                                        {(canBeCorrupted || item.corrupted) && (
+                                            <FlagToggle
+                                                label="Corrupted"
+                                                color={CORRUPTED_COLOR}
+                                                active={item.corrupted}
+                                                onToggle={setCorrupted}
+                                            />
+                                        )}
+                                        {rarity === 'rare' && (
+                                            <FlagToggle
+                                                label="Sanctified"
+                                                color={SANCTIFIED_COLOR}
+                                                active={
+                                                    item.sanctified ?? false
+                                                }
+                                                onToggle={(sanctified) =>
+                                                    commit({
+                                                        ...item,
+                                                        sanctified,
+                                                    })
+                                                }
+                                            />
+                                        )}
                                     </div>
                                 </div>
                             )}

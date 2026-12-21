@@ -10,8 +10,8 @@ namespace App\Pob\GameData;
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
- * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, canBeCorrupted?: ?bool, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
+ * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, canBeCorrupted: ?bool, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
  * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, core: CoreFields}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>, variants: list<?string>}
  */
@@ -19,11 +19,10 @@ final class ItemCatalog
 {
     /**
      * Spawn-weight tags no game table gives an item, which the planner gives jewellery:
-     * the Kalguuran genesis tree's (`genesis_tree_caster`, `genesis_tree_minion`) and
-     * `breach_desecration`, which its desecrated GenesisTree* mods roll on. Their weights
-     * zero only other jewellery (a ring mod an amulet and a belt).
+     * the Kalguuran genesis tree's. Their weights zero only other jewellery (a ring mod
+     * an amulet and a belt).
      */
-    private const array JEWELLERY_CRAFT_TAGS = ['genesis_tree_caster', 'genesis_tree_minion', 'breach_desecration'];
+    private const array JEWELLERY_CRAFT_TAGS = ['genesis_tree_caster', 'genesis_tree_minion'];
 
     /** The tags of the bases that take {@see JEWELLERY_CRAFT_TAGS}. */
     private const array JEWELLERY_TAGS = ['amulet', 'ring', 'belt'];
@@ -1076,6 +1075,7 @@ final class ItemCatalog
             'socketsAs' => $string('socketsAs'),
             // A Bejewelled base's own jewel socket.
             'jewelSockets' => $int('jewelSockets'),
+            'canBeCorrupted' => is_bool($value['canBeCorrupted'] ?? null) ? $value['canBeCorrupted'] : null,
             'rarities' => $strings('rarities'),
             // The domain its affixes roll in: what item-core's assembleItem checks a mod by,
             // by its number where the data has it.

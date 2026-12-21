@@ -42,6 +42,7 @@ import {
 import { refKey } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
+    useBones,
     useModLadders,
     usePaperdollLayout,
     useStatDescriptions,
@@ -153,8 +154,10 @@ export default function PlannerEquipment({
     const [engaged, setEngaged] = useState(false);
     const tooltipData = useTooltipData(engaged);
     const descriptions = useStatDescriptions(engaged);
-    // The tier ladders load the first time Alt is held: the advanced view's tiers.
-    const modLadders = useModLadders(useAltPressed());
+    // The tier ladders and the bones load the first time Alt is held: the advanced view's tiers.
+    const altPressed = useAltPressed();
+    const modLadders = useModLadders(altPressed);
+    const bones = useBones(altPressed);
     const gemTooltip = useGemTooltip(tooltipData);
     const [containerRef, containerWidth] = useWidth();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
@@ -291,6 +294,7 @@ export default function PlannerEquipment({
                     // and tier; a tooltip pinned by its pin is held but not advanced.
                     advanced: alt,
                     modLadders: modLadders ?? undefined,
+                    bones: bones ?? undefined,
                 },
                 tooltipData,
             );

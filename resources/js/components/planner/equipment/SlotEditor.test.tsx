@@ -460,3 +460,52 @@ test('a typed value is stored raw against its mod', () => {
         }),
     );
 });
+
+test('Sanctified is offered on a rare item only', () => {
+    const vest = { type: 'base' as const, id: 'Strider Vest' };
+    const { unmount } = renderEditor(
+        itemWith({ rarity: 'rare', base: vest, uniqueMods: [] }),
+    );
+
+    expect(screen.queryByText('Sanctified')).not.toBeNull();
+    unmount();
+
+    const magic = renderEditor(
+        itemWith({ rarity: 'magic', base: vest, uniqueMods: [] }),
+    );
+
+    expect(screen.queryByText('Sanctified')).toBeNull();
+    magic.unmount();
+
+    renderEditor(itemWith());
+
+    expect(screen.queryByText('Sanctified')).toBeNull();
+    expect(screen.queryByText('Corrupted')).not.toBeNull();
+});
+
+test('Corrupted is not offered on a base that cannot be, unless it is set', () => {
+    const key = refKey('base', 'Makeshift Crossbow');
+    const original = references[key];
+
+    references[key] = {
+        ...original,
+        item: { ...original.item!, canBeCorrupted: false },
+    };
+
+    try {
+        const crossbow = itemWith({
+            rarity: 'rare',
+            base: { type: 'base', id: 'Makeshift Crossbow' },
+            uniqueMods: [],
+        });
+        const { unmount } = renderEditor(crossbow);
+
+        expect(screen.queryByText('Corrupted')).toBeNull();
+        unmount();
+        renderEditor({ ...crossbow, corrupted: true });
+
+        expect(screen.queryByText('Corrupted')).not.toBeNull();
+    } finally {
+        references[key] = original;
+    }
+});

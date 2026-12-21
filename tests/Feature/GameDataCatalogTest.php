@@ -208,7 +208,7 @@ it("resolves a rune's stats and its icon from the matching SoulCore base", funct
 it('gives jewellery the genesis tree tags no game table gives it, other bases none', function () {
     $resolver = new IconResolver;
 
-    expect($resolver->itemTags('Ruby Ring'))->toBe(['ring', 'default', 'genesis_tree_caster', 'genesis_tree_minion', 'breach_desecration'])
+    expect($resolver->itemTags('Ruby Ring'))->toBe(['ring', 'default', 'genesis_tree_caster', 'genesis_tree_minion'])
         ->and($resolver->itemTags('Strider Vest'))->toBe(['body_armour', 'dex_armour']);
 });
 

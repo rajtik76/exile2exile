@@ -273,7 +273,6 @@ test('canonicalize keeps an item\'s jewels by socket, each a jewel base with its
                     'slots' => [
                         'body' => [
                             'base' => ['type' => 'unique', 'id' => 'Tabula Rasa'],
-                            'sanctified' => true,
                             'jewels' => [
                                 null,
                                 ['base' => ['type' => 'base', 'id' => 'Ruby'], 'stats' => [['modId' => 'JewelArmour1', 'text' => '12% increased Armour', 'values' => [12]]]],
@@ -289,14 +288,13 @@ test('canonicalize keeps an item\'s jewels by socket, each a jewel base with its
 
     $body = $data['sections']['act-1']['items']['slots']['body'];
 
-    expect($body['sanctified'])->toBeTrue()
-        // A unique in a jewel socket is an empty socket; trailing empty sockets go.
-        ->and($body['jewels'])->toBe([
-            null,
-            ['base' => ['type' => 'base', 'id' => 'Ruby'], 'rarity' => 'magic', 'stats' => [
-                ['modId' => 'JewelArmour1', 'text' => '12% increased Armour', 'name' => null, 'type' => null, 'family' => null, 'tier' => null, 'rolls' => null, 'values' => [12]],
-            ]],
-        ]);
+    // A unique in a jewel socket is an empty socket; trailing empty sockets go.
+    expect($body['jewels'])->toBe([
+        null,
+        ['base' => ['type' => 'base', 'id' => 'Ruby'], 'rarity' => 'magic', 'stats' => [
+            ['modId' => 'JewelArmour1', 'text' => '12% increased Armour', 'name' => null, 'type' => null, 'family' => null, 'tier' => null, 'rolls' => null, 'values' => [12]],
+        ]],
+    ]);
 });
 
 test('canonicalize keeps mod references and coerces their values', function () {
@@ -621,3 +619,16 @@ test('canonicalize keeps the gem groups of a build with item-granted and default
 
     expect(PlanSchema::canonicalize($data)['sections']['act-1']['gems']['groups'])->toHaveCount(20);
 });
+
+test('canonicalize keeps Sanctified on a rare item and drops it from any other', function (array $item, bool $sanctified) {
+    $data = PlanSchema::canonicalize([
+        'tabs' => PlanSchema::baseTabs(),
+        'sections' => ['act-1' => ['items' => ['slots' => ['body' => ['sanctified' => true, ...$item]]]]],
+    ]);
+
+    expect($data['sections']['act-1']['items']['slots']['body']['sanctified'])->toBe($sanctified);
+})->with([
+    'rare' => [['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Plate Vest']], true],
+    'magic' => [['rarity' => 'magic', 'base' => ['type' => 'base', 'id' => 'Plate Vest']], false],
+    'unique' => [['base' => ['type' => 'unique', 'id' => 'Tabula Rasa']], false],
+]);

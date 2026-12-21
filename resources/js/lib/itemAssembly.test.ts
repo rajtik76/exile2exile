@@ -1,3 +1,4 @@
+import type { Bone } from '@poe2-toolkit/mod-extractor/rolls';
 import { expect, test } from 'vitest';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import { itemProblems, problemMessages } from '@/lib/itemAssembly';
@@ -38,6 +39,16 @@ const MODS: ModMap = {
         type: 'suffix',
     },
 };
+
+const RIB: Bone = {
+    id: 'Rib',
+    name: 'Preserved Rib',
+    itemClasses: ['Body Armour'],
+    maxItemLevel: null,
+    minModLevel: null,
+    tag: null,
+};
+const BONES: readonly Bone[] = [RIB];
 
 const VEST = baseReference('Plate Vest', {
     itemClass: 'Body Armour',
@@ -82,7 +93,7 @@ function vest(rarity: ItemPlan['rarity'], stats: ItemMod[]): ItemPlan {
 
 test('an item the game can have has no problems', () => {
     expect(
-        itemProblems(vest('magic', [stat('Life1')]), MAP, MODS, null),
+        itemProblems(vest('magic', [stat('Life1')]), MAP, MODS, null, BONES),
     ).toEqual([]);
 });
 
@@ -92,6 +103,7 @@ test('a magic item with a second prefix is past what it takes, said of that mod'
         MAP,
         MODS,
         null,
+        BONES,
     );
 
     expect(problems).toEqual([
@@ -107,27 +119,33 @@ test('an item whose mods do not say where they roll cannot be checked', () => {
 
     expect(domain).toBe('Item');
     expect(
-        itemProblems(vest('magic', [stat('Life1')]), MAP, { Life1: old }, null),
+        itemProblems(
+            vest('magic', [stat('Life1')]),
+            MAP,
+            { Life1: old },
+            null,
+            BONES,
+        ),
     ).toBeNull();
 });
 
 test('a desecrated mod goes on a rare item, one unless it is corrupted', () => {
     // A bone desecrates a rare item only, of any count of mods.
     expect(
-        itemProblems(vest('rare', [stat('Bone1')]), MAP, MODS, null),
+        itemProblems(vest('rare', [stat('Bone1')]), MAP, MODS, null, BONES),
     ).toEqual([]);
     expect(
-        itemProblems(vest('magic', [stat('Bone1')]), MAP, MODS, null),
+        itemProblems(vest('magic', [stat('Bone1')]), MAP, MODS, null, BONES),
     ).toEqual([expect.objectContaining({ id: 'Bone1' })]);
 
     const two = vest('rare', [stat('Bone1'), stat('Bone2')]);
 
-    expect(itemProblems(two, MAP, MODS, null)).toEqual([
+    expect(itemProblems(two, MAP, MODS, null, BONES)).toEqual([
         expect.objectContaining({ id: 'Bone2', problem: 'limit' }),
     ]);
-    expect(itemProblems({ ...two, corrupted: true }, MAP, MODS, null)).toEqual(
-        [],
-    );
+    expect(
+        itemProblems({ ...two, corrupted: true }, MAP, MODS, null, BONES),
+    ).toEqual([]);
 });
 
 test('a mod joins its base by domain number where both have one, not by name', () => {
@@ -148,9 +166,55 @@ test('a mod joins its base by domain number where both have one, not by name', (
     };
 
     expect(
-        itemProblems(vest('magic', [stat('Map1')]), map, mods, null),
+        itemProblems(vest('magic', [stat('Map1')]), map, mods, null, BONES),
     ).toEqual([]);
     expect(
-        itemProblems(vest('magic', [stat('Life1')]), map, mods, null),
+        itemProblems(vest('magic', [stat('Life1')]), map, mods, null, BONES),
     ).toEqual([expect.objectContaining({ id: 'Life1' })]);
+});
+
+test('a desecrated mod goes on by the tag a bone gives, and is not checked before the bones load', () => {
+    const mods: ModMap = {
+        Breach1: {
+            ...MODS.Bone1,
+            id: 'Breach1',
+            spawnWeights: [
+                { tag: 'breach_desecration', weight: 1 },
+                { tag: 'default', weight: 0 },
+            ],
+        },
+    };
+    const item = vest('rare', [stat('Breach1')]);
+
+    expect(itemProblems(item, MAP, mods, null, null)).toBeNull();
+    expect(itemProblems(item, MAP, mods, null, BONES)).toEqual([
+        expect.objectContaining({ id: 'Breach1', problem: 'not-on-base' }),
+    ]);
+    expect(
+        itemProblems(item, MAP, mods, null, [
+            { ...RIB, tag: 'breach_desecration' },
+        ]),
+    ).toEqual([]);
+});
+
+test('corruption on a base that takes none and Sanctified off a rare item are named', () => {
+    const key = refKey('base', 'Plate Vest');
+    const map: ReferenceMap = {
+        [key]: {
+            ...MAP[key],
+            item: { ...MAP[key].item!, canBeCorrupted: false },
+        },
+    };
+    const problems = itemProblems(
+        { ...vest('magic', []), corrupted: true, sanctified: true },
+        map,
+        MODS,
+        null,
+        BONES,
+    );
+
+    expect(problemMessages(problems ?? [], MODS)).toEqual([
+        'Corruption does not roll on this item.',
+        'Sanctification needs a rare item.',
+    ]);
 });

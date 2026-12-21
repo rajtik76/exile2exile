@@ -12,7 +12,7 @@ import {
 } from '@/lib/itemAssembly';
 import type { ModMap } from '@/lib/modLines';
 import type { ReferenceMap } from '@/lib/planReferences';
-import { useStatDescriptions } from '@/lib/tooltipData';
+import { useBones, useStatDescriptions } from '@/lib/tooltipData';
 import { paste } from '@/routes/planner/items';
 import type { ItemPlan } from '@/types/planner';
 
@@ -55,6 +55,7 @@ export default function GameItemPaste({
     const { map, addReference } = useReferences();
     const { map: mods, addMod } = useMods();
     const descriptions = useStatDescriptions();
+    const bones = useBones();
     const [open, setOpen] = useState(false);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
@@ -96,6 +97,7 @@ export default function GameItemPaste({
             { ...map, ...pasted.references, ...runes },
             allMods,
             descriptions,
+            bones,
         );
         const messages = [
             ...unread.map(

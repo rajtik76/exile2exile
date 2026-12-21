@@ -17,8 +17,8 @@ import type { ItemMod, ItemPlan, ItemProps, JewelPlan } from '@/types/planner';
 
 /**
  * The item with its invariants restored: mods grouped prefixes-first (stable
- * within each type) and the stored rarity raised to what the base and mods need, by
- * what a magic item of its base takes (`magic`). Every editor mutation flows through this.
+ * within each type), the stored rarity raised to what the base and mods need, by
+ * what a magic item of its base takes (`magic`), and Sanctified on a rare item only. Every editor mutation flows through this.
  */
 export function normalizeItem(item: ItemPlan, magic?: MagicCaps): ItemPlan {
     const rank = (stat: ItemMod): number =>
@@ -26,10 +26,13 @@ export function normalizeItem(item: ItemPlan, magic?: MagicCaps): ItemPlan {
     // Array.sort is stable, so mods keep their order within each affix type.
     const stats = [...item.stats].sort((a, b) => rank(a) - rank(b));
 
+    const rarity = itemRarity(item.base, stats, item.rarity, magic);
+
     return {
         ...item,
         stats,
-        rarity: itemRarity(item.base, stats, item.rarity, magic),
+        rarity,
+        ...(item.sanctified && rarity !== 'rare' ? { sanctified: false } : {}),
     };
 }
 

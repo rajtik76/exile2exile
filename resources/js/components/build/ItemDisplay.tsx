@@ -9,6 +9,7 @@ import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
+    useBones,
     useModLadders,
     useStatDescriptions,
     useTooltipData,
@@ -369,8 +370,9 @@ export function ItemCard({
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
     const gemTooltip = useGemTooltip(tooltipData);
-    // The ladders load the first time the advanced view shows; until then no tiers.
+    // The ladders and the bones load the first time the advanced view shows; until then no tiers.
     const modLadders = useModLadders(advanced);
+    const bones = useBones(advanced);
     const tooltip = useMemo(() => {
         if (!tooltipData || !descriptions) {
             return null;
@@ -384,6 +386,7 @@ export function ItemCard({
                     descriptions,
                     advanced,
                     modLadders: modLadders ?? undefined,
+                    bones: bones ?? undefined,
                 },
                 tooltipData,
             );
@@ -392,7 +395,7 @@ export function ItemCard({
 
             return null;
         }
-    }, [item.tooltip, tooltipData, descriptions, advanced, modLadders]);
+    }, [item.tooltip, tooltipData, descriptions, advanced, modLadders, bones]);
 
     if (tooltip && tooltipData) {
         return (

@@ -1,5 +1,6 @@
 import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { Bone } from '@poe2-toolkit/mod-extractor/rolls';
 import type { DollLayout } from '@poe2-toolkit/paperdoll-core';
 import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useState } from 'react';
@@ -119,6 +120,12 @@ const modLadders =
         'mod-ladders.json',
     );
 
+/**
+ * The Abyssal bones (mod-extractor's): which desecrated mods go on an item, and the tag
+ * they give it, which the advanced view counts such a mod's tier with.
+ */
+const bones = sharedTreeJson<readonly Bone[]>('bones.json');
+
 /** The equipment panel the paper doll is drawn on (paperdoll-extractor's `paperdoll.json`). */
 const paperdollLayout = sharedTreeJson<DollLayout>('paperdoll.json');
 
@@ -127,6 +134,7 @@ export const usePaperdollLayout = paperdollLayout.useState;
 export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;
 export const useModLadders = modLadders.use;
+export const useBones = bones.use;
 
 /**
  * The URL of a tooltip image's PNG, given a UI sprite name or a DDS path, or the

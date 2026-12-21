@@ -30,6 +30,8 @@ export interface ModInfo {
     type: 'prefix' | 'suffix';
     tier: number | null;
     level: number;
+    /** The lowest item level it goes on an item at (mod-extractor's `spawnLevel`); its `level` where absent. */
+    spawnLevel?: number;
     /** The rendered ranged line(s), e.g. `+(10-19) to maximum Life`. */
     stats: string[];
     /** One entry per rollable value, in text order (min == max for a fixed roll). */

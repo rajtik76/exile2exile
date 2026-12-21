@@ -432,3 +432,52 @@ test('resolve returns a mod tier line and null for the unknown', function () {
         ->and($this->catalogue->resolve('FireResist1'))
         ->toMatchArray(['id' => 'FireResist1', 'type' => 'suffix']);
 });
+
+/** A desecrated ring mod its breach tag alone lets on, and an abyss mod of level 65 that goes on from item level 1. */
+function boneCatalogue(?array $bones): ModCatalogue
+{
+    $mod = ['name' => '', 'domain' => 'Unveiled', 'domainId' => 28, 'type' => 'prefix', 'tier' => 1, 'stats' => ['+# to Test'], 'rolls' => [['stat' => 'test', 'min' => 1, 'max' => 5]]];
+
+    fakeGameData([
+        'resources/poe2/ggpk/mods.json' => [
+            [...$mod, 'id' => 'BreachMod', 'group' => 'BreachMod', 'level' => 1, 'spawnLevel' => 1, 'families' => ['BreachMod'], 'spawnWeights' => [['tag' => 'breach_desecration', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
+            [...$mod, 'id' => 'AbyssMod', 'group' => 'AbyssMod', 'level' => 65, 'spawnLevel' => 1, 'families' => ['AbyssMod'], 'spawnWeights' => [['tag' => 'ring', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
+            [...$mod, 'id' => 'LowMod', 'group' => 'LowMod', 'level' => 1, 'spawnLevel' => 30, 'families' => ['LowMod'], 'spawnWeights' => [['tag' => 'ring', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
+        ],
+        ...($bones === null ? [] : ['resources/poe2/ggpk/bones.json' => $bones]),
+    ]);
+
+    return new ModCatalogue;
+}
+
+/** @return array<string, mixed> */
+function bone(array $overrides = []): array
+{
+    return ['id' => 'Bone', 'name' => 'Bone', 'itemClasses' => ['Ring'], 'maxItemLevel' => null, 'minModLevel' => null, 'tag' => null, ...$overrides];
+}
+
+test('a desecrated mod goes on where a bone puts it', function (?array $bones, ?int $itemLevel, array $expected) {
+    $catalogue = boneCatalogue($bones);
+    $fits = array_values(array_filter(
+        ['BreachMod', 'AbyssMod', 'LowMod'],
+        static fn (string $id): bool => $catalogue->modErrors('rare', [['modId' => $id, 'values' => [3]]], 'Item', ['ring', 'default'], 'Ring', itemLevel: $itemLevel) === [],
+    ));
+
+    expect($fits)->toBe($expected);
+})->with([
+    'data without bones: its own tags' => [null, null, ['AbyssMod', 'LowMod']],
+    'a bone that gives no tag' => [[bone()], null, ['AbyssMod', 'LowMod']],
+    'a bone that gives the breach tag' => [[bone(['tag' => 'breach_desecration'])], null, ['BreachMod', 'AbyssMod', 'LowMod']],
+    'a bone of another item class' => [[bone(['itemClasses' => ['Belt']])], null, []],
+    'a bone below the item level' => [[bone(['maxItemLevel' => 64])], 65, []],
+    'a bone at the item level' => [[bone(['maxItemLevel' => 64])], 64, ['AbyssMod', 'LowMod']],
+    'a bone of high mods, by their level and not their spawn level' => [[bone(['minModLevel' => 40])], null, ['AbyssMod']],
+]);
+
+test('a mod is presented with the item level it goes on from, its level where the data does not say', function () {
+    // Read before boneCatalogue() puts other data on the disk.
+    $withoutSpawnLevel = $this->catalogue->resolve('IncreasedLife2');
+
+    expect($withoutSpawnLevel)->toMatchArray(['level' => 10, 'spawnLevel' => 10])
+        ->and(boneCatalogue(null)->resolve('AbyssMod'))->toMatchArray(['level' => 65, 'spawnLevel' => 1]);
+});

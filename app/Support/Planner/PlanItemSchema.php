@@ -303,7 +303,9 @@ final class PlanItemSchema
             'baseVariant' => ($base['type'] ?? null) === 'base' && is_string($entry['baseVariant'] ?? null) && preg_match('/^[A-Za-z0-9_]{1,80}$/', $entry['baseVariant']) === 1 ? $entry['baseVariant'] : null,
             'name' => self::canonicalItemName($entry['name'] ?? null),
             'corrupted' => (bool) ($entry['corrupted'] ?? false),
-            'sanctified' => (bool) ($entry['sanctified'] ?? false),
+            // The Omen of Sanctification works on a rare item only: a plan that has the flag
+            // on another item (stored before the planner held it to that) loses it.
+            'sanctified' => $rarity === 'rare' && ($entry['sanctified'] ?? false),
             'itemLevel' => self::canonicalItemLevel($entry['itemLevel'] ?? null),
             'props' => $props,
             'stats' => $stats,
