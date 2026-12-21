@@ -42,17 +42,20 @@ describe('withPngArt', () => {
         });
     });
 
-    it("converts each of a base's rows' art too", () => {
+    it("converts each of a base's rows' art and a unique's art variants too", () => {
         const items = {
             'Shrine Sceptre': {
                 icon: 'Art/Sceptre06a.dds',
                 baseVariants: [{ id: 'FourSceptre6b', icon: 'Art/Sceptre06b.dds' }],
             },
+            'Guiding Palm': { variants: [{ icon: 'Art/GuidingPalmCold.dds' }] },
         };
+        const converted = withPngArt(items, ['icon']);
 
-        expect(withPngArt(items, ['icon'])['Shrine Sceptre'].baseVariants).toEqual([
+        expect(converted['Shrine Sceptre'].baseVariants).toEqual([
             { id: 'FourSceptre6b', icon: 'Art/Sceptre06b.png' },
         ]);
+        expect(converted['Guiding Palm'].variants).toEqual([{ icon: 'Art/GuidingPalmCold.png' }]);
     });
 
     it('does not add a field the entry lacks', () => {
