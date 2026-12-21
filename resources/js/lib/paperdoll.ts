@@ -27,7 +27,7 @@ import type {
     ReferenceMap,
 } from '@/lib/planReferences';
 import { uniqueData, uniqueInstance } from '@/lib/uniqueItems';
-import type { ItemPlan } from '@/types/planner';
+import type { ItemPlan, JewelPlan } from '@/types/planner';
 
 /**
  * Each planner slot key under the id of its paper doll slot (paperdoll-extractor's
@@ -155,6 +155,12 @@ export function equipmentData(
     map: ReferenceMap,
     mods: ModMap,
 ): EquipmentData {
+    const all = items.flatMap((item) => [
+        item,
+        ...(item.jewels ?? []).flatMap((jewel) =>
+            jewel ? [jewelItem(jewel)] : [],
+        ),
+    ]);
     const data: EquipmentData = {
         items: {},
         augments: {},
@@ -162,7 +168,7 @@ export function equipmentData(
         uniques: [],
     };
 
-    for (const item of items) {
+    for (const item of all) {
         const names = instanceNames(item, map);
 
         if (names) {
@@ -265,8 +271,11 @@ export function itemInstance(
             names.reference,
             equipmentData([item], map, mods).augments,
         );
+        const instance = data ? uniqueInstance(item, data, sockets) : null;
 
-        return data ? uniqueInstance(item, data, sockets) : null;
+        return instance
+            ? withPlannedJewels(instance, item, map, mods, descriptions)
+            : null;
     }
 
     const explicits: ItemMod[] = [];
@@ -299,10 +308,54 @@ export function itemInstance(
         rarity: item.rarity,
         ...(item.props.quality > 0 ? { quality: item.props.quality } : {}),
         ...(item.corrupted ? { corrupted: true } : {}),
+        ...(item.sanctified ? { sanctified: true } : {}),
         ...(explicits.length > 0 ? { explicits } : {}),
         sockets: item.sockets.map((socket) =>
             socket ? (map[refKey('rune', socket.id)]?.name ?? socket.id) : null,
         ),
+    };
+}
+
+/** A jewel as an item: the jewel's base with its affixes, nothing else. */
+export function jewelItem(jewel: JewelPlan | null): ItemPlan {
+    return {
+        rarity: jewel?.rarity ?? 'normal',
+        base: jewel?.base ?? null,
+        name: '',
+        corrupted: false,
+        itemLevel: null,
+        props: { quality: 0, armour: 0, evasion: 0, energyShield: 0, block: 0 },
+        stats: jewel?.stats ?? [],
+        uniqueMods: [],
+        sockets: [],
+        priority: null,
+    };
+}
+
+/**
+ * The instance with the planned jewels in its jewel sockets, as many sockets as it has: a
+ * planned jewel the data does not know leaves its socket empty.
+ */
+function withPlannedJewels(
+    instance: ItemInstance,
+    item: ItemPlan,
+    map: ReferenceMap,
+    mods: ModMap,
+    descriptions: readonly StatDescriptions[] | null,
+): ItemInstance {
+    if (!instance.jewels) {
+        return instance;
+    }
+
+    return {
+        ...instance,
+        jewels: instance.jewels.map((_, index) => {
+            const jewel = item.jewels?.[index] ?? null;
+
+            return jewel
+                ? itemInstance(jewelItem(jewel), map, mods, descriptions)
+                : null;
+        }),
     };
 }
 

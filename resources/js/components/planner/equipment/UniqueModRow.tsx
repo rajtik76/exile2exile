@@ -151,7 +151,7 @@ export default function UniqueModRow({
                 token.kind === 'text' ? (
                     <span
                         key={tokenIndex}
-                        className="pl-text-sm"
+                        className="pl-text-sm whitespace-pre-line"
                         style={{ color: MOD_COLOR }}
                     >
                         {token.text}

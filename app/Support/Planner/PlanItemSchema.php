@@ -38,6 +38,12 @@ final class PlanItemSchema
     /** Most rune sockets an item may carry: a unique's own (Greymake wears four on a helmet). */
     private const int MAX_ITEM_SOCKETS = 4;
 
+    /** Most jewel sockets any item has: Tabula Rasa's six. */
+    private const int MAX_JEWEL_SOCKETS = 6;
+
+    /** Most affixes a jewel carries: a rare's two prefixes and two suffixes, with room to spare. */
+    private const int MAX_JEWEL_STATS = 8;
+
     /**
      * Slots whose items take no rune socket (jewellery, belts, flasks, charms): what an
      * item whose base is not known is held to.
@@ -106,7 +112,7 @@ final class PlanItemSchema
      * slots are dropped.
      *
      * @param  array<int|string, mixed>  $slots
-     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, priority: int|null}>
+     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, sanctified: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>, priority: int|null}>
      */
     public static function canonicalSlots(array $slots): array
     {
@@ -238,7 +244,7 @@ final class PlanItemSchema
      * no mod lines and no runes).
      *
      * @param  array<string, mixed>  $entry
-     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, priority: int|null}|null
+     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, sanctified: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
      */
     private static function canonicalItem(array $entry): ?array
     {
@@ -295,6 +301,7 @@ final class PlanItemSchema
             'base' => $base,
             'name' => self::canonicalItemName($entry['name'] ?? null),
             'corrupted' => (bool) ($entry['corrupted'] ?? false),
+            'sanctified' => (bool) ($entry['sanctified'] ?? false),
             'itemLevel' => self::canonicalItemLevel($entry['itemLevel'] ?? null),
             'props' => $props,
             'stats' => $stats,
@@ -305,6 +312,9 @@ final class PlanItemSchema
             // which decide its definition's lines.
             'picks' => $rarity === 'unique' ? self::canonicalPicks($entry['picks'] ?? null) : [],
             'sockets' => $sockets,
+            // The jewels in its jewel sockets (Tabula Rasa's six), each a jewel base with its
+            // affixes, or null for an empty one.
+            'jewels' => self::canonicalJewels(is_array($entry['jewels'] ?? null) ? $entry['jewels'] : []),
             'priority' => $priority,
         ];
     }
@@ -412,6 +422,47 @@ final class PlanItemSchema
         $result['quality'] = min($result['quality'], self::MAX_ITEM_QUALITY);
 
         return $result;
+    }
+
+    /**
+     * Coerce an item's jewel sockets: each empty (null) or a jewel, a base with its affixes,
+     * its rarity derived from them as an item's is. A jewel without a base is an empty socket.
+     *
+     * @param  array<array-key, mixed>  $jewels
+     * @return list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>
+     */
+    private static function canonicalJewels(array $jewels): array
+    {
+        $canonical = [];
+
+        foreach (array_slice(array_values($jewels), 0, self::MAX_JEWEL_SOCKETS) as $jewel) {
+            $id = is_array($jewel) && ($jewel['base']['type'] ?? null) === 'base' && is_string($jewel['base']['id'] ?? null) ? $jewel['base']['id'] : '';
+
+            if ($id === '') {
+                $canonical[] = null;
+
+                continue;
+            }
+
+            $base = ['type' => 'base', 'id' => $id];
+            $stats = [];
+
+            foreach (array_slice(array_values(is_array($jewel['stats'] ?? null) ? $jewel['stats'] : []), 0, self::MAX_JEWEL_STATS) as $stat) {
+                $mod = self::canonicalMod($stat);
+
+                if ($mod !== null) {
+                    $stats[] = $mod;
+                }
+            }
+
+            $canonical[] = ['base' => $base, 'rarity' => self::rarityOf($base, $stats), 'stats' => $stats];
+        }
+
+        while ($canonical !== [] && end($canonical) === null) {
+            array_pop($canonical);
+        }
+
+        return $canonical;
     }
 
     /**

@@ -9,6 +9,9 @@ import {
     normalizeItem,
     withBasePicked,
     withUniqueModValues,
+    itemAsJewel,
+    jewelAsItem,
+    withJewel,
     withPicks,
 } from './itemEdits';
 
@@ -271,4 +274,29 @@ test('picking a new base starts on its first options', () => {
     );
 
     expect(picked.picks).toEqual({});
+});
+
+test('a jewel goes in its socket by index, and taking out the last drops the trailing empty sockets', () => {
+    const ruby = {
+        base: { type: 'base' as const, id: 'Ruby' },
+        rarity: 'magic' as const,
+        stats: [],
+    };
+    const socketed = withJewel(item(), 2, ruby);
+
+    expect(socketed.jewels).toEqual([null, null, ruby]);
+    expect(withJewel(socketed, 2, null).jewels).toEqual([]);
+});
+
+test('an edited jewel is the jewel on its base; a unique is none', () => {
+    const ruby = {
+        base: { type: 'base' as const, id: 'Ruby' },
+        rarity: 'normal' as const,
+        stats: [],
+    };
+
+    expect(itemAsJewel(jewelAsItem(ruby))).toEqual(ruby);
+    expect(
+        itemAsJewel(item({ base: { type: 'unique', id: 'Megalomaniac' } })),
+    ).toBeNull();
 });

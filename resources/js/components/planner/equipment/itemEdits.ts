@@ -1,8 +1,9 @@
 import { uniqueLines } from '@poe2-toolkit/item-core';
 import { deriveRarity } from '@/lib/itemRarity';
+import { jewelItem } from '@/lib/paperdoll';
 import type { PlanReference } from '@/lib/planReferences';
 import { validPicks } from '@/lib/uniqueItems';
-import type { ItemMod, ItemPlan, ItemProps } from '@/types/planner';
+import type { ItemMod, ItemPlan, ItemProps, JewelPlan } from '@/types/planner';
 
 /**
  * Pure transforms and queries behind the slot editor: every edit of an
@@ -105,6 +106,43 @@ export function withPicks(
         picks: valid,
         uniqueMods: item.uniqueMods.filter((mod) => kept.has(mod.id)),
     };
+}
+
+/** A jewel as the slot editor edits it: an item on the jewel's base with its affixes. */
+export const jewelAsItem = jewelItem;
+
+/** The jewel an edited item stands for, or null for one on no base (an empty socket) or a unique's. */
+export function itemAsJewel(item: ItemPlan): JewelPlan | null {
+    if (item.base?.type !== 'base') {
+        return null;
+    }
+
+    return {
+        base: { type: 'base', id: item.base.id },
+        rarity: item.rarity,
+        stats: item.stats,
+    };
+}
+
+/** The item with a jewel in, or taken out of, its jewel socket at `index`; trailing empty sockets dropped. */
+export function withJewel(
+    item: ItemPlan,
+    index: number,
+    jewel: JewelPlan | null,
+): ItemPlan {
+    const jewels = [...(item.jewels ?? [])];
+
+    while (jewels.length <= index) {
+        jewels.push(null);
+    }
+
+    jewels[index] = jewel;
+
+    while (jewels.length > 0 && jewels[jewels.length - 1] === null) {
+        jewels.pop();
+    }
+
+    return { ...item, jewels };
 }
 
 /** A property value clamped to its legal range: quality caps at `maxQuality`, the item's limit; every property floors at 0. */

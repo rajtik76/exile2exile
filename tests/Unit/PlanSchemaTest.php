@@ -248,6 +248,7 @@ test('canonicalize coerces equipment items and drops empty or unknown slots', fu
             'base' => ['type' => 'base', 'id' => 'Advanced Plate Vest'],
             'name' => '',
             'corrupted' => false,
+            'sanctified' => false,
             'itemLevel' => null,
             'props' => ['quality' => 0, 'armour' => 0, 'evasion' => 0, 'energyShield' => 0, 'block' => 0],
             // The blank-text entry and the bare string are dropped; only a real snapshot stays.
@@ -257,7 +258,43 @@ test('canonicalize coerces equipment items and drops empty or unknown slots', fu
             'uniqueMods' => [],
             'picks' => [],
             'sockets' => [],
+            'jewels' => [],
             'priority' => null,
+        ]);
+});
+
+test('canonicalize keeps an item\'s jewels by socket, each a jewel base with its affixes', function () {
+    $data = PlanSchema::canonicalize([
+        'tabs' => PlanSchema::baseTabs(),
+        'sections' => [
+            'act-1' => [
+                'items' => [
+                    'slots' => [
+                        'body' => [
+                            'base' => ['type' => 'unique', 'id' => 'Tabula Rasa'],
+                            'sanctified' => true,
+                            'jewels' => [
+                                null,
+                                ['base' => ['type' => 'base', 'id' => 'Ruby'], 'stats' => [['modId' => 'JewelArmour1', 'text' => '12% increased Armour', 'values' => [12]]]],
+                                ['base' => ['type' => 'unique', 'id' => 'Megalomaniac']],
+                                null,
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ]);
+
+    $body = $data['sections']['act-1']['items']['slots']['body'];
+
+    expect($body['sanctified'])->toBeTrue()
+        // A unique in a jewel socket is an empty socket; trailing empty sockets go.
+        ->and($body['jewels'])->toBe([
+            null,
+            ['base' => ['type' => 'base', 'id' => 'Ruby'], 'rarity' => 'magic', 'stats' => [
+                ['modId' => 'JewelArmour1', 'text' => '12% increased Armour', 'name' => null, 'type' => null, 'family' => null, 'tier' => null, 'rolls' => null, 'values' => [12]],
+            ]],
         ]);
 });
 

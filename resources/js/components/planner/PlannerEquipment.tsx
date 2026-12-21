@@ -25,6 +25,7 @@ import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import PrioritySelector from '@/components/planner/equipment/PrioritySelector';
 import PriorityStrip from '@/components/planner/equipment/PriorityStrip';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
+import { SLOT_CORNER_TOP } from '@/components/planner/equipment/style';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
@@ -33,6 +34,7 @@ import { withRawValues } from '@/lib/itemTooltip';
 import {
     dollBase,
     equipmentData,
+    jewelItem,
     PLANNER_SLOT,
     plannerEquipment,
     SCENE_SLOT,
@@ -263,7 +265,22 @@ export default function PlannerEquipment({
                 );
             }
 
-            const source = toDisplayItem(SLOT_BY_KEY[key], item, map, mods);
+            // A jewel in a jewel socket: its own tooltip, beside its item's.
+            const jewel =
+                target.kind === 'jewel'
+                    ? (item.jewels?.[target.index] ?? null)
+                    : null;
+
+            if (target.kind === 'jewel' && !jewel) {
+                return null;
+            }
+
+            const source = toDisplayItem(
+                SLOT_BY_KEY[key],
+                jewel ? jewelItem(jewel) : item,
+                map,
+                mods,
+            );
 
             return buildTooltip(
                 {
@@ -311,7 +328,9 @@ export default function PlannerEquipment({
                             event.stopPropagation();
                             clearSlot(key);
                         }}
-                        className="absolute top-1.5 right-1.5 z-[61] flex size-5 items-center justify-center rounded-[2px] bg-stone-900 text-blood-lit shadow-[inset_0_0_0_1px_var(--color-blood),0_1px_4px_rgba(0,0,0,0.6)] transition-colors hover:bg-blood hover:text-white"
+                        // Shown while the pointer is on the item (or the button has the focus),
+                        // always where there is no pointer to hover with (planner-clear-slot, app.css).
+                        className={`planner-clear-slot absolute ${SLOT_CORNER_TOP} z-[61] flex size-5 items-center justify-center rounded-[2px] bg-stone-900 text-blood-lit shadow-[inset_0_0_0_1px_var(--color-blood),0_1px_4px_rgba(0,0,0,0.6)] transition hover:bg-blood hover:text-white`}
                     >
                         <svg
                             aria-hidden

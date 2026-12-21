@@ -262,6 +262,7 @@ export function toDisplayItem(
     const shared = {
         quality: item.props.quality || undefined,
         corrupted: item.corrupted,
+        sanctified: item.sanctified,
         itemLevel: item.itemLevel ?? undefined,
         augments,
         augmentSlots: socketedSlots(runes),

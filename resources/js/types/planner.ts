@@ -71,6 +71,13 @@ export interface ItemMod {
     values: number[];
 }
 
+/** A jewel in an item's jewel socket: a jewel base with its affixes, its rarity derived from them. */
+export interface JewelPlan {
+    base: { type: 'base'; id: string };
+    rarity: ItemRarity;
+    stats: ItemMod[];
+}
+
 /**
  * One of a unique item's own mods: its GGPK mod id (a line of the unique's definition) and
  * one raw value per roll, as poe2-toolkit's `ItemMod` holds them.
@@ -107,6 +114,8 @@ export interface ItemPlan {
     name: string;
     /** Whether the item is Corrupted (author-toggled or carried over from a PoB import). */
     corrupted: boolean;
+    /** Whether the item is Sanctified: each of its mods may roll 78% to 122% of its range. */
+    sanctified?: boolean;
     /**
      * The item's level (1..{@link MAX_ITEM_LEVEL}), author-typed or carried over from
      * a PoB import; null when unset (the line is hidden).
@@ -123,6 +132,11 @@ export interface ItemPlan {
      */
     picks?: Record<string, string> | [];
     sockets: (RuneRef | null)[];
+    /**
+     * The jewels in its jewel sockets (Tabula Rasa's six), each empty (null) or a jewel.
+     * Absent where it has none.
+     */
+    jewels?: (JewelPlan | null)[];
     /**
      * The item's gearing priority (1..{@link MAX_PRIORITY}), or null when unset. A number
      * is unique within one phase's equipment, so the whole gearing order reads off the
@@ -231,6 +245,8 @@ export const EQUIPMENT_SLOTS: Array<{
     align?: 'left' | 'right' | 'center';
     flask?: boolean;
     trinket?: boolean;
+    /** Takes a base only, no unique: a jewel in a jewel socket. */
+    basesOnly?: boolean;
 }> = [
     {
         key: 'weapon1',
@@ -376,6 +392,17 @@ export const EQUIPMENT_SLOTS: Array<{
 export type WeaponSetNumber = 1 | 2 | 3;
 
 type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
+
+/** A jewel socket's editor slot: a jewel base, no unique (a jewel socket takes none). */
+export const JEWEL_SLOT: EquipmentSlot = {
+    key: 'jewel',
+    label: 'Jewel',
+    column: '',
+    row: '',
+    categories: ['Jewel'],
+    cells: [1, 1],
+    basesOnly: true,
+};
 
 /** A weapon pair on the doll's `weapon1`/`weapon2` cells under another set's keys and labels. */
 function weaponPair(

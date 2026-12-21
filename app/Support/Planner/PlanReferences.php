@@ -118,6 +118,13 @@ final class PlanReferences
                     $refs[] = ['type' => $base['type'], 'id' => $base['id']];
                 }
 
+                // Jewel sockets hold jewels, each on a jewel base.
+                foreach (is_array($slot['jewels'] ?? null) ? $slot['jewels'] : [] as $jewel) {
+                    if (is_array($jewel) && is_string($jewel['base']['id'] ?? null)) {
+                        $refs[] = ['type' => 'base', 'id' => $jewel['base']['id']];
+                    }
+                }
+
                 // Rune sockets hold rune references.
                 foreach (is_array($slot['sockets'] ?? null) ? $slot['sockets'] : [] as $socket) {
                     if (is_array($socket) && is_string($socket['type'] ?? null) && is_string($socket['id'] ?? null)) {
@@ -177,7 +184,7 @@ final class PlanReferences
     }
 
     /**
-     * The distinct modifier ids (`Mods.Id`) sitting in a plan's equipment slots.
+     * The distinct modifier ids (`Mods.Id`) sitting in a plan's equipment slots, their jewels' too.
      *
      * @param  array<string, mixed>  $planData
      * @return list<string>
@@ -191,7 +198,11 @@ final class PlanReferences
             $slots = is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [];
 
             foreach ($slots as $slot) {
-                $stats = is_array($slot['stats'] ?? null) ? $slot['stats'] : [];
+                $jewels = is_array($slot['jewels'] ?? null) ? array_filter($slot['jewels'], is_array(...)) : [];
+                $stats = [
+                    ...(is_array($slot['stats'] ?? null) ? $slot['stats'] : []),
+                    ...array_merge([], ...array_map(static fn (array $jewel): array => is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [], array_values($jewels))),
+                ];
 
                 foreach ($stats as $stat) {
                     if (is_array($stat) && is_string($stat['modId'] ?? null) && $stat['modId'] !== '') {

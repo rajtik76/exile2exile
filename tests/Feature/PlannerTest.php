@@ -1475,3 +1475,22 @@ test('an editor left open across a swap to a new era cannot save, and is told to
 
     expect($plan->fresh()->title)->toBe('Original');
 });
+
+test('a jewel socket holds a jewel only', function () {
+    $this->post(route('planner.store'), planPayload([
+        'sections' => [
+            'act-1' => [
+                'items' => [
+                    'notes' => '',
+                    'entries' => [],
+                    'slots' => [
+                        'body' => [
+                            'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
+                            'jewels' => [['base' => ['type' => 'base', 'id' => 'Plate Vest'], 'stats' => []]],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ]))->assertInvalid(['sections.act-1.items.slots.body']);
+});

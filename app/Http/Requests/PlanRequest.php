@@ -112,6 +112,15 @@ abstract class PlanRequest extends FormRequest
             'sections.*.items.slots.*.base.id' => ['nullable', 'string', 'max:120'],
             'sections.*.items.slots.*.name' => ['nullable', 'string', 'max:'.PlanSchema::MAX_ITEM_NAME_LENGTH],
             'sections.*.items.slots.*.corrupted' => ['nullable', 'boolean'],
+            'sections.*.items.slots.*.sanctified' => ['nullable', 'boolean'],
+            // The jewels in an item's jewel sockets: each empty, or a jewel base with its
+            // affixes, the same frozen snapshots as an item's `stats`.
+            'sections.*.items.slots.*.jewels' => ['nullable', 'array', 'max:6'],
+            'sections.*.items.slots.*.jewels.*.base.type' => ['nullable', 'string', 'in:base'],
+            'sections.*.items.slots.*.jewels.*.base.id' => ['nullable', 'string', 'max:120'],
+            'sections.*.items.slots.*.jewels.*.stats' => ['nullable', 'array', 'max:8'],
+            'sections.*.items.slots.*.jewels.*.stats.*.modId' => ['nullable', 'string', 'max:120'],
+            'sections.*.items.slots.*.jewels.*.stats.*.text' => ['required', 'string', 'max:200'],
             // A stat is a frozen snapshot, not a live catalogue reference (see
             // ModCatalogue::modSnapshot): `text` is the only field that must always be
             // present (the sole source of truth for display when `modId` is null, a
@@ -240,6 +249,7 @@ abstract class PlanRequest extends FormRequest
                     ...PlanSchema::itemErrors((string) $slot, $item, is_array($item['base'] ?? null) && is_string($item['base']['type'] ?? null) && is_string($item['base']['id'] ?? null) ? $icons->itemLimits($item['base']) : null),
                     ...$catalogue->modErrors($rarity, $stats, self::baseModDomain($item, $icons), self::baseTags($item, $icons), self::baseItemClass($item, $icons)),
                     ...self::uniqueModErrors($item, $icons),
+                    ...self::jewelErrors($item, $icons, $catalogue),
                 ];
 
                 $priority = $item['priority'] ?? null;
@@ -433,6 +443,41 @@ abstract class PlanRequest extends FormRequest
                     break;
                 }
             }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The jewels in an item's jewel sockets: each on a jewel base, its affixes by the
+     * jewel's own rules ({@see ModCatalogue::modErrors}). Whether the item has those
+     * sockets and takes those jewels is poe2-toolkit's rule, checked as the planner puts
+     * the item together.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private static function jewelErrors(array $item, IconResolver $icons, ModCatalogue $catalogue): array
+    {
+        $errors = [];
+
+        foreach (is_array($item['jewels'] ?? null) ? $item['jewels'] : [] as $jewel) {
+            $id = is_array($jewel) && is_string($jewel['base']['id'] ?? null) ? $jewel['base']['id'] : null;
+
+            if ($id === null) {
+                continue;
+            }
+
+            if ($icons->itemClass($id) !== 'Jewel') {
+                $errors[] = 'A jewel socket holds a jewel only.';
+
+                continue;
+            }
+
+            $stats = is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [];
+            $rarity = PlanItemSchema::rarityOf(['type' => 'base', 'id' => $id], $stats);
+
+            array_push($errors, ...$catalogue->modErrors($rarity, $stats, $icons->itemModDomain($id), $icons->itemTags($id), 'Jewel'));
         }
 
         return $errors;

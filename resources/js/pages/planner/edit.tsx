@@ -402,11 +402,14 @@ function PlannerEdit({
             ),
         ];
 
-        // References come from text tokens, equipment slots (base + runes) and gems.
+        // References come from text tokens, equipment slots (base, runes, jewels) and gems.
         const slotRefs = Object.values(sections).flatMap((section) =>
             Object.values(section.items?.slots ?? {}).flatMap((item) => [
                 ...(item.base ? [item.base] : []),
                 ...item.sockets.filter((socket) => socket !== null),
+                ...(item.jewels ?? []).flatMap((jewel) =>
+                    jewel ? [jewel.base] : [],
+                ),
             ]),
         );
         const gemRefs = Object.values(sections).flatMap((section) =>
@@ -468,7 +471,12 @@ function PlannerEdit({
             ...new Set(
                 Object.values(sections).flatMap((section) =>
                     Object.values(section.items?.slots ?? {}).flatMap((item) =>
-                        item.stats
+                        [
+                            ...item.stats,
+                            ...(item.jewels ?? []).flatMap(
+                                (jewel) => jewel?.stats ?? [],
+                            ),
+                        ]
                             .map((stat) => stat.modId)
                             .filter((id): id is string => id !== null),
                     ),

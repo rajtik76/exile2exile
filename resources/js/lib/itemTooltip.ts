@@ -180,6 +180,7 @@ export interface ItemTooltipParts {
     flavourText?: readonly string[] | null;
     quality?: number;
     corrupted?: boolean;
+    sanctified?: boolean;
     implicits: ItemModSource[];
     explicits: ItemModSource[];
     augments?: TooltipItemAugment[];
@@ -201,6 +202,7 @@ export function itemTooltipSource({
     flavourText,
     quality,
     corrupted,
+    sanctified,
     implicits,
     explicits,
     augments,
@@ -245,6 +247,7 @@ export function itemTooltipSource({
         flavourText,
         quality: quality || undefined,
         corrupted,
+        ...(sanctified ? { sanctified: true } : {}),
         implicits: named(implicits),
         explicits: named(explicits),
         augments,
