@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Pob\IconResolver;
+use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueDefinitionParser;
 use App\Pob\Uniques\PobUniquesGithubSource;
 use App\Pob\Uniques\PobUniqueStore;
@@ -89,7 +90,7 @@ class SyncPobUniques extends Command
         $store->write($uniques, $ref);
 
         $this->info(sprintf('%d unique(s) cached from %d file(s)%s.', count($uniques), count($files), $failed > 0 ? ", {$failed} file(s) failed" : ''));
-        $this->reportTextSkills();
+        $this->reportTextSkills($store);
 
         return self::SUCCESS;
     }
@@ -97,12 +98,12 @@ class SyncPobUniques extends Command
     /**
      * Report the "Grants Skill" lines the definitions keep as text: a skill no gem has, or
      * several gems a mod grants (Storm Caster), which the planner can only name. Read off a
-     * fresh resolver, as the one already built may hold the snapshot before this sync.
+     * resolver of its own, without a cache: the shared one may hold the snapshot before this
+     * sync, and the sync runs where no cache store is set up (the data-contract CI).
      */
-    private function reportTextSkills(): void
+    private function reportTextSkills(PobUniqueStore $store): void
     {
-        $this->laravel->forgetInstance(IconResolver::class);
-        $icons = $this->laravel->make(IconResolver::class);
+        $icons = new IconResolver(pobUniqueStore: $store, manualUniqueStore: new ManualUniqueStore);
         $lines = [];
 
         foreach ($icons->uniqueDefinitions() as $key => $definition) {
