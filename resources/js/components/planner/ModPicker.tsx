@@ -3,7 +3,7 @@ import SearchPicker from '@/components/planner/SearchPicker';
 import { renderModLines } from '@/lib/modLines';
 import type { ModInfo, ModRoll } from '@/lib/modLines';
 import planner from '@/routes/planner';
-import type { ItemMod } from '@/types/planner';
+import type { ItemMod, ItemRarity } from '@/types/planner';
 
 /** One tier of an affix in a search result. */
 interface ModTier {
@@ -38,9 +38,10 @@ interface ModGroup {
 /**
  * What of the item decides which affixes go on it beyond its base: the runes in its
  * sockets give it tags (a warping rune's `soul` on a body armour), and a bone desecrates
- * an item with no desecrated mod yet unless it is corrupted.
+ * a rare item with no desecrated mod yet unless it is corrupted.
  */
 export interface ModPickerItem {
+    rarity: ItemRarity;
     runes: string[];
     /** The ids of the mods it has (the row being changed left out). */
     mods: string[];
@@ -159,6 +160,7 @@ export default function ModPicker({
                 categories:
                     categories.length > 0 ? categories.join(',') : undefined,
                 q: query.trim() || undefined,
+                rarity: item.rarity === 'unique' ? undefined : item.rarity,
                 runes: item.runes.length > 0 ? item.runes.join(',') : undefined,
                 mods: item.mods.length > 0 ? item.mods.join(',') : undefined,
                 corrupted: item.corrupted ? 1 : undefined,
@@ -244,6 +246,7 @@ export default function ModPicker({
             deps={[
                 base,
                 categories.join(','),
+                item.rarity,
                 item.runes.join(','),
                 item.mods.join(','),
                 item.corrupted,

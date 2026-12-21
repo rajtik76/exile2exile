@@ -411,10 +411,12 @@ export default function SlotEditor({
         return computeFullTypes(item.stats, maxPerType, exceptIndex);
     }
 
-    // What of the item the picker's affixes depend on: its runes' tags, whether it has a
-    // desecrated mod (`exceptIndex`, the row being changed, left out) and corruption.
+    // What of the item the picker's affixes depend on: its rarity, its runes' tags,
+    // whether it has a desecrated mod (`exceptIndex`, the row being changed, left out)
+    // and corruption.
     function pickerItem(exceptIndex?: number): ModPickerItem {
         return {
+            rarity,
             runes: item.sockets.flatMap((socket) =>
                 socket ? [socket.id] : [],
             ),
