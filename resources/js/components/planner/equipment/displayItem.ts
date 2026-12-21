@@ -1,4 +1,4 @@
-import { augmentSlots } from '@poe2-toolkit/item-core';
+import { augmentSlots, uniqueVariant } from '@poe2-toolkit/item-core';
 import type { CoreAugment, CoreBase } from '@poe2-toolkit/item-core';
 import { itemInstanceInput } from '@poe2-toolkit/tooltip-core';
 import type {
@@ -20,7 +20,7 @@ import type { ModMap } from '@/lib/modLines';
 import { dollBase } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
-import { uniqueData, uniqueInstance } from '@/lib/uniqueItems';
+import { uniqueData, uniqueInstance, validPicks } from '@/lib/uniqueItems';
 import type { EQUIPMENT_SLOTS } from '@/types/planner';
 import type { ItemPlan, RuneRef } from '@/types/planner';
 
@@ -233,6 +233,33 @@ export function referenceToDisplayItem(reference: PlanReference): Item {
     };
 }
 
+/** The item's art: a unique's the variant its options pick, else its reference's. */
+function itemIcon(
+    item: ItemPlan,
+    reference: PlanReference | undefined,
+): string | null {
+    const definition = reference?.definition;
+    const variants = reference?.uniqueItem?.variants;
+
+    if (item.base?.type === 'unique' && definition && variants) {
+        const index = uniqueVariant(
+            definition,
+            validPicks(definition, item.picks),
+        );
+        const icon =
+            index === null
+                ? undefined
+                : (variants[index] as { icon?: string | null } | undefined)
+                      ?.icon;
+
+        if (icon) {
+            return icon;
+        }
+    }
+
+    return reference?.icon ?? null;
+}
+
 /** The item's own name over its base: a rare's, a unique's, a magic item's typed one. */
 function itemTitle(item: ItemPlan, baseName: string): string | undefined {
     if (
@@ -280,7 +307,7 @@ export function toDisplayItem(
             item.base?.type === 'unique'
                 ? (baseRef?.baseType ?? baseRef?.name ?? slot.label)
                 : baseName,
-        icon: baseRef?.icon ?? null,
+        icon: itemIcon(item, baseRef),
         twoHanded: baseRef?.twoHanded ?? false,
         runes,
         emptySockets: item.sockets.filter((socket) => socket === null).length,

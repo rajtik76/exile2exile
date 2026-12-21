@@ -198,3 +198,27 @@ test("a unique on several bases takes each base's implicits with that base", fun
         ['id' => 'EmeraldImplicit1', 'when' => ['base' => ['Emerald']]],
     ]);
 });
+
+test("an option shows the art variant its label names, the variants' order where none does", function () {
+    fakeGameData(files: [
+        'resources/poe2/ggpk/items.json' => [
+            'Guiding Palm' => ['icon' => 'Uniques/GuidingPalmFire.png', 'rarity' => 'unique', 'category' => 'Sceptre', 'variants' => [
+                ['icon' => 'Uniques/GuidingPalmFire.png'], ['icon' => 'Uniques/GuidingPalmCold.png'], ['icon' => 'Uniques/GuidingPalmLightning.png'],
+            ]],
+            'Odd One' => ['icon' => 'Uniques/OddA.png', 'rarity' => 'unique', 'category' => 'Sceptre', 'variants' => [
+                ['icon' => 'Uniques/OddA.png'], ['icon' => 'Uniques/OddB.png'],
+            ]],
+            'Shrine Sceptre' => ['icon' => 'Bases/Sceptre.png', 'itemClass' => 'Sceptre', 'gearCategory' => 'Sceptre'],
+        ],
+    ]);
+    $choice = static fn (array $labels): array => [['id' => 'variant', 'label' => 'Variant', 'options' => array_map(static fn (string $label, int $i): array => ['id' => (string) ($i + 1), 'label' => $label], $labels, array_keys($labels))]];
+    app(PobUniqueStore::class)->write([
+        'Guiding Palm' => ['unique' => 'Guiding Palm', 'base' => 'Shrine Sceptre', 'explicits' => [], 'choices' => $choice(['Lightning', 'Fire', 'Cold'])],
+        'Odd One' => ['unique' => 'Odd One', 'base' => 'Shrine Sceptre', 'explicits' => [], 'choices' => $choice(['First', 'Second'])],
+    ], 'repo@sha');
+
+    $variants = static fn (string $key): array => array_column(app(IconResolver::class)->uniqueDefinition($key)['choices'][0]['options'], 'variant');
+
+    expect($variants('Guiding Palm'))->toBe([2, 0, 1])
+        ->and($variants('Odd One'))->toBe([0, 1]);
+});

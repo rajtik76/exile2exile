@@ -162,6 +162,59 @@ final class UniqueCatalog
     }
 
     /**
+     * The art variant each option of a unique's choice shows (`UniqueOption.variant`, an
+     * index into item-extractor's `variants`): the game ties none to Path of Building's
+     * variants, so an option takes the variant whose art's name holds its label (Guiding
+     * Palm's Cold, GuidingPalmCold.dds); a choice whose every option's label names one this
+     * way. Where no choice does, a choice of as many options as the unique has variants
+     * takes them in order (their order is PoB's on the uniques seen).
+     *
+     * @param  array<string, mixed>  $unique
+     * @return array<string, mixed>
+     */
+    private function withArtVariants(string $key, array $unique): array
+    {
+        $icons = $this->items?->artVariants($key) ?? [];
+
+        if (count($icons) < 2) {
+            return $unique;
+        }
+
+        $names = array_map(static fn (?string $icon): string => strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', pathinfo((string) $icon, PATHINFO_FILENAME))), $icons);
+        $label = static fn (array $option): string => strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $option['label']));
+        $choices = $unique['choices'] ?? [];
+
+        foreach ($choices as $c => $choice) {
+            $picked = [];
+
+            foreach ($choice['options'] as $option) {
+                $matches = array_keys(array_filter($names, static fn (string $name): bool => $label($option) !== '' && str_contains($name, $label($option))));
+                $picked[] = count($matches) === 1 ? $matches[0] : null;
+            }
+
+            if (! in_array(null, $picked, true) && count(array_unique($picked)) === count($picked)) {
+                foreach ($picked as $o => $variant) {
+                    $unique['choices'][$c]['options'][$o]['variant'] = $variant;
+                }
+
+                return $unique;
+            }
+        }
+
+        foreach ($choices as $c => $choice) {
+            if (count($choice['options']) === count($icons)) {
+                foreach (array_keys($choice['options']) as $o) {
+                    $unique['choices'][$c]['options'][$o]['variant'] = $o;
+                }
+
+                return $unique;
+            }
+        }
+
+        return $unique;
+    }
+
+    /**
      * The implicits a unique takes from its base: its base's, or each base's its options put
      * it on, that base's coming with that option (Grand Spectrum on a Ruby or an Emerald).
      *
@@ -256,6 +309,7 @@ final class UniqueCatalog
         $implicits = [...$baseImplicits, ...(is_array($unique['implicits'] ?? null) ? array_values(array_filter($unique['implicits'], is_array(...))) : [])];
         unset($unique['baseImplicits'], $unique['implicits']);
         [$unique, $implicits] = $this->withSkillRows($unique, $implicits);
+        $unique = $this->withArtVariants($key, $unique);
 
         return array_filter(
             [...$unique, 'unique' => $key, 'implicits' => $implicits],

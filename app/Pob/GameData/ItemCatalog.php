@@ -10,10 +10,10 @@ namespace App\Pob\GameData;
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null, modDomain?: ?string, baseVariants?: list<array<string, mixed>>}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null, modDomain?: ?string, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
  * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, rarities: list<string>|null, modDomain: ?string}
  * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, core: CoreFields}
- * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>}
+ * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>, variants: list<?string>}
  */
 final class ItemCatalog
 {
@@ -346,6 +346,19 @@ final class ItemCatalog
     }
 
     /**
+     * A unique's art variants (item-extractor's `variants`) as the data names their art, its
+     * PNG path each, whether the art is vendored or not.
+     *
+     * @return list<?string>
+     */
+    public function artVariants(string $name): array
+    {
+        $this->items();
+
+        return isset($this->tooltipIndex[$name]) ? $this->tooltipIndex[$name]['variants'] : [];
+    }
+
+    /**
      * The item as tooltip-core reads one (its `TooltipItem`), with what item-core and the
      * paper doll read of its base, or null for an unknown name.
      *
@@ -388,6 +401,8 @@ final class ItemCatalog
             // What item-core and the paper doll read of the base: its slot, size and limits.
             ...($this->coreIndex[$name] ?? []),
             ...($standInCore !== null ? self::slotFields($standInCore) : []),
+            // A unique's art variants, which an option of its definition picks (paperdoll-core).
+            'variants' => array_map(fn (?string $icon): array => ['icon' => $this->store->webPathIfPresent($icon)], $tooltip['variants']),
             // Each row of its name a whole base: its own art, implicits, skills and stats.
             'baseVariants' => array_map(fn (array $row): array => [
                 'rarity' => $this->rarityIndex[$name] ?? 'normal',
@@ -813,6 +828,11 @@ final class ItemCatalog
                     fn (array $row): array => $this->baseRow($row, $implicitMods),
                     array_values(array_filter(is_array($value['baseVariants'] ?? null) ? $value['baseVariants'] : [], is_array(...))),
                 ),
+                // A unique's art variants (item-extractor's `variants`), each its art's PNG path.
+                'variants' => array_values(array_map(
+                    static fn (array $variant): ?string => is_string($variant['icon'] ?? null) ? $variant['icon'] : null,
+                    array_filter(is_array($value['variants'] ?? null) ? $value['variants'] : [], is_array(...)),
+                )),
             ];
 
             $class = $value['itemClass'] ?? null;
