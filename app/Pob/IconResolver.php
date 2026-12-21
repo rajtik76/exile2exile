@@ -108,7 +108,7 @@ final readonly class IconResolver
     }
 
     /**
-     * Human label for a gem's kind: "Skill Gem", "Support Gem" or "Spirit Gem".
+     * Human label for a gem's type: "Skill Gem", "Support Gem" or "Meta Skill Gem".
      */
     public function gemCategory(?string $gemId): ?string
     {

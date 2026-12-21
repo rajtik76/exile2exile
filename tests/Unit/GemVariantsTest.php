@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Pob\GameData\GemCatalog;
 use App\Pob\GameData\GemVariants;
 
 /**
@@ -39,6 +40,14 @@ it('falls back to the weapon requirement when the weapons leave a gem unlabelled
     ]))->toBe(['Buckler' => 'Buckler', 'Sword' => 'One Hand Sword']);
 });
 
+it('names the origin beside the weapons where two gems need the same ones', function () {
+    expect(GemVariants::labels([
+        'Buckler' => variantGem('Parry', ['itemBase', 'weapon'], [['Any', 'Buckler']], 'Buckler'),
+        'Sword' => variantGem('Parry', ['itemBase', 'weapon'], [['One Hand Sword', 'One Hand Sword']], 'Sword'),
+        'Longsword' => variantGem('Parry', ['itemBase'], [], 'Sword'),
+    ]))->toBe(['Buckler' => 'Buckler', 'Sword' => 'Sword', 'Longsword' => 'Item base: Sword']);
+});
+
 it('labels an item or ascendancy copy of a gem by where it comes from', function () {
     expect(GemVariants::labels([
         'Gem' => variantGem('Herald', ['uncut', 'itemBase']),
@@ -55,3 +64,11 @@ it('labels no group the data cannot tell apart, nor a gem without a namesake', f
         'Dropped' => variantGem('Lone', []),
     ]))->toBe([]);
 });
+
+it('reads a gem\'s type, a meta gem of data from before the field by its spirit kind', function (array $gem, string $type) {
+    expect(GemCatalog::typeOf($gem))->toBe($type);
+})->with([
+    'typed' => [['kind' => 'spirit', 'type' => 'meta'], 'meta'],
+    'untyped meta' => [['kind' => 'spirit'], 'meta'],
+    'untyped support' => [['kind' => 'support'], 'support'],
+]);

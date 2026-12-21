@@ -27,10 +27,10 @@ test('the skill gem filter excludes support gems', function () {
         'gemKind' => 'skill',
     ]))->assertOk()->json('results'));
 
-    // A group's first slot only takes an active or spirit skill - never a support.
+    // A group's first slot only takes an active or meta skill - never a support.
     expect($results)->not->toBeEmpty()
         ->and($results->pluck('category')->unique()->all())->not->toContain('Support Gem')
-        ->and($results->every(fn (array $r): bool => in_array($r['category'], ['Skill Gem', 'Spirit Gem'], true)))->toBeTrue();
+        ->and($results->every(fn (array $r): bool => in_array($r['category'], ['Skill Gem', 'Meta Skill Gem'], true)))->toBeTrue();
 });
 
 test('the support gem filter returns only support gems', function () {
@@ -42,6 +42,20 @@ test('the support gem filter returns only support gems', function () {
 
     expect($results)->not->toBeEmpty()
         ->and($results->pluck('category')->unique()->all())->toBe(['Support Gem']);
+});
+
+test('a gem of the game\'s Meta Skill Gem class is named so', function () {
+    $herald = collect(getJson(route('planner.references', ['q' => 'cast on critical', 'type' => 'gem']))->assertOk()->json('results'))->first();
+
+    expect($herald['category'] ?? null)->toBe('Meta Skill Gem');
+});
+
+test('the Parry gems the item bases grant are offered, each told apart by its label', function () {
+    $parries = collect(getJson(route('planner.references', ['q' => 'parry', 'type' => 'gem', 'gemKind' => 'skill']))->assertOk()->json('results'))
+        ->where('name', 'Parry');
+
+    expect($parries->pluck('id')->all())->toContain('SkillGemParry', 'SkillGemParrySword', 'SkillGemParryDagger', 'SkillGemParrySwordTwoHand')
+        ->and($parries->pluck('variant')->filter()->unique())->toHaveCount($parries->count());
 });
 
 test('an out-of-range gem kind is rejected', function () {

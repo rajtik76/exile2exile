@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Pob\GameData;
 
 /**
- * Labels that tell apart offered gems sharing a name and kind (the weapon default
+ * Labels that tell apart offered gems sharing a name and type (the weapon default
  * attacks, an item's or an ascendancy's copy of a gem), read from the gem-extractor's
  * `weaponPairs`, `weaponRequirement` and `origins`.
  */
@@ -19,10 +19,11 @@ final class GemVariants
     private const array OPEN_HANDS = ['Any', 'Unarmed'];
 
     /**
-     * A label per gem id, only for gems whose name and kind another offered gem shares.
+     * A label per gem id, only for gems whose name and type another offered gem shares.
      * Each group takes the first way of labelling that gives every gem in it a different
      * label: by weapons, then by weapon requirement (every gem labelled), then by origin
-     * (the gem a player gets as a gem left unlabelled). A group none tells apart gets
+     * (the gem a player gets as a gem left unlabelled), then by weapon requirement and
+     * origin together (two Parry gems of the same swords). A group none tells apart gets
      * no labels.
      *
      * @param  array<string, array<string, mixed>>  $gems  gems.json keyed by gem id
@@ -34,7 +35,7 @@ final class GemVariants
 
         foreach ($gems as $id => $gem) {
             if (GemCatalog::isObtainable($gem)) {
-                $groups[($gem['name'] ?? '')."\0".($gem['kind'] ?? '')][(string) $id] = $gem;
+                $groups[($gem['name'] ?? '')."\0".GemCatalog::typeOf($gem)][(string) $id] = $gem;
             }
         }
 
@@ -59,6 +60,7 @@ final class GemVariants
             [self::handsLabel(...), false],
             [self::weaponLabel(...), false],
             [self::originLabel(...), true],
+            [self::weaponAndOriginLabel(...), false],
         ];
 
         foreach ($ways as [$label, $allowsUnlabelled]) {
@@ -112,6 +114,19 @@ final class GemVariants
         $text = $gem['weaponRequirement']['text'] ?? null;
 
         return is_string($text) ? $text : null;
+    }
+
+    /**
+     * The origin goes first: the picker cuts a long label at its end.
+     *
+     * @param  array<string, mixed>  $gem
+     */
+    private static function weaponAndOriginLabel(array $gem): ?string
+    {
+        $weapon = self::weaponLabel($gem);
+        $origin = self::originLabel($gem);
+
+        return $weapon === null || $origin === null ? $weapon : "{$origin}: {$weapon}";
     }
 
     /**

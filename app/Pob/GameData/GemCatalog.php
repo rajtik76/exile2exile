@@ -130,7 +130,7 @@ final class GemCatalog
     }
 
     /**
-     * Human label for a gem's kind: "Skill Gem", "Support Gem" or "Spirit Gem".
+     * Human label for a gem's type: "Skill Gem", "Support Gem" or "Meta Skill Gem".
      */
     public function category(?string $gemId): ?string
     {
@@ -140,7 +140,7 @@ final class GemCatalog
 
         return match ($this->gems()[$gemId]['type'] ?? null) {
             'support' => 'Support Gem',
-            'spirit' => 'Spirit Gem',
+            'meta' => 'Meta Skill Gem',
             'active' => 'Skill Gem',
             default => null,
         };
@@ -148,7 +148,7 @@ final class GemCatalog
 
     /**
      * Readable gem description, bbcode already stripped by the extractor. The GGPK
-     * mapping carries text for every gem kind (active/spirit from the skill
+     * mapping carries text for every gem type (active/meta from the skill
      * description, support from its support text).
      */
     public function description(?string $gemId): ?string
@@ -285,8 +285,8 @@ final class GemCatalog
     }
 
     /**
-     * Whether a gem of the given GGPK kind ('active', 'support', 'spirit') belongs in
-     * the requested picker slot: a group's first slot is a skill (active or spirit),
+     * Whether a gem of the given type ('active', 'support', 'meta') belongs in
+     * the requested picker slot: a group's first slot is a skill (active or meta),
      * every later slot is a support - so the two never mix.
      */
     public function matchesKind(string $type, string $gemKind): bool
@@ -315,7 +315,7 @@ final class GemCatalog
                     'icon' => self::artPath($value['icon'] ?? null),
                     'itemArt' => self::artPath($value['itemArt'] ?? null),
                     'color' => (string) ($value['color'] ?? 'w'),
-                    'type' => (string) ($value['kind'] ?? 'active'),
+                    'type' => self::typeOf((array) $value),
                     'description' => $value['description'] ?? null,
                     'tags' => array_values(array_filter(
                         (array) ($value['tags'] ?? []),
@@ -329,6 +329,19 @@ final class GemCatalog
 
             return $index;
         });
+    }
+
+    /**
+     * A gem's type as the game names it (gem-extractor's `type`): `active`, `support` or
+     * `meta`. Data from before the field has it as `kind`, a meta gem under `spirit`.
+     *
+     * @param  array<string, mixed>  $value
+     */
+    public static function typeOf(array $value): string
+    {
+        $type = (string) ($value['type'] ?? $value['kind'] ?? 'active');
+
+        return $type === 'spirit' ? 'meta' : $type;
     }
 
     /**
