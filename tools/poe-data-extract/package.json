@@ -13,11 +13,13 @@
   "dependencies": {
     "@poe2-toolkit/gem-extractor": "^2.11.2",
     "@poe2-toolkit/ggpk": "^1.14.0",
-    "@poe2-toolkit/item-extractor": "^1.6.0",
+    "@poe2-toolkit/item-core": "file:../../../poe2-toolkit-packs/jewels-73-77-rc1/poe2-toolkit-item-core-0.2.0-rc.1.tgz",
+    "@poe2-toolkit/item-extractor": "file:../../../poe2-toolkit-packs/jewels-73-77-rc1/poe2-toolkit-item-extractor-2.0.0-rc.1.tgz",
     "@poe2-toolkit/mod-extractor": "^1.7.0",
-    "@poe2-toolkit/paperdoll-extractor": "^0.1.1",
+    "@poe2-toolkit/paperdoll-extractor": "file:../../../poe2-toolkit-packs/jewels-73-77-rc1/poe2-toolkit-paperdoll-extractor-0.2.0-rc.1.tgz",
     "@poe2-toolkit/rune-extractor": "^1.6.0",
-    "@poe2-toolkit/tooltip-extractor": "^0.8.0",
+    "@poe2-toolkit/tooltip-core": "file:../../../poe2-toolkit-packs/jewels-73-77-rc1/poe2-toolkit-tooltip-core-0.9.0-rc.1.tgz",
+    "@poe2-toolkit/tooltip-extractor": "file:../../../poe2-toolkit-packs/jewels-73-77-rc1/poe2-toolkit-tooltip-extractor-0.9.0-rc.1.tgz",
     "@poe2-toolkit/tree-extractor": "^2.6.1",
     "sharp": "^0.35.6"
   }

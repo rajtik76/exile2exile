@@ -23,7 +23,9 @@ function lines(
             ? entry.startsWith('text:')
                 ? display.tooltip.mods[entry].stats.join('\n')
                 : entry
-            : { id: entry.id, values: entry.values },
+            : 'text' in entry
+              ? entry.text
+              : { id: entry.id, values: entry.values },
     );
 }
 

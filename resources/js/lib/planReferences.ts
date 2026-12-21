@@ -118,7 +118,7 @@ export interface PlanReference {
 /** What item-core and the paper doll read of a base beside its tooltip, as the server's `ItemCatalog::coreFields` gives it. */
 export type ReferenceItemBase = Omit<
     CoreBase & DollItem,
-    'implicits' | 'icon' | 'twoHanded'
+    'implicits' | 'icon' | 'twoHanded' | 'rarity' | 'tags'
 > & {
     twoHanded: boolean;
     rarities: ItemRarity[] | null;
