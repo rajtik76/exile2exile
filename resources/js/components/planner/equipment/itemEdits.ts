@@ -196,19 +196,20 @@ export function countModTypes(
 }
 
 /**
- * Generation types already at their cap (e.g. 3 prefixes) - the picker hides
- * them so an over-cap mod can't be added. `exceptIndex` is the row being
+ * Generation types already at their cap (e.g. 3 prefixes, a Dusk Amulet's 4) - the
+ * picker hides them so an over-cap mod can't be added. `exceptIndex` is the row being
  * changed, whose own type is freed for the swap.
  */
 export function fullTypesInUse(
     stats: ItemMod[],
-    maxPerType: number,
+    caps: { prefixes: number; suffixes: number },
     exceptIndex?: number,
 ): Array<'prefix' | 'suffix'> {
     const counts = countModTypes(stats, exceptIndex);
 
     return (['prefix', 'suffix'] as const).filter(
-        (kind) => counts[kind] >= maxPerType,
+        (kind) =>
+            counts[kind] >= (kind === 'prefix' ? caps.prefixes : caps.suffixes),
     );
 }
 

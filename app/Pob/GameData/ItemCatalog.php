@@ -10,8 +10,8 @@ namespace App\Pob\GameData;
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
- * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
+ * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
  * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, core: CoreFields}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>, variants: list<?string>}
  */
@@ -355,6 +355,42 @@ final class ItemCatalog
         $ids = [...$tooltip['implicits'], ...array_merge([], ...array_column($tooltip['baseVariants'] ?? [], 'implicits'))];
 
         return array_intersect_key($this->implicitModIndex ?? [], array_flip($ids));
+    }
+
+    /**
+     * A base's own jewel sockets (item-extractor's `jewelSockets`: a Bejewelled sword's
+     * one), 0 for an unknown base or data from before them.
+     */
+    public function jewelSockets(?string $baseType): int
+    {
+        if ($baseType === null || $baseType === '') {
+            return 0;
+        }
+
+        $this->items();
+
+        return $this->coreIndex[$baseType]['jewelSockets'] ?? 0;
+    }
+
+    /**
+     * The rolls of a base's own implicits, for what they change of the item (the prefixes
+     * and suffixes a Dusk Amulet takes, see {@see ModCatalogue::affixLimits}); empty for an
+     * unknown base.
+     *
+     * @return list<array{stat: string, min: int|float, max: int|float}>
+     */
+    public function implicitRolls(?string $baseType): array
+    {
+        $tooltip = $this->tooltipItem($baseType);
+
+        if ($tooltip === null) {
+            return [];
+        }
+
+        return array_merge([], ...array_map(
+            fn (string $id): array => $this->implicitModIndex[$id]['rolls'] ?? [],
+            $tooltip['implicits'],
+        ));
     }
 
     /**
@@ -1038,6 +1074,8 @@ final class ItemCatalog
             'socketCap' => $int('socketCap'),
             'qualityCap' => $int('qualityCap'),
             'socketsAs' => $string('socketsAs'),
+            // A Bejewelled base's own jewel socket.
+            'jewelSockets' => $int('jewelSockets'),
             'rarities' => $strings('rarities'),
             // The domain its affixes roll in: what item-core's assembleItem checks a mod by,
             // by its number where the data has it.

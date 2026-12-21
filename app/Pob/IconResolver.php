@@ -224,6 +224,25 @@ final readonly class IconResolver
     }
 
     /**
+     * The rolls of a base type's own implicits (see {@see ItemCatalog::implicitRolls}).
+     *
+     * @return list<array{stat: string, min: int|float, max: int|float}>
+     */
+    public function itemImplicitRolls(?string $baseType): array
+    {
+        return $this->items->implicitRolls($baseType);
+    }
+
+    /**
+     * A base's own jewel sockets (a Bejewelled sword's one, see item-extractor's
+     * `jewelSockets`), 0 for an unknown base.
+     */
+    public function itemJewelSockets(?string $baseType): int
+    {
+        return $this->items->jewelSockets($baseType);
+    }
+
+    /**
      * A base type's GGPK mod domain (see {@see ItemCatalog::modDomain}).
      */
     public function itemModDomain(?string $baseType): int|string|null

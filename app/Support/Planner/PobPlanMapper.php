@@ -71,9 +71,6 @@ final class PobPlanMapper
         'Charm 3' => 'charm3',
     ];
 
-    /** Most prefixes/most suffixes an imported item keeps, per rarity. */
-    private const array MODS_PER_TYPE = ['normal' => 0, 'magic' => 1, 'rare' => 3];
-
     /**
      * Planner slots whose items take catalysts. Catalyst quality inflates a rendered
      * roll and PoB exports no quality line for jewellery, so on these slots an
@@ -373,8 +370,8 @@ final class PobPlanMapper
 
     /**
      * Reverse-match an item's rendered author-mod lines to GGPK affix ids via
-     * {@see AffixMatcher}, feeding it the base's domain/tags/class, the rarity's
-     * prefix/suffix cap and whether the slot takes catalysts. A line that doesn't
+     * {@see AffixMatcher}, feeding it the base's domain/tags/class, the prefixes and
+     * suffixes it takes and whether the slot takes catalysts. A line that doesn't
      * resolve is not dropped: it is kept as a plain-text stat (no modId, just its
      * literal wording), so nothing the author's item actually carries is ever silently
      * lost - only genuinely blank input produces an empty list.
@@ -389,7 +386,8 @@ final class PobPlanMapper
             $this->icons->itemModDomain($item->baseType),
             $this->icons->itemTags($item->baseType),
             $this->icons->itemClass($item->baseType),
-            self::MODS_PER_TYPE[$rarity] ?? 0,
+            // Its rarity's prefixes and suffixes, and its base's implicits' (a Dusk Amulet's).
+            $this->mods->affixLimits($rarity, [], $this->icons->itemImplicitRolls($item->baseType)),
             in_array($slotKey, self::CATALYST_SLOTS, true),
             $this->icons->augmentTags($item->baseType, PlanItemSchema::runeNames(['sockets' => $sockets])),
             $rarity,

@@ -237,6 +237,7 @@ final class PlanConversion
             $this->icons->itemClass($id),
             $this->icons->augmentTags($id, $runes),
             $corrupted,
+            $this->icons->itemImplicitRolls($id),
         ) === [];
     }
 

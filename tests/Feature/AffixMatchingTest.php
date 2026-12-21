@@ -14,6 +14,9 @@ use App\Support\Planner\Matching\MatchContext;
  * renderings and aggregate decomposition - not which real GGPK affixes exist.
  */
 
+/** The prefixes and suffixes a rare item takes. */
+const RARE_LIMITS = ['prefix' => 3, 'suffix' => 3];
+
 /** A full stat snapshot as {@see AffixMatcher::match} now returns it. */
 function affixSnapshot(string $modId, array $values, string $text, string $name, string $type, string $family, int $tier, array $rolls): array
 {
@@ -71,7 +74,7 @@ describe('AggregateSplitter', function () {
         $context = new MatchContext;
 
         $line = '147% increased Energy Shield';
-        $unmatched = new AggregateSplitter()->decompose([$line], [$line], $candidates, 3, $context);
+        $unmatched = new AggregateSplitter()->decompose([$line], [$line], $candidates, RARE_LIMITS, $context);
 
         expect($unmatched)->toBe([])
             ->and($context->stats)->toBe([
@@ -90,7 +93,7 @@ describe('AggregateSplitter', function () {
         $context->counts['prefix'] = 2;
 
         $line = '147% increased Energy Shield';
-        $unmatched = new AggregateSplitter()->decompose([$line], [$line], $candidates, 3, $context);
+        $unmatched = new AggregateSplitter()->decompose([$line], [$line], $candidates, RARE_LIMITS, $context);
 
         expect($unmatched)->toBe([$line])
             ->and($context->stats)->toBe([]);
@@ -105,7 +108,7 @@ describe('AggregateSplitter', function () {
         $context->families = ['EsCraft'];
 
         $line = '147% increased Energy Shield';
-        $unmatched = new AggregateSplitter()->decompose([$line], [$line], $candidates, 3, $context);
+        $unmatched = new AggregateSplitter()->decompose([$line], [$line], $candidates, RARE_LIMITS, $context);
 
         expect($unmatched)->toBe([$line]);
     });
@@ -134,7 +137,7 @@ describe('AggregateSplitter', function () {
         $context->counts = ['prefix' => 1, 'suffix' => 1];
         $context->families = ['LifePure'];
 
-        $unmatched = new AggregateSplitter()->decompose(['94% increased Armour'], $lines, $candidates, 3, $context);
+        $unmatched = new AggregateSplitter()->decompose(['94% increased Armour'], $lines, $candidates, RARE_LIMITS, $context);
 
         expect($unmatched)->toBe([])
             ->and($context->stats)->toBe([
@@ -167,7 +170,7 @@ describe('AggregateSplitter', function () {
         $context->counts = ['prefix' => 1, 'suffix' => 0];
         $context->families = ['LifePure'];
 
-        $unmatched = new AggregateSplitter()->decompose(['94% increased Armour'], $lines, $candidates, 3, $context);
+        $unmatched = new AggregateSplitter()->decompose(['94% increased Armour'], $lines, $candidates, RARE_LIMITS, $context);
 
         expect($unmatched)->toBe(['94% increased Armour'])
             ->and($context->stats)->toBe([['modId' => 'LifePure', 'values' => [36], 'text' => '+36 to maximum Life']]);
@@ -180,7 +183,7 @@ describe('AggregateSplitter', function () {
         $context = new MatchContext;
 
         $lines = ['Cannot be Frozen', '70% increased Energy Shield'];
-        $unmatched = new AggregateSplitter()->decompose($lines, $lines, $candidates, 3, $context);
+        $unmatched = new AggregateSplitter()->decompose($lines, $lines, $candidates, RARE_LIMITS, $context);
 
         expect($unmatched)->toBe($lines)
             ->and($context->stats)->toBe([]);
@@ -214,18 +217,28 @@ describe('AffixMatcher', function () {
     it('drops every line when the base offers no domain, tags or mod budget', function () {
         $lines = ['+8% to Fire Resistance'];
 
-        expect($this->matcher->match($lines, null, ['default'], null, 3, false))
+        expect($this->matcher->match($lines, null, ['default'], null, RARE_LIMITS, false))
             ->toBe(['stats' => [], 'dropped' => $lines])
-            ->and($this->matcher->match($lines, 'Item', [], null, 3, false))
+            ->and($this->matcher->match($lines, 'Item', [], null, RARE_LIMITS, false))
             ->toBe(['stats' => [], 'dropped' => $lines])
-            ->and($this->matcher->match($lines, 'Item', ['default'], null, 0, false))
+            ->and($this->matcher->match($lines, 'Item', ['default'], null, ['prefix' => 0, 'suffix' => 0], false))
             ->toBe(['stats' => [], 'dropped' => $lines]);
+    });
+
+    it('takes as many prefixes and suffixes as the item takes, each on its own', function () {
+        $lines = ['+8% to Fire Resistance', '45% reduced Charges used'];
+
+        // No suffix slot left (a Dusk Amulet's -1 suffix on a magic one): the prefix is still placed.
+        $result = $this->matcher->match($lines, 'Item', ['default'], null, ['prefix' => 1, 'suffix' => 0], false);
+
+        expect(array_column($result['stats'], 'modId'))->toBe(['ReducedCharges1'])
+            ->and($result['dropped'])->toBe(['+8% to Fire Resistance']);
     });
 
     it('drops a second line of an already-claimed mutual-exclusion family', function () {
         $result = $this->matcher->match(
             ['+8% to Fire Resistance', '+15% to Fire Resistance'],
-            'Item', ['default'], null, 3, false,
+            'Item', ['default'], null, RARE_LIMITS, false,
         );
 
         expect($result['stats'])->toBe([
@@ -239,28 +252,28 @@ describe('AffixMatcher', function () {
 
         // Over every tier's ceiling but within 2x of the top tier: real roll inflated
         // by catalyst quality, stored clamped - but only where catalysts apply at all.
-        expect($this->matcher->match([$line], 'Item', ['default'], null, 3, true))
+        expect($this->matcher->match([$line], 'Item', ['default'], null, RARE_LIMITS, true))
             ->toBe([
                 'stats' => [
                     affixSnapshot('FireResist2', [20], $line, 'of the Furnace', 'suffix', 'FireResist', 2, [['stat' => 'fire_resist', 'min' => 11, 'max' => 20]]),
                 ],
                 'dropped' => [],
             ])
-            ->and($this->matcher->match([$line], 'Item', ['default'], null, 3, false))
+            ->and($this->matcher->match([$line], 'Item', ['default'], null, RARE_LIMITS, false))
             ->toBe(['stats' => [], 'dropped' => [$line]]);
     });
 
     it('drops a value too large even for quality inflation', function () {
         $line = '+45% to Fire Resistance';
 
-        expect($this->matcher->match([$line], 'Item', ['default'], null, 3, true))
+        expect($this->matcher->match([$line], 'Item', ['default'], null, RARE_LIMITS, true))
             ->toBe(['stats' => [], 'dropped' => [$line]]);
     });
 
     it("accepts PoB's alternate renderings: inverted, per-second and hidden-roll lines", function () {
         $result = $this->matcher->match(
             ['45% reduced Charges used', '2.5 Charges gained per Second', 'Instant Recovery'],
-            'Item', ['default'], null, 3, false,
+            'Item', ['default'], null, RARE_LIMITS, false,
         );
 
         expect($result['dropped'])->toBe([])

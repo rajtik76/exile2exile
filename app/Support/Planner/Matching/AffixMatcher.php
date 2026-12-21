@@ -46,11 +46,12 @@ final readonly class AffixMatcher
      * @param  list<string>  $lines
      * @param  list<string>  $tags
      * @param  list<string>  $augmentTags  the tags the item's runes give it
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      * @return array{stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
      */
-    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, int $maxPerType, bool $catalyst, array $augmentTags = [], ?string $rarity = null): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null): array
     {
-        if ($maxPerType === 0 || $domain === null || $tags === []) {
+        if ($limits['prefix'] + $limits['suffix'] === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines];
         }
 
@@ -96,7 +97,7 @@ final readonly class AffixMatcher
         usort($pending, static fn (array $a, array $b): int => count($a['options']) <=> count($b['options']));
 
         foreach ($pending as $entry) {
-            if (! $this->assignOptions($entry['options'], $maxPerType, $context)) {
+            if (! $this->assignOptions($entry['options'], $limits, $context)) {
                 $unmatched = [...$unmatched, ...$entry['lines']];
             }
         }
@@ -104,7 +105,7 @@ final readonly class AffixMatcher
         // A line whose value tops every single tier is a summed (aggregate) line, as the
         // game renders same-stat mods added together. Try to split it back into real
         // affixes (pure + hybrid, or two same-wording pures of different families).
-        $unmatched = $this->splitter->decompose($unmatched, $lines, $candidates, $maxPerType, $context);
+        $unmatched = $this->splitter->decompose($unmatched, $lines, $candidates, $limits, $context);
 
         // Last resort on catalyst slots: a still-unexplained value may be a real roll
         // inflated by quality (PoB folds it into the render and exports no quality line
@@ -113,7 +114,7 @@ final readonly class AffixMatcher
         if ($catalyst) {
             $unmatched = array_values(array_filter(
                 $unmatched,
-                fn (string $line): bool => ! $this->assignQualityInflated($line, $candidates, $maxPerType, $context),
+                fn (string $line): bool => ! $this->assignQualityInflated($line, $candidates, $limits, $context),
             ));
         }
 
@@ -133,11 +134,12 @@ final readonly class AffixMatcher
      * line was placed.
      *
      * @param  array<string, array{id: string, values: list<int|float>, families: list<string>, text: string}>  $options
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      */
-    private function assignOptions(array $options, int $maxPerType, MatchContext $context): bool
+    private function assignOptions(array $options, array $limits, MatchContext $context): bool
     {
         foreach ($options as $type => $option) {
-            if (($context->counts[$type] ?? 0) < $maxPerType
+            if (($context->counts[$type] ?? 0) < ($limits[$type] ?? 0)
                 && array_intersect($option['families'], $context->families) === []) {
                 $context->counts[$type]++;
                 $context->families = [...$context->families, ...$option['families']];
@@ -155,12 +157,13 @@ final readonly class AffixMatcher
      * ceiling, stored clamped) and assign it into the context. Returns whether it landed.
      *
      * @param  list<AffixCandidate>  $candidates
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      */
-    private function assignQualityInflated(string $line, array $candidates, int $maxPerType, MatchContext $context): bool
+    private function assignQualityInflated(string $line, array $candidates, array $limits, MatchContext $context): bool
     {
         $options = $this->matchOptions([$line], 0, $candidates, quality: true);
 
-        return $options !== null && $this->assignOptions($options['options'], $maxPerType, $context);
+        return $options !== null && $this->assignOptions($options['options'], $limits, $context);
     }
 
     /**

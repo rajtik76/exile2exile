@@ -1558,6 +1558,23 @@ test('an item holds no more jewels than it has jewel sockets', function () {
     ]))->assertInvalid(['sections.act-1.items.slots.body']);
 });
 
+test('a Bejewelled base holds its one jewel, no more', function () {
+    $disk = Storage::disk('game-data');
+    $items = json_decode((string) $disk->get('resources/poe2/ggpk/items.json'), true);
+    $disk->put('resources/poe2/ggpk/items.json', (string) json_encode([
+        ...$items,
+        'Twilight Longsword' => ['rarity' => 'normal', 'itemClass' => 'Two Hand Sword', 'gearCategory' => 'Sword', 'inventoryType' => 'Weapon', 'twoHanded' => true, 'jewelSockets' => 1, 'maxSockets' => 1, 'socketCap' => 1],
+        'Ruby' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel'],
+    ]));
+    $jewel = ['base' => ['type' => 'base', 'id' => 'Ruby'], 'stats' => []];
+    $payload = fn (array $jewels): array => planPayload(['sections' => ['act-1' => ['items' => ['notes' => '', 'entries' => [], 'slots' => [
+        'weapon1' => ['base' => ['type' => 'base', 'id' => 'Twilight Longsword'], 'jewels' => $jewels],
+    ]]]]]);
+
+    $this->post(route('planner.store'), $payload([$jewel]))->assertValid();
+    $this->post(route('planner.store'), $payload([$jewel, $jewel]))->assertInvalid(['sections.act-1.items.slots.weapon1']);
+});
+
 test("an item names a row of its base's name, never one only a unique is on", function (string $row, bool $valid) {
     Storage::disk('game-data')->put('resources/poe2/ggpk/items.json', (string) json_encode([
         'Shrine Sceptre' => ['icon' => 'Sceptre.png', 'itemClass' => 'Sceptre', 'gearCategory' => 'Sceptre', 'baseVariants' => [

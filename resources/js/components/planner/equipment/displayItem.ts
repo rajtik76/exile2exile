@@ -17,7 +17,7 @@ import {
 } from '@/lib/itemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
-import { dollBase } from '@/lib/paperdoll';
+import { dollBase, isCoreAugment } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import {
@@ -91,13 +91,6 @@ export function resolveRunes(
                         : true,
             };
         });
-}
-
-/** Whether a rune's data carries what item-core reads of it (rune-extractor 1.6 on). */
-function isCoreAugment(
-    augment: NonNullable<PlanReference['augment']>,
-): augment is NonNullable<PlanReference['augment']> & CoreAugment {
-    return augment.slotClasses !== undefined && augment.slotFlags !== undefined;
 }
 
 /**

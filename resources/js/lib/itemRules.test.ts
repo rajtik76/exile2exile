@@ -24,8 +24,10 @@ function item(overrides: Partial<ItemPlan> = {}): ItemPlan {
 /** A body armour's limits, as item-core gives them: four sockets once corrupted, 30% quality. */
 const BODY_ARMOUR: ItemLimits = {
     sockets: 4,
+    jewels: 0,
     quality: 30,
     rarities: ['normal', 'magic', 'rare', 'unique'],
+    affixes: { prefixes: 3, suffixes: 3 },
 };
 
 /** The item's errors against its base's limits, a body armour's by default. */
@@ -73,8 +75,10 @@ test('a legal item has no errors', () => {
 test('a rarity the base does not take is an error', () => {
     const flask: ItemLimits = {
         sockets: 0,
+        jewels: 0,
         quality: 20,
         rarities: ['normal', 'magic', 'unique'],
+        affixes: { prefixes: 1, suffixes: 1 },
     };
 
     expect(errorsOf(item({ rarity: 'rare' }), flask)).toContain(

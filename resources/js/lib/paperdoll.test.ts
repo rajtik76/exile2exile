@@ -147,8 +147,10 @@ test('an item without a known base is no item-core item', () => {
 test("an item's limits are item-core's, an Exceptional base counted; a unique may fill its cells up to four", () => {
     expect(itemLimits('helmet', item({}), map, {})).toEqual({
         sockets: 2,
+        jewels: 0,
         quality: 30,
         rarities: ['normal', 'magic', 'rare', 'unique'],
+        affixes: { prefixes: 3, suffixes: 3 },
     });
     expect(
         itemLimits(
@@ -198,9 +200,12 @@ test("an item whose base is not known takes its slot's limits", () => {
     expect(slotLimits('amulet').sockets).toBe(0);
     expect(slotLimits('body')).toEqual({
         sockets: 4,
+        jewels: 0,
         quality: 100,
         rarities: null,
+        affixes: { prefixes: 3, suffixes: 3 },
     });
+    expect(slotLimits('flask1').affixes).toEqual({ prefixes: 1, suffixes: 1 });
 });
 
 test('a mod whose values do not read back counts at the top of its range', () => {
@@ -234,4 +239,65 @@ test('a mod whose values do not read back counts at the top of its range', () =>
     expect(itemInstance(planned, map, { Life1: life })?.explicits).toEqual([
         { id: 'Life1', values: [19] },
     ]);
+});
+
+test("a Bejewelled base's jewel socket and its implicit's affixes are item-core's", () => {
+    const sword = baseReference('Test Longsword', {
+        itemClass: 'Two Hand Sword',
+        inventoryType: 'Weapon',
+        classFlags: ['WEAPON'],
+        maxSockets: 1,
+        socketCap: 1,
+        jewelSockets: 1,
+    });
+    const amulet = {
+        ...baseReference('Test Amulet', {
+            itemClass: 'Amulet',
+            inventoryType: 'Amulet',
+            maxSockets: 0,
+            socketCap: 0,
+        }),
+        implicitMods: {
+            AmuletImplicitPrefixSuffixAllowed1: {
+                name: null,
+                generationType: 'Unique',
+                level: 1,
+                stats: [],
+                rolls: [
+                    {
+                        stat: 'local_maximum_prefixes_allowed_+',
+                        min: 1,
+                        max: 1,
+                    },
+                    {
+                        stat: 'local_maximum_suffixes_allowed_+',
+                        min: -1,
+                        max: -1,
+                    },
+                ],
+            },
+        },
+    };
+    amulet.item = {
+        ...amulet.item!,
+        implicits: ['AmuletImplicitPrefixSuffixAllowed1'],
+    };
+    const local: ReferenceMap = {
+        [refKey('base', 'Test Longsword')]: sword,
+        [refKey('base', 'Test Amulet')]: amulet,
+    };
+    const longsword = item({
+        base: { type: 'base', id: 'Test Longsword' },
+    });
+
+    expect(itemLimits('weapon1', longsword, local, {}).jewels).toBe(1);
+    expect(itemInstance(longsword, local, {})?.jewels).toEqual([null]);
+    expect(
+        itemLimits(
+            'amulet',
+            item({ base: { type: 'base', id: 'Test Amulet' } }),
+            local,
+            {},
+        ).affixes,
+    ).toEqual({ prefixes: 4, suffixes: 2 });
 });

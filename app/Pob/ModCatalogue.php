@@ -33,8 +33,14 @@ final class ModCatalogue
      */
     public const string CACHE_SCHEMA = 'v2';
 
-    /** Most prefixes and most suffixes an item of each rarity may carry. */
+    /** Most prefixes and most suffixes an item of each rarity may carry (mod-extractor's `AFFIX_LIMITS`). */
     private const array MODS_PER_TYPE = ['normal' => 0, 'magic' => 1, 'rare' => 3];
+
+    /** The stats of the mods that change how many prefixes and suffixes an item takes ("+1 Prefix Modifier allowed"). */
+    private const array AFFIX_LIMIT_STATS = [
+        'prefix' => 'local_maximum_prefixes_allowed_+',
+        'suffix' => 'local_maximum_suffixes_allowed_+',
+    ];
 
     /**
      * The desecrated mods' domain, which the Well of Souls reveals (mod-extractor's
@@ -227,6 +233,47 @@ final class ModCatalogue
     }
 
     /**
+     * The most prefixes and suffixes an item may carry at a rarity (item-core's
+     * `affixLimits`): {@see MODS_PER_TYPE}, plus each "+N Prefix Modifier allowed" and
+     * "+N Suffix Modifier allowed" of its base's implicits and of its own mods, at their
+     * values. A rare Dusk Amulet (+1 prefix, -1 suffix) takes 4 prefixes and 2 suffixes.
+     * Never below 0; a normal item takes none.
+     *
+     * @param  list<mixed>  $stats  the item's author modifiers (untrusted shape)
+     * @param  list<array{stat: string, min: int|float, max: int|float}>  $implicitRolls  its base's implicits' rolls, fixed at their minimum
+     * @return array{prefix: int, suffix: int}
+     */
+    public function affixLimits(string $rarity, array $stats, array $implicitRolls = []): array
+    {
+        $base = self::MODS_PER_TYPE[$rarity] ?? 0;
+
+        if ($base === 0) {
+            return ['prefix' => 0, 'suffix' => 0];
+        }
+
+        $values = array_map(static fn (array $roll): array => ['stat' => $roll['stat'], 'value' => $roll['min']], $implicitRolls);
+
+        foreach ($stats as $stat) {
+            $mod = is_array($stat) && is_string($stat['modId'] ?? null) ? ($this->index()[$stat['modId']] ?? null) : null;
+            $rolled = is_array($stat) && is_array($stat['values'] ?? null) ? array_values($stat['values']) : [];
+
+            foreach ($mod['rolls'] ?? [] as $index => $roll) {
+                $values[] = ['stat' => $roll['stat'], 'value' => $rolled[$index] ?? $roll['min']];
+            }
+        }
+
+        $limits = [];
+
+        foreach (self::AFFIX_LIMIT_STATS as $type => $statId) {
+            $bonus = array_sum(array_column(array_filter($values, static fn (array $value): bool => $value['stat'] === $statId), 'value'));
+            $limits[$type] = max(0, $base + (int) $bonus);
+        }
+
+        /** @var array{prefix: int, suffix: int} $limits */
+        return $limits;
+    }
+
+    /**
      * Whether any of the mod ids is a desecrated mod (mod-extractor's `isDesecrated`).
      *
      * @param  list<string>  $modIds
@@ -255,9 +302,10 @@ final class ModCatalogue
      * @param  ?string  $itemClass  the base's GGPK item class, which a mod's sources name; null = lenient
      * @param  list<string>  $augmentTags  the tags the item's runes give it (see {@see IconResolver::itemTags})
      * @param  bool  $corrupted  a corrupted item may carry more than one desecrated mod (Omen of Putrefaction)
+     * @param  list<array{stat: string, min: int|float, max: int|float}>  $implicitRolls  its base's implicits' rolls (see {@see affixLimits})
      * @return list<string>
      */
-    public function modErrors(string $rarity, array $stats, int|string|null $modDomain = null, array $baseTags = [], ?string $itemClass = null, array $augmentTags = [], bool $corrupted = false): array
+    public function modErrors(string $rarity, array $stats, int|string|null $modDomain = null, array $baseTags = [], ?string $itemClass = null, array $augmentTags = [], bool $corrupted = false, array $implicitRolls = []): array
     {
         if ($rarity === 'unique' || $stats === []) {
             return [];
@@ -267,7 +315,7 @@ final class ModCatalogue
         $counts = ['prefix' => 0, 'suffix' => 0];
         $families = [];
         $desecrated = 0;
-        $maxPerType = self::MODS_PER_TYPE[$rarity] ?? 0;
+        $limits = $this->affixLimits($rarity, $stats, $implicitRolls);
 
         foreach ($stats as $stat) {
             $modId = is_array($stat) && is_string($stat['modId'] ?? null) ? $stat['modId'] : '';
@@ -308,8 +356,8 @@ final class ModCatalogue
             $errors[] = 'A normal item cannot carry modifiers.';
         } else {
             foreach (['prefix', 'suffix'] as $type) {
-                if ($counts[$type] > $maxPerType) {
-                    $errors[] = ucfirst($rarity)." items carry at most {$maxPerType} {$type} modifier".($maxPerType === 1 ? '' : 's').'.';
+                if ($counts[$type] > $limits[$type]) {
+                    $errors[] = "This item carries at most {$limits[$type]} {$type} modifier".($limits[$type] === 1 ? '' : 's').'.';
                 }
             }
         }

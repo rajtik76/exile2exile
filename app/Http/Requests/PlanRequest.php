@@ -256,6 +256,7 @@ abstract class PlanRequest extends FormRequest
                         self::baseItemClass($item, $icons),
                         self::baseAugmentTags($item, $icons),
                         ($item['corrupted'] ?? false) === true,
+                        self::baseImplicitRolls($item, $icons),
                     ),
                     ...self::uniqueModErrors($item, $icons),
                     ...self::jewelErrors($item, $icons, $catalogue),
@@ -343,6 +344,24 @@ abstract class PlanRequest extends FormRequest
         }
 
         return $icons->itemTags($base['id']);
+    }
+
+    /**
+     * The rolls of an item's chosen base's implicits (what changes the prefixes and
+     * suffixes it takes), or empty when it has no base (or a unique).
+     *
+     * @param  array<array-key, mixed>  $item
+     * @return list<array{stat: string, min: int|float, max: int|float}>
+     */
+    private static function baseImplicitRolls(array $item, IconResolver $icons): array
+    {
+        $base = $item['base'] ?? null;
+
+        if (! is_array($base) || ($base['type'] ?? null) !== 'base' || ! is_string($base['id'] ?? null)) {
+            return [];
+        }
+
+        return $icons->itemImplicitRolls($base['id']);
     }
 
     /**
@@ -516,10 +535,14 @@ abstract class PlanRequest extends FormRequest
         $jewels = is_array($item['jewels'] ?? null) ? array_values($item['jewels']) : [];
         $filled = array_keys(array_filter($jewels, is_array(...)));
 
-        // Its jewel sockets are its unique's own (Tabula Rasa's six); no other item has any.
+        // Its jewel sockets are its unique's own (Tabula Rasa's six) or its base's (a
+        // Bejewelled sword's one), as item-core's `jewelSocketLimit` counts them.
         $base = is_array($item['base'] ?? null) ? $item['base'] : null;
-        $definition = ($base['type'] ?? null) === 'unique' && is_string($base['id'] ?? null) ? $icons->uniqueDefinition($base['id']) : null;
-        $sockets = (int) ($definition['jewelSockets'] ?? 0);
+        $isUnique = ($base['type'] ?? null) === 'unique';
+        $definition = $isUnique && is_string($base['id'] ?? null) ? $icons->uniqueDefinition($base['id']) : null;
+        $sockets = $isUnique
+            ? (int) ($definition['jewelSockets'] ?? 0)
+            : $icons->itemJewelSockets(is_string($base['id'] ?? null) ? $base['id'] : null);
 
         if ($filled !== [] && max($filled) >= $sockets) {
             $errors[] = $sockets === 0 ? 'This item has no jewel sockets.' : "This item has {$sockets} jewel sockets.";
@@ -541,7 +564,7 @@ abstract class PlanRequest extends FormRequest
             $stats = is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [];
             $rarity = PlanItemSchema::rarityOf(['type' => 'base', 'id' => $id], $stats, $jewel['rarity'] ?? null);
 
-            array_push($errors, ...$catalogue->modErrors($rarity, $stats, $icons->itemModDomain($id), $icons->itemTags($id), 'Jewel'));
+            array_push($errors, ...$catalogue->modErrors($rarity, $stats, $icons->itemModDomain($id), $icons->itemTags($id), 'Jewel', implicitRolls: $icons->itemImplicitRolls($id)));
         }
 
         return $errors;

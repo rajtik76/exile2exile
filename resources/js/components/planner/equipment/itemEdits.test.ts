@@ -221,12 +221,18 @@ test('reports the generation types at their cap, freeing the row being swapped',
     ];
 
     expect(countModTypes(stats)).toEqual({ prefix: 1, suffix: 2 });
+    const magic = { prefixes: 1, suffixes: 1 };
+
     // Magic caps (1 + 1): both types full.
-    expect(fullTypesInUse(stats, 1)).toEqual(['prefix', 'suffix']);
+    expect(fullTypesInUse(stats, magic)).toEqual(['prefix', 'suffix']);
     // Swapping the lone prefix frees its type (the two suffixes stay full).
-    expect(fullTypesInUse(stats, 1, 0)).toEqual(['suffix']);
+    expect(fullTypesInUse(stats, magic, 0)).toEqual(['suffix']);
     // Rare caps (3 + 3): nothing full.
-    expect(fullTypesInUse(stats, 3)).toEqual([]);
+    expect(fullTypesInUse(stats, { prefixes: 3, suffixes: 3 })).toEqual([]);
+    // Each type by its own cap: a Dusk Amulet's 4 prefixes and 2 suffixes.
+    expect(fullTypesInUse(stats, { prefixes: 4, suffixes: 2 })).toEqual([
+        'suffix',
+    ]);
 });
 
 test('picking another option keeps only the values of the mods it still brings', () => {

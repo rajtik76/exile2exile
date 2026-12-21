@@ -25,9 +25,10 @@ final class AggregateSplitter
      * @param  list<string>  $unmatched
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      * @return list<string> the lines still unmatched after decomposition
      */
-    public function decompose(array $unmatched, array $lines, array $candidates, int $maxPerType, MatchContext $context): array
+    public function decompose(array $unmatched, array $lines, array $candidates, array $limits, MatchContext $context): array
     {
         $aggregates = $this->aggregateValues($lines);
         $stillUnmatched = [];
@@ -57,9 +58,9 @@ final class AggregateSplitter
 
             $consumedCompanion = null;
             $split = (count($values) === 1
-                ? $this->splitAggregate($template, $values[0], $aggregates, $candidates, $maxPerType, $context, $consumedCompanion)
+                ? $this->splitAggregate($template, $values[0], $aggregates, $candidates, $limits, $context, $consumedCompanion)
                 : null)
-                ?? $this->splitPurePair($template, $values, $candidates, $maxPerType, $context);
+                ?? $this->splitPurePair($template, $values, $candidates, $limits, $context);
 
             if ($split === null) {
                 $stillUnmatched[] = $line;
@@ -113,8 +114,9 @@ final class AggregateSplitter
      *
      * @param  list<int|float>  $values
      * @param  list<AffixCandidate>  $candidates
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      */
-    private function splitPurePair(string $template, array $values, array $candidates, int $maxPerType, MatchContext $context): ?bool
+    private function splitPurePair(string $template, array $values, array $candidates, array $limits, MatchContext $context): ?bool
     {
         $pures = array_values(array_filter(
             $candidates,
@@ -147,7 +149,7 @@ final class AggregateSplitter
                     $secondValues[] = $total - $high;
                 }
 
-                if ($this->applyPurePair($first, $firstValues, $second, $secondValues, $maxPerType, $context)) {
+                if ($this->applyPurePair($first, $firstValues, $second, $secondValues, $limits, $context)) {
                     return true;
                 }
             }
@@ -164,14 +166,15 @@ final class AggregateSplitter
      * @param  list<int|float>  $firstValues
      * @param  array{id: string, type: string, families: list<string>, statTemplates: list<string>}  $second
      * @param  list<int|float>  $secondValues
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      */
-    private function applyPurePair(array $first, array $firstValues, array $second, array $secondValues, int $maxPerType, MatchContext $context): bool
+    private function applyPurePair(array $first, array $firstValues, array $second, array $secondValues, array $limits, MatchContext $context): bool
     {
         $counts = $context->counts;
         $counts[$first['type']] = ($counts[$first['type']] ?? 0) + 1;
         $counts[$second['type']] = ($counts[$second['type']] ?? 0) + 1;
 
-        if (($counts['prefix'] ?? 0) > $maxPerType || ($counts['suffix'] ?? 0) > $maxPerType) {
+        if (($counts['prefix'] ?? 0) > $limits['prefix'] || ($counts['suffix'] ?? 0) > $limits['suffix']) {
             return false;
         }
 
@@ -222,8 +225,9 @@ final class AggregateSplitter
      *
      * @param  array<string, int|float>  $aggregates
      * @param  list<AffixCandidate>  $candidates
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      */
-    private function splitAggregate(string $template, int|float $total, array $aggregates, array $candidates, int $maxPerType, MatchContext $context, ?string &$consumedCompanion = null): ?bool
+    private function splitAggregate(string $template, int|float $total, array $aggregates, array $candidates, array $limits, MatchContext $context, ?string &$consumedCompanion = null): ?bool
     {
         foreach ($candidates as $hybrid) {
             if ($hybrid['statCount'] !== 2 || ! in_array($template, $hybrid['statTemplates'], true)) {
@@ -283,7 +287,7 @@ final class AggregateSplitter
                         $additions[] = ['modId' => $pureCompanion, 'values' => $companionValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $pureCompanion), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $pureCompanion), $companionValues)];
                     }
 
-                    if ($this->applySplit($companionTemplate, $additions, $maxPerType, $candidates, $context)) {
+                    if ($this->applySplit($companionTemplate, $additions, $limits, $candidates, $context)) {
                         if ($pureCompanion === null) {
                             $consumedCompanion = $companionTemplate;
                         }
@@ -316,8 +320,9 @@ final class AggregateSplitter
      *
      * @param  list<array{modId: string, values: list<int|float>, type: string, families: list<string>, text: string}>  $additions
      * @param  list<AffixCandidate>  $candidates
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      */
-    private function applySplit(string $companionTemplate, array $additions, int $maxPerType, array $candidates, MatchContext $context): bool
+    private function applySplit(string $companionTemplate, array $additions, array $limits, array $candidates, MatchContext $context): bool
     {
         // The companion line first matched as a single pure mod; that mod is now the
         // hybrid + a smaller pure, so drop it before re-counting.
@@ -341,7 +346,7 @@ final class AggregateSplitter
             $families = [...$families, ...$addition['families']];
         }
 
-        if ($counts['prefix'] > $maxPerType || $counts['suffix'] > $maxPerType) {
+        if ($counts['prefix'] > $limits['prefix'] || $counts['suffix'] > $limits['suffix']) {
             return false;
         }
 

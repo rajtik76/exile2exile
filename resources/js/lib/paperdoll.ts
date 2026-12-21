@@ -1,11 +1,20 @@
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
-import { qualityLimit, socketLimit } from '@poe2-toolkit/item-core';
+import {
+    affixLimits,
+    jewelSocketLimit,
+    qualityLimit,
+    socketLimit,
+    withJewelSockets,
+} from '@poe2-toolkit/item-core';
 import type {
+    CoreAugment,
     ItemInstance,
     ItemMod,
     ItemRarity,
+    SocketData,
     UniqueDefinition,
 } from '@poe2-toolkit/item-core';
+import { AFFIX_LIMITS } from '@poe2-toolkit/mod-extractor/rolls';
 import type {
     DollAugment,
     DollItem,
@@ -307,7 +316,7 @@ export function itemInstance(
         });
     }
 
-    return {
+    const instance: ItemInstance = {
         base: names.base,
         ...(names.unique ? { unique: names.unique } : {}),
         rarity: item.rarity,
@@ -319,6 +328,40 @@ export function itemInstance(
         sockets: item.sockets.map((socket) =>
             socket ? (map[refKey('rune', socket.id)]?.name ?? socket.id) : null,
         ),
+    };
+    // Its jewel sockets as item-core counts them: a Bejewelled base's one, those an augment makes.
+    const jewels = jewelSocketLimit(
+        socketData(equipmentData([item], map, mods)),
+        instance,
+    );
+
+    return jewels > 0
+        ? withPlannedJewels(
+              withJewelSockets(instance, jewels),
+              item,
+              map,
+              mods,
+              descriptions,
+          )
+        : instance;
+}
+
+/** Whether a rune's data carries what item-core reads of it (rune-extractor 1.6 on). */
+export function isCoreAugment(
+    augment: NonNullable<PlanReference['augment']>,
+): augment is NonNullable<PlanReference['augment']> & CoreAugment {
+    return augment.slotClasses !== undefined && augment.slotFlags !== undefined;
+}
+
+/** The equipment data as item-core counts sockets by: the augments of data that carries their slots. */
+function socketData(data: EquipmentData): SocketData {
+    return {
+        ...data,
+        augments: Object.fromEntries(
+            Object.entries(data.augments).filter(([, augment]) =>
+                isCoreAugment(augment),
+            ),
+        ) as Record<string, CoreAugment>,
     };
 }
 
@@ -390,11 +433,17 @@ export function plannerEquipment(
 
 export type { DollLayout };
 
-/** What an item may hold: its most sockets and quality, and the rarities its base takes (null where the data does not say). */
+/**
+ * What an item may hold: its most sockets, jewel sockets and quality, the rarities its base
+ * takes (null where the data does not say), and the most prefixes and suffixes it takes at
+ * the highest of them.
+ */
 export interface ItemLimits {
     sockets: number;
+    jewels: number;
     quality: number;
     rarities: readonly ItemRarity[] | null;
+    affixes: { prefixes: number; suffixes: number };
 }
 
 /** Most rune sockets any item carries: a unique's own (Greymake wears four on a helmet). Mirrors PlanItemSchema. */
@@ -434,16 +483,18 @@ const NO_RARE_SLOTS = new Set([
 export function slotLimits(slotKey: string): ItemLimits {
     return {
         sockets: SOCKETLESS_SLOTS.has(slotKey) ? 0 : MAX_ITEM_SOCKETS,
+        jewels: 0,
         quality: MAX_ITEM_QUALITY,
         rarities: NO_RARE_SLOTS.has(slotKey)
             ? ['normal', 'magic', 'unique']
             : null,
+        affixes: AFFIX_LIMITS[NO_RARE_SLOTS.has(slotKey) ? 'magic' : 'rare'],
     };
 }
 
 /**
- * An item's limits by item-core (`socketLimit`, `qualityLimit`): its base's, what its mods
- * add and corruption gives. The planner keeps no Exceptional flag, so a base that takes
+ * An item's limits by item-core (`socketLimit`, `jewelSocketLimit`, `qualityLimit`,
+ * `affixLimits`): its base's, what its mods add and corruption gives. The planner keeps no Exceptional flag, so a base that takes
  * one counts as one. A unique's own sockets are no mod the data has (its lines are Path
  * of Building's), so a unique may have as many as its base's cells, at most
  * {@link MAX_ITEM_SOCKETS}. An item whose base is not known takes its slot's
@@ -477,7 +528,13 @@ export function itemLimits(
         sockets: guessed
             ? Math.min(Math.max(sockets, cells), MAX_ITEM_SOCKETS)
             : sockets,
+        jewels: jewelSocketLimit(socketData(data), instance),
         quality: qualityLimit(data, instance),
         rarities: base.rarities,
+        affixes: affixLimits(
+            data,
+            instance,
+            base.rarities && !base.rarities.includes('rare') ? 'magic' : 'rare',
+        ),
     };
 }

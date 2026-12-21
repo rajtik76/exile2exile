@@ -49,7 +49,7 @@ import {
     skillLines as itemSkillLines,
     weaponLines as itemWeaponLines,
 } from '@/lib/itemTooltip';
-import { dollBase, itemInstance, itemLimits } from '@/lib/paperdoll';
+import { dollBase, itemLimits } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import {
@@ -62,7 +62,6 @@ import {
     JEWEL_SLOT,
     MAX_ITEM_LEVEL,
     MAX_ITEM_NAME_LENGTH,
-    MODS_PER_RARITY,
     RARITY_COLOR,
 } from '@/types/planner';
 import type { ItemMod, ItemPlan, ItemProps, RuneRef } from '@/types/planner';
@@ -227,22 +226,19 @@ export default function SlotEditor({
     // Its sockets, quality and rarities by item-core; its slot's while its base is unknown.
     const limits = itemLimits(slot.key, item, map, mods, descriptions);
     const maxSockets = limits.sockets;
-    // Its jewel sockets: a unique's own (Tabula Rasa's six), those an augment makes.
-    const jewelSockets =
-        itemInstance(item, map, mods, descriptions)?.jewels?.length ?? 0;
+    // Its jewel sockets: a unique's own (Tabula Rasa's six), a Bejewelled base's, those an
+    // augment makes.
+    const jewelSockets = limits.jewels;
     // Jewels past its sockets (a plan from before its base changed) are listed to take out.
     const jewelRows = Math.max(jewelSockets, item.jewels?.length ?? 0);
     const maxQuality = limits.quality;
     const runes = resolveRunes(item.sockets, map, dollBase(reference, null));
 
-    // Author modifiers apply to any non-unique base (a unique carries its own). A base
-    // with no rare tier (flasks, charms) caps at Magic (1 prefix + 1 suffix); gear at
-    // Rare (3 + 3).
+    // Author modifiers apply to any non-unique base (a unique carries its own), as many
+    // as its highest rarity takes (item-core's `affixLimits`: a Dusk Amulet 4 prefixes
+    // and 2 suffixes, a flask or a charm 1 + 1).
     const showMods = !!item.base && !isUnique;
-    const maxPerType =
-        limits.rarities && !limits.rarities.includes('rare')
-            ? MODS_PER_RARITY.magic
-            : MODS_PER_RARITY.rare;
+    const affixCaps = limits.affixes;
     const modCounts = countModTypes(item.stats);
 
     // The implicits of the row of its base's name it is, the base's own without one.
@@ -408,7 +404,7 @@ export default function SlotEditor({
     // an over-cap mod can't be added. `exceptIndex` is the row being changed, whose own
     // type is freed for the swap.
     function fullTypesInUse(exceptIndex?: number): Array<'prefix' | 'suffix'> {
-        return computeFullTypes(item.stats, maxPerType, exceptIndex);
+        return computeFullTypes(item.stats, affixCaps, exceptIndex);
     }
 
     // What of the item the picker's affixes depend on: its rarity, its runes' tags,
@@ -877,7 +873,7 @@ export default function SlotEditor({
                                     <Divider />
                                     <EditorSection
                                         label="Modifiers"
-                                        meta={`${modCounts.prefix}/${maxPerType} prefix · ${modCounts.suffix}/${maxPerType} suffix`}
+                                        meta={`${modCounts.prefix}/${affixCaps.prefixes} prefix · ${modCounts.suffix}/${affixCaps.suffixes} suffix`}
                                     >
                                         <div className="flex flex-col gap-1.5">
                                             {item.stats.map((stat, index) => {

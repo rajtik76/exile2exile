@@ -126,7 +126,7 @@ test('a magic item carries at most one prefix and one suffix', function () {
     expect($this->catalogue->modErrors('magic', [
         ['modId' => 'IncreasedLife1', 'values' => [10]],
         ['modId' => 'IncreasedLife2', 'values' => [20]],
-    ]))->toContain('Magic items carry at most 1 prefix modifier.');
+    ]))->toContain('This item carries at most 1 prefix modifier.');
 });
 
 test('a rare item carries at most three prefixes and three suffixes', function () {
@@ -143,7 +143,7 @@ test('a rare item carries at most three prefixes and three suffixes', function (
         ['modId' => 'ColdResist1', 'values' => [8]],
         ['modId' => 'LightningResist1', 'values' => [8]],
         ['modId' => 'Strength1', 'values' => [6]],
-    ]))->toContain('Rare items carry at most 3 suffix modifiers.');
+    ]))->toContain('This item carries at most 3 suffix modifiers.');
 });
 
 test('two modifiers from the same family are rejected', function () {
@@ -387,6 +387,30 @@ test('a mod joins its base by domain number where the data has one, an unnamed d
     expect(collect($this->catalogue->search(6, ['map', 'default'], ''))->pluck('group')->all())->toBe(['MapMonsterCrit'])
         ->and(collect($this->catalogue->search('Item', ['ring', 'default'], ''))->pluck('group'))->not->toContain('MapMonsterCrit')
         ->and($this->catalogue->resolve('MapMonsterCrit1'))->toMatchArray(['domainId' => 6]);
+});
+
+test('an item takes the prefixes and suffixes its rarity and its mods allow', function () {
+    // A Dusk Amulet's implicit: +1 prefix, -1 suffix.
+    $dusk = [['stat' => 'local_maximum_prefixes_allowed_+', 'min' => 1, 'max' => 1], ['stat' => 'local_maximum_suffixes_allowed_+', 'min' => -1, 'max' => -1]];
+    $prefixes = [
+        ['modId' => 'IncreasedLife1', 'values' => [10]],
+        ['modId' => 'IncreasedSpirit1', 'values' => [30]],
+        ['modId' => 'GenesisSpellDamage1', 'values' => [28]],
+        ['modId' => 'InfluenceMaxRage1', 'values' => [12]],
+    ];
+    $suffixes = [
+        ['modId' => 'FireResist1', 'values' => [8]],
+        ['modId' => 'ColdResist1', 'values' => [8]],
+        ['modId' => 'LightningResist1', 'values' => [8]],
+    ];
+
+    expect($this->catalogue->affixLimits('rare', [], $dusk))->toBe(['prefix' => 4, 'suffix' => 2])
+        ->and($this->catalogue->affixLimits('magic', [], $dusk))->toBe(['prefix' => 2, 'suffix' => 0])
+        ->and($this->catalogue->affixLimits('normal', [], $dusk))->toBe(['prefix' => 0, 'suffix' => 0])
+        ->and($this->catalogue->affixLimits('rare', []))->toBe(['prefix' => 3, 'suffix' => 3])
+        ->and($this->catalogue->modErrors('rare', $prefixes, implicitRolls: $dusk))->toBe([])
+        ->and($this->catalogue->modErrors('rare', $suffixes, implicitRolls: $dusk))
+        ->toContain('This item carries at most 2 suffix modifiers.');
 });
 
 test('resolve carries the keyword-linked lines and raw rolls the item tooltip reads, null for data from before them', function () {
