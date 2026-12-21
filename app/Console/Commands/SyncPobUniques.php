@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Pob\Uniques\PobUniqueModsParser;
+use App\Pob\Uniques\PobUniqueDefinitionParser;
 use App\Pob\Uniques\PobUniquesGithubSource;
 use App\Pob\Uniques\PobUniqueStore;
 use Illuminate\Console\Attributes\Description;
@@ -12,16 +12,17 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Refresh the local unique-item mod snapshot from Path of Building's community-maintained
- * `Data/Uniques/*.lua` files (schedule in routes/console.php, daily - independent of the
- * GGPK patch cycle). This is the one documented exception to the project's GGPK-only rule:
- * unique mods do not exist in GGG's own data files.
+ * Refresh the local unique definitions from Path of Building's community-maintained
+ * `Export/Uniques/*.lua` files, each unique's mods by GGPK mod id (schedule in
+ * routes/console.php, daily - independent of the GGPK patch cycle). This is the one
+ * documented exception to the project's GGPK-only rule: which unique has which mods is not
+ * in GGG's own data files.
  */
 #[Signature('poe2:sync-pob-uniques')]
 #[Description('Refresh the cached Path of Building unique-item mods')]
 class SyncPobUniques extends Command
 {
-    public function handle(PobUniquesGithubSource $source, PobUniqueModsParser $parser, PobUniqueStore $store): int
+    public function handle(PobUniquesGithubSource $source, PobUniqueDefinitionParser $parser, PobUniqueStore $store): int
     {
         $files = $source->listFiles();
 
@@ -91,37 +92,25 @@ class SyncPobUniques extends Command
     }
 
     /**
-     * Key the parsed uniques the way PoB's own uniqueDB does (`Classes/Item.lua`: an item's
-     * name is "Title, BaseName"), but keep the bare name wherever it is unambiguous, so
-     * existing plans keep resolving: only a name PoB has on more than one base (Grand
-     * Spectrum on Ruby, Emerald and Sapphire) gets the "Name, Base" id. The same name on the
-     * same base twice has no PoB key to tell the two apart, so the first is kept.
+     * Key the parsed definitions by the unique's name; a name twice keeps the first.
      *
-     * @param  list<array{file: string, unique: array{name: string, base: string, league: ?string, variants: ?array<string, mixed>, lines: list<array{text: string, implicit: bool, variants?: list<int>, versions?: list<int>, groups?: list<int>}>}}>  $parsed
-     * @return array<string, array{name: string, base: string, league: ?string, variants: ?array<string, mixed>, lines: list<array{text: string, implicit: bool, variants?: list<int>, versions?: list<int>, groups?: list<int>}>}>
+     * @param  list<array{file: string, unique: array<string, mixed>}>  $parsed
+     * @return array<string, array<string, mixed>>
      */
     private function keyById(array $parsed): array
     {
-        $basesByName = [];
-
-        foreach ($parsed as ['unique' => $unique]) {
-            $basesByName[$unique['name']][$unique['base']] = true;
-        }
-
         $uniques = [];
 
         foreach ($parsed as ['file' => $file, 'unique' => $unique]) {
-            $id = count($basesByName[$unique['name']]) > 1
-                ? $unique['name'].', '.$unique['base']
-                : $unique['name'];
+            $name = (string) $unique['unique'];
 
-            if (isset($uniques[$id])) {
-                $this->warn("  Duplicate unique \"{$unique['name']}\" on \"{$unique['base']}\" (in {$file}) - keeping the first.");
+            if (isset($uniques[$name])) {
+                $this->warn("  Duplicate unique \"{$name}\" (in {$file}) - keeping the first.");
 
                 continue;
             }
 
-            $uniques[$id] = $unique;
+            $uniques[$name] = $unique;
         }
 
         return $uniques;

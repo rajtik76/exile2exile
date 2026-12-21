@@ -162,9 +162,17 @@ final readonly class PobItemVariants
         $variant = $this->hasIndependentVariants()
             ? self::clamp($selection->variant ?? $this->defaults->variant ?? $variantCount, $variantCount)
             : null;
+        $alts = [];
+
+        // PoB reads no alt variant of a versioned item, but its data gives them to some
+        // (Mageblood's four legacies): every alt slot the item declares counts.
+        foreach ($this->hasIndependentVariants() ? $this->altSlots : [] as $slot) {
+            $alts[$slot] = self::clamp($selection->alts[$slot] ?? $this->defaults->alts[$slot] ?? $variantCount, $variantCount);
+        }
 
         return new VariantSelection(
             variant: $variant,
+            alts: $alts,
             version: $version,
             groups: $this->normaliseGroups($selection->groups !== [] ? $selection->groups : $this->defaults->groups, $version),
         );
@@ -197,7 +205,7 @@ final readonly class PobItemVariants
             }
 
             if ($this->hasIndependentVariants() && $line->variants !== null) {
-                return $selection->variant !== null && in_array($selection->variant, $line->variants, true);
+                return array_any([$selection->variant, ...array_values($selection->alts)], fn ($picked) => $picked !== null && in_array($picked, $line->variants, true));
             }
 
             return $line->variants === null;

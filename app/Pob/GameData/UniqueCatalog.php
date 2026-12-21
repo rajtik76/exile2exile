@@ -5,33 +5,26 @@ declare(strict_types=1);
 namespace App\Pob\GameData;
 
 use App\Pob\Uniques\ManualUniqueStore;
-use App\Pob\Uniques\PobItemVariants;
+use App\Pob\Uniques\PobUniqueDefinitionParser;
 use App\Pob\Uniques\PobUniqueStore;
-use App\Pob\Uniques\TaggedLine;
-use App\Pob\Uniques\UniqueModLine;
-use App\Pob\Uniques\VariantSelection;
 
 /**
- * Unique-item mods synced from Path of Building - the one documented exception to the
- * project's otherwise GGPK-only sourcing, since unique mods aren't in GGG's own data
- * files (see {@see PobUniqueStore}).
+ * The uniques' definitions as poe2-toolkit's item-core takes them (`UniqueDefinition`):
+ * base, sockets, jewel sockets, mod lines by GGPK mod id, choices. The game's data has no
+ * unique's base or mods, so they come from Path of Building - the one documented exception
+ * to the project's GGPK-only sourcing ({@see PobUniqueStore}, {@see PobUniqueDefinitionParser})
+ * - and the hand-kept list ({@see ManualUniqueStore}) fills in the uniques PoB lacks: PoB's
+ * definition wins under the same key.
  *
- * A unique is addressed by its id: its name, or "Name, Base" for a name PoB has on more
- * than one base (see SyncPobUniques). The hand-kept list ({@see ManualUniqueStore}) fills
- * in the uniques PoB lacks: PoB's entry wins under the same id. Its lines carry PoB's variant tags, so which lines
- * are its mods depends on the picked variant ({@see PobItemVariants}).
- *
- * Both lists name a unique as they please, some by the name the game shows and some by
- * its internal one (PoB's Kingsguard is the game's The Biting Gale). Ids and names are
- * read as item-extractor's unique list keys them (`uniques.json`: the shown name, beside
- * its `internalName`), the key the GGPK data and poe2-toolkit address a unique by.
+ * Both name a unique as they please, some by the name the game shows and some by its
+ * internal one (PoB's Kingsguard is the game's The Biting Gale). A definition is keyed by
+ * item-extractor's unique list (`uniques.json`: the shown name, beside its `internalName`),
+ * the key the GGPK data and poe2-toolkit address a unique by.
  */
 final class UniqueCatalog
 {
-    /**
-     * @var array<string, array{name: string, base: string, variants: ?PobItemVariants, lines: list<array{line: TaggedLine, implicit: bool}>}>|null
-     */
-    private ?array $entries = null;
+    /** @var array<string, array<string, mixed>>|null */
+    private ?array $definitions = null;
 
     /** @var array<string, string>|null internal or shown name => shown name */
     private ?array $shownNames = null;
@@ -40,169 +33,107 @@ final class UniqueCatalog
         private readonly ?PobUniqueStore $store = null,
         private readonly ?ManualUniqueStore $manual = null,
         private readonly ?GameDataStore $data = null,
+        private readonly ?ItemCatalog $items = null,
     ) {}
 
     /**
-     * Every synced unique, keyed by id. Read straight from {@see PobUniqueStore} rather than
-     * through {@see GameDataStore::remembered()}: that cache is keyed by the GGPK data
-     * version, but the PoB sync moves on its own daily cadence unrelated to a GGPK patch, so
-     * caching this against the data version would keep serving yesterday's mods until the
-     * next deploy. The store's own JSON read is cheap enough to just do once per
-     * request/instance.
+     * Every definition, keyed by the unique's shown name. Read straight from the stores
+     * rather than through {@see GameDataStore::remembered()}: the PoB sync moves on its own
+     * daily cadence, unrelated to the GGPK data version that cache is keyed by.
      *
-     * @return array<string, array{name: string, base: string, variants: ?PobItemVariants, lines: list<array{line: TaggedLine, implicit: bool}>}>
+     * A definition takes its base's implicits as its own where PoB gives them to it
+     * (`baseImplicits`), the way PoB's own export does; a snapshot of an older shape (text
+     * lines, before definitions) gives none.
+     *
+     * @return array<string, array<string, mixed>>
      */
-    public function entries(): array
+    public function definitions(): array
     {
-        if ($this->entries !== null) {
-            return $this->entries;
+        if ($this->definitions !== null) {
+            return $this->definitions;
         }
 
-        $snapshot = $this->store?->read();
-        $entries = [];
+        $definitions = [];
 
-        // Path of Building's entry replaces the hand-kept one under the same id: the list
-        // only fills in uniques PoB does not have yet.
-        foreach ([$this->manual?->read() ?? [], $snapshot['uniques'] ?? []] as $source) {
-            foreach ($source as $id => $unique) {
-                $name = $this->shownName($unique['name']);
-                $entries[$name.substr((string) $id, strlen($unique['name']))] = [
-                    'name' => $name,
-                    'base' => $unique['base'],
-                    'variants' => is_array($unique['variants'] ?? null) ? PobItemVariants::fromArray($unique['variants']) : null,
-                    'lines' => self::lines($unique),
-                ];
+        foreach ([$this->manual?->read() ?? [], $this->store?->read()['uniques'] ?? []] as $source) {
+            foreach ($source as $unique) {
+                if (! is_array($unique['explicits'] ?? null) || ! is_string($unique['unique'] ?? null) || ! is_string($unique['base'] ?? null)) {
+                    continue;
+                }
+
+                $key = $this->shownName($unique['unique']);
+                $definitions[$key] = $this->definition($key, $unique);
             }
         }
 
-        return $this->entries = $entries;
+        ksort($definitions);
+
+        return $this->definitions = $definitions;
     }
 
-    /** Whether Path of Building's catalogue has a unique under this id. */
-    public function knows(string $id): bool
+    /** Whether a definition of the unique is known. */
+    public function knows(string $key): bool
     {
-        return isset($this->entries()[$id]);
+        return isset($this->definitions()[$key]);
     }
 
     /**
-     * The ids of the synced uniques named `$name` (several for a name on more than one base).
+     * The unique's definition, or null when neither list has it.
      *
-     * @return list<string>
+     * @return array<string, mixed>|null
      */
-    public function idsNamed(string $name): array
+    public function find(string $key): ?array
     {
-        $ids = [];
-
-        foreach ($this->entries() as $id => $entry) {
-            if ($entry['name'] === $name) {
-                $ids[] = $id;
-            }
-        }
-
-        return $ids;
+        return $this->definitions()[$key] ?? null;
     }
 
     /**
-     * The id of the unique an item names, picked by its base when the name alone is
-     * ambiguous - PoB's own "Title, BaseName" lookup. Falls back to the name itself when
-     * nothing is synced for it, so a GGPK-only unique still resolves by name.
+     * The unique's base: its definition's (the first option's for a unique its options put
+     * on other bases), or null without a definition.
      */
-    public function idFor(string $name, ?string $base): string
+    public function baseType(?string $key): ?string
     {
-        $name = $this->shownName($name);
-        $ids = $this->idsNamed($name);
-
-        if (count($ids) <= 1) {
-            return $ids[0] ?? $name;
-        }
-
-        foreach ($ids as $id) {
-            if ($this->entries()[$id]['base'] === $base) {
-                return $id;
-            }
-        }
-
-        return $ids[0];
-    }
-
-    /**
-     * The unique's display name (the GGPK name its icon and flavour resolve by) - the id
-     * itself for a unique with no synced entry.
-     */
-    public function nameOf(string $id): string
-    {
-        return $this->entries()[$id]['name'] ?? $id;
-    }
-
-    public function variants(string $id): ?PobItemVariants
-    {
-        return $this->entries()[$id]['variants'] ?? null;
-    }
-
-    /**
-     * The unique's mod lines for a variant pick (its PoB default when none is given),
-     * split into implicit and explicit, in PoB's order.
-     *
-     * @return array{implicits: list<UniqueModLine>, mods: list<UniqueModLine>}
-     */
-    public function modLines(string $id, ?VariantSelection $selection = null): array
-    {
-        $lines = ['implicits' => [], 'mods' => []];
-        $entry = $this->entries()[$id] ?? null;
-
-        if ($entry === null) {
-            return $lines;
-        }
-
-        $variants = $entry['variants'];
-        $selection = $variants?->normalise($selection);
-
-        foreach ($entry['lines'] as ['line' => $line, 'implicit' => $implicit]) {
-            if ($variants !== null && $selection !== null && ! $variants->isActive($line, $selection)) {
-                continue;
-            }
-
-            $lines[$implicit ? 'implicits' : 'mods'][] = UniqueModLine::parse($line->text);
-        }
-
-        return $lines;
-    }
-
-    /**
-     * Every line of the unique, each variant's included, with its variant tags - for the
-     * planner, which filters them by the item's own pick (resources/js/lib/uniqueVariants.ts).
-     *
-     * @return list<array{line: UniqueModLine, tags: TaggedLine, implicit: bool}>
-     */
-    public function taggedModLines(string $id): array
-    {
-        return array_map(
-            static fn (array $entry): array => ['line' => UniqueModLine::parse($entry['line']->text), 'tags' => $entry['line'], 'implicit' => $entry['implicit']],
-            $this->entries()[$id]['lines'] ?? [],
-        );
-    }
-
-    /**
-     * A unique's underlying base item (e.g. "Viper Cap" for Constricting Command),
-     * synced from Path of Building alongside its mods - .dat itself has no unique-to-
-     * base-type link. Null when unsynced or the id isn't a known unique. This is what
-     * lets a unique's own defensive stats be looked up via {@see ItemCatalog::armour}
-     * despite .dat's gap - the base name it resolves to is a real GGPK base type.
-     */
-    public function baseType(?string $id): ?string
-    {
-        if ($id === null || $id === '') {
+        if ($key === null || $key === '') {
             return null;
         }
 
-        $base = $this->entries()[$id]['base'] ?? null;
+        $base = $this->definitions()[$key]['base'] ?? null;
 
         return is_string($base) && $base !== '' ? $base : null;
     }
 
     /**
+     * A definition's lines of one kind at the options picked, each choice its first option
+     * where `$picks` names none: item-core's `uniqueLines` rule (a line comes when every
+     * choice its `when` names is picked to one of its options).
+     *
+     * @param  array<string, mixed>  $definition
+     * @param  'implicits'|'explicits'  $kind
+     * @param  array<string, string>  $picks
+     * @return list<array<string, mixed>>
+     */
+    public static function activeLines(array $definition, string $kind, array $picks = []): array
+    {
+        foreach ($definition['choices'] ?? [] as $choice) {
+            $options = array_column($choice['options'], 'id');
+
+            if (! in_array($picks[$choice['id']] ?? null, $options, true)) {
+                $picks[$choice['id']] = (string) ($options[0] ?? '');
+            }
+        }
+
+        return array_values(array_filter(
+            $definition[$kind] ?? [],
+            static fn (array $line): bool => array_all(
+                $line['when'] ?? [],
+                static fn (array $options, string $choice): bool => in_array($picks[$choice] ?? null, $options, true),
+            ),
+        ));
+    }
+
+    /**
      * The name the game shows for a unique named either way; the name itself when the
-     * unique list has neither (an older era's data, a unique the list lacks).
+     * unique list has neither (a unique the list lacks).
      */
     public function shownName(string $name): string
     {
@@ -220,33 +151,24 @@ final class UniqueCatalog
     }
 
     /**
-     * A stored entry's lines. A snapshot written before variant tags were kept carries
-     * `implicitCount` + untagged `mods` instead; those read as untagged lines until the
-     * next daily sync rewrites the snapshot.
+     * A stored definition under its key, the base's implicits put in front of its own where
+     * it takes them, the exile-only `baseImplicits` taken off.
      *
      * @param  array<string, mixed>  $unique
-     * @return list<array{line: TaggedLine, implicit: bool}>
+     * @return array<string, mixed>
      */
-    private static function lines(array $unique): array
+    private function definition(string $key, array $unique): array
     {
-        if (is_array($unique['lines'] ?? null)) {
-            return array_map(static fn (array $line): array => [
-                'line' => new TaggedLine(
-                    (string) $line['text'],
-                    isset($line['variants']) ? array_values(array_map(intval(...), $line['variants'])) : null,
-                    isset($line['versions']) ? array_values(array_map(intval(...), $line['versions'])) : null,
-                    isset($line['groups']) ? array_values(array_map(intval(...), $line['groups'])) : null,
-                ),
-                'implicit' => (bool) ($line['implicit'] ?? false),
-            ], array_values($unique['lines']));
-        }
+        $baseImplicits = ($unique['baseImplicits'] ?? false) === true
+            ? array_map(static fn (string $id): array => ['id' => $id], $this->items?->tooltipItem($unique['base'])['implicits'] ?? [])
+            : [];
+        $implicits = [...$baseImplicits, ...(is_array($unique['implicits'] ?? null) ? $unique['implicits'] : [])];
+        unset($unique['baseImplicits'], $unique['implicits']);
 
-        $implicitCount = (int) ($unique['implicitCount'] ?? 0);
-
-        return array_map(
-            static fn (string $text, int $index): array => ['line' => new TaggedLine($text), 'implicit' => $index < $implicitCount],
-            array_values($unique['mods'] ?? []),
-            array_keys(array_values($unique['mods'] ?? [])),
+        return array_filter(
+            [...$unique, 'unique' => $key, 'implicits' => $implicits],
+            static fn (mixed $value, string $field): bool => $field === 'explicits' || ($value !== null && $value !== []),
+            ARRAY_FILTER_USE_BOTH,
         );
     }
 }

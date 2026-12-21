@@ -8,6 +8,7 @@ use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\EquippedItem;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
+use App\Pob\Uniques\UniquePicks;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\Matching\ModLineText;
 use App\Support\Planner\Matching\UniqueModMatcher;
@@ -259,13 +260,19 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{key: string, values: list<float>}>, variant: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}, sockets: list<array{type: string, id: string}>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
         $rarity = $this->rarity($item->rarity);
         $isUnique = $rarity === 'unique';
         $base = $this->baseReference($item, $isUnique);
+        $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id']) : null;
+        // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant) as its
+        // definition's options, so the planner shows the lines the build has.
+        $picks = $definition !== null
+            ? $this->uniqueMatcher->inferPicks($base['id'], UniquePicks::fromSelection($item->variantSelection, $item->baseType, $definition), $item->mods)
+            : [];
 
         return [
             'rarity' => $rarity,
@@ -288,27 +295,26 @@ final class PobPlanMapper
                 'block' => $item->block ?? 0,
             ],
             'stats' => $isUnique ? [] : $this->matchMods($item, $rarity, $slotKey),
-            'uniqueMods' => $isUnique ? $this->matchUniqueMods($item, $slotKey) : [],
-            // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant), so the
-            // planner shows the same variant's lines the build has. Empty without variants.
-            'variant' => $isUnique ? ($item->variantSelection?->toArray() ?? []) : [],
+            'uniqueMods' => $definition !== null ? $this->matchUniqueMods($item, $base['id'], $picks, $slotKey) : [],
+            'picks' => $picks,
             'sockets' => $this->sockets($item),
         ];
     }
 
     /**
-     * The item's base/unique reference: a unique points at the unique by id (its name, or
-     * "Name, Base" for a name PoB has on several bases), everything else at its base type. Null when neither is a known GGPK item (a defunct or
-     * mis-parsed name), which drops the reference but keeps any mods/runes the item has.
+     * The item's base/unique reference: a unique points at the unique by its key (the name
+     * the game shows, whichever name PoB gives it), everything else at its base type. Null
+     * when neither is a known GGPK item (a defunct or mis-parsed name), which drops the
+     * reference but keeps any mods/runes the item has.
      *
      * @return array{type: string, id: string}|null
      */
     private function baseReference(EquippedItem $item, bool $isUnique): ?array
     {
-        $uniqueId = $this->icons->uniqueId($item->name, $item->baseType);
+        $key = $this->icons->uniqueKey($item->name);
 
-        if ($isUnique && $this->icons->knowsUnique($uniqueId)) {
-            return ['type' => 'unique', 'id' => $uniqueId];
+        if ($isUnique && $this->icons->knowsUnique($key)) {
+            return ['type' => 'unique', 'id' => $key];
         }
 
         if ($this->icons->isBaseType($item->baseType)) {
@@ -319,55 +325,20 @@ final class PobPlanMapper
     }
 
     /**
-     * Reverse-match a unique's rendered mod lines to its synced catalogue lines via
-     * {@see UniqueModMatcher}. A unique's own text isn't the only place its ordinary
-     * (non-flavour) mods can be confirmed - many are plainly-worded GGPK affixes too
-     * (e.g. a flat "Adds # to # Physical Damage"), so whatever the per-unique catalogue
-     * leaves unmatched gets a second pass through the general {@see AffixMatcher}
-     * against the unique's own base type, uncapped (a unique's fixed mods aren't bound
-     * by a rare's prefix/suffix budget). Whatever neither explains is recorded as
-     * dropped for the slot.
+     * A unique's mods read off its rendered lines by its definition ({@see UniqueModMatcher}):
+     * every mod its options bring, by id, at the raw values its lines show. A line no mod
+     * of its definition shows (a corruption, an enchantment) is recorded as dropped for
+     * the slot.
      *
-     * @return list<array{key: string, values: list<float>}>
+     * @param  array<string, string>  $picks
+     * @return list<array{id: string, values: list<int|float>}>
      */
-    private function matchUniqueMods(EquippedItem $item, string $slotKey): array
+    private function matchUniqueMods(EquippedItem $item, string $key, array $picks, string $slotKey): array
     {
-        $uniqueId = $this->icons->uniqueId($item->name, $item->baseType);
-        $result = $this->uniqueMatcher->match($uniqueId, $item->mods, $item->variantSelection);
-        $matched = $result['matched'];
-        $unmatched = $result['unmatched'];
+        $result = $this->uniqueMatcher->match($key, $picks, $item->mods);
+        $this->recordDropped($slotKey, $result['unmatched']);
 
-        if ($unmatched !== []) {
-            $fallback = $this->affixMatcher->match(
-                $unmatched,
-                $this->icons->itemModDomain($item->baseType),
-                $this->icons->itemTags($item->baseType),
-                $this->icons->itemClass($item->baseType),
-                PHP_INT_MAX,
-                false,
-            );
-
-            foreach ($fallback['stats'] as $stat) {
-                if ($stat['modId'] === null) {
-                    continue;
-                }
-
-                // The unique-mod catalogue keys on the number-free template of its own
-                // lines; the fallback's frozen snapshot already carries the exact
-                // rendered text, so the same template reduction applies to it directly -
-                // no live catalogue lookup needed here either.
-                $matched[] = [
-                    'key' => implode("\n", array_map(ModLineText::template(...), explode("\n", $stat['text']))),
-                    'values' => $stat['values'],
-                ];
-            }
-
-            $unmatched = $fallback['dropped'];
-        }
-
-        $this->recordDropped($slotKey, $unmatched);
-
-        return $matched;
+        return $result['mods'];
     }
 
     /**

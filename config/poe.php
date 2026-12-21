@@ -139,7 +139,7 @@ return [
     'pob_uniques' => [
         'repo' => env('POB_UNIQUES_REPO', 'PathOfBuildingCommunity/PathOfBuilding-PoE2'),
 
-        'path' => env('POB_UNIQUES_PATH', 'src/Data/Uniques'),
+        'path' => env('POB_UNIQUES_PATH', 'src/Export/Uniques'),
 
         // PathOfBuildingCommunity/PathOfBuilding-PoE2's default branch is "dev", not "main".
         'ref' => env('POB_UNIQUES_REF', 'dev'),

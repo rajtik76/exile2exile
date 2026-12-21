@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support\Planner;
 
+use App\Http\Requests\PlanRequest;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
-use App\Pob\Uniques\UniqueModLine;
-use App\Pob\Uniques\VariantSelection;
 
 /**
  * The stored shape of one equipped item on the plan's paper-doll: its rarity,
@@ -107,7 +106,7 @@ final class PlanItemSchema
      * slots are dropped.
      *
      * @param  array<int|string, mixed>  $slots
-     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{key: string, values: list<int|float>}>, variant: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}, sockets: list<array{type: string, id: string}|null>, priority: int|null}>
+     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, priority: int|null}>
      */
     public static function canonicalSlots(array $slots): array
     {
@@ -239,7 +238,7 @@ final class PlanItemSchema
      * no mod lines and no runes).
      *
      * @param  array<string, mixed>  $entry
-     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{key: string, values: list<int|float>}>, variant: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}, sockets: list<array{type: string, id: string}|null>, priority: int|null}|null
+     * @return array{rarity: string, base: array{type: string, id: string}|null, name: string, corrupted: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, priority: int|null}|null
      */
     private static function canonicalItem(array $entry): ?array
     {
@@ -299,10 +298,12 @@ final class PlanItemSchema
             'itemLevel' => self::canonicalItemLevel($entry['itemLevel'] ?? null),
             'props' => $props,
             'stats' => $stats,
+            // A unique's mods by GGPK mod id at their raw values (poe2-toolkit's
+            // `ItemMod`), its implicits' and explicits' alike.
             'uniqueMods' => $uniqueMods,
-            // A unique's PoB variant pick (see VariantSelection); the lines it selects are
-            // resolved live against the unique's synced variants, never stored.
-            'variant' => $rarity === 'unique' ? VariantSelection::fromArray($entry['variant'] ?? null)->toArray() : [],
+            // A unique's options picked (poe2-toolkit's `UniquePicks`, see UniquePicks),
+            // which decide its definition's lines.
+            'picks' => $rarity === 'unique' ? self::canonicalPicks($entry['picks'] ?? null) : [],
             'sockets' => $sockets,
             'priority' => $priority,
         ];
@@ -521,15 +522,12 @@ final class PlanItemSchema
     }
 
     /**
-     * Coerce one unique-item mod's rolled value(s): a reference to one of its synced
-     * catalogue lines (by {@see UniqueModLine::$key}, stable across a
-     * value changing) plus the value(s) rolled into each of that line's ranges. Unlike
-     * {@see canonicalMod}, decimals are expected and kept as-is - PoB's own unique data
-     * carries genuinely fractional rolls (e.g. "11.9 Life Regeneration per second").
-     * The key's range(s) are resolved live from {@see IconResolver::uniqueModLines},
-     * so only the key and the values are stored. Returns null when there is no key.
+     * Coerce one unique-item mod: its GGPK mod id (a line of the unique's definition) and
+     * one raw value per roll, as poe2-toolkit's `ItemMod` holds them. Whether the id and the
+     * values fit the unique is the request's check ({@see PlanRequest}).
+     * Null without an id.
      *
-     * @return array{key: string, values: list<int|float>}|null
+     * @return array{id: string, values: list<int|float>}|null
      */
     private static function canonicalUniqueMod(mixed $stat): ?array
     {
@@ -537,13 +535,34 @@ final class PlanItemSchema
             return null;
         }
 
-        $key = is_string($stat['key'] ?? null) ? trim((string) $stat['key']) : '';
+        $id = is_string($stat['id'] ?? null) ? trim((string) $stat['id']) : '';
 
-        if ($key === '') {
+        if ($id === '' || preg_match('/^[A-Za-z0-9_]{1,120}$/', $id) !== 1) {
             return null;
         }
 
-        return ['key' => mb_substr($key, 0, 200), 'values' => self::canonicalValues($stat['values'] ?? null)];
+        return ['id' => $id, 'values' => self::canonicalValues($stat['values'] ?? null)];
+    }
+
+    /**
+     * Coerce a unique's options picked: a choice's id to its option's id, both short
+     * strings.
+     *
+     * @return array<string, string>
+     */
+    private static function canonicalPicks(mixed $raw): array
+    {
+        $picks = [];
+
+        foreach (is_array($raw) ? $raw : [] as $choice => $option) {
+            if (is_string($choice) && $choice !== '' && mb_strlen($choice) <= 40 && (is_string($option) || is_int($option)) && mb_strlen((string) $option) <= 80) {
+                $picks[$choice] = (string) $option;
+            }
+        }
+
+        ksort($picks);
+
+        return $picks;
     }
 
     /**

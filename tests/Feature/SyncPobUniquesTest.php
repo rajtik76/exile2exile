@@ -22,7 +22,7 @@ function fakePobUniquesRepo(): void
             Constricting Command
             Viper Cap
             League: Dawn of the Hunt
-            +(80-120) to maximum Life
+            UniqueIncreasedLife1
             ]],
             }
             LUA),
@@ -33,7 +33,7 @@ beforeEach(function () {
     fakePobUniquesRoot();
 });
 
-test('it syncs unique mods from PoB and writes the snapshot', function () {
+test('it syncs unique definitions from PoB and writes the snapshot', function () {
     fakePobUniquesRepo();
 
     $this->artisan('poe2:sync-pob-uniques')->assertSuccessful();
@@ -42,10 +42,15 @@ test('it syncs unique mods from PoB and writes the snapshot', function () {
 
     expect($snapshot)->not->toBeNull()
         ->and($snapshot['uniques'])->toHaveKey('Constricting Command')
-        ->and($snapshot['uniques']['Constricting Command']['lines'])->toBe([['text' => '+(80-120) to maximum Life', 'implicit' => false]]);
+        ->and($snapshot['uniques']['Constricting Command'])->toBe([
+            'unique' => 'Constricting Command',
+            'base' => 'Viper Cap',
+            'baseImplicits' => true,
+            'explicits' => [['id' => 'UniqueIncreasedLife1']],
+        ]);
 });
 
-test('a name PoB has on several bases is keyed by name and base, like PoB itself', function () {
+test('a name PoB has on several bases is one unique, its bases a choice', function () {
     Http::preventStrayRequests();
 
     Http::fake([
@@ -59,16 +64,16 @@ test('a name PoB has on several bases is keyed by name and base, like PoB itself
             Grand Spectrum
             Ruby
             Limited to: 3
-            2% increased Maximum Life per socketed Grand Spectrum
+            UniqueMaximumLifePerStackableJewel1
             ]],[[
             Grand Spectrum
             Sapphire
             Limited to: 3
-            +6% to all Elemental Resistances per socketed Grand Spectrum
+            UniqueAllResistancePerStackableJewel1
             ]],[[
             Megalomaniac
             Diamond
-            Has 3 Notable Passive Skills
+            UniqueJewelNotables1
             ]],
             }
             LUA),
@@ -80,8 +85,9 @@ test('a name PoB has on several bases is keyed by name and base, like PoB itself
 
     $uniques = app(PobUniqueStore::class)->read()['uniques'];
 
-    expect(array_keys($uniques))->toBe(['Grand Spectrum, Ruby', 'Grand Spectrum, Sapphire', 'Megalomaniac'])
-        ->and($uniques['Grand Spectrum, Sapphire']['lines'])->toBe([['text' => '+6% to all Elemental Resistances per socketed Grand Spectrum', 'implicit' => false]]);
+    expect(array_keys($uniques))->toBe(['Grand Spectrum', 'Megalomaniac'])
+        ->and(array_column($uniques['Grand Spectrum']['choices'][0]['options'], 'base'))->toBe(['Ruby', 'Sapphire'])
+        ->and($uniques['Grand Spectrum']['explicits'][1])->toBe(['when' => ['base' => ['Sapphire']], 'id' => 'UniqueAllResistancePerStackableJewel1']);
 });
 
 test('only .lua files are fetched', function () {
@@ -115,7 +121,7 @@ test('a single failed file does not abort the whole sync', function () {
             [[
             Constricting Command
             Viper Cap
-            +(80-120) to maximum Life
+            UniqueIncreasedLife1
             ]],
             }
             LUA),
@@ -150,7 +156,7 @@ test('a failed commit-sha lookup falls back to the ref label instead of aborting
             [[
             Constricting Command
             Viper Cap
-            +(80-120) to maximum Life
+            UniqueIncreasedLife1
             ]],
             }
             LUA),
@@ -184,7 +190,7 @@ test('a large drop in unique count vs the last snapshot aborts without overwriti
             [[
             Constricting Command
             Viper Cap
-            +(80-120) to maximum Life
+            UniqueIncreasedLife1
             ]],
             }
             LUA),

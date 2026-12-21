@@ -5,6 +5,7 @@ use App\Pob\Uniques\PobUniqueStore;
 use App\Rules\LiveGameEra;
 use App\Support\GameEra;
 use App\Support\Planner\PlanSchema;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 
 /**
@@ -278,19 +279,23 @@ test('a stored plan keeps equipment items and the viewer resolves their base ref
         );
 });
 
-/** Seeds Bramblejack's synced PoB mods on the fake pob-uniques store for one test. */
-function seedBramblejackMods(): void
+/**
+ * Seeds Bramblejack's synced PoB definition on the fake pob-uniques store, and the mods it
+ * names on the fake game data, for one test.
+ *
+ * @param  array<string, mixed>  $definition
+ */
+function seedBramblejackMods(array $definition = []): void
 {
     fakePobUniquesRoot();
 
+    Storage::disk('game-data')->put('resources/poe2/ggpk/unique_mods.json', (string) json_encode([
+        'UniqueIncreasedLife1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+(80-120) to maximum Life'], 'rolls' => [['stat' => 'base_maximum_life', 'min' => 80, 'max' => 120]]],
+        'UniqueIncreasedLife2' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+(40-60) to maximum Life'], 'rolls' => [['stat' => 'base_maximum_life', 'min' => 40, 'max' => 60]]],
+    ]));
+
     app(PobUniqueStore::class)->write([
-        'Bramblejack' => [
-            'name' => 'Bramblejack',
-            'base' => 'Thornguard',
-            'league' => null,
-            'implicitCount' => 0,
-            'mods' => ['+(80-120) to maximum Life'],
-        ],
+        'Bramblejack' => ['unique' => 'Bramblejack', 'base' => 'Thornguard', 'explicits' => [['id' => 'UniqueIncreasedLife1']], ...$definition],
     ], 'repo@sha');
 }
 
@@ -308,7 +313,7 @@ test('a unique item mod value within its rolled range is accepted and stored', f
                             'rarity' => 'unique',
                             'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
                             'uniqueMods' => [
-                                ['key' => '+# to maximum Life', 'values' => [110]],
+                                ['id' => 'UniqueIncreasedLife1', 'values' => [110]],
                             ],
                         ],
                     ],
@@ -320,26 +325,19 @@ test('a unique item mod value within its rolled range is accepted and stored', f
     $slots = BuildPlan::first()->data['sections']['act-1']['items']['slots'];
 
     expect($slots['body']['uniqueMods'])->toBe([
-        ['key' => '+# to maximum Life', 'values' => [110]],
+        ['id' => 'UniqueIncreasedLife1', 'values' => [110]],
     ]);
 
 });
 
-test('a unique item mod value is checked against the lines of its own variant pick', function (array $variant, bool $valid) {
-    fakePobUniquesRoot();
-
-    app(PobUniqueStore::class)->write([
-        'Bramblejack' => [
-            'name' => 'Bramblejack',
-            'base' => 'Thornguard',
-            'league' => null,
-            'variants' => ['variants' => ['Pre 0.4.0', 'Current'], 'versions' => [], 'altSlots' => [], 'groups' => [], 'defaults' => []],
-            'lines' => [
-                ['text' => '+(40-60) to maximum Life', 'implicit' => false, 'variants' => [1]],
-                ['text' => '+(80-120) to maximum Life', 'implicit' => false, 'variants' => [2]],
-            ],
+test('a unique item mod is checked against the lines of its options picked', function (array $picks, bool $valid) {
+    seedBramblejackMods([
+        'explicits' => [
+            ['id' => 'UniqueIncreasedLife2', 'when' => ['variant' => ['1']]],
+            ['id' => 'UniqueIncreasedLife1', 'when' => ['variant' => ['2']]],
         ],
-    ], 'repo@sha');
+        'choices' => [['id' => 'variant', 'label' => 'Variant', 'options' => [['id' => '1', 'label' => 'Small'], ['id' => '2', 'label' => 'Large']]]],
+    ]);
 
     $response = $this->post(route('planner.store'), planPayload([
         'sections' => [
@@ -351,8 +349,8 @@ test('a unique item mod value is checked against the lines of its own variant pi
                         'body' => [
                             'rarity' => 'unique',
                             'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
-                            'variant' => $variant,
-                            'uniqueMods' => [['key' => '+# to maximum Life', 'values' => [110]]],
+                            'picks' => $picks,
+                            'uniqueMods' => [['id' => 'UniqueIncreasedLife1', 'values' => [110]]],
                         ],
                     ],
                 ],
@@ -368,10 +366,11 @@ test('a unique item mod value is checked against the lines of its own variant pi
 
     $response->assertValid();
 
-    expect(BuildPlan::first()->data['sections']['act-1']['items']['slots']['body']['variant'])->toBe($variant);
+    expect(BuildPlan::first()->data['sections']['act-1']['items']['slots']['body']['picks'])->toBe($picks);
 })->with([
-    'current variant' => [['variant' => 2], true],
-    'older variant, roll out of its range' => [['variant' => 1], false],
+    'the option that brings the mod' => [['variant' => '2'], true],
+    'an option without the mod' => [['variant' => '1'], false],
+    'an option the unique does not offer' => [['variant' => '7'], false],
 ]);
 
 test('a unique item mod value outside its rolled range is rejected', function () {
@@ -389,7 +388,7 @@ test('a unique item mod value outside its rolled range is rejected', function ()
                             'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
                             'uniqueMods' => [
                                 // The synced roll caps at 120 - 500 could not have rolled.
-                                ['key' => '+# to maximum Life', 'values' => [500]],
+                                ['id' => 'UniqueIncreasedLife1', 'values' => [500]],
                             ],
                         ],
                     ],
@@ -400,7 +399,7 @@ test('a unique item mod value outside its rolled range is rejected', function ()
 
 });
 
-test('a unique item mod key that matches no known line is rejected', function () {
+test('a unique item mod that is none of its mods is rejected', function () {
     seedBramblejackMods();
 
     $this->post(route('planner.store'), planPayload([
@@ -414,7 +413,7 @@ test('a unique item mod key that matches no known line is rejected', function ()
                             'rarity' => 'unique',
                             'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
                             'uniqueMods' => [
-                                ['key' => '+# to a made-up stat', 'values' => [1]],
+                                ['id' => 'UniqueMadeUpStat1', 'values' => [1]],
                             ],
                         ],
                     ],
@@ -437,7 +436,7 @@ test('a non-unique item cannot carry unique-modifier values', function () {
                             'rarity' => 'rare',
                             'base' => ['type' => 'base', 'id' => 'Plate Vest'],
                             'uniqueMods' => [
-                                ['key' => '+# to maximum Life', 'values' => [110]],
+                                ['id' => 'UniqueIncreasedLife1', 'values' => [110]],
                             ],
                         ],
                     ],
@@ -519,7 +518,7 @@ test('a unique clamps its defensive properties via its own synced base type', fu
                             'rarity' => 'unique',
                             'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
                             'uniqueMods' => [
-                                ['key' => '+# to maximum Life', 'values' => [110]],
+                                ['id' => 'UniqueIncreasedLife1', 'values' => [110]],
                             ],
                             'props' => ['quality' => 0, 'armour' => 40, 'evasion' => 40, 'energyShield' => 40, 'block' => 0],
                         ],
@@ -548,7 +547,7 @@ test('a unique can carry a defensive value its synced base actually has', functi
                             'rarity' => 'unique',
                             'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
                             'uniqueMods' => [
-                                ['key' => '+# to maximum Life', 'values' => [110]],
+                                ['id' => 'UniqueIncreasedLife1', 'values' => [110]],
                             ],
                             'props' => ['quality' => 0, 'armour' => 0, 'evasion' => 40, 'energyShield' => 0, 'block' => 0],
                         ],

@@ -11,11 +11,9 @@ use App\Pob\GameData\NotableCatalog;
 use App\Pob\GameData\ReferenceResolver;
 use App\Pob\GameData\RuneCatalog;
 use App\Pob\GameData\UniqueCatalog;
+use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\Uniques\ManualUniqueStore;
-use App\Pob\Uniques\PobItemVariants;
 use App\Pob\Uniques\PobUniqueStore;
-use App\Pob\Uniques\UniqueModLine;
-use App\Pob\Uniques\VariantSelection;
 use Illuminate\Contracts\Cache\Repository as Cache;
 
 /**
@@ -42,6 +40,8 @@ final readonly class IconResolver
 
     private UniqueCatalog $uniques;
 
+    private UniqueModCatalog $uniqueMods;
+
     private NotableCatalog $notables;
 
     private ReferenceResolver $references;
@@ -65,7 +65,8 @@ final readonly class IconResolver
         $this->gems = new GemCatalog($store, $gemRequirements);
         $this->items = new ItemCatalog($store);
         $this->runes = new RuneCatalog($store);
-        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store);
+        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items);
+        $this->uniqueMods = new UniqueModCatalog($store);
         $this->notables = new NotableCatalog($store);
         $this->references = new ReferenceResolver(
             $this->gems,
@@ -73,6 +74,7 @@ final readonly class IconResolver
             $this->runes,
             $this->uniques,
             $this->notables,
+            $this->uniqueMods,
         );
     }
 
@@ -346,47 +348,41 @@ final readonly class IconResolver
     }
 
     /**
-     * The structured (key/rolls) form of a unique's synced mods for a variant pick, its
-     * PoB default when none is given (see {@see UniqueCatalog::modLines}).
+     * A unique's definition (see {@see UniqueCatalog::find}), null when neither list has it.
      *
-     * @return array{implicits: list<UniqueModLine>, mods: list<UniqueModLine>}
+     * @return array<string, mixed>|null
      */
-    public function uniqueModLines(string $id, ?VariantSelection $selection = null): array
+    public function uniqueDefinition(string $key): ?array
     {
-        return $this->uniques->modLines($id, $selection);
+        return $this->uniques->find($key);
     }
 
     /**
-     * A unique's underlying base item (see {@see UniqueCatalog::baseType}).
+     * The mods a unique's definition names, keyed by id (see {@see UniqueModCatalog}).
+     *
+     * @param  array<string, mixed>  $definition
+     * @return array<string, array<string, mixed>>
      */
-    public function uniqueBaseType(?string $id): ?string
+    public function uniqueModRecords(array $definition): array
     {
-        return $this->uniques->baseType($id);
+        return $this->uniqueMods->mods(UniqueModCatalog::idsOf($definition));
     }
 
     /**
-     * The id of the unique an item names, by its base when the name alone is ambiguous
-     * (see {@see UniqueCatalog::idFor}).
+     * A unique's base (see {@see UniqueCatalog::baseType}).
      */
-    public function uniqueId(string $name, ?string $base): string
+    public function uniqueBaseType(?string $key): ?string
     {
-        return $this->uniques->idFor($name, $base);
+        return $this->uniques->baseType($key);
     }
 
     /**
-     * The GGPK name behind a unique id (see {@see UniqueCatalog::nameOf}).
+     * The key of a unique named either way, its shown or its internal name (see
+     * {@see UniqueCatalog::shownName}).
      */
-    public function uniqueName(string $id): string
+    public function uniqueKey(string $name): string
     {
-        return $this->uniques->nameOf($id);
-    }
-
-    /**
-     * A unique's PoB variant model, null when it has none (see {@see PobItemVariants}).
-     */
-    public function uniqueVariants(string $id): ?PobItemVariants
-    {
-        return $this->uniques->variants($id);
+        return $this->uniques->shownName($name);
     }
 
     /**

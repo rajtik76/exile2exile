@@ -6,22 +6,41 @@ use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\EquippedItem;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueStore;
+use App\Pob\Uniques\VariantSelection;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
 use Illuminate\Support\Facades\File;
 
 /**
- * PobPlanMapper::matchUniqueMods() reverse-matches a unique's raw PoB item-text mod lines
- * (which already carry the exact rolled value, not a range) against the PoB-synced catalogue
- * ({@see PobUniqueStore}). Real-world case captured this session: importing pobb.in/E23x6r3rboyN's
- * Constricting Command, whose raw item text also carries "Bonded: ..." lines from a socketed
- * rune that are not the unique's own mods and must not be matched/reported.
+ * PobPlanMapper reads a unique's rendered PoB lines (each at its exact rolled value) off its
+ * definition: every mod by GGPK mod id at its raw value. Real-world case: pobb.in/E23x6r3rboyN's
+ * Constricting Command, whose item text also carries "Bonded: ..." lines from a socketed
+ * rune that are not the unique's own mods and must not be matched or reported.
  */
+
+/**
+ * @return array<string, mixed>
+ */
+function uniqueMod(string $stat, string $text, int $min, int $max, ?float $displayMin = null, ?float $displayMax = null): array
+{
+    return ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => [$text], 'rolls' => [['stat' => $stat, 'min' => $min, 'max' => $max, 'displayMin' => $displayMin ?? $min, 'displayMax' => $displayMax ?? $max]]];
+}
+
 beforeEach(function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/items.json' => [
                 'Constricting Command' => ['icon' => 'Uniques/ConstrictingCommand.png', 'rarity' => 'unique', 'category' => 'Helmet'],
+            ],
+            'resources/poe2/ggpk/unique_mods.json' => [
+                'UniqueIncreasedLife1' => uniqueMod('base_maximum_life', '+(80-120) to maximum Life', 80, 120),
+                'UniqueAllAttributes1' => uniqueMod('additional_all_attributes', '+(10-15) to all Attributes', 10, 15),
+                // A per-minute stat shown per second: 480-720 raw is 8-12 shown.
+                'UniqueLifeRegeneration1' => uniqueMod('base_life_regeneration_rate_per_minute', '(8-12) Life Regeneration per second', 480, 720, 8, 12),
+                'UniquePinPrimed1' => uniqueMod('pin_primed_enemies', 'Pin Enemies which are Primed for Pinning', 1, 1),
+                'UniqueSurroundedEnemies1' => uniqueMod('surrounded_enemies_required', 'Require (2-4) fewer enemies to be Surrounded', 2, 4),
+                'UniqueIncreasedMana1' => uniqueMod('base_maximum_mana', '+(40-60) to maximum Mana', 40, 60),
+                'UniqueColdResist1' => uniqueMod('base_cold_damage_resistance_%', '+(30-40)% to Cold Resistance', 30, 40),
             ],
         ],
         icons: ['Uniques/ConstrictingCommand.png'],
@@ -31,16 +50,14 @@ beforeEach(function () {
 
     app(PobUniqueStore::class)->write([
         'Constricting Command' => [
-            'name' => 'Constricting Command',
+            'unique' => 'Constricting Command',
             'base' => 'Viper Cap',
-            'league' => 'Dawn of the Hunt',
-            'implicitCount' => 0,
-            'mods' => [
-                '+(80-120) to maximum Life',
-                '+(10-15) to all Attributes',
-                '(8-12) Life Regeneration per second',
-                'Pin Enemies which are Primed for Pinning',
-                'Require (2-4) fewer enemies to be Surrounded',
+            'explicits' => [
+                ['id' => 'UniqueIncreasedLife1'],
+                ['id' => 'UniqueAllAttributes1'],
+                ['id' => 'UniqueLifeRegeneration1'],
+                ['id' => 'UniquePinPrimed1'],
+                ['id' => 'UniqueSurroundedEnemies1'],
             ],
         ],
     ], 'repo@sha');
@@ -61,153 +78,114 @@ function snapshotWithHelmet(EquippedItem $helmet): BuildSnapshot
     );
 }
 
-test('it captures the exact rolled values from a real PoB import, including a decimal', function () {
-    $helmet = new EquippedItem(
-        slot: 'Helmet',
-        rarity: 'UNIQUE',
-        name: 'Constricting Command',
-        baseType: 'Constricting Command',
-        itemLevel: null,
-        implicitsCount: 3,
-        mods: [
-            '+14% to Fire Resistance',
-            'Bonded: +10 to maximum Life',
-            'Bonded: +10 to maximum Mana',
-            '+110 to maximum Life',
-            '+13 to all Attributes',
-            '11.9 Life Regeneration per second',
-            'Require 4 fewer enemies to be Surrounded',
-        ],
-    );
+/**
+ * @param  list<string>  $mods
+ * @return array<string, mixed>
+ */
+function importedHelmet(array $mods, ?PobPlanMapper $mapper = null): array
+{
+    $helmet = new EquippedItem(slot: 'Helmet', rarity: 'UNIQUE', name: 'Constricting Command', baseType: 'Viper Cap', itemLevel: null, implicitsCount: 0, mods: $mods);
 
-    $mapper = app(PobPlanMapper::class);
-    $plan = $mapper->map(snapshotWithHelmet($helmet));
-    $slot = $plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['helmet'];
+    return ($mapper ?? app(PobPlanMapper::class))->map(snapshotWithHelmet($helmet))['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['helmet'];
+}
+
+test('it reads every mod at the raw value its line shows, a decimal per-second value included', function () {
+    $slot = importedHelmet([
+        'Bonded: +10 to maximum Life',
+        '+110 to maximum Life',
+        '+13 to all Attributes',
+        '11.9 Life Regeneration per second',
+        'Pin Enemies which are Primed for Pinning',
+        'Require 4 fewer enemies to be Surrounded',
+    ]);
 
     expect($slot['base'])->toBe(['type' => 'unique', 'id' => 'Constricting Command'])
         ->and($slot['uniqueMods'])->toBe([
-            ['key' => '+# to maximum Life', 'values' => [110.0]],
-            ['key' => '+# to all Attributes', 'values' => [13.0]],
-            ['key' => '# Life Regeneration per second', 'values' => [11.9]],
-            ['key' => 'Require # fewer enemies to be Surrounded', 'values' => [4.0]],
+            ['id' => 'UniqueIncreasedLife1', 'values' => [110]],
+            ['id' => 'UniqueAllAttributes1', 'values' => [13]],
+            ['id' => 'UniqueLifeRegeneration1', 'values' => [714]],
+            ['id' => 'UniquePinPrimed1', 'values' => [1]],
+            ['id' => 'UniqueSurroundedEnemies1', 'values' => [4]],
         ]);
 });
 
-test('Bonded rune-bonus lines are never matched as the unique\'s own mods', function () {
-    $helmet = new EquippedItem(
-        slot: 'Helmet',
-        rarity: 'UNIQUE',
-        name: 'Constricting Command',
-        baseType: 'Constricting Command',
-        itemLevel: null,
-        implicitsCount: 3,
-        mods: [
-            'Bonded: +10 to maximum Life',
-            'Bonded: +10 to maximum Mana',
-            '+110 to maximum Life',
-        ],
-    );
-
+test('a mod no line shows keeps the top of its range; a line no mod shows is dropped and reported', function () {
     $mapper = app(PobPlanMapper::class);
-    $plan = $mapper->map(snapshotWithHelmet($helmet));
-    $slot = $plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['helmet'];
+    $slot = importedHelmet(['Bonded: +10 to maximum Mana', '+14% to Fire Resistance', '+110 to maximum Life'], $mapper);
 
-    expect($slot['uniqueMods'])->toBe([
-        ['key' => '+# to maximum Life', 'values' => [110.0]],
-    ]);
-});
-
-test('a line that matches nothing in the catalogue is dropped and reported, not silently kept', function () {
-    $helmet = new EquippedItem(
-        slot: 'Helmet',
-        rarity: 'UNIQUE',
-        name: 'Constricting Command',
-        baseType: 'Constricting Command',
-        itemLevel: null,
-        implicitsCount: 3,
-        mods: [
-            '+14% to Fire Resistance',
-            '+110 to maximum Life',
-        ],
-    );
-
-    $mapper = app(PobPlanMapper::class);
-    $plan = $mapper->map(snapshotWithHelmet($helmet));
-    $slot = $plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['helmet'];
-
-    expect($slot['uniqueMods'])->toBe([
-        ['key' => '+# to maximum Life', 'values' => [110.0]],
+    expect(array_column($slot['uniqueMods'], 'values', 'id'))->toBe([
+        'UniqueIncreasedLife1' => [110],
+        'UniqueAllAttributes1' => [15],
+        'UniqueLifeRegeneration1' => [720],
+        'UniquePinPrimed1' => [1],
+        'UniqueSurroundedEnemies1' => [4],
     ])
         ->and($mapper->droppedMods()['helmet'] ?? null)->toBe(['+14% to Fire Resistance']);
 });
 
-test('a unique with no synced catalogue at all reports nothing dropped', function () {
+test('a unique with no definition at all keeps no mods and reports nothing dropped', function () {
     File::deleteDirectory(config()->string('poe.pob_uniques.storage_path'));
 
-    $helmet = new EquippedItem(
-        slot: 'Helmet',
-        rarity: 'UNIQUE',
-        name: 'Constricting Command',
-        baseType: 'Constricting Command',
-        itemLevel: null,
-        implicitsCount: 3,
-        mods: ['+110 to maximum Life', 'Some future wording'],
-    );
-
     $mapper = app(PobPlanMapper::class);
-    $plan = $mapper->map(snapshotWithHelmet($helmet));
-    $slot = $plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['helmet'];
+    $slot = importedHelmet(['+110 to maximum Life', 'Some future wording'], $mapper);
 
     expect($slot['uniqueMods'])->toBe([])
         ->and($mapper->droppedMods())->toBe([]);
 });
 
-test('IconResolver::uniqueModLines exposes the same catalogue matchUniqueMods uses', function () {
-    $lines = app(IconResolver::class)->uniqueModLines('Constricting Command');
+test("PoB's variant pick becomes the unique's option, its mods those of the option", function () {
+    app(PobUniqueStore::class)->write([
+        'Constricting Command' => [
+            'unique' => 'Constricting Command',
+            'base' => 'Viper Cap',
+            'explicits' => [
+                ['id' => 'UniqueIncreasedMana1'],
+                ['id' => 'UniqueIncreasedLife1', 'when' => ['group1' => ['1']]],
+                ['id' => 'UniqueColdResist1', 'when' => ['group1' => ['2']]],
+            ],
+            'choices' => [['id' => 'group1', 'label' => 'Variant', 'options' => [['id' => '1', 'label' => 'Life'], ['id' => '2', 'label' => 'Cold']]]],
+        ],
+    ], 'repo@sha');
 
-    expect($lines['implicits'])->toBe([])
-        ->and($lines['mods'])->toHaveCount(5)
-        ->and($lines['mods'][2]->matchConcrete('11.9 Life Regeneration per second'))->toBe([11.9]);
+    $helmet = new EquippedItem(
+        slot: 'Helmet', rarity: 'UNIQUE', name: 'Constricting Command', baseType: 'Viper Cap', itemLevel: null, implicitsCount: 0,
+        mods: ['+43 to maximum Mana', '+35% to Cold Resistance'],
+        variantSelection: new VariantSelection(version: 3, groups: [1 => 2]),
+    );
+    $slot = app(PobPlanMapper::class)->map(snapshotWithHelmet($helmet))['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['helmet'];
+
+    expect($slot['picks'])->toBe(['group1' => '2'])
+        ->and($slot['uniqueMods'])->toBe([
+            ['id' => 'UniqueIncreasedMana1', 'values' => [43]],
+            ['id' => 'UniqueColdResist1', 'values' => [35]],
+        ]);
 });
 
-test('a unique only Path of Building knows by that name is still a unique, shown by its base', function () {
+test('a unique only a definition knows, GGPK lacking it, is still a unique, shown by its base', function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/items.json' => [
                 'Wide Belt' => ['icon' => 'Belts/Belt03.png', 'rarity' => 'normal', 'itemClass' => 'Belt', 'gearCategory' => 'Belt'],
-                // GGPK's own spelling of the same belt.
-                'Brynabas' => ['icon' => 'Uniques/Byrnabas.png', 'rarity' => 'unique', 'category' => 'Belt'],
+            ],
+            'resources/poe2/ggpk/unique_mods.json' => [
+                'UniqueIncreasedMana1' => uniqueMod('base_maximum_mana', '+(40-60) to maximum Mana', 40, 60),
             ],
         ],
-        icons: ['Belts/Belt03.png', 'Uniques/Byrnabas.png'],
+        icons: ['Belts/Belt03.png'],
     );
 
     app(PobUniqueStore::class)->write([
-        'Byrnabas' => [
-            'name' => 'Byrnabas',
-            'base' => 'Wide Belt',
-            'league' => null,
-            'implicitCount' => 0,
-            'mods' => ['+(40-60) to maximum Mana'],
-        ],
+        'Byrnabas' => ['unique' => 'Byrnabas', 'base' => 'Wide Belt', 'explicits' => [['id' => 'UniqueIncreasedMana1']]],
     ], 'repo@sha');
 
-    $belt = new EquippedItem(
-        slot: 'Belt',
-        rarity: 'UNIQUE',
-        name: 'Byrnabas',
-        baseType: 'Wide Belt',
-        itemLevel: null,
-        implicitsCount: 0,
-        mods: ['+43 to maximum Mana'],
-    );
+    $belt = new EquippedItem(slot: 'Belt', rarity: 'UNIQUE', name: 'Byrnabas', baseType: 'Wide Belt', itemLevel: null, implicitsCount: 0, mods: ['+43 to maximum Mana']);
 
     $slot = app(PobPlanMapper::class)->map(snapshotWithHelmet($belt))['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['belt'];
     $icons = app(IconResolver::class);
     $reference = $icons->resolveReference('unique', 'Byrnabas');
 
     expect($slot['base'])->toBe(['type' => 'unique', 'id' => 'Byrnabas'])
-        ->and($slot['uniqueMods'])->toBe([['key' => '+# to maximum Mana', 'values' => [43.0]]])
+        ->and($slot['uniqueMods'])->toBe([['id' => 'UniqueIncreasedMana1', 'values' => [43]]])
         ->and($reference['category'] ?? null)->toBe('Unique Belt')
         ->and($reference['icon'] ?? null)->toContain('Belts/Belt03.png')
         ->and(array_column($icons->searchReferences('Byrnabas', ['unique'], ['Belt']), 'id'))->toBe(['Byrnabas'])

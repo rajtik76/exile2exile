@@ -391,19 +391,28 @@ it('matches a unique mod with a fixed number beside its roll through the unique\
 
     $weapon1 = $data['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['weapon1'];
 
-    // Skysliver's catalogue line is "Adds 1 to (80-120) Lightning Damage": the 1 is
-    // text, only the maximum rolls.
+    // Skysliver's mod is "Adds 1 to (80-120) Lightning Damage": the 1 is a roll of its
+    // own that does not roll, only the maximum does.
     expect($weapon1['base'])->toBe(['type' => 'unique', 'id' => 'Skysliver'])
-        ->and(array_column($weapon1['uniqueMods'], 'key'))->toContain('Grants Skill: Spear Throw')
-        ->and(array_column($weapon1['uniqueMods'], 'key'))->toContain('No Physical Damage')
-        ->and(array_column($weapon1['uniqueMods'], 'key'))->toContain('Rolls only the minimum or maximum Damage value for each Damage Type')
-        ->and($weapon1['uniqueMods'])->toContain(['key' => 'Adds 1 to # Lightning Damage', 'values' => [107.0]])
-        ->and($weapon1['uniqueMods'])->toContain(['key' => '#% increased Attack Speed', 'values' => [30.0]])
-        ->and($weapon1['uniqueMods'])->toContain(['key' => '#% increased chance to Shock', 'values' => [73.0]])
+        ->and(array_column($weapon1['uniqueMods'], 'id'))->toContain('UniqueLocalNoWeaponPhysicalDamage4')
+        ->and(array_column($weapon1['uniqueMods'], 'id'))->toContain('UniqueLocalAlwaysMinimumOrMaximum1')
+        ->and($weapon1['uniqueMods'])->toContain(['id' => 'UniqueLocalAddedLightningDamage1', 'values' => [1, 107]])
+        ->and($weapon1['uniqueMods'])->toContain(['id' => 'UniqueLocalIncreasedAttackSpeed3', 'values' => [30]])
+        ->and($weapon1['uniqueMods'])->toContain(['id' => 'UniqueShockChanceIncrease1', 'values' => [73]])
         ->and($mapper->droppedMods())->not->toHaveKey('weapon1');
 });
 
-it('falls back to the general GGPK affix pool for a plainly-worded unique mod its own catalogue misses', function () {
+it('reads the options a unique exported without its variant pick shows', function () {
+    $data = app(PobPlanMapper::class)->map(app(PobImport::class)->import(file_get_contents(dirname(__DIR__, 2).'/resources/pob/poe2/'.MONK_BUILD)));
+    $slots = $data['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
+
+    // Mageblood's four legacies, one per choice; Rite of Passage's Cat.
+    expect($slots['belt']['picks'])->toBe(['variant' => '5', 'alt1' => '7', 'alt2' => '11', 'alt3' => '13'])
+        ->and($slots['charm2']['picks'])->toBe(['variant' => '9'])
+        ->and($slots['charm2']['uniqueMods'])->toContain(['id' => 'UniqueCharmCatPossess1', 'values' => [17]]);
+});
+
+it('drops and reports a line none of the unique\'s mods shows', function () {
     $xml = <<<'XML'
     <PathOfBuilding2>
         <Build level="80" className="Huntress" />
@@ -428,9 +437,9 @@ it('falls back to the general GGPK affix pool for a plainly-worded unique mod it
     $mapper = app(PobPlanMapper::class);
     $weapon1 = $mapper->map(app(PobImport::class)->fromXml($xml))['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['weapon1'];
 
-    // "+25 to Dexterity" is no line of Skysliver's, but an ordinary GGPK weapon affix.
-    expect($weapon1['uniqueMods'])->toContain(['key' => '+# to Dexterity', 'values' => [25]])
-        ->and($mapper->droppedMods())->not->toHaveKey('weapon1');
+    // "+25 to Dexterity" is no line of Skysliver's: its definition says which mods it has.
+    expect(array_column($weapon1['uniqueMods'], 'id'))->not->toContain('Dexterity1')
+        ->and($mapper->droppedMods()['weapon1'] ?? null)->toBe(['+25 to Dexterity']);
 });
 
 it('leaves a unique item without author mods but keeps its properties', function () {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Planner;
 
 use App\Models\BuildPlan;
+use App\Pob\Uniques\UniquePicks;
 use App\Tree\TreeAllocation;
 
 /**
@@ -28,7 +29,7 @@ final class PlanSchema
      * Current JSON schema version. Bump this (and add an upgrade step below) on any
      * change to the stored shape.
      */
-    public const int CURRENT_VERSION = 4;
+    public const int CURRENT_VERSION = 5;
 
     /**
      * The fixed base phases, in their immutable display order (see {@see PlanTabs}).
@@ -235,6 +236,37 @@ final class PlanSchema
             // pick, which decides which of the unique's lines apply). Purely additive:
             // canonicalize() defaults the missing key to PoB's default pick (empty).
             3 => fn (array $data): array => $data,
+            // v4 -> v5: a unique's mods by GGPK mod id at raw values (`{id, values}`, its
+            // definition's lines, see UniqueCatalog) in place of PoB text lines
+            // (`{key, values}`), and its options picked (`picks`) in place of its PoB
+            // variant pick (`variant`). A text line has no id to keep: it goes, and the
+            // mod shows the top of its range (`poe2:migrate-unique-mods` reads the live
+            // era's lines back off their text first).
+            4 => function (array $data): array {
+                $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+
+                foreach ($sections as $sectionKey => $section) {
+                    $slots = is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [];
+
+                    foreach ($slots as $slotKey => $slot) {
+                        if (! is_array($slot)) {
+                            continue;
+                        }
+
+                        $item = &$sections[$sectionKey]['items']['slots'][$slotKey];
+                        $item['uniqueMods'] = array_values(array_filter(
+                            is_array($slot['uniqueMods'] ?? null) ? $slot['uniqueMods'] : [],
+                            static fn (mixed $mod): bool => is_array($mod) && isset($mod['id']),
+                        ));
+                        $item['picks'] ??= UniquePicks::fromStoredVariant($slot['variant'] ?? null);
+                        unset($item['variant'], $item);
+                    }
+                }
+
+                $data['sections'] = $sections;
+
+                return $data;
+            },
         ];
     }
 

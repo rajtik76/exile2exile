@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Pob\GameData;
 
 use App\Pob\TextSearch;
-use App\Pob\Uniques\TaggedLine;
-use App\Pob\Uniques\UniqueModLine;
 
 /**
  * Searches and resolves reference tokens (gems, runes, uniques, bases, notables) to
@@ -18,7 +16,7 @@ use App\Pob\Uniques\UniqueModLine;
  * @phpstan-import-type ImplicitMod from ItemCatalog
  * @phpstan-import-type TooltipItem from ItemCatalog
  *
- * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, variant?: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item?: TooltipItem|null, implicitMods?: array<string, ImplicitMod>, node?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
+ * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, variant?: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item?: TooltipItem|null, implicitMods?: array<string, ImplicitMod>, node?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
  */
 final readonly class ReferenceResolver
 {
@@ -28,6 +26,7 @@ final readonly class ReferenceResolver
         private RuneCatalog $runes,
         private UniqueCatalog $uniques,
         private NotableCatalog $notables,
+        private UniqueModCatalog $uniqueMods,
     ) {}
 
     /**
@@ -87,24 +86,22 @@ final readonly class ReferenceResolver
                     continue;
                 }
 
-                // A name PoB has on several bases (Grand Spectrum) is one entry per base.
-                foreach ($this->uniques->idsNamed($name) ?: [$name] as $id) {
-                    $matches[] = $this->uniqueReference($id);
-                }
+                $matches[] = $this->uniqueReference($name);
             }
 
-            foreach (array_keys($this->uniques->entries()) as $id) {
-                $id = (string) $id;
+            // A unique only a definition knows (GGPK lacks it), shown by its base.
+            foreach (array_keys($this->uniques->definitions()) as $key) {
+                $key = (string) $key;
 
-                if ($this->items->isUnique($this->uniques->nameOf($id)) === true || ! TextSearch::matches($this->uniques->nameOf($id), $terms)) {
+                if ($this->items->isUnique($key) === true || ! TextSearch::matches($key, $terms)) {
                     continue;
                 }
 
-                if ($categories !== [] && ! in_array($this->items->category($this->uniqueArtSource($id)), $categories, true)) {
+                if ($categories !== [] && ! in_array($this->items->category($this->uniqueArtSource($key)), $categories, true)) {
                     continue;
                 }
 
-                $matches[] = $this->uniqueReference($id);
+                $matches[] = $this->uniqueReference($key);
             }
         }
 
@@ -148,7 +145,7 @@ final readonly class ReferenceResolver
      */
     public function knowsUnique(string $id): bool
     {
-        return $this->items->isUnique($this->uniques->nameOf($id)) === true || $this->uniques->knows($id);
+        return $this->items->isUnique($id) === true || $this->uniques->knows($id);
     }
 
     /**
@@ -180,7 +177,7 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item: TooltipItem|null, implicitMods: array<string, ImplicitMod>}
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item: TooltipItem|null, implicitMods: array<string, ImplicitMod>}
      */
     private function baseReference(string $name): array
     {
@@ -217,7 +214,7 @@ final readonly class ReferenceResolver
 
     /**
      * @param  GemEntry  $entry
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, gem: array<string, mixed>|null, scaling: GemScaling|null, requirement: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null}
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, gem: array<string, mixed>|null, scaling: GemScaling|null, requirement: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null}
      */
     private function gemReference(string $id, array $entry): array
     {
@@ -245,7 +242,7 @@ final readonly class ReferenceResolver
 
     /**
      * @param  array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string}  $data
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, levelRequirement?: ?int, augment: array<string, mixed>|null}
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, levelRequirement?: ?int, augment: array<string, mixed>|null}
      */
     private function runeReference(string $name, array $data): array
     {
@@ -275,7 +272,7 @@ final readonly class ReferenceResolver
 
     /**
      * @param  array{stats: list<string>, nameMarkup?: ?string, statsMarkup?: ?list<string>, flavourText?: ?string, recipe?: list<string>, ascendancy: bool, ascendancyId?: ?string, keystone: bool, icon: ?string}  $node
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, node: array<string, mixed>}
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, node: array<string, mixed>}
      */
     private function notableReference(string $name, array $node): array
     {
@@ -318,97 +315,112 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, modLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitLines?: list<array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, variants?: array{variants: list<string>, versions: list<string>, altSlots: list<int>, groups: array<int, array<int, list<int>>>, defaults: array{variant?: int, alts?: array<int, int>, version?: int, groups?: array<int, int>}}|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item: TooltipItem|null, implicitMods: array<string, ImplicitMod>}
+     * A unique: its art, category and flavour from GGPK, its definition (poe2-toolkit's
+     * `UniqueDefinition`, from Path of Building or the hand-kept list, see UniqueCatalog)
+     * and the mods it names, which the planner builds and draws the item from. Without a
+     * definition (no sync yet, a unique neither list has) the reference still resolves,
+     * only with no mods.
+     *
+     * @return ReferenceEntry
      */
-    private function uniqueReference(string $id): array
+    private function uniqueReference(string $key): array
     {
-        // Icon, category and flavour come from GGPK, keyed by the unique's name; a name
-        // PoB has on several bases shares them across its ids.
-        $name = $this->uniques->nameOf($id);
-        $art = $this->uniqueArtSource($id);
+        $art = $this->uniqueArtSource($key);
         $category = $this->items->category($art);
-        // Not in .dat at all - the game composes a unique's rolls at runtime, so this is
-        // the one field on this reference sourced from Path of Building, not GGPK (see
-        // UniqueCatalog). Absent (no sync yet, or an unmatched id) just means no mods show
-        // yet; the reference itself (icon, category, flavour) still resolves from GGPK.
-        // The plain-text tooltip and implicits show PoB's default variant.
-        $default = $this->uniques->modLines($id);
-        $tagged = $this->uniques->taggedModLines($id);
-        $base = $this->uniques->baseType($id);
+        $definition = $this->uniques->find($key);
+        $mods = $definition !== null ? $this->uniqueMods->mods(UniqueModCatalog::idsOf($definition)) : [];
+        $base = $this->uniques->baseType($key);
+        $explicits = self::shownLines($definition, $mods, 'explicits');
 
         return [
             'type' => 'unique',
-            'id' => $id,
-            'name' => $name,
+            'id' => $key,
+            'name' => $key,
             'icon' => $this->items->icon($art),
             'category' => $category !== null ? 'Unique '.$category : 'Unique',
             'color' => null,
             'tags' => [],
-            'tooltip' => $default['mods'] !== [] ? implode("\n", array_map(static fn (UniqueModLine $line): string => $line->template, $default['mods'])) : null,
-            'flavour' => $this->items->flavour($name),
+            // The lines of its first options, as plain text: the picker's and the inline
+            // reference's tooltip.
+            'tooltip' => $explicits !== [] ? implode("\n", $explicits) : null,
+            'flavour' => $this->items->flavour($key),
             'twoHanded' => $this->items->isTwoHanded($art),
-            'implicits' => array_map(static fn (UniqueModLine $line): string => $line->template, $default['implicits']),
-            // Structured (key/rolls) form of every variant's lines, each with its PoB
-            // variant tags, plus the variant model itself: the equipped-item editor shows
-            // the lines of the item's own variant pick and substitutes stored rolled values
-            // into them (resources/js/lib/uniqueVariants.ts).
-            'modLines' => array_values(array_map(
-                static fn (array $entry): array => self::uniqueModLineArray($entry['line'], $entry['tags']),
-                array_filter($tagged, static fn (array $entry): bool => ! $entry['implicit']),
-            )),
-            'implicitLines' => array_values(array_map(
-                static fn (array $entry): array => self::uniqueModLineArray($entry['line'], $entry['tags']),
-                array_filter($tagged, static fn (array $entry): bool => $entry['implicit']),
-            )),
-            'variants' => $this->uniques->variants($id)?->toArray(),
-            // The unique's underlying base item (e.g. "Viper Cap" for Constricting
-            // Command) - synced from Path of Building alongside its mods, since .dat
-            // carries no unique-to-base-type link either. Shown under the item's name
-            // in the tooltip, same as the game's own unique tooltip does. Absent when
-            // unsynced, same as the mods themselves.
+            'implicits' => self::shownLines($definition, $mods, 'implicits'),
+            'definition' => $definition,
+            'uniqueMods' => $mods,
             'baseType' => $base,
-            // The unique's own defensive stats, looked up via its synced base type -
-            // .dat itself has no unique-to-base-type link, but the PoB-sourced base name
-            // above is a real GGPK base, so its ArmourTypes/ShieldTypes row still
-            // resolves. Null when unsynced (no base name to look up yet).
+            // The unique's base's own stats: .dat has no unique-to-base link, the
+            // definition's base is a real GGPK base.
             'armour' => $this->items->armour($base),
-            // Same synced-base lookup for the weapon row and Spirit - a unique weapon
-            // shows its base's stats (its own mod lines carry no stat ids to derive from).
             'weapon' => $this->items->weapon($base),
             'spirit' => $this->items->spirit($base),
             'itemClass' => $this->items->itemClass($base),
             'sprite' => null,
-            // tooltip-core draws a unique over its base; without a synced base, over its
+            // tooltip-core draws a unique over its base; without a definition, over its
             // own entry.
             'item' => $this->items->tooltipItem($base) ?? $this->items->tooltipItem($art),
-            // Its base's implicits' mods: what the paper doll counts a belt's charm slots by.
             'implicitMods' => $this->items->implicitMods($base),
+            // What poe2-toolkit builds the unique from: the bases its options put it on
+            // (its definition's first), and its own entry (its flavour and art).
+            'baseItems' => $this->baseItems($definition),
+            'uniqueItem' => $this->items->tooltipItem($key),
         ];
+    }
+
+    /**
+     * The bases a definition puts its unique on, each as tooltip-core and item-core read it.
+     *
+     * @param  array<string, mixed>|null  $definition
+     * @return array<string, TooltipItem>
+     */
+    private function baseItems(?array $definition): array
+    {
+        $bases = [];
+
+        foreach ([$definition['base'] ?? null, ...array_merge([], ...array_map(
+            static fn (array $choice): array => array_column($choice['options'], 'base'),
+            $definition['choices'] ?? [],
+        ))] as $base) {
+            $item = is_string($base) ? $this->items->tooltipItem($base) : null;
+
+            if ($item !== null) {
+                $bases[(string) $base] = $item;
+            }
+        }
+
+        return $bases;
+    }
+
+    /**
+     * A definition's lines of one kind at its first options, as text: a mod's lines, or the
+     * line's own text.
+     *
+     * @param  array<string, mixed>|null  $definition
+     * @param  array<string, array<string, mixed>>  $mods
+     * @param  'implicits'|'explicits'  $kind
+     * @return list<string>
+     */
+    private static function shownLines(?array $definition, array $mods, string $kind): array
+    {
+        if ($definition === null) {
+            return [];
+        }
+
+        $lines = [];
+
+        foreach (UniqueCatalog::activeLines($definition, $kind) as $line) {
+            array_push($lines, ...(isset($line['id']) ? ($mods[$line['id']]['stats'] ?? []) : [(string) ($line['text'] ?? '')]));
+        }
+
+        return array_map(strval(...), $lines);
     }
 
     /**
      * The GGPK item a unique's icon, category and handedness are read from: the unique
      * itself by name, else its base for a unique GGPK doesn't know by that name.
      */
-    private function uniqueArtSource(string $id): string
+    private function uniqueArtSource(string $key): string
     {
-        $name = $this->uniques->nameOf($id);
-
-        return $this->items->isUnique($name) === true ? $name : ($this->uniques->baseType($id) ?? $name);
-    }
-
-    /**
-     * @return array{key: string, template: string, rolls: list<array{min: float, max: float}>, variants?: list<int>, versions?: list<int>, groups?: list<int>}
-     */
-    private static function uniqueModLineArray(UniqueModLine $line, TaggedLine $tags): array
-    {
-        return array_filter([
-            'key' => $line->key,
-            'template' => $line->template,
-            'rolls' => $line->rolls,
-            'variants' => $tags->variants,
-            'versions' => $tags->versions,
-            'groups' => $tags->groups,
-        ], static fn (mixed $value): bool => $value !== null);
+        return $this->items->isUnique($key) === true ? $key : ($this->uniques->baseType($key) ?? $key);
     }
 }

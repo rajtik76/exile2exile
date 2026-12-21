@@ -34,11 +34,19 @@ function archivedPlanMods(int $lifeMin, int $lifeMax, bool $withOldMod, string $
 /**
  * @return array<string, mixed>
  */
-function archivedThornguard(string $line): array
+function archivedThornguard(): array
 {
     return ['syncedAt' => '2026-01-01T00:00:00Z', 'sourceRef' => 'test', 'uniques' => [
-        'Thornguard' => ['name' => 'Thornguard', 'base' => 'Strider Vest', 'league' => null, 'lines' => [['text' => $line, 'implicit' => false]]],
+        'Thornguard' => ['unique' => 'Thornguard', 'base' => 'Strider Vest', 'explicits' => [['id' => 'UniqueIncreasedLife1']]],
     ]];
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function thornguardLifeMod(int $min, int $max): array
+{
+    return ['UniqueIncreasedLife1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ["+({$min}-{$max}) to maximum Life"], 'rolls' => [['stat' => 'base_maximum_life', 'min' => $min, 'max' => $max]]]];
 }
 
 /**
@@ -54,13 +62,14 @@ function archivedEraPlan(): BuildPlan
     $thornguard = ['icon' => 'Uniques/Thornguard.png', 'rarity' => 'unique', 'category' => 'Body Armour'];
     $uniques = fakePobUniquesRoot();
     File::ensureDirectoryExists($uniques);
-    File::put("{$uniques}/current.json", (string) json_encode(archivedThornguard('+(60-90) to maximum Life')));
+    File::put("{$uniques}/current.json", (string) json_encode(archivedThornguard()));
     $alpha = ['name' => 'Alpha', 'icon' => 'Skills/Alpha.png', 'color' => 'b', 'kind' => 'active'];
 
     fakeGameData(files: [
         'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard],
         'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => $alpha],
         'resources/poe2/ggpk/mods.json' => archivedPlanMods(10, 20, false, 'body_armour', 'IncreasedLife'),
+        'resources/poe2/ggpk/unique_mods.json' => thornguardLifeMod(60, 90),
         ClassCatalog::PATH => [catalogClass(0, 'Witch', ['Witch2' => 'Blood Mage'])],
     ]);
 
@@ -69,7 +78,8 @@ function archivedEraPlan(): BuildPlan
         'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard, 'Old Hat' => ['icon' => 'Armours/Hat.png', 'itemClass' => 'Body Armour', 'gearCategory' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour']]],
         'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => $alpha, 'SkillGemBeta' => ['name' => 'Beta', 'icon' => 'Skills/Beta.png', 'color' => 'r', 'kind' => 'active']],
         'resources/poe2/ggpk/mods.json' => archivedPlanMods(5, 15, true, 'default', 'LifeAlt'),
-        'pob-uniques/current.json' => archivedThornguard('+(80-120) to maximum Life'),
+        'pob-uniques/current.json' => archivedThornguard(),
+        'resources/poe2/ggpk/unique_mods.json' => thornguardLifeMod(80, 120),
         'public/tree/current/data.json' => ['nodes' => [], 'classes' => []],
         ClassCatalog::PATH => [catalogClass(0, 'Witch', ['Witch2' => 'Blood Mage', 'Witch9' => 'Hexblade'])],
         'public/tree/current/version.json' => ['v' => 'oldhash', 'patch' => '4.4.3.1'],
@@ -96,7 +106,7 @@ function archivedEraPlan(): BuildPlan
         'body' => ['base' => ['type' => 'base', 'id' => 'Old Hat']],
     ];
     $data['sections']['act-2']['items']['slots'] = [
-        'body' => ['base' => ['type' => 'unique', 'id' => 'Thornguard'], 'uniqueMods' => [['key' => '+# to maximum Life', 'values' => [110]]]],
+        'body' => ['base' => ['type' => 'unique', 'id' => 'Thornguard'], 'uniqueMods' => [['id' => 'UniqueIncreasedLife1', 'values' => [110]]]],
     ];
     $data['sections']['single']['items']['slots'] = [
         'body' => ['base' => ['type' => 'base', 'id' => 'Old Hat']],
@@ -163,7 +173,7 @@ test('converting a guide maps it onto the live data and drops what no longer fit
             ->has('plan.sections.act-1.items.slots.helmet.stats', 1)
             ->missing('plan.sections.act-1.items.slots.body')
             ->missing('plan.sections.single.items.slots.body')
-            ->where('plan.sections.act-2.items.slots.body.uniqueMods', [['key' => '+# to maximum Life', 'values' => [90]]])
+            ->where('plan.sections.act-2.items.slots.body.uniqueMods', [['id' => 'UniqueIncreasedLife1', 'values' => [90]]])
             ->where('plan.sections.act-1.gems.groups.0.gems', [['type' => 'gem', 'id' => 'SkillGemAlpha']])
             ->where('conversion.slug', 'oldPlan0001')
             // Onto the live data, where the Hexblade no longer exists.
@@ -177,7 +187,7 @@ test('converting a guide maps it onto the live data and drops what no longer fit
             ])
             ->where('conversion.gear.changed', [
                 ['kind' => 'mod', 'name' => 'Hale', 'before' => '+7 to maximum Life', 'after' => '+10 to maximum Life', 'phases' => ['Act I']],
-                ['kind' => 'uniqueMod', 'name' => '+# to maximum Life', 'before' => '+110 to maximum Life', 'after' => '+90 to maximum Life', 'phases' => ['Act II']],
+                ['kind' => 'uniqueMod', 'name' => 'UniqueIncreasedLife1', 'before' => '110', 'after' => '90', 'phases' => ['Act II']],
             ])
         );
 

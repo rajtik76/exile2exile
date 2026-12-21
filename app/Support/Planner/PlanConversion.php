@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Support\Planner;
 
+use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
-use App\Pob\Uniques\VariantSelection;
+use App\Pob\Uniques\UniquePicks;
 use App\Services\ArchivedCatalogues;
 
 /**
@@ -150,7 +151,7 @@ final class PlanConversion
         $item['stats'] = $stats;
 
         if (($base['type'] ?? null) === 'unique' && is_string($base['id'] ?? null)) {
-            $item['uniqueMods'] = $this->convertUniqueMods($base['id'], $item, $phase);
+            [$item['picks'], $item['uniqueMods']] = $this->convertUniqueMods($base['id'], $item, $phase);
         }
 
         return $item;
@@ -212,44 +213,63 @@ final class PlanConversion
     }
 
     /**
+     * A unique's options and mods on its live definition: an option it no longer offers
+     * goes to its default, a mod it no longer brings is dropped, a value outside its roll
+     * is clamped.
+     *
      * @param  array<string, mixed>  $item
-     * @return list<mixed>
+     * @return array{0: array<string, string>, 1: list<array{id: string, values: list<int|float>}>}
      */
-    private function convertUniqueMods(string $uniqueId, array $item, ?string $phase): array
+    private function convertUniqueMods(string $key, array $item, ?string $phase): array
     {
-        $lines = $this->icons->uniqueModLines($uniqueId, VariantSelection::fromArray($item['variant'] ?? null));
-        $byKey = [];
+        $definition = $this->icons->uniqueDefinition($key);
 
-        foreach ([...$lines['implicits'], ...$lines['mods']] as $line) {
-            $byKey[$line->key] = $line;
+        if ($definition === null) {
+            return [[], []];
+        }
+
+        $picks = UniquePicks::valid(is_array($item['picks'] ?? null) ? $item['picks'] : [], $definition);
+        $records = $this->icons->uniqueModRecords($definition);
+        $lines = [];
+
+        foreach ([...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)] as $line) {
+            if (isset($line['id'], $records[$line['id']])) {
+                $lines[$line['id']] = $line;
+            }
         }
 
         $kept = [];
 
         foreach (is_array($item['uniqueMods'] ?? null) ? $item['uniqueMods'] : [] as $mod) {
-            if (! is_array($mod) || ! is_string($mod['key'] ?? null)) {
+            $id = is_array($mod) && is_string($mod['id'] ?? null) ? $mod['id'] : null;
+
+            if ($id === null) {
                 continue;
             }
 
-            $line = $byKey[$mod['key']] ?? null;
+            $rolls = array_map(
+                static fn (array $roll, int $index): array => ['min' => min($lines[$id]['rolls'][$index] ?? [$roll['min'], $roll['max']]), 'max' => max($lines[$id]['rolls'][$index] ?? [$roll['min'], $roll['max']])],
+                array_values($records[$id]['rolls'] ?? []),
+                array_keys(array_values($records[$id]['rolls'] ?? [])),
+            );
             $values = is_array($mod['values'] ?? null) ? array_values($mod['values']) : [];
 
-            if ($line === null || count($values) !== count($line->rolls)) {
-                $this->drop('uniqueMod', $mod['key'], $phase);
+            if (! isset($lines[$id]) || count($values) !== count($rolls)) {
+                $this->drop('uniqueMod', $id, $phase);
 
                 continue;
             }
 
-            $clamped = $this->clamp($values, $line->rolls);
+            $clamped = $this->clamp($values, $rolls);
 
             if ($clamped !== $values) {
-                $this->change('uniqueMod', $mod['key'], $this->fill($mod['key'], $values), $this->fill($mod['key'], $clamped), $phase);
+                $this->change('uniqueMod', $id, implode(' / ', $values), implode(' / ', $clamped), $phase);
             }
 
-            $kept[] = ['key' => $mod['key'], 'values' => $clamped];
+            $kept[] = ['id' => $id, 'values' => $clamped];
         }
 
-        return $kept;
+        return [$picks, $kept];
     }
 
     /**
@@ -296,20 +316,6 @@ final class PlanConversion
         }
 
         return $clamped;
-    }
-
-    /**
-     * @param  list<mixed>  $values
-     */
-    private function fill(string $key, array $values): string
-    {
-        $index = 0;
-
-        return (string) preg_replace_callback('/#/', static function () use ($values, &$index): string {
-            $value = $values[$index++] ?? '#';
-
-            return is_scalar($value) ? (string) $value : '#';
-        }, $key);
     }
 
     private function drop(string $kind, string $name, ?string $phase): void

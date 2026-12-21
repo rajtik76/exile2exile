@@ -17,9 +17,9 @@ final readonly class ManualUniqueStore
     public function __construct(private ?string $path = null) {}
 
     /**
-     * The hand-kept uniques keyed by id, none when the file is absent.
+     * The hand-kept unique definitions keyed by unique name, none when the file is absent.
      *
-     * @return array<string, array{name: string, base: string, league: ?string, variants?: ?array<string, mixed>, lines?: list<array{text: string, implicit: bool, variants?: list<int>, versions?: list<int>, groups?: list<int>}>}>
+     * @return array<string, array<string, mixed>>
      */
     public function read(): array
     {
@@ -29,7 +29,7 @@ final readonly class ManualUniqueStore
             return [];
         }
 
-        /** @var array<string, array{name: string, base: string, league: ?string, variants?: ?array<string, mixed>, lines?: list<array{text: string, implicit: bool, variants?: list<int>, versions?: list<int>, groups?: list<int>}>}> $uniques */
+        /** @var array<string, array<string, mixed>> $uniques */
         $uniques = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
 
         return $uniques;

@@ -229,10 +229,10 @@ it('leaves a rune from an era before augment types to the app', function () {
         ->and($reference['augment'])->toBeNull();
 });
 
-it('returns empty unique mod data when no PoB sync is available', function () {
+it('has no unique definition when no PoB sync is available', function () {
     $resolver = new IconResolver;
 
-    expect($resolver->uniqueModLines('Thornguard'))->toBe(['implicits' => [], 'mods' => []])
+    expect($resolver->uniqueDefinition('Thornguard'))->toBeNull()
         ->and($resolver->uniqueBaseType('Thornguard'))->toBeNull()
         ->and($resolver->uniqueBaseType(null))->toBeNull();
 });

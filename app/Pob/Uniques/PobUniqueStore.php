@@ -37,12 +37,11 @@ final readonly class PobUniqueStore
      * into place in one step - the same idiom {@see GameDataReleases} uses
      * for the release `current` symlink.
      *
-     * Entries are keyed by unique id: the unique's name, or "Name, Base" when PoB has the
-     * same name on more than one base (Grand Spectrum on Ruby, Emerald and Sapphire) - the
-     * same "Title, BaseName" key PoB's own uniqueDB uses (`Classes/Item.lua`). Older
-     * snapshots carry `implicitCount` + `mods` instead of `lines` (see {@see UniqueCatalog}).
+     * Entries are the uniques' definitions ({@see PobUniqueDefinitionParser}),
+     * keyed by the unique's name as PoB gives it ({@see UniqueCatalog} keys them as the game
+     * shows them).
      *
-     * @param  array<string, array{name: string, base: string, league: ?string, variants?: ?array<string, mixed>, lines?: list<array{text: string, implicit: bool, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitCount?: int, mods?: list<string>}>  $uniques  keyed by unique id
+     * @param  array<string, array<string, mixed>>  $uniques  the definitions, keyed by unique name
      */
     public function write(array $uniques, string $sourceRef): void
     {
@@ -63,7 +62,7 @@ final readonly class PobUniqueStore
     /**
      * The live snapshot, or null before the first successful sync.
      *
-     * @return array{syncedAt: string, sourceRef: string, uniques: array<string, array{name: string, base: string, league: ?string, variants?: ?array<string, mixed>, lines?: list<array{text: string, implicit: bool, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitCount?: int, mods?: list<string>}>}|null
+     * @return array{syncedAt: string, sourceRef: string, uniques: array<string, array<string, mixed>>}|null
      */
     public function read(): ?array
     {
@@ -73,7 +72,7 @@ final readonly class PobUniqueStore
             return null;
         }
 
-        /** @var array{syncedAt: string, sourceRef: string, uniques: array<string, array{name: string, base: string, league: ?string, variants?: ?array<string, mixed>, lines?: list<array{text: string, implicit: bool, variants?: list<int>, versions?: list<int>, groups?: list<int>}>, implicitCount?: int, mods?: list<string>}>}|null $decoded */
+        /** @var array{syncedAt: string, sourceRef: string, uniques: array<string, array<string, mixed>>}|null $decoded */
         $decoded = json_decode(File::get($path), true);
 
         return $decoded;
