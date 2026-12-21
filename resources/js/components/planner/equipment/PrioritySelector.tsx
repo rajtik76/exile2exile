@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { rarityTone } from '@/components/build/tooltip';
+import { SLOT_CORNER_BOTTOM } from '@/components/planner/equipment/style';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
 import { priorityOptions } from '@/lib/priority';
 import type { ItemPlan, ItemRarity } from '@/types/planner';
@@ -40,7 +41,7 @@ export default function PrioritySelector({
     };
     const cornerClass =
         // Below the item tooltip (z-60) so a hover never shows the corner poking through.
-        'group/prio pl-text-xs absolute right-1.5 bottom-1.5 z-[50] flex min-w-5 h-5 items-center justify-center rounded-[2px] border px-1 font-semibold leading-none tabular-nums backdrop-blur-sm';
+        `group/prio pl-text-xs absolute ${SLOT_CORNER_BOTTOM} z-[50] flex min-w-5 h-5 items-center justify-center rounded-[2px] border px-1 font-semibold leading-none tabular-nums backdrop-blur-sm`;
 
     // The small hint shown while the pointer is over the square (the item card is hidden).
     const hint = (

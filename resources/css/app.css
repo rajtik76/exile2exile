@@ -1031,3 +1031,16 @@
         --poe2-tooltip-title-size: 26px;
     }
 }
+
+/* A paper-doll slot's clear button shows while the pointer is on its item (the slot's box
+   holds the item and the overlay the button sits in) or the button has the focus; where
+   nothing hovers (touch), always. */
+@media (hover: hover) {
+    .planner-clear-slot {
+        opacity: 0;
+    }
+    :has(> .poe2-paperdoll-overlay):hover .planner-clear-slot,
+    .planner-clear-slot:focus-visible {
+        opacity: 1;
+    }
+}
