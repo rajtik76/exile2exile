@@ -28,6 +28,7 @@ const BODY_ARMOUR: ItemLimits = {
     quality: 30,
     rarities: ['normal', 'magic', 'rare', 'unique'],
     affixes: { prefixes: 3, suffixes: 3 },
+    magicAffixes: { prefixes: 1, suffixes: 1 },
 };
 
 /** The item's errors against its base's limits, a body armour's by default. */
@@ -79,6 +80,7 @@ test('a rarity the base does not take is an error', () => {
         quality: 20,
         rarities: ['normal', 'magic', 'unique'],
         affixes: { prefixes: 1, suffixes: 1 },
+        magicAffixes: { prefixes: 1, suffixes: 1 },
     };
 
     expect(errorsOf(item({ rarity: 'rare' }), flask)).toContain(

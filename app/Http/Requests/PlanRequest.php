@@ -242,8 +242,8 @@ abstract class PlanRequest extends FormRequest
                 }
 
                 $stats = is_array($item['stats'] ?? null) ? array_values($item['stats']) : [];
-                // The author's `rarity`, never below what the base and stats need - see
-                // {@see PlanItemSchema::rarityOf}.
+                // The author's `rarity` (see {@see PlanItemSchema::rarityOf}); modErrors holds
+                // its mods to it.
                 $rarity = PlanItemSchema::rarityOf(is_array($item['base'] ?? null) ? $item['base'] : null, $stats, $item['rarity'] ?? null);
 
                 $messages = [

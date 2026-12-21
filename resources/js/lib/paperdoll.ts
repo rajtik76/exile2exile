@@ -436,7 +436,7 @@ export type { DollLayout };
 /**
  * What an item may hold: its most sockets, jewel sockets and quality, the rarities its base
  * takes (null where the data does not say), and the most prefixes and suffixes it takes at
- * the highest of them.
+ * the highest of them and as a magic item.
  */
 export interface ItemLimits {
     sockets: number;
@@ -444,6 +444,7 @@ export interface ItemLimits {
     quality: number;
     rarities: readonly ItemRarity[] | null;
     affixes: { prefixes: number; suffixes: number };
+    magicAffixes: { prefixes: number; suffixes: number };
 }
 
 /** Most rune sockets any item carries: a unique's own (Greymake wears four on a helmet). Mirrors PlanItemSchema. */
@@ -489,6 +490,7 @@ export function slotLimits(slotKey: string): ItemLimits {
             ? ['normal', 'magic', 'unique']
             : null,
         affixes: AFFIX_LIMITS[NO_RARE_SLOTS.has(slotKey) ? 'magic' : 'rare'],
+        magicAffixes: AFFIX_LIMITS.magic,
     };
 }
 
@@ -536,5 +538,6 @@ export function itemLimits(
             instance,
             base.rarities && !base.rarities.includes('rare') ? 'magic' : 'rare',
         ),
+        magicAffixes: affixLimits(data, instance, 'magic'),
     };
 }

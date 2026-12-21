@@ -151,6 +151,7 @@ test("an item's limits are item-core's, an Exceptional base counted; a unique ma
         quality: 30,
         rarities: ['normal', 'magic', 'rare', 'unique'],
         affixes: { prefixes: 3, suffixes: 3 },
+        magicAffixes: { prefixes: 1, suffixes: 1 },
     });
     expect(
         itemLimits(
@@ -204,6 +205,7 @@ test("an item whose base is not known takes its slot's limits", () => {
         quality: 100,
         rarities: null,
         affixes: { prefixes: 3, suffixes: 3 },
+        magicAffixes: { prefixes: 1, suffixes: 1 },
     });
     expect(slotLimits('flask1').affixes).toEqual({ prefixes: 1, suffixes: 1 });
 });
@@ -300,4 +302,12 @@ test("a Bejewelled base's jewel socket and its implicit's affixes are item-core'
             {},
         ).affixes,
     ).toEqual({ prefixes: 4, suffixes: 2 });
+    expect(
+        itemLimits(
+            'amulet',
+            item({ base: { type: 'base', id: 'Test Amulet' } }),
+            local,
+            {},
+        ).magicAffixes,
+    ).toEqual({ prefixes: 2, suffixes: 0 });
 });

@@ -409,6 +409,9 @@ test('an item takes the prefixes and suffixes its rarity and its mods allow', fu
         ->and($this->catalogue->affixLimits('normal', [], $dusk))->toBe(['prefix' => 0, 'suffix' => 0])
         ->and($this->catalogue->affixLimits('rare', []))->toBe(['prefix' => 3, 'suffix' => 3])
         ->and($this->catalogue->modErrors('rare', $prefixes, implicitRolls: $dusk))->toBe([])
+        ->and($this->catalogue->modErrors('magic', array_slice($prefixes, 0, 2), implicitRolls: $dusk))->toBe([])
+        ->and($this->catalogue->modErrors('magic', [$suffixes[0]], implicitRolls: $dusk))
+        ->toContain('This item carries at most 0 suffix modifiers.')
         ->and($this->catalogue->modErrors('rare', $suffixes, implicitRolls: $dusk))
         ->toContain('This item carries at most 2 suffix modifiers.');
 });

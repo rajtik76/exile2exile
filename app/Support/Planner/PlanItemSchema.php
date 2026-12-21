@@ -173,8 +173,7 @@ final class PlanItemSchema
         $sockets = is_array($item['sockets'] ?? null) ? $item['sockets'] : [];
         $props = is_array($item['props'] ?? null) ? $item['props'] : [];
 
-        // The author's `rarity`, never below what the base and stats need - see
-        // {@see rarityOf}, as {@see canonicalItem} stores it.
+        // The author's `rarity`, as {@see canonicalItem} stores it (see {@see rarityOf}).
         $rawBase = is_array($item['base'] ?? null) ? $item['base'] : null;
         $rarity = self::rarityOf($rawBase, $stats, $item['rarity'] ?? null);
         $isUnique = $rarity === 'unique';
@@ -340,32 +339,29 @@ final class PlanItemSchema
     }
 
     /**
-     * An item's rarity: the one the author stored, never below what its base and stats
-     * need ({@see neededRarity}), so a forged payload can't claim a rarity its stats
-     * don't fit (a flask claiming `normal` while carrying 3 stats, to dodge the rarity
-     * rule of {@see itemErrors}). A rare may carry a single mod: a bone desecrates a rare
-     * item of any count. A unique base is always unique; with no rarity stored (or a
-     * unique one on a base that is not) the stats decide. Mirrors the frontend's
-     * `normalizeItem` (`itemEdits.ts`).
+     * An item's rarity: the one the author stored. Validation holds its mods to it
+     * ({@see ModCatalogue::modErrors} by item-core's `affixLimits`: a magic Dusk Amulet
+     * takes 2 prefixes, a normal item none), so a forged rarity its mods don't fit is
+     * refused rather than stored. A rare may carry a single mod: a bone desecrates a rare
+     * item of any count. A unique base is always unique; with no rarity stored (data from
+     * before it was, or a unique one on a base that is not) the stats decide
+     * ({@see neededRarity}).
      *
      * @param  array{type?: mixed}|null  $base
      * @param  list<array{type?: mixed}>  $stats
      */
     public static function rarityOf(?array $base, array $stats, mixed $stored = null): string
     {
-        $needed = self::neededRarity($base, $stats);
-
-        if ($needed === 'unique' || ! in_array($stored, self::AFFIX_RARITIES, true)) {
-            return $needed;
+        if (($base['type'] ?? null) === 'unique') {
+            return 'unique';
         }
 
-        return array_search($stored, self::AFFIX_RARITIES, true) > array_search($needed, self::AFFIX_RARITIES, true)
-            ? $stored
-            : $needed;
+        return in_array($stored, self::AFFIX_RARITIES, true) ? $stored : self::neededRarity($base, $stats);
     }
 
     /**
-     * The least rarity an item's base and stats need. Works on both raw
+     * The least rarity an item's base and stats need by the default prefix and suffix
+     * counts, for an item with no rarity stored. Works on both raw
      * (author-submitted) and already-canonicalised base/stats - both carry the same
      * `base.type`/`stat.type` shape. Mirrors the frontend's `deriveRarity`
      * (`itemRarity.ts`).

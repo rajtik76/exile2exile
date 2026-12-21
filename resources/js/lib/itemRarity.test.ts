@@ -91,3 +91,16 @@ test('the picked rarity stands unless the mods need a higher one, a unique base 
     expect(itemRarity(base('base'), one, 'unique')).toBe('magic');
     expect(itemRarity(base('unique'), [], 'rare')).toBe('unique');
 });
+
+test('the mods need magic while they fit what a magic item of the base takes', () => {
+    const dusk = { prefixes: 2, suffixes: 0 };
+    const two = [stat('p1', 'prefix'), stat('p2', 'prefix')];
+
+    // A Dusk Amulet's magic takes 2 prefixes and no suffix.
+    expect(deriveRarity(base('base'), two, dusk)).toBe('magic');
+    expect(deriveRarity(base('base'), [stat('s1', 'suffix')], dusk)).toBe(
+        'rare',
+    );
+    expect(deriveRarity(base('base'), two)).toBe('rare');
+    expect(itemRarity(base('base'), two, 'magic', dusk)).toBe('magic');
+});

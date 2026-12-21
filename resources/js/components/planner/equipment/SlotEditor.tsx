@@ -215,16 +215,27 @@ export default function SlotEditor({
     const reference = item.base
         ? map[refKey(item.base.type, item.base.id)]
         : undefined;
-    // The author picks the rarity, never below what the mods need (a unique base is
-    // Unique); commit() raises the stored item.rarity as mods are added.
-    const rarity = itemRarity(item.base, item.stats, item.rarity);
-    const neededRarity = deriveRarity(item.base, item.stats);
-    const rarityColor = RARITY_COLOR[rarity];
-    const isUnique = item.base?.type === 'unique';
     const { map: mods } = useMods();
     const descriptions = useStatDescriptions();
-    // Its sockets, quality and rarities by item-core; its slot's while its base is unknown.
+    // Its sockets, quality, rarities and affixes by item-core; its slot's while its base
+    // is unknown.
     const limits = itemLimits(slot.key, item, map, mods, descriptions);
+    // The author picks the rarity, never below what the mods need by what a magic item of
+    // its base takes (a Dusk Amulet 2 prefixes and no suffix; a unique base is Unique);
+    // commit() raises the stored item.rarity as mods are added.
+    const rarity = itemRarity(
+        item.base,
+        item.stats,
+        item.rarity,
+        limits.magicAffixes,
+    );
+    const neededRarity = deriveRarity(
+        item.base,
+        item.stats,
+        limits.magicAffixes,
+    );
+    const rarityColor = RARITY_COLOR[rarity];
+    const isUnique = item.base?.type === 'unique';
     const maxSockets = limits.sockets;
     // Its jewel sockets: a unique's own (Tabula Rasa's six), a Bejewelled base's, those an
     // augment makes.
@@ -336,7 +347,13 @@ export default function SlotEditor({
     // Every mutation flows through commit so the stored rarity always matches the base
     // and mods, and mods stay grouped prefixes-first (suffixes below). See normalizeItem.
     function commit(next: ItemPlan): void {
-        onChange(normalizeItem(next));
+        onChange(
+            normalizeItem(
+                next,
+                itemLimits(slot.key, next, map, mods, descriptions)
+                    .magicAffixes,
+            ),
+        );
     }
 
     function pickBase(picked: PlanReference): void {
