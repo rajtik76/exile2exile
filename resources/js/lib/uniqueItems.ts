@@ -354,7 +354,8 @@ export function uniqueRows(
         ];
     });
     const textRows = all.flatMap((line): UniqueRow[] => {
-        const gem = line.skill === undefined ? undefined : data.gems?.[line.skill];
+        const gem =
+            line.skill === undefined ? undefined : data.gems?.[line.skill];
         const text =
             line.text ??
             (gem ? `Grants Skill: ${gem.skillName ?? gem.name}` : undefined);

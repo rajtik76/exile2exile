@@ -62,7 +62,10 @@ export default function GameItemPaste({
     const [runeChoice, setRuneChoice] = useState<RuneChoice | null>(null);
 
     /** Take the pasted item with its sockets filled so, where it is one the game can have. */
-    function accept(pasted: PastedItem, filling: (string | null)[] | null): void {
+    function accept(
+        pasted: PastedItem,
+        filling: (string | null)[] | null,
+    ): void {
         const item: ItemPlan = filling
             ? {
                   ...pasted.item,

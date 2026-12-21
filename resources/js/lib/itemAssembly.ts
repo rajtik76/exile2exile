@@ -107,7 +107,10 @@ export function itemProblems(
 
         data.mods[id] = { ...data.mods[id], ...mod };
         data.modSources.push(
-            ...(mods[id].sources ?? []).map((source) => ({ mod: id, ...source })),
+            ...(mods[id].sources ?? []).map((source) => ({
+                mod: id,
+                ...source,
+            })),
         );
     }
 
