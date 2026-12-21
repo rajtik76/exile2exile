@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
 import { createCdnSource } from '@poe2-toolkit/ggpk';
+import { uniqueList } from '@poe2-toolkit/item-extractor';
 import { buildModDescriptions } from '@poe2-toolkit/mod-extractor';
 import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
@@ -126,6 +127,8 @@ writeJson('gem_scaling', gems.data.scaling);
 writeJson('runes', withPngArt(runes.data, ART_FIELDS.runes));
 writeJson('mods', mods);
 writeJson('implicit_mods', implicitMods);
+// Every unique by the name the game shows, with its internal name: what unique data from elsewhere maps to.
+writeJson('uniques', uniqueList(items.data));
 
 // The browser draws the tree's tooltips, so their data ships beside the tree's own
 // JSON; the re-stamp at the end folds it into the cache-busting hash.
