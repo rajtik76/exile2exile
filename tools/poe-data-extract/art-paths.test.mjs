@@ -42,6 +42,19 @@ describe('withPngArt', () => {
         });
     });
 
+    it("converts each of a base's rows' art too", () => {
+        const items = {
+            'Shrine Sceptre': {
+                icon: 'Art/Sceptre06a.dds',
+                baseVariants: [{ id: 'FourSceptre6b', icon: 'Art/Sceptre06b.dds' }],
+            },
+        };
+
+        expect(withPngArt(items, ['icon'])['Shrine Sceptre'].baseVariants).toEqual([
+            { id: 'FourSceptre6b', icon: 'Art/Sceptre06b.png' },
+        ]);
+    });
+
     it('does not add a field the entry lacks', () => {
         expect(withPngArt({ Ring: { rarity: 'normal' } }, ['icon'])).toEqual({ Ring: { rarity: 'normal' } });
     });

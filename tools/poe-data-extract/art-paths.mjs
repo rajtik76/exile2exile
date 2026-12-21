@@ -43,6 +43,21 @@ export function withPngArt(entries, fields) {
                 }
             }
 
+            // A base's rows of one name (item-extractor's baseVariants) carry art of their own.
+            if (Array.isArray(converted.baseVariants)) {
+                converted.baseVariants = converted.baseVariants.map((variant) => {
+                    const row = { ...variant };
+
+                    for (const field of fields) {
+                        if (field in row) {
+                            row[field] = pngPath(row[field]);
+                        }
+                    }
+
+                    return row;
+                });
+            }
+
             return [key, converted];
         }),
     );

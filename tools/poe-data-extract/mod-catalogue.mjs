@@ -440,7 +440,8 @@ export function buildModCatalogue(modData) {
 }
 
 /**
- * The mods of the bases' implicits (item-extractor's `Item.implicits`, `Mods.Id`s), as
+ * The mods of the bases' implicits (item-extractor's `Item.implicits` and each of its
+ * `baseVariants`' rows', `Mods.Id`s), as
  * tooltip-core reads a mod: its raw rolls, its rendered range lines with their keyword
  * links. The app shows a base's implicit lines from `stats` and the item tooltip rolls
  * them through tooltip-core.
@@ -454,7 +455,10 @@ export function buildImplicitMods(items, modData) {
     const unresolved = new Set();
 
     for (const item of Object.values(items)) {
-        for (const id of item.implicits ?? []) {
+        // A base's rows of one name (baseVariants) each have implicits of their own.
+        const implicits = [...(item.implicits ?? []), ...(item.baseVariants ?? []).flatMap((row) => row.implicits ?? [])];
+
+        for (const id of implicits) {
             const mod = modData[id];
 
             if (mod === undefined) {
