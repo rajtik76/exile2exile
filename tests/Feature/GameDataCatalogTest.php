@@ -47,7 +47,7 @@ beforeEach(function () {
                 ],
             ],
             'resources/poe2/ggpk/items.json' => [
-                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'modDomain' => 'Item', 'tags' => ['helmet', 'int_armour'], 'implicits' => ['LightRadiusImplicitHelmet1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33], 'inventoryType' => 'Helm', 'classFlags' => ['ARMOUR'], 'width' => 2, 'height' => 2, 'maxSockets' => 1, 'maxQuality' => 20, 'socketCap' => 3, 'qualityCap' => 30, 'socketsAs' => null, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
+                'Gilded Circlet' => ['icon' => 'Helmets/Circlet.png', 'itemClass' => 'Helmet', 'gearCategory' => 'Helmet', 'modDomain' => 'Item', 'modDomainId' => 1, 'tags' => ['helmet', 'int_armour'], 'implicits' => ['LightRadiusImplicitHelmet1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 33], 'inventoryType' => 'Helm', 'classFlags' => ['ARMOUR'], 'width' => 2, 'height' => 2, 'maxSockets' => 1, 'maxQuality' => 20, 'socketCap' => 3, 'qualityCap' => 30, 'socketsAs' => null, 'rarities' => ['normal', 'magic', 'rare', 'unique']],
                 'Withered Wand' => ['itemClass' => 'Wand', 'gearCategory' => 'Wand', 'modDomain' => 'Item', 'grantedSkills' => [['gem' => 'SkillGemChaosbolt', 'name' => 'Chaos Bolt', 'icon' => 'Art/ChaosBolt.dds', 'maxLevel' => 20]]],
                 'Lesser Life Flask' => ['itemClass' => 'LifeFlask', 'gearCategory' => 'Life Flask', 'modDomain' => 'Flask', 'flask' => ['kind' => 'life', 'recovery' => 50, 'duration' => 30, 'chargesUsed' => 10, 'chargesMax' => 60, 'buff' => null]],
                 'Ruby Ring' => ['itemClass' => 'Ring', 'gearCategory' => 'Ring', 'classLabel' => 'Ring', 'classLabelMarkup' => '[Ring]', 'modDomain' => 'Item', 'tags' => ['ring', 'default'], 'dropLevel' => 8, 'implicits' => ['FireResistImplicitRing1'], 'req' => ['str' => 0, 'dex' => 0, 'int' => 0]],
@@ -144,6 +144,8 @@ it("exposes a base's mod tags, domain and implicits, empty/null for uniques and 
     expect($resolver->itemTags('Gilded Circlet'))->toBe(['helmet', 'int_armour'])
         ->and($resolver->itemTags('Thornguard'))->toBe([])
         ->and($resolver->itemTags(null))->toBe([])
+        // By its number where the data has one, by its name on data from before it.
+        ->and($resolver->itemModDomain('Gilded Circlet'))->toBe(1)
         ->and($resolver->itemModDomain('Big Mana Flask'))->toBe('Flask')
         ->and($resolver->itemModDomain('Thornguard'))->toBeNull()
         ->and($resolver->itemModDomain(null))->toBeNull()

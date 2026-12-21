@@ -129,3 +129,28 @@ test('a desecrated mod goes on a rare item, one unless it is corrupted', () => {
         [],
     );
 });
+
+test('a mod joins its base by domain number where both have one, not by name', () => {
+    // A domain dat-schema leaves unnamed has no name to join by: the base's is null.
+    const map: ReferenceMap = {
+        [refKey('base', 'Plate Vest')]: {
+            ...MAP[refKey('base', 'Plate Vest')],
+            item: {
+                ...MAP[refKey('base', 'Plate Vest')].item!,
+                modDomain: null,
+                modDomainId: 6,
+            },
+        },
+    };
+    const mods: ModMap = {
+        Map1: { ...MODS.Life1, id: 'Map1', domain: '6', domainId: 6 },
+        Life1: { ...MODS.Life1, domainId: 1 },
+    };
+
+    expect(
+        itemProblems(vest('magic', [stat('Map1')]), map, mods, null),
+    ).toEqual([]);
+    expect(
+        itemProblems(vest('magic', [stat('Life1')]), map, mods, null),
+    ).toEqual([expect.objectContaining({ id: 'Life1' })]);
+});

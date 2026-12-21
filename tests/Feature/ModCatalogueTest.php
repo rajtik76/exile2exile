@@ -79,7 +79,10 @@ function arbitraryMods(): array
         ['id' => 'BoneSpirit1', 'name' => 'of the Bones', 'domain' => 'Item', 'group' => 'BoneSpirit', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['#% increased Spirit Reservation Efficiency of Skills'], 'rolls' => [['stat' => 'spirit_efficiency', 'min' => 5, 'max' => 10]], 'families' => ['BoneSpirit'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 1], ['tag' => 'default', 'weight' => 0]], 'desecrated' => true],
 
         // A desecrated mod under its own domain (Unveiled), on body armour.
-        ['id' => 'BoneLife1', 'name' => 'of the Marrow', 'domain' => 'Unveiled', 'group' => 'BoneLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 30, 'max' => 40]], 'families' => ['BoneLife'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
+        ['id' => 'BoneLife1', 'name' => 'of the Marrow', 'domain' => 'Unveiled', 'domainId' => 28, 'group' => 'BoneLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 30, 'max' => 40]], 'families' => ['BoneLife'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
+
+        // A waystone mod: its domain (6) dat-schema leaves unnamed, so it goes by its number.
+        ['id' => 'MapMonsterCrit1', 'name' => '', 'domain' => '6', 'domainId' => 6, 'group' => 'MapMonsterCrit', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['Monsters have #% increased Critical Hit Chance'], 'rolls' => [['stat' => 'map_crit', 'min' => 50, 'max' => 70]], 'families' => ['MapMonsterCrit'], 'spawnWeights' => [['tag' => 'default', 'weight' => 1]]],
 
         // An essence-only mod: every spawn weight is zero (an essence targets item
         // classes directly), so its essence source is its only gate.
@@ -377,6 +380,13 @@ test('a boss-influence mod goes on an item a rune gives its tag, flagged in sear
     expect($groups->firstWhere('group', 'InfluenceMaxRage')['tiers'][0]['influence'])->toBeTrue()
         ->and($groups->firstWhere('group', 'FireResistance')['tiers'][0]['influence'])->toBeFalse()
         ->and(collect($this->catalogue->search('Item', ['helmet', 'default'], ''))->firstWhere('group', 'InfluenceMaxRage'))->toBeNull();
+});
+
+test('a mod joins its base by domain number where the data has one, an unnamed domain included', function () {
+    // A waystone base's modDomainId 6; mods of data from before the number join by name.
+    expect(collect($this->catalogue->search(6, ['map', 'default'], ''))->pluck('group')->all())->toBe(['MapMonsterCrit'])
+        ->and(collect($this->catalogue->search('Item', ['ring', 'default'], ''))->pluck('group'))->not->toContain('MapMonsterCrit')
+        ->and($this->catalogue->resolve('MapMonsterCrit1'))->toMatchArray(['domainId' => 6]);
 });
 
 test('resolve carries the keyword-linked lines and raw rolls the item tooltip reads, null for data from before them', function () {

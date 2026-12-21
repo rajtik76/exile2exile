@@ -10,8 +10,8 @@ namespace App\Pob\GameData;
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null, modDomain?: ?string, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
- * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, rarities: list<string>|null, modDomain: ?string}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
+ * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
  * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, core: CoreFields}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>, variants: list<?string>}
  */
@@ -156,9 +156,8 @@ final class ItemCatalog
     private ?array $implicitModIndex = null;
 
     /**
-     * @var array<string, ?string>|null Base type display name => its GGPK mod domain
-     *                                  ("Item" for gear, "Flask" for flasks/charms, null
-     *                                  for uniques). Joined domain-first to the mod catalogue.
+     * @var array<string, int|string|null>|null Base type display name => its GGPK mod domain
+     *                                          (see {@see modDomain}). Joined domain-first to the mod catalogue.
      */
     private ?array $modDomainIndex = null;
 
@@ -278,11 +277,13 @@ final class ItemCatalog
     }
 
     /**
-     * A base type's GGPK mod domain ("Item" for gear, "Flask" for flasks/charms), or null
-     * when unknown (a unique, whose base type - and thus domain - is unknown). The mod
-     * catalogue is joined domain-first, so a base only ever sees mods of its own domain.
+     * A base type's GGPK mod domain: its number (`modDomainId`: 1 gear, 2 flasks and
+     * charms, 11 jewels, 6 waystones), or its name on data from before item-extractor 2.1
+     * ("Item", "Flask"); null when unknown (a unique, whose base type - and thus domain -
+     * is unknown). The mod catalogue is joined domain-first, so a base only ever sees mods
+     * of its own domain.
      */
-    public function modDomain(?string $baseType): ?string
+    public function modDomain(?string $baseType): int|string|null
     {
         if ($baseType === null || $baseType === '') {
             return null;
@@ -300,7 +301,7 @@ final class ItemCatalog
      *
      * @param  list<string>  $categories
      */
-    public function categoryDomain(array $categories): ?string
+    public function categoryDomain(array $categories): int|string|null
     {
         if ($categories === []) {
             return null;
@@ -810,7 +811,7 @@ final class ItemCatalog
      *     tooltip: array<string, TooltipFields>,
      *     core: array<string, CoreFields>,
      *     implicitMods: array<string, ImplicitMod>,
-     *     modDomain: array<string, ?string>,
+     *     modDomain: array<string, int|string|null>,
      * }
      */
     private function buildItems(): array
@@ -839,8 +840,10 @@ final class ItemCatalog
             $twoHanded[$name] = (bool) ($value['twoHanded'] ?? false);
             $rarities[$name] = ($value['rarity'] ?? null) === 'unique' ? 'unique' : 'normal';
 
-            $modDomain = $value['modDomain'] ?? null;
-            $modDomains[$name] = is_string($modDomain) && $modDomain !== '' ? $modDomain : null;
+            // Its number (`modDomainId`, which names a domain dat-schema leaves unnamed, a
+            // waystone's 6); data from before item-extractor 2.1 holds its name alone.
+            $modDomain = $value['modDomainId'] ?? $value['modDomain'] ?? null;
+            $modDomains[$name] = is_int($modDomain) || (is_string($modDomain) && $modDomain !== '') ? $modDomain : null;
 
             $tags[$name] = self::withCraftTags(is_array($value['tags'] ?? null)
                 ? array_values(array_filter($value['tags'], is_string(...)))
@@ -1036,8 +1039,10 @@ final class ItemCatalog
             'qualityCap' => $int('qualityCap'),
             'socketsAs' => $string('socketsAs'),
             'rarities' => $strings('rarities'),
-            // The domain its affixes roll in: what item-core's assembleItem checks a mod by.
+            // The domain its affixes roll in: what item-core's assembleItem checks a mod by,
+            // by its number where the data has it.
             'modDomain' => $string('modDomain'),
+            'modDomainId' => $int('modDomainId'),
         ];
     }
 

@@ -226,7 +226,7 @@ final readonly class IconResolver
     /**
      * A base type's GGPK mod domain (see {@see ItemCatalog::modDomain}).
      */
-    public function itemModDomain(?string $baseType): ?string
+    public function itemModDomain(?string $baseType): int|string|null
     {
         return $this->items->modDomain($baseType);
     }
@@ -237,7 +237,7 @@ final readonly class IconResolver
      *
      * @param  list<string>  $categories
      */
-    public function categoryDomain(array $categories): ?string
+    public function categoryDomain(array $categories): int|string|null
     {
         return $this->items->categoryDomain($categories);
     }

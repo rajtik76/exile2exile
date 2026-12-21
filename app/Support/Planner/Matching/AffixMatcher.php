@@ -48,7 +48,7 @@ final readonly class AffixMatcher
      * @param  list<string>  $augmentTags  the tags the item's runes give it
      * @return array{stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
      */
-    public function match(array $lines, ?string $domain, array $tags, ?string $itemClass, int $maxPerType, bool $catalyst, array $augmentTags = [], ?string $rarity = null): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, int $maxPerType, bool $catalyst, array $augmentTags = [], ?string $rarity = null): array
     {
         if ($maxPerType === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines];
@@ -178,7 +178,7 @@ final readonly class AffixMatcher
      * @param  list<string>  $augmentTags
      * @return list<AffixCandidate>
      */
-    private function candidates(string $domain, array $tags, ?string $itemClass, array $augmentTags, ?string $rarity): array
+    private function candidates(int|string $domain, array $tags, ?string $itemClass, array $augmentTags, ?string $rarity): array
     {
         $candidates = [];
 

@@ -37,18 +37,18 @@ describe('buildModCatalogue', () => {
 
     it('keeps the desecrated pool under its own domain', () => {
         const { mods } = buildModCatalogue({
-            BoneMod: { ...base, domain: 'Unveiled', desecrated: true, generationType: 'Suffix', spawnWeights: [{ tag: 'weapon', weight: 1 }, { tag: 'default', weight: 0 }] },
+            BoneMod: { ...base, domain: 'Unveiled', domainId: 28, desecrated: true, generationType: 'Suffix', spawnWeights: [{ tag: 'weapon', weight: 1 }, { tag: 'default', weight: 0 }] },
         });
 
         expect(mods).toHaveLength(1);
-        expect(mods[0]).toMatchObject({ id: 'BoneMod', domain: 'Unveiled', type: 'suffix' });
+        expect(mods[0]).toMatchObject({ id: 'BoneMod', domain: 'Unveiled', domainId: 28, type: 'suffix' });
         expect(mods[0]).not.toHaveProperty('desecrated');
     });
 
     it('lists the sources of a mod under it, without its id', () => {
         const data = {
-            EssenceOnly: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }], essenceItemClasses: ['Crossbow', 'Bow'] },
-            Plain: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 1 }] },
+            EssenceOnly: { ...base, domain: 'Item', domainId: 1, generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }], essenceItemClasses: ['Crossbow', 'Bow'] },
+            Plain: { ...base, domain: 'Item', domainId: 1, generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 1 }] },
         };
         const { mods } = buildModCatalogue(data, modSources(data));
 
@@ -58,8 +58,8 @@ describe('buildModCatalogue', () => {
 
     it('still excludes foreign domains and non-affix generation types', () => {
         const { mods } = buildModCatalogue({
-            MonsterMod: { ...base, domain: 'Monster', generationType: 'Prefix', spawnWeights: [] },
-            UniqueMod: { ...base, domain: 'Item', generationType: 'Unique', spawnWeights: [] },
+            MonsterMod: { ...base, domain: 'Monster', domainId: 3, generationType: 'Prefix', spawnWeights: [] },
+            UniqueMod: { ...base, domain: 'Item', domainId: 1, generationType: 'Unique', spawnWeights: [] },
         });
 
         expect(mods).toEqual([]);
@@ -67,8 +67,8 @@ describe('buildModCatalogue', () => {
 
     it('skips mods the renderer produced no stat line for, and reports them', () => {
         const { mods, skipped } = buildModCatalogue({
-            Rendered: { ...base, domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 1 }] },
-            Unrendered: { ...base, stats: [], domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 1 }] },
+            Rendered: { ...base, domain: 'Item', domainId: 1, generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 1 }] },
+            Unrendered: { ...base, stats: [], domain: 'Item', domainId: 1, generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 1 }] },
         });
 
         expect(mods.map((mod) => mod.id)).toEqual(['Rendered']);
@@ -77,7 +77,7 @@ describe('buildModCatalogue', () => {
 });
 
 describe('appModSources', () => {
-    const mod = { domain: 'Item', generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }] };
+    const mod = { domain: 'Item', domainId: 1, generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }] };
 
     it('puts the runeforged-gloves pool on gloves that carry the runeforged tag', () => {
         expect(appModSources({ HandWrapsAddedColdDamage9: mod, HandWrapsAbyssMod1: mod }).filter((source) => source.mod.startsWith('HandWraps') && source.tags?.includes('runeforged'))).toEqual([
@@ -105,14 +105,16 @@ describe('appModSources', () => {
 
 describe('buildUniqueMods', () => {
     it('keeps the unique and corruption mods of an item domain, and the desecrated ones', () => {
-        const mod = (domain, generationType) => ({ domain, generationType, stats: [], rolls: [] });
+        const mod = (domain, domainId, generationType) => ({ domain, domainId, generationType, stats: [], rolls: [] });
         const mods = buildUniqueMods({
-            UniqueIncreasedMana9: mod('Item', 'Unique'),
-            UniqueFlask1: mod('Flask', 'Unique'),
-            CorruptionLife1: mod('Item', 'Corrupted'),
-            UnveiledLife1: mod('Unveiled', 'Prefix'),
-            IncreasedLife1: mod('Item', 'Prefix'),
-            MonsterUnique1: mod('Monster', 'Unique'),
+            UniqueIncreasedMana9: mod('Item', 1, 'Unique'),
+            UniqueFlask1: mod('Flask', 2, 'Unique'),
+            CorruptionLife1: mod('Item', 1, 'Corrupted'),
+            UnveiledLife1: mod('Unveiled', 28, 'Prefix'),
+            IncreasedLife1: mod('Item', 1, 'Prefix'),
+            MonsterUnique1: mod('Monster', 3, 'Unique'),
+            // A domain dat-schema leaves unnamed: its name is its number.
+            RelicUnique1: mod('8', 8, 'Unique'),
         });
 
         expect(Object.keys(mods)).toEqual(['UniqueIncreasedMana9', 'UniqueFlask1', 'CorruptionLife1', 'UnveiledLife1']);

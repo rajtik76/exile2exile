@@ -43,8 +43,12 @@ export interface ModInfo {
     rawRolls?: ModRoll[] | null;
     /** Mutual-exclusion group ids - two mods sharing one cannot both be on an item. */
     families: string[];
-    /** The domain it rolls in and its spawn weights: where it rolls (item-core's assembleItem reads them). */
+    /**
+     * The domain it rolls in, by name and by number (`domainId`, null on data from before
+     * it), and its spawn weights: where it rolls (item-core's assembleItem reads them).
+     */
     domain?: string;
+    domainId?: number | null;
     spawnWeights?: { tag: string; weight: number }[];
     /** The ways it goes on items its spawn weights keep it off: mod-extractor's `ModSource`s, without the id. */
     sources?: Omit<ModSource, 'mod'>[];

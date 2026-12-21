@@ -29,6 +29,7 @@ function assembleMod(mod: ModInfo): AssembleMod | null {
 
     return {
         domain: mod.domain,
+        domainId: mod.domainId ?? null,
         generationType: mod.type === 'prefix' ? 'Prefix' : 'Suffix',
         group: mod.group,
         level: mod.level,

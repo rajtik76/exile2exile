@@ -12,15 +12,16 @@
 import { essenceSources, isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
 
 /**
- * The mod domains the planner offers as explicit affixes: "Item" for worn equipment,
- * "Flask" for flasks and charms (they share the flask domain), "Atlas" for jewels (a jewel
- * base's `modDomain`; on 1.0.0.5 every Atlas affix spawns on jewel tags only). The domain is the FIRST
- * gate the app joins on - a base only takes mods of its own `Item.modDomain`; the tag
- * gate is applied second (see the app's ModCatalogue). Mods from other domains (Monster,
- * Heist, Atlas, …) carry a positive default weight and would otherwise leak through the
- * tag gate alone, so the domain filter is not optional.
+ * The mod domains (`Mod.domainId`, `Mods.Domain`) the planner offers as explicit affixes:
+ * 1 (Item) for worn equipment, 2 (Flask) for flasks and charms (they share the flask
+ * domain), 11 (Atlas) for jewels (a jewel base's `modDomainId`; on 1.0.0.5 every Atlas
+ * affix spawns on jewel tags only). The domain is the FIRST gate the app joins on - a base
+ * only takes mods of its own `Item.modDomainId`; the tag gate is applied second (see the
+ * app's ModCatalogue). Mods from other domains (Monster, Heist, …) carry a positive default
+ * weight and would otherwise leak through the tag gate alone, so the domain filter is not
+ * optional.
  */
-const AFFIX_DOMAINS = new Set(['Item', 'Flask', 'Atlas']);
+const AFFIX_DOMAINS = new Set([1, 2, 11]);
 
 /**
  * The `HandWraps*` mod family (elemental "gained as extra" damage, onslaught chance,
@@ -349,7 +350,7 @@ function sameRolls(a, b) {
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @param {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]} sources
- * @returns {{mods: Array<{id: string, name: string, domain: string, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, sources?: Array<{itemClasses: string[], tags?: string[], source: string}>}>, skipped: string[]}}
+ * @returns {{mods: Array<{id: string, name: string, domain: string, domainId: number|null, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, sources?: Array<{itemClasses: string[], tags?: string[], source: string}>}>, skipped: string[]}}
  */
 export function buildModCatalogue(modData, sources = []) {
     const mods = [];
@@ -361,7 +362,7 @@ export function buildModCatalogue(modData, sources = []) {
     }
 
     for (const [id, mod] of Object.entries(modData)) {
-        if (!AFFIX_DOMAINS.has(mod.domain) && !isDesecrated(mod)) {
+        if (!AFFIX_DOMAINS.has(mod.domainId) && !isDesecrated(mod)) {
             continue;
         }
 
@@ -388,6 +389,7 @@ export function buildModCatalogue(modData, sources = []) {
             id,
             name: mod.name ?? '',
             domain: mod.domain,
+            domainId: mod.domainId ?? null,
             group: mod.group ?? null,
             type: mod.generationType === 'Prefix' ? 'prefix' : 'suffix',
             tier: mod.tier ?? null,
@@ -477,8 +479,11 @@ export function buildImplicitMods(items, modData) {
 /** The generation types a unique's own mods are of: its fixed mods, and those corruption gives. */
 const UNIQUE_GENERATION_TYPES = new Set(['Unique', 'Corrupted']);
 
-/** The mod domains an item's mods are of, a unique's included. */
-const ITEM_DOMAINS = new Set(['Item', 'Flask', 'Base Jewel', 'Abyss Jewel', 'Atlas', 'Unveiled']);
+/**
+ * The mod domains (`Mod.domainId`) an item's mods are of, a unique's included: Item 1,
+ * Flask 2, Base Jewel 10, Atlas 11, Abyss Jewel 13, Unveiled 28.
+ */
+const ITEM_DOMAINS = new Set([1, 2, 10, 11, 13, 28]);
 
 /**
  * The mods a unique can carry, whole, as mod-extractor writes them: the game's data does not
@@ -493,7 +498,7 @@ const ITEM_DOMAINS = new Set(['Item', 'Flask', 'Base Jewel', 'Abyss Jewel', 'Atl
 export function buildUniqueMods(modData) {
     return Object.fromEntries(
         Object.entries(modData).filter(
-            ([, mod]) => ITEM_DOMAINS.has(mod.domain) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || mod.domain === 'Unveiled'),
+            ([, mod]) => ITEM_DOMAINS.has(mod.domainId) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || isDesecrated(mod)),
         ),
     );
 }

@@ -370,7 +370,7 @@ abstract class PlanRequest extends FormRequest
      *
      * @param  array<string, mixed>  $item
      */
-    private static function baseModDomain(array $item, IconResolver $icons): ?string
+    private static function baseModDomain(array $item, IconResolver $icons): int|string|null
     {
         $base = $item['base'] ?? null;
 
