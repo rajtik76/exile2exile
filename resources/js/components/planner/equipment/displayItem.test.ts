@@ -4,6 +4,7 @@ import {
     referenceToDisplayItem,
     toDisplayItem,
 } from '@/components/planner/equipment/displayItem';
+import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import { UNKNOWN_ITEM } from '@/lib/itemTooltip';
 import type { ModInfo } from '@/lib/modLines';
 import { refKey } from '@/lib/planReferences';
@@ -57,35 +58,64 @@ function item(overrides: Partial<ItemPlan> = {}): ItemPlan {
     };
 }
 
+const VIPER_CAP = baseReference('Viper Cap', {
+    itemClass: 'Helmet',
+    inventoryType: 'Helm',
+}).item!;
+
+const CONSTRICTING_MODS: PlanReference['uniqueMods'] = {
+    UniqueIncreasedLife1: {
+        name: null,
+        generationType: 'Unique',
+        level: 1,
+        stats: ['+(80-120) to maximum Life'],
+        rolls: [{ stat: 'base_maximum_life', min: 80, max: 120 }],
+    },
+    UniqueLifeRegeneration1: {
+        name: null,
+        generationType: 'Unique',
+        level: 1,
+        stats: ['(8-12) Life Regeneration per second'],
+        rolls: [
+            {
+                stat: 'base_life_regeneration_rate_per_minute',
+                min: 480,
+                max: 720,
+                displayMin: 8,
+                displayMax: 12,
+            },
+        ],
+    },
+};
+
 function uniqueRef(overrides: Partial<PlanReference> = {}): PlanReference {
     return {
         type: 'unique',
         id: 'Constricting Command',
         name: 'Constricting Command',
+        icon: '/icons/poe2/uniques/constricting-command.png',
+        baseType: 'Viper Cap',
+        flavour: 'A serpent coils tighter the more it is provoked.',
         implicits: [],
-        implicitLines: [],
-        modLines: [],
         tooltip: null,
+        item: VIPER_CAP,
+        baseItems: { 'Viper Cap': VIPER_CAP },
+        uniqueItem: { ...VIPER_CAP, rarity: 'unique', flavourText: null },
+        definition: {
+            unique: 'Constricting Command',
+            base: 'Viper Cap',
+            explicits: [
+                { id: 'UniqueIncreasedLife1' },
+                { id: 'UniqueLifeRegeneration1' },
+            ],
+        },
+        uniqueMods: CONSTRICTING_MODS,
         ...overrides,
     };
 }
 
 test('referenceToDisplayItem adapts a bare unique reference to the same Item shape an equipped one gets', () => {
-    const reference = uniqueRef({
-        icon: '/icons/poe2/uniques/constricting-command.png',
-        baseType: 'Viper Cap',
-        flavour: 'A serpent coils tighter the more it is provoked.',
-        implicitLines: [],
-        modLines: [
-            {
-                key: '+# to maximum Life',
-                template: '+(80-120) to maximum Life',
-                rolls: [{ min: 80, max: 120 }],
-            },
-        ],
-    });
-
-    const display = referenceToDisplayItem(reference);
+    const display = referenceToDisplayItem(uniqueRef());
 
     expect(display.rarity).toBe('unique');
     expect(display.name).toBe('Constricting Command');
@@ -97,26 +127,27 @@ test('referenceToDisplayItem adapts a bare unique reference to the same Item sha
     // Drawn over its base, its own name as the title.
     expect(display.tooltip.name).toBe('Viper Cap');
     expect(display.tooltip.title).toBe('Constricting Command');
-    // No ItemPlan context (no props/sockets/corrupted) - and no rolled value to
-    // substitute, so a ranged mod line falls back to its range placeholder, same as
-    // an equipped-but-unsynced unique would.
-    expect(lines(display, 'explicits')).toEqual(['+(80-120) to maximum Life']);
+    // No planned item: each mod shows its range.
+    expect(lines(display, 'explicits')).toEqual([
+        'UniqueIncreasedLife1',
+        'UniqueLifeRegeneration1',
+    ]);
     expect(display.runes).toEqual([]);
     expect(display.tooltip.corrupted).toBeUndefined();
 });
 
 test('referenceToDisplayItem falls back to the unique name when no base type is synced', () => {
-    const display = referenceToDisplayItem(uniqueRef({ baseType: null }));
+    const display = referenceToDisplayItem(
+        uniqueRef({ baseType: null, definition: null }),
+    );
 
     expect(display.baseType).toBe('Constricting Command');
 });
 
-test('a unique item shows its synced base type, distinct from its own name', () => {
+test('a unique item shows its base, distinct from its own name', () => {
     const plan = item({ base: { type: 'unique', id: 'Constricting Command' } });
     const map: ReferenceMap = {
-        [refKey('unique', 'Constricting Command')]: uniqueRef({
-            baseType: 'Viper Cap',
-        }),
+        [refKey('unique', 'Constricting Command')]: uniqueRef(),
     };
 
     const display = toDisplayItem(slot, plan, map, {});
@@ -125,11 +156,12 @@ test('a unique item shows its synced base type, distinct from its own name', () 
     expect(display.baseType).toBe('Viper Cap');
 });
 
-test('a unique with no synced base type falls back to its own name (no false subtitle)', () => {
+test('a unique with no base type falls back to its own name (no false subtitle)', () => {
     const plan = item({ base: { type: 'unique', id: 'Constricting Command' } });
     const map: ReferenceMap = {
         [refKey('unique', 'Constricting Command')]: uniqueRef({
             baseType: null,
+            definition: null,
         }),
     };
 
@@ -138,73 +170,29 @@ test('a unique with no synced base type falls back to its own name (no false sub
     expect(display.baseType).toBe('Constricting Command');
 });
 
-test('a unique item with no stored value shows its synced mod lines as ranges', () => {
+test('a unique item has its mods at their planned raw values, the top of the range where it plans none', () => {
     const plan = item({
         base: { type: 'unique', id: 'Constricting Command' },
-        stats: [],
+        uniqueMods: [{ id: 'UniqueIncreasedLife1', values: [110] }],
     });
-    const map: ReferenceMap = {
-        [refKey('unique', 'Constricting Command')]: uniqueRef({
-            modLines: [
-                {
-                    key: '+# to maximum Life',
-                    template: '+(80-120) to maximum Life',
-                    rolls: [{ min: 80, max: 120 }],
-                },
-                {
-                    key: '# Life Regeneration per second',
-                    template: '(8-12) Life Regeneration per second',
-                    rolls: [{ min: 8, max: 12 }],
-                },
-            ],
-        }),
-    };
-
-    const display = toDisplayItem(slot, plan, map, {});
-
-    expect(lines(display, 'explicits')).toEqual([
-        '+(80-120) to maximum Life',
-        '(8-12) Life Regeneration per second',
-    ]);
-});
-
-test('a unique item substitutes its stored rolled value into the matching mod line', () => {
-    const plan = item({
-        base: { type: 'unique', id: 'Constricting Command' },
-        uniqueMods: [
-            { key: '+# to maximum Life', values: [110] },
-            { key: '# Life Regeneration per second', values: [11.9] },
-        ],
-    });
-    const map: ReferenceMap = {
-        [refKey('unique', 'Constricting Command')]: uniqueRef({
-            modLines: [
-                {
-                    key: '+# to maximum Life',
-                    template: '+(80-120) to maximum Life',
-                    rolls: [{ min: 80, max: 120 }],
-                },
-                {
-                    key: '# Life Regeneration per second',
-                    template: '(8-12) Life Regeneration per second',
-                    rolls: [{ min: 8, max: 12 }],
-                },
-            ],
-        }),
-    };
-
-    const display = toDisplayItem(slot, plan, map, {});
-
-    expect(lines(display, 'explicits')).toEqual([
-        '+110 to maximum Life',
-        '11.9 Life Regeneration per second',
-    ]);
-});
-
-test('a unique whose sync has no mods yet still renders, just without them', () => {
-    const plan = item({ base: { type: 'unique', id: 'Constricting Command' } });
     const map: ReferenceMap = {
         [refKey('unique', 'Constricting Command')]: uniqueRef(),
+    };
+
+    const display = toDisplayItem(slot, plan, map, {});
+
+    expect(lines(display, 'explicits')).toEqual([
+        { id: 'UniqueIncreasedLife1', values: [110] },
+        { id: 'UniqueLifeRegeneration1', values: [720] },
+    ]);
+});
+
+test('a unique without a definition still renders, just without mods', () => {
+    const plan = item({ base: { type: 'unique', id: 'Constricting Command' } });
+    const map: ReferenceMap = {
+        [refKey('unique', 'Constricting Command')]: uniqueRef({
+            definition: null,
+        }),
     };
 
     const display = toDisplayItem(slot, plan, map, {});
@@ -213,36 +201,39 @@ test('a unique whose sync has no mods yet still renders, just without them', () 
     expect(display.name).toBe('Constricting Command');
 });
 
-test('a unique carries its synced implicit lines as implicitMods, substituted the same way', () => {
+test('a unique has the mods of its options picked', () => {
     const plan = item({
-        base: { type: 'unique', id: 'The Anvil' },
-        uniqueMods: [{ key: '+# to maximum Life', values: [35] }],
+        base: { type: 'unique', id: 'Constricting Command' },
+        picks: { variant: '2' },
     });
     const map: ReferenceMap = {
-        [refKey('unique', 'The Anvil')]: uniqueRef({
-            id: 'The Anvil',
-            name: 'The Anvil',
-            implicitLines: [
-                {
-                    key: '+# to maximum Life',
-                    template: '+(30-40) to maximum Life',
-                    rolls: [{ min: 30, max: 40 }],
-                },
-            ],
-            modLines: [
-                {
-                    key: '10% reduced Movement Speed',
-                    template: '10% reduced Movement Speed',
-                    rolls: [],
-                },
-            ],
+        [refKey('unique', 'Constricting Command')]: uniqueRef({
+            definition: {
+                unique: 'Constricting Command',
+                base: 'Viper Cap',
+                explicits: [
+                    { id: 'UniqueIncreasedLife1', when: { variant: ['1'] } },
+                    { id: 'UniqueLifeRegeneration1', when: { variant: ['2'] } },
+                ],
+                choices: [
+                    {
+                        id: 'variant',
+                        label: 'Variant',
+                        options: [
+                            { id: '1', label: 'Life' },
+                            { id: '2', label: 'Regeneration' },
+                        ],
+                    },
+                ],
+            },
         }),
     };
 
     const display = toDisplayItem(slot, plan, map, {});
 
-    expect(lines(display, 'implicits')).toEqual(['+35 to maximum Life']);
-    expect(lines(display, 'explicits')).toEqual(['10% reduced Movement Speed']);
+    expect(lines(display, 'explicits')).toEqual([
+        { id: 'UniqueLifeRegeneration1', values: [720] },
+    ]);
 });
 
 test("a rare item shows its stats' own frozen text, unaffected by the unique path", () => {
@@ -405,65 +396,38 @@ test("a base's implicits are its implicit mods, or an era's lines without them",
     expect(lines(era, 'implicits')).toEqual(['+(20-30)% to Fire Resistance']);
 });
 
-test("a unique's granted skills are its own lines, in place of its base's", () => {
+test("a unique's Grants Skill lines are its granted skills, in place of its base's", () => {
+    const sceptre = {
+        ...VIPER_CAP,
+        spirit: 100,
+        grantedSkills: [
+            {
+                gem: 'SkillGemPurityOfFire',
+                name: 'Purity of Fire',
+                icon: null,
+                maxLevel: 20,
+            },
+        ],
+    };
     const display = referenceToDisplayItem(
         uniqueRef({
             baseType: 'Shrine Sceptre',
-            item: {
-                rarity: 'normal',
-                req: { str: 0, dex: 0, int: 0 },
-                armour: null,
-                weapon: null,
-                spirit: 100,
-                dropLevel: 1,
-                flavourText: null,
-                grantedSkills: [
-                    {
-                        gem: 'SkillGemPurityOfFire',
-                        name: 'Purity of Fire',
-                        icon: null,
-                        maxLevel: 20,
-                    },
+            item: sceptre,
+            baseItems: { 'Shrine Sceptre': sceptre },
+            uniqueItem: null,
+            definition: {
+                unique: 'Constricting Command',
+                base: 'Shrine Sceptre',
+                implicits: [
+                    { text: 'Grants Skill: Level (1-20) Purity of Ice' },
                 ],
+                explicits: [],
             },
-            modLines: [
-                {
-                    key: 'Grants Skill: Level # Purity of Ice',
-                    template: 'Grants Skill: Level (1-20) Purity of Ice',
-                    rolls: [{ min: 1, max: 20 }],
-                },
-            ],
         }),
     );
 
     expect(display.tooltip.grantedSkills).toEqual([{ name: 'Purity of Ice' }]);
-    expect(lines(display, 'explicits')).toEqual([]);
-});
-
-test("a unique's base numbers stay out: its own mods are text, which changes none", () => {
-    const display = referenceToDisplayItem(
-        uniqueRef({
-            baseType: 'Strider Vest',
-            item: {
-                rarity: 'normal',
-                req: { str: 0, dex: 0, int: 0 },
-                armour: {
-                    armour: 0,
-                    evasion: 366,
-                    energyShield: 0,
-                    ward: 0,
-                    block: 0,
-                },
-                weapon: null,
-                spirit: 0,
-                dropLevel: 1,
-                flavourText: null,
-            },
-        }),
-    );
-
-    expect(display.tooltip.item.armour).toBeNull();
-    expect(display.tooltip.item.weapon).toBeNull();
+    expect(lines(display, 'implicits')).toEqual([]);
 });
 
 test("a rune not resolved adds no slots: the others' lines still show for the item's", () => {

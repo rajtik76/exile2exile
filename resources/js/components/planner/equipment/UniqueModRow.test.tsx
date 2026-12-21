@@ -4,7 +4,6 @@ import UniqueModRow from '@/components/planner/equipment/UniqueModRow';
 import type { UniqueModLine } from '@/lib/planReferences';
 
 const line: UniqueModLine = {
-    key: '+# to maximum Life',
     template: '+(80-120) to maximum Life',
     rolls: [{ min: 80, max: 120 }],
 };
@@ -14,6 +13,7 @@ test('typing a value does not commit until the field loses focus', () => {
 
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[100]}
             onChange={onChange}
@@ -33,6 +33,7 @@ test('an out-of-range value is never committed and refuses to let focus leave', 
 
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[100]}
             onChange={onChange}
@@ -57,6 +58,7 @@ test('an out-of-range value is never committed and refuses to let focus leave', 
 test('Tab is intercepted outright while invalid - focus never even starts to leave', () => {
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[100]}
             onChange={vi.fn()}
@@ -82,6 +84,7 @@ test('Tab is intercepted outright while invalid - focus never even starts to lea
 test('Tab moves on normally once the value is valid', () => {
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[100]}
             onChange={vi.fn()}
@@ -107,6 +110,7 @@ test('Tab moves on normally once the value is valid', () => {
 test('an out-of-range value marks the field invalid, live as it is typed', () => {
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[100]}
             onChange={vi.fn()}
@@ -128,6 +132,7 @@ test('a value within range is committed unclamped and marked valid', () => {
 
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[80]}
             onChange={onChange}
@@ -151,6 +156,7 @@ test('pressing Enter commits the value the same way blur does', () => {
 
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[80]}
             onChange={onChange}
@@ -175,6 +181,7 @@ test('an unparseable value is never committed and also traps focus', () => {
 
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[100]}
             onChange={onChange}
@@ -196,13 +203,13 @@ test('an unparseable value is never committed and also traps focus', () => {
 test('a decimal value within range is kept exactly as typed', () => {
     const onChange = vi.fn();
     const decimalLine: UniqueModLine = {
-        key: '# Life Regeneration per second',
         template: '(8-12) Life Regeneration per second',
         rolls: [{ min: 8, max: 12 }],
     };
 
     render(
         <UniqueModRow
+            id="mod"
             line={decimalLine}
             values={[8]}
             onChange={onChange}
@@ -222,6 +229,7 @@ test('a decimal value within range is kept exactly as typed', () => {
 test('the allowed range is always visible next to the field, not just on hover', () => {
     render(
         <UniqueModRow
+            id="mod"
             line={line}
             values={[100]}
             onChange={vi.fn()}
@@ -234,13 +242,13 @@ test('the allowed range is always visible next to the field, not just on hover',
 
 test('a flavour-text line with no rolls renders as plain text, no input', () => {
     const flavour: UniqueModLine = {
-        key: 'Unwavering Stance',
         template: 'Unwavering Stance',
         rolls: [],
     };
 
     render(
         <UniqueModRow
+            id="mod"
             line={flavour}
             values={[]}
             onChange={vi.fn()}

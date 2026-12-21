@@ -4,6 +4,7 @@ import type {
     ItemInstance,
     ItemMod,
     ItemRarity,
+    UniqueDefinition,
 } from '@poe2-toolkit/item-core';
 import type {
     DollAugment,
@@ -25,6 +26,7 @@ import type {
     ReferenceItemBase,
     ReferenceMap,
 } from '@/lib/planReferences';
+import { uniqueData, uniqueInstance } from '@/lib/uniqueItems';
 import type { ItemPlan } from '@/types/planner';
 
 /**
@@ -77,6 +79,8 @@ export interface EquipmentData {
     items: Record<string, DollBase>;
     augments: Record<string, DollRune>;
     mods: Record<string, DollMod & TooltipMod>;
+    /** The definitions of the uniques among the items. */
+    uniques: UniqueDefinition[];
 }
 
 /** The base of a base or unique reference as the toolkit reads it, or null on data without its slot fields. */
@@ -84,8 +88,14 @@ export function dollBase(
     reference: PlanReference | undefined,
     icon: string | null,
 ): DollBase | null {
-    const item = reference?.item;
+    return dollItem(reference?.item, icon);
+}
 
+/** An item-extractor entry as the toolkit reads it, or null on data without its slot fields. */
+function dollItem(
+    item: PlanReference['item'] | undefined,
+    icon: string | null,
+): DollBase | null {
     if (!item || item.inventoryType === undefined) {
         return null;
     }
@@ -145,7 +155,12 @@ export function equipmentData(
     map: ReferenceMap,
     mods: ModMap,
 ): EquipmentData {
-    const data: EquipmentData = { items: {}, augments: {}, mods: {} };
+    const data: EquipmentData = {
+        items: {},
+        augments: {},
+        mods: {},
+        uniques: [],
+    };
 
     for (const item of items) {
         const names = instanceNames(item, map);
@@ -154,7 +169,31 @@ export function equipmentData(
             const { reference } = names;
             const icon = reference.icon ?? null;
 
-            if (names.unique) {
+            if (names.unique && reference.definition) {
+                // A unique from its definition: the bases its options put it on, its own
+                // entry with its art, the mods it names.
+                for (const [name, entry] of Object.entries(
+                    reference.baseItems ?? {},
+                )) {
+                    const base = dollItem(entry, null);
+
+                    if (base) {
+                        data.items[name] ??= base;
+                    }
+                }
+
+                const own = dollItem(
+                    reference.uniqueItem ?? reference.item,
+                    icon,
+                );
+
+                if (own) {
+                    data.items[names.unique] = { ...own, rarity: 'unique' };
+                }
+
+                Object.assign(data.mods, reference.uniqueMods ?? {});
+                data.uniques.push(reference.definition);
+            } else if (names.unique) {
                 const base = dollBase(reference, null);
 
                 if (base) {
@@ -215,6 +254,19 @@ export function itemInstance(
 
     if (!names) {
         return null;
+    }
+
+    // A unique from its definition, as item-core builds it at its options picked.
+    if (names.unique && names.reference.definition) {
+        const sockets = item.sockets.map((socket) =>
+            socket ? (map[refKey('rune', socket.id)]?.name ?? socket.id) : null,
+        );
+        const data = uniqueData(
+            names.reference,
+            equipmentData([item], map, mods).augments,
+        );
+
+        return data ? uniqueInstance(item, data, sockets) : null;
     }
 
     const explicits: ItemMod[] = [];
@@ -355,12 +407,17 @@ export function itemLimits(
 
     const cells = (base.width ?? 0) * (base.height ?? 0);
     const sockets = socketLimit(data, { ...instance, exceptional: true });
+    // A unique without a definition has no sockets the data knows of: as many as its
+    // base's cells, at most the most any unique has.
+    const guessed =
+        instance.unique !== undefined &&
+        data.uniques.length === 0 &&
+        base.socketCap !== 0;
 
     return {
-        sockets:
-            instance.unique !== undefined && base.socketCap !== 0
-                ? Math.min(Math.max(sockets, cells), MAX_ITEM_SOCKETS)
-                : sockets,
+        sockets: guessed
+            ? Math.min(Math.max(sockets, cells), MAX_ITEM_SOCKETS)
+            : sockets,
         quality: qualityLimit(data, instance),
         rarities: base.rarities,
     };

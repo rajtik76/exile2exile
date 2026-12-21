@@ -4,7 +4,6 @@
  * the stored shape is a new schema version there and an update here.
  */
 
-import type { UniqueVariantSelection } from '@/lib/uniqueVariants';
 import type { TreeAllocation } from '@/types/tree';
 
 export type PlanMode = 'phases' | 'single';
@@ -73,13 +72,11 @@ export interface ItemMod {
 }
 
 /**
- * One rolled value on a UNIQUE item's own (fixed) mod - the counterpart to {@link ItemMod}
- * for a unique, which carries no author-picked affixes. `key` names one of the unique's
- * synced Path of Building mod lines (stable across a value changing - see the server's
- * `UniqueModLine`); `values` is empty for a line with no numeric range (flavour text).
+ * One of a unique item's own mods: its GGPK mod id (a line of the unique's definition) and
+ * one raw value per roll, as poe2-toolkit's `ItemMod` holds them.
  */
-export interface UniqueModStat {
-    key: string;
+export interface UniqueModValue {
+    id: string;
     values: number[];
 }
 
@@ -117,13 +114,14 @@ export interface ItemPlan {
     itemLevel: number | null;
     props: ItemProps;
     stats: ItemMod[];
-    /** A unique item's own rolled mod values (see {@link UniqueModStat}); empty otherwise. */
-    uniqueMods: UniqueModStat[];
+    /** A unique item's own mods at their rolled values (see {@link UniqueModValue}); empty otherwise. */
+    uniqueMods: UniqueModValue[];
     /**
-     * A unique's Path of Building variant pick (e.g. Guiding Palm's Cold variant), which
-     * decides which of its lines apply. Absent/empty means PoB's default variant.
+     * A unique's options picked (poe2-toolkit's `UniquePicks`: a choice of its definition
+     * to one of its options, e.g. Guiding Palm's Cold variant). Absent or empty means each
+     * choice's first option.
      */
-    variant?: UniqueVariantSelection | [];
+    picks?: Record<string, string> | [];
     sockets: (RuneRef | null)[];
     /**
      * The item's gearing priority (1..{@link MAX_PRIORITY}), or null when unset. A number

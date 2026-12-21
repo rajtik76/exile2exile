@@ -16,14 +16,14 @@ import {
     normalizeItem,
     PROP_FIELDS,
     withBasePicked,
+    withPicks,
     withUniqueModValues,
-    withVariantPicked,
 } from '@/components/planner/equipment/itemEdits';
 import ModRow from '@/components/planner/equipment/ModRow';
 import Socket from '@/components/planner/equipment/Socket';
 import { MOD_TYPE_STYLE } from '@/components/planner/equipment/style';
+import UniqueChoicePicker from '@/components/planner/equipment/UniqueChoicePicker';
 import UniqueModRow from '@/components/planner/equipment/UniqueModRow';
-import UniqueVariantPicker from '@/components/planner/equipment/UniqueVariantPicker';
 import ModPicker from '@/components/planner/ModPicker';
 import { useMods } from '@/components/planner/ModsContext';
 import ReferencePicker from '@/components/planner/ReferencePicker';
@@ -38,8 +38,7 @@ import { dollBase, itemLimits } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import { useStatDescriptions } from '@/lib/tooltipData';
-import { activeUniqueLines } from '@/lib/uniqueVariants';
-import type { UniqueVariantSelection } from '@/lib/uniqueVariants';
+import { uniqueRows } from '@/lib/uniqueItems';
 import {
     MAX_ITEM_LEVEL,
     MAX_ITEM_NAME_LENGTH,
@@ -137,7 +136,7 @@ export default function SlotEditor({
     const [modPickerOpen, setModPickerOpen] = useState(false);
     const [socketPicker, setSocketPicker] = useState<number | null>(null);
     // Every unique-mod input currently holding a typed-but-uncommitted invalid value,
-    // keyed by `${line.key}#${rollIndex}` - reported live by UniqueModRow. While any
+    // keyed by `${mod id}#${rollIndex}` - reported live by UniqueModRow. While any
     // exist, Done and every other mutating control (sockets, Corrupted, the base
     // picker's Change) lock; only Clear slot and closing (✕/Esc/backdrop) still work.
     const [invalidUniqueMods, setInvalidUniqueMods] = useState<Set<string>>(
@@ -207,20 +206,10 @@ export default function SlotEditor({
     const modCounts = countModTypes(item.stats);
 
     const implicits = reference?.implicits ?? [];
-    // A unique's own mods/implicits, structured - rendered with editable value inputs
-    // instead of the base's plain-text `implicits` above (which stays as read-only GGPK
-    // data for a non-unique). See UniqueModRow.
-    // Only the lines of the item's own Path of Building variant pick apply.
-    const uniqueImplicitLines = activeUniqueLines(
-        reference?.implicitLines ?? [],
-        reference?.variants,
-        item.variant,
-    );
-    const uniqueExplicitLines = activeUniqueLines(
-        reference?.modLines ?? [],
-        reference?.variants,
-        item.variant,
-    );
+    // A unique's own mods, its definition's at its options picked - rendered with
+    // editable value inputs instead of the base's plain-text `implicits` above (which
+    // stays as read-only GGPK data for a non-unique). See UniqueModRow.
+    const uniqueModRows = isUnique ? uniqueRows(item, reference) : [];
 
     // The weapon rows tooltip-core derives (base row + local mods, runes, quality);
     // empty for anything that isn't a weapon (or a Spirit-granting sceptre).
@@ -291,12 +280,12 @@ export default function SlotEditor({
         });
     }
 
-    function setUniqueModValues(key: string, values: number[]): void {
-        commit(withUniqueModValues(item, key, values));
+    function setUniqueModValues(id: string, values: number[]): void {
+        commit(withUniqueModValues(item, id, values));
     }
 
-    function setVariant(variant: UniqueVariantSelection): void {
-        commit(withVariantPicked(item, variant, reference));
+    function setPicks(picks: Record<string, string>): void {
+        commit(withPicks(item, picks, reference));
     }
 
     function addModifier(mod: ItemMod): void {
@@ -598,58 +587,36 @@ export default function SlotEditor({
                         </fieldset>
 
                         {isUnique &&
-                            (uniqueImplicitLines.length > 0 ||
-                                uniqueExplicitLines.length > 0) && (
+                            (uniqueModRows.length > 0 ||
+                                (reference?.definition?.choices?.length ?? 0) >
+                                    0) && (
                                 <>
                                     <Divider />
                                     <EditorSection label="Modifiers">
-                                        {reference?.variants && (
+                                        {reference?.definition?.choices
+                                            ?.length ? (
                                             <div className="mb-3">
-                                                <UniqueVariantPicker
-                                                    model={reference.variants}
-                                                    selection={item.variant}
-                                                    onChange={setVariant}
+                                                <UniqueChoicePicker
+                                                    definition={
+                                                        reference.definition
+                                                    }
+                                                    picks={item.picks}
+                                                    onChange={setPicks}
                                                 />
                                             </div>
-                                        )}
+                                        ) : null}
                                         <div className="flex flex-col gap-1.5">
-                                            {uniqueImplicitLines.map((line) => (
+                                            {uniqueModRows.map((row) => (
                                                 <UniqueModRow
-                                                    key={line.key}
-                                                    line={line}
-                                                    values={
-                                                        item.uniqueMods.find(
-                                                            (stat) =>
-                                                                stat.key ===
-                                                                line.key,
-                                                        )?.values ?? []
-                                                    }
-                                                    onChange={(values) =>
+                                                    key={row.key}
+                                                    id={row.key}
+                                                    line={row.line}
+                                                    values={row.shown}
+                                                    onChange={(shown) =>
+                                                        row.id &&
                                                         setUniqueModValues(
-                                                            line.key,
-                                                            values,
-                                                        )
-                                                    }
-                                                    onValidityChange={
-                                                        reportUniqueModValidity
-                                                    }
-                                                />
-                                            ))}
-                                            {uniqueExplicitLines.map((line) => (
-                                                <UniqueModRow
-                                                    key={line.key}
-                                                    line={line}
-                                                    values={
-                                                        item.uniqueMods.find(
-                                                            (stat) =>
-                                                                stat.key ===
-                                                                line.key,
-                                                        )?.values ?? []
-                                                    }
-                                                    onChange={(values) =>
-                                                        setUniqueModValues(
-                                                            line.key,
-                                                            values,
+                                                            row.id,
+                                                            row.raw(shown),
                                                         )
                                                     }
                                                     onValidityChange={
@@ -808,7 +775,9 @@ export default function SlotEditor({
                                 </>
                             )}
 
-                            {maxSockets > 0 && (
+                            {/* Shown past the limit too, so runes a new base no longer
+                            takes can be taken out. */}
+                            {(maxSockets > 0 || item.sockets.length > 0) && (
                                 <>
                                     <Divider />
                                     <EditorSection

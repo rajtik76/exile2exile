@@ -16,6 +16,7 @@ import type {
     CoreAugment,
     CoreBase,
     ItemRarity,
+    UniqueDefinition,
 } from '@poe2-toolkit/item-core';
 import type { DollAugment, DollItem } from '@poe2-toolkit/paperdoll-core';
 import type {
@@ -25,7 +26,6 @@ import type {
     TooltipMod,
     TooltipNode,
 } from '@poe2-toolkit/tooltip-core';
-import type { UniqueVariantModel } from '@/lib/uniqueVariants';
 
 export type RefType = 'gem' | 'rune' | 'unique' | 'notable' | 'base';
 
@@ -46,18 +46,17 @@ export interface PlanReference {
     /** A base type's own fixed implicit modifier lines (read-only); empty otherwise. */
     implicits?: string[];
     /**
-     * A unique's synced mods/implicits, structured (key/rolls) rather than flat text - the
-     * editor uses these to render a value input per ranged line and to substitute a stored
-     * rolled value into the tooltip. Empty (or absent) for anything that isn't a unique.
+     * A unique's definition (poe2-toolkit's `UniqueDefinition`: base, sockets, mods by
+     * GGPK mod id, choices), Path of Building's or the hand-kept list's. Null for a unique
+     * neither has; absent for anything that isn't a unique.
      */
-    modLines?: UniqueModLine[];
-    implicitLines?: UniqueModLine[];
-    /**
-     * A unique's Path of Building variant model: `modLines`/`implicitLines` carry every
-     * variant's lines, and the item's own pick decides which apply
-     * (`activeUniqueLines`). Null/absent for a unique without variants.
-     */
-    variants?: UniqueVariantModel | null;
+    definition?: UniqueDefinition | null;
+    /** The mods a unique's definition names, as mod-extractor writes them. */
+    uniqueMods?: Record<string, UniqueModRecord>;
+    /** The bases a unique's options put it on (its definition's first), as tooltip-core and item-core read them. */
+    baseItems?: Record<string, TooltipItem & Partial<ReferenceItemBase>>;
+    /** A unique's own item-extractor entry: its flavour and art. Null where GGPK lacks it. */
+    uniqueItem?: (TooltipItem & Partial<ReferenceItemBase>) | null;
     /**
      * A unique's underlying base item (e.g. "Viper Cap" for Constricting Command),
      * synced from Path of Building alongside its mods - .dat carries no unique-to-
@@ -149,22 +148,24 @@ export interface ReferenceWeapon {
 }
 
 /**
- * One of a unique's synced mod lines, structured - mirrors the server's `UniqueModLine`.
- * `key` is the template with every ranged number blanked to `#` (stable identity, used to
- * key a stored rolled value); `rolls` is empty for flavour text with nothing to roll.
+ * A mod a unique's definition names, as mod-extractor writes it: what tooltip-core draws
+ * and item-core rolls, each roll with the range its line shows (`displayMin`/`displayMax`,
+ * absent or null where the line shows none).
+ */
+export type UniqueModRecord = Omit<TooltipMod, 'rolls'> & {
+    rolls: (TooltipMod['rolls'][number] & {
+        displayMin?: number | null;
+        displayMax?: number | null;
+    })[];
+};
+
+/**
+ * A line the editor writes a unique's mod by: its text with every rolled number as a
+ * `(min-max)` range, and those ranges as shown, in order.
  */
 export interface UniqueModLine {
-    key: string;
     template: string;
     rolls: { min: number; max: number }[];
-    /**
-     * PoB's variant tags on the line: which of the unique's variants, versions and
-     * variant groups it belongs to (see `uniqueVariants.ts`). Absent on a line every
-     * variant shares.
-     */
-    variants?: number[];
-    versions?: number[];
-    groups?: number[];
 }
 
 /** A rect within a sprite atlas sheet, enough to crop one icon out with CSS. */

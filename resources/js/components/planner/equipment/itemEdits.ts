@@ -1,7 +1,7 @@
+import { uniqueLines } from '@poe2-toolkit/item-core';
 import { deriveRarity } from '@/lib/itemRarity';
 import type { PlanReference } from '@/lib/planReferences';
-import { activeUniqueLines } from '@/lib/uniqueVariants';
-import type { UniqueVariantSelection } from '@/lib/uniqueVariants';
+import { validPicks } from '@/lib/uniqueItems';
 import type { ItemMod, ItemPlan, ItemProps } from '@/types/planner';
 
 /**
@@ -35,8 +35,7 @@ export function normalizeItem(item: ItemPlan): ItemPlan {
  * The item with a new base/unique reference picked. A unique carries its own
  * modifiers, so any author mods are dropped on the pick. Any previously rolled
  * unique-mod values are dropped too - either they belonged to a different
- * unique (their keys won't match the new one) or the item is no longer a
- * unique at all, and so does a variant pick. A defence value the new base doesn't have would otherwise
+ * unique or the item is no longer a unique at all, and so do its options picked. A defence value the new base doesn't have would otherwise
  * survive as a stale, now-hidden number (the editor gates its input out) with
  * no way to fix it - it is cleared the moment the base changes; unresolved
  * picks (no armour data yet) leave every value as-is.
@@ -50,8 +49,8 @@ export function withBasePicked(
         base: { type: picked.type as 'base' | 'unique', id: picked.id },
         stats: picked.type === 'unique' ? [] : item.stats,
         uniqueMods: [],
-        // A new pick starts on PoB's default variant.
-        variant: {},
+        // A new pick starts on each choice's first option.
+        picks: {},
         props: picked.armour
             ? {
                   ...item.props,
@@ -67,42 +66,44 @@ export function withBasePicked(
     };
 }
 
-/** The item with one unique-mod line's rolled value(s) set (replacing any prior). */
+/** The item with one of its unique's mods at new values (replacing any prior). */
 export function withUniqueModValues(
     item: ItemPlan,
-    key: string,
+    id: string,
     values: number[],
 ): ItemPlan {
-    const rest = item.uniqueMods.filter((stat) => stat.key !== key);
+    const rest = item.uniqueMods.filter((mod) => mod.id !== id);
 
-    return { ...item, uniqueMods: [...rest, { key, values }] };
+    return { ...item, uniqueMods: [...rest, { id, values }] };
 }
 
 /**
- * The unique with a new Path of Building variant pick. A rolled value is kept only while
- * its line still applies under the new pick - a line of another variant is no longer one
- * of the item's mods, so its value would only fail validation.
+ * The unique with new options picked. A mod's values are kept only while its line still
+ * comes with the new options: a mod of another option is no longer one of the item's.
  */
-export function withVariantPicked(
+export function withPicks(
     item: ItemPlan,
-    variant: UniqueVariantSelection,
+    picks: Record<string, string>,
     reference: PlanReference | undefined,
 ): ItemPlan {
-    const active = new Set(
-        activeUniqueLines(
-            [
-                ...(reference?.implicitLines ?? []),
-                ...(reference?.modLines ?? []),
-            ],
-            reference?.variants,
-            variant,
-        ).map((line) => line.key),
+    const definition = reference?.definition;
+
+    if (!definition) {
+        return { ...item, picks };
+    }
+
+    const valid = validPicks(definition, picks);
+    const lines = uniqueLines(definition, valid);
+    const kept = new Set(
+        [...lines.implicits, ...lines.explicits].flatMap((line) =>
+            line.id ? [line.id] : [],
+        ),
     );
 
     return {
         ...item,
-        variant,
-        uniqueMods: item.uniqueMods.filter((stat) => active.has(stat.key)),
+        picks: valid,
+        uniqueMods: item.uniqueMods.filter((mod) => kept.has(mod.id)),
     };
 }
 

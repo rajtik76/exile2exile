@@ -124,15 +124,19 @@ function UniqueModValueInput({
  * their rolled values are ever author-editable.
  */
 export default function UniqueModRow({
+    id,
     line,
     values,
     onChange,
     onValidityChange,
 }: {
+    /** What the row's validity is reported under: its mod's id, or its text's. */
+    id: string;
     line: UniqueModLine;
+    /** One value per range of `line`, as it shows them. */
     values: number[];
     onChange: (values: number[]) => void;
-    /** Reported per roll (`${line.key}#${rollIndex}`), live - see UniqueModValueInput. */
+    /** Reported per roll (`${id}#${rollIndex}`), live - see UniqueModValueInput. */
     onValidityChange: (id: string, invalid: boolean) => void;
 }) {
     function setValue(rollIndex: number, value: number): void {
@@ -161,7 +165,7 @@ export default function UniqueModRow({
                         onChange={(next) => setValue(token.rollIndex, next)}
                         onValidityChange={(invalid) =>
                             onValidityChange(
-                                `${line.key}#${token.rollIndex}`,
+                                `${id}#${token.rollIndex}`,
                                 invalid,
                             )
                         }

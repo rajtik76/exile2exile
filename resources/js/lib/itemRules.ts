@@ -1,14 +1,13 @@
+import { uniqueModProblems } from '@poe2-toolkit/item-core';
 import type { ItemLimits } from '@/lib/paperdoll';
 import type { PlanReference } from '@/lib/planReferences';
-import { uniqueModValuesValid } from '@/lib/uniqueModLines';
-import { activeUniqueLines } from '@/lib/uniqueVariants';
+import {
+    instanceUniqueMods,
+    uniqueData,
+    uniqueInstance,
+} from '@/lib/uniqueItems';
 import { MAX_ITEM_NAME_LENGTH, MODS_PER_RARITY } from '@/types/planner';
-import type {
-    ItemMod,
-    ItemPlan,
-    ItemRarity,
-    UniqueModStat,
-} from '@/types/planner';
+import type { ItemMod, ItemPlan, ItemRarity } from '@/types/planner';
 
 /**
  * The per-item rules the paper-doll must hold before its slot editor may close. A client
@@ -51,10 +50,7 @@ export function itemErrors(
             );
         }
 
-        return [
-            ...errors,
-            ...uniqueModErrors(item.uniqueMods, item.variant, reference),
-        ];
+        return [...errors, ...uniqueModErrors(item, reference)];
     }
 
     if (item.uniqueMods.length > 0) {
@@ -94,43 +90,30 @@ function limitErrors(item: ItemPlan, limits: ItemLimits): string[] {
 }
 
 /**
- * The rolled-value-range messages for a unique item's own mods, mirroring the server's
- * `PlanRequest::uniqueModErrors`. Skips validation entirely while the reference hasn't
- * resolved yet (unresolved ⇒ nothing to check against client-side; the server still
- * validates the whole request on submit), same leniency {@link modErrors} gives an
- * unmatched authored mod.
+ * The messages for a unique item's own mods, mirroring the server's
+ * `PlanRequest::uniqueModErrors`: each one of its definition's mods at its options picked,
+ * within its range (item-core's `uniqueModProblems`). Skips validation while the reference
+ * has no definition (nothing to check against client-side; the server still validates the
+ * whole request on submit), same leniency {@link modErrors} gives an unmatched mod.
  */
 function uniqueModErrors(
-    uniqueMods: UniqueModStat[],
-    variant: ItemPlan['variant'],
+    item: ItemPlan,
     reference: PlanReference | undefined,
 ): string[] {
-    if (uniqueMods.length === 0 || !reference) {
+    const data = uniqueData(reference);
+    const instance = data ? uniqueInstance(item, data) : null;
+
+    if (item.uniqueMods.length === 0 || !data || !instance) {
         return [];
     }
 
-    // Only the lines of the item's own variant pick are its mods - another variant's
-    // line can share a key with different rolls.
-    const lines = activeUniqueLines(
-        [...(reference.implicitLines ?? []), ...(reference.modLines ?? [])],
-        reference.variants,
-        variant,
-    );
-    const byKey = new Map(lines.map((line) => [line.key, line]));
-    const errors: string[] = [];
+    const own = new Set(instanceUniqueMods(instance).map((mod) => mod.id));
+    const errors: string[] = item.uniqueMods.some((mod) => !own.has(mod.id))
+        ? ['A unique item modifier is not one of its mods.']
+        : [];
 
-    for (const stat of uniqueMods) {
-        const line = byKey.get(stat.key);
-
-        if (!line) {
-            errors.push(
-                'A unique item modifier does not match one of its known mods.',
-            );
-
-            continue;
-        }
-
-        if (!uniqueModValuesValid(line, stat.values)) {
+    for (const problem of uniqueModProblems(data, instance)) {
+        if (problem.problem === 'out-of-range') {
             errors.push(
                 "A unique item modifier's value is outside its rolled range.",
             );

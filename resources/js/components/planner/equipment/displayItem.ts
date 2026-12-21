@@ -1,28 +1,27 @@
 import { augmentSlots } from '@poe2-toolkit/item-core';
 import type { CoreAugment, CoreBase } from '@poe2-toolkit/item-core';
-import type { TooltipRarity } from '@poe2-toolkit/tooltip-core';
+import { itemInstanceInput } from '@poe2-toolkit/tooltip-core';
+import type {
+    TooltipAugment,
+    TooltipItemMod,
+    TooltipRarity,
+} from '@poe2-toolkit/tooltip-core';
 import type { Item, Rune } from '@/components/build/ItemDisplay';
 import {
     baseImplicitSources,
     grantedSkillSources,
     itemTooltipSource,
     planModSources,
-    textSources,
     UNKNOWN_ITEM,
 } from '@/lib/itemTooltip';
-import type { ItemTooltipParts, ItemTooltipSource } from '@/lib/itemTooltip';
+import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
 import { dollBase } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
-import type {
-    PlanReference,
-    ReferenceMap,
-    UniqueModLine,
-} from '@/lib/planReferences';
-import { renderUniqueModLine } from '@/lib/uniqueModLines';
-import { activeUniqueLines } from '@/lib/uniqueVariants';
+import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
+import { uniqueData, uniqueInstance } from '@/lib/uniqueItems';
 import type { EQUIPMENT_SLOTS } from '@/types/planner';
-import type { ItemPlan, RuneRef, UniqueModStat } from '@/types/planner';
+import type { ItemPlan, RuneRef } from '@/types/planner';
 
 export type SlotDef = (typeof EQUIPMENT_SLOTS)[number];
 
@@ -96,23 +95,6 @@ function isCoreAugment(
 }
 
 /**
- * Render a unique's synced mod lines to display text, substituting a stored rolled value
- * by key where one exists and falling back to the line's own template (a range placeholder,
- * or static flavour text) otherwise - so an item with nothing rolled in yet still shows
- * exactly what it did before per-mod values existed.
- */
-function renderUniqueLines(
-    lines: UniqueModLine[],
-    uniqueMods: UniqueModStat[],
-): string[] {
-    return lines.map((line) => {
-        const stat = uniqueMods.find((entry) => entry.key === line.key);
-
-        return stat ? renderUniqueModLine(line, stat.values) : line.template;
-    });
-}
-
-/**
  * The slots the socketed augments' lines name that the item is (see {@link
  * augmentSlots}), or undefined to show every line: an item of unknown class, or an
  * augment from data without its slots. A rune not resolved adds no lines, so it
@@ -137,56 +119,97 @@ function socketedSlots(runes: Rune[]): string[] | undefined {
 }
 
 /**
- * A unique's tooltip: drawn over its synced base (its name over the base's), its own
- * Path of Building lines in place of the base's implicits, with a stored rolled value
- * substituted where one exists.
+ * A unique's tooltip, as tooltip-core builds it from the unique as item-core holds it
+ * (`itemInstanceInput`): its definition at its options picked, each mod at its planned
+ * value, its definition's ranges and text lines, the augments in its sockets. Without a
+ * planned item, each mod shows its range. A unique without a definition shows its base
+ * and flavour alone.
  */
 function uniqueTooltip(
     reference: PlanReference | undefined,
     fallbackName: string,
-    variant: ItemPlan['variant'],
-    uniqueMods: UniqueModStat[],
-    extra: Pick<
-        ItemTooltipParts,
-        'quality' | 'corrupted' | 'augments' | 'augmentSlots' | 'itemLevel'
-    > = {},
+    item: ItemPlan | null,
+    runes: Rune[] = [],
 ): ItemTooltipSource {
+    const augments: Record<string, TooltipAugment & CoreAugment> = {};
+
+    for (const rune of runes) {
+        const augment = rune.reference?.augment;
+
+        if (augment && isCoreAugment(augment)) {
+            augments[rune.name] = augment;
+        }
+    }
+
+    const data = uniqueData(reference, augments);
+    const planned = item ?? {
+        ...emptyItem(),
+        base: reference ? { type: 'unique' as const, id: reference.id } : null,
+    };
+    const instance = data
+        ? uniqueInstance(
+              planned,
+              data,
+              runes.map((rune) => rune.name),
+          )
+        : null;
+    const input = data && instance ? itemInstanceInput(data, instance) : null;
+
+    if (data && instance && input) {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { kind, descriptions, ...source } = input;
+        const baseSkills = data.items[instance.base]?.grantedSkills ?? [];
+        // Its "Grants Skill" text lines name the skills it grants, not always its base's
+        // (Guiding Palm's variants): they replace the base's in tooltip-core's section.
+        const shown = (mods: readonly TooltipItemMod[] | undefined) => {
+            const lines = (mods ?? []).flatMap((mod) =>
+                typeof mod === 'object' && 'text' in mod ? [mod.text] : [],
+            );
+            const { skills } = grantedSkillSources(lines, baseSkills);
+            const kept = (mods ?? []).filter(
+                (mod) =>
+                    !(
+                        typeof mod === 'object' &&
+                        'text' in mod &&
+                        mod.text.startsWith('Grants Skill:')
+                    ),
+            );
+
+            return {
+                skills,
+                mods: item
+                    ? kept
+                    : kept.map((mod): TooltipItemMod =>
+                          typeof mod === 'object' && 'id' in mod ? mod.id : mod,
+                      ),
+            };
+        };
+        const implicits = shown(source.implicits);
+        const explicits = shown(source.explicits);
+        const skills = [...implicits.skills, ...explicits.skills];
+
+        return {
+            ...source,
+            implicits: implicits.mods,
+            explicits: explicits.mods,
+            ...(skills.length > 0 ? { grantedSkills: skills } : {}),
+        };
+    }
+
     const name = reference?.name ?? fallbackName;
     const overBase = reference?.baseType != null && reference.baseType !== name;
-    const lines = (all: UniqueModLine[]) =>
-        renderUniqueLines(
-            activeUniqueLines(all, reference?.variants, variant),
-            uniqueMods,
-        );
-    // Its own "Grants Skill" lines name the skills it grants, not always its base's
-    // (Guiding Palm's variants): they replace the base's in tooltip-core's section.
-    const baseSkills = reference?.item?.grantedSkills ?? [];
-    const implicits = grantedSkillSources(
-        lines(reference?.implicitLines ?? []),
-        baseSkills,
-    );
-    const explicits = grantedSkillSources(
-        lines(reference?.modLines ?? []),
-        baseSkills,
-    );
 
     return itemTooltipSource({
         name: overBase ? (reference.baseType as string) : name,
-        // Its own mods are Path of Building text, which changes none of the base's
-        // numbers: its defences, damage and Spirit would read as final and be wrong.
-        item: {
-            ...(reference?.item ?? { ...UNKNOWN_ITEM, rarity: 'unique' }),
-            armour: null,
-            weapon: null,
-            spirit: 0,
-        },
+        item: reference?.item ?? { ...UNKNOWN_ITEM, rarity: 'unique' },
         rarity: 'unique',
         title: overBase ? name : undefined,
         flavourText: reference?.flavour?.split('\n') ?? null,
-        implicits: textSources(implicits.lines),
-        explicits: textSources(explicits.lines),
-        grantedSkills: [...implicits.skills, ...explicits.skills],
-        ...extra,
+        implicits: [],
+        explicits: [],
+        quality: item?.props.quality || undefined,
+        corrupted: item?.corrupted,
+        itemLevel: item?.itemLevel ?? undefined,
     });
 }
 
@@ -194,7 +217,7 @@ function uniqueTooltip(
  * Adapt a bare unique reference - one named inline in plan notes text, with no equipped-
  * item context (no props/sockets/corrupted/rolled values) - to the display `Item` shape
  * the paper-doll renders, so a unique's text reference and its equipped tile share one
- * tooltip. A ranged line shows its range; PoB's default variant applies.
+ * tooltip. Each mod shows its range, each choice its first option.
  */
 export function referenceToDisplayItem(reference: PlanReference): Item {
     return {
@@ -205,7 +228,7 @@ export function referenceToDisplayItem(reference: PlanReference): Item {
         icon: reference.icon ?? null,
         twoHanded: reference.twoHanded ?? false,
         runes: [],
-        tooltip: uniqueTooltip(reference, reference.name, undefined, []),
+        tooltip: uniqueTooltip(reference, reference.name, null),
     };
 }
 
@@ -259,17 +282,11 @@ export function toDisplayItem(
         twoHanded: baseRef?.twoHanded ?? false,
         runes,
         emptySockets: item.sockets.filter((socket) => socket === null).length,
-        // A unique's mods are its synced Path of Building lines; a non-unique's are its
-        // catalogue mods at their rolled values, its stored text where unmatched.
+        // A unique's mods are its definition's at their planned values; a non-unique's are
+        // its catalogue mods at their rolled values, its stored text where unmatched.
         tooltip:
             item.base?.type === 'unique'
-                ? uniqueTooltip(
-                      baseRef,
-                      item.name || slot.label,
-                      item.variant,
-                      item.uniqueMods,
-                      shared,
-                  )
+                ? uniqueTooltip(baseRef, item.name || slot.label, item, runes)
                 : itemTooltipSource({
                       name: baseName,
                       item: baseRef?.item ?? UNKNOWN_ITEM,

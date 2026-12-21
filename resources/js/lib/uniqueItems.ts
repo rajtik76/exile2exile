@@ -1,0 +1,362 @@
+/**
+ * A planned unique as poe2-toolkit builds it: its definition (Path of Building's or the
+ * hand-kept list's, by GGPK mod id) at its options picked, its mods at the raw values the
+ * plan stores and the top of their range where it stores none (item-core's `newUnique`).
+ * The editor shows and takes a mod's values as its line shows them; the plan keeps them
+ * raw, as item-core does.
+ */
+
+import { newUnique, uniqueLines } from '@poe2-toolkit/item-core';
+import type {
+    CoreAugment,
+    CoreBase,
+    ItemInstance,
+    ItemMod,
+    UniqueDefinition,
+} from '@poe2-toolkit/item-core';
+import type {
+    ItemInstanceData,
+    TooltipAugment,
+    TooltipItem,
+} from '@poe2-toolkit/tooltip-core';
+import type {
+    PlanReference,
+    UniqueModLine,
+    UniqueModRecord,
+} from '@/lib/planReferences';
+import type { ItemPlan } from '@/types/planner';
+
+/** The data item-core and tooltip-core build one unique from. */
+export type UniqueData = ItemInstanceData & {
+    items: Record<string, TooltipItem & CoreBase>;
+    augments: Record<string, TooltipAugment & CoreAugment>;
+    uniques: UniqueDefinition[];
+};
+
+/** Matches a `(min-max)` range, decimal-capable. */
+const RANGE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
+
+/** The picks its definition offers: each kept where its choice has that option. */
+export function validPicks(
+    definition: UniqueDefinition,
+    picks: ItemPlan['picks'],
+): Record<string, string> {
+    const stored: Record<string, string> = Array.isArray(picks)
+        ? {}
+        : (picks ?? {});
+    const valid: Record<string, string> = {};
+
+    for (const choice of definition.choices ?? []) {
+        const pick = stored[choice.id];
+
+        if (choice.options.some((option) => option.id === pick)) {
+            valid[choice.id] = pick;
+        }
+    }
+
+    return valid;
+}
+
+/**
+ * The data of a unique reference: the bases its options put it on, its own entry (its
+ * flavour), the mods its definition names, the definition itself, and the augments in
+ * its sockets. Null for a unique without a definition.
+ */
+export function uniqueData(
+    reference: PlanReference | undefined,
+    augments: Record<string, TooltipAugment & Partial<CoreAugment>> = {},
+): UniqueData | null {
+    const definition = reference?.definition;
+
+    if (!reference || !definition) {
+        return null;
+    }
+
+    const items = { ...(reference.baseItems ?? {}) } as Record<
+        string,
+        TooltipItem & CoreBase
+    >;
+    const own = reference.uniqueItem ?? items[definition.base];
+
+    if (!own) {
+        return null;
+    }
+
+    items[definition.unique] = {
+        ...own,
+        rarity: 'unique',
+        flavourText: own.flavourText ?? reference.flavour?.split('\n') ?? null,
+    } as TooltipItem & CoreBase;
+
+    return {
+        items,
+        // An augment from data without its slots goes in no socket: item-core says so.
+        augments: augments as Record<string, TooltipAugment & CoreAugment>,
+        mods: reference.uniqueMods ?? {},
+        uniques: [definition],
+    };
+}
+
+/**
+ * The planned unique as item-core holds it: its definition at its options picked, each
+ * mod at the values the plan stores for it (the top of its range where it stores none,
+ * or values of another count of rolls), its quality, corruption and the augments in its
+ * sockets. Null where its definition does not build (a mod or a base the data lacks).
+ */
+export function uniqueInstance(
+    item: ItemPlan,
+    data: UniqueData,
+    sockets: (string | null)[] = [],
+): ItemInstance | null {
+    const [definition] = data.uniques;
+    let instance: ItemInstance;
+
+    try {
+        instance = newUnique(
+            data,
+            definition.unique,
+            validPicks(definition, item.picks),
+        );
+    } catch {
+        return null;
+    }
+
+    const stored = new Map(item.uniqueMods.map((mod) => [mod.id, mod.values]));
+    const rolled = (mods: readonly ItemMod[] | undefined): ItemMod[] =>
+        (mods ?? []).map((mod) => {
+            const values = stored.get(mod.id);
+
+            return values && values.length === mod.values.length
+                ? { id: mod.id, values }
+                : mod;
+        });
+
+    return {
+        ...instance,
+        ...(instance.implicits
+            ? { implicits: rolled(instance.implicits) }
+            : {}),
+        explicits: rolled(instance.explicits),
+        ...(item.props.quality > 0 ? { quality: item.props.quality } : {}),
+        ...(item.corrupted ? { corrupted: true } : {}),
+        ...(item.itemLevel !== null ? { itemLevel: item.itemLevel } : {}),
+        sockets: instance.sockets.map((_, index) => sockets[index] ?? null),
+    };
+}
+
+/** An instance's mods, its implicits' and explicits', as the plan stores them. */
+export function instanceUniqueMods(instance: ItemInstance): ItemMod[] {
+    return [...(instance.implicits ?? []), ...(instance.explicits ?? [])].map(
+        (mod) => ({ id: mod.id, values: [...mod.values] }),
+    );
+}
+
+/** A roll of a mod, its raw range and the range its line shows. */
+interface ShownRoll {
+    min: number;
+    max: number;
+    shownMin: number;
+    shownMax: number;
+}
+
+/** A shown number rounded as a line shows it: whole, or to two decimals. */
+function rounded(value: number): number {
+    return Math.round(value * 100) / 100;
+}
+
+/** A raw value as its line shows it, along the roll's shown range. */
+function toShown(roll: ShownRoll, raw: number): number {
+    if (roll.max === roll.min) {
+        return roll.shownMax;
+    }
+
+    return rounded(
+        roll.shownMin +
+            ((raw - roll.min) * (roll.shownMax - roll.shownMin)) /
+                (roll.max - roll.min),
+    );
+}
+
+/** A shown number's raw value, along the roll's shown range, whole where its range is. */
+function toRaw(roll: ShownRoll, shown: number): number {
+    if (roll.shownMax === roll.shownMin) {
+        return roll.max;
+    }
+
+    const raw =
+        roll.min +
+        ((shown - roll.shownMin) * (roll.max - roll.min)) /
+            (roll.shownMax - roll.shownMin);
+
+    return Number.isInteger(roll.min) && Number.isInteger(roll.max)
+        ? Math.round(raw)
+        : raw;
+}
+
+/** The mod's rolls, each with the range its definition line gives in place of its own. */
+function shownRolls(
+    record: UniqueModRecord,
+    lineRolls?: readonly (readonly [number, number])[],
+): ShownRoll[] {
+    return record.rolls.map((roll, index) => {
+        const own: ShownRoll = {
+            min: roll.min,
+            max: roll.max,
+            shownMin: roll.displayMin ?? roll.min,
+            shownMax: roll.displayMax ?? roll.max,
+        };
+        const range = lineRolls?.[index];
+
+        if (!range) {
+            return own;
+        }
+
+        const [min, max] = range;
+
+        return {
+            min,
+            max,
+            shownMin: toShown(own, min),
+            shownMax: toShown(own, max),
+        };
+    });
+}
+
+/**
+ * The line the editor writes a mod by, and which of its rolls each range in it stands
+ * for: the mod's text, its ranges those of its line where the definition gives its own.
+ * Its ranges stand for the rolls that roll, in order; a mod whose text has another count
+ * of ranges shows as text, with nothing to take.
+ */
+export function uniqueModLine(
+    record: UniqueModRecord,
+    lineRolls?: readonly (readonly [number, number])[],
+): { line: UniqueModLine; rolls: number[] } {
+    const rolls = shownRolls(record, lineRolls);
+    const ranged = rolls.flatMap((roll, index) =>
+        roll.min !== roll.max ? [index] : [],
+    );
+    const text = record.stats.join('\n');
+    const ranges = text.match(RANGE) ?? [];
+
+    if (ranges.length !== ranged.length) {
+        return { line: { template: text, rolls: [] }, rolls: [] };
+    }
+
+    let slot = 0;
+    const template = text.replace(RANGE, () => {
+        const roll = rolls[ranged[slot++]];
+
+        return `(${Math.min(roll.shownMin, roll.shownMax)}-${Math.max(roll.shownMin, roll.shownMax)})`;
+    });
+
+    return {
+        line: {
+            template,
+            rolls: ranged.map((index) => ({
+                min: Math.min(rolls[index].shownMin, rolls[index].shownMax),
+                max: Math.max(rolls[index].shownMin, rolls[index].shownMax),
+            })),
+        },
+        rolls: ranged,
+    };
+}
+
+/** A mod's raw values as its line's ranges show them, one per range. */
+export function shownValues(
+    record: UniqueModRecord,
+    values: readonly number[],
+    lineRolls?: readonly (readonly [number, number])[],
+): number[] {
+    const rolls = shownRolls(record, lineRolls);
+
+    return uniqueModLine(record, lineRolls).rolls.map((index) =>
+        toShown(rolls[index], values[index] ?? rolls[index].max),
+    );
+}
+
+/** A mod's raw values with the numbers its line's ranges show put back, one per range. */
+export function rawValues(
+    record: UniqueModRecord,
+    values: readonly number[],
+    shown: readonly number[],
+    lineRolls?: readonly (readonly [number, number])[],
+): number[] {
+    const rolls = shownRolls(record, lineRolls);
+    const next = rolls.map((roll, index) => values[index] ?? roll.max);
+
+    uniqueModLine(record, lineRolls).rolls.forEach((index, slot) => {
+        if (shown[slot] !== undefined) {
+            next[index] = toRaw(rolls[index], shown[slot]);
+        }
+    });
+
+    return next;
+}
+
+/** One of a planned unique's lines in the editor: a mod with its values as its line shows them, or a text line. */
+export interface UniqueRow {
+    key: string;
+    /** The mod's id; null for a text line. */
+    id: string | null;
+    line: UniqueModLine;
+    /** One value per range of `line`, as it shows them. */
+    shown: number[];
+    /** The mod's raw values with the shown ones put back. */
+    raw: (shown: readonly number[]) => number[];
+}
+
+/**
+ * A planned unique's lines at its options picked, as the editor shows them: each mod (its
+ * implicits', then its explicits') at its planned values, then its text lines. None for a
+ * unique without a definition.
+ */
+export function uniqueRows(
+    item: ItemPlan,
+    reference: PlanReference | undefined,
+): UniqueRow[] {
+    const data = uniqueData(reference);
+    const instance = data ? uniqueInstance(item, data) : null;
+
+    if (!data || !instance) {
+        return [];
+    }
+
+    const [definition] = data.uniques;
+    const lines = uniqueLines(definition, validPicks(definition, item.picks));
+    const all = [...lines.implicits, ...lines.explicits];
+    const modRows = instanceUniqueMods(instance).flatMap((mod): UniqueRow[] => {
+        const record = data.mods[mod.id] as UniqueModRecord | undefined;
+
+        if (!record) {
+            return [];
+        }
+
+        const lineRolls = all.find((line) => line.id === mod.id)?.rolls;
+
+        return [
+            {
+                key: mod.id,
+                id: mod.id,
+                line: uniqueModLine(record, lineRolls).line,
+                shown: shownValues(record, mod.values, lineRolls),
+                raw: (shown) => rawValues(record, mod.values, shown, lineRolls),
+            },
+        ];
+    });
+    const textRows = all.flatMap((line): UniqueRow[] =>
+        line.text === undefined
+            ? []
+            : [
+                  {
+                      key: `text:${line.text}`,
+                      id: null,
+                      line: { template: line.text, rolls: [] },
+                      shown: [],
+                      raw: () => [],
+                  },
+              ],
+    );
+
+    return [...modRows, ...textRows];
+}

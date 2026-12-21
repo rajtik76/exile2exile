@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
 import { ModsProvider } from '@/components/planner/ModsContext';
+import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
@@ -10,6 +11,21 @@ import type { ItemPlan } from '@/types/planner';
 
 const slot = EQUIPMENT_SLOTS.find((s) => s.key === 'body')!;
 
+const VEST = baseReference('Strider Vest', {
+    itemClass: 'Body Armour',
+    inventoryType: 'BodyArmour',
+}).item!;
+
+const lifeMod = (id: string, min: number, max: number) => ({
+    [id]: {
+        name: null,
+        generationType: 'Unique',
+        level: 1,
+        stats: [`+(${min}-${max}) to maximum Life`],
+        rolls: [{ stat: 'base_maximum_life', min, max }],
+    },
+});
+
 const references: ReferenceMap = {
     [refKey('unique', 'Constricting Command')]: {
         type: 'unique',
@@ -17,42 +33,48 @@ const references: ReferenceMap = {
         name: 'Constricting Command',
         category: 'Unique Body Armour',
         implicits: [],
-        implicitLines: [],
-        modLines: [
-            {
-                key: '+# to maximum Life',
-                template: '+(80-120) to maximum Life',
-                rolls: [{ min: 80, max: 120 }],
-            },
-        ],
+        baseType: 'Strider Vest',
+        item: VEST,
+        baseItems: { 'Strider Vest': VEST },
+        uniqueItem: null,
+        definition: {
+            unique: 'Constricting Command',
+            base: 'Strider Vest',
+            explicits: [{ id: 'UniqueIncreasedLife1' }],
+        },
+        uniqueMods: lifeMod('UniqueIncreasedLife1', 80, 120),
     },
     [refKey('unique', 'Guiding Palm')]: {
         type: 'unique',
         id: 'Guiding Palm',
         name: 'Guiding Palm',
-        category: 'Unique Sceptre',
+        category: 'Unique Body Armour',
         implicits: [],
-        implicitLines: [
-            {
-                key: 'Grants Skill: Level # Purity of Fire',
-                template: 'Grants Skill: Level (1-20) Purity of Fire',
-                rolls: [{ min: 1, max: 20 }],
-                variants: [1],
-            },
-            {
-                key: 'Grants Skill: Level # Purity of Ice',
-                template: 'Grants Skill: Level (1-20) Purity of Ice',
-                rolls: [{ min: 1, max: 20 }],
-                variants: [2],
-            },
-        ],
-        modLines: [],
-        variants: {
-            variants: ['Fire', 'Cold'],
-            versions: [],
-            altSlots: [],
-            groups: [],
-            defaults: [],
+        baseType: 'Strider Vest',
+        item: VEST,
+        baseItems: { 'Strider Vest': VEST },
+        uniqueItem: null,
+        definition: {
+            unique: 'Guiding Palm',
+            base: 'Strider Vest',
+            explicits: [
+                { id: 'UniqueLifeFire1', when: { variant: ['1'] } },
+                { id: 'UniqueLifeCold1', when: { variant: ['2'] } },
+            ],
+            choices: [
+                {
+                    id: 'variant',
+                    label: 'Variant',
+                    options: [
+                        { id: '1', label: 'Fire' },
+                        { id: '2', label: 'Cold' },
+                    ],
+                },
+            ],
+        },
+        uniqueMods: {
+            ...lifeMod('UniqueLifeFire1', 1, 20),
+            ...lifeMod('UniqueLifeCold1', 30, 40),
         },
     },
     [refKey('base', 'Strider Vest')]: {
@@ -111,7 +133,7 @@ function itemWith(overrides: Partial<ItemPlan> = {}): ItemPlan {
         itemLevel: null,
         props: { quality: 0, armour: 0, evasion: 0, energyShield: 0, block: 0 },
         stats: [],
-        uniqueMods: [{ key: '+# to maximum Life', values: [100] }],
+        uniqueMods: [{ id: 'UniqueIncreasedLife1', values: [100] }],
         sockets: [],
         priority: null,
         ...overrides,
@@ -398,28 +420,43 @@ test('switching to a pure-evasion base clears a stale Armour value the old base 
     });
 });
 
-test("a unique with variants shows its picked variant's lines and switches on a new pick", () => {
+test("a unique with choices shows its picked option's mods and switches on a new pick", () => {
     const onChange = vi.fn();
 
     renderEditor(
         itemWith({
             base: { type: 'unique', id: 'Guiding Palm' },
-            variant: { variant: 1 },
-            uniqueMods: [
-                { key: 'Grants Skill: Level # Purity of Fire', values: [20] },
-            ],
+            picks: { variant: '1' },
+            uniqueMods: [{ id: 'UniqueLifeFire1', values: [20] }],
         }),
         { onChange },
     );
 
     expect(screen.getByTitle('Valid range: 1-20')).toBeTruthy();
-    expect(screen.queryByText(/Purity of Ice/)).toBeNull();
+    expect(screen.queryByTitle('Valid range: 30-40')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Variant'), {
         target: { value: '2' },
     });
 
     expect(onChange).toHaveBeenCalledWith(
-        expect.objectContaining({ variant: { variant: 2 }, uniqueMods: [] }),
+        expect.objectContaining({ picks: { variant: '2' }, uniqueMods: [] }),
+    );
+});
+
+test('a typed value is stored raw against its mod', () => {
+    const onChange = vi.fn();
+
+    renderEditor(itemWith(), { onChange });
+
+    const input = screen.getByTitle('Valid range: 80-120') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '95' } });
+    fireEvent.blur(input);
+
+    expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({
+            uniqueMods: [{ id: 'UniqueIncreasedLife1', values: [95] }],
+        }),
     );
 });

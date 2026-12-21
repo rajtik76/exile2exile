@@ -9,7 +9,7 @@ import {
     normalizeItem,
     withBasePicked,
     withUniqueModValues,
-    withVariantPicked,
+    withPicks,
 } from './itemEdits';
 
 function item(overrides: Partial<ItemPlan> = {}): ItemPlan {
@@ -105,7 +105,7 @@ test('picking a unique drops author mods and stale rolled values', function () {
     const next = withBasePicked(
         item({
             stats: [stat('LifePrefix', 'prefix', 'Life')],
-            uniqueMods: [{ key: 'old-line', values: [80] }],
+            uniqueMods: [{ id: 'UniqueOldLine1', values: [80] }],
         }),
         reference({ type: 'unique', id: 'Thornguard' }),
     );
@@ -172,17 +172,17 @@ test('setting a unique-mod value replaces its prior roll only', function () {
     const next = withUniqueModValues(
         item({
             uniqueMods: [
-                { key: 'life', values: [80] },
-                { key: 'mana', values: [40] },
+                { id: 'UniqueLife1', values: [80] },
+                { id: 'UniqueMana1', values: [40] },
             ],
         }),
-        'life',
+        'UniqueLife1',
         [95],
     );
 
     expect(next.uniqueMods).toEqual([
-        { key: 'mana', values: [40] },
-        { key: 'life', values: [95] },
+        { id: 'UniqueMana1', values: [40] },
+        { id: 'UniqueLife1', values: [95] },
     ]);
 });
 
@@ -220,64 +220,55 @@ test('reports the generation types at their cap, freeing the row being swapped',
     expect(fullTypesInUse(stats, 3)).toEqual([]);
 });
 
-test('picking another variant keeps only the rolled values its lines still carry', () => {
+test('picking another option keeps only the values of the mods it still brings', () => {
     const guidingPalm = reference({
         type: 'unique',
         id: 'Guiding Palm',
-        variants: {
-            variants: ['Fire', 'Cold'],
-            versions: [],
-            altSlots: [],
-            groups: [],
-            defaults: [],
+        definition: {
+            unique: 'Guiding Palm',
+            base: 'Shrine Sceptre',
+            explicits: [
+                { id: 'UniqueAlliesFire1', when: { variant: ['1'] } },
+                { id: 'UniqueAlliesCold1', when: { variant: ['2'] } },
+                { id: 'UniqueAllAttributes1' },
+            ],
+            choices: [
+                {
+                    id: 'variant',
+                    label: 'Variant',
+                    options: [
+                        { id: '1', label: 'Fire' },
+                        { id: '2', label: 'Cold' },
+                    ],
+                },
+            ],
         },
-        implicitLines: [
-            {
-                key: 'Purity of Fire',
-                template: 'Purity of Fire',
-                rolls: [],
-                variants: [1],
-            },
-            {
-                key: 'Purity of Ice',
-                template: 'Purity of Ice',
-                rolls: [],
-                variants: [2],
-            },
-        ],
-        modLines: [
-            {
-                key: '+# to all Attributes',
-                template: '+(5-10) to all Attributes',
-                rolls: [{ min: 5, max: 10 }],
-            },
-        ],
     });
-    const picked = withVariantPicked(
+    const picked = withPicks(
         item({
             rarity: 'unique',
             base: { type: 'unique', id: 'Guiding Palm' },
-            variant: { variant: 1 },
+            picks: { variant: '1' },
             uniqueMods: [
-                { key: 'Purity of Fire', values: [] },
-                { key: '+# to all Attributes', values: [8] },
+                { id: 'UniqueAlliesFire1', values: [20, 30] },
+                { id: 'UniqueAllAttributes1', values: [8] },
             ],
         }),
-        { variant: 2 },
+        { variant: '2', other: 'x' },
         guidingPalm,
     );
 
-    expect(picked.variant).toEqual({ variant: 2 });
+    expect(picked.picks).toEqual({ variant: '2' });
     expect(picked.uniqueMods).toEqual([
-        { key: '+# to all Attributes', values: [8] },
+        { id: 'UniqueAllAttributes1', values: [8] },
     ]);
 });
 
-test('picking a new base starts on its default variant', () => {
+test('picking a new base starts on its first options', () => {
     const picked = withBasePicked(
-        item({ variant: { variant: 1 } }),
+        item({ picks: { variant: '1' } }),
         reference({ type: 'unique', id: 'Guiding Palm' }),
     );
 
-    expect(picked.variant).toEqual({});
+    expect(picked.picks).toEqual({});
 });
