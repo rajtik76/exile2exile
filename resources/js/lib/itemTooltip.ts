@@ -340,21 +340,13 @@ const ELEMENT_LABELS: Record<ItemElement, string> = {
 /**
  * An item's "Grants Skill" lines as its tooltip draws them (tooltip-core's
  * `itemSkillLines`), for the editor to list beside its mods; none before the tooltip data
- * is loaded or where the tooltip itself could not be drawn.
+ * is loaded.
  */
 export function skillLines(
     source: ItemTooltipSource,
     data: TooltipData | null,
 ): Line[] {
-    if (!data) {
-        return [];
-    }
-
-    try {
-        return itemSkillLines(source, data);
-    } catch {
-        return [];
-    }
+    return data ? itemSkillLines(source, data) : [];
 }
 
 export function weaponLines(
