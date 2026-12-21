@@ -20,7 +20,12 @@ import type { ModMap } from '@/lib/modLines';
 import { dollBase } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
-import { uniqueData, uniqueInstance, validPicks } from '@/lib/uniqueItems';
+import {
+    GRANTS_SKILL,
+    uniqueData,
+    uniqueInstance,
+    validPicks,
+} from '@/lib/uniqueItems';
 import type { EQUIPMENT_SLOTS } from '@/types/planner';
 import type { ItemPlan, RuneRef } from '@/types/planner';
 
@@ -127,9 +132,6 @@ function shownRanges(
         typeof mod === 'object' && 'id' in mod ? mod.id : mod,
     );
 }
-
-/** A "Grants Skill" line: its level, a number or a range, and the skill. */
-const GRANTS_SKILL = /^Grants Skill: (?:Level (\S+) )?(.+)$/;
 
 /**
  * A unique's tooltip with its "Grants Skill" text lines (a skill no gem of the data has,

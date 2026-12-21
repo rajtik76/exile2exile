@@ -8,6 +8,7 @@ import {
 import {
     itemTooltipSource,
     planModSources,
+    skillLines,
     textSources,
     UNKNOWN_ITEM,
     withRawValues,
@@ -182,4 +183,29 @@ test('a mod whose raw scale the catalogue does not know shows its stored text', 
             Life1: { ...life, rawRolls: null },
         }),
     ).toEqual([{ text: '+15 to maximum Life' }]);
+});
+
+test('the skill lines are those the tooltip draws, none before its data loads', () => {
+    const source = itemTooltipSource({
+        name: 'Grasp',
+        item: UNKNOWN_ITEM,
+        rarity: 'unique',
+        implicits: [],
+        explicits: [],
+        grantedSkills: [{ name: 'Raise Husk', level: 5 }],
+    });
+    const data = {
+        ...ITEM_TOOLTIP_DATA,
+        strings: {
+            ItemDisplayGrantedSkill: 'Grants Skill: Level {1} {0}',
+            ItemDisplayGrantedSkillNoScaling: 'Grants Skill: {0}',
+        },
+    } as typeof ITEM_TOOLTIP_DATA;
+
+    expect(
+        skillLines(source, data).map((line) =>
+            line.map((span) => span.text).join(''),
+        ),
+    ).toEqual(['Grants Skill: Level 5 Raise Husk']);
+    expect(skillLines(source, null)).toEqual([]);
 });

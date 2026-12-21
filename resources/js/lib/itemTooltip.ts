@@ -1,12 +1,14 @@
 import { statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import { rawModValues } from '@poe2-toolkit/mod-extractor/values';
-import { itemProperties } from '@poe2-toolkit/tooltip-core';
+import { itemProperties, itemSkillLines } from '@poe2-toolkit/tooltip-core';
 import type {
     ItemDamage,
     ItemElement,
     ItemTooltipInput,
     ItemValue,
+    Line,
+    TooltipData,
     TooltipItem,
     TooltipItemAugment,
     TooltipItemGrantedSkill,
@@ -335,6 +337,26 @@ const ELEMENT_LABELS: Record<ItemElement, string> = {
  * Spirit, as tooltip-core's `itemProperties` computes them; empty for anything without
  * either, or an item tooltip-core cannot read.
  */
+/**
+ * An item's "Grants Skill" lines as its tooltip draws them (tooltip-core's
+ * `itemSkillLines`), for the editor to list beside its mods; none before the tooltip data
+ * is loaded or where the tooltip itself could not be drawn.
+ */
+export function skillLines(
+    source: ItemTooltipSource,
+    data: TooltipData | null,
+): Line[] {
+    if (!data) {
+        return [];
+    }
+
+    try {
+        return itemSkillLines(source, data);
+    } catch {
+        return [];
+    }
+}
+
 export function weaponLines(
     source: ItemTooltipSource,
     descriptions: readonly StatDescriptions[] | null,

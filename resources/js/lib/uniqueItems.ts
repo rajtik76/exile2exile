@@ -224,12 +224,8 @@ function shownRolls(
     });
 }
 
-/** The "Grants Skill" lines of the skills a mod grants that its own lines do not write. */
-function grantsLines(record: UniqueModRecord): string[] {
-    return (record.grantedSkills ?? [])
-        .map((skill) => `Grants Skill: ${skill.skillName ?? skill.name}`)
-        .filter((line) => !record.stats.includes(line));
-}
+/** A "Grants Skill" line: its level, a number or a range, and the skill. */
+export const GRANTS_SKILL = /^Grants Skill: (?:Level (\S+) )?(.+)$/;
 
 /**
  * The line the editor writes a mod by, and which of its rolls each range in it stands
@@ -245,7 +241,7 @@ export function uniqueModLine(
     const ranged = rolls.flatMap((roll, index) =>
         roll.min !== roll.max ? [index] : [],
     );
-    const text = [...record.stats, ...grantsLines(record)].join('\n');
+    const text = record.stats.join('\n');
     const ranges = text.match(RANGE) ?? [];
 
     if (ranges.length !== ranged.length) {
@@ -317,8 +313,9 @@ export interface UniqueRow {
 
 /**
  * A planned unique's lines at its options picked, as the editor shows them: each mod (its
- * implicits', then its explicits') at its planned values, then its text and skill lines.
- * None for a unique without a definition.
+ * implicits', then its explicits') at its planned values, then its text lines. Its skill
+ * lines are the tooltip's (see `skillLines`): a mod with no line of its own beside the
+ * skill it grants (a Herald's) has no row. None for a unique without a definition.
  */
 export function uniqueRows(
     item: ItemPlan,
@@ -337,7 +334,7 @@ export function uniqueRows(
     const modRows = instanceUniqueMods(instance).flatMap((mod): UniqueRow[] => {
         const record = data.mods[mod.id] as UniqueModRecord | undefined;
 
-        if (!record) {
+        if (!record || record.stats.length === 0) {
             return [];
         }
 
@@ -354,13 +351,9 @@ export function uniqueRows(
         ];
     });
     const textRows = all.flatMap((line): UniqueRow[] => {
-        const gem =
-            line.skill === undefined ? undefined : data.gems?.[line.skill];
-        const text =
-            line.text ??
-            (gem ? `Grants Skill: ${gem.skillName ?? gem.name}` : undefined);
+        const text = line.text;
 
-        return text === undefined
+        return text === undefined || GRANTS_SKILL.test(text)
             ? []
             : [
                   {

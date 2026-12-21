@@ -1,3 +1,4 @@
+import { TooltipText } from '@poe2-toolkit/tooltip-react';
 import { Fragment, useState } from 'react';
 import { SocketCluster } from '@/components/build/ItemDisplay';
 import AddButton from '@/components/planner/AddButton';
@@ -43,11 +44,19 @@ import { Divider, LABEL_CLASS } from '@/components/planner/ui/Text';
 import { itemProblems, problemMessages } from '@/lib/itemAssembly';
 import { deriveRarity } from '@/lib/itemRarity';
 import { itemErrors } from '@/lib/itemRules';
-import { baseRow, weaponLines as itemWeaponLines } from '@/lib/itemTooltip';
+import {
+    baseRow,
+    skillLines as itemSkillLines,
+    weaponLines as itemWeaponLines,
+} from '@/lib/itemTooltip';
 import { dollBase, itemInstance, itemLimits } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
-import { useStatDescriptions } from '@/lib/tooltipData';
+import {
+    tooltipArtUrl,
+    useStatDescriptions,
+    useTooltipData,
+} from '@/lib/tooltipData';
 import { uniqueRows } from '@/lib/uniqueItems';
 import {
     JEWEL_SLOT,
@@ -263,13 +272,16 @@ export default function SlotEditor({
     // editable value inputs instead of the base's plain-text `implicits` above (which
     // stays as read-only GGPK data for a non-unique). See UniqueModRow.
     const uniqueModRows = isUnique ? uniqueRows(item, reference) : [];
+    const displayed = toDisplayItem(slot, item, map, mods).tooltip;
+    // A unique's "Grants Skill" lines, as its tooltip draws them.
+    const tooltipData = useTooltipData(isUnique);
+    const uniqueSkillLines = isUnique
+        ? itemSkillLines(displayed, tooltipData)
+        : [];
 
     // The weapon rows tooltip-core derives (base row + local mods, runes, quality);
     // empty for anything that isn't a weapon (or a Spirit-granting sceptre).
-    const weaponLines = itemWeaponLines(
-        toDisplayItem(slot, item, map, mods).tooltip,
-        descriptions,
-    );
+    const weaponLines = itemWeaponLines(displayed, descriptions);
 
     // Done stays disabled while the item is illegal (an already-committed error, e.g.
     // too many affixes) or a unique-mod field holds an uncommitted invalid value - the
@@ -746,6 +758,7 @@ export default function SlotEditor({
 
                         {isUnique &&
                             (uniqueModRows.length > 0 ||
+                                uniqueSkillLines.length > 0 ||
                                 (reference?.definition?.choices?.length ?? 0) >
                                     0) && (
                                 <>
@@ -783,6 +796,15 @@ export default function SlotEditor({
                                                 />
                                             ))}
                                         </div>
+                                        {tooltipData &&
+                                            uniqueSkillLines.length > 0 && (
+                                                <TooltipText
+                                                    className="mt-2"
+                                                    lines={uniqueSkillLines}
+                                                    data={tooltipData}
+                                                    artUrl={tooltipArtUrl}
+                                                />
+                                            )}
                                     </EditorSection>
                                 </>
                             )}
