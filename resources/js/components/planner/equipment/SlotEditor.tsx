@@ -29,6 +29,7 @@ import { MOD_TYPE_STYLE } from '@/components/planner/equipment/style';
 import UniqueChoicePicker from '@/components/planner/equipment/UniqueChoicePicker';
 import UniqueModRow from '@/components/planner/equipment/UniqueModRow';
 import ModPicker from '@/components/planner/ModPicker';
+import type { ModPickerItem } from '@/components/planner/ModPicker';
 import { useMods } from '@/components/planner/ModsContext';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
@@ -389,6 +390,20 @@ export default function SlotEditor({
     // type is freed for the swap.
     function fullTypesInUse(exceptIndex?: number): Array<'prefix' | 'suffix'> {
         return computeFullTypes(item.stats, maxPerType, exceptIndex);
+    }
+
+    // What of the item the picker's affixes depend on: its runes' tags, whether it has a
+    // desecrated mod (`exceptIndex`, the row being changed, left out) and corruption.
+    function pickerItem(exceptIndex?: number): ModPickerItem {
+        return {
+            runes: item.sockets.flatMap((socket) =>
+                socket ? [socket.id] : [],
+            ),
+            mods: item.stats.flatMap((stat, index) =>
+                stat.modId && index !== exceptIndex ? [stat.modId] : [],
+            ),
+            corrupted: item.corrupted,
+        };
     }
 
     function setSocket(index: number, rune: RuneRef | null): void {
@@ -844,6 +859,9 @@ export default function SlotEditor({
                                                             categories={
                                                                 slot.categories
                                                             }
+                                                            item={pickerItem(
+                                                                index,
+                                                            )}
                                                             excludeFamilies={familiesInUse(
                                                                 index,
                                                             )}
@@ -901,6 +919,7 @@ export default function SlotEditor({
                                                             categories={
                                                                 slot.categories
                                                             }
+                                                            item={pickerItem()}
                                                             excludeFamilies={familiesInUse()}
                                                             fullTypes={fullTypesInUse()}
                                                             onSave={addModifier}

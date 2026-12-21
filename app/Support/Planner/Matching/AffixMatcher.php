@@ -19,7 +19,7 @@ use App\Pob\ModCatalogue;
  * already-produced result. Lines that don't resolve (unknown wording, out-of-range
  * rolls, a hybrid whose lines don't all fit) are reported back as dropped.
  *
- * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool, ladder: bool}
+ * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
  */
 final readonly class AffixMatcher
 {
@@ -45,15 +45,16 @@ final readonly class AffixMatcher
      *
      * @param  list<string>  $lines
      * @param  list<string>  $tags
+     * @param  list<string>  $augmentTags  the tags the item's runes give it
      * @return array{stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
      */
-    public function match(array $lines, ?string $domain, array $tags, ?string $itemClass, int $maxPerType, bool $catalyst): array
+    public function match(array $lines, ?string $domain, array $tags, ?string $itemClass, int $maxPerType, bool $catalyst, array $augmentTags = [], ?string $rarity = null): array
     {
         if ($maxPerType === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines];
         }
 
-        $candidates = $this->candidates($domain, $tags, $itemClass);
+        $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity);
 
         // Desecrated, essence and genesis-tree affixes reach a base only through
         // crafting, so they must not compete with naturally rolling affixes: the
@@ -169,19 +170,21 @@ final readonly class AffixMatcher
      * multi-stat (hybrid) affix keeps all its lines so it can be matched over the same number
      * of consecutive PoB lines.
      *
-     * Candidates only a craft can put on the base (desecrated, essence, genesis tree)
-     * carry `crafted: true`, so the matcher can hold them back behind natural affixes.
+     * Candidates only a craft can put on the base (desecrated, essence, genesis tree, a
+     * rune's tag) carry `crafted: true`, so the matcher can hold them back behind natural
+     * affixes.
      *
      * @param  list<string>  $tags
+     * @param  list<string>  $augmentTags
      * @return list<AffixCandidate>
      */
-    private function candidates(string $domain, array $tags, ?string $itemClass): array
+    private function candidates(string $domain, array $tags, ?string $itemClass, array $augmentTags, ?string $rarity): array
     {
         $candidates = [];
 
         // No group limit: the reverse-match must see every affix the base can carry,
         // not the first page the editor's search UI shows.
-        foreach ($this->mods->search($domain, $tags, '', PHP_INT_MAX, $itemClass) as $group) {
+        foreach ($this->mods->search($domain, $tags, '', PHP_INT_MAX, $itemClass, $rarity, $augmentTags) as $group) {
             foreach ($group['tiers'] as $tier) {
                 $statTemplates = array_map(ModLineText::template(...), $tier['stats']);
 
@@ -196,15 +199,9 @@ final readonly class AffixMatcher
                     'rolls' => $tier['rolls'],
                     'families' => $tier['families'],
                     'crafted' => $tier['desecrated'] || $tier['essence'] || $tier['genesis'] || $tier['influence'],
-                    'ladder' => $tier['ladder'],
                 ];
             }
         }
-
-        // Ladder-fallback tiers rank last: when a line fits both a directly gated
-        // variant and a foreign slot's variant reached through the fallback (the bone
-        // mods come per slot), the direct one must win the first-viable pick.
-        usort($candidates, static fn (array $a, array $b): int => $a['ladder'] <=> $b['ladder']);
 
         return $candidates;
     }

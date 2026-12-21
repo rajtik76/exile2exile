@@ -1,5 +1,5 @@
 // Unit tests for the mod catalogue's pure transforms: display-scale rolls and the
-// desecrated flag and the mod sources on catalogue entries. No CDN or table I/O.
+// desecrated pool and the mod sources on catalogue entries. No CDN or table I/O.
 
 import { describe, expect, it } from 'vitest';
 
@@ -35,13 +35,14 @@ describe('buildModCatalogue', () => {
         desecrated: false,
     };
 
-    it('folds the desecrated pool into Item mods flagged desecrated', () => {
+    it('keeps the desecrated pool under its own domain', () => {
         const { mods } = buildModCatalogue({
             BoneMod: { ...base, domain: 'Unveiled', desecrated: true, generationType: 'Suffix', spawnWeights: [{ tag: 'weapon', weight: 1 }, { tag: 'default', weight: 0 }] },
         });
 
         expect(mods).toHaveLength(1);
-        expect(mods[0]).toMatchObject({ id: 'BoneMod', domain: 'Item', type: 'suffix', desecrated: true });
+        expect(mods[0]).toMatchObject({ id: 'BoneMod', domain: 'Unveiled', type: 'suffix' });
+        expect(mods[0]).not.toHaveProperty('desecrated');
     });
 
     it('lists the sources of a mod under it, without its id', () => {

@@ -293,16 +293,16 @@ it('keeps natural affixes ahead of desecrated hybrids that would swallow them', 
         ->and($belt[tierCovering('IncreasedMana', 74)] ?? null)->toBe([74]);
 });
 
-it('matches a desecration-bumped tier its ladder unlocks on the base', function () {
+it('matches a roll past the base\'s top tier to that tier, not to one the data keeps off it', function () {
     $slots = mapFixture(DESECRATED_BUILD)['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
 
-    // "+34 to Dexterity" exceeds every naturally rolling ring tier (T8 caps at 33);
-    // T9 (34-36) has no positive spawn weight anywhere - only desecration bumps into
-    // it - and lands because the Dexterity ladder itself rolls on rings.
+    // "+34 to Dexterity" exceeds every tier that rolls on rings (T8 caps at 33); T9
+    // (34-36) rolls on gloves only. A ring takes catalysts, so the line reads as T8
+    // inflated by quality.
     $ring = array_column($slots['ring1']['stats'], 'values', 'modId');
 
-    expect($ring)->toHaveKey('Dexterity9')
-        ->and($ring['Dexterity9'])->toBe([34]);
+    expect($ring)->not->toHaveKey('Dexterity9')
+        ->and($ring[tierCovering('Dexterity', 33)] ?? null)->toBe([33]);
 });
 
 it('matches flask mods across per-minute renders and the instant-recovery hybrid', function () {

@@ -5,6 +5,7 @@ import {
     MOD_TYPE_STYLE,
 } from '@/components/planner/equipment/style';
 import ModPicker from '@/components/planner/ModPicker';
+import type { ModPickerItem } from '@/components/planner/ModPicker';
 import type { ItemMod } from '@/types/planner';
 
 /** A muted colour for a stat the catalogue couldn't match - a plain-text line, not a
@@ -21,6 +22,7 @@ export default function ModRow({
     stat,
     base,
     categories,
+    item,
     excludeFamilies,
     fullTypes,
     onChange,
@@ -30,6 +32,8 @@ export default function ModRow({
     /** The picked base (for the picker's roll filtering), or null. */
     base: string | null;
     categories: string[];
+    /** The item's runes, its other mods and corruption, which the picker's affixes depend on. */
+    item: ModPickerItem;
     /** Mutual-exclusion families already on the item (this row excluded) - hidden in
      *  the picker. */
     excludeFamilies: string[];
@@ -98,6 +102,7 @@ export default function ModRow({
                 <ModPicker
                     base={base}
                     categories={categories}
+                    item={item}
                     excludeFamilies={excludeFamilies}
                     fullTypes={fullTypes}
                     initialText={stat.text}

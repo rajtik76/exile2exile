@@ -548,6 +548,29 @@ final class ItemCatalog
     }
 
     /**
+     * What decides which of an augment's slots apply to a base (item-core's
+     * `augmentSlots`): its item class, the class it takes augments as (jewellery
+     * socketable as other gear) and its class flags. Null for an unknown name.
+     *
+     * @return array{itemClass: ?string, socketsAs: ?string, classFlags: list<string>|null}|null
+     */
+    public function augmentBase(?string $baseType): ?array
+    {
+        if ($baseType === null || $baseType === '') {
+            return null;
+        }
+
+        $this->items();
+        $core = $this->coreIndex[$baseType] ?? null;
+
+        return $core === null ? null : [
+            'itemClass' => $core['itemClass'],
+            'socketsAs' => $core['socketsAs'],
+            'classFlags' => $core['classFlags'],
+        ];
+    }
+
+    /**
      * What a base takes by every route the game has (item-extractor's `socketCap`, its
      * `rarities`) and its size in cells, or null for a base the data has no limits of (an
      * unknown name, a unique's own entry, data from before item-extractor 1.5).

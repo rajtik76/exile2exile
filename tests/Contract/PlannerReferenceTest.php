@@ -1,6 +1,7 @@
 <?php
 
 use App\Pob\IconResolver;
+use Illuminate\Support\Collection;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
@@ -296,6 +297,21 @@ test('the mod search filters to what the base can roll', function () {
     expect($wandLabels)->not->toBeEmpty()
         ->and($chestLabels)->not->toBeEmpty()
         ->and($wandLabels->all())->not->toBe($chestLabels->all());
+});
+
+test('the mod search lets in the mods a socketed rune tags the item for, and desecration on a rare without one', function () {
+    $search = fn (array $query): Collection => collect(getJson(route('planner.mods', ['base' => 'Rusted Cuirass', ...$query]))->assertOk()->json('results'))
+        ->flatMap(fn (array $group): array => $group['tiers']);
+    $desecrated = fn (Collection $tiers): bool => $tiers->contains('desecrated', true);
+    $desecratedId = $search(['rarity' => 'rare'])->firstWhere('desecrated', true)['id'];
+
+    // Medved's Tending gives a body armour the soul tag the Soul Influence mods roll on.
+    expect($search([])->pluck('id'))->not->toContain('SoulInfluenceIncreasedLifeAndMana')
+        ->and($search(['runes' => "Medved's Tending"])->pluck('id'))->toContain('SoulInfluenceIncreasedLifeAndMana')
+        ->and($desecrated($search(['rarity' => 'rare'])))->toBeTrue()
+        ->and($desecrated($search(['rarity' => 'magic'])))->toBeFalse()
+        ->and($desecrated($search(['rarity' => 'rare', 'mods' => $desecratedId])))->toBeFalse()
+        ->and($desecrated($search(['rarity' => 'rare', 'mods' => $desecratedId, 'corrupted' => 1])))->toBeTrue();
 });
 
 test('the mod resolve endpoint returns a stored mod tier line', function () {

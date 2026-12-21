@@ -148,7 +148,7 @@ final class PlanConversion
                 continue;
             }
 
-            if (! $this->fits($baseId, $rarity, [...$stats, $converted['stat']])) {
+            if (! $this->fits($baseId, $rarity, [...$stats, $converted['stat']], PlanItemSchema::runeNames($item), ($item['corrupted'] ?? false) === true)) {
                 $this->drop('mod', is_string($stat['text'] ?? null) ? $stat['text'] : '', $phase);
 
                 continue;
@@ -221,14 +221,23 @@ final class PlanConversion
      * save-time rules, so a base or family conflict never blocks saving the copy.
      *
      * @param  list<array<string, mixed>>  $stats
+     * @param  list<string>  $runes  the runes in its sockets, which give it tags
      */
-    private function fits(?string $id, string $rarity, array $stats): bool
+    private function fits(?string $id, string $rarity, array $stats, array $runes = [], bool $corrupted = false): bool
     {
         if ($id === null) {
             return true;
         }
 
-        return $this->mods->modErrors($rarity, $stats, $this->icons->itemModDomain($id), $this->icons->itemTags($id), $this->icons->itemClass($id)) === [];
+        return $this->mods->modErrors(
+            $rarity,
+            $stats,
+            $this->icons->itemModDomain($id),
+            $this->icons->itemTags($id),
+            $this->icons->itemClass($id),
+            $this->icons->augmentTags($id, $runes),
+            $corrupted,
+        ) === [];
     }
 
     /**

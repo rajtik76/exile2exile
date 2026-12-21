@@ -248,7 +248,15 @@ abstract class PlanRequest extends FormRequest
 
                 $messages = [
                     ...PlanSchema::itemErrors((string) $slot, $item, is_array($item['base'] ?? null) && is_string($item['base']['type'] ?? null) && is_string($item['base']['id'] ?? null) ? $icons->itemLimits($item['base']) : null),
-                    ...$catalogue->modErrors($rarity, $stats, self::baseModDomain($item, $icons), self::baseTags($item, $icons), self::baseItemClass($item, $icons)),
+                    ...$catalogue->modErrors(
+                        $rarity,
+                        $stats,
+                        self::baseModDomain($item, $icons),
+                        self::baseTags($item, $icons),
+                        self::baseItemClass($item, $icons),
+                        self::baseAugmentTags($item, $icons),
+                        ($item['corrupted'] ?? false) === true,
+                    ),
                     ...self::uniqueModErrors($item, $icons),
                     ...self::jewelErrors($item, $icons, $catalogue),
                     ...self::baseVariantErrors($item, $icons),
@@ -335,6 +343,24 @@ abstract class PlanRequest extends FormRequest
         }
 
         return $icons->itemTags($base['id']);
+    }
+
+    /**
+     * The tags the runes in an item's sockets give its chosen base (a warping rune's
+     * `soul` on a body armour), or empty when it has no base (or a unique).
+     *
+     * @param  array<array-key, mixed>  $item
+     * @return list<string>
+     */
+    private static function baseAugmentTags(array $item, IconResolver $icons): array
+    {
+        $base = $item['base'] ?? null;
+
+        if (! is_array($base) || ($base['type'] ?? null) !== 'base' || ! is_string($base['id'] ?? null)) {
+            return [];
+        }
+
+        return $icons->augmentTags($base['id'], PlanItemSchema::runeNames($item));
     }
 
     /**

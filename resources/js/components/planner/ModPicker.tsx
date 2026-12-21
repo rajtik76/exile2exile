@@ -23,7 +23,7 @@ interface ModTier {
     essence: boolean;
     /** Reaches the base only through the Kalguuran genesis tree, never naturally. */
     genesis: boolean;
-    /** Reaches the base only through boss influence, never naturally. */
+    /** Reaches the base only through a tag a rune in its sockets gives it. */
     influence: boolean;
 }
 
@@ -33,6 +33,18 @@ interface ModGroup {
     type: 'prefix' | 'suffix';
     label: string;
     tiers: ModTier[];
+}
+
+/**
+ * What of the item decides which affixes go on it beyond its base: the runes in its
+ * sockets give it tags (a warping rune's `soul` on a body armour), and a bone desecrates
+ * an item with no desecrated mod yet unless it is corrupted.
+ */
+export interface ModPickerItem {
+    runes: string[];
+    /** The ids of the mods it has (the row being changed left out). */
+    mods: string[];
+    corrupted: boolean;
 }
 
 /** One suggestion row: one tier of one affix, or the free-typed text itself. */
@@ -115,6 +127,7 @@ function toItemMod(group: ModGroup, tier: ModTier): ItemMod {
 export default function ModPicker({
     base,
     categories,
+    item,
     type,
     excludeFamilies = [],
     fullTypes = [],
@@ -124,6 +137,7 @@ export default function ModPicker({
 }: {
     base: string | null;
     categories: string[];
+    item: ModPickerItem;
     /** Restrict the offered affixes to this generation type (the section being filled). */
     type?: 'prefix' | 'suffix';
     /** Mutual-exclusion families already on the item - hidden, mirroring the server's
@@ -145,6 +159,9 @@ export default function ModPicker({
                 categories:
                     categories.length > 0 ? categories.join(',') : undefined,
                 q: query.trim() || undefined,
+                runes: item.runes.length > 0 ? item.runes.join(',') : undefined,
+                mods: item.mods.length > 0 ? item.mods.join(',') : undefined,
+                corrupted: item.corrupted ? 1 : undefined,
             },
         });
 
@@ -227,6 +244,9 @@ export default function ModPicker({
             deps={[
                 base,
                 categories.join(','),
+                item.runes.join(','),
+                item.mods.join(','),
+                item.corrupted,
                 type,
                 excludeFamilies.join(','),
                 fullTypes.join(','),

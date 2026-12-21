@@ -9,7 +9,7 @@
 // numeric ranges, prefix/suffix generation type, mutual-exclusion families and the
 // spawn-weight gate the app joins to a base's tags.
 
-import { essenceSources } from '@poe2-toolkit/mod-extractor/rolls';
+import { essenceSources, isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
 
 /**
  * The mod domains the planner offers as explicit affixes: "Item" for worn equipment,
@@ -342,14 +342,14 @@ function sameRolls(a, b) {
  * join domain-first (a base only takes mods of its own `modDomain`), then group by
  * (group, type) into a tier ladder and filter by a base's tags via {@link Mod.spawnWeights}.
  *
- * Beyond naturally rolling affixes the catalogue carries the desecrated pool
- * (mod-extractor's `desecrated`, flagged as such) and the mods `sources` put on items
+ * Beyond naturally rolling affixes the catalogue carries the desecrated pool (domain
+ * `Unveiled`, mod-extractor's `isDesecrated`) and the mods `sources` put on items
  * their spawn weights keep them off: an essence's (`essenceSources`) and the app's own
  * ({@link appModSources}), each mod's under it.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @param {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]} sources
- * @returns {{mods: Array<{id: string, name: string, domain: string, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, desecrated: boolean, sources?: Array<{itemClasses: string[], tags?: string[], source: string}>}>, skipped: string[]}}
+ * @returns {{mods: Array<{id: string, name: string, domain: string, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, sources?: Array<{itemClasses: string[], tags?: string[], source: string}>}>, skipped: string[]}}
  */
 export function buildModCatalogue(modData, sources = []) {
     const mods = [];
@@ -361,9 +361,7 @@ export function buildModCatalogue(modData, sources = []) {
     }
 
     for (const [id, mod] of Object.entries(modData)) {
-        const desecrated = mod.desecrated === true;
-
-        if (!AFFIX_DOMAINS.has(mod.domain) && !desecrated) {
+        if (!AFFIX_DOMAINS.has(mod.domain) && !isDesecrated(mod)) {
             continue;
         }
 
@@ -389,8 +387,7 @@ export function buildModCatalogue(modData, sources = []) {
         mods.push({
             id,
             name: mod.name ?? '',
-            // Desecrated mods roll on ordinary equipment, so they join as Item mods.
-            domain: desecrated ? 'Item' : mod.domain,
+            domain: mod.domain,
             group: mod.group ?? null,
             type: mod.generationType === 'Prefix' ? 'prefix' : 'suffix',
             tier: mod.tier ?? null,
@@ -411,7 +408,6 @@ export function buildModCatalogue(modData, sources = []) {
             statsMarkup: mod.statsMarkup ?? stats,
             families: mod.families ?? [],
             spawnWeights: mod.spawnWeights ?? [],
-            desecrated,
             // The ways it goes on items its spawn weights keep it off (mod-extractor's
             // `ModSource`s without the id they are listed under): an essence's, the app's.
             ...(sourcesByMod.has(id) ? { sources: sourcesByMod.get(id) } : {}),

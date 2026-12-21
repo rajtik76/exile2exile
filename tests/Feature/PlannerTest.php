@@ -279,6 +279,27 @@ test('a stored plan keeps equipment items and the viewer resolves their base ref
         );
 });
 
+test('a stored item takes the mods the tags of its runes let in', function () {
+    $disk = Storage::disk('game-data');
+    $put = fn (string $file, callable $change) => $disk->put("resources/poe2/ggpk/{$file}", (string) json_encode($change(json_decode((string) $disk->get("resources/poe2/ggpk/{$file}"), true) ?? [])));
+
+    $put('items.json', fn (array $items): array => [...$items, 'Soul Vest' => ['rarity' => 'normal', 'itemClass' => 'Body Armour', 'gearCategory' => 'Body Armour', 'modDomain' => 'Item', 'tags' => ['body_armour', 'default'], 'socketCap' => 3]]);
+    $put('mods.json', fn (array $mods): array => [...$mods, ['id' => 'SoulLife1', 'name' => 'Soulful', 'domain' => 'Item', 'group' => 'SoulLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 5, 'max' => 25]], 'families' => ['SoulLife'], 'spawnWeights' => [['tag' => 'soul', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]]]);
+    $put('runes.json', fn (): array => ["Medved's Tending" => ['levelRequirement' => null, 'effects' => [], 'bonded' => [], 'type' => 'Rune', 'slotClasses' => ['Body Armours' => ['Body Armour']], 'slotFlags' => ['Body Armours' => null], 'itemTags' => [['slot' => 'Body Armours', 'tags' => ['soul']]]]]);
+
+    $payload = fn (array $sockets): array => planPayload(['sections' => ['act-1' => ['items' => ['notes' => '', 'entries' => [], 'slots' => [
+        'body' => [
+            'base' => ['type' => 'base', 'id' => 'Soul Vest'],
+            'stats' => [['modId' => 'SoulLife1', 'text' => '+15 to maximum Life', 'values' => [15]]],
+            'sockets' => $sockets,
+        ],
+    ]]]]]);
+
+    $this->post(route('planner.store'), $payload([]))->assertSessionHasErrors();
+    expect(implode(' ', session('errors')->all()))->toContain('A modifier cannot roll on this base type.');
+    $this->post(route('planner.store'), $payload([['type' => 'rune', 'id' => "Medved's Tending"]]))->assertSessionHasNoErrors();
+});
+
 /**
  * Seeds Bramblejack's synced PoB definition on the fake pob-uniques store, and the mods it
  * names on the fake game data, for one test.

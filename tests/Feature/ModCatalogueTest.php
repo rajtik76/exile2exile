@@ -31,8 +31,7 @@ function arbitraryMods(): array
         ['id' => 'IncreasedLife1', 'name' => 'Hale', 'domain' => 'Item', 'group' => 'IncreasedLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 5, 'max' => 15]], 'families' => ['IncreasedLife'], 'spawnWeights' => $default],
         ['id' => 'IncreasedLife2', 'name' => 'Healthy', 'domain' => 'Item', 'group' => 'IncreasedLife', 'type' => 'prefix', 'tier' => 2, 'level' => 10, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 15, 'max' => 25]], 'families' => ['IncreasedLife'], 'spawnWeights' => $default],
 
-        // A desecration-bumped top tier of the same ladder: no positive weight anywhere,
-        // reachable only where a sibling tier rolls naturally.
+        // A top tier of the same ladder with no positive weight anywhere: no base takes it.
         ['id' => 'IncreasedLife3', 'name' => 'Overflowing', 'domain' => 'Item', 'group' => 'IncreasedLife', 'type' => 'prefix', 'tier' => 3, 'level' => 50, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 26, 'max' => 35]], 'families' => ['IncreasedLife'], 'spawnWeights' => [['tag' => 'default', 'weight' => 0]]],
 
         // Three elemental resistances: suffixes, each its own family.
@@ -52,14 +51,12 @@ function arbitraryMods(): array
         // A Flask-domain charm mod: legal on a charm, foreign to any Item-domain base.
         ['id' => 'CharmGainLifeOnUse1', 'name' => 'Life-giving', 'domain' => 'Flask', 'group' => 'CharmLifeOnUse', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['Recover # Life when used'], 'rolls' => [['stat' => 'charm_life', 'min' => 5, 'max' => 20]], 'families' => ['CharmLifeOnUse'], 'spawnWeights' => [['tag' => 'default', 'weight' => 1000]]],
 
-        // A desecrated ("Soul Influence") suffix: its only positive weight is the soul
-        // tag, so it reaches any base solely through the Well of Souls.
+        // A "Soul Influence" suffix: its only positive weight is the soul tag, which only
+        // a warping rune gives an item (Medved's Tending on a body armour).
         ['id' => 'SoulDualResist1', 'name' => 'of Souls', 'domain' => 'Item', 'group' => 'FireChaosResistance', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['+#% to Fire and Chaos Resistances'], 'rolls' => [['stat' => 'fire_chaos_resist', 'min' => 3, 'max' => 31]], 'families' => ['FireChaosResist'], 'spawnWeights' => [['tag' => 'soul', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
 
         // A zero-weight-everywhere tier a source puts on gloves, sharing its group with
-        // SoulDualResist1 above: the soul-tagged sibling always has a positive
-        // matchingWeight (soul is always-carried), so the natural-ladder fallback must
-        // not lend it the sibling's reach past its source.
+        // SoulDualResist1 above.
         ['id' => 'FireChaosResistanceGlovesOnly1', 'name' => 'of Warded Souls', 'domain' => 'Item', 'group' => 'FireChaosResistance', 'type' => 'suffix', 'tier' => 2, 'level' => 1, 'stats' => ['+#% to Fire and Chaos Resistances'], 'rolls' => [['stat' => 'fire_chaos_resist', 'min' => 32, 'max' => 40]], 'families' => ['FireChaosResist'], 'spawnWeights' => [['tag' => 'default', 'weight' => 0]], 'sources' => [['itemClasses' => ['Gloves'], 'source' => 'trade listing']]],
 
         // The Runeforged gloves pool: zero weight everywhere, a source puts it on gloves
@@ -73,13 +70,16 @@ function arbitraryMods(): array
         // An essence-only mod of data extracted before mod sources: its itemClasses list.
         ['id' => 'LegacyEssenceFire1', 'name' => 'of Embers', 'domain' => 'Item', 'group' => 'LegacyEssenceFire', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['Gain #% of Damage as Extra Fire Damage'], 'rolls' => [['stat' => 'extra_fire', 'min' => 25, 'max' => 33]], 'families' => ['LegacyEssenceFire'], 'spawnWeights' => [['tag' => 'default', 'weight' => 0]], 'essence' => true, 'itemClasses' => ['Bow']],
 
-        // A desecrated mod that zeroes body armour ahead of its soul tag: GGG's
-        // first-match weights exclude it there even though desecration allows it elsewhere.
+        // A soul mod that zeroes body armour ahead of its soul tag: GGG's first-match
+        // weights exclude it there even though the soul tag allows it elsewhere.
         ['id' => 'SoulNotOnBody1', 'name' => 'of Buried Souls', 'domain' => 'Item', 'group' => 'SoulThorns', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['# to Physical Thorns damage'], 'rolls' => [['stat' => 'thorns', 'min' => 1, 'max' => 9]], 'families' => ['SoulThorns'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 0], ['tag' => 'soul', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
 
-        // A desecrated-domain mod (the extractor folds domain 28 into Item with the
-        // flag): scoped by its ordinary tag weights, it just never rolls naturally.
+        // A desecrated mod as data from before the catalogue kept its domain has it: under
+        // Item with the flag, scoped by its ordinary tag weights, it never rolls naturally.
         ['id' => 'BoneSpirit1', 'name' => 'of the Bones', 'domain' => 'Item', 'group' => 'BoneSpirit', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['#% increased Spirit Reservation Efficiency of Skills'], 'rolls' => [['stat' => 'spirit_efficiency', 'min' => 5, 'max' => 10]], 'families' => ['BoneSpirit'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 1], ['tag' => 'default', 'weight' => 0]], 'desecrated' => true],
+
+        // A desecrated mod under its own domain (Unveiled), on body armour.
+        ['id' => 'BoneLife1', 'name' => 'of the Marrow', 'domain' => 'Unveiled', 'group' => 'BoneLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 30, 'max' => 40]], 'families' => ['BoneLife'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
 
         // An essence-only mod: every spawn weight is zero (an essence targets item
         // classes directly), so its essence source is its only gate.
@@ -89,8 +89,8 @@ function arbitraryMods(): array
         // the belt zero ahead of it keeps it off belts (GGG first-match semantics).
         ['id' => 'GenesisSpellDamage1', 'name' => 'Runic', 'domain' => 'Item', 'group' => 'GenesisSpellDamage', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['#% increased Spell Damage'], 'rolls' => [['stat' => 'spell_damage', 'min' => 26, 'max' => 29]], 'families' => ['GenesisSpellDamage'], 'spawnWeights' => [['tag' => 'belt', 'weight' => 0], ['tag' => 'genesis_tree_caster', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
 
-        // A boss-influence mod (BerserkInfluence-style): its only positive weight is an
-        // influence tag no base carries.
+        // A boss-influence mod (BerserkInfluence-style): its only positive weight is a tag
+        // no base carries, which a warping rune gives (Vorana's Carnage on a helmet).
         ['id' => 'InfluenceMaxRage1', 'name' => 'Berserker\'s', 'domain' => 'Item', 'group' => 'InfluenceMaxRage', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to Maximum Rage'], 'rolls' => [['stat' => 'max_rage', 'min' => 10, 'max' => 15]], 'families' => ['InfluenceMaxRage'], 'spawnWeights' => [['tag' => 'berserking', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
     ];
 }
@@ -217,46 +217,59 @@ test('a searched tier carries the real GGG affix name, not just the group label'
         ->and($tier['name'])->not->toBe('');
 });
 
-test('a desecrated mod is legal on any base its weights do not zero', function () {
-    // The soul tag counts as always carried: the Well of Souls can put the mod on an
-    // ordinary rare, so validation accepts it even though it never rolls naturally.
-    expect($this->catalogue->modErrors('rare', [['modId' => 'SoulDualResist1', 'values' => [16]]], 'Item', ['ring', 'default']))
-        ->toBe([]);
+test('a soul mod goes only on an item a rune gives the soul tag', function () {
+    $mod = [['modId' => 'SoulDualResist1', 'values' => [16]]];
+
+    expect($this->catalogue->modErrors('rare', $mod, 'Item', ['body_armour', 'default'], 'Body Armour', ['soul']))->toBe([])
+        ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['body_armour', 'default'], 'Body Armour'))
+        ->toContain('A modifier cannot roll on this base type.')
+        ->and(collect($this->catalogue->search('Item', ['body_armour', 'default'], '', 60, 'Body Armour'))->firstWhere('group', 'FireChaosResistance'))->toBeNull();
 });
 
-test('a sourced tier does not borrow its soul-tagged ladder sibling\'s reach', function () {
+test('a sourced tier goes only where its source puts it, not where its ladder sibling rolls', function () {
     // FireChaosResistanceGlovesOnly1 has no positive weight anywhere; its ladder sibling
-    // SoulDualResist1 always matches (soul is always-carried), on ANY base. Through the
-    // ladder fallback the gloves-only tier would leak onto a ring too.
+    // SoulDualResist1 rolls on a ring a rune gives the soul tag.
     expect($this->catalogue->modErrors('rare', [['modId' => 'FireChaosResistanceGlovesOnly1', 'values' => [35]]], 'Item', ['ring', 'default'], 'Ring'))
         ->toContain('A modifier cannot roll on this base type.')
         ->and($this->catalogue->modErrors('rare', [['modId' => 'FireChaosResistanceGlovesOnly1', 'values' => [35]]], 'Item', ['gloves', 'default'], 'Gloves'))
         ->toBe([]);
 
-    $tierIds = collect($this->catalogue->search('Item', ['ring', 'default'], '', 60, 'Ring'))
+    $tierIds = collect($this->catalogue->search('Item', ['ring', 'default'], '', 60, 'Ring', augmentTags: ['soul']))
         ->firstWhere('group', 'FireChaosResistance')['tiers'] ?? [];
 
     expect(collect($tierIds)->pluck('id'))->not->toContain('FireChaosResistanceGlovesOnly1');
 });
 
-test('search flags desecrated-only tiers apart from natural ones', function () {
-    $groups = collect($this->catalogue->search('Item', ['ring', 'default'], ''));
+test('search flags desecrated tiers apart from natural ones', function () {
+    $groups = collect($this->catalogue->search('Item', ['body_armour', 'default'], ''));
 
-    $soul = $groups->firstWhere('group', 'FireChaosResistance');
-    $natural = $groups->firstWhere('group', 'FireResistance');
+    expect($groups->firstWhere('group', 'BoneLife')['tiers'][0]['desecrated'])->toBeTrue()
+        ->and($groups->firstWhere('group', 'FireResistance')['tiers'][0]['desecrated'])->toBeFalse();
+});
 
-    expect($soul['tiers'][0]['desecrated'])->toBeTrue()
-        ->and($natural['tiers'][0]['desecrated'])->toBeFalse();
+test('desecration goes on a rare item only, one mod unless corrupted', function () {
+    $search = fn (?string $rarity, bool $taken = false) => collect($this->catalogue->search('Item', ['body_armour', 'default'], '', 60, 'Body Armour', $rarity, desecratedTaken: $taken))
+        ->firstWhere('group', 'BoneLife');
+    $two = [['modId' => 'BoneLife1', 'values' => [35]], ['modId' => 'BoneSpirit1', 'values' => [7]]];
+
+    expect($search('rare'))->not->toBeNull()
+        ->and($search('magic'))->toBeNull()
+        ->and($search('rare', taken: true))->toBeNull()
+        ->and($this->catalogue->hasDesecrated(['FireResist1', 'BoneLife1']))->toBeTrue()
+        ->and($this->catalogue->hasDesecrated(['FireResist1']))->toBeFalse()
+        ->and($this->catalogue->modErrors('rare', $two, 'Item', ['body_armour', 'default']))
+        ->toContain('Only a corrupted item carries more than one desecrated modifier.')
+        ->and($this->catalogue->modErrors('rare', $two, 'Item', ['body_armour', 'default'], corrupted: true))->toBe([]);
 });
 
 test('a zeroed base tag ahead of the soul tag still excludes the mod', function () {
     // GGG's weights are first-match: body armour's zero wins over the later soul weight.
-    $errors = $this->catalogue->modErrors('rare', [['modId' => 'SoulNotOnBody1', 'values' => [5]]], 'Item', ['body_armour', 'default']);
+    $errors = $this->catalogue->modErrors('rare', [['modId' => 'SoulNotOnBody1', 'values' => [5]]], 'Item', ['body_armour', 'default'], augmentTags: ['soul']);
 
     expect($errors)->toContain('A modifier cannot roll on this base type.')
-        ->and(collect($this->catalogue->search('Item', ['body_armour', 'default'], ''))->firstWhere('group', 'SoulThorns'))->toBeNull()
-        // A base the mod does not zero takes it through desecration.
-        ->and($this->catalogue->modErrors('rare', [['modId' => 'SoulNotOnBody1', 'values' => [5]]], 'Item', ['ring', 'default']))->toBe([]);
+        ->and(collect($this->catalogue->search('Item', ['body_armour', 'default'], '', augmentTags: ['soul']))->firstWhere('group', 'SoulThorns'))->toBeNull()
+        // A base the mod does not zero takes it with the soul tag.
+        ->and($this->catalogue->modErrors('rare', [['modId' => 'SoulNotOnBody1', 'values' => [5]]], 'Item', ['ring', 'default'], augmentTags: ['soul']))->toBe([]);
 });
 
 test('an essence-only mod is gated by item class, leniently without one', function () {
@@ -290,7 +303,7 @@ test('the Runeforged gloves pool goes on gloves with the runeforged tag only', f
     $tier = collect($this->catalogue->search('Item', ['gloves', 'runeforged', 'default'], '', 60, 'Gloves'))
         ->firstWhere('group', 'HandWrapsIncreasedLife')['tiers'][0];
 
-    expect($tier)->toMatchArray(['desecrated' => false, 'essence' => false, 'ladder' => false]);
+    expect($tier)->toMatchArray(['desecrated' => false, 'essence' => false]);
 });
 
 test('an essence-only mod of data from before mod sources is gated by its item classes', function () {
@@ -320,19 +333,15 @@ test('a desecrated-domain mod keeps its tag scoping and its flag', function () {
         ->and($this->catalogue->modErrors('rare', [['modId' => 'BoneSpirit1', 'values' => [7]]], 'Item', ['body_armour', 'default']))->toBe([]);
 });
 
-test('a desecration-bumped tier lands where its own ladder rolls', function () {
+test('a tier its weights keep off every base goes on none, even where its ladder rolls', function () {
     // IncreasedLife3 has no positive weight anywhere; its ladder (IncreasedLife1-2)
-    // rolls on any Item base here, so desecration can bump into it - and search flags
-    // it desecrated. A ladder foreign to the base still fails (Spirit is body-only).
+    // rolls on any Item base here.
     expect($this->catalogue->modErrors('rare', [['modId' => 'IncreasedLife3', 'values' => [30]]], 'Item', ['ring', 'default']))
-        ->toBe([]);
+        ->toContain('A modifier cannot roll on this base type.');
 
     $ladder = collect($this->catalogue->search('Item', ['ring', 'default'], ''))->firstWhere('group', 'IncreasedLife');
-    $tiers = collect($ladder['tiers'])->keyBy('id');
 
-    expect($tiers['IncreasedLife3']['desecrated'])->toBeTrue()
-        ->and($tiers['IncreasedLife1']['desecrated'])->toBeFalse()
-        ->and(collect($this->catalogue->search('Item', ['ring', 'default'], ''))->firstWhere('group', 'Spirit'))->toBeNull();
+    expect(collect($ladder['tiers'])->pluck('id')->all())->toBe(['IncreasedLife1', 'IncreasedLife2']);
 });
 
 test('a genesis-tree mod is legal on any base its weights do not zero', function () {
@@ -350,16 +359,18 @@ test('a genesis-tree mod is legal on any base its weights do not zero', function
         ->and($forRing->firstWhere('group', 'FireResistance')['tiers'][0]['genesis'])->toBeFalse();
 });
 
-test('a boss-influence mod is legal on any base and flagged in search', function () {
-    // The influence tag counts as always carried: influence puts the mod on ordinary
-    // rares, so validation accepts it and search flags it apart from natural affixes.
-    expect($this->catalogue->modErrors('rare', [['modId' => 'InfluenceMaxRage1', 'values' => [12]]], 'Item', ['ring', 'default']))
-        ->toBe([]);
+test('a boss-influence mod goes on an item a rune gives its tag, flagged in search', function () {
+    $mod = [['modId' => 'InfluenceMaxRage1', 'values' => [12]]];
 
-    $groups = collect($this->catalogue->search('Item', ['ring', 'default'], ''));
+    expect($this->catalogue->modErrors('rare', $mod, 'Item', ['helmet', 'default'], 'Helmet', ['berserking']))->toBe([])
+        ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['helmet', 'default'], 'Helmet'))
+        ->toContain('A modifier cannot roll on this base type.');
+
+    $groups = collect($this->catalogue->search('Item', ['helmet', 'default'], '', augmentTags: ['berserking']));
 
     expect($groups->firstWhere('group', 'InfluenceMaxRage')['tiers'][0]['influence'])->toBeTrue()
-        ->and($groups->firstWhere('group', 'FireResistance')['tiers'][0]['influence'])->toBeFalse();
+        ->and($groups->firstWhere('group', 'FireResistance')['tiers'][0]['influence'])->toBeFalse()
+        ->and(collect($this->catalogue->search('Item', ['helmet', 'default'], ''))->firstWhere('group', 'InfluenceMaxRage'))->toBeNull();
 });
 
 test('resolve carries the keyword-linked lines and raw rolls the item tooltip reads, null for data from before them', function () {

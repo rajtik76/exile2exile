@@ -64,10 +64,14 @@ class PlannerReferenceController extends Controller
             'base' => ['nullable', 'string', 'max:120'],
             'categories' => ['nullable', 'string', 'max:200'],
             'q' => ['nullable', 'string', 'max:60'],
+            'rarity' => ['nullable', 'string', 'in:normal,magic,rare'],
+            'runes' => ['nullable', 'string', 'max:600'],
+            'mods' => ['nullable', 'string', 'max:1200'],
+            'corrupted' => ['nullable', 'boolean'],
         ]);
 
         $hasBase = isset($validated['base']) && $validated['base'] !== '';
-        $categories = $this->categoryList($validated['categories'] ?? null);
+        $categories = $this->commaList($validated['categories'] ?? null);
 
         // The mod catalogue is joined domain-first, then by tags - a base only sees mods of
         // its own domain (gear "Item", flasks/charms "Flask"). Before a base is picked, the
@@ -82,8 +86,22 @@ class PlannerReferenceController extends Controller
         // not tags); before a base is picked the gate stays lenient.
         $itemClass = $hasBase ? $icons->itemClass($validated['base']) : null;
 
+        // The runes in its sockets give the item tags (a warping rune's `soul`), and a bone
+        // desecrates an item with no desecrated mod yet unless corruption lets more on.
+        $augmentTags = $hasBase ? $icons->augmentTags($validated['base'], $this->commaList($validated['runes'] ?? null)) : [];
+        $desecratedTaken = ! ($validated['corrupted'] ?? false)
+            && $catalogue->hasDesecrated($this->commaList($validated['mods'] ?? null));
+
         return response()->json([
-            'results' => $catalogue->search($modDomain, $baseTags, $validated['q'] ?? '', itemClass: $itemClass),
+            'results' => $catalogue->search(
+                $modDomain,
+                $baseTags,
+                $validated['q'] ?? '',
+                itemClass: $itemClass,
+                rarity: $validated['rarity'] ?? null,
+                augmentTags: $augmentTags,
+                desecratedTaken: $desecratedTaken,
+            ),
         ]);
     }
 
@@ -113,17 +131,17 @@ class PlannerReferenceController extends Controller
     }
 
     /**
-     * Parse the comma-separated `categories` query parameter into a clean list.
+     * Parse a comma-separated query parameter (`categories`, `runes`, `mods`) into a clean list.
      *
      * @return list<string>
      */
-    private function categoryList(?string $categories): array
+    private function commaList(?string $list): array
     {
-        if ($categories === null) {
+        if ($list === null) {
             return [];
         }
 
-        return array_values(array_filter(array_map(trim(...), explode(',', $categories))));
+        return array_values(array_filter(array_map(trim(...), explode(',', $list))));
     }
 
     /**

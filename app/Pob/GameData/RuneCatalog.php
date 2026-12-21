@@ -8,8 +8,8 @@ namespace App\Pob\GameData;
  * The augment (rune / soul core / idol) catalogue keyed by display name, as the
  * rune-extractor writes it to `ggpk/runes.json`.
  *
- * @phpstan-type Augment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool}
- * @phpstan-type StoredAugment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, icon?: ?string}
+ * @phpstan-type Augment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>}
+ * @phpstan-type StoredAugment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>, icon?: ?string}
  */
 final class RuneCatalog
 {
@@ -43,6 +43,62 @@ final class RuneCatalog
         }
 
         return $this->runes()[$name] ?? null;
+    }
+
+    /**
+     * The tags the named augments give an item of the base (item-core's `augmentTags`):
+     * those of their slots that apply to it, each once - a warping rune's `soul` on a body
+     * armour. A name the data lacks gives none.
+     *
+     * @param  array{itemClass: ?string, socketsAs: ?string, classFlags: list<string>|null}  $base
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    public function augmentTags(array $base, array $names): array
+    {
+        $tags = [];
+
+        foreach ($names as $name) {
+            $augment = $this->data($name);
+            $slots = $augment === null ? [] : self::augmentSlots($base, $augment);
+
+            foreach ($augment['itemTags'] ?? [] as $given) {
+                if (in_array($given['slot'], $slots, true)) {
+                    array_push($tags, ...$given['tags']);
+                }
+            }
+        }
+
+        return array_values(array_unique($tags));
+    }
+
+    /**
+     * The slots of an augment that apply to a base (item-core's `augmentSlots`): those
+     * whose item classes take the base's class, those whose flag the class has ("Martial
+     * Weapon" a `WEAPON`), and one that names neither ("All Equipment"), which applies to
+     * any. Jewellery socketable as other gear takes augments as that gear, which is armour.
+     *
+     * @param  array{itemClass: ?string, socketsAs: ?string, classFlags: list<string>|null}  $base
+     * @param  Augment  $augment
+     * @return list<string>
+     */
+    private static function augmentSlots(array $base, array $augment): array
+    {
+        $itemClass = $base['socketsAs'] ?? $base['itemClass'];
+        $classFlags = $base['socketsAs'] !== null ? ['ARMOUR'] : ($base['classFlags'] ?? []);
+        $slots = [];
+
+        foreach ($augment['slotClasses'] ?? [] as $slot => $classes) {
+            $flag = $augment['slotFlags'][$slot] ?? null;
+
+            if (($classes === [] && $flag === null)
+                || ($itemClass !== null && in_array($itemClass, $classes, true))
+                || ($flag !== null && in_array($flag, $classFlags, true))) {
+                $slots[] = (string) $slot;
+            }
+        }
+
+        return $slots;
     }
 
     /**

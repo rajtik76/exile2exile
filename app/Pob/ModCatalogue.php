@@ -26,40 +26,27 @@ use Illuminate\Support\Facades\Storage;
  */
 final class ModCatalogue
 {
-    /** Most prefixes and most suffixes an item of each rarity may carry. */
     /**
      * Derived-index cache schema. Bump when an index's SHAPE changes (not its data),
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged.
      */
-    public const string CACHE_SCHEMA = 'v1';
+    public const string CACHE_SCHEMA = 'v2';
 
+    /** Most prefixes and most suffixes an item of each rarity may carry. */
     private const array MODS_PER_TYPE = ['normal' => 0, 'magic' => 1, 'rare' => 3];
 
-    /**
-     * Spawn-weight tags carried by desecrated affixes ("Soul Influence" mods and the
-     * breach-desecration mods of the desecrated mod domain). They never roll naturally -
-     * their default weight is zero - but the Well of Souls puts them on ordinary rares,
-     * so a base accepts the tags as if it carried them itself. A mod that zeroes a
-     * base's own tag ahead of them stays excluded (the zero matches first).
-     */
-    private const array DESECRATED_TAGS = ['soul', 'breach_desecration'];
+    /** `Mod.domain` of the desecrated mods, which the Well of Souls reveals (mod-extractor's `isDesecrated`). */
+    private const string DESECRATED_DOMAIN = 'Unveiled';
 
     /**
-     * The spawn-weight tag prefix of Kalguuran genesis-tree affixes (`genesis_tree_caster`,
-     * `genesis_tree_minion`, …). Same craft-only pattern as {@see DESECRATED_TAGS}: the
-     * genesis tree puts them on ordinary rares, so a base accepts the tags as its own,
-     * and an earlier zero on one of the base's tags still excludes the mod.
+     * Spawn-weight tags no game table gives an item, which the planner counts every item
+     * as carrying: the Kalguuran genesis tree's (`genesis_tree_caster`, …, by this prefix)
+     * and `breach_desecration`, the tag the desecrated GenesisTree* mods roll on.
      */
     private const string GENESIS_TAG_PREFIX = 'genesis_tree_';
 
-    /**
-     * Spawn-weight tags of boss-influence affix families (BerserkInfluence,
-     * MarksmanInfluence, DestructionInfluence, DecayInfluence, TimeInfluence). Same
-     * craft-only pattern again: influence puts them on ordinary rares, no base carries
-     * the tags itself.
-     */
-    private const array INFLUENCE_TAGS = ['berserking', 'marksman', 'destruction', 'decay', 'chronomancy'];
+    private const string BREACH_DESECRATION_TAG = 'breach_desecration';
 
     /**
      * @var list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
@@ -149,51 +136,46 @@ final class ModCatalogue
     }
 
     /**
-     * Search the affixes that can roll on a base (its {@see IconResolver::itemTags}),
-     * grouped into tier ladders. Each group is one affix (a GGG ModType) with its tiers
-     * ascending; the search matches the affix wording (numbers ignored), ranked prefix
-     * matches first. When the query is empty every compatible group is returned.
+     * Search the affixes that go on an item (see {@see goesOn}), grouped into tier ladders.
+     * Each group is one affix (a GGG ModType) with its tiers ascending; the search matches
+     * the affix wording (numbers ignored), ranked prefix matches first. When the query is
+     * empty every compatible group is returned.
      *
-     * Tiers that only reach the base through desecration (the Well of Souls) are flagged
-     * `desecrated`, tiers only an essence can put there `essence`, tiers only the
-     * Kalguuran genesis tree can put there `genesis`, and tiers only boss influence can
-     * put there `influence`, so callers can rank or badge them apart from naturally
-     * rolling affixes.
+     * Tiers that only desecration puts on the item (the Well of Souls) are flagged
+     * `desecrated`, tiers only an essence can put there `essence`, tiers only the Kalguuran
+     * genesis tree can put there `genesis`, and tiers only a rune's tag lets in (a warping
+     * rune's `soul` on a body armour) `influence`, so callers can rank or badge them apart
+     * from naturally rolling affixes.
      *
      * @param  ?string  $modDomain  the base's mod domain; null = match none
      * @param  list<string>  $baseTags  the base's mod-matching tags; empty = match none
      * @param  ?string  $itemClass  the base's GGPK item class, which a mod's sources name; null = lenient
-     * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, desecrated: bool, essence: bool, genesis: bool, influence: bool, ladder: bool}>}>
+     * @param  ?string  $rarity  the item's rarity, which desecration needs rare; null = lenient
+     * @param  list<string>  $augmentTags  the tags the item's runes give it (see {@see IconResolver::itemTags})
+     * @param  bool  $desecratedTaken  the item already has the one desecrated mod it may carry
+     * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, desecrated: bool, essence: bool, genesis: bool, influence: bool}>}>
      */
-    public function search(?string $modDomain, array $baseTags, string $query, int $limit = 60, ?string $itemClass = null): array
+    public function search(?string $modDomain, array $baseTags, string $query, int $limit = 60, ?string $itemClass = null, ?string $rarity = null, array $augmentTags = [], bool $desecratedTaken = false): array
     {
         if ($modDomain === null || $baseTags === []) {
             return [];
         }
 
         $terms = TextSearch::terms($query);
+        $tags = [...$baseTags, ...$augmentTags];
         $groups = [];
 
-        // Ladders with a naturally rolling tier on this base, precomputed so the
-        // desecration-bump fallback (see canRollOn) doesn't rescan the catalogue for
-        // every gated-out tier.
-        $naturalLadders = [];
-
         foreach ($this->all() as $mod) {
-            if ($mod['domain'] === $modDomain
-                && ($mod['group'] ?? null) !== null
-                && ($this->matchingWeight($mod, $baseTags)['weight'] ?? 0) > 0) {
-                $naturalLadders[$mod['group'].'|'.$mod['type']] = true;
-            }
-        }
+            $desecrated = self::isDesecrated($mod);
 
-        foreach ($this->all() as $mod) {
-            if (! $this->canRollOn($mod, $modDomain, $baseTags, $itemClass, $naturalLadders)) {
+            if (($desecrated && $desecratedTaken) || ! $this->goesOn($mod, $modDomain, $tags, $itemClass, $rarity)) {
                 continue;
             }
 
             $key = ($mod['group'] ?? $mod['id']).'|'.$mod['type'];
-            $source = $this->rollsNaturally($mod, $baseTags) ? null : $this->fittingSource($mod, $baseTags, $itemClass);
+            $natural = $this->canRoll($mod, $modDomain, $tags);
+            $source = $natural || $desecrated ? null : $this->fittingSource($mod, $tags, $itemClass);
+            $tag = self::matchingWeight($mod, $tags)['tag'] ?? '';
 
             $groups[$key] ??= [
                 'group' => $mod['group'] ?? $mod['id'],
@@ -216,17 +198,10 @@ final class ModCatalogue
                 'rolls' => $mod['rolls'],
                 ...self::tooltipFields($mod),
                 'families' => $mod['families'],
-                // A weight-gated-out tier no source puts there reached the base through
-                // the ladder fallback, which is desecration's doing (a tier bump past the
-                // natural ceiling).
-                'desecrated' => $this->isDesecratedOnly($mod, $baseTags)
-                    || ($source === null && ! $this->rollsNaturally($mod, $baseTags)),
+                'desecrated' => $desecrated,
                 'essence' => $source === 'essence',
-                'genesis' => $this->isGenesisOnly($mod, $baseTags),
-                'influence' => $this->isInfluenceOnly($mod, $baseTags),
-                // Reached only through the ladder fallback: callers preferring a
-                // directly gated variant (e.g. the import's reverse-match) rank these last.
-                'ladder' => $source === null && ! $this->rollsNaturally($mod, $baseTags),
+                'genesis' => $natural && str_starts_with($tag, self::GENESIS_TAG_PREFIX),
+                'influence' => $natural && in_array($tag, $augmentTags, true) && ! in_array($tag, $baseTags, true),
             ];
         }
 
@@ -253,6 +228,16 @@ final class ModCatalogue
     }
 
     /**
+     * Whether any of the mod ids is a desecrated mod (mod-extractor's `isDesecrated`).
+     *
+     * @param  list<string>  $modIds
+     */
+    public function hasDesecrated(array $modIds): bool
+    {
+        return array_any($modIds, fn (string $id): bool => isset($this->index()[$id]) && self::isDesecrated($this->index()[$id]));
+    }
+
+    /**
      * Validate an item's author modifiers against the game's rules, returning one message
      * per broken rule (empty when legal). Enforced: per-rarity prefix/suffix counts
      * (normal 0, magic 1+1, rare 3+3), one modifier per mutual-exclusion family, each
@@ -269,9 +254,11 @@ final class ModCatalogue
      * @param  ?string  $modDomain  the base's mod domain, or null when no base is chosen
      * @param  list<string>  $baseTags  the base's tags, or empty when no base is chosen
      * @param  ?string  $itemClass  the base's GGPK item class, which a mod's sources name; null = lenient
+     * @param  list<string>  $augmentTags  the tags the item's runes give it (see {@see IconResolver::itemTags})
+     * @param  bool  $corrupted  a corrupted item may carry more than one desecrated mod (Omen of Putrefaction)
      * @return list<string>
      */
-    public function modErrors(string $rarity, array $stats, ?string $modDomain = null, array $baseTags = [], ?string $itemClass = null): array
+    public function modErrors(string $rarity, array $stats, ?string $modDomain = null, array $baseTags = [], ?string $itemClass = null, array $augmentTags = [], bool $corrupted = false): array
     {
         if ($rarity === 'unique' || $stats === []) {
             return [];
@@ -280,6 +267,7 @@ final class ModCatalogue
         $errors = [];
         $counts = ['prefix' => 0, 'suffix' => 0];
         $families = [];
+        $desecrated = 0;
         $maxPerType = self::MODS_PER_TYPE[$rarity] ?? 0;
 
         foreach ($stats as $stat) {
@@ -306,9 +294,17 @@ final class ModCatalogue
                 $errors[] = "A modifier's value is outside its tier's range.";
             }
 
-            if ($baseTags !== [] && ! $this->canRollOn($mod, $modDomain, $baseTags, $itemClass)) {
+            // The rarity is read off the mod count (see PlanItemSchema::rarityOf), which
+            // cannot tell a rare of two mods from a magic item: desecration is not held to rare here.
+            if ($baseTags !== [] && ! $this->goesOn($mod, $modDomain, [...$baseTags, ...$augmentTags], $itemClass, null)) {
                 $errors[] = 'A modifier cannot roll on this base type.';
             }
+
+            $desecrated += self::isDesecrated($mod) ? 1 : 0;
+        }
+
+        if ($desecrated > 1 && ! $corrupted) {
+            $errors[] = 'Only a corrupted item carries more than one desecrated modifier.';
         }
 
         if ($rarity === 'normal') {
@@ -329,79 +325,87 @@ final class ModCatalogue
     }
 
     /**
-     * Whether a mod can land on an item: its GGPK domain must match the base's (a base
-     * only takes mods of its own `modDomain`), and then the first of its spawn weights
-     * whose tag the item has (or `default`, or the desecration tag) must be positive.
-     * The domain gate is first and non-optional - mods of foreign domains (Monster,
-     * Heist, …) carry a positive default weight and would otherwise leak through the
-     * tag gate alone.
+     * Whether a mod goes on an item, as mod-extractor's `goesOn` reads it: it rolls there
+     * ({@see canRoll}), desecration puts it there ({@see canDesecrate}), or one of its
+     * `sources` puts it there and it is of the item's domain - an essence's, or the
+     * catalogue's own (the Runeforged gloves pool, trade-verified mods).
      *
-     * A mod its weights keep off goes on where one of its `sources` puts it
-     * (mod-extractor's `ModSource`, `sourceFits`: the base's item class is one of the
-     * source's, and the base has one of its tags where it names any): an essence's, or
-     * the catalogue's own (the Runeforged gloves pool, trade-verified mods). A null
-     * $itemClass (no base chosen, or a caller without class data) is lenient.
-     *
-     * Any other weight-gated-out tier, one without sources, falls back to its ladder:
-     * desecration bumps a mod past its natural ceiling, either into a tier that zeroes the
-     * slot's own tag (gloves take "% increased Energy Shield" to T4 naturally, the Well of
-     * Souls to T5+) or into a tier with no positive weight at all (Dexterity T9). Such a
-     * tier still lands wherever a sibling tier of the same ladder rolls naturally.
-     *
-     * @param  array{id: string, domain: string, group: ?string, type: string, spawnWeights: list<array{tag: string, weight: int}>, sources?: list<ModSource>, itemClasses?: list<string>}  $mod
-     * @param  list<string>  $baseTags
-     * @param  ?array<string, true>  $naturalLadders  precomputed "group|type" keys with a
-     *                                                naturally rolling tier on the base; null = scan per mod
+     * @param  array{domain: string, spawnWeights: list<array{tag: string, weight: int}>, sources?: list<ModSource>, itemClasses?: list<string>}  $mod
+     * @param  list<string>  $tags  the item's tags: its base's and its runes'
      */
-    private function canRollOn(array $mod, ?string $modDomain, array $baseTags, ?string $itemClass = null, ?array $naturalLadders = null): bool
+    private function goesOn(array $mod, ?string $modDomain, array $tags, ?string $itemClass, ?string $rarity): bool
     {
-        if ($mod['domain'] !== $modDomain) {
-            return false;
-        }
-
-        if ($this->rollsNaturally($mod, $baseTags)) {
-            // Data from before sources gave a pool a weight on a tag every equipment class
-            // shares (runeforged) and kept it to its itemClasses.
-            return isset($mod['sources']) || ($mod['itemClasses'] ?? []) === [] || $this->fittingSource($mod, $baseTags, $itemClass) !== null;
-        }
-
-        if (self::sourcesOf($mod) !== []) {
-            return $this->fittingSource($mod, $baseTags, $itemClass) !== null;
-        }
-
-        if (($mod['group'] ?? null) === null) {
-            return false;
-        }
-
-        return $naturalLadders !== null
-            ? isset($naturalLadders[$mod['group'].'|'.$mod['type']])
-            : $this->ladderRollsOn($mod, $baseTags);
+        return ($this->canRoll($mod, $modDomain, $tags) && $this->keptToClasses($mod, $tags, $itemClass))
+            || self::canDesecrate($mod, $tags, $rarity)
+            || ($mod['domain'] === $modDomain && $this->fittingSource($mod, $tags, $itemClass) !== null);
     }
 
     /**
-     * Whether the first of the mod's spawn weights whose tag the base has is positive.
+     * Whether a mod rolls on an item (mod-extractor's `canRoll`): its domain is the
+     * item's - a base only takes mods of its own `modDomain`, and mods of foreign domains
+     * (Monster, Heist, …) carry a positive default weight - and its spawn weight there is
+     * above 0.
      *
-     * @param  array{spawnWeights: list<array{tag: string, weight: int}>}  $mod
-     * @param  list<string>  $baseTags
+     * @param  array{domain: string, spawnWeights: list<array{tag: string, weight: int}>}  $mod
+     * @param  list<string>  $tags
      */
-    private function rollsNaturally(array $mod, array $baseTags): bool
+    private function canRoll(array $mod, ?string $modDomain, array $tags): bool
     {
-        return ($this->matchingWeight($mod, $baseTags)['weight'] ?? 0) > 0;
+        return $mod['domain'] === $modDomain && (self::matchingWeight($mod, $tags)['weight'] ?? 0) > 0;
     }
 
     /**
-     * How the first of the mod's sources that puts it on the base is known ("essence",
-     * "trade listing", ...), or null when none does: the base's item class is one of the
-     * source's, and the base has one of its tags where it names any.
+     * Whether a mod that rolls on the item fits its item class: data from before mod
+     * sources gave a pool a weight on a tag every equipment class shares (runeforged)
+     * and kept it to its `itemClasses`.
      *
      * @param  array{sources?: list<ModSource>, itemClasses?: list<string>}  $mod
-     * @param  list<string>  $baseTags
+     * @param  list<string>  $tags
      */
-    private function fittingSource(array $mod, array $baseTags, ?string $itemClass): ?string
+    private function keptToClasses(array $mod, array $tags, ?string $itemClass): bool
+    {
+        return isset($mod['sources']) || ($mod['itemClasses'] ?? []) === [] || $this->fittingSource($mod, $tags, $itemClass) !== null;
+    }
+
+    /**
+     * Whether desecration puts a mod on an item (mod-extractor's `canDesecrate`): a
+     * desecrated mod whose spawn weight there is above 0, whatever the item's domain, on
+     * a rare item where the rarity is known.
+     *
+     * @param  array{domain: string, spawnWeights: list<array{tag: string, weight: int}>}  $mod
+     * @param  list<string>  $tags
+     */
+    private static function canDesecrate(array $mod, array $tags, ?string $rarity): bool
+    {
+        return self::isDesecrated($mod)
+            && ($rarity === null || $rarity === 'rare')
+            && (self::matchingWeight($mod, $tags)['weight'] ?? 0) > 0;
+    }
+
+    /**
+     * Whether a mod is a desecrated one (mod-extractor's `isDesecrated`).
+     *
+     * @param  array{domain: string}  $mod
+     */
+    private static function isDesecrated(array $mod): bool
+    {
+        return $mod['domain'] === self::DESECRATED_DOMAIN;
+    }
+
+    /**
+     * How the first of the mod's sources that puts it on the item is known ("essence",
+     * "trade listing", ...), or null when none does (mod-extractor's `sourceFits`): the
+     * item's class is one of the source's, and the item has one of its tags where it names
+     * any. A null $itemClass (no base chosen) lets any source's class fit.
+     *
+     * @param  array{sources?: list<ModSource>, itemClasses?: list<string>}  $mod
+     * @param  list<string>  $tags
+     */
+    private function fittingSource(array $mod, array $tags, ?string $itemClass): ?string
     {
         foreach (self::sourcesOf($mod) as $source) {
             $classFits = $itemClass === null || in_array($itemClass, $source['itemClasses'], true);
-            $tagFits = ! isset($source['tags']) || array_intersect($source['tags'], $baseTags) !== [];
+            $tagFits = ! isset($source['tags']) || array_intersect($source['tags'], $tags) !== [];
 
             if ($classFits && $tagFits) {
                 return $source['source'];
@@ -430,86 +434,27 @@ final class ModCatalogue
     }
 
     /**
-     * Whether a sibling tier of the mod's own ladder (same group, generation type and
-     * domain) rolls naturally on the base - the gate a desecration-bumped tier inherits.
-     *
-     * @param  array{id: string, domain: string, group: ?string, type: string}  $mod
-     * @param  list<string>  $baseTags
-     */
-    private function ladderRollsOn(array $mod, array $baseTags): bool
-    {
-        if (($mod['group'] ?? null) === null) {
-            return false;
-        }
-
-        return array_any($this->all(), fn ($sibling) => $sibling['id'] !== $mod['id']
-            && ($sibling['group'] ?? null) === $mod['group']
-            && $sibling['type'] === $mod['type']
-            && $sibling['domain'] === $mod['domain']
-            && ($this->matchingWeight($sibling, $baseTags)['weight'] ?? 0) > 0);
-    }
-
-    /**
-     * The first spawn weight whose tag the item has - `default` and the craft-only tags
-     * (desecration, genesis tree) count as always carried - or null when none matches.
-     * First-match order is GGG's own semantics: an earlier zero for one of the base's
-     * tags excludes the mod even when a later tag would allow it.
+     * The first spawn weight whose tag the item has (mod-extractor's `spawnWeight`), or
+     * null when none matches. Every item has `default` and the tags no game table gives it
+     * ({@see GENESIS_TAG_PREFIX}). First-match order is GGG's own semantics: an earlier
+     * zero for one of the item's tags excludes the mod even when a later tag would allow it.
      *
      * @param  array{spawnWeights: list<array{tag: string, weight: int}>}  $mod
-     * @param  list<string>  $baseTags
+     * @param  list<string>  $tags
      * @return array{tag: string, weight: int}|null
      */
-    private function matchingWeight(array $mod, array $baseTags): ?array
+    private static function matchingWeight(array $mod, array $tags): ?array
     {
         foreach ($mod['spawnWeights'] as $weight) {
             if ($weight['tag'] === 'default'
-                || in_array($weight['tag'], self::DESECRATED_TAGS, true)
+                || $weight['tag'] === self::BREACH_DESECRATION_TAG
                 || str_starts_with($weight['tag'], self::GENESIS_TAG_PREFIX)
-                || in_array($weight['tag'], self::INFLUENCE_TAGS, true)
-                || in_array($weight['tag'], $baseTags, true)) {
+                || in_array($weight['tag'], $tags, true)) {
                 return $weight;
             }
         }
 
         return null;
-    }
-
-    /**
-     * Whether the mod reaches this base only through the Kalguuran genesis tree - the
-     * weight that lets it in is a genesis tag's, not one of the base's own tags.
-     *
-     * @param  array{spawnWeights: list<array{tag: string, weight: int}>}  $mod
-     * @param  list<string>  $baseTags
-     */
-    private function isGenesisOnly(array $mod, array $baseTags): bool
-    {
-        return str_starts_with($this->matchingWeight($mod, $baseTags)['tag'] ?? '', self::GENESIS_TAG_PREFIX);
-    }
-
-    /**
-     * Whether the mod reaches this base only through desecration - it comes from the
-     * desecrated mod domain (the catalogue's `desecrated` flag), or the weight that
-     * lets it in is the desecration tag's, not one of the base's own tags.
-     *
-     * @param  array{spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool}  $mod
-     * @param  list<string>  $baseTags
-     */
-    private function isDesecratedOnly(array $mod, array $baseTags): bool
-    {
-        return ($mod['desecrated'] ?? false) === true
-            || in_array($this->matchingWeight($mod, $baseTags)['tag'] ?? '', self::DESECRATED_TAGS, true);
-    }
-
-    /**
-     * Whether the mod reaches this base only through boss influence - the weight that
-     * lets it in is an influence tag's, not one of the base's own tags.
-     *
-     * @param  array{spawnWeights: list<array{tag: string, weight: int}>}  $mod
-     * @param  list<string>  $baseTags
-     */
-    private function isInfluenceOnly(array $mod, array $baseTags): bool
-    {
-        return in_array($this->matchingWeight($mod, $baseTags)['tag'] ?? '', self::INFLUENCE_TAGS, true);
     }
 
     /**
@@ -670,7 +615,14 @@ final class ModCatalogue
             }
 
             /** @var list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}> $decoded */
-            return $decoded;
+            // Data from before the catalogue kept a desecrated mod's own domain wrote it
+            // under "Item" with a `desecrated` flag.
+            return array_map(
+                static fn (array $mod): array => ($mod['desecrated'] ?? false) === true
+                    ? ['domain' => self::DESECRATED_DOMAIN] + $mod
+                    : $mod,
+                $decoded,
+            );
         });
     }
 

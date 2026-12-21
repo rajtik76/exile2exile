@@ -68,6 +68,8 @@ beforeEach(function () {
             'resources/poe2/ggpk/runes.json' => [
                 'Desert Soul Core' => ['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage'], 'bonded' => [], 'type' => 'Soul Core', 'icon' => 'Runes/Desert.png'],
                 'Lesser Desert Rune' => ['levelRequirement' => null, 'effects' => ['Armour: +10% to Fire Resistance'], 'bonded' => ['Armour: +20 to maximum Life'], 'type' => 'Rune'],
+                // A warping rune: its body armour slot gives the item the soul tag.
+                "Medved's Tending" => ['levelRequirement' => null, 'effects' => ['Body Armours: Allows Soul Modifiers'], 'bonded' => [], 'type' => 'Rune', 'slotClasses' => ['Body Armours' => ['Body Armour']], 'slotFlags' => ['Body Armours' => null], 'itemTags' => [['slot' => 'Body Armours', 'tags' => ['soul']]]],
             ],
             'public/tree/current/data.json' => [
                 'nodes' => [
@@ -199,6 +201,14 @@ it("resolves a rune's stats and its icon from the matching SoulCore base", funct
         ->and($resolver->runeData('Not A Rune'))->toBeNull()
         ->and($resolver->runeData(null))->toBeNull()
         ->and($resolver->runeIcon('Desert Soul Core'))->toBe('/icons/poe2/Runes/Desert.png');
+});
+
+it('gives an item the tags of the runes whose slot applies to its base', function () {
+    $resolver = new IconResolver;
+
+    expect($resolver->augmentTags('Strider Vest', ["Medved's Tending", 'Lesser Desert Rune', 'Not A Rune']))->toBe(['soul'])
+        ->and($resolver->augmentTags('Gilded Circlet', ["Medved's Tending"]))->toBe([])
+        ->and($resolver->augmentTags('Not A Base', ["Medved's Tending"]))->toBe([]);
 });
 
 it('labels a rune reference with the type the extractor gives it', function () {

@@ -291,6 +291,7 @@ final class PobPlanMapper
     {
         $rarity = $this->rarity($item->rarity);
         $isUnique = $rarity === 'unique';
+        $sockets = $this->sockets($item);
         $base = $this->baseReference($item, $isUnique);
         $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id']) : null;
         // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant) as its
@@ -323,10 +324,10 @@ final class PobPlanMapper
                 'energyShield' => $item->energyShield ?? 0,
                 'block' => $item->block ?? 0,
             ],
-            'stats' => $isUnique ? [] : $this->matchMods($item, $rarity, $slotKey),
+            'stats' => $isUnique ? [] : $this->matchMods($item, $rarity, $slotKey, $sockets),
             'uniqueMods' => $definition !== null ? $this->matchUniqueMods($item, $base['id'], $picks, $slotKey) : [],
             'picks' => $picks,
-            'sockets' => $this->sockets($item),
+            'sockets' => $sockets,
         ];
     }
 
@@ -378,9 +379,10 @@ final class PobPlanMapper
      * literal wording), so nothing the author's item actually carries is ever silently
      * lost - only genuinely blank input produces an empty list.
      *
+     * @param  list<array{type: string, id: string}|null>  $sockets  its runes, which give it tags
      * @return list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
      */
-    private function matchMods(EquippedItem $item, string $rarity, string $slotKey): array
+    private function matchMods(EquippedItem $item, string $rarity, string $slotKey, array $sockets): array
     {
         $result = $this->affixMatcher->match(
             $item->explicitMods(),
@@ -389,6 +391,8 @@ final class PobPlanMapper
             $this->icons->itemClass($item->baseType),
             self::MODS_PER_TYPE[$rarity] ?? 0,
             in_array($slotKey, self::CATALYST_SLOTS, true),
+            $this->icons->augmentTags($item->baseType, PlanItemSchema::runeNames(['sockets' => $sockets])),
+            $rarity,
         );
 
         return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];

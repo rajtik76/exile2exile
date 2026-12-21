@@ -323,6 +323,23 @@ final class PlanItemSchema
     }
 
     /**
+     * The names of the runes in an item's sockets, in order: what gives it a warping
+     * rune's tags (see {@see IconResolver::augmentTags}).
+     *
+     * @param  array<array-key, mixed>  $item  the item's raw shape (untrusted)
+     * @return list<string>
+     */
+    public static function runeNames(array $item): array
+    {
+        $sockets = is_array($item['sockets'] ?? null) ? $item['sockets'] : [];
+
+        return array_values(array_filter(array_map(
+            static fn (mixed $socket): ?string => is_array($socket) && ($socket['type'] ?? null) === 'rune' && is_string($socket['id'] ?? null) ? $socket['id'] : null,
+            $sockets,
+        )));
+    }
+
+    /**
      * An item's rarity, derived from its base and stats - never taken from the author's
      * own `rarity` input, so it can't drift out of sync with what the item actually
      * carries (or be forged to dodge a rarity-gated rule, see {@see itemErrors}). Mirrors

@@ -26,6 +26,17 @@ function prefix(id: string, family: string): ModInfo {
 const MODS: ModMap = {
     Life1: { ...prefix('Life1', 'Life'), rawRolls: undefined },
     Mana1: { ...prefix('Mana1', 'Mana'), rawRolls: undefined },
+    Bone1: {
+        ...prefix('Bone1', 'Bone'),
+        rawRolls: undefined,
+        domain: 'Unveiled',
+    },
+    Bone2: {
+        ...prefix('Bone2', 'Marrow'),
+        rawRolls: undefined,
+        domain: 'Unveiled',
+        type: 'suffix',
+    },
 };
 
 const VEST = baseReference('Plate Vest', {
@@ -98,4 +109,20 @@ test('an item whose mods do not say where they roll cannot be checked', () => {
     expect(
         itemProblems(vest('magic', [stat('Life1')]), MAP, { Life1: old }, null),
     ).toBeNull();
+});
+
+test('an item with a desecrated mod is rare, one desecrated mod unless corrupted', () => {
+    // One mod reads as magic; a bone desecrates a rare item only.
+    expect(
+        itemProblems(vest('magic', [stat('Bone1')]), MAP, MODS, null),
+    ).toEqual([]);
+
+    const two = vest('rare', [stat('Bone1'), stat('Bone2')]);
+
+    expect(itemProblems(two, MAP, MODS, null)).toEqual([
+        expect.objectContaining({ id: 'Bone2', problem: 'limit' }),
+    ]);
+    expect(itemProblems({ ...two, corrupted: true }, MAP, MODS, null)).toEqual(
+        [],
+    );
 });

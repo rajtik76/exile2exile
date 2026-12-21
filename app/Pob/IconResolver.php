@@ -210,6 +210,20 @@ final readonly class IconResolver
     }
 
     /**
+     * The tags the runes in an item's sockets give it (see {@see RuneCatalog::augmentTags}),
+     * beside its base's {@see itemTags}. Empty for an unknown base.
+     *
+     * @param  list<string>  $runes
+     * @return list<string>
+     */
+    public function augmentTags(?string $baseType, array $runes): array
+    {
+        $base = $runes === [] ? null : $this->items->augmentBase($baseType);
+
+        return $base === null ? [] : $this->runes->augmentTags($base, $runes);
+    }
+
+    /**
      * A base type's GGPK mod domain (see {@see ItemCatalog::modDomain}).
      */
     public function itemModDomain(?string $baseType): ?string
