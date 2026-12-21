@@ -209,6 +209,8 @@ export default function SlotEditor({
     // Its jewel sockets: a unique's own (Tabula Rasa's six), those an augment makes.
     const jewelSockets =
         itemInstance(item, map, mods, descriptions)?.jewels?.length ?? 0;
+    // Jewels past its sockets (a plan from before its base changed) are listed to take out.
+    const jewelRows = Math.max(jewelSockets, item.jewels?.length ?? 0);
     const maxQuality = limits.quality;
     const runes = resolveRunes(item.sockets, map, dollBase(reference, null));
 
@@ -240,14 +242,29 @@ export default function SlotEditor({
     // author fixes it (or clears the slot) first, so a broken item never reaches the
     // form. The server re-validates the whole request on submit either way.
     const problems = itemProblems(item, map, mods, descriptions);
-    const errors = itemErrors(
-        item,
-        limits,
-        reference,
-        problems
-            ? problemMessages(problems, { ...reference?.uniqueMods, ...mods })
-            : null,
-    );
+    const errors = [
+        ...itemErrors(
+            item,
+            limits,
+            reference,
+            problems
+                ? problemMessages(problems, {
+                      ...reference?.uniqueMods,
+                      ...mods,
+                  })
+                : null,
+        ),
+        // Mirrors PlanRequest::jewelErrors: no jewel past the item's jewel sockets.
+        ...((item.jewels ?? []).some(
+            (jewel, index) => jewel !== null && index >= jewelSockets,
+        )
+            ? [
+                  jewelSockets === 0
+                      ? 'This item has no jewel sockets.'
+                      : `This item has ${jewelSockets} jewel sockets.`,
+              ]
+            : []),
+    ];
     const doneDisabled = errors.length > 0 || hasInvalidInput;
 
     // Unlike Done, closing (✕ / Esc / clicking the backdrop) always works - Cancel
@@ -926,7 +943,7 @@ export default function SlotEditor({
                                     </>
                                 )}
 
-                            {jewelSockets > 0 && (
+                            {jewelRows > 0 && (
                                 <>
                                     <Divider />
                                     <EditorSection
@@ -936,7 +953,7 @@ export default function SlotEditor({
                                     >
                                         <div className="flex flex-col gap-1.5">
                                             {Array.from(
-                                                { length: jewelSockets },
+                                                { length: jewelRows },
                                                 (_, index) => {
                                                     const jewel =
                                                         item.jewels?.[index] ??

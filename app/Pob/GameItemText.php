@@ -28,6 +28,9 @@ final readonly class GameItemText
     /** Whole lines that flag the item, never a mod of it. */
     private const array FLAG_LINES = ['Corrupted', 'Sanctified', 'Mirrored', 'Unidentified', 'Twice Corrupted'];
 
+    /** Lines among the mods that say something of the item and are no mod: a trade note, a jewel's limits. */
+    private const array META_PREFIXES = ['Note:', 'Limited to:', 'Radius:', 'Requires:'];
+
     /** The sources a mod line names after it that are the item's own mods. */
     private const array OWN_SOURCES = ['desecrated', 'fractured', 'crafted'];
 
@@ -124,13 +127,14 @@ final readonly class GameItemText
 
     /**
      * A mod line's text and where it comes from (null: the item's own), or null for a line
-     * that is no mod (a flag, an advanced mod header, a meta line).
+     * that is no mod (a flag, an advanced mod header, a note or a jewel's limits). Any other
+     * `Name: value` line is a mod ("Grants Skill: ...") and goes to the matcher.
      *
      * @return array{0: string, 1: ?string}|null
      */
     private static function modLine(string $line): ?array
     {
-        if (in_array($line, self::FLAG_LINES, true) || str_starts_with($line, '{') || preg_match('/^[A-Za-z ]+:\s/', $line) === 1) {
+        if (in_array($line, self::FLAG_LINES, true) || str_starts_with($line, '{') || array_any(self::META_PREFIXES, static fn (string $prefix): bool => str_starts_with($line, $prefix))) {
             return null;
         }
 
@@ -139,6 +143,11 @@ final readonly class GameItemText
 
         if (preg_match('/^(.*?)\s*\((implicit|rune|enchant|desecrated|fractured|crafted)\)$/', $line, $match) === 1) {
             [, $line, $source] = $match;
+        }
+
+        // The skill an item grants has a section of its own, above its implicits.
+        if ($source === null && str_starts_with($line, 'Grants Skill:')) {
+            $source = 'implicit';
         }
 
         // The advanced form's range after a value: "31(25-34)" is 31.

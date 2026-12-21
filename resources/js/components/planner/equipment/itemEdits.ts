@@ -50,8 +50,9 @@ export function withBasePicked(
         base: { type: picked.type as 'base' | 'unique', id: picked.id },
         stats: picked.type === 'unique' ? [] : item.stats,
         uniqueMods: [],
-        // A new pick starts on each choice's first option.
+        // A new pick starts on each choice's first option, its jewel sockets empty.
         picks: {},
+        jewels: [],
         props: picked.armour
             ? {
                   ...item.props,

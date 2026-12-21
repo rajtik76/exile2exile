@@ -1494,3 +1494,22 @@ test('a jewel socket holds a jewel only', function () {
         ],
     ]))->assertInvalid(['sections.act-1.items.slots.body']);
 });
+
+test('an item holds no more jewels than it has jewel sockets', function () {
+    $this->post(route('planner.store'), planPayload([
+        'sections' => [
+            'act-1' => [
+                'items' => [
+                    'notes' => '',
+                    'entries' => [],
+                    'slots' => [
+                        'body' => [
+                            'base' => ['type' => 'base', 'id' => 'Plate Vest'],
+                            'jewels' => [['base' => ['type' => 'base', 'id' => 'Ruby'], 'stats' => []]],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ]))->assertInvalid(['sections.act-1.items.slots.body']);
+});

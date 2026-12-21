@@ -23,8 +23,8 @@ interface PastedItem {
 /**
  * Paste an item copied in the game (Ctrl+C on it) into the slot. The server reads the text
  * and matches its mods; the item goes in only where it is one the game can have
- * (poe2-toolkit's `assembleItem`) and every line of it was read: otherwise it says what
- * does not fit, and the slot keeps what it had.
+ * (poe2-toolkit's `assembleItem`, which must be able to check it) and every line of it was
+ * read: otherwise it says what does not fit, and the slot keeps what it had.
  */
 export default function GameItemPaste({
     slotKey,
@@ -98,6 +98,10 @@ export default function GameItemPaste({
                 ...unread.map(
                     (line) => `"${line}" is no modifier this item can have.`,
                 ),
+                // Not checked is not fit: an item the rules cannot be read for stays out.
+                ...(problems === null
+                    ? ['This item cannot be checked against the game data.']
+                    : []),
                 ...problemMessages(problems ?? [], {
                     ...Object.values(pasted.references)[0]?.uniqueMods,
                     ...allMods,

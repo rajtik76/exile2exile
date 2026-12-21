@@ -449,10 +449,10 @@ abstract class PlanRequest extends FormRequest
     }
 
     /**
-     * The jewels in an item's jewel sockets: each on a jewel base, its affixes by the
-     * jewel's own rules ({@see ModCatalogue::modErrors}). Whether the item has those
-     * sockets and takes those jewels is poe2-toolkit's rule, checked as the planner puts
-     * the item together.
+     * The jewels in an item's jewel sockets: no more than the sockets it has, each on a
+     * jewel base, its affixes by the jewel's own rules ({@see ModCatalogue::modErrors}).
+     * Which jewels the item takes is poe2-toolkit's rule, checked as the planner puts the
+     * item together.
      *
      * @param  array<string, mixed>  $item
      * @return list<string>
@@ -460,8 +460,19 @@ abstract class PlanRequest extends FormRequest
     private static function jewelErrors(array $item, IconResolver $icons, ModCatalogue $catalogue): array
     {
         $errors = [];
+        $jewels = is_array($item['jewels'] ?? null) ? array_values($item['jewels']) : [];
+        $filled = array_keys(array_filter($jewels, is_array(...)));
 
-        foreach (is_array($item['jewels'] ?? null) ? $item['jewels'] : [] as $jewel) {
+        // Its jewel sockets are its unique's own (Tabula Rasa's six); no other item has any.
+        $base = is_array($item['base'] ?? null) ? $item['base'] : null;
+        $definition = ($base['type'] ?? null) === 'unique' && is_string($base['id'] ?? null) ? $icons->uniqueDefinition($base['id']) : null;
+        $sockets = (int) ($definition['jewelSockets'] ?? 0);
+
+        if ($filled !== [] && max($filled) >= $sockets) {
+            $errors[] = $sockets === 0 ? 'This item has no jewel sockets.' : "This item has {$sockets} jewel sockets.";
+        }
+
+        foreach ($jewels as $jewel) {
             $id = is_array($jewel) && is_string($jewel['base']['id'] ?? null) ? $jewel['base']['id'] : null;
 
             if ($id === null) {
