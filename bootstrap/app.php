@@ -42,10 +42,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
 
-        // Precognitive live-validation requests (e.g. the build import form)
-        // need their validation errors as JSON, not a redirect.
+        // Precognitive live-validation requests and the editor's own JSON calls (the
+        // build import, an item pasted from the game) need their validation errors as
+        // JSON, not a redirect.
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->isAttemptingPrecognition(),
+            fn (Request $request) => $request->is('api/*') || $request->isAttemptingPrecognition() || $request->expectsJson(),
         );
 
         // Render the branded Atlas error page (Inertia `error`) for the HTTP
