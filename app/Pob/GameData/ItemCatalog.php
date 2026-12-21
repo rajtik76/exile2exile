@@ -10,7 +10,7 @@ namespace App\Pob\GameData;
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, rarities?: list<string>|null, modDomain?: ?string}
  * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, rarities: list<string>|null}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>}
  */
@@ -888,6 +888,8 @@ final class ItemCatalog
             'qualityCap' => $int('qualityCap'),
             'socketsAs' => $string('socketsAs'),
             'rarities' => $strings('rarities'),
+            // The domain its affixes roll in: what item-core's assembleItem checks a mod by.
+            'modDomain' => $string('modDomain'),
         ];
     }
 

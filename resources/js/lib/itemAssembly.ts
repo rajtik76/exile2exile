@@ -1,0 +1,182 @@
+/**
+ * A planned item checked by the game's rules as poe2-toolkit's item-core puts an item
+ * together (`assembleItem`): its base or unique, rarity, mods, sockets and jewels. The
+ * editor shows what does not fit; the toolkit holds the rules.
+ */
+
+import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import { assembleItem, ItemPartsError } from '@poe2-toolkit/item-core';
+import type {
+    AssembleData,
+    AssembleMod,
+    ItemInstance,
+    ItemParts,
+    ItemProblem,
+} from '@poe2-toolkit/item-core';
+import type { ModInfo, ModMap } from '@/lib/modLines';
+import { equipmentData, itemInstance } from '@/lib/paperdoll';
+import type { ReferenceMap } from '@/lib/planReferences';
+import type { ItemPlan } from '@/types/planner';
+
+/** A catalogue mod as assembleItem reads it: where it rolls, its raw rolls. */
+function assembleMod(mod: ModInfo): AssembleMod | null {
+    if (mod.domain === undefined || mod.spawnWeights === undefined) {
+        return null;
+    }
+
+    return {
+        domain: mod.domain,
+        generationType: mod.type === 'prefix' ? 'Prefix' : 'Suffix',
+        group: mod.group,
+        level: mod.level,
+        tier: mod.tier,
+        spawnWeights: mod.spawnWeights,
+        families: mod.families,
+        rolls: mod.rawRolls ?? mod.rolls,
+    };
+}
+
+/** An item as item-core holds it, as the parts it is put together from. */
+export function itemParts(instance: ItemInstance): ItemParts {
+    return {
+        ...(instance.unique !== undefined
+            ? { unique: instance.unique, picks: instance.picks }
+            : { base: instance.base, rarity: instance.rarity }),
+        ...(instance.itemLevel !== undefined
+            ? { itemLevel: instance.itemLevel }
+            : {}),
+        ...(instance.quality !== undefined
+            ? { quality: instance.quality }
+            : {}),
+        ...(instance.corrupted ? { corrupted: true } : {}),
+        ...(instance.sanctified ? { sanctified: true } : {}),
+        ...(instance.implicits ? { implicits: instance.implicits } : {}),
+        ...(instance.explicits ? { explicits: instance.explicits } : {}),
+        sockets: instance.sockets,
+        ...(instance.jewels
+            ? {
+                  jewels: instance.jewels.map((jewel) =>
+                      jewel ? itemParts(jewel) : null,
+                  ),
+              }
+            : {}),
+    };
+}
+
+/**
+ * What does not fit in a planned item by the game's rules, or null where it cannot be
+ * checked: no known base, a mod whose data does not say where it rolls (an older era's).
+ */
+export function itemProblems(
+    item: ItemPlan,
+    map: ReferenceMap,
+    mods: ModMap,
+    descriptions: readonly StatDescriptions[] | null,
+): readonly ItemProblem[] | null {
+    const instance = itemInstance(item, map, mods, descriptions);
+
+    if (!instance) {
+        return null;
+    }
+
+    // The runes of data from before rune-extractor 1.6 lack their slots: item-core lets
+    // such an augment in no socket, which is what such data can tell.
+    const equipment = equipmentData([item], map, mods);
+    const data = {
+        ...equipment,
+        mods: { ...equipment.mods },
+    } as unknown as AssembleData & { mods: Record<string, AssembleMod> };
+    const ids = [
+        ...item.stats,
+        ...(item.jewels ?? []).flatMap((jewel) => jewel?.stats ?? []),
+    ].flatMap((stat) => (stat.modId ? [stat.modId] : []));
+
+    for (const id of ids) {
+        const mod = mods[id] ? assembleMod(mods[id]) : null;
+
+        if (!mod) {
+            return null;
+        }
+
+        data.mods[id] = { ...data.mods[id], ...mod };
+    }
+
+    try {
+        assembleItem(data, itemParts(instance));
+
+        return [];
+    } catch (error) {
+        if (error instanceof ItemPartsError) {
+            return error.problems;
+        }
+
+        throw error;
+    }
+}
+
+/** Why a part does not fit, as the editor says it. */
+const PROBLEMS: Record<string, string> = {
+    unknown: 'is not in the game data',
+    'unique-base': 'is not the base of this unique',
+    'not-on-base': 'does not roll on this item',
+    limit: 'is past what the item takes',
+    values: 'has another count of values than its rolls',
+    range: 'is outside its range',
+    family: 'shares a group with another modifier',
+    duplicate: 'is on the item twice',
+    'item-level': 'needs a higher item level',
+    'not-affix': 'is no prefix or suffix',
+    'not-implicit': 'is not an implicit of this base',
+    'not-in-definition': "is not one of this unique's modifiers",
+    definition: 'has a definition that does not fit the game data',
+    'no-socket': 'has no socket there',
+    'socket-bound': 'cannot be replaced',
+    slot: 'does not go in this item',
+    unique: 'does not go in a unique',
+    jewellery: 'does not go in jewellery',
+    corrupted: 'does not go in a corrupted item',
+    only: 'is not the kind this item takes',
+    'not-jewel': 'is not a jewel',
+};
+
+/** The lines of the mods a problem can name: the catalogue's, a unique's own. */
+type ModLines = Readonly<Record<string, { stats: readonly string[] }>>;
+
+/** The part a problem is with, as the editor names it. */
+function partName(problem: ItemProblem, mods: ModLines): string {
+    const text = problem.id ? mods[problem.id]?.stats.join(' / ') : undefined;
+
+    switch (problem.part) {
+        case 'explicit':
+        case 'implicit':
+            return `Modifier "${text ?? problem.id}"`;
+        case 'socket':
+            return `Rune "${problem.id}"`;
+        case 'jewel':
+            return `Jewel ${(problem.index ?? 0) + 1}`;
+        case 'itemLevel':
+            return 'Item level';
+        case 'pick':
+            return `Option "${problem.id}"`;
+        default:
+            return problem.part[0].toUpperCase() + problem.part.slice(1);
+    }
+}
+
+/** A problem of the parts as the editor says it; a jewel's own problems after it. */
+export function problemMessages(
+    problems: readonly ItemProblem[],
+    mods: ModLines,
+): string[] {
+    return problems.flatMap((problem) => {
+        if (problem.problem === 'jewel') {
+            return problemMessages(problem.problems ?? [], mods).map(
+                (message) => `${partName(problem, mods)}: ${message}`,
+            );
+        }
+
+        return [
+            `${partName(problem, mods)} ${PROBLEMS[problem.problem] ?? problem.problem}.`,
+        ];
+    });
+}

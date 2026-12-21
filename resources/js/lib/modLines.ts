@@ -41,6 +41,9 @@ export interface ModInfo {
     rawRolls?: ModRoll[] | null;
     /** Mutual-exclusion group ids - two mods sharing one cannot both be on an item. */
     families: string[];
+    /** The domain it rolls in and its spawn weights: where it rolls (item-core's assembleItem reads them). */
+    domain?: string;
+    spawnWeights?: { tag: string; weight: number }[];
 }
 
 /** Resolved mods keyed by `Mods.Id`. */

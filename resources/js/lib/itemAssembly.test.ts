@@ -1,0 +1,101 @@
+import { expect, test } from 'vitest';
+import { baseReference } from '@/components/planner/paperdollLayout.fixture';
+import { itemProblems, problemMessages } from '@/lib/itemAssembly';
+import type { ModInfo, ModMap } from '@/lib/modLines';
+import { refKey } from '@/lib/planReferences';
+import type { ReferenceMap } from '@/lib/planReferences';
+import type { ItemMod, ItemPlan } from '@/types/planner';
+
+function prefix(id: string, family: string): ModInfo {
+    return {
+        id,
+        name: id,
+        group: family,
+        type: 'prefix',
+        tier: 1,
+        level: 1,
+        stats: [`+(10-19) to ${family}`],
+        rolls: [{ stat: family, min: 10, max: 19 }],
+        rawRolls: null,
+        families: [family],
+        domain: 'Item',
+        spawnWeights: [{ tag: 'default', weight: 1 }],
+    };
+}
+
+const MODS: ModMap = {
+    Life1: { ...prefix('Life1', 'Life'), rawRolls: undefined },
+    Mana1: { ...prefix('Mana1', 'Mana'), rawRolls: undefined },
+};
+
+const VEST = baseReference('Plate Vest', {
+    itemClass: 'Body Armour',
+    inventoryType: 'BodyArmour',
+    modDomain: 'Item',
+});
+
+const MAP: ReferenceMap = {
+    [refKey('base', 'Plate Vest')]: {
+        ...VEST,
+        item: { ...VEST.item!, tags: ['default'] },
+    },
+};
+
+function stat(id: string): ItemMod {
+    return {
+        modId: id,
+        text: '',
+        name: null,
+        type: 'prefix',
+        family: null,
+        tier: null,
+        rolls: null,
+        values: [],
+    };
+}
+
+function vest(rarity: ItemPlan['rarity'], stats: ItemMod[]): ItemPlan {
+    return {
+        rarity,
+        base: { type: 'base', id: 'Plate Vest' },
+        name: '',
+        corrupted: false,
+        itemLevel: null,
+        props: { quality: 0, armour: 0, evasion: 0, energyShield: 0, block: 0 },
+        stats,
+        uniqueMods: [],
+        sockets: [],
+        priority: null,
+    };
+}
+
+test('an item the game can have has no problems', () => {
+    expect(
+        itemProblems(vest('magic', [stat('Life1')]), MAP, MODS, null),
+    ).toEqual([]);
+});
+
+test('a magic item with a second prefix is past what it takes, said of that mod', () => {
+    const problems = itemProblems(
+        vest('magic', [stat('Life1'), stat('Mana1')]),
+        MAP,
+        MODS,
+        null,
+    );
+
+    expect(problems).toEqual([
+        { part: 'explicit', index: 1, id: 'Mana1', problem: 'limit' },
+    ]);
+    expect(problemMessages(problems ?? [], MODS)).toEqual([
+        'Modifier "+(10-19) to Mana" is past what the item takes.',
+    ]);
+});
+
+test('an item whose mods do not say where they roll cannot be checked', () => {
+    const { domain, ...old } = MODS.Life1;
+
+    expect(domain).toBe('Item');
+    expect(
+        itemProblems(vest('magic', [stat('Life1')]), MAP, { Life1: old }, null),
+    ).toBeNull();
+});

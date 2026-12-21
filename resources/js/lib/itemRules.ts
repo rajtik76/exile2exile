@@ -15,6 +15,9 @@ import type { ItemMod, ItemPlan, ItemRarity } from '@/types/planner';
  * sees the problem immediately; the backend re-checks the whole request on submit, so this
  * is a UX gate, not the security boundary.
  *
+ * Where item-core puts the item together (`assembleItem`, see itemAssembly.ts) its problems
+ * stand for the mod rules below.
+ *
  * Shape rules: quality, sockets and rarity stay within the item's limits (item-core's, its
  * slot's while its base is unknown: see {@link ItemLimits}), and a unique carries no
  * author modifiers. Affix rules (from each stat's own frozen snapshot -
@@ -29,6 +32,7 @@ export function itemErrors(
     item: ItemPlan,
     limits: ItemLimits,
     reference?: PlanReference,
+    assembly: string[] | null = null,
 ): string[] {
     const errors: string[] = [];
 
@@ -39,6 +43,18 @@ export function itemErrors(
     }
 
     errors.push(...limitErrors(item, limits));
+
+    // An item item-core puts together has its mods, sockets and jewels checked by the
+    // game's rules there (`assembleItem`); the checks below stand in where it cannot be.
+    if (assembly !== null) {
+        if (item.rarity !== 'unique' && item.uniqueMods.length > 0) {
+            errors.push(
+                'Only a unique item can carry rolled unique-modifier values.',
+            );
+        }
+
+        return [...new Set([...errors, ...assembly])];
+    }
 
     // A unique's modifiers are fixed by the unique itself, so the author adds none; its
     // defensive properties (checked above) are legitimate to record. It may only carry the

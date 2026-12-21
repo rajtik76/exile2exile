@@ -558,16 +558,18 @@ final class ModCatalogue
     }
 
     /**
-     * The client-facing projection of a stored mod (drops the internal spawn-weight gate).
+     * The client-facing projection of a stored mod: its lines and rolls, and where it rolls
+     * (domain, spawn weights, families), which poe2-toolkit's assembleItem checks an item by.
      *
      * @param  array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, essence?: bool, itemClasses?: list<string>}  $mod
-     * @return array{id: string, name: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>}
+     * @return array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>}
      */
     private function present(array $mod): array
     {
         return [
             'id' => $mod['id'],
             'name' => $mod['name'],
+            'domain' => $mod['domain'],
             'group' => $mod['group'],
             'type' => $mod['type'],
             'tier' => $mod['tier'],
@@ -576,6 +578,7 @@ final class ModCatalogue
             'rolls' => $mod['rolls'],
             ...self::tooltipFields($mod),
             'families' => $mod['families'],
+            'spawnWeights' => $mod['spawnWeights'],
         ];
     }
 
