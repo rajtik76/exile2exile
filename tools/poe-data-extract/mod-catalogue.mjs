@@ -11,13 +11,14 @@
 
 /**
  * The mod domains the planner offers as explicit affixes: "Item" for worn equipment,
- * "Flask" for flasks and charms (they share the flask domain). The domain is the FIRST
+ * "Flask" for flasks and charms (they share the flask domain), "Atlas" for jewels (a jewel
+ * base's `modDomain`; on 1.0.0.5 every Atlas affix spawns on jewel tags only). The domain is the FIRST
  * gate the app joins on - a base only takes mods of its own `Item.modDomain`; the tag
  * gate is applied second (see the app's ModCatalogue). Mods from other domains (Monster,
  * Heist, Atlas, …) carry a positive default weight and would otherwise leak through the
  * tag gate alone, so the domain filter is not optional.
  */
-const AFFIX_DOMAINS = new Set(['Item', 'Flask']);
+const AFFIX_DOMAINS = new Set(['Item', 'Flask', 'Atlas']);
 
 /**
  * The `HandWraps*` mod family (elemental "gained as extra" damage, onslaught chance,
