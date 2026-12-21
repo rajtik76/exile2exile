@@ -344,16 +344,19 @@ test('a tier its weights keep off every base goes on none, even where its ladder
     expect(collect($ladder['tiers'])->pluck('id')->all())->toBe(['IncreasedLife1', 'IncreasedLife2']);
 });
 
-test('a genesis-tree mod is legal on any base its weights do not zero', function () {
+test('a genesis-tree mod goes on a base its genesis tag is given to, unless its weights zero it', function () {
     $mod = [['modId' => 'GenesisSpellDamage1', 'values' => [28]]];
+    $genesis = 'genesis_tree_caster';
 
-    // The genesis tags count as always carried (the tree puts the mod on ordinary
-    // rares); the belt zero ahead of them still excludes it there.
-    expect($this->catalogue->modErrors('rare', $mod, 'Item', ['ring', 'default']))->toBe([])
-        ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['belt', 'default']))
+    // ItemCatalog gives jewellery the genesis tags; the belt zero ahead of them still
+    // excludes the mod there, and a base without them does not take it.
+    expect($this->catalogue->modErrors('rare', $mod, 'Item', ['ring', 'default', $genesis]))->toBe([])
+        ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['belt', 'default', $genesis]))
+        ->toContain('A modifier cannot roll on this base type.')
+        ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['helmet', 'default']))
         ->toContain('A modifier cannot roll on this base type.');
 
-    $forRing = collect($this->catalogue->search('Item', ['ring', 'default'], ''));
+    $forRing = collect($this->catalogue->search('Item', ['ring', 'default', $genesis], ''));
 
     expect($forRing->firstWhere('group', 'GenesisSpellDamage')['tiers'][0]['genesis'])->toBeTrue()
         ->and($forRing->firstWhere('group', 'FireResistance')['tiers'][0]['genesis'])->toBeFalse();

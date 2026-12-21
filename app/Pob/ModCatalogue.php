@@ -39,14 +39,8 @@ final class ModCatalogue
     /** `Mod.domain` of the desecrated mods, which the Well of Souls reveals (mod-extractor's `isDesecrated`). */
     private const string DESECRATED_DOMAIN = 'Unveiled';
 
-    /**
-     * Spawn-weight tags no game table gives an item, which the planner counts every item
-     * as carrying: the Kalguuran genesis tree's (`genesis_tree_caster`, …, by this prefix)
-     * and `breach_desecration`, the tag the desecrated GenesisTree* mods roll on.
-     */
+    /** The prefix of the Kalguuran genesis tree's spawn-weight tags (`genesis_tree_caster`), which ItemCatalog gives jewellery. */
     private const string GENESIS_TAG_PREFIX = 'genesis_tree_';
-
-    private const string BREACH_DESECRATION_TAG = 'breach_desecration';
 
     /**
      * @var list<array{id: string, name: string, domain: string, group: ?string, type: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
@@ -435,8 +429,7 @@ final class ModCatalogue
 
     /**
      * The first spawn weight whose tag the item has (mod-extractor's `spawnWeight`), or
-     * null when none matches. Every item has `default` and the tags no game table gives it
-     * ({@see GENESIS_TAG_PREFIX}). First-match order is GGG's own semantics: an earlier
+     * null when none matches. Every item has `default`. First-match order is GGG's own semantics: an earlier
      * zero for one of the item's tags excludes the mod even when a later tag would allow it.
      *
      * @param  array{spawnWeights: list<array{tag: string, weight: int}>}  $mod
@@ -446,10 +439,7 @@ final class ModCatalogue
     private static function matchingWeight(array $mod, array $tags): ?array
     {
         foreach ($mod['spawnWeights'] as $weight) {
-            if ($weight['tag'] === 'default'
-                || $weight['tag'] === self::BREACH_DESECRATION_TAG
-                || str_starts_with($weight['tag'], self::GENESIS_TAG_PREFIX)
-                || in_array($weight['tag'], $tags, true)) {
+            if ($weight['tag'] === 'default' || in_array($weight['tag'], $tags, true)) {
                 return $weight;
             }
         }

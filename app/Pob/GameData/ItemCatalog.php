@@ -18,6 +18,17 @@ namespace App\Pob\GameData;
 final class ItemCatalog
 {
     /**
+     * Spawn-weight tags no game table gives an item, which the planner gives jewellery:
+     * the Kalguuran genesis tree's (`genesis_tree_caster`, `genesis_tree_minion`) and
+     * `breach_desecration`, which its desecrated GenesisTree* mods roll on. Their weights
+     * zero only other jewellery (a ring mod an amulet and a belt).
+     */
+    private const array JEWELLERY_CRAFT_TAGS = ['genesis_tree_caster', 'genesis_tree_minion', 'breach_desecration'];
+
+    /** The tags of the bases that take {@see JEWELLERY_CRAFT_TAGS}. */
+    private const array JEWELLERY_TAGS = ['amulet', 'ring', 'belt'];
+
+    /**
      * A base's gear category by its GGPK item class, for an era's data from before
      * item-extractor gave `gearCategory`: the same vocabulary, one- and two-handed
      * weapons under one category, non-gear classes absent.
@@ -458,6 +469,19 @@ final class ItemCatalog
     }
 
     /**
+     * A base's tags with the {@see JEWELLERY_CRAFT_TAGS} where it is jewellery.
+     *
+     * @param  list<string>  $tags
+     * @return list<string>
+     */
+    private static function withCraftTags(array $tags): array
+    {
+        return array_intersect($tags, self::JEWELLERY_TAGS) === []
+            ? $tags
+            : array_values(array_unique([...$tags, ...self::JEWELLERY_CRAFT_TAGS]));
+    }
+
+    /**
      * The fields of a base's core that place an item in a slot and size it.
      *
      * @param  CoreFields  $core
@@ -818,9 +842,9 @@ final class ItemCatalog
             $modDomain = $value['modDomain'] ?? null;
             $modDomains[$name] = is_string($modDomain) && $modDomain !== '' ? $modDomain : null;
 
-            $tags[$name] = is_array($value['tags'] ?? null)
+            $tags[$name] = self::withCraftTags(is_array($value['tags'] ?? null)
                 ? array_values(array_filter($value['tags'], is_string(...)))
-                : [];
+                : []);
             // Implicits are `Mods.Id`s; an era's data from before that (no
             // implicit_mods.json) holds the lines.
             $implicitEntries = is_array($value['implicits'] ?? null)
@@ -926,7 +950,7 @@ final class ItemCatalog
                 static fn (string $id): bool => isset($implicitMods[$id]),
             )),
             'grantedSkills' => is_array($row['grantedSkills'] ?? null) ? array_values(array_filter($row['grantedSkills'], is_array(...))) : [],
-            'tags' => is_array($row['tags'] ?? null) ? array_values(array_filter($row['tags'], is_string(...))) : [],
+            'tags' => self::withCraftTags(is_array($row['tags'] ?? null) ? array_values(array_filter($row['tags'], is_string(...))) : []),
             'req' => self::reqOf($row),
             'armour' => self::armourOf($row),
             'weapon' => self::weaponOf($row),
