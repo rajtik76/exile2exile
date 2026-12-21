@@ -483,3 +483,13 @@ it("writes a skill's quality bonus per level with the skill's own values in it",
         ->and($resolver->gemScaling('SkillGemLiguriumSelfSacrificePlayer')['qualityRange'][0] ?? '')->toEndWith('over 4 seconds')
         ->and($predatorsMark['qualityRange'] ?? [])->toBe(['Marked target takes (0-1)% increased damage for each of its enemies within 6 metres of it, up to (0-15)%']);
 });
+
+it('ships the unique list and the mods unique definitions name', function () {
+    $uniques = gameData('resources/poe2/ggpk/uniques.json');
+    $mods = gameData('resources/poe2/ggpk/unique_mods.json');
+
+    expect($uniques)->not->toBeEmpty()
+        ->and($uniques[0])->toHaveKeys(['name', 'internalName'])
+        ->and($mods)->not->toBeEmpty()
+        ->and(reset($mods))->toHaveKeys(['domain', 'generationType', 'stats', 'rolls']);
+});
