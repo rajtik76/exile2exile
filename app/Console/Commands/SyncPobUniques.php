@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueDefinitionParser;
 use App\Pob\Uniques\PobUniquesGithubSource;
 use App\Pob\Uniques\PobUniqueStore;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Refresh the local unique definitions from Path of Building's community-maintained
@@ -87,8 +89,35 @@ class SyncPobUniques extends Command
         $store->write($uniques, $ref);
 
         $this->info(sprintf('%d unique(s) cached from %d file(s)%s.', count($uniques), count($files), $failed > 0 ? ", {$failed} file(s) failed" : ''));
+        $this->reportTextSkills();
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Report the "Grants Skill" lines the definitions keep as text: a skill no gem has, or
+     * several gems a mod grants (Storm Caster), which the planner can only name. Read off a
+     * fresh resolver, as the one already built may hold the snapshot before this sync.
+     */
+    private function reportTextSkills(): void
+    {
+        $this->laravel->forgetInstance(IconResolver::class);
+        $icons = $this->laravel->make(IconResolver::class);
+        $lines = [];
+
+        foreach ($icons->uniqueDefinitions() as $key => $definition) {
+            foreach ([...$definition['implicits'] ?? [], ...$definition['explicits'] ?? []] as $line) {
+                if (str_starts_with((string) ($line['text'] ?? ''), 'Grants Skill:')) {
+                    $lines[] = "{$key}: {$line['text']}";
+                }
+            }
+        }
+
+        if ($lines !== []) {
+            $this->warn('Skills no single gem stands for, shown by name only:');
+            array_map(fn (string $line) => $this->warn("  {$line}"), $lines);
+            Log::warning('PoB unique skills no single gem stands for', ['lines' => $lines]);
+        }
     }
 
     /**

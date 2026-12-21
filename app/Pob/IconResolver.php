@@ -433,6 +433,16 @@ final readonly class IconResolver
         return $best !== null && $best !== $rows[0] ? (string) $best['id'] : null;
     }
 
+    /**
+     * Every unique definition, keyed by the unique's shown name (see {@see UniqueCatalog::definitions}).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function uniqueDefinitions(): array
+    {
+        return $this->uniques->definitions();
+    }
+
     /** Whether any unique definition is loaded (a PoB snapshot of definitions, the hand-kept list). */
     public function hasUniqueDefinitions(): bool
     {

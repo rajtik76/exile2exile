@@ -34,6 +34,12 @@ beforeEach(function () {
             ],
             'resources/poe2/ggpk/gems.json' => [
                 'SkillGemManaDrain' => ['name' => 'Mana Drain', 'skillName' => 'Mana Drain', 'icon' => 'Skills/ManaDrain.png', 'maxLevel' => 20],
+                // A skill a player cuts and a unique's mod grants apart, as two gems.
+                'SkillGemSpark' => ['name' => 'Spark', 'skillName' => 'Spark', 'icon' => null, 'maxLevel' => 20, 'origins' => ['uncut']],
+                'SkillGemUniqueSpark' => ['name' => 'Spark', 'skillName' => 'Spark', 'icon' => null, 'maxLevel' => 20, 'origins' => ['itemMod']],
+                // Two gems of one skill both a mod grants: nothing tells them apart.
+                'SkillGemStormCasterCold' => ['name' => 'Storm Caster', 'skillName' => 'Storm Caster', 'icon' => null, 'maxLevel' => 20, 'origins' => ['itemMod']],
+                'SkillGemStormCasterLightning' => ['name' => 'Storm Caster', 'skillName' => 'Storm Caster', 'icon' => null, 'maxLevel' => 20, 'origins' => ['itemMod']],
             ],
         ],
         icons: ['Uniques/ConstrictingCommand.png', 'Uniques/TheAnvil.png'],
@@ -241,4 +247,13 @@ test("a definition's Grants Skill lines: a mod's skill goes, a skill no mod gran
         ->and($reference['definition']['implicits'])->toContain(['skill' => 'SkillGemManaDrain'])
         ->and($reference['gems'])->toBe(['SkillGemManaDrain' => ['name' => 'Mana Drain', 'skillName' => 'Mana Drain', 'icon' => 'Skills/ManaDrain.png', 'maxLevel' => 20]])
         ->and($reference['tooltip'])->toBe("Grants Skill: Herald of Ash\nGrants Skill: Compose Requiem\nGrants Skill: Unheard Of");
+});
+
+test("a Grants Skill line several gems have names the one a mod grants, and stays text where several mods' do", function () {
+    app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand([
+        'explicits' => [['text' => 'Grants Skill: Level (1-20) Spark'], ['text' => 'Grants Skill: Storm Caster']],
+    ])], 'repo@sha');
+
+    expect(app(IconResolver::class)->resolveReference('unique', 'Constricting Command')['definition']['explicits'])
+        ->toBe([['skill' => 'SkillGemUniqueSpark'], ['text' => 'Grants Skill: Storm Caster']]);
 });

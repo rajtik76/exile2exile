@@ -65,7 +65,7 @@ final class GemCatalog
     private ?array $gemRequirementsIndex = null;
 
     /**
-     * @var array{byName: array<string, string>, byKey: array<string, SkillGem>}|null
+     * @var array{byName: array<string, list<string>>, byKey: array<string, SkillGem>, fromMod: array<string, true>}|null
      */
     private ?array $skillGemIndex = null;
 
@@ -193,12 +193,21 @@ final class GemCatalog
 
     /**
      * The key of the gem whose skill an item's "Grants Skill" line names, by the skill's
-     * name (gem-extractor's `skillName`, else the gem's own name), or null when no gem
-     * has it.
+     * name (gem-extractor's `skillName`, else the gem's own name). A name several gems share
+     * is a unique's skill: the one of them a mod grants (`origins` holds `itemMod`: Herald of
+     * Ash's UniqueSkillGemHeraldOfAsh over the gem a player cuts). Null where no gem has the
+     * name, or where several a mod grants do (Storm Caster's cold and lightning gems).
      */
     public function skillGemKey(string $skillName): ?string
     {
-        return $this->skillGems()['byName'][$skillName] ?? null;
+        $index = $this->skillGems();
+        $keys = $index['byName'][$skillName] ?? [];
+
+        if (count($keys) > 1) {
+            $keys = array_values(array_filter($keys, static fn (string $key): bool => isset($index['fromMod'][$key])));
+        }
+
+        return count($keys) === 1 ? $keys[0] : null;
     }
 
     /**
@@ -213,12 +222,12 @@ final class GemCatalog
     }
 
     /**
-     * @return array{byName: array<string, string>, byKey: array<string, SkillGem>}
+     * @return array{byName: array<string, list<string>>, byKey: array<string, SkillGem>, fromMod: array<string, true>}
      */
     private function skillGems(): array
     {
         return $this->skillGemIndex ??= $this->store->remembered('skill_gems', function (): array {
-            $index = ['byName' => [], 'byKey' => []];
+            $index = ['byName' => [], 'byKey' => [], 'fromMod' => []];
 
             foreach ($this->store->load('ggpk/gems.json') as $key => $value) {
                 $gem = [
@@ -229,8 +238,12 @@ final class GemCatalog
                 ];
                 $index['byKey'][(string) $key] = $gem;
 
-                foreach (array_filter([$gem['skillName'], $gem['name']]) as $name) {
-                    $index['byName'][$name] ??= (string) $key;
+                if (in_array('itemMod', (array) ($value['origins'] ?? []), true)) {
+                    $index['fromMod'][(string) $key] = true;
+                }
+
+                foreach (array_unique(array_filter([$gem['skillName'], $gem['name']])) as $name) {
+                    $index['byName'][$name][] = (string) $key;
                 }
             }
 

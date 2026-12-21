@@ -222,3 +222,33 @@ test('the heartbeat url maps the POB_UNIQUES_SYNC_HEARTBEAT_URL env', function (
         unset($_ENV['POB_UNIQUES_SYNC_HEARTBEAT_URL'], $_SERVER['POB_UNIQUES_SYNC_HEARTBEAT_URL']);
     }
 });
+
+test('it reports the Grants Skill lines no single gem stands for', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.github.com/repos/*/contents/*' => Http::response([
+            ['type' => 'file', 'name' => 'helmet.lua', 'download_url' => 'https://raw.example/helmet.lua'],
+        ]),
+        'api.github.com/repos/*/commits/*' => Http::response(['sha' => 'fakecommit123']),
+        'raw.example/helmet.lua' => Http::response(<<<'LUA'
+            return {
+            [[
+            Constricting Command
+            Viper Cap
+            Grants Skill: Storm Caster
+            UniqueIncreasedLife1
+            ]],
+            }
+            LUA),
+    ]);
+    fakeGameData(files: [
+        'resources/poe2/ggpk/gems.json' => [
+            'SkillGemStormCasterCold' => ['name' => 'Storm Caster', 'skillName' => 'Storm Caster', 'icon' => null, 'maxLevel' => 20, 'origins' => ['itemMod']],
+            'SkillGemStormCasterLightning' => ['name' => 'Storm Caster', 'skillName' => 'Storm Caster', 'icon' => null, 'maxLevel' => 20, 'origins' => ['itemMod']],
+        ],
+    ]);
+
+    $this->artisan('poe2:sync-pob-uniques')
+        ->expectsOutputToContain('Constricting Command: Grants Skill: Storm Caster')
+        ->assertSuccessful();
+});
