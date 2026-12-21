@@ -19,7 +19,7 @@ use App\Pob\ModCatalogue;
  * already-produced result. Lines that don't resolve (unknown wording, out-of-range
  * rolls, a hybrid whose lines don't all fit) are reported back as dropped.
  *
- * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
+ * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, spawnLevel?: int, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
  */
 final readonly class AffixMatcher
 {
@@ -47,9 +47,10 @@ final readonly class AffixMatcher
      * @param  list<string>  $tags
      * @param  list<string>  $augmentTags  the tags the item's runes give it
      * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  ?int  $itemLevel  the item's level, by which a summed line is told from a tier above it
      * @return array{stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
      */
-    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null): array
     {
         if ($limits['prefix'] + $limits['suffix'] === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines];
@@ -67,7 +68,6 @@ final readonly class AffixMatcher
             static fn (array $candidate): bool => ! $candidate['crafted'],
         ));
 
-        $context = new MatchContext;
         $unmatched = [];
 
         // Collect each rendered line's viable affix matches. A line can fit both a prefix
@@ -96,16 +96,19 @@ final readonly class AffixMatcher
         // mods leave open - mirroring how a legal item must split into its 3 + 3.
         usort($pending, static fn (array $a, array $b): int => count($a['options']) <=> count($b['options']));
 
-        foreach ($pending as $entry) {
-            if (! $this->assignOptions($entry['options'], $limits, $context)) {
-                $unmatched = [...$unmatched, ...$entry['lines']];
+        // A tier above the item's level is more likely two lower mods added together, but real
+        // items do have such tiers: a split stands only where it costs no other line its mod.
+        [$context, $left] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: false);
+
+        if ($itemLevel !== null) {
+            [$splitContext, $splitLeft] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: true);
+
+            if (count($splitLeft) <= count($left)) {
+                [$context, $left] = [$splitContext, $splitLeft];
             }
         }
 
-        // A line whose value tops every single tier is a summed (aggregate) line, as the
-        // game renders same-stat mods added together. Try to split it back into real
-        // affixes (pure + hybrid, or two same-wording pures of different families).
-        $unmatched = $this->splitter->decompose($unmatched, $lines, $candidates, $limits, $context);
+        $unmatched = $left;
 
         // Last resort on catalyst slots: a still-unexplained value may be a real roll
         // inflated by quality (PoB folds it into the render and exports no quality line
@@ -126,6 +129,56 @@ final readonly class AffixMatcher
         );
 
         return ['stats' => $stats, 'dropped' => $unmatched];
+    }
+
+    /**
+     * Place the matched lines on an item, then split the summed ones. With $splitAboveLevel
+     * a line only a tier above the item's level fits is placed last, as two mods of its
+     * level where two add up to it. Returns the item and the lines left over.
+     *
+     * @param  list<array{statCount: int, lines: list<string>, options: array<string, array{id: string, values: list<int|float>, families: list<string>, text: string}>}>  $pending
+     * @param  list<string>  $unmatched
+     * @param  list<string>  $lines
+     * @param  list<AffixCandidate>  $candidates
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @return array{MatchContext, list<string>}
+     */
+    private function place(array $pending, array $unmatched, array $lines, array $candidates, array $limits, ?int $itemLevel, bool $splitAboveLevel): array
+    {
+        $context = new MatchContext;
+        $spawnLevels = array_column($candidates, 'spawnLevel', 'id');
+        $aboveLevel = [];
+
+        foreach ($pending as $entry) {
+            if ($splitAboveLevel && $entry['statCount'] === 1
+                && array_all($entry['options'], static fn (array $option): bool => ($spawnLevels[$option['id']] ?? 0) > $itemLevel)) {
+                $aboveLevel[] = $entry;
+            } elseif (! $this->assignOptions($entry['options'], $limits, $context)) {
+                $unmatched = [...$unmatched, ...$entry['lines']];
+            }
+        }
+
+        foreach ($aboveLevel as $entry) {
+            if ($this->splitter->decompose($entry['lines'], $lines, $candidates, $limits, $context, $itemLevel, withinLevel: true) !== []
+                && ! $this->assignOptions($entry['options'], $limits, $context)) {
+                $unmatched = [...$unmatched, ...$entry['lines']];
+            }
+        }
+
+        // A line whose value tops every single tier is a summed (aggregate) line, as the
+        // game renders same-stat mods added together. Try to split it back into real
+        // affixes (pure + hybrid, or two same-wording pures of different families).
+        $unmatched = $this->splitter->decompose($unmatched, $lines, $candidates, $limits, $context, $itemLevel);
+
+        // A split can take a mod off again (the companion line's), which leaves its family
+        // to a line that clashed with it.
+        $unmatched = array_values(array_filter($unmatched, function (string $line) use ($candidates, $limits, $context): bool {
+            $options = $this->matchOptions([$line], 0, $candidates);
+
+            return $options === null || ! $this->assignOptions($options['options'], $limits, $context);
+        }));
+
+        return [$context, $unmatched];
     }
 
     /**
@@ -199,6 +252,7 @@ final readonly class AffixMatcher
                     // The per-stat-line templates, so a hybrid can be reasoned about one
                     // stat at a time (which of its stats a summed line belongs to).
                     'statTemplates' => $statTemplates,
+                    'spawnLevel' => $tier['spawnLevel'],
                     'rolls' => $tier['rolls'],
                     'families' => $tier['families'],
                     'crafted' => $tier['desecrated'] || $tier['essence'] || $tier['genesis'] || $tier['influence'],

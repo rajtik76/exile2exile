@@ -21,55 +21,73 @@ final class AggregateSplitter
      * e.g. "147% increased Energy Shield" or a doubled "Adds X to Y Lightning damage").
      * Lines it can't split are returned still unmatched. Best-effort: the split's exact
      * tiers aren't recoverable from a sum, but the totals match what the game shows.
+     * With an item level, parts that go on at it are tried before any other; $withinLevel
+     * takes those alone.
      *
      * @param  list<string>  $unmatched
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
      * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  bool  $withinLevel  whether only parts the item level lets on may explain a line
      * @return list<string> the lines still unmatched after decomposition
      */
-    public function decompose(array $unmatched, array $lines, array $candidates, array $limits, MatchContext $context): array
+    public function decompose(array $unmatched, array $lines, array $candidates, array $limits, MatchContext $context, ?int $itemLevel = null, bool $withinLevel = false): array
     {
         $aggregates = $this->aggregateValues($lines);
         $stillUnmatched = [];
+        $within = self::withinLevel($candidates, $itemLevel);
+        $allPools = $withinLevel || count($within) === count($candidates) ? [$within] : [$within, $candidates];
 
         // A hybrid split can fully explain a *different* unmatched line too (its
         // companion stat, when the companion's whole value came from the hybrid, no
         // separate pure tier needed) - e.g. splitting "111% increased Evasion and
         // Energy Shield" can fully account for a same-pass "+61 to Stun Threshold"
-        // line. That companion's template is recorded here so its own turn through
+        // line. That companion line is recorded here so its own turn through
         // this loop doesn't re-report it as still unmatched: its value already lives
         // in $context->stats via the hybrid, so re-adding it would be double-counted.
-        $consumedTemplates = [];
+        $consumed = [];
 
         foreach ($unmatched as $line) {
             $template = ModLineText::template($line);
             $values = ModLineText::numbers($line);
 
-            if (in_array($template, $consumedTemplates, true)) {
+            if (count($values) === 1 && in_array([$template, $values[0]], $consumed, true)) {
                 continue;
             }
 
-            if ($values === [] || ! $this->exceedsPureCeiling($candidates, $template, $values)) {
-                $stillUnmatched[] = $line;
-
-                continue;
-            }
-
+            $pools = array_filter($allPools, fn (array $pool): bool => $values !== [] && $this->exceedsPureCeiling($pool, $template, $values));
             $consumedCompanion = null;
-            $split = (count($values) === 1
-                ? $this->splitAggregate($template, $values[0], $aggregates, $candidates, $limits, $context, $consumedCompanion)
-                : null)
-                ?? $this->splitPurePair($template, $values, $candidates, $limits, $context);
+            $split = null;
+
+            foreach ($pools as $pool) {
+                $split ??= (count($values) === 1
+                    ? $this->splitAggregate($template, $values[0], $aggregates, $pool, $candidates, $limits, $context, $consumedCompanion)
+                    : null)
+                    ?? $this->splitPurePair($template, $values, $pool, $limits, $context);
+            }
 
             if ($split === null) {
                 $stillUnmatched[] = $line;
             } elseif ($consumedCompanion !== null) {
-                $consumedTemplates[] = $consumedCompanion;
+                $consumed[] = $consumedCompanion;
             }
         }
 
         return $stillUnmatched;
+    }
+
+    /**
+     * The candidates that go on an item of the level; all of them where it is unknown.
+     *
+     * @param  list<AffixCandidate>  $candidates
+     * @return list<AffixCandidate>
+     */
+    private static function withinLevel(array $candidates, ?int $itemLevel): array
+    {
+        return $itemLevel === null ? $candidates : array_values(array_filter(
+            $candidates,
+            static fn (array $candidate): bool => ($candidate['spawnLevel'] ?? 0) <= $itemLevel,
+        ));
     }
 
     /**
@@ -195,11 +213,11 @@ final class AggregateSplitter
     }
 
     /**
-     * Parse the item's single-value lines into a template => summed value map (the game's
-     * per-stat aggregate lines), so a hybrid's companion stat can be looked up by wording.
+     * Parse the item's single-value lines into a template => values map (the game's
+     * per-stat aggregate lines, a crafted mod's apart), so a hybrid's companion stat can be looked up by wording.
      *
      * @param  list<string>  $lines
-     * @return array<string, int|float>
+     * @return array<string, list<int|float>>
      */
     private function aggregateValues(array $lines): array
     {
@@ -209,7 +227,7 @@ final class AggregateSplitter
             $values = ModLineText::numbers($line);
 
             if (count($values) === 1) {
-                $aggregates[ModLineText::template($line)] = $values[0];
+                $aggregates[ModLineText::template($line)][] = $values[0];
             }
         }
 
@@ -223,13 +241,17 @@ final class AggregateSplitter
      * the companion's pure affix - and returns true; otherwise returns null and changes
      * nothing. Respects the per-type cap and one-mod-per-family rule.
      *
-     * @param  array<string, int|float>  $aggregates
-     * @param  list<AffixCandidate>  $candidates
+     * @param  array<string, list<int|float>>  $aggregates
+     * @param  list<AffixCandidate>  $pool  the affixes the parts are picked among
+     * @param  list<AffixCandidate>  $candidates  every affix of the base, which the mods matched so far are of
      * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{string, int|float}|null  $consumedCompanion  the companion line the hybrid explains whole
+     *
+     * @param-out array{string, int|float}|null $consumedCompanion
      */
-    private function splitAggregate(string $template, int|float $total, array $aggregates, array $candidates, array $limits, MatchContext $context, ?string &$consumedCompanion = null): ?bool
+    private function splitAggregate(string $template, int|float $total, array $aggregates, array $pool, array $candidates, array $limits, MatchContext $context, ?array &$consumedCompanion = null): ?bool
     {
-        foreach ($candidates as $hybrid) {
+        foreach ($pool as $hybrid) {
             if ($hybrid['statCount'] !== 2 || ! in_array($template, $hybrid['statTemplates'], true)) {
                 continue;
             }
@@ -249,50 +271,54 @@ final class AggregateSplitter
 
             $primaryRoll = $hybrid['rolls'][$primaryIndex];
             $companionRoll = $hybrid['rolls'][$companionIndex];
-            $companionTotal = $aggregates[$companionTemplate];
+            // Where several lines have the companion's wording, one of them is the hybrid's
+            // part alone: a pure under it would clash with the other line's own.
+            $lines = $aggregates[$companionTemplate];
 
-            // Pick the hybrid's own rolls so both summed lines split into real pure
-            // tiers. Either side of the line may also be the hybrid's part alone: a
-            // hybrid-only wording (light radius) has no pure primary to add.
-            for ($primary = $primaryRoll['min']; $primary <= $primaryRoll['max']; $primary++) {
-                $purePrimary = $primary === $total ? null : $this->pureTier($candidates, $template, $total - $primary);
+            foreach ($lines as $companionTotal) {
+                // Pick the hybrid's own rolls so both summed lines split into real pure
+                // tiers. Either side of the line may also be the hybrid's part alone: a
+                // hybrid-only wording (light radius) has no pure primary to add.
+                for ($primary = $primaryRoll['min']; $primary <= $primaryRoll['max']; $primary++) {
+                    $purePrimary = $primary === $total ? null : $this->pureTier($pool, $template, $total - $primary);
 
-                if ($primary !== $total && $purePrimary === null) {
-                    continue;
-                }
-
-                for ($companion = $companionRoll['min']; $companion <= $companionRoll['max']; $companion++) {
-                    // The companion line may be the hybrid's part alone (no pure
-                    // companion mod at all) or the hybrid's part plus its own pure.
-                    $pureCompanion = $companion === $companionTotal
-                        ? null
-                        : $this->pureTier($candidates, $companionTemplate, $companionTotal - $companion);
-
-                    if ($companion !== $companionTotal && $pureCompanion === null) {
+                    if ($primary !== $total && $purePrimary === null) {
                         continue;
                     }
 
-                    $hybridValues = $this->orderedValues($hybrid, $primaryIndex, $primary, $companion);
-                    $additions = [
-                        ['modId' => $hybrid['id'], 'values' => $hybridValues, 'type' => $hybrid['type'], 'families' => $hybrid['families'], 'text' => ModLineText::render($hybrid['statTemplates'], $hybridValues)],
-                    ];
+                    for ($companion = $companionRoll['min']; $companion <= $companionRoll['max']; $companion++) {
+                        // The companion line may be the hybrid's part alone (no pure
+                        // companion mod at all) or the hybrid's part plus its own pure.
+                        $pureCompanion = $companion === $companionTotal || count($lines) > 1
+                            ? null
+                            : $this->pureTier($pool, $companionTemplate, $companionTotal - $companion);
 
-                    if ($purePrimary !== null) {
-                        $primaryValues = [$total - $primary];
-                        $additions[] = ['modId' => $purePrimary, 'values' => $primaryValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $purePrimary), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $purePrimary), $primaryValues)];
-                    }
-
-                    if ($pureCompanion !== null) {
-                        $companionValues = [$companionTotal - $companion];
-                        $additions[] = ['modId' => $pureCompanion, 'values' => $companionValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $pureCompanion), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $pureCompanion), $companionValues)];
-                    }
-
-                    if ($this->applySplit($companionTemplate, $additions, $limits, $candidates, $context)) {
-                        if ($pureCompanion === null) {
-                            $consumedCompanion = $companionTemplate;
+                        if ($companion !== $companionTotal && $pureCompanion === null) {
+                            continue;
                         }
 
-                        return true;
+                        $hybridValues = $this->orderedValues($hybrid, $primaryIndex, $primary, $companion);
+                        $additions = [
+                            ['modId' => $hybrid['id'], 'values' => $hybridValues, 'type' => $hybrid['type'], 'families' => $hybrid['families'], 'text' => ModLineText::render($hybrid['statTemplates'], $hybridValues)],
+                        ];
+
+                        if ($purePrimary !== null) {
+                            $primaryValues = [$total - $primary];
+                            $additions[] = ['modId' => $purePrimary, 'values' => $primaryValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $purePrimary), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $purePrimary), $primaryValues)];
+                        }
+
+                        if ($pureCompanion !== null) {
+                            $companionValues = [$companionTotal - $companion];
+                            $additions[] = ['modId' => $pureCompanion, 'values' => $companionValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $pureCompanion), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $pureCompanion), $companionValues)];
+                        }
+
+                        if ($this->applySplit($companionTemplate, $companionTotal, $additions, $limits, $candidates, $context)) {
+                            if ($pureCompanion === null) {
+                                $consumedCompanion = [$companionTemplate, $companionTotal];
+                            }
+
+                            return true;
+                        }
                     }
                 }
             }
@@ -322,7 +348,7 @@ final class AggregateSplitter
      * @param  list<AffixCandidate>  $candidates
      * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      */
-    private function applySplit(string $companionTemplate, array $additions, array $limits, array $candidates, MatchContext $context): bool
+    private function applySplit(string $companionTemplate, int|float $companionTotal, array $additions, array $limits, array $candidates, MatchContext $context): bool
     {
         // The companion line first matched as a single pure mod; that mod is now the
         // hybrid + a smaller pure, so drop it before re-counting.
@@ -331,7 +357,7 @@ final class AggregateSplitter
         $families = [];
 
         foreach ($context->stats as $stat) {
-            if ($this->modTemplate($candidates, $stat['modId']) === $companionTemplate) {
+            if ($this->modTemplate($candidates, $stat['modId']) === $companionTemplate && $stat['values'] === [$companionTotal]) {
                 $counts[$this->modType($candidates, $stat['modId'])]--;
 
                 continue;

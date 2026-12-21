@@ -163,7 +163,7 @@ final class ModCatalogue
      * @param  list<string>  $augmentTags  the tags the item's runes give it (see {@see IconResolver::itemTags})
      * @param  bool  $desecratedTaken  the item already has the one desecrated mod it may carry
      * @param  ?int  $itemLevel  the item's level, which the bones that may desecrate it depend on; null = any bone
-     * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, desecrated: bool, essence: bool, genesis: bool, influence: bool}>}>
+     * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, spawnLevel: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, desecrated: bool, essence: bool, genesis: bool, influence: bool}>}>
      */
     public function search(int|string|null $modDomain, array $baseTags, string $query, int $limit = 60, ?string $itemClass = null, ?string $rarity = null, array $augmentTags = [], bool $desecratedTaken = false, ?int $itemLevel = null): array
     {
@@ -205,6 +205,7 @@ final class ModCatalogue
                 'name' => $mod['name'],
                 'tier' => $mod['tier'],
                 'level' => $mod['level'],
+                'spawnLevel' => self::spawnLevel($mod),
                 'stats' => $mod['stats'],
                 'rolls' => $mod['rolls'],
                 ...self::tooltipFields($mod),

@@ -512,3 +512,44 @@ it('maps the third ring only for a tree that grants the slot', function (string 
     'the granting node allocated' => ['34785', true],
     'no granting node' => ['', false],
 ]);
+
+/**
+ * The mods an item's lines are read as, by id, with what is left as plain text under ''.
+ *
+ * @param  list<string>  $lines
+ * @return array<string, list<string>>
+ */
+function readAffixes(string $base, int $itemLevel, array $lines): array
+{
+    $xml = "<PathOfBuilding2><Build level=\"90\" className=\"Witch\" ascendClassName=\"None\"/><Tree activeSpec=\"1\"><Spec classId=\"1\" treeVersion=\"1_0\" nodes=\"\"/></Tree><Skills/><Items activeItemSet=\"1\"><Item id=\"1\">\nRarity: RARE\nTest Item\n{$base}\nItem Level: {$itemLevel}\nImplicits: 0\n".implode("\n", $lines).'</Item><ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSet></Items></PathOfBuilding2>';
+    $item = app(PobPlanMapper::class)->map((new PobImport)->fromXml($xml))['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['body'];
+    $read = [];
+
+    foreach ($item['stats'] as $stat) {
+        $read[$stat['modId'] ?? ''][] = $stat['text'];
+    }
+
+    return $read;
+}
+
+it('splits a summed defence into mods the item level lets on', function () {
+    $read = readAffixes('Vile Robe', 72, ['+102 to maximum Energy Shield', '79% increased Energy Shield']);
+    $catalogue = app(ModCatalogue::class);
+
+    expect($read)->toHaveCount(3)->not->toHaveKey('')
+        ->and(collect($read)->keys()->max(fn (string $id): int => $catalogue->resolve($id)['spawnLevel']))->toBeLessThanOrEqual(72);
+});
+
+it('reads a tier above the item level as two mods added together where they fit', function () {
+    expect(readAffixes('Vile Robe', 73, ['+15 to maximum Energy Shield', '109% increased Energy Shield', '+52 to Spirit']))
+        ->toHaveKeys(['LocalIncreasedEnergyShieldAndBase3', 'LocalIncreasedEnergyShieldPercent6'])
+        // No mod to add it up with: the tier the line shows, item level or not.
+        ->and(readAffixes('Vile Robe', 73, ['109% increased Energy Shield']))->toHaveKey('LocalIncreasedEnergyShieldPercent8');
+});
+
+it('keeps two lines of one wording apart when a hybrid explains one of them', function () {
+    $read = readAffixes('Vile Robe', 70, ['+98 to maximum Energy Shield', '34% increased Energy Shield', '76% increased Energy Shield']);
+
+    expect($read)->toHaveKey('LocalIncreasedEnergyShieldAndBase5')->not->toHaveKey('')
+        ->and($read['LocalIncreasedEnergyShieldPercent5'] ?? null)->toBe(['76% increased Energy Shield']);
+});

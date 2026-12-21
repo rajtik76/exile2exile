@@ -391,6 +391,7 @@ final class PobPlanMapper
             in_array($slotKey, self::CATALYST_SLOTS, true),
             $this->icons->augmentTags($item->baseType, PlanItemSchema::runeNames(['sockets' => $sockets])),
             $rarity,
+            $item->itemLevel,
         );
 
         return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];
