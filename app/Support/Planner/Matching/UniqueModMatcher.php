@@ -13,8 +13,9 @@ use App\Pob\Uniques\UniqueModLine;
  * each mod its definition brings at the options picked, by GGPK mod id, at the raw values
  * its lines show. A mod no line shows keeps the top of its range, as a new unique has it.
  *
- * A mod's lines are mod-extractor's `stats` ("+(30-40)% to Lightning Resistance"); the
- * ranges in them stand for the mod's rolls that roll, in order, and a shown number goes
+ * A mod's lines are mod-extractor's `stats` ("+(30-40)% to Lightning Resistance"), each
+ * broken where its description breaks, as the game shows it; the ranges in them stand for
+ * the mod's rolls that roll, in order, and a shown number goes
  * back to its raw value along the roll's display range (7-12 per second is 420-720 per
  * minute).
  */
@@ -63,11 +64,11 @@ final readonly class UniqueModMatcher
             $token = 0;
             // The ranges in its lines stand for its rolls that roll, in order: where they
             // count otherwise, no number is read into a roll it may not be.
-            $ranges = array_sum(array_map(static fn (mixed $stat): int => count(UniqueModLine::parse((string) $stat)->rolls), $record['stats'] ?? []));
+            $ranges = array_sum(array_map(static fn (string $stat): int => count(UniqueModLine::parse($stat)->rolls), self::statLines($record)));
             $readsValues = $ranges === count($ranged);
 
-            foreach ($record['stats'] ?? [] as $stat) {
-                $template = UniqueModLine::parse((string) $stat);
+            foreach (self::statLines($record) as $stat) {
+                $template = UniqueModLine::parse($stat);
                 $count = count($template->rolls);
 
                 foreach ($lines as $index => $text) {
@@ -172,7 +173,29 @@ final readonly class UniqueModMatcher
             return [UniqueModLine::parse((string) $line['text'])];
         }
 
-        return array_values(array_map(static fn (mixed $stat): UniqueModLine => UniqueModLine::parse((string) $stat), $records[$line['id'] ?? '']['stats'] ?? []));
+        return array_map(UniqueModLine::parse(...), self::statLines($records[$line['id'] ?? ''] ?? []));
+    }
+
+    /**
+     * A mod's lines as the game shows them: a stat's description may break inside itself
+     * ("...from a nearby \nMinion to deal ..."), which the item shows as two lines.
+     *
+     * @param  array<string, mixed>  $record
+     * @return list<string>
+     */
+    private static function statLines(array $record): array
+    {
+        $lines = [];
+
+        foreach (is_array($record['stats'] ?? null) ? $record['stats'] : [] as $stat) {
+            foreach (explode("\n", (string) $stat) as $line) {
+                if (trim($line) !== '') {
+                    $lines[] = trim($line);
+                }
+            }
+        }
+
+        return $lines;
     }
 
     /**

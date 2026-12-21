@@ -223,3 +223,20 @@ test('a mod whose lines show another count of ranges than it rolls reads no numb
     expect(importedHelmet(['Adds 15 to 33 Fire Damage'])['uniqueMods'])
         ->toBe([['id' => 'UniqueTwoRolls1', 'values' => [15, 40]]]);
 });
+
+test('a mod whose description breaks inside a stat reads its lines as the game shows them', function () {
+    Storage::disk('game-data')->put('resources/poe2/ggpk/unique_mods.json', (string) json_encode([
+        'UniqueSpellsRemoveLifeFromNearbyMinion1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ["Spells you cast remove 100% of your maximum Life from a nearby \nMinion to deal (40-60)% more Damage"], 'rolls' => [
+            ['stat' => 'a', 'min' => 100, 'max' => 100, 'displayMin' => 100, 'displayMax' => 100],
+            ['stat' => 'b', 'min' => 40, 'max' => 60, 'displayMin' => 40, 'displayMax' => 60],
+        ]],
+    ]));
+    app(PobUniqueStore::class)->write([
+        'Constricting Command' => ['unique' => 'Constricting Command', 'base' => 'Viper Cap', 'explicits' => [['id' => 'UniqueSpellsRemoveLifeFromNearbyMinion1']]],
+    ], 'repo@sha');
+    $mapper = app(PobPlanMapper::class);
+
+    expect(importedHelmet(['Spells you cast remove 100% of your maximum Life from a nearby', 'Minion to deal 50% more Damage'], $mapper)['uniqueMods'])
+        ->toBe([['id' => 'UniqueSpellsRemoveLifeFromNearbyMinion1', 'values' => [100, 50]]])
+        ->and($mapper->droppedMods()['helmet'] ?? [])->toBe([]);
+});
