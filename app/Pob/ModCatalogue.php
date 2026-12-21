@@ -54,6 +54,12 @@ final class ModCatalogue
     /** The prefix of the Kalguuran genesis tree's spawn-weight tags (`genesis_tree_caster`), which ItemCatalog gives jewellery. */
     private const string GENESIS_TAG_PREFIX = 'genesis_tree_';
 
+    /** The tag the Altered Collarbone gives jewellery, which data from before the bones does not say. */
+    private const string BREACH_BONE_TAG = 'breach_desecration';
+
+    /** The tags of the bases that bone desecrates. */
+    private const array BREACH_BONE_BASES = ['amulet', 'ring', 'belt'];
+
     /**
      * @var list<array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
      */
@@ -436,7 +442,8 @@ final class ModCatalogue
      * desecrated mod whose spawn weight there is above 0, whatever the item's domain, on
      * a rare item where the rarity is known, by one of the bones that fit the item, read
      * with the tag that bone gives it. Without bones in the data (from before them), or
-     * without an item class to pick one by, the item's own tags alone decide.
+     * without an item class to pick one by, the item's own tags decide, jewellery's with
+     * the breach bone's.
      *
      * @param  array{domain: string, domainId?: ?int, level: int, spawnWeights: list<array{tag: string, weight: int}>}  $mod
      * @param  list<string>  $tags
@@ -450,6 +457,8 @@ final class ModCatalogue
         $bones = $this->bones();
 
         if ($bones === null || $itemClass === null) {
+            $tags = array_intersect(self::BREACH_BONE_BASES, $tags) === [] ? $tags : [...$tags, self::BREACH_BONE_TAG];
+
             return (self::matchingWeight($mod, $tags)['weight'] ?? 0) > 0;
         }
 

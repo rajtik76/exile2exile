@@ -465,7 +465,7 @@ test('a desecrated mod goes on where a bone puts it', function (?array $bones, ?
 
     expect($fits)->toBe($expected);
 })->with([
-    'data without bones: its own tags' => [null, null, ['AbyssMod', 'LowMod']],
+    'data without bones: its own tags and the breach bone\'s' => [null, null, ['BreachMod', 'AbyssMod', 'LowMod']],
     'a bone that gives no tag' => [[bone()], null, ['AbyssMod', 'LowMod']],
     'a bone that gives the breach tag' => [[bone(['tag' => 'breach_desecration'])], null, ['BreachMod', 'AbyssMod', 'LowMod']],
     'a bone of another item class' => [[bone(['itemClasses' => ['Belt']])], null, []],
