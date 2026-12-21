@@ -9,9 +9,8 @@ use Illuminate\Support\Facades\File;
 
 /**
  * The hand-kept unique list (poe.pob_uniques.manual_path): uniques Path of Building
- * has no entry for yet, or a wrong one. Entries take the shape and ids of
- * {@see PobUniqueStore}'s snapshot, and {@see UniqueCatalog} lays them over it, an entry
- * here replacing PoB's under the same id.
+ * has no entry for yet. Entries take the shape and ids of {@see PobUniqueStore}'s
+ * snapshot, and {@see UniqueCatalog} uses one only while PoB has none under its id.
  */
 final readonly class ManualUniqueStore
 {

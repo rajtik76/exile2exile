@@ -17,9 +17,14 @@ use App\Pob\Uniques\VariantSelection;
  * files (see {@see PobUniqueStore}).
  *
  * A unique is addressed by its id: its name, or "Name, Base" for a name PoB has on more
- * than one base (see SyncPobUniques). The hand-kept list ({@see ManualUniqueStore}) lies
- * over PoB's: its entry replaces PoB's under the same id. Its lines carry PoB's variant tags, so which lines
+ * than one base (see SyncPobUniques). The hand-kept list ({@see ManualUniqueStore}) fills
+ * in the uniques PoB lacks: PoB's entry wins under the same id. Its lines carry PoB's variant tags, so which lines
  * are its mods depends on the picked variant ({@see PobItemVariants}).
+ *
+ * Both lists name a unique as they please, some by the name the game shows and some by
+ * its internal one (PoB's Kingsguard is the game's The Biting Gale). Ids and names are
+ * read as item-extractor's unique list keys them (`uniques.json`: the shown name, beside
+ * its `internalName`), the key the GGPK data and poe2-toolkit address a unique by.
  */
 final class UniqueCatalog
 {
@@ -28,9 +33,13 @@ final class UniqueCatalog
      */
     private ?array $entries = null;
 
+    /** @var array<string, string>|null internal or shown name => shown name */
+    private ?array $shownNames = null;
+
     public function __construct(
         private readonly ?PobUniqueStore $store = null,
         private readonly ?ManualUniqueStore $manual = null,
+        private readonly ?GameDataStore $data = null,
     ) {}
 
     /**
@@ -52,13 +61,18 @@ final class UniqueCatalog
         $snapshot = $this->store?->read();
         $entries = [];
 
-        foreach ([...$snapshot['uniques'] ?? [], ...$this->manual?->read() ?? []] as $id => $unique) {
-            $entries[(string) $id] = [
-                'name' => $unique['name'],
-                'base' => $unique['base'],
-                'variants' => is_array($unique['variants'] ?? null) ? PobItemVariants::fromArray($unique['variants']) : null,
-                'lines' => self::lines($unique),
-            ];
+        // Path of Building's entry replaces the hand-kept one under the same id: the list
+        // only fills in uniques PoB does not have yet.
+        foreach ([$this->manual?->read() ?? [], $snapshot['uniques'] ?? []] as $source) {
+            foreach ($source as $id => $unique) {
+                $name = $this->shownName($unique['name']);
+                $entries[$name.substr((string) $id, strlen($unique['name']))] = [
+                    'name' => $name,
+                    'base' => $unique['base'],
+                    'variants' => is_array($unique['variants'] ?? null) ? PobItemVariants::fromArray($unique['variants']) : null,
+                    'lines' => self::lines($unique),
+                ];
+            }
         }
 
         return $this->entries = $entries;
@@ -95,6 +109,7 @@ final class UniqueCatalog
      */
     public function idFor(string $name, ?string $base): string
     {
+        $name = $this->shownName($name);
         $ids = $this->idsNamed($name);
 
         if (count($ids) <= 1) {
@@ -183,6 +198,25 @@ final class UniqueCatalog
         $base = $this->entries()[$id]['base'] ?? null;
 
         return is_string($base) && $base !== '' ? $base : null;
+    }
+
+    /**
+     * The name the game shows for a unique named either way; the name itself when the
+     * unique list has neither (an older era's data, a unique the list lacks).
+     */
+    public function shownName(string $name): string
+    {
+        if ($this->shownNames === null) {
+            $this->shownNames = [];
+
+            foreach ($this->data?->load('ggpk/uniques.json') ?? [] as $unique) {
+                $shown = (string) $unique['name'];
+                $this->shownNames[(string) ($unique['internalName'] ?? $shown)] = $shown;
+                $this->shownNames[$shown] = $shown;
+            }
+        }
+
+        return $this->shownNames[$name] ?? $name;
     }
 
     /**

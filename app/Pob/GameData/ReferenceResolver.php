@@ -144,8 +144,7 @@ final readonly class ReferenceResolver
 
     /**
      * Whether an id names a unique item: one GGPK knows by name, else one only Path of
-     * Building's catalogue has - a name GGPK spells differently ("Brynabas" for
-     * Byrnabas) or lacks altogether.
+     * Building's catalogue or the hand-kept list has, a unique GGPK lacks altogether.
      */
     public function knowsUnique(string $id): bool
     {

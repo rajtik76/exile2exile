@@ -120,7 +120,7 @@ test('the hand-kept list supplies a unique Path of Building has no entry for', f
         ->and($reference['tooltip'])->toBe('+(80-120) to maximum Life');
 });
 
-test("the hand-kept list replaces Path of Building's entry under the same id", function () {
+test("Path of Building's entry replaces the hand-kept one under the same id", function () {
     app(PobUniqueStore::class)->write([
         'Constricting Command' => [
             'name' => 'Constricting Command',
@@ -141,7 +141,37 @@ test("the hand-kept list replaces Path of Building's entry under the same id", f
 
     $reference = app(IconResolver::class)->resolveReference('unique', 'Constricting Command');
 
-    expect($reference['tooltip'])->toBe('+(80-120) to maximum Life');
+    expect($reference['tooltip'])->toBe('+(10-15) to all Attributes');
+});
+
+test('a unique named by its internal name is keyed by the name the game shows', function () {
+    fakeGameData(
+        files: [
+            'resources/poe2/ggpk/items.json' => [
+                'The Biting Gale' => ['icon' => 'Uniques/Kingsguard.png', 'rarity' => 'unique', 'category' => 'BodyArmour'],
+            ],
+            'resources/poe2/ggpk/uniques.json' => [
+                ['name' => 'The Biting Gale', 'internalName' => 'Kingsguard', 'category' => 'BodyArmour', 'gearCategory' => 'BodyArmour', 'variants' => []],
+            ],
+        ],
+        icons: ['Uniques/Kingsguard.png'],
+    );
+    app(PobUniqueStore::class)->write([
+        'Kingsguard' => [
+            'name' => 'Kingsguard',
+            'base' => 'Fur Plate',
+            'league' => null,
+            'lines' => [['text' => '+(100-150) to maximum Life', 'implicit' => false]],
+        ],
+    ], 'repo@sha');
+
+    $icons = app(IconResolver::class);
+    $reference = $icons->resolveReference('unique', 'The Biting Gale');
+
+    expect($icons->uniqueId('Kingsguard', 'Fur Plate'))->toBe('The Biting Gale')
+        ->and($reference['name'])->toBe('The Biting Gale')
+        ->and($reference['baseType'])->toBe('Fur Plate')
+        ->and($reference['tooltip'])->toBe('+(100-150) to maximum Life');
 });
 
 test('implicitCount splits the leading mod lines into implicits, the rest into the tooltip', function () {

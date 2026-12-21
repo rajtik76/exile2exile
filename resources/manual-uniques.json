@@ -399,54 +399,6 @@
             }
         ]
     },
-    "Brynabas": {
-        "name": "Brynabas",
-        "base": "Wide Belt",
-        "league": null,
-        "variants": null,
-        "lines": [
-            {
-                "text": "(20-30)% increased Flask Charges gained",
-                "implicit": true
-            },
-            {
-                "text": "Has (1-3) Charm Slots",
-                "implicit": true
-            },
-            {
-                "text": "Grants Skill: Level 5 Storm Caster",
-                "implicit": false
-            },
-            {
-                "text": "+(40-60) to maximum Mana",
-                "implicit": false
-            },
-            {
-                "text": "+(30-40)% to Cold Resistance",
-                "implicit": false
-            },
-            {
-                "text": "+(30-40)% to Lightning Resistance",
-                "implicit": false
-            },
-            {
-                "text": "(7-12) Life Regeneration per second",
-                "implicit": false
-            },
-            {
-                "text": "Cannot be Chilled",
-                "implicit": false
-            },
-            {
-                "text": "Cannot be Shocked",
-                "implicit": false
-            },
-            {
-                "text": "Storm Skills have +1 to Limit",
-                "implicit": false
-            }
-        ]
-    },
     "Cradle of Blood": {
         "name": "Cradle of Blood",
         "base": "Anemic Flask",
@@ -1103,34 +1055,6 @@
             },
             {
                 "text": "33% chance for Recouped Life or Mana to have 1000% increased Recoup Speed",
-                "implicit": false
-            }
-        ]
-    },
-    "Husk of Dreams": {
-        "name": "Husk of Dreams",
-        "base": "Shaman Mantle",
-        "league": null,
-        "variants": null,
-        "lines": [
-            {
-                "text": "(100-150)% increased Armour and Energy Shield",
-                "implicit": false
-            },
-            {
-                "text": "-10% to Fire Resistance",
-                "implicit": false
-            },
-            {
-                "text": "+(13-17)% to Chaos Resistance",
-                "implicit": false
-            },
-            {
-                "text": "(20-30)% increased Flask Charges gained",
-                "implicit": false
-            },
-            {
-                "text": "50% less Flask Charges used",
                 "implicit": false
             }
         ]
@@ -1891,38 +1815,6 @@
             },
             {
                 "text": "Bow Attacks that Sacrifice a Minion Gain (30-40)% of Damage as Extra Physical Damage",
-                "implicit": false
-            }
-        ]
-    },
-    "Splinter of Loratta": {
-        "name": "Splinter of Loratta",
-        "base": "Hardwood Spear",
-        "league": null,
-        "variants": null,
-        "lines": [
-            {
-                "text": "Grants Skill: Spear Throw",
-                "implicit": false
-            },
-            {
-                "text": "Adds (2-3) to (6-8) Physical Damage",
-                "implicit": false
-            },
-            {
-                "text": "Deal no Elemental Damage",
-                "implicit": false
-            },
-            {
-                "text": "20% increased Melee Strike Range with this weapon",
-                "implicit": false
-            },
-            {
-                "text": "Poison inflicted with this weapon is Necrotic",
-                "implicit": false
-            },
-            {
-                "text": "Always Poison on Hit with this weapon",
                 "implicit": false
             }
         ]
