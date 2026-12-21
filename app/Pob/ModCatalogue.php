@@ -360,7 +360,9 @@ final class ModCatalogue
         }
 
         if ($this->rollsNaturally($mod, $baseTags)) {
-            return true;
+            // Data from before sources gave a pool a weight on a tag every equipment class
+            // shares (runeforged) and kept it to its itemClasses.
+            return isset($mod['sources']) || ($mod['itemClasses'] ?? []) === [] || $this->fittingSource($mod, $baseTags, $itemClass) !== null;
         }
 
         if (self::sourcesOf($mod) !== []) {

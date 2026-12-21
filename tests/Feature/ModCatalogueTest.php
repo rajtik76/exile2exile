@@ -66,6 +66,10 @@ function arbitraryMods(): array
         // that carry the runeforged tag (the tag alone spans every equipment class).
         ['id' => 'HandWrapsIncreasedLife1', 'name' => 'Hale', 'domain' => 'Item', 'group' => 'HandWrapsIncreasedLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 10, 'max' => 20]], 'families' => ['HandWrapsIncreasedLife'], 'spawnWeights' => [['tag' => 'default', 'weight' => 0]], 'sources' => [['itemClasses' => ['Gloves'], 'tags' => ['runeforged'], 'source' => 'Path of Building (Runeforged gloves)']]],
 
+        // The Runeforged gloves pool as data from before mod sources has it: a weight on the
+        // runeforged tag every equipment class shares, kept to gloves by its itemClasses.
+        ['id' => 'HandWrapsLegacyLife1', 'name' => 'Hale', 'domain' => 'Item', 'group' => 'HandWrapsLegacyLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 10, 'max' => 20]], 'families' => ['HandWrapsLegacyLife'], 'spawnWeights' => [['tag' => 'runeforged', 'weight' => 1], ['tag' => 'default', 'weight' => 0]], 'itemClasses' => ['Gloves']],
+
         // An essence-only mod of data extracted before mod sources: its itemClasses list.
         ['id' => 'LegacyEssenceFire1', 'name' => 'of Embers', 'domain' => 'Item', 'group' => 'LegacyEssenceFire', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['Gain #% of Damage as Extra Fire Damage'], 'rolls' => [['stat' => 'extra_fire', 'min' => 25, 'max' => 33]], 'families' => ['LegacyEssenceFire'], 'spawnWeights' => [['tag' => 'default', 'weight' => 0]], 'essence' => true, 'itemClasses' => ['Bow']],
 
@@ -294,6 +298,14 @@ test('an essence-only mod of data from before mod sources is gated by its item c
 
     expect($this->catalogue->modErrors('rare', $mod, 'Item', ['bow', 'default'], 'Bow'))->toBe([])
         ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['ring', 'default'], 'Ring'))
+        ->toContain('A modifier cannot roll on this base type.');
+});
+
+test('the Runeforged gloves pool of data from before mod sources stays on gloves', function () {
+    $mod = [['modId' => 'HandWrapsLegacyLife1', 'values' => [15]]];
+
+    expect($this->catalogue->modErrors('rare', $mod, 'Item', ['gloves', 'runeforged', 'default'], 'Gloves'))->toBe([])
+        ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['body_armour', 'runeforged', 'default'], 'Body Armour'))
         ->toContain('A modifier cannot roll on this base type.');
 });
 
