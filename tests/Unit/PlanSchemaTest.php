@@ -242,9 +242,9 @@ test('canonicalize coerces equipment items and drops empty or unknown slots', fu
 
     expect(array_keys($slots))->toBe(['helmet', 'body'])
         ->and($slots['body'])->toBe([
-            // Derived from its one (unmatched, typeless) stat, not the submitted
-            // "rare" - see PlanItemSchema::rarityOf.
-            'rarity' => 'magic',
+            // The submitted "rare": its one stat needs no more than magic - see
+            // PlanItemSchema::rarityOf.
+            'rarity' => 'rare',
             'base' => ['type' => 'base', 'id' => 'Advanced Plate Vest'],
             'baseVariant' => null,
             'name' => '',

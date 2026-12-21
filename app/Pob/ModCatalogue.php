@@ -288,9 +288,7 @@ final class ModCatalogue
                 $errors[] = "A modifier's value is outside its tier's range.";
             }
 
-            // The rarity is read off the mod count (see PlanItemSchema::rarityOf), which
-            // cannot tell a rare of two mods from a magic item: desecration is not held to rare here.
-            if ($baseTags !== [] && ! $this->goesOn($mod, $modDomain, [...$baseTags, ...$augmentTags], $itemClass, null)) {
+            if ($baseTags !== [] && ! $this->goesOn($mod, $modDomain, [...$baseTags, ...$augmentTags], $itemClass, $rarity)) {
                 $errors[] = 'A modifier cannot roll on this base type.';
             }
 

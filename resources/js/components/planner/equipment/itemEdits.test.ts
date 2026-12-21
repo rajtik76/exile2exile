@@ -59,9 +59,10 @@ function stat(
     };
 }
 
-test('normalizeItem groups prefixes first (stable) and re-derives the rarity', function () {
+test('normalizeItem groups prefixes first (stable) and raises the rarity to what the mods need', function () {
     const normalized = normalizeItem(
         item({
+            rarity: 'normal',
             stats: [
                 stat('FireSuffix', 'suffix', 'FireResist'),
                 stat('LifePrefix', 'prefix', 'Life'),
@@ -78,12 +79,17 @@ test('normalizeItem groups prefixes first (stable) and re-derives the rarity', f
     // One prefix + two suffixes is past the magic cap.
     expect(normalized.rarity).toBe('rare');
 
-    const light = normalizeItem(
-        item({ stats: [stat('LifePrefix', 'prefix', 'Life')] }),
-    );
+    const light = (rarity: ItemPlan['rarity']) =>
+        normalizeItem(
+            item({ rarity, stats: [stat('LifePrefix', 'prefix', 'Life')] }),
+        ).rarity;
 
-    expect(light.rarity).toBe('magic');
-    expect(normalizeItem(item({ stats: [] })).rarity).toBe('normal');
+    expect(light('normal')).toBe('magic');
+    // A rare picked for one mod stays rare: a bone desecrates a rare of any count.
+    expect(light('rare')).toBe('rare');
+    expect(normalizeItem(item({ rarity: 'normal', stats: [] })).rarity).toBe(
+        'normal',
+    );
 });
 
 test('normalizeItem sorts a still-unmatched mod after the known affixes', function () {

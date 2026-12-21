@@ -111,11 +111,14 @@ test('an item whose mods do not say where they roll cannot be checked', () => {
     ).toBeNull();
 });
 
-test('an item with a desecrated mod is rare, one desecrated mod unless corrupted', () => {
-    // One mod reads as magic; a bone desecrates a rare item only.
+test('a desecrated mod goes on a rare item, one unless it is corrupted', () => {
+    // A bone desecrates a rare item only, of any count of mods.
+    expect(
+        itemProblems(vest('rare', [stat('Bone1')]), MAP, MODS, null),
+    ).toEqual([]);
     expect(
         itemProblems(vest('magic', [stat('Bone1')]), MAP, MODS, null),
-    ).toEqual([]);
+    ).toEqual([expect.objectContaining({ id: 'Bone1' })]);
 
     const two = vest('rare', [stat('Bone1'), stat('Bone2')]);
 

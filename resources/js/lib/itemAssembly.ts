@@ -13,7 +13,6 @@ import type {
     ItemParts,
     ItemProblem,
 } from '@poe2-toolkit/item-core';
-import { isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
 import type { ModSource } from '@poe2-toolkit/mod-extractor/rolls';
 import { augmentsFromLines } from '@poe2-toolkit/tooltip-core';
 import type { ItemInstanceData } from '@poe2-toolkit/tooltip-core';
@@ -115,20 +114,8 @@ export function itemProblems(
         );
     }
 
-    // A bone desecrates a rare item only, so an item with a desecrated mod is rare, which
-    // the planner's rarity, read off one or two mods, takes for magic.
-    const parts = itemParts(instance);
-    const desecrated = item.stats.some(
-        (stat) => stat.modId !== null && isDesecrated(data.mods[stat.modId]),
-    );
-
     try {
-        assembleItem(
-            data,
-            parts.rarity === 'magic' && desecrated
-                ? { ...parts, rarity: 'rare' }
-                : parts,
-        );
+        assembleItem(data, itemParts(instance));
 
         return [];
     } catch (error) {

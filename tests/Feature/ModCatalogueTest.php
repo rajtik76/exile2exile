@@ -259,7 +259,10 @@ test('desecration goes on a rare item only, one mod unless corrupted', function 
         ->and($this->catalogue->hasDesecrated(['FireResist1']))->toBeFalse()
         ->and($this->catalogue->modErrors('rare', $two, 'Item', ['body_armour', 'default']))
         ->toContain('Only a corrupted item carries more than one desecrated modifier.')
-        ->and($this->catalogue->modErrors('rare', $two, 'Item', ['body_armour', 'default'], corrupted: true))->toBe([]);
+        ->and($this->catalogue->modErrors('rare', $two, 'Item', ['body_armour', 'default'], corrupted: true))->toBe([])
+        ->and($this->catalogue->modErrors('rare', [['modId' => 'BoneLife1', 'values' => [35]]], 'Item', ['body_armour', 'default']))->toBe([])
+        ->and($this->catalogue->modErrors('magic', [['modId' => 'BoneLife1', 'values' => [35]]], 'Item', ['body_armour', 'default']))
+        ->toContain('A modifier cannot roll on this base type.');
 });
 
 test('a zeroed base tag ahead of the soul tag still excludes the mod', function () {

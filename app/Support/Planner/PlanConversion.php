@@ -137,7 +137,7 @@ final class PlanConversion
         );
 
         $original = is_array($item['stats'] ?? null) ? array_values($item['stats']) : [];
-        $rarity = PlanItemSchema::rarityOf($base, $original);
+        $rarity = PlanItemSchema::rarityOf($base, $original, $item['rarity'] ?? null);
         $baseId = ($base['type'] ?? null) === 'base' && is_string($base['id'] ?? null) ? $base['id'] : null;
         $stats = [];
 
@@ -264,7 +264,7 @@ final class PlanConversion
                 continue;
             }
 
-            if (! $this->fits($base['id'], PlanItemSchema::rarityOf($base, [...$stats, $converted['stat']]), [...$stats, $converted['stat']])) {
+            if (! $this->fits($base['id'], PlanItemSchema::rarityOf($base, [...$stats, $converted['stat']], $jewel['rarity'] ?? null), [...$stats, $converted['stat']])) {
                 $this->drop('mod', is_string($stat['text'] ?? null) ? $stat['text'] : '', $phase);
 
                 continue;

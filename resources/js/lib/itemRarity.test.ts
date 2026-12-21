@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { deriveRarity } from '@/lib/itemRarity';
+import { deriveRarity, itemRarity } from '@/lib/itemRarity';
 import type { ItemMod } from '@/types/planner';
 
 const stat = (id: string, type: 'prefix' | 'suffix' | null): ItemMod => ({
@@ -79,4 +79,15 @@ test('three or more stats are Rare even when some are unmatched', () => {
             stat('b', null),
         ]),
     ).toBe('rare');
+});
+
+test('the picked rarity stands unless the mods need a higher one, a unique base always unique', () => {
+    const one = [stat('p1', 'prefix')];
+
+    expect(itemRarity(base('base'), one, 'rare')).toBe('rare');
+    expect(itemRarity(base('base'), one, 'normal')).toBe('magic');
+    expect(itemRarity(base('base'), [], undefined)).toBe('normal');
+    // Leaving a unique for a base takes the rarity its mods need.
+    expect(itemRarity(base('base'), one, 'unique')).toBe('magic');
+    expect(itemRarity(base('unique'), [], 'rare')).toBe('unique');
 });

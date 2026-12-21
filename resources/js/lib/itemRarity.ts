@@ -1,15 +1,36 @@
 import type { ItemMod, ItemPlan, ItemRarity } from '@/types/planner';
 
+/** The rarities an author picks for a base item, lowest first. */
+export const AFFIX_RARITIES = ['normal', 'magic', 'rare'] as const;
+
 /**
- * An item's rarity - derived, never chosen. A unique base is Unique; otherwise each
+ * An item's rarity: the one its author picked, never below what its base and mods need
+ * ({@link deriveRarity}) - a rare may carry a single mod (a bone desecrates a rare of any
+ * count), a normal item gaining a mod turns magic. A unique base is always unique.
+ * Mirrors the server's `PlanItemSchema::rarityOf`.
+ */
+export function itemRarity(
+    base: ItemPlan['base'],
+    stats: ItemMod[],
+    stored: ItemRarity | undefined,
+): ItemRarity {
+    const needed = deriveRarity(base, stats);
+    const rank = (rarity: ItemRarity | undefined) =>
+        AFFIX_RARITIES.indexOf(rarity as (typeof AFFIX_RARITIES)[number]);
+
+    return needed === 'unique' || rank(stored) <= rank(needed)
+        ? needed
+        : (stored as ItemRarity);
+}
+
+/**
+ * The least rarity an item's base and mods need. A unique base is Unique; otherwise each
  * stat's own frozen `type` (see {@link ItemMod}) decides: with every stat matched
- * (a known prefix/suffix), the exact count is exact - none is Normal, up to one of
- * each is Magic, anything beyond that is Rare. A stat with no `type` (unmatched
- * plain text) could be either, so once one is present the split can't be read
- * exactly - the total count alone still pins down 0 (Normal) and 3+ (Rare, past
- * Magic's 1 prefix + 1 suffix cap); 1-2 falls back to Magic, the overwhelmingly
- * common case (a 1-2 mod item deliberately built as Rare rather than Magic is rare
- * enough to not warrant an author-facing override for it).
+ * (a known prefix/suffix), the exact count is exact - none needs Normal, up to one of
+ * each Magic, anything beyond that Rare. A stat with no `type` (unmatched plain text)
+ * could be either, so once one is present the split can't be read exactly - the total
+ * count alone still pins down 0 (Normal) and 3+ (Rare, past Magic's 1 prefix + 1
+ * suffix cap); 1-2 falls back to Magic.
  *
  * There is no fixed ceiling on the other end - a rune ("+1 Suffix Modifier allowed")
  * or a corruption can push a real Rare item's affix count past its base 3+3, so nothing

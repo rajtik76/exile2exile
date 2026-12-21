@@ -35,6 +35,9 @@ final class PlanItemSchema
      */
     private const int MIN_MODS_FOR_RARE = 3;
 
+    /** The rarities an author picks for a base item, lowest first. */
+    private const array AFFIX_RARITIES = ['normal', 'magic', 'rare'];
+
     /** Most rune sockets an item may carry: a unique's own (Greymake wears four on a helmet). */
     private const int MAX_ITEM_SOCKETS = 4;
 
@@ -170,13 +173,10 @@ final class PlanItemSchema
         $sockets = is_array($item['sockets'] ?? null) ? $item['sockets'] : [];
         $props = is_array($item['props'] ?? null) ? $item['props'] : [];
 
-        // The author's own `rarity` input is never trusted here, same as
-        // {@see canonicalItem} - it is re-derived from the base/stats so a forged
-        // payload can't slip a rarity its own equipment wouldn't actually produce
-        // (e.g. a flask claiming `normal` while carrying 3 stats, to dodge the rarity
-        // rule below).
+        // The author's `rarity`, never below what the base and stats need - see
+        // {@see rarityOf}, as {@see canonicalItem} stores it.
         $rawBase = is_array($item['base'] ?? null) ? $item['base'] : null;
-        $rarity = self::rarityOf($rawBase, $stats);
+        $rarity = self::rarityOf($rawBase, $stats, $item['rarity'] ?? null);
         $isUnique = $rarity === 'unique';
 
         $name = $item['name'] ?? '';
@@ -271,7 +271,7 @@ final class PlanItemSchema
             }
         }
 
-        $rarity = self::rarityOf($base, $stats);
+        $rarity = self::rarityOf($base, $stats, $entry['rarity'] ?? null);
 
         $uniqueMods = [];
         $rawUniqueMods = is_array($entry['uniqueMods'] ?? null) ? $entry['uniqueMods'] : [];
@@ -340,22 +340,43 @@ final class PlanItemSchema
     }
 
     /**
-     * An item's rarity, derived from its base and stats - never taken from the author's
-     * own `rarity` input, so it can't drift out of sync with what the item actually
-     * carries (or be forged to dodge a rarity-gated rule, see {@see itemErrors}). Mirrors
-     * the frontend's `deriveRarity` (`itemRarity.ts`) exactly, so what the editor shows
-     * while authoring is what gets stored. Works on both raw (author-submitted) and
-     * already-canonicalised base/stats - both carry the same `base.type`/`stat.type`
-     * shape.
+     * An item's rarity: the one the author stored, never below what its base and stats
+     * need ({@see neededRarity}), so a forged payload can't claim a rarity its stats
+     * don't fit (a flask claiming `normal` while carrying 3 stats, to dodge the rarity
+     * rule of {@see itemErrors}). A rare may carry a single mod: a bone desecrates a rare
+     * item of any count. A unique base is always unique; with no rarity stored (or a
+     * unique one on a base that is not) the stats decide. Mirrors the frontend's
+     * `normalizeItem` (`itemEdits.ts`).
+     *
+     * @param  array{type?: mixed}|null  $base
+     * @param  list<array{type?: mixed}>  $stats
+     */
+    public static function rarityOf(?array $base, array $stats, mixed $stored = null): string
+    {
+        $needed = self::neededRarity($base, $stats);
+
+        if ($needed === 'unique' || ! in_array($stored, self::AFFIX_RARITIES, true)) {
+            return $needed;
+        }
+
+        return array_search($stored, self::AFFIX_RARITIES, true) > array_search($needed, self::AFFIX_RARITIES, true)
+            ? $stored
+            : $needed;
+    }
+
+    /**
+     * The least rarity an item's base and stats need. Works on both raw
+     * (author-submitted) and already-canonicalised base/stats - both carry the same
+     * `base.type`/`stat.type` shape. Mirrors the frontend's `deriveRarity`
+     * (`itemRarity.ts`).
      *
      * A unique base is always unique. Otherwise each stat carries its own frozen `type`
      * (see {@see canonicalMod}) when it matched a known GGPK affix; an unmatched
      * (author-typed) stat carries none. With every stat matched, the prefix/suffix split
-     * is exact: none is normal, up to one of each is magic, anything past that is rare.
+     * is exact: none needs normal, up to one of each magic, anything past that rare.
      * Once at least one stat is unmatched the split can't be read exactly - the total
      * count alone still pins down 0 (normal) and {@see MIN_MODS_FOR_RARE}+ (rare, past
-     * magic's 1 prefix + 1 suffix cap); 1-2 falls back to magic, the overwhelmingly
-     * common case in practice.
+     * magic's 1 prefix + 1 suffix cap); 1-2 falls back to magic.
      *
      * There is no fixed ceiling on the other end - a rune ("+1 Suffix Modifier allowed")
      * or a corruption can push a real rare item's affix count past its base 3+3, so
@@ -364,7 +385,7 @@ final class PlanItemSchema
      * @param  array{type?: mixed}|null  $base
      * @param  list<array{type?: mixed}>  $stats
      */
-    public static function rarityOf(?array $base, array $stats): string
+    private static function neededRarity(?array $base, array $stats): string
     {
         if (($base['type'] ?? null) === 'unique') {
             return 'unique';
@@ -475,7 +496,7 @@ final class PlanItemSchema
                 }
             }
 
-            $canonical[] = ['base' => $base, 'rarity' => self::rarityOf($base, $stats), 'stats' => $stats];
+            $canonical[] = ['base' => $base, 'rarity' => self::rarityOf($base, $stats, $jewel['rarity'] ?? null), 'stats' => $stats];
         }
 
         while ($canonical !== [] && end($canonical) === null) {

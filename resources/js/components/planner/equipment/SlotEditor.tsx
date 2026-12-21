@@ -42,7 +42,7 @@ import {
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Divider, LABEL_CLASS } from '@/components/planner/ui/Text';
 import { itemProblems, problemMessages } from '@/lib/itemAssembly';
-import { deriveRarity } from '@/lib/itemRarity';
+import { AFFIX_RARITIES, deriveRarity, itemRarity } from '@/lib/itemRarity';
 import { itemErrors } from '@/lib/itemRules';
 import {
     baseRow,
@@ -114,16 +114,22 @@ function FlagToggle({
     label,
     color,
     active,
+    disabled = false,
+    title,
     onToggle,
 }: {
     label: string;
     color: string;
     active: boolean;
+    disabled?: boolean;
+    title?: string;
     onToggle: (active: boolean) => void;
 }) {
     return (
         <button
             type="button"
+            disabled={disabled}
+            title={title}
             onClick={() => onToggle(!active)}
             aria-pressed={active}
             className="pl-text-xs rounded-[var(--pl-radius)] border px-2 py-0.5 font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
@@ -210,9 +216,10 @@ export default function SlotEditor({
     const reference = item.base
         ? map[refKey(item.base.type, item.base.id)]
         : undefined;
-    // Rarity is derived, never chosen (unique base → Unique; else the prefix/suffix
-    // count decides). commit() keeps the stored item.rarity in sync on every change.
-    const rarity = deriveRarity(item.base, item.stats);
+    // The author picks the rarity, never below what the mods need (a unique base is
+    // Unique); commit() raises the stored item.rarity as mods are added.
+    const rarity = itemRarity(item.base, item.stats, item.rarity);
+    const neededRarity = deriveRarity(item.base, item.stats);
     const rarityColor = RARITY_COLOR[rarity];
     const isUnique = item.base?.type === 'unique';
     const { map: mods } = useMods();
@@ -487,8 +494,7 @@ export default function SlotEditor({
                                         ?
                                     </span>
                                     <span className="pl-text-xs text-[var(--pl-faint)]">
-                                        Choose an item - rarity is detected
-                                        automatically
+                                        Choose an item
                                     </span>
                                 </span>
                             )}
@@ -534,8 +540,8 @@ export default function SlotEditor({
                                     <ReferencePicker
                                         // "item" searches both craftable bases and uniques of
                                         // the slot's categories in one list (picking a unique
-                                        // makes the item Unique; a base leaves rarity to derive
-                                        // from the mods you add). Categories keep a life-flask
+                                        // makes the item Unique; a base takes the rarity picked
+                                        // below, raised as mods are added). Categories keep a life-flask
                                         // slot from ever listing a wand.
                                         lockType={
                                             slot.basesOnly ? 'base' : 'item'
@@ -630,6 +636,54 @@ export default function SlotEditor({
                                                 commit({ ...item, sanctified })
                                             }
                                         />
+                                    </div>
+                                </div>
+                            )}
+
+                            {!isUnique && item.base && (
+                                <div className="flex items-center gap-2">
+                                    <p className={SECTION_LABEL}>Rarity</p>
+                                    <div className="flex gap-1">
+                                        {AFFIX_RARITIES.map((option) => {
+                                            const below =
+                                                AFFIX_RARITIES.indexOf(option) <
+                                                AFFIX_RARITIES.indexOf(
+                                                    neededRarity as (typeof AFFIX_RARITIES)[number],
+                                                );
+                                            const notOnBase =
+                                                limits.rarities !== null &&
+                                                !limits.rarities.includes(
+                                                    option,
+                                                );
+
+                                            return (
+                                                <FlagToggle
+                                                    key={option}
+                                                    label={
+                                                        option[0].toUpperCase() +
+                                                        option.slice(1)
+                                                    }
+                                                    color={RARITY_COLOR[option]}
+                                                    active={rarity === option}
+                                                    disabled={
+                                                        below || notOnBase
+                                                    }
+                                                    title={
+                                                        below
+                                                            ? 'Its modifiers need a higher rarity'
+                                                            : notOnBase
+                                                              ? 'This base cannot be this rarity'
+                                                              : undefined
+                                                    }
+                                                    onToggle={() =>
+                                                        commit({
+                                                            ...item,
+                                                            rarity: option,
+                                                        })
+                                                    }
+                                                />
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             )}

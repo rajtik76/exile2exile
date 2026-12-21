@@ -1,5 +1,5 @@
 import { uniqueLines } from '@poe2-toolkit/item-core';
-import { deriveRarity } from '@/lib/itemRarity';
+import { itemRarity } from '@/lib/itemRarity';
 import { jewelItem } from '@/lib/paperdoll';
 import type { PlanReference } from '@/lib/planReferences';
 import { validPicks } from '@/lib/uniqueItems';
@@ -7,7 +7,7 @@ import type { ItemMod, ItemPlan, ItemProps, JewelPlan } from '@/types/planner';
 
 /**
  * Pure transforms and queries behind the slot editor: every edit of an
- * {@link ItemPlan} flows through these so the stored rarity always matches the
+ * {@link ItemPlan} flows through these so the stored rarity always fits the
  * base and mods, and the affix rules (one mod per group, per-type caps, the
  * defence-field gating) live in one testable place. Each stat carries its own
  * frozen `type`/`family` (see {@link ItemMod}), so none of this needs a live
@@ -16,7 +16,7 @@ import type { ItemMod, ItemPlan, ItemProps, JewelPlan } from '@/types/planner';
 
 /**
  * The item with its invariants restored: mods grouped prefixes-first (stable
- * within each type) and the stored rarity re-derived from the base and mods.
+ * within each type) and the stored rarity raised to what the base and mods need.
  * Every editor mutation flows through this.
  */
 export function normalizeItem(item: ItemPlan): ItemPlan {
@@ -28,7 +28,7 @@ export function normalizeItem(item: ItemPlan): ItemPlan {
     return {
         ...item,
         stats,
-        rarity: deriveRarity(item.base, stats),
+        rarity: itemRarity(item.base, stats, item.rarity),
     };
 }
 

@@ -242,9 +242,9 @@ abstract class PlanRequest extends FormRequest
                 }
 
                 $stats = is_array($item['stats'] ?? null) ? array_values($item['stats']) : [];
-                // The author's own `rarity` input is never trusted for validation - see
+                // The author's `rarity`, never below what the base and stats need - see
                 // {@see PlanItemSchema::rarityOf}.
-                $rarity = PlanItemSchema::rarityOf(is_array($item['base'] ?? null) ? $item['base'] : null, $stats);
+                $rarity = PlanItemSchema::rarityOf(is_array($item['base'] ?? null) ? $item['base'] : null, $stats, $item['rarity'] ?? null);
 
                 $messages = [
                     ...PlanSchema::itemErrors((string) $slot, $item, is_array($item['base'] ?? null) && is_string($item['base']['type'] ?? null) && is_string($item['base']['id'] ?? null) ? $icons->itemLimits($item['base']) : null),
@@ -410,7 +410,7 @@ abstract class PlanRequest extends FormRequest
     private static function uniqueModErrors(array $item, IconResolver $icons): array
     {
         // Whether the item is unique is read straight from its base reference, same as
-        // {@see PlanItemSchema::rarityOf} - the author's own `rarity` input is untrusted.
+        // {@see PlanItemSchema::rarityOf} - the author's own `rarity` input cannot make one.
         $base = $item['base'] ?? null;
 
         if (! is_array($base) || ($base['type'] ?? null) !== 'unique' || ! is_string($base['id'] ?? null)) {
@@ -539,7 +539,7 @@ abstract class PlanRequest extends FormRequest
             }
 
             $stats = is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [];
-            $rarity = PlanItemSchema::rarityOf(['type' => 'base', 'id' => $id], $stats);
+            $rarity = PlanItemSchema::rarityOf(['type' => 'base', 'id' => $id], $stats, $jewel['rarity'] ?? null);
 
             array_push($errors, ...$catalogue->modErrors($rarity, $stats, $icons->itemModDomain($id), $icons->itemTags($id), 'Jewel'));
         }

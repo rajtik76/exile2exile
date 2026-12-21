@@ -445,6 +445,29 @@ test('a unique item mod that is none of its mods is rejected', function () {
 
 });
 
+test('a stored item keeps the rarity its author picked, never below what its mods need', function () {
+    $slots = fn (array $slots) => planPayload(['sections' => ['act-1' => ['items' => ['notes' => '', 'entries' => [], 'slots' => $slots]]]]);
+    $life = ['modId' => 'IncreasedLife1', 'text' => '+15 to maximum Life', 'type' => 'prefix', 'values' => [15]];
+    $fire = ['modId' => 'FireResist1', 'text' => '+8% to Fire Resistance', 'type' => 'suffix', 'values' => [8]];
+
+    $this->post(route('planner.store'), $slots([
+        // A rare of one mod (a bone desecrates a rare of any count) stays rare.
+        'helmet' => ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Iron Hat'], 'stats' => [$life]],
+        // A normal claim on an item with mods is raised to what they need.
+        'ring1' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Iron Ring'], 'stats' => [$life, $fire]],
+    ]))->assertSessionHasNoErrors();
+
+    $stored = BuildPlan::first()->data['sections']['act-1']['items']['slots'];
+
+    expect($stored['helmet']['rarity'])->toBe('rare')
+        ->and($stored['ring1']['rarity'])->toBe('magic');
+
+    // A rarity its base does not take is refused.
+    $this->post(route('planner.store'), $slots([
+        'flask1' => ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Lesser Life Flask'], 'stats' => [$life]],
+    ]))->assertInvalid(['sections.act-1.items.slots.flask1']);
+});
+
 test('a non-unique item cannot carry unique-modifier values', function () {
     $this->post(route('planner.store'), planPayload([
         'sections' => [
