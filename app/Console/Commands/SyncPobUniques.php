@@ -9,6 +9,8 @@ use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueDefinitionParser;
 use App\Pob\Uniques\PobUniquesGithubSource;
 use App\Pob\Uniques\PobUniqueStore;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -98,12 +100,13 @@ class SyncPobUniques extends Command
     /**
      * Report the "Grants Skill" lines the definitions keep as text: a skill no gem has, or
      * several gems a mod grants (Storm Caster), which the planner can only name. Read off a
-     * resolver of its own, without a cache: the shared one may hold the snapshot before this
-     * sync, and the sync runs where no cache store is set up (the data-contract CI).
+     * resolver of its own over an in-memory cache: the shared one may hold the snapshot before
+     * this sync, and the sync runs where no cache store is set up (the data-contract CI).
+     * Without any cache each unique would decode the game data again.
      */
     private function reportTextSkills(PobUniqueStore $store): void
     {
-        $icons = new IconResolver(pobUniqueStore: $store, manualUniqueStore: new ManualUniqueStore);
+        $icons = new IconResolver(cache: new Repository(new ArrayStore), pobUniqueStore: $store, manualUniqueStore: new ManualUniqueStore);
         $lines = [];
 
         foreach ($icons->uniqueDefinitions() as $key => $definition) {
