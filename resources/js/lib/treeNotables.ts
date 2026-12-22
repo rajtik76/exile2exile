@@ -1,6 +1,12 @@
 import { ascendancyNodeOwner, shownNode } from '@poe2-toolkit/tree-core';
-import type { BuildAllocation, TreeData } from '@poe2-toolkit/tree-core';
-import type { PlanReference } from '@/lib/planReferences';
+import type {
+    BuildAllocation,
+    TreeData,
+    TreeNode,
+} from '@poe2-toolkit/tree-core';
+import type { RenderResources } from '@poe2-toolkit/tree-react';
+import type { PlanReference, ReferenceSprite } from '@/lib/planReferences';
+import { atlasSprite } from '@/lib/tree-atlases';
 
 /**
  * A node that earns a spot in the priority list - a named notable or a keystone.
@@ -38,18 +44,35 @@ export function reconcileNotablePriority(
     return [...kept, ...appended];
 }
 
+/** A landmark's icon from the atlas state of its kind, or of the other kind when that lacks it. */
+function landmarkSprite(
+    resources: RenderResources,
+    node: TreeNode,
+): ReferenceSprite | null {
+    const states = node.isKeystone
+        ? ['keystoneActive', 'notableActive']
+        : ['notableActive', 'keystoneActive'];
+
+    return (
+        atlasSprite(resources, `${states[0]}:${node.icon}`) ??
+        atlasSprite(resources, `${states[1]}:${node.icon}`)
+    );
+}
+
 /**
  * Build the tooltip reference for an allocated notable/keystone straight from the
  * GGPK tree data, as the build's class and ascendancy show it (tree-core's
  * `shownNode`): the node tooltip-react draws, plus the name, stat lines and kind
  * the app's own fallback card shows. Feeds the shared {@link ReferenceTooltip}, so
  * a priority row hovers with the same tooltip (and tree location mini-map) as an
- * inline notable reference. Null for a non-landmark id.
+ * inline notable reference. The icon is cropped from the loaded tree atlases, null
+ * until they are in. Null for a non-landmark id.
  */
 export function notableReference(
     data: TreeData,
     skill: number,
     allocation?: BuildAllocation,
+    resources: RenderResources | null = null,
 ): PlanReference | null {
     const node = shownNode(data, skill, allocation);
     const ascendancy = allocation?.ascendId;
@@ -77,6 +100,8 @@ export function notableReference(
         category,
         tooltip: node.stats.length > 0 ? node.stats.join('\n') : null,
         color: null,
+        sprite: resources && landmarkSprite(resources, node),
+        skill,
         // The shown node itself is what tooltip-react draws, links and all.
         node,
     };

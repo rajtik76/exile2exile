@@ -463,7 +463,10 @@ export default function ReferenceTooltip({
                                     Tree location
                                 </div>
                                 <div className="p-2">
-                                    <NotableTreeMap name={reference.id} />
+                                    <NotableTreeMap
+                                        name={reference.id}
+                                        skill={reference.skill}
+                                    />
                                 </div>
                             </div>
                         )}

@@ -17,7 +17,9 @@ vi.mock('@/lib/tooltipData', async () => ({
 }));
 
 vi.mock('@/components/planner/NotableTreeMap', () => ({
-    default: () => null,
+    default: ({ skill }: { skill?: number }) => (
+        <div data-testid="tree-map">{skill}</div>
+    ),
 }));
 
 beforeEach(() => {
@@ -369,4 +371,22 @@ test('draws a base reference as its item, its implicits from their mods', () => 
 
     expect(tooltip?.frame).toBe('item');
     expect(lines(tooltip)).toContain('+(20-30)% to Fire Resistance');
+});
+
+test('points the tree map at the node a notable sits on, not at its name', () => {
+    render(
+        <ReferenceTooltip
+            reference={reference({
+                name: 'Raw Destruction',
+                category: 'Notable',
+                skill: 51184,
+            })}
+        >
+            <span>chip</span>
+        </ReferenceTooltip>,
+    );
+
+    fireEvent.mouseMove(screen.getByText('chip'), { clientX: 5, clientY: 5 });
+
+    expect(screen.getByTestId('tree-map').textContent).toBe('51184');
 });

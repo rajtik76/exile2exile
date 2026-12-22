@@ -74,6 +74,8 @@ export interface PlanReference {
      * icon (notable passives, whose art lives only in the tree atlas). Null otherwise.
      */
     sprite?: ReferenceSprite | null;
+    /** The tree node a notable sits on, where known: a class's replacement notable has no place of its own. */
+    skill?: number;
     /** A notable or keystone as tooltip-core draws its tooltip. Absent for anything else. */
     node?: TooltipNode;
     /**

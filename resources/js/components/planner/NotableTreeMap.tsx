@@ -225,7 +225,14 @@ export function frameViewBox(
     };
 }
 
-function NotableTreeMap({ name }: { name: string }) {
+function NotableTreeMap({
+    name,
+    skill: knownSkill,
+}: {
+    name: string;
+    /** The node to highlight, where the caller knows it; else it is looked up by name. */
+    skill?: number;
+}) {
     const { data } = useTreeData();
 
     const model = useMemo<NotableMapModel | null>(() => {
@@ -233,7 +240,7 @@ function NotableTreeMap({ name }: { name: string }) {
             return null;
         }
 
-        const skill = findNotableSkill(data, name);
+        const skill = knownSkill ?? findNotableSkill(data, name);
 
         // Ascendancy notables live on their own disc off the main tree - draw that
         // disc instead of the (unreachable) main-tree frame.
@@ -242,7 +249,7 @@ function NotableTreeMap({ name }: { name: string }) {
         }
 
         return notableMapModel(unallocatedScene(data), skill);
-    }, [data, name]);
+    }, [data, name, knownSkill]);
 
     if (!model) {
         return (
@@ -340,5 +347,5 @@ function NotableTreeMap({ name }: { name: string }) {
 }
 
 // Memoised: the tooltip re-renders on every cursor move, but the map only depends
-// on the notable name, so a stable name skips the whole SVG re-render.
+// on the notable, so a stable one skips the whole SVG re-render.
 export default memo(NotableTreeMap);

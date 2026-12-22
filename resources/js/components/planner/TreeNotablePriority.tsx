@@ -1,15 +1,12 @@
-import { shownNode } from '@poe2-toolkit/tree-core';
 import type { BuildAllocation } from '@poe2-toolkit/tree-core';
 import { useMemo } from 'react';
 import { SpriteIcon } from '@/components/build/tooltip';
 import LazyMount from '@/components/LazyMount';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { resolveAscendancyName, resolveClassId } from '@/lib/classCatalog';
-import type { PlanReference } from '@/lib/planReferences';
 import { moveById } from '@/lib/reorder';
 import { notableReference, reconcileNotablePriority } from '@/lib/treeNotables';
 import { useDragReorder } from '@/lib/useDragReorder';
-import { useNotableReferences } from '@/lib/useNotableReferences';
 import { useTreeData } from '@/lib/useTreeData';
 import type { PlanBuild } from '@/types/planner';
 
@@ -36,7 +33,7 @@ interface TreeNotablePriorityProps {
  * fullscreen, then orders here). Each icon hovers with the same reference tooltip +
  * tree-location mini-map as an inline notable reference.
  *
- * It reads node names and kinds out of the tree extract, so - like the tree canvas it sits
+ * It reads node names, kinds and icons out of the tree extract, so - like the tree canvas it sits
  * under, and for the same reason - it stays unmounted until it nears the viewport. Both
  * live inside the tree panel, far below the fold, and mounting either one starts a ~400 kB
  * download the reader may never need.
@@ -62,7 +59,8 @@ function NotablePriorityList({
     onChange,
     build,
 }: TreeNotablePriorityProps) {
-    const { data } = useTreeData();
+    // The tree canvas above draws from the same shared atlases.
+    const { data, resources } = useTreeData({ resources: true });
 
     // Notables read as the build's class and ascendancy show them on the tree.
     const className = build?.className ?? null;
@@ -93,16 +91,18 @@ function NotablePriorityList({
         [priority, allocated, data],
     );
 
-    const names = useMemo(
+    const references = useMemo(
         () =>
-            data
-                ? ordered.map(
-                      (skill) => shownNode(data, skill, allocation)?.name ?? '',
-                  )
-                : [],
-        [ordered, data, allocation],
+            new Map(
+                data
+                    ? ordered.map((skill) => [
+                          skill,
+                          notableReference(data, skill, allocation, resources),
+                      ])
+                    : [],
+            ),
+        [ordered, data, allocation, resources],
     );
-    const resolved = useNotableReferences(names);
 
     const drag = useDragReorder((fromKey, toKey) =>
         onChange?.(moveById(ordered, String, fromKey, toKey)),
@@ -121,16 +121,10 @@ function NotablePriorityList({
     return (
         <ol className="flex flex-wrap gap-2">
             {ordered.map((skill, index) => {
-                const node = shownNode(data, skill, allocation);
-                const name = node?.name ?? `Node ${skill}`;
-                const isKeystone = node?.isKeystone === true;
+                const reference = references.get(skill) ?? undefined;
+                const name = reference?.name ?? `Node ${skill}`;
+                const isKeystone = data.nodes[skill]?.isKeystone === true;
                 const border = isKeystone ? KEYSTONE_BORDER : NOTABLE_BORDER;
-                // Prefer the GGPK-resolved reference (sprite + full tooltip); fall back to
-                // the tree-derived stats card while the icon is still loading.
-                const reference: PlanReference | undefined =
-                    resolved[name] ??
-                    notableReference(data, skill, allocation) ??
-                    undefined;
                 const key = String(skill);
 
                 return (
