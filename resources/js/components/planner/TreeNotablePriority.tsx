@@ -59,8 +59,7 @@ function NotablePriorityList({
     onChange,
     build,
 }: TreeNotablePriorityProps) {
-    // The tree canvas above draws from the same shared atlases.
-    const { data, resources } = useTreeData({ resources: true });
+    const { data, resources } = useTreeData({ resources: 'icons' });
 
     // Notables read as the build's class and ascendancy show them on the tree.
     const className = build?.className ?? null;

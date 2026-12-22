@@ -3,6 +3,7 @@ import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
     loadTreeData,
+    loadTreeIcons,
     loadTreeResources,
     onTreeDataSettled,
     settledTreeData,
@@ -18,7 +19,8 @@ import { useTreeSource } from '@/lib/treeSource';
  *
  * The sprite atlases are opt-in (`resources: true`) because they are the expensive half
  * by an order of magnitude - several MB of GGG webp sheets against ~400 kB of gzipped
- * JSON - and only a component that actually blits pixels needs them. A caller that just
+ * JSON - and only a component that actually blits pixels needs them (`'icons'` for one
+ * that shows nothing but skill icons). A caller that just
  * reads node names or the class list (the notable-priority list, the class gallery, the
  * tooltip mini-map) would otherwise pull the whole atlas set to show text.
  *
@@ -27,7 +29,7 @@ import { useTreeSource } from '@/lib/treeSource';
  */
 export function useTreeData({
     resources: wantsResources = false,
-}: { resources?: boolean } = {}): {
+}: { resources?: boolean | 'icons' } = {}): {
     data: TreeData | null;
     resources: RenderResources | null;
     error: string | null;
@@ -67,7 +69,10 @@ export function useTreeData({
             });
 
         if (wantsResources) {
-            loadTreeResources(source)
+            const load =
+                wantsResources === 'icons' ? loadTreeIcons : loadTreeResources;
+
+            load(source)
                 .then((loaded) => {
                     if (!cancelled) {
                         setResources(loaded);

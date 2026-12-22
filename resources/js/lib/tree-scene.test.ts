@@ -10,6 +10,7 @@ vi.mock('@poe2-toolkit/tree-core/ggg', () => ({
 }));
 
 vi.mock('@/lib/tree-atlases', () => ({
+    ICON_ATLASES: ['skills'],
     loadTreeAtlases: vi.fn(),
 }));
 
@@ -168,6 +169,31 @@ describe('loadTreeResources', () => {
             vi.mocked(loadTreeAtlases).mock.lastCall ?? [];
         expect(assetBase).toBe('/tree/patches/4.4.3.1/assets');
         expect(stamp?.('/x.webp')).toBe('/x.webp?v=abc');
+    });
+});
+
+describe('loadTreeIcons', () => {
+    it('loads the skill icons even when the full set of sheets fails', async () => {
+        vi.useFakeTimers();
+        const icons = { manifest: { frames: {} }, atlases: {} };
+        const { loadTreeAtlases } = await import('@/lib/tree-atlases');
+        vi.mocked(loadTreeAtlases)
+            .mockReset()
+            .mockImplementation((_base, _stamp, names) =>
+                names?.join() === 'skills'
+                    ? Promise.resolve(icons)
+                    : Promise.reject(new Error('frame.webp')),
+            );
+
+        const { loadTreeIcons, loadTreeResources } =
+            await import('@/lib/tree-scene');
+        const failed =
+            expect(loadTreeResources()).rejects.toThrow('frame.webp');
+
+        await expect(loadTreeIcons()).resolves.toBe(icons);
+        await vi.runAllTimersAsync();
+        await failed;
+        vi.useRealTimers();
     });
 });
 

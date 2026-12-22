@@ -4,7 +4,7 @@ import type { GggTreeJson } from '@poe2-toolkit/tree-core/ggg';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { withAssetVersion } from '@/lib/assetVersion';
 import { isRecord } from '@/lib/guards';
-import { loadTreeAtlases } from '@/lib/tree-atlases';
+import { ICON_ATLASES, loadTreeAtlases } from '@/lib/tree-atlases';
 
 /**
  * The live passive tree, served version-less from `/tree/current` and cache-busted
@@ -49,6 +49,7 @@ export function treeAssetUrl(name: string): string {
 const rawPromises = new Map<string, Promise<unknown>>();
 const dataPromises = new Map<string, Promise<TreeData>>();
 const resourcesPromises = new Map<string, Promise<RenderResources>>();
+const iconsPromises = new Map<string, Promise<RenderResources>>();
 /** Trees already normalised, for readers that must never start the download. */
 const settledData = new Map<string, TreeData>();
 const settledListeners = new Set<() => void>();
@@ -160,6 +161,26 @@ export function loadTreeResources(
     return once(resourcesPromises, source, () =>
         withRetries(
             () => loadTreeAtlases(`${source.base}/assets`, stampFor(source)),
+            ATLAS_RETRY_DELAYS_MS,
+        ),
+    );
+}
+
+/**
+ * The skill icons alone, shared like {@link loadTreeResources} but not failing with
+ * the frame or mastery sheets.
+ */
+export function loadTreeIcons(
+    source: TreeSource = LIVE_TREE,
+): Promise<RenderResources> {
+    return once(iconsPromises, source, () =>
+        withRetries(
+            () =>
+                loadTreeAtlases(
+                    `${source.base}/assets`,
+                    stampFor(source),
+                    ICON_ATLASES,
+                ),
             ATLAS_RETRY_DELAYS_MS,
         ),
     );

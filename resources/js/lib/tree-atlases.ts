@@ -13,14 +13,18 @@ import type { ReferenceSprite } from '@/lib/planReferences';
  */
 
 /** Atlases that back nodes: skill icons, frames, mastery patterns. */
-const NODE_ATLASES = ['skills', 'frame', 'mastery-effect-active'] as const;
+const NODE_ATLASES = ['skills', 'frame', 'mastery-effect-active'];
+
+/** The skill icons alone, for a reader that draws nothing else of the tree. */
+export const ICON_ATLASES = ['skills'];
 
 export async function loadTreeAtlases(
     assetBase: string,
     stamp: (url: string) => string = withAssetVersion,
+    names: readonly string[] = NODE_ATLASES,
 ): Promise<RenderResources> {
     const loaded = await Promise.all(
-        NODE_ATLASES.map(async (name) => {
+        names.map(async (name) => {
             const [json, image] = await Promise.all([
                 fetch(stamp(`${assetBase}/${name}.json`)).then((response) => {
                     if (!response.ok) {
