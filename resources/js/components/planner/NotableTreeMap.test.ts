@@ -1,4 +1,5 @@
-import type { Scene, TreeData } from '@poe2-toolkit/tree-core';
+import type { TreeData } from '@poe2-toolkit/tree-core';
+import type { Scene } from '@poe2-toolkit/tree-scene';
 import { describe, expect, it } from 'vitest';
 import {
     ascendancyMapModel,

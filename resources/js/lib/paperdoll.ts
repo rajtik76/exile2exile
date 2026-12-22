@@ -16,12 +16,11 @@ import type {
 } from '@poe2-toolkit/item-core';
 import { AFFIX_LIMITS } from '@poe2-toolkit/mod-extractor/rolls';
 import type {
-    DollAugment,
     DollItem,
-    DollLayout,
     DollMod,
     Equipment,
 } from '@poe2-toolkit/paperdoll-core';
+import type { DollAugment, DollLayout } from '@poe2-toolkit/paperdoll-scene';
 import type {
     TooltipAugment,
     TooltipItem,

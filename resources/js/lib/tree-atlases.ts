@@ -1,6 +1,6 @@
-import { spriteManifest } from '@poe2-toolkit/tree-core';
-import type { AtlasFrameMap } from '@poe2-toolkit/tree-core';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
+import { spriteManifest } from '@poe2-toolkit/tree-scene';
+import type { AtlasFrameMap } from '@poe2-toolkit/tree-scene';
 import { withAssetVersion } from '@/lib/assetVersion';
 import { isRecord } from '@/lib/guards';
 import type { ReferenceSprite } from '@/lib/planReferences';

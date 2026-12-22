@@ -1,7 +1,7 @@
 import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { Bone } from '@poe2-toolkit/mod-extractor/rolls';
-import type { DollLayout } from '@poe2-toolkit/paperdoll-core';
+import type { DollLayout } from '@poe2-toolkit/paperdoll-scene';
 import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';

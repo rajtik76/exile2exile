@@ -1,4 +1,4 @@
-import type { DollArt, DollLayout } from '@poe2-toolkit/paperdoll-core';
+import type { DollArt, DollLayout } from '@poe2-toolkit/paperdoll-scene';
 import { UNKNOWN_ITEM } from '@/lib/itemTooltip';
 import type { PlanReference, ReferenceItemBase } from '@/lib/planReferences';
 

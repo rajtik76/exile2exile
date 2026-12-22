@@ -1,15 +1,13 @@
 import { useTooltipPin } from '@poe2-toolkit/tooltip-react';
 import {
-    allocatedBoundsWithCentre,
     allocatedVariantOption,
     ASCENDANCY_POINT_LIMIT,
     ascendancyNodeOwner,
     buildAscendancyGraph,
-    buildScene,
     buildTreeGraph,
     chooseVariant,
     migrateVariantChoices,
-    nodeBounds,
+    passiveNode,
     pointUsage,
     shownNode,
     toggleAllocationInMode,
@@ -25,7 +23,6 @@ import type {
     AttributeChoice,
     BuildAllocation,
     PointUsage,
-    Scene,
     TreeGraph,
     TreeNode,
     WeaponSet,
@@ -38,6 +35,12 @@ import type {
     HighlightStyle,
     TreeViewControls,
 } from '@poe2-toolkit/tree-react';
+import {
+    allocatedBoundsWithCentre,
+    buildScene,
+    nodeBounds,
+} from '@poe2-toolkit/tree-scene';
+import type { Scene } from '@poe2-toolkit/tree-scene';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { centreSprites } from '@/lib/classCatalog';
@@ -171,8 +174,9 @@ interface PlanTreeProps extends SharedTreeProps {
  *
  * The class / ascendancy pickers and the Path of Building importer live with the
  * page now ({@link PlannerControls}); this component keeps only the chrome bound
- * to the canvas: search, the point gauge and the zoom rail. Geometry, pathing
- * and the scene all come from `@poe2-toolkit/tree-core`; the chrome bars live in
+ * to the canvas: search, the point gauge and the zoom rail. Pathing comes from
+ * `@poe2-toolkit/tree-core`, geometry and the scene from
+ * `@poe2-toolkit/tree-scene`; the chrome bars live in
  * {@link ./treeControls}, the tooltip in {@link ./nodeTooltip} and the budget /
  * search maths in {@link ./treeBudgets} / {@link ./nodeSearch}.
  */
@@ -956,12 +960,11 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // The cursor tooltip's node: the held one while Alt or the pin holds it.
     const cursorSkill = heldTip?.skill ?? hovered;
     const cursorNode = cursorSkill !== null ? nodeAsShown(cursorSkill) : null;
-    const pickerNode = picker ? nodeAsShown(picker.skill) : null;
+    const pickerPassive =
+        picker && data
+            ? passiveNode(data, picker.skill, viewAllocation)
+            : undefined;
     const pickerBase = picker && data ? data.nodes[picker.skill] : null;
-    const pickerKind =
-        picker && scene
-            ? scene.nodes.find((node) => node.skill === picker.skill)?.kind
-            : null;
     // The tap-revealed node (touch), resolved exactly like the hovered one.
     const tapNode = tapDetail ? nodeAsShown(tapDetail.skill) : null;
 
@@ -1230,70 +1233,60 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                         />
                     )}
 
-                {editable &&
-                    picker &&
-                    pickerNode &&
-                    pickerBase &&
-                    pickerKind && (
-                        <NodeTooltip
-                            node={pickerNode}
-                            tooltipData={tooltipData}
-                            pointer={pointer}
-                            stage={stageEl}
-                            allocated={
-                                allocation?.allocated.includes(picker.skill) ??
-                                false
-                            }
-                            anchor={picker.screen}
-                            pick={
-                                pickerBase?.isMultipleChoiceVariant
-                                    ? {
-                                          kind: 'variant',
-                                          options: variantPickOptions(
-                                              pickerBase,
-                                              pickerKind,
-                                              resources,
-                                          ),
-                                          value: allocatedVariantOption(
-                                              pickerBase,
-                                              allocation ?? undefined,
-                                          )?.id,
-                                          onPick: (effect) => {
-                                              applyVariant(
-                                                  picker.skill,
-                                                  effect,
-                                              );
-                                              setPicker(null);
-                                          },
-                                          onClear: () => {
-                                              toggleNode(picker.skill);
-                                              setPicker(null);
-                                          },
-                                      }
-                                    : {
-                                          kind: 'attribute',
-                                          value: allocation?.attributeChoices?.[
-                                              picker.skill
-                                          ],
-                                          icons: attributePickIcons(
-                                              pickerBase,
-                                              resources,
-                                          ),
-                                          onPick: (attr) => {
-                                              applyAttribute(
-                                                  picker.skill,
-                                                  attr,
-                                              );
-                                              setPicker(null);
-                                          },
-                                          onClear: () => {
-                                              toggleNode(picker.skill);
-                                              setPicker(null);
-                                          },
-                                      }
-                            }
-                        />
-                    )}
+                {editable && picker && pickerPassive && pickerBase && (
+                    <NodeTooltip
+                        node={pickerPassive.node}
+                        tooltipData={tooltipData}
+                        pointer={pointer}
+                        stage={stageEl}
+                        allocated={
+                            allocation?.allocated.includes(picker.skill) ??
+                            false
+                        }
+                        anchor={picker.screen}
+                        pick={
+                            pickerBase?.isMultipleChoiceVariant
+                                ? {
+                                      kind: 'variant',
+                                      options: variantPickOptions(
+                                          pickerBase,
+                                          pickerPassive.kind,
+                                          resources,
+                                      ),
+                                      value: allocatedVariantOption(
+                                          pickerBase,
+                                          allocation ?? undefined,
+                                      )?.id,
+                                      onPick: (effect) => {
+                                          applyVariant(picker.skill, effect);
+                                          setPicker(null);
+                                      },
+                                      onClear: () => {
+                                          toggleNode(picker.skill);
+                                          setPicker(null);
+                                      },
+                                  }
+                                : {
+                                      kind: 'attribute',
+                                      value: allocation?.attributeChoices?.[
+                                          picker.skill
+                                      ],
+                                      icons: attributePickIcons(
+                                          pickerBase,
+                                          resources,
+                                      ),
+                                      onPick: (attr) => {
+                                          applyAttribute(picker.skill, attr);
+                                          setPicker(null);
+                                      },
+                                      onClear: () => {
+                                          toggleNode(picker.skill);
+                                          setPicker(null);
+                                      },
+                                  }
+                        }
+                    />
+                )}
             </div>
         </div>
     );

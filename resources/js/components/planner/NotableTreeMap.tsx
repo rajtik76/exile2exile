@@ -1,5 +1,6 @@
-import { buildScene } from '@poe2-toolkit/tree-core';
-import type { Point, Scene, TreeData } from '@poe2-toolkit/tree-core';
+import type { Point, TreeData } from '@poe2-toolkit/tree-core';
+import { buildScene } from '@poe2-toolkit/tree-scene';
+import type { Scene } from '@poe2-toolkit/tree-scene';
 import { memo, useMemo } from 'react';
 import { useTreeData } from '@/lib/useTreeData';
 

@@ -1,16 +1,16 @@
-import { buildScene } from '@poe2-toolkit/paperdoll-core';
-import type {
-    OffHandRule,
-    PaperdollCoreData,
-    PaperdollScene,
-    SceneOptions,
-    SceneSlot,
-} from '@poe2-toolkit/paperdoll-core';
+import { wornEquipment } from '@poe2-toolkit/paperdoll-core';
+import type { OffHandRule } from '@poe2-toolkit/paperdoll-core';
 import { PaperdollView } from '@poe2-toolkit/paperdoll-react';
 import type {
     PaperdollSelection,
     PaperdollTarget,
 } from '@poe2-toolkit/paperdoll-react';
+import { buildScene } from '@poe2-toolkit/paperdoll-scene';
+import type {
+    PaperdollSceneData,
+    SceneOptions,
+    SceneSlot,
+} from '@poe2-toolkit/paperdoll-scene';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -177,7 +177,7 @@ export default function PlannerEquipment({
     const activeSet = sets.includes(selectedSet) ? selectedSet : 1;
     const showThirdRing = thirdRing || slots[THIRD_RING_SLOT.key] !== undefined;
 
-    const data: PaperdollCoreData | null = useMemo(
+    const data: PaperdollSceneData | null = useMemo(
         () =>
             layout
                 ? { layout, ...equipmentData(Object.values(slots), map, mods) }
@@ -193,20 +193,15 @@ export default function PlannerEquipment({
         thirdRing: showThirdRing,
         offHandRules,
     };
-    const sceneOf = (set: WeaponSetNumber): PaperdollScene | null =>
-        data ? buildScene(data, equipment, set, options) : null;
-    const scene = sceneOf(activeSet);
+    const scene = data ? buildScene(data, equipment, activeSet, options) : null;
 
     // Off-hand slot keys a two-hander in their own set blocks, by the doll's rules.
     const blockedOffhands = new Set(
-        sets.flatMap((set) => {
-            const [, offhand] = WEAPON_SET_SLOTS[set];
-            const slot = sceneOf(set)?.slots.find(
-                (each) => each.id === SCENE_SLOT[offhand.key],
-            );
-
-            return slot?.blocked ? [offhand.key] : [];
-        }),
+        data
+            ? wornEquipment(data, equipment, options)
+                  .slots.filter((slot) => slot.blocked)
+                  .map((slot) => PLANNER_SLOT[slot.id])
+            : [],
     );
 
     function setItem(slotKey: string, item: ItemPlan): void {

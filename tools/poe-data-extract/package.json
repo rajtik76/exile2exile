@@ -17,8 +17,10 @@
     "@poe2-toolkit/mod-extractor": "^1.11.0",
     "@poe2-toolkit/paperdoll-extractor": "^0.2.2",
     "@poe2-toolkit/rune-extractor": "^1.8.0",
-    "@poe2-toolkit/tooltip-extractor": "^0.9.6",
-    "@poe2-toolkit/tree-extractor": "^2.6.3",
+    "@poe2-toolkit/tooltip-core": "file:../../../poe2-toolkit-packs/issue-71-rc1/poe2-toolkit-tooltip-core-0.12.1-rc.1.tgz",
+    "@poe2-toolkit/tooltip-extractor": "file:../../../poe2-toolkit-packs/issue-71-rc1/poe2-toolkit-tooltip-extractor-0.9.7-rc.1.tgz",
+    "@poe2-toolkit/tree-core": "file:../../../poe2-toolkit-packs/issue-71-rc1/poe2-toolkit-tree-core-4.0.0-rc.1.tgz",
+    "@poe2-toolkit/tree-extractor": "file:../../../poe2-toolkit-packs/issue-71-rc1/poe2-toolkit-tree-extractor-2.6.4-rc.1.tgz",
     "sharp": "^0.35.6"
   }
 }

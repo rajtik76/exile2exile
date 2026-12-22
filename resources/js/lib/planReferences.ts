@@ -18,7 +18,8 @@ import type {
     ItemRarity,
     UniqueDefinition,
 } from '@poe2-toolkit/item-core';
-import type { DollAugment, DollItem } from '@poe2-toolkit/paperdoll-core';
+import type { DollItem } from '@poe2-toolkit/paperdoll-core';
+import type { DollAugment } from '@poe2-toolkit/paperdoll-scene';
 import type {
     TooltipAugment,
     TooltipGemRequirement,

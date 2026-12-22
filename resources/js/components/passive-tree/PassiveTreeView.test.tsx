@@ -104,6 +104,22 @@ vi.mock('@poe2-toolkit/tree-react', async (importOriginal) => ({
 
 vi.mock('@poe2-toolkit/tree-core', async (importOriginal) => ({
     ...(await importOriginal<object>()),
+    buildTreeGraph: vi.fn(),
+    buildAscendancyGraph: vi.fn(),
+    toggleAllocationInMode: vi.fn(),
+    toggleAscendancyAllocation: vi.fn(),
+    migrateVariantChoices: vi.fn(),
+    classOverrideNode: (
+        _data: TreeData,
+        _classId: number | null,
+        node: unknown,
+    ) => node,
+    chosenAttributeOption: () => undefined,
+    ascendancyStartNode: () => undefined,
+}));
+
+vi.mock('@poe2-toolkit/tree-scene', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
     buildScene: (data: TreeData) => ({
         nodes: Object.values(data.nodes).map((node) => ({
             skill: node.skill,
@@ -116,19 +132,7 @@ vi.mock('@poe2-toolkit/tree-core', async (importOriginal) => ({
             })),
         },
     }),
-    buildTreeGraph: vi.fn(),
-    buildAscendancyGraph: vi.fn(),
-    toggleAllocationInMode: vi.fn(),
-    toggleAscendancyAllocation: vi.fn(),
-    migrateVariantChoices: vi.fn(),
-    classOverrideNode: (
-        _data: TreeData,
-        _classId: number | null,
-        node: unknown,
-    ) => node,
-    chosenAttributeOption: () => undefined,
     allocatedBoundsWithCentre: () => null,
-    ascendancyStartNode: () => undefined,
 }));
 
 const { default: PassiveTreeView } = await import('./PassiveTreeView');
