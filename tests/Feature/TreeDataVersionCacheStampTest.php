@@ -47,10 +47,10 @@ test('the POE_DATA_VERSION override wins over the stamp', function () {
 test('a published tree stamp carries the extracted-data fingerprint', function () {
     $dir = stampTestDir('tree');
     File::ensureDirectoryExists($dir);
-    File::put($dir.'/version.json', (string) json_encode(['v' => 'tree11111111', 'data' => 'data22222222', 'patch' => '0.5.5.10']));
+    File::put($dir.'/version.json', (string) json_encode(['v' => 'tree11111111', 'data' => 'data22222222', 'extractor' => 'extr33333333', 'patch' => '0.5.5.10']));
 
     expect(app(GameDataDirectories::class)->treeStamp($dir))
-        ->toBe(['patch' => '0.5.5.10', 'hash' => 'tree11111111', 'data' => 'data22222222']);
+        ->toBe(['patch' => '0.5.5.10', 'hash' => 'tree11111111', 'data' => 'data22222222', 'extractor' => 'extr33333333']);
 });
 
 test('a tree stamp from before the fingerprint falls back to the tree hash for its data', function () {
