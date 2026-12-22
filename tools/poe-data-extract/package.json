@@ -11,18 +11,18 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-gem-extractor-2.14.0-rc.4.tgz",
-    "@poe2-toolkit/ggpk": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-ggpk-2.2.0-rc.4.tgz",
-    "@poe2-toolkit/item-core": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-item-core-0.7.1-rc.4.tgz",
-    "@poe2-toolkit/item-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-item-extractor-2.3.1-rc.4.tgz",
-    "@poe2-toolkit/mod-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-mod-extractor-1.11.1-rc.4.tgz",
-    "@poe2-toolkit/paperdoll-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-paperdoll-extractor-0.2.3-rc.4.tgz",
-    "@poe2-toolkit/rune-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-rune-extractor-1.8.1-rc.4.tgz",
-    "@poe2-toolkit/skillpanel-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-skillpanel-extractor-0.1.0-rc.4.tgz",
-    "@poe2-toolkit/tooltip-core": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-tooltip-core-0.12.1-rc.4.tgz",
-    "@poe2-toolkit/tooltip-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-tooltip-extractor-0.9.7-rc.4.tgz",
-    "@poe2-toolkit/tree-core": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-tree-core-4.0.0-rc.4.tgz",
-    "@poe2-toolkit/tree-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc4/poe2-toolkit-tree-extractor-2.6.4-rc.4.tgz",
+    "@poe2-toolkit/gem-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-gem-extractor-2.14.0-rc.5.tgz",
+    "@poe2-toolkit/ggpk": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-ggpk-2.2.0-rc.5.tgz",
+    "@poe2-toolkit/item-core": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-item-core-0.7.1-rc.5.tgz",
+    "@poe2-toolkit/item-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-item-extractor-2.3.1-rc.5.tgz",
+    "@poe2-toolkit/mod-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-mod-extractor-1.11.1-rc.5.tgz",
+    "@poe2-toolkit/paperdoll-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-paperdoll-extractor-0.2.3-rc.5.tgz",
+    "@poe2-toolkit/rune-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-rune-extractor-1.8.1-rc.5.tgz",
+    "@poe2-toolkit/skillpanel-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-skillpanel-extractor-0.1.0-rc.5.tgz",
+    "@poe2-toolkit/tooltip-core": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-tooltip-core-0.12.1-rc.5.tgz",
+    "@poe2-toolkit/tooltip-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-tooltip-extractor-0.9.7-rc.5.tgz",
+    "@poe2-toolkit/tree-core": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-tree-core-4.0.0-rc.5.tgz",
+    "@poe2-toolkit/tree-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc5/poe2-toolkit-tree-extractor-2.6.4-rc.5.tgz",
     "sharp": "^0.35.6"
   }
 }
