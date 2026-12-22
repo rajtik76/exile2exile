@@ -32,6 +32,9 @@ test('the bar closes by a press elsewhere and by Escape, not by its own controls
     fireEvent.change(screen.getByLabelText('Move to'), {
         target: { value: '0' },
     });
+    // An arrow key on the select changes it too: only the button moves the gem.
+    expect(move).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Move'));
     expect(move).toHaveBeenCalledOnce();
     expect(onClose).not.toHaveBeenCalled();
 

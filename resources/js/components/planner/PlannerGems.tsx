@@ -28,6 +28,7 @@ import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     CHARACTER,
+    judged,
     MOVE_GRANTED,
     skillSlotData,
     skillSlotMoveProblem,
@@ -76,7 +77,7 @@ export default function PlannerGems({
     onChange?: (groups: GemGroup[]) => void;
 }) {
     const { addReference, map } = useReferences();
-    const { data: layout, failed } = useSkillPanelLayout();
+    const { data: layout, missed } = useSkillPanelLayout();
     const limits = useKalguuranLimits();
     // The tooltips' data loads the first time the pointer or the focus reaches the window.
     const [engaged, setEngaged] = useState(false);
@@ -118,8 +119,26 @@ export default function PlannerGems({
             { character: CHARACTER, ...MOVE_GRANTED },
         );
 
-        // The plan has no attributes to count the capacity from.
-        return { ...built, capacity: { ...built.capacity, counts: null } };
+        return {
+            ...built,
+            // The plan has no attributes to count the capacity from.
+            capacity: { ...built.capacity, counts: null },
+            rows: built.rows.map((row) => ({
+                ...row,
+                supports: row.supports.map((socket) => ({
+                    ...socket,
+                    // A support the data lacks stays marked: it has no art to show.
+                    problem:
+                        socket.support && !data.gems[socket.support]
+                            ? socket.problem
+                            : judged(
+                                  data,
+                                  [row.skill?.gem, socket.support],
+                                  socket.problem,
+                              ),
+                })),
+            })),
+        };
     }, [layout, slots, collapsed, groups, data, editable]);
 
     // What a support's tooltip lists as supportable, a meta gem's own skills with it.
@@ -380,14 +399,8 @@ export default function PlannerGems({
                                 : undefined
                         }
                     />
-                ) : failed ? (
-                    <p
-                        role="alert"
-                        className="pl-text-sm w-full bg-[var(--pl-panel-2)] px-6 py-10 text-center text-mist"
-                    >
-                        The skills window could not load. Reload the page to try
-                        again.
-                    </p>
+                ) : missed ? (
+                    <GemNames groups={groups} nameOf={nameOf} />
                 ) : (
                     <div
                         aria-busy
@@ -398,6 +411,7 @@ export default function PlannerGems({
 
             {editable && selected && selectedGem && (
                 <SelectedGem
+                    key={`${selected.group}:${selected.gem}`}
                     name={nameOf(selectedGem.id)}
                     details={isSheet ? details(selectedGem.id) : undefined}
                     destinations={destinations(selected)}
@@ -533,4 +547,35 @@ export default function PlannerGems({
             ),
         ];
     }
+}
+
+/** The gems by name, for as long as the window cannot be drawn: the live game data may be older than it. */
+function GemNames({
+    groups,
+    nameOf,
+}: {
+    groups: readonly GemGroup[];
+    nameOf: (id: string) => string;
+}) {
+    return (
+        <div className="w-full bg-[var(--pl-panel-2)] p-4">
+            <p role="status" className="pl-text-sm mb-3 text-mist">
+                The skills window is not available right now. Try again in a few
+                minutes.
+            </p>
+            <ul className="flex flex-col gap-1.5">
+                {groups.map(({ id, gems: [skill, ...supports] }) =>
+                    skill ? (
+                        <li key={id} className="pl-text-sm">
+                            <span className="font-semibold text-[var(--pl-text-strong)]">
+                                {nameOf(skill.id)}
+                            </span>
+                            {supports.length > 0 &&
+                                `: ${supports.map((gem) => nameOf(gem.id)).join(', ')}`}
+                        </li>
+                    ) : null,
+                )}
+            </ul>
+        </div>
+    );
 }

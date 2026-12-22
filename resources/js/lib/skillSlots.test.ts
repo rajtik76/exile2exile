@@ -86,6 +86,14 @@ const MAP: ReferenceMap = Object.fromEntries(
         },
         skill('Curse', ['Spell']),
         support('Heft', ['Attack']),
+        reference('OldSupport', { kind: 'support' }),
+        reference('OldSkill', {}),
+        {
+            ...skill('OldMeta', ['Buff'], { type: 'meta' }),
+            scaling: {
+                grantedSkills: [{ name: null }],
+            } as unknown as PlanReference['scaling'],
+        },
         support('Tempo', ['Attack'], {
             families: [{ id: 'Speed', name: 'Speed' }],
         }),
@@ -183,10 +191,16 @@ test('a meta gem takes the skills of its rule, and supports of them', () => {
     });
 });
 
-test('a gem the data lacks is unknown', () => {
-    expect(problems([group('a', 'Slam', 'Gone')])).toEqual({
-        'a:0': 'unknown',
-    });
+test('nothing is wrong where the data has no rules to tell by', () => {
+    // An older era's gems, and a skill the data lacks: any support may go in.
+    expect(
+        problems([
+            group('a', 'Slam', 'OldSupport', 'Gone'),
+            group('b', 'OldSkill', 'Heft'),
+            group('c', 'OldMeta', 'Heft'),
+            group('d', 'Lost', 'Heft'),
+        ]),
+    ).toEqual({});
 });
 
 test('a picked gem is judged before it is in the plan', () => {

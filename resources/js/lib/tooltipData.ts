@@ -13,6 +13,13 @@ import { TREE_BASE } from '@/lib/tree-scene';
 const RETRIES = 5;
 const RETRY_DELAY_MS = 2000;
 
+/** A file being loaded: `missed` once a try has failed, `failed` once the last one has too. */
+interface LoadState<T> {
+    data: T | null;
+    missed: boolean;
+    failed: boolean;
+}
+
 /**
  * A JSON file the tooltips read beside the tree's data: fetched once on first use,
  * every caller sharing the same request, and a React hook over it. Always the live
@@ -21,7 +28,7 @@ const RETRY_DELAY_MS = 2000;
 function sharedTreeJson<T>(file: string): {
     load: () => Promise<T>;
     use: (enabled?: boolean) => T | null;
-    useState: (enabled?: boolean) => { data: T | null; failed: boolean };
+    useState: (enabled?: boolean) => LoadState<T>;
 } {
     let loaded: T | null = null;
     let pending: Promise<T> | null = null;
@@ -49,11 +56,12 @@ function sharedTreeJson<T>(file: string): {
      * The file's data, null until loaded (and while a load failed). Nothing is fetched
      * while `enabled` is false, so a page whose tooltips are not open yet does not
      * download it up front. A failed load is tried again a few times, waiting longer
-     * each time; `failed` once the last try has failed too.
+     * each time.
      */
-    function useLoadState(enabled = true): { data: T | null; failed: boolean } {
+    function useLoadState(enabled = true): LoadState<T> {
         const [data, setData] = useState(loaded);
         const [attempt, setAttempt] = useState(0);
+        const [missed, setMissed] = useState(false);
         const [failed, setFailed] = useState(false);
 
         useEffect(() => {
@@ -75,6 +83,8 @@ function sharedTreeJson<T>(file: string): {
                         return;
                     }
 
+                    setMissed(true);
+
                     if (attempt < RETRIES) {
                         retry = setTimeout(
                             () => setAttempt(attempt + 1),
@@ -91,7 +101,7 @@ function sharedTreeJson<T>(file: string): {
             };
         }, [data, enabled, attempt]);
 
-        return { data, failed };
+        return { data, missed, failed };
     }
 
     function use(enabled = true): T | null {

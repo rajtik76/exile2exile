@@ -26,17 +26,18 @@ beforeEach(() => panelLayout.mockReset());
 
 // The window itself is drawn in tests/Browser/SkillsWindowTest.php, on the game's data.
 test('waits for the window', () => {
-    panelLayout.mockReturnValue({ data: null, failed: false });
+    panelLayout.mockReturnValue({ data: null, missed: false });
     const { container } = gems();
 
     expect(container.querySelector('[aria-busy]')).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
 });
 
-test('a window that cannot load says so instead of loading for ever', () => {
-    panelLayout.mockReturnValue({ data: null, failed: true });
+test('names the gems while the window cannot load, its data older than it', () => {
+    panelLayout.mockReturnValue({ data: null, missed: true });
     const { container } = gems();
 
-    expect(screen.getByRole('alert').textContent).toContain('could not load');
+    expect(screen.getByRole('status').textContent).toContain('not available');
+    expect(screen.getByText('Arc')).toBeTruthy();
     expect(container.querySelector('[aria-busy]')).toBeNull();
 });

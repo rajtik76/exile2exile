@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Button from '@/components/planner/Button';
 import { SelectInput } from '@/components/planner/ui/Field';
 import { BottomSheet } from '@/components/planner/ui/Overlay';
@@ -36,6 +36,8 @@ export default function SelectedGem({
     onClose: () => void;
 }) {
     const barRef = useRef<HTMLDivElement>(null);
+    // Moved by its own button: arrow keys on a closed select already change its value.
+    const [destination, setDestination] = useState('');
     const isBar = details === undefined;
 
     useEffect(() => {
@@ -65,24 +67,32 @@ export default function SelectedGem({
 
     const actions = (
         <>
-            <SelectInput
-                aria-label="Move to"
-                className={isBar ? 'w-auto max-w-56' : 'basis-full py-2.5'}
-                value=""
-                disabled={destinations.length === 0}
-                onChange={(event) =>
-                    destinations[Number(event.target.value)].move()
-                }
-            >
-                <option value="" disabled>
-                    Move to…
-                </option>
-                {destinations.map(({ label }, index) => (
-                    <option key={index} value={index}>
-                        {label}
+            <div className={isBar ? 'flex gap-2' : 'flex basis-full gap-2'}>
+                <SelectInput
+                    aria-label="Move to"
+                    className={
+                        isBar ? 'w-auto max-w-56' : 'min-w-0 flex-1 py-2.5'
+                    }
+                    value={destination}
+                    disabled={destinations.length === 0}
+                    onChange={(event) => setDestination(event.target.value)}
+                >
+                    <option value="" disabled>
+                        Move to…
                     </option>
-                ))}
-            </SelectInput>
+                    {destinations.map(({ label }, index) => (
+                        <option key={index} value={index}>
+                            {label}
+                        </option>
+                    ))}
+                </SelectInput>
+                <Button
+                    disabled={destination === ''}
+                    onClick={() => destinations[Number(destination)]?.move()}
+                >
+                    Move
+                </Button>
+            </div>
             <Button
                 className={isBar ? undefined : 'flex-1'}
                 onClick={(event) => onChange(event.currentTarget)}

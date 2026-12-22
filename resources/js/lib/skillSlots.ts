@@ -35,6 +35,8 @@ export type KalguuranLimits = GemCoreData['kalguuranSupportLimits'];
 /** The gems and rules as gem-core and the skills window read them. */
 export interface SkillSlotData extends GemCoreData {
     gems: Readonly<Record<string, PanelGem>>;
+    /** The gems whose data says what they support or take: an older era's may not. */
+    ruled: ReadonlySet<string>;
 }
 
 /** Support sockets a skill has at most. */
@@ -84,11 +86,55 @@ export function skillSlotData(
         scaling: Object.fromEntries(
             references.map((reference) => [
                 reference!.id,
-                { grantedSkills: reference!.scaling?.grantedSkills ?? [] },
+                {
+                    grantedSkills: (
+                        reference!.scaling?.grantedSkills ?? []
+                    ).map((granted) => ({
+                        ...granted,
+                        // Older data lacks them, and gem-core reads them unasked.
+                        skillTypes: granted.skillTypes ?? null,
+                        supportRule: granted.supportRule ?? null,
+                    })),
+                },
             ]),
         ),
         kalguuranSupportLimits: limits ?? NO_LIMITS,
+        ruled: new Set(
+            references.flatMap((reference) =>
+                isRuled(reference!) ? [reference!.id] : [],
+            ),
+        ),
     };
+}
+
+/** Whether the gem's data has the rules gem-core reads: a support's, a skill's types, and what a meta gem takes. */
+function isRuled({ gem, scaling }: PlanReference): boolean {
+    if (!gem) {
+        return false;
+    }
+
+    const { type, kind, supportRule, skillTypes }: Partial<typeof gem> = gem;
+
+    if (kind === 'support') {
+        return Boolean(supportRule);
+    }
+
+    return (
+        Boolean(skillTypes) &&
+        (type !== 'meta' ||
+            (scaling?.grantedSkills ?? []).some(
+                (granted) => 'supportRule' in granted,
+            ))
+    );
+}
+
+/** A problem with what the sockets of these skills hold, or null where the data cannot tell. */
+export function judged<T extends string>(
+    data: SkillSlotData,
+    keys: readonly (string | null | undefined)[],
+    problem: T | null,
+): T | null {
+    return keys.every((key) => !key || data.ruled.has(key)) ? problem : null;
 }
 
 /** The gem with the fields data from before gem-extractor 2.14 lacks. */
@@ -161,7 +207,11 @@ export function socketProblem(
     { skill, index }: SupportPlace,
     gem: string,
 ): SupportProblem | null {
-    return characterSupportProblem(data, CHARACTER, slots, skill, index, gem);
+    return judged(
+        data,
+        [slots[skill]?.gem, gem],
+        characterSupportProblem(data, CHARACTER, slots, skill, index, gem),
+    );
 }
 
 /** Why the support at `from` cannot go to the socket at `to`, the one there in its place; null when it can. */
@@ -171,7 +221,14 @@ export function supportMoveProblem(
     from: SupportPlace,
     to: SupportPlace,
 ): SupportProblem | null {
-    return moveProblem(data, CHARACTER, slots, from, to);
+    return judged(
+        data,
+        [from, to].flatMap(({ skill, index }) => [
+            slots[skill]?.gem,
+            slots[skill]?.supports[index],
+        ]),
+        moveProblem(data, CHARACTER, slots, from, to),
+    );
 }
 
 /** The groups with what the two sockets hold changed over, each group's gaps closed. */
