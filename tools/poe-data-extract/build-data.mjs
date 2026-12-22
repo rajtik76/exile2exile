@@ -194,9 +194,26 @@ if (unshippedItemArt.length > 0) {
     console.warn(`items: ${unshippedItemArt.length} icon(s) not in this patch, shipped without art:\n  ${unshippedItemArt.join('\n  ')}`);
 }
 
+// The same for a lineage support's socket art: two of its backings (1.0.0.5.3) name a
+// sprite the game does not have, so the browser draws the support's art without one.
+const unshippedSocketArt = [];
+
+for (const sprite of new Set(
+    Object.values(gems.data.gems)
+        .flatMap((gem) => (gem.socketArt ? [gem.socketArt.backing, gem.socketArt.item] : [])),
+)) {
+    if (gems.icons.icons[pngPath(sprite)] === undefined && (await source.resolveSprite(sprite)) === null) {
+        unshippedSocketArt.push(sprite);
+    }
+}
+
+if (unshippedSocketArt.length > 0) {
+    console.warn(`gems: ${unshippedSocketArt.length} socket sprite(s) not in this patch, shipped without art:\n  ${unshippedSocketArt.join('\n  ')}`);
+}
+
 for (const [label, report] of [
     ['items', { missing: items.icons.report.missing - unshippedItemArt.length }],
-    ['gems', gems.icons.report],
+    ['gems', { missing: gems.icons.report.missing - unshippedSocketArt.length }],
     ['runes', runes.icons.report],
     ['tree tooltips', tooltips.icons.report],
     ['paperdoll', paperdoll.icons.report],
