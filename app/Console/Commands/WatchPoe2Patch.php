@@ -10,6 +10,7 @@ use App\Models\PatchSubscriber;
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\Poe2PatchServer;
+use App\Support\GameEra;
 use App\Support\Poe2PatchStatus;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -33,7 +34,7 @@ class WatchPoe2Patch extends Command
      */
     private const int FIRST_STAGE_DELAY_MINUTES = 10;
 
-    public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, GameDataReleases $releases, ExtractorFingerprint $extractor): int
+    public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, GameDataReleases $releases, ExtractorFingerprint $extractor, GameEra $eras): int
     {
         // A transient GGG patch-server outage (timeout, refused, unparseable reply)
         // must not fail the scheduled run: skip this tick and try again next time.
@@ -55,7 +56,7 @@ class WatchPoe2Patch extends Command
         $release = PatchRelease::query()->createOrFirst(['version' => $version]);
 
         if (! $release->wasRecentlyCreated) {
-            $this->nudgeStaleData($version, $releases, $extractor);
+            $this->nudgeStaleData($version, $releases, $extractor, $eras);
             $this->info("No new patch (current: {$version}).");
 
             return self::SUCCESS;
@@ -101,12 +102,24 @@ class WatchPoe2Patch extends Command
      * release this extractor already staged only re-triggers the CI validation. Once
      * that release is activated (or GGG moves on to a newer version) this stops firing.
      */
-    private function nudgeStaleData(string $version, GameDataReleases $releases, ExtractorFingerprint $extractor): void
+    private function nudgeStaleData(string $version, GameDataReleases $releases, ExtractorFingerprint $extractor, GameEra $eras): void
     {
-        if ($releases->currentVersion() === $version && ! $extractor->isOutdated($releases->currentExtractor())) {
-            return;
+        $live = $releases->currentVersion();
+        $isLiveOutdated = $live !== null && $extractor->isOutdated($releases->currentExtractor());
+
+        if ($live !== $version || $isLiveOutdated) {
+            $this->restage($version, $extractor);
         }
 
+        // A patch on hold for its era leaves the live one in service, possibly for long.
+        // Any other newer patch is about to replace it, and must not be overtaken by it.
+        if ($live !== null && $live !== $version && $isLiveOutdated && $eras->forPatch($version) === null) {
+            $this->restage($live, $extractor);
+        }
+    }
+
+    private function restage(string $version, ExtractorFingerprint $extractor): void
+    {
         if (Cache::add($this->retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS))) {
             $this->warn("Patch {$version} is not live with this extractor's data - re-dispatching staging + validation.");
             StageGameData::dispatch($version);

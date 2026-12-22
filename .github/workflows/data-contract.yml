@@ -6,10 +6,11 @@ name: data-contract
 #
 # Three ways in:
 #   push to main         - download the CURRENT release (what production serves
-#                          right now) and run the Contract suite against it. Skipped
-#                          when the push changes the extractor: the live data still
-#                          comes from the old one. The deployed app then re-extracts by
-#                          itself and dispatches this workflow for the new release.
+#                          right now) and run the Contract suite against it. When
+#                          the push changes the extractor, the live data still comes
+#                          from the old one, so a failure only warns: the deployed app
+#                          re-extracts by itself and dispatches this workflow for the
+#                          new release.
 #   dispatch w/ release  - sent by the app for a freshly staged release (a new
 #                          patch or a re-extraction): download it, verify its checksum,
 #                          run the suite, and on green call the activation
@@ -64,43 +65,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Whether the data to validate comes from the extractor of this commit.
-  gate:
-    if: github.event_name == 'push' || inputs.mode != 'extract'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      ready: ${{ steps.compare.outputs.ready }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Only a push can be ahead of the data. Data that names no extractor, or a server
-      # that does not answer, goes on to the suite.
-      - name: Compare the extractor with the live data's
-        id: compare
-        env:
-          BASE_URL: ${{ vars.DATA_BASE_URL }}
-        run: |
-          READY=true
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            OWN=$(node tools/poe-data-extract/fingerprint.mjs)
-            LIVE=$(curl -fsSL --retry 3 "$BASE_URL/tree/current/version.json" | jq -r '.extractor // empty' || true)
-            if [ -n "$LIVE" ] && [ "$LIVE" != "$OWN" ]; then
-              READY=false
-              MESSAGE="The extractor changed ($LIVE -> $OWN). The Contract suite waits for the data the server extracts after this deploy, and runs before that data goes live."
-              echo "::notice title=Waiting for new data::$MESSAGE"
-              echo "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-          echo "ready=$READY" >> "$GITHUB_OUTPUT"
-
   validate:
-    needs: gate
-    if: needs.gate.outputs.ready == 'true'
+    if: github.event_name == 'push' || inputs.mode != 'extract'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -109,6 +75,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Only a push can be ahead of the data. Data that names no extractor, or a server
+      # that does not answer, counts as up to date.
+      - name: Compare the extractor with the live data's
+        id: extractor
+        if: github.event_name == 'push'
+        env:
+          BASE_URL: ${{ vars.DATA_BASE_URL }}
+        run: |
+          OWN=$(node tools/poe-data-extract/fingerprint.mjs)
+          LIVE=$(curl -fsSL --retry 3 "$BASE_URL/tree/current/version.json" | jq -r '.extractor // empty' || true)
+          if [ -n "$LIVE" ] && [ "$LIVE" != "$OWN" ]; then
+            echo "outdated=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Waiting for new data::The live data comes from another extractor ($LIVE, this commit has $OWN). The deployed app re-extracts it, and the Contract suite runs on the result before it goes live."
+          fi
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
@@ -224,8 +205,21 @@ jobs:
           GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: php artisan poe2:sync-pob-uniques
 
+      # On data of another extractor a failure only warns: the data is about to be
+      # replaced, but until then production runs this code on it.
       - name: Contract tests (real data)
-        run: php artisan test --parallel --testsuite=Contract
+        env:
+          OUTDATED: ${{ steps.extractor.outputs.outdated }}
+        run: |
+          if php artisan test --parallel --testsuite=Contract; then
+            exit 0
+          fi
+          if [ "$OUTDATED" != "true" ]; then
+            exit 1
+          fi
+          MESSAGE="The Contract suite fails on the live data, which another extractor built. Pages may be broken until the re-extracted data goes live."
+          echo "::warning title=Contract suite fails on the old data::$MESSAGE"
+          echo "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
 
       # The swap on the server is atomic and idempotent; production never serves
       # a release that did not pass the suite above.

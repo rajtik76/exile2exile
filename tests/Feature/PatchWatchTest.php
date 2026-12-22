@@ -108,6 +108,35 @@ test('live data is left alone when the shipped extractor cannot be told', functi
     Queue::assertNothingPushed();
 });
 
+test('a node that hangs costs no patch its announcement', function () {
+    Queue::fake();
+    Process::fake(fn () => throw new RuntimeException('timed out'));
+    fakePatchServer('4.5.3.2.0');
+    fakeGameDataRoot();
+
+    $this->artisan('poe2:watch-patch')->assertSuccessful();
+
+    Queue::assertPushed(SendDiscordPatchNotification::class, 1);
+    Queue::assertPushed(StageGameData::class, 1);
+});
+
+test('live data of another extractor is re-staged behind a newer patch only while that one is on hold', function (string $newer, array $staged) {
+    Queue::fake();
+    fakePatchServer($newer);
+    PatchRelease::create(['version' => $newer]);
+    fakeExtractor('bbbbbbbbbbbb');
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.3.1.7', extractor: 'aaaaaaaaaaaa');
+    symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
+
+    $this->artisan('poe2:watch-patch')->assertSuccessful();
+
+    expect(Queue::pushed(StageGameData::class)->pluck('version')->all())->toBe($staged);
+})->with([
+    'on hold, its era unmapped' => ['5.0.0.1', ['5.0.0.1', '4.5.3.1.7']],
+    'about to go live' => ['4.5.3.2.0', ['4.5.3.2.0']],
+]);
+
 test('the shipped extractor has a readable fingerprint', function () {
     expect(app(ExtractorFingerprint::class)->current())->toMatch('/^[0-9a-f]{12}$/');
 });

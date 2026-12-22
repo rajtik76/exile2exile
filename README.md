@@ -107,8 +107,8 @@ How it holds together:
   import, seeded plans. Ordinary pushes to `main` run it too, against the
   release production currently serves (downloaded from the app, never
   re-extracted), so a code change that breaks the contract cannot land green.
-  A push that changes the extractor skips it: the live data still comes from the
-  old one, and the suite runs on the re-extracted data instead (see below).
+  While the live data still comes from another extractor than the pushed one, a
+  failure only warns: the suite decides on the re-extracted data (see below).
 - CI never touches the GGPK: it validates the exact artifact the server staged.
   A manual `workflow_dispatch` of
   [`data-contract.yml`](.github/workflows/data-contract.yml) with
