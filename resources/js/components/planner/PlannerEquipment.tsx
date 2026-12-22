@@ -29,6 +29,7 @@ import { SLOT_CORNER_TOP } from '@/components/planner/equipment/style';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
+import { useTapFocus } from '@/hooks/use-tap-focus';
 import { useWidth } from '@/hooks/use-width';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import { withRawValues } from '@/lib/itemTooltip';
@@ -137,6 +138,7 @@ export default function PlannerEquipment({
     const bones = useBones(altPressed);
     const gemTooltip = useGemTooltip(tooltipData);
     const [containerRef, containerWidth] = useWidth();
+    const focusTapped = useTapFocus();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
     // The slot whose priority-strip miniature is hovered - its doll slot lights up.
     const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
@@ -401,6 +403,8 @@ export default function PlannerEquipment({
                 className="flex w-full justify-center"
                 onPointerEnter={() => setEngaged(true)}
                 onFocusCapture={() => setEngaged(true)}
+                // While editing, a tap opens the editor instead.
+                onClickCapture={editable ? undefined : focusTapped}
             >
                 {scene ? (
                     <PaperdollView

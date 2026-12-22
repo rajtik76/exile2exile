@@ -14,6 +14,7 @@ import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useSupportSkills } from '@/components/planner/SupportSkillsContext';
 import { SelectInput } from '@/components/planner/ui/Field';
+import { useTapFocus } from '@/hooks/use-tap-focus';
 import { useWidth } from '@/hooks/use-width';
 import { withGemRemoved } from '@/lib/gemGroups';
 import { refKey } from '@/lib/planReferences';
@@ -70,6 +71,7 @@ export default function SkillWindow({
     const skills = useSupportSkills();
     const socketed = useSocketedSupports();
     const [containerRef, containerWidth] = useWidth();
+    const focusTapped = useTapFocus();
     const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
     const [selected, setSelected] = useState<GemPlace | null>(null);
     // The button last clicked: the picker opens by it. The view hands on no element, and
@@ -207,6 +209,7 @@ export default function SkillWindow({
                 onPointerEnter={() => setEngaged(true)}
                 onFocusCapture={() => setEngaged(true)}
                 onClickCapture={(event) => {
+                    focusTapped(event);
                     clicked.current = (event.target as HTMLElement).closest(
                         'button',
                     );
