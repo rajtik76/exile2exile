@@ -86,9 +86,60 @@ describe('loadTreeData', () => {
 
         await expect(loadTreeData()).rejects.toThrow('Malformed tree data');
     });
+
+    it('starts afresh after a failed load', async () => {
+        const payload = { nodes: { 1: {} }, groups: {}, classes: [] };
+        const { loadTreeData } = await import('@/lib/tree-scene');
+
+        mockTreeFetch(null, false, 503);
+        await expect(loadTreeData()).rejects.toThrow('HTTP 503');
+
+        mockTreeFetch(payload);
+        await expect(loadTreeData()).resolves.toEqual(payload);
+    });
 });
 
 describe('loadTreeResources', () => {
+    beforeEach(async () => {
+        vi.useFakeTimers();
+        const { loadTreeAtlases } = await import('@/lib/tree-atlases');
+        vi.mocked(loadTreeAtlases).mockReset();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('tries again when a sheet fails to load', async () => {
+        const resources = { manifest: { frames: {} }, atlases: {} };
+        const { loadTreeAtlases } = await import('@/lib/tree-atlases');
+        vi.mocked(loadTreeAtlases)
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValue(resources);
+
+        const { loadTreeResources } = await import('@/lib/tree-scene');
+        const loading = loadTreeResources();
+        await vi.runAllTimersAsync();
+
+        await expect(loading).resolves.toBe(resources);
+        expect(loadTreeAtlases).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives up after its retries, and starts afresh for the next reader', async () => {
+        const resources = { manifest: { frames: {} }, atlases: {} };
+        const { loadTreeAtlases } = await import('@/lib/tree-atlases');
+        vi.mocked(loadTreeAtlases).mockRejectedValue(new Error('offline'));
+
+        const { loadTreeResources } = await import('@/lib/tree-scene');
+        const failed = expect(loadTreeResources()).rejects.toThrow('offline');
+        await vi.runAllTimersAsync();
+        await failed;
+        expect(loadTreeAtlases).toHaveBeenCalledTimes(3);
+
+        vi.mocked(loadTreeAtlases).mockResolvedValue(resources);
+        await expect(loadTreeResources()).resolves.toBe(resources);
+    });
+
     it('delegates to the atlas loader and memoises the promise', async () => {
         const resources = { manifest: { frames: {} }, atlases: {} };
         const { loadTreeAtlases } = await import('@/lib/tree-atlases');

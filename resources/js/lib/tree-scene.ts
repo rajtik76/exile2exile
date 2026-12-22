@@ -53,6 +53,10 @@ const resourcesPromises = new Map<string, Promise<RenderResources>>();
 const settledData = new Map<string, TreeData>();
 const settledListeners = new Set<() => void>();
 
+/** Waits before each further try at the atlases, one failed sheet of which fails them all. */
+const ATLAS_RETRY_DELAYS_MS = [1000, 4000];
+
+/** One shared load per tree. A failed one is forgotten, so the next reader starts afresh. */
 function once<T>(
     cache: Map<string, Promise<T>>,
     source: TreeSource,
@@ -64,6 +68,7 @@ function once<T>(
     if (promise === undefined) {
         promise = load();
         cache.set(key, promise);
+        promise.catch(() => cache.delete(key));
     }
 
     return promise;
@@ -133,11 +138,29 @@ export function onTreeDataSettled(listener: () => void): () => void {
     };
 }
 
+async function withRetries<T>(
+    load: () => Promise<T>,
+    delays: number[],
+): Promise<T> {
+    for (const delay of delays) {
+        try {
+            return await load();
+        } catch {
+            await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+    }
+
+    return load();
+}
+
 /** The sprite atlases, loaded once and shared across panels. */
 export function loadTreeResources(
     source: TreeSource = LIVE_TREE,
 ): Promise<RenderResources> {
     return once(resourcesPromises, source, () =>
-        loadTreeAtlases(`${source.base}/assets`, stampFor(source)),
+        withRetries(
+            () => loadTreeAtlases(`${source.base}/assets`, stampFor(source)),
+            ATLAS_RETRY_DELAYS_MS,
+        ),
     );
 }
