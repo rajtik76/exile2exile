@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { extractorFingerprint } from '../fingerprint.mjs';
 import { GGPK_OUT, TREE_PUBLIC } from '../paths.mjs';
 
 /**
@@ -14,10 +15,11 @@ import { GGPK_OUT, TREE_PUBLIC } from '../paths.mjs';
  * The app keys every derived-data cache on `data`, so it must move with ANY extracted
  * data the server reads - `v` alone only tracks the tree, and a same-patch re-extraction
  * that changed only items would keep serving the old caches. `patch` is the version the
- * data was built for; the app shows it as the game version its data is on.
+ * data was built for; the app shows it as the game version its data is on. `extractor`
+ * is the extractor that built it (see fingerprint.mjs).
  *
  * @param {string} patch
- * @returns {{ v: string, data: string, patch: string }}
+ * @returns {{ v: string, data: string, patch: string, extractor: string }}
  */
 export function stampVersion(patch) {
   if (!patch) {
@@ -43,7 +45,7 @@ export function stampVersion(patch) {
   }
   const data = dataHash.digest('hex').slice(0, 12);
 
-  const stamp = { v, data, patch };
+  const stamp = { v, data, patch, extractor: extractorFingerprint() };
   writeFileSync(join(TREE_PUBLIC, 'version.json'), `${JSON.stringify(stamp)}\n`);
   console.log(`version stamp: ${v}, data ${data} (patch ${patch})`);
 
@@ -56,7 +58,7 @@ export function stampVersion(patch) {
  * applies when nothing was published yet.
  *
  * @param {string} fallbackPatch
- * @returns {{ v: string, data: string, patch: string }}
+ * @returns {{ v: string, data: string, patch: string, extractor: string }}
  */
 export function restampData(fallbackPatch) {
   const stampFile = join(TREE_PUBLIC, 'version.json');

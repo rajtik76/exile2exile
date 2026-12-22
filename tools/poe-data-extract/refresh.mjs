@@ -50,8 +50,9 @@ console.log(`Refreshing GGPK-derived data for patch ${patch}`);
 // app's root node_modules; a fresh clone or a production image built without it
 // must install before any step can run. The committed lockfile pins every
 // version, so with it satisfied this is a fast no-op check - `npm ci` would
-// wipe and re-download everything from the registry on every extraction.
-step('install extractor dependencies', 'npm', ['install']);
+// wipe and re-download everything from the registry on every extraction. --no-save
+// keeps npm from rewriting the lockfile, which the extractor's fingerprint covers.
+step('install extractor dependencies', 'npm', ['install', '--no-save']);
 
 step('extract GGPK tables', 'node', ['extract.mjs']);
 step('build item/gem/rune data + icons', 'node', ['build-data.mjs']);

@@ -56,9 +56,10 @@ class GameDataDirectories
     /**
      * The stamp a published tree directory carries in its version.json: the patch,
      * the tree content `hash`, and the `data` fingerprint of everything extracted
-     * with it (the tree hash for data stamped before the fingerprint existed).
+     * with it (the tree hash for data stamped before the fingerprint existed), and the
+     * `extractor` that built it (null for data from before that was stamped).
      *
-     * @return array{patch: string, hash: string, data: string}|null
+     * @return array{patch: string, hash: string, data: string, extractor: ?string}|null
      */
     public function treeStamp(string $treeDirectory): ?array
     {
@@ -76,11 +77,13 @@ class GameDataDirectories
         }
 
         $hash = $decoded['v'] ?? null;
+        $extractor = $decoded['extractor'] ?? null;
 
         return [
             'patch' => $patch,
             'hash' => is_string($hash) ? $hash : '',
             'data' => TreeDataVersion::fingerprint($decoded),
+            'extractor' => is_string($extractor) && $extractor !== '' ? $extractor : null,
         ];
     }
 

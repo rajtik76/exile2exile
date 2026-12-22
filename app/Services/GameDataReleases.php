@@ -163,6 +163,18 @@ class GameDataReleases
         return $this->stampedPatch($this->currentLink());
     }
 
+    /** The fingerprint of the extractor that built the live release, or null when unknown. */
+    public function currentExtractor(): ?string
+    {
+        return $this->stamp($this->currentLink())['extractor'] ?? null;
+    }
+
+    /** The fingerprint of the extractor that built a staged release, or null when unknown. */
+    public function extractorOf(string $release): ?string
+    {
+        return $this->stamp($this->releasePath($release))['extractor'] ?? null;
+    }
+
     /** The live release, or null when nothing is live. */
     public function currentRelease(): ?string
     {
@@ -460,6 +472,14 @@ class GameDataReleases
 
     private function stampedPatch(string $releasePath): ?string
     {
-        return $this->directories->treeStamp($releasePath.'/public/tree/current')['patch'] ?? null;
+        return $this->stamp($releasePath)['patch'] ?? null;
+    }
+
+    /**
+     * @return array{patch: string, hash: string, data: string, extractor: ?string}|null
+     */
+    private function stamp(string $releasePath): ?array
+    {
+        return $this->directories->treeStamp($releasePath.'/public/tree/current');
     }
 }

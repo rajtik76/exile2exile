@@ -7,6 +7,7 @@ use App\Jobs\SendPatchWebhook;
 use App\Jobs\StageGameData;
 use App\Models\PatchRelease;
 use App\Models\PatchSubscriber;
+use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\Poe2PatchServer;
 use App\Support\Poe2PatchStatus;
@@ -32,7 +33,7 @@ class WatchPoe2Patch extends Command
      */
     private const int FIRST_STAGE_DELAY_MINUTES = 10;
 
-    public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, GameDataReleases $releases): int
+    public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, GameDataReleases $releases, ExtractorFingerprint $extractor): int
     {
         // A transient GGG patch-server outage (timeout, refused, unparseable reply)
         // must not fail the scheduled run: skip this tick and try again next time.
@@ -54,7 +55,7 @@ class WatchPoe2Patch extends Command
         $release = PatchRelease::query()->createOrFirst(['version' => $version]);
 
         if (! $release->wasRecentlyCreated) {
-            $this->nudgeStalledValidation($version, $releases);
+            $this->nudgeStaleData($version, $releases, $extractor);
             $this->info("No new patch (current: {$version}).");
 
             return self::SUCCESS;
@@ -67,7 +68,7 @@ class WatchPoe2Patch extends Command
         // calls the activation endpoint). Seed the retry key so the next ticks do
         // not re-dispatch while the extraction is still running. Delayed: see
         // FIRST_STAGE_DELAY_MINUTES.
-        Cache::put($this->retryKey($version), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS));
+        Cache::put($this->retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS));
         StageGameData::dispatch($version)->delay(now()->addMinutes(self::FIRST_STAGE_DELAY_MINUTES));
 
         // Announce the patch on Discord immediately - subscribers want to know a
@@ -93,26 +94,27 @@ class WatchPoe2Patch extends Command
     }
 
     /**
-     * A known patch that never went live needs a nudge: the staging job may have
-     * died, the CI dispatch may have been lost, or a red run was fixed after the
-     * fact. Re-dispatch at most once per interval; staging is idempotent, so an
-     * already staged release only re-triggers the CI validation. Once the patch
-     * is activated (or GGG moves on to a newer version) this stops firing.
+     * A known patch needs a nudge when it never went live (the staging job may have
+     * died, the CI dispatch may have been lost, or a red run was fixed after the fact),
+     * or when its live data was built by another extractor than this deploy ships.
+     * Re-dispatch at most once per interval and extractor; staging is idempotent, so a
+     * release this extractor already staged only re-triggers the CI validation. Once
+     * that release is activated (or GGG moves on to a newer version) this stops firing.
      */
-    private function nudgeStalledValidation(string $version, GameDataReleases $releases): void
+    private function nudgeStaleData(string $version, GameDataReleases $releases, ExtractorFingerprint $extractor): void
     {
-        if ($releases->currentVersion() === $version) {
+        if ($releases->currentVersion() === $version && ! $extractor->isOutdated($releases->currentExtractor())) {
             return;
         }
 
-        if (Cache::add($this->retryKey($version), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS))) {
-            $this->warn("Patch {$version} is not live yet - re-dispatching staging + validation.");
+        if (Cache::add($this->retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS))) {
+            $this->warn("Patch {$version} is not live with this extractor's data - re-dispatching staging + validation.");
             StageGameData::dispatch($version);
         }
     }
 
-    private function retryKey(string $version): string
+    private function retryKey(string $version, ExtractorFingerprint $extractor): string
     {
-        return "poe2:stage-retry:{$version}";
+        return "poe2:stage-retry:{$version}:{$extractor->current()}";
     }
 }

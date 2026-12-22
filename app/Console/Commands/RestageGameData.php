@@ -8,14 +8,13 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('poe2:restage-data {version? : Patch to (re-)stage; defaults to the current live release} {--force : Re-run the GGPK extraction even if this version is already staged}')]
+#[Signature('poe2:restage-data {version? : Patch to (re-)stage; defaults to the current live release} {--force : Re-run the GGPK extraction even if this extractor already staged this version}')]
 #[Description('Manually stage a game-data release and dispatch CI validation, without waiting for a new game patch')]
 class RestageGameData extends Command
 {
     /**
-     * The watcher only stages a release when GGG ships a new patch version, so
-     * a change to the extractor packages alone (poe2-toolkit bump) never gets
-     * exercised against production data on its own. This dispatches the same
+     * The watcher stages a new patch and re-extracts after an extractor change on
+     * its own; this is for doing it by hand, without waiting. It dispatches the same
      * StageGameData + TriggerContractRun pipeline by hand, for the currently
      * pinned patch or one given explicitly, going through the usual CI gate
      * before anything is activated.

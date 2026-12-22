@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Support\GameEra;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -27,13 +28,12 @@ use RuntimeException;
  * when that workflow goes green and calls the activation endpoint. Source of
  * truth: GGPK only.
  *
- * Re-dispatching for an already staged version skips the extraction and only
- * re-triggers the CI validation of its newest release, so the watcher can safely
- * nudge a release that never went live (a lost dispatch, a failed run fixed
- * later). Pass force to re-run the extraction anyway - needed when only the
- * extractor packages changed (poe2:restage-data), since the game patch itself did
- * not move. Even for the live patch that stages a release of its own, which goes
- * live through the same CI gate and swap as a new patch.
+ * Re-dispatching for a version already staged by this deploy's extractor skips the
+ * extraction and only re-triggers the CI validation of its newest release, so the
+ * watcher can safely nudge a release that never went live (a lost dispatch, a failed
+ * run fixed later). A release of another extractor is never reused, and force re-runs
+ * the extraction in any case. Even for the live patch that stages a release of its
+ * own, which goes live through the same CI gate and swap as a new patch.
  *
  * A patch that belongs to no configured game era (`poe.eras`) is put on hold
  * before anything is downloaded: an era change is a human call, and a new era
@@ -68,7 +68,7 @@ class StageGameData implements ShouldQueue
         return [900, 900, 900, 900];
     }
 
-    public function handle(GameDataReleases $releases): void
+    public function handle(GameDataReleases $releases, ExtractorFingerprint $extractor): void
     {
         if (! GameDataReleases::isValidVersion($this->version)) {
             throw new RuntimeException("refusing to stage an invalid version: {$this->version}");
@@ -81,6 +81,11 @@ class StageGameData implements ShouldQueue
         }
 
         $release = $this->force ? null : $releases->latestRelease($this->version);
+
+        if ($release !== null && $extractor->isOutdated($releases->extractorOf($release))) {
+            $release = null;
+        }
+
         $release ??= $this->extract($releases);
 
         $checksum = $releases->checksum($release) ?? $releases->pack($release);

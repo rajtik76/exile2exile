@@ -39,7 +39,7 @@ test('staging a new version extracts, packs and dispatches CI validation', funct
     fakeRefreshData();
     Bus::fake([TriggerContractRun::class]);
 
-    new StageGameData('4.5.5.0')->handle(app(GameDataReleases::class));
+    app()->call([new StageGameData('4.5.5.0'), 'handle']);
 
     $releases = app(GameDataReleases::class);
     $release = $releases->latestRelease('4.5.5.0');
@@ -57,8 +57,8 @@ test('a patch of no configured game era is held before anything is extracted, wi
     $releases = app(GameDataReleases::class);
 
     // The watcher nudges a patch that is not live every few hours.
-    new StageGameData('5.0.0.1')->handle($releases);
-    new StageGameData('5.0.0.1')->handle($releases);
+    app()->call([new StageGameData('5.0.0.1'), 'handle']);
+    app()->call([new StageGameData('5.0.0.1'), 'handle']);
 
     Process::assertNothingRan();
     expect($releases->has('5.0.0.1'))->toBeFalse();
@@ -83,7 +83,7 @@ test('the new release is warmed into the cache before CI is asked to validate it
     Bus::fake();
     $releases = app(GameDataReleases::class);
 
-    new StageGameData('4.5.5.0')->handle($releases);
+    app()->call([new StageGameData('4.5.5.0'), 'handle']);
 
     $release = $releases->latestRelease('4.5.5.0');
 
@@ -101,7 +101,7 @@ test('staging an already-staged version without force skips extraction and reuse
     Process::fake();
     Bus::fake([TriggerContractRun::class]);
 
-    new StageGameData('4.5.5.0')->handle($releases);
+    app()->call([new StageGameData('4.5.5.0'), 'handle']);
 
     Process::assertDidntRun(fn ($process) => $process->command[0] === 'npm');
     Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->checksum === 'old-checksum');
@@ -116,7 +116,7 @@ test('force re-extracts the live version into a release of its own, leaving the 
     fakeRefreshData();
     Bus::fake([TriggerContractRun::class]);
 
-    new StageGameData('4.5.5.0', force: true)->handle($releases);
+    app()->call([new StageGameData('4.5.5.0', force: true), 'handle']);
 
     $release = $releases->latestRelease('4.5.5.0');
 
@@ -133,7 +133,7 @@ test('an invalid version refuses to run', function () {
     Process::fake();
     Bus::fake([TriggerContractRun::class]);
 
-    expect(fn () => new StageGameData('../evil')->handle(app(GameDataReleases::class)))
+    expect(fn () => app()->call([new StageGameData('../evil'), 'handle']))
         ->toThrow(RuntimeException::class, 'invalid version');
 
     Process::assertNothingRan();

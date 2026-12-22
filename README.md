@@ -107,6 +107,8 @@ How it holds together:
   import, seeded plans. Ordinary pushes to `main` run it too, against the
   release production currently serves (downloaded from the app, never
   re-extracted), so a code change that breaks the contract cannot land green.
+  A push that changes the extractor skips it: the live data still comes from the
+  old one, and the suite runs on the re-extracted data instead (see below).
 - CI never touches the GGPK: it validates the exact artifact the server staged.
   A manual `workflow_dispatch` of
   [`data-contract.yml`](.github/workflows/data-contract.yml) with
@@ -115,15 +117,15 @@ How it holds together:
 - Every failure mode ends in "no swap": red tests, a missing tarball or an
   unreachable server leave production on the last validated release. The
   watcher re-dispatches a stalled validation at most once per six hours.
-- The watcher only stages a release when the GGG patch version itself moves,
-  so a change to the extractor packages alone (a `@poe2-toolkit/*` bump) is
-  never exercised against production data on its own - the pinned patch did
-  not change, so nothing re-triggers `StageGameData`. Run
-  `php artisan poe2:restage-data [version] [--force]` to stage it by hand:
-  without `--force` it behaves like the watcher's stalled-validation nudge
-  (re-triggers CI on the already staged data), with `--force` it re-runs the
-  GGPK extraction even though the version is already staged. Either way it
-  still goes through the same CI Contract gate before anything is activated.
+- Data carries the fingerprint of the extractor that built it (`extractor` in
+  `version.json`: the scripts in `tools/poe-data-extract` plus its locked
+  packages). When a deploy ships another extractor, e.g. after a
+  `@poe2-toolkit/*` bump, the watcher re-extracts the live patch by itself, and
+  the result goes through the same CI gate. Until it is live, the new code runs
+  on the old data, so it has to cope with fields that are not there yet.
+- `php artisan poe2:restage-data [version] [--force]` does the same by hand:
+  without `--force` it only re-triggers CI when this extractor already staged
+  the version, with `--force` it always re-runs the GGPK extraction.
 
 ### Game eras
 

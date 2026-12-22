@@ -6,6 +6,7 @@ use App\Jobs\StageGameData;
 use App\Jobs\TriggerContractRun;
 use App\Models\PatchRelease;
 use App\Models\PatchSubscriber;
+use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\Poe2PatchServer;
 use App\Support\Http\PublicUrlGuard;
@@ -20,6 +21,13 @@ function fakePatchServer(string $version): void
     test()->mock(Poe2PatchServer::class)
         ->shouldReceive('currentVersion')
         ->andReturn($version);
+}
+
+function fakeExtractor(string $fingerprint): void
+{
+    test()->partialMock(ExtractorFingerprint::class)
+        ->shouldReceive('current')
+        ->andReturn($fingerprint);
 }
 
 test('the watcher records a new patch and queues webhooks for verified subscribers', function () {
@@ -42,7 +50,10 @@ test('the watcher does nothing when the known patch is already live', function (
     Queue::fake();
     fakePatchServer('4.5.3.1.7');
     PatchRelease::create(['version' => '4.5.3.1.7']);
-    $this->mock(GameDataReleases::class)->shouldReceive('currentVersion')->andReturn('4.5.3.1.7');
+    fakeExtractor('aaaaaaaaaaaa');
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.3.1.7', extractor: 'aaaaaaaaaaaa');
+    symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
 
     $this->artisan('poe2:watch-patch')->assertSuccessful();
 
@@ -61,6 +72,44 @@ test('a known patch that never went live is re-staged at most once per interval'
 
     // The first tick nudges; the second is throttled by the retry key.
     Queue::assertPushed(StageGameData::class, 1);
+});
+
+test('live data of another extractor is re-staged, once per interval and extractor', function (?string $stamped) {
+    Queue::fake();
+    fakePatchServer('4.5.3.1.7');
+    PatchRelease::create(['version' => '4.5.3.1.7']);
+    fakeExtractor('bbbbbbbbbbbb');
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.3.1.7', extractor: $stamped);
+    symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
+
+    $this->artisan('poe2:watch-patch')->assertSuccessful();
+    $this->artisan('poe2:watch-patch')->assertSuccessful();
+
+    Queue::assertPushed(StageGameData::class, 1);
+
+    fakeExtractor('cccccccccccc');
+    $this->artisan('poe2:watch-patch')->assertSuccessful();
+
+    Queue::assertPushed(StageGameData::class, 2);
+})->with(['another extractor' => 'aaaaaaaaaaaa', 'no stamp' => null]);
+
+test('live data is left alone when the shipped extractor cannot be told', function () {
+    Queue::fake();
+    Process::fake(fn () => Process::result(errorOutput: 'node: not found', exitCode: 127));
+    fakePatchServer('4.5.3.1.7');
+    PatchRelease::create(['version' => '4.5.3.1.7']);
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.3.1.7', extractor: 'aaaaaaaaaaaa');
+    symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
+
+    $this->artisan('poe2:watch-patch')->assertSuccessful();
+
+    Queue::assertNothingPushed();
+});
+
+test('the shipped extractor has a readable fingerprint', function () {
+    expect(app(ExtractorFingerprint::class)->current())->toMatch('/^[0-9a-f]{12}$/');
 });
 
 test('a freshly detected patch is not re-staged by the very next tick', function () {
@@ -191,7 +240,7 @@ test('staging extracts into a staging dir, publishes the release, packs it and a
         return Process::result();
     });
 
-    new StageGameData('4.5.3.2.0')->handle($releases);
+    app()->call([new StageGameData('4.5.3.2.0'), 'handle']);
 
     $release = $releases->latestRelease('4.5.3.2.0');
 
@@ -213,10 +262,38 @@ test('staging an already staged release skips extraction and only re-triggers va
     File::put($releases->checksumPath('4.5.3.2.0'), "deadbeef\n");
     Process::fake();
 
-    new StageGameData('4.5.3.2.0')->handle($releases);
+    app()->call([new StageGameData('4.5.3.2.0'), 'handle']);
 
     Process::assertDidntRun(fn ($process) => $process->command[0] === 'npm');
     Queue::assertPushed(fn (TriggerContractRun $job) => $job->checksum === 'deadbeef');
+});
+
+test('a staged release of another extractor is extracted anew, not reused', function () {
+    Queue::fake([TriggerContractRun::class]);
+    fakeExtractor('bbbbbbbbbbbb');
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.3.2.0', extractor: 'aaaaaaaaaaaa');
+    Process::fake(function ($process) {
+        if ($process->command[0] === 'npm') {
+            $tree = $process->environment['DATA_OUT'].'/public/tree/current';
+            File::ensureDirectoryExists($tree);
+            File::put($tree.'/version.json', (string) json_encode(['v' => 'abc', 'patch' => '4.5.3.2.0', 'extractor' => 'bbbbbbbbbbbb']));
+        }
+
+        if ($process->command[0] === 'tar') {
+            File::put($process->command[2], 'tarball-bytes');
+        }
+
+        return Process::result();
+    });
+    $releases = app(GameDataReleases::class);
+
+    app()->call([new StageGameData('4.5.3.2.0'), 'handle']);
+    app()->call([new StageGameData('4.5.3.2.0'), 'handle']);
+
+    Process::assertRanTimes(fn ($process) => $process->command[0] === 'npm', 1);
+    expect($releases->extractorOf((string) $releases->latestRelease('4.5.3.2.0')))->toBe('bbbbbbbbbbbb');
+    Queue::assertPushed(TriggerContractRun::class, 2);
 });
 
 test('staging fails loud when the extractor errors and publishes nothing', function () {
@@ -227,7 +304,7 @@ test('staging fails loud when the extractor errors and publishes nothing', funct
     Process::fake(fn () => Process::result(errorOutput: 'boom', exitCode: 1));
     $releases = app(GameDataReleases::class);
 
-    expect(fn () => new StageGameData('4.5.3.2.0')->handle($releases))
+    expect(fn () => app()->call([new StageGameData('4.5.3.2.0'), 'handle']))
         ->toThrow(ProcessFailedException::class)
         ->and($releases->latestRelease('4.5.3.2.0'))->toBeNull();
 
@@ -237,7 +314,7 @@ test('staging fails loud when the extractor errors and publishes nothing', funct
 test('staging refuses a version that is not a dotted patch number', function () {
     Process::fake();
 
-    expect(fn () => new StageGameData('../evil')->handle(app(GameDataReleases::class)))
+    expect(fn () => app()->call([new StageGameData('../evil'), 'handle']))
         ->toThrow(RuntimeException::class);
 
     Process::assertNothingRan();
