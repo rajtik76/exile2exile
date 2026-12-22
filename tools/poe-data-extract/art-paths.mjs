@@ -22,13 +22,20 @@ import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
 export const ART_FIELDS = {
     items: ['icon'],
     runes: ['icon'],
-    gems: ['icon', 'hoverImage', 'itemArt'],
+    gems: ['icon', 'hoverImage', 'itemArt', 'socketArt'],
 };
 
 // iconFile leaves a PNG path as it is, so a file converted earlier (an archive run
 // twice) is safe to convert again.
 export function pngPath(reference) {
     return typeof reference === 'string' ? iconFile(reference) : null;
+}
+
+/** An art field's value: one reference, or several under names of their own (a lineage support's `socketArt`). */
+function pngArt(value) {
+    return value !== null && typeof value === 'object'
+        ? Object.fromEntries(Object.entries(value).map(([part, reference]) => [part, pngPath(reference)]))
+        : pngPath(value);
 }
 
 /** A copy of a mapping (keyed by name/id) with its art fields turned into PNG paths. */
@@ -39,7 +46,7 @@ export function withPngArt(entries, fields) {
 
             for (const field of fields) {
                 if (field in converted) {
-                    converted[field] = pngPath(converted[field]);
+                    converted[field] = pngArt(converted[field]);
                 }
             }
 

@@ -34,7 +34,8 @@ final class GemCatalog
     private const array HIDDEN_GEM_TAGS = ['Support'];
 
     /**
-     * The gem-extractor `Gem` fields tooltip-core's gem tooltip reads (its `TooltipGem`).
+     * The gem-extractor `Gem` fields the browser reads: tooltip-core's gem tooltip (its
+     * `TooltipGem`), then gem-core's rules and the skills window (its `PanelGem`).
      *
      * @var array<string, true>
      */
@@ -44,6 +45,7 @@ final class GemCatalog
         'icon' => true, 'itemArt' => true, 'lineage' => true, 'families' => true,
         'weaponRequirement' => true, 'tier' => true, 'flavourText' => true,
         'skillTypes' => true, 'supportRule' => true, 'supportRequirement' => true,
+        'type' => true, 'origins' => true, 'maxSupportSockets' => true, 'socketArt' => true,
     ];
 
     /**
@@ -372,6 +374,13 @@ final class GemCatalog
             if (array_key_exists($field, $entry)) {
                 $entry[$field] = $this->store->webPathIfPresent(self::artPath($entry[$field]));
             }
+        }
+
+        if (is_array($entry['socketArt'] ?? null)) {
+            $entry['socketArt'] = array_map(
+                fn (mixed $art): ?string => $this->store->webPathIfPresent(self::artPath($art)),
+                $entry['socketArt'],
+            );
         }
 
         return $entry;

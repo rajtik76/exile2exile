@@ -18,6 +18,7 @@
     "@poe2-toolkit/mod-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc2/poe2-toolkit-mod-extractor-1.11.1-rc.2.tgz",
     "@poe2-toolkit/paperdoll-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc2/poe2-toolkit-paperdoll-extractor-0.2.3-rc.2.tgz",
     "@poe2-toolkit/rune-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc2/poe2-toolkit-rune-extractor-1.8.1-rc.2.tgz",
+    "@poe2-toolkit/skillpanel-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc2/poe2-toolkit-skillpanel-extractor-0.1.0-rc.2.tgz",
     "@poe2-toolkit/tooltip-core": "file:../../../poe2-toolkit-packs/issue-71-72-rc2/poe2-toolkit-tooltip-core-0.12.1-rc.2.tgz",
     "@poe2-toolkit/tooltip-extractor": "file:../../../poe2-toolkit-packs/issue-71-72-rc2/poe2-toolkit-tooltip-extractor-0.9.7-rc.2.tgz",
     "@poe2-toolkit/tree-core": "file:../../../poe2-toolkit-packs/issue-71-72-rc2/poe2-toolkit-tree-core-4.0.0-rc.2.tgz",

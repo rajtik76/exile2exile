@@ -58,6 +58,18 @@ describe('withPngArt', () => {
         expect(converted['Guiding Palm'].variants).toEqual([{ icon: 'Art/GuidingPalmCold.png' }]);
     });
 
+    it("converts each part of a lineage support's socket art", () => {
+        const gems = {
+            SupportGemDiallasDesire: { socketArt: { backing: 'Art/UIImages/DiallaBacking', item: 'Art/UIImages/DiallaItem' } },
+            SkillGemIceNova: { socketArt: null },
+        };
+
+        expect(withPngArt(gems, ['socketArt'])).toEqual({
+            SupportGemDiallasDesire: { socketArt: { backing: 'Art/UIImages/DiallaBacking.png', item: 'Art/UIImages/DiallaItem.png' } },
+            SkillGemIceNova: { socketArt: null },
+        });
+    });
+
     it('does not add a field the entry lacks', () => {
         expect(withPngArt({ Ring: { rarity: 'normal' } }, ['icon'])).toEqual({ Ring: { rarity: 'normal' } });
     });

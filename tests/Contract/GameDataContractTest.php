@@ -337,6 +337,39 @@ it('carries the attribute a support gem takes from the support requirements', fu
         ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem'])->toHaveKey('supportRequirement', null);
 });
 
+/**
+ * The skills window (skillpanel-extractor) with every image it names, how many Kalguuran
+ * supports a character may socket, and what gem-core reads of a gem.
+ *
+ * @see resources/js/lib/skillSlots.ts
+ */
+it('ships the skills window with every image it names and what its rules read of a gem', function () {
+    $window = gameData('public/tree/current/skillpanel.json');
+    $references = [];
+
+    array_walk_recursive($window, function (mixed $value) use (&$references): void {
+        if (is_string($value) && str_starts_with($value, 'Art/')) {
+            $references[] = $value;
+        }
+    });
+
+    expect($references)->not->toBeEmpty();
+
+    foreach ($references as $reference) {
+        expect(Storage::disk('game-data')->exists("public/icons/poe2/{$reference}.png"))
+            ->toBeTrue("missing skills window image: {$reference}");
+    }
+
+    $limits = gameData('public/tree/current/kalguuran-support-limits.json');
+    $resolver = new IconResolver;
+    $lineage = $resolver->resolveReference('gem', 'SupportGemDiallasDesire')['gem'];
+
+    expect(array_column($limits, 'count', 'level')[80] ?? 0)->toBeGreaterThan(0)
+        ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem'])->toMatchArray(['type' => 'active', 'maxSupportSockets' => 5, 'socketArt' => null])
+        ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem']['origins'])->toContain('uncut')
+        ->and($lineage['socketArt']['item'] ?? null)->toStartWith('/icons/poe2/');
+});
+
 it('offers no gem the game no longer hands out, yet still resolves it for a plan', function () {
     $resolver = new IconResolver;
     $offered = static fn (string $query): array => array_column($resolver->searchReferences($query, ['gem']), 'id');

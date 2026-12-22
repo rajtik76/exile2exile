@@ -28,6 +28,7 @@ import { uniqueList } from '@poe2-toolkit/item-extractor';
 import { buildModDescriptions } from '@poe2-toolkit/mod-extractor';
 import { checkModSources } from '@poe2-toolkit/mod-extractor/rolls';
 import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
+import { extractSkillPanel } from '@poe2-toolkit/skillpanel-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
@@ -78,9 +79,10 @@ function runExtractor(name) {
     });
 }
 
-const [tooltips, paperdoll, items, gems, runes, modExtract] = await Promise.all([
+const [tooltips, paperdoll, skillPanel, items, gems, runes, modExtract] = await Promise.all([
     extractTooltips(source),
     extractPaperdoll(source),
+    extractSkillPanel(source),
     runExtractor('items'),
     runExtractor('gems'),
     runExtractor('runes'),
@@ -159,6 +161,9 @@ writeFileSync(join(TREE_PUBLIC, 'mod-ladders.json'), JSON.stringify(modExtract.l
 writeFileSync(join(TREE_PUBLIC, 'bones.json'), JSON.stringify(modExtract.bones));
 // The equipment panel the browser draws the paper doll on (paperdoll-extractor), its art by GGPK reference.
 writeFileSync(join(TREE_PUBLIC, 'paperdoll.json'), JSON.stringify(paperdoll.data));
+// The skills window (skillpanel-extractor), and how many Kalguuran supports a character may socket by level (gem-core).
+writeFileSync(join(TREE_PUBLIC, 'skillpanel.json'), JSON.stringify(skillPanel.data));
+writeFileSync(join(TREE_PUBLIC, 'kalguuran-support-limits.json'), JSON.stringify(gems.data.kalguuranSupportLimits));
 
 // --- icons --------------------------------------------------------------------
 // Every referenced icon must decode from the CDN; no committed fallback. Fail loud
@@ -217,6 +222,7 @@ for (const [label, report] of [
     ['runes', runes.icons.report],
     ['tree tooltips', tooltips.icons.report],
     ['paperdoll', paperdoll.icons.report],
+    ['skill panel', skillPanel.icons.report],
     ['mod skills', modExtract.icons.report],
 ]) {
     if (report.missing > 0) {
@@ -240,6 +246,7 @@ if (process.env.DATA_JSON_ONLY) {
         ...Object.entries(runes.icons.icons),
         ...Object.entries(tooltips.icons.icons),
         ...Object.entries(paperdoll.icons.icons),
+        ...Object.entries(skillPanel.icons.icons),
         ...Object.entries(modExtract.icons.icons),
     ]) {
         const out = join(ICONS_OUT, path);
