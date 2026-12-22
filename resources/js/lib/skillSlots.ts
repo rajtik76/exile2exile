@@ -3,6 +3,8 @@ import {
     moveProblem,
     moveSkill,
     skillMoveProblem,
+    socketedSkillProblem,
+    swapSocketedSkill,
 } from '@poe2-toolkit/gem-core';
 import type {
     GemCoreData,
@@ -10,10 +12,12 @@ import type {
     SkillMoveProblem,
     SkillSlot,
     SkillSource,
+    SocketedSkillProblem,
     SupportPlace,
     SupportProblem,
 } from '@poe2-toolkit/gem-core';
 import type { PanelGem } from '@poe2-toolkit/skillpanel-scene';
+import { gemGroupId } from '@/lib/gemGroups';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import { MAX_GEM_GROUPS, MAX_GEMS_PER_GROUP } from '@/types/planner';
@@ -216,13 +220,19 @@ export function withFreeSlot<T>(slots: readonly T[]): (T | null)[] {
     return slots.length < MAX_GEM_GROUPS ? [...slots, null] : [...slots];
 }
 
+/**
+ * The order of a plan's skills is the author's own priority: a skill an item or a passive
+ * gives moves too, as the game does not let it.
+ */
+export const MOVE_GRANTED = { moveGranted: true };
+
 /** Why the skill at `from` cannot go to the slot at `to`; null when it can. */
 export function skillSlotMoveProblem(
     slots: readonly SkillSlot[],
     from: number,
     to: number,
 ): SkillMoveProblem | null {
-    return skillMoveProblem(withFreeSlot(slots), from, to);
+    return skillMoveProblem(withFreeSlot(slots), from, to, MOVE_GRANTED);
 }
 
 /** The groups with two changed over; one moved to the free slot goes last. */
@@ -234,4 +244,52 @@ export function withSkillsSwapped(
     return moveSkill(withFreeSlot(groups), from, to).filter(
         (group) => group !== null,
     );
+}
+
+/** Why a skill in a meta gem's socket and what a slot holds do not change over; null when they do. */
+export function socketedSwapProblem(
+    data: SkillSlotData,
+    slots: readonly SkillSlot[],
+    socket: SupportPlace,
+    slot: number,
+): SocketedSkillProblem | null {
+    return socketedSkillProblem(data, withFreeSlot(slots), socket, slot);
+}
+
+/**
+ * The groups with a skill in a meta gem's socket and what a slot holds changed over. The
+ * supports of the one that goes in go with it; `unsocketed` are those the meta gem has no
+ * room for or does not take, which leave the plan.
+ */
+export function withSocketedSkillSwapped(
+    groups: GemGroup[],
+    data: SkillSlotData,
+    socket: SupportPlace,
+    slot: number,
+): { groups: GemGroup[]; unsocketed: string[] } {
+    const { skills, unsocketed } = swapSocketedSkill(
+        data,
+        withFreeSlot(skillSlots(groups, data)),
+        socket,
+        slot,
+    );
+
+    return {
+        groups: skills.flatMap((skill, index) => {
+            if (index !== slot && index !== socket.skill) {
+                return groups[index] ?? [];
+            }
+
+            // The slot the skill left has nothing in it any more.
+            return skill
+                ? {
+                      id: groups[index]?.id ?? gemGroupId(),
+                      gems: [skill.gem, ...skill.supports].flatMap((id) =>
+                          id === null ? [] : { type: 'gem' as const, id },
+                      ),
+                  }
+                : [];
+        }),
+        unsocketed,
+    };
 }

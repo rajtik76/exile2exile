@@ -1,0 +1,135 @@
+import { useEffect, useRef } from 'react';
+import Button from '@/components/planner/Button';
+import { SelectInput } from '@/components/planner/ui/Field';
+import { BottomSheet } from '@/components/planner/ui/Overlay';
+
+/** A place the picked gem can go to, and what takes it there. */
+export interface GemDestination {
+    label: string;
+    move: () => void;
+}
+
+/**
+ * What can be done with the gem picked in the skills window: move it, change it, remove
+ * it, all without dragging. A bar at the foot of the window, closed by a press elsewhere
+ * or Escape; on a touch screen (`details` given) a sheet from the bottom of the screen
+ * with the gem's description over the actions, as there is no hover to show it.
+ */
+export default function SelectedGem({
+    name,
+    details,
+    destinations,
+    removeLabel,
+    held = false,
+    onChange,
+    onRemove,
+    onClose,
+}: {
+    name: string;
+    details?: React.ReactNode;
+    destinations: GemDestination[];
+    removeLabel: string;
+    /** Keeps the bar open while something it opened (the gem picker) is in front. */
+    held?: boolean;
+    onChange: (anchor: HTMLElement) => void;
+    onRemove: () => void;
+    onClose: () => void;
+}) {
+    const barRef = useRef<HTMLDivElement>(null);
+    const isBar = details === undefined;
+
+    useEffect(() => {
+        if (!isBar || held) {
+            return;
+        }
+
+        const onPointerDown = (event: PointerEvent): void => {
+            if (!barRef.current?.contains(event.target as Node)) {
+                onClose();
+            }
+        };
+        const onKeyDown = (event: KeyboardEvent): void => {
+            if (event.key === 'Escape') {
+                onClose();
+            }
+        };
+
+        document.addEventListener('pointerdown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown);
+
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown, true);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [isBar, held, onClose]);
+
+    const actions = (
+        <>
+            <SelectInput
+                aria-label="Move to"
+                className={isBar ? 'w-auto max-w-56' : 'basis-full py-2.5'}
+                value=""
+                disabled={destinations.length === 0}
+                onChange={(event) =>
+                    destinations[Number(event.target.value)].move()
+                }
+            >
+                <option value="" disabled>
+                    Move to…
+                </option>
+                {destinations.map(({ label }, index) => (
+                    <option key={index} value={index}>
+                        {label}
+                    </option>
+                ))}
+            </SelectInput>
+            <Button
+                className={isBar ? undefined : 'flex-1'}
+                onClick={(event) => onChange(event.currentTarget)}
+            >
+                Change
+            </Button>
+            <Button
+                variant="danger"
+                className={isBar ? undefined : 'flex-1'}
+                onClick={onRemove}
+            >
+                {removeLabel}
+            </Button>
+        </>
+    );
+
+    if (!isBar) {
+        return (
+            <BottomSheet
+                label={`Selected gem: ${name}`}
+                title={details ? undefined : name}
+                onClose={onClose}
+                footer={
+                    <div className="flex flex-wrap items-center gap-2">
+                        {actions}
+                    </div>
+                }
+            >
+                {details}
+            </BottomSheet>
+        );
+    }
+
+    return (
+        <div
+            ref={barRef}
+            role="group"
+            aria-label={`Selected gem: ${name}`}
+            className="sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-2 border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] p-2"
+        >
+            <span className="pl-text-sm min-w-0 flex-1 truncate font-semibold text-[var(--pl-text-strong)]">
+                {name}
+            </span>
+            {actions}
+            <Button icon title="Close" onClick={onClose}>
+                ✕
+            </Button>
+        </div>
+    );
+}

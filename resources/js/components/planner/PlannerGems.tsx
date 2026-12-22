@@ -6,13 +6,16 @@ import type {
     PanelSlot,
     SkillPanelScene,
 } from '@poe2-toolkit/skillpanel-scene';
-import { useMemo, useState } from 'react';
-import Button from '@/components/planner/Button';
+import { TooltipView } from '@poe2-toolkit/tooltip-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
+import SelectedGem from '@/components/planner/SelectedGem';
+import type { GemDestination } from '@/components/planner/SelectedGem';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
-import { SelectInput } from '@/components/planner/ui/Field';
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useWidth } from '@/hooks/use-width';
 import {
     excludedSkillIds,
@@ -20,17 +23,21 @@ import {
     withGemRemoved,
     withGemSet,
 } from '@/lib/gemGroups';
+import { NOTICE_TOAST } from '@/lib/noticeToast';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     CHARACTER,
+    MOVE_GRANTED,
     skillSlotData,
     skillSlotMoveProblem,
     skillSlots,
     socketProblem,
+    socketedSwapProblem,
     supportMoveProblem,
     withFreeSlot,
     withSkillsSwapped,
+    withSocketedSkillSwapped,
     withSupportsSwapped,
 } from '@/lib/skillSlots';
 import {
@@ -47,12 +54,15 @@ interface GemPlace {
     gem: number;
 }
 
+/** The one notice of supports a meta gem had no room for. */
+const DROPPED_TOAST = 'gems-dropped';
+
 /**
  * The gems panel: a phase's gem groups in the game's own skills window
  * (`@poe2-toolkit/skillpanel-react`), a row a group, its supports in their sockets,
  * dragged between them as in the game. A click on an empty socket or slot opens the gem
- * picker; one on a gem picks it for the bar at the foot of the screen, which changes,
- * removes and moves it without a pointer. Only the {type, id} references are stored: no
+ * picker; one on a gem picks it for {@link SelectedGem}, which changes, removes and moves
+ * it without dragging, on a touch screen with the gem's description. Only the {type, id} references are stored: no
  * gem level and no character, so the window shows neither a level nor the support gem
  * capacity.
  */
@@ -72,9 +82,12 @@ export default function PlannerGems({
     const [engaged, setEngaged] = useState(false);
     const tooltipData = useTooltipData(engaged);
     const socketed = useSocketedSupports();
+    const coarsePointer = useCoarsePointer();
     const [containerRef, containerWidth] = useWidth();
     const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-    const [selected, setSelected] = useState<GemPlace | null>(null);
+    const [selected, setSelected] = useState<
+        (GemPlace & { anchor: HTMLElement }) | null
+    >(null);
     const [picker, setPicker] = useState<
         (GemPlace & { anchor: HTMLElement }) | null
     >(null);
@@ -102,7 +115,7 @@ export default function PlannerGems({
             editable
                 ? withFreeSlot(shown).map((slot) => slot ?? { skill: null })
                 : shown,
-            { character: CHARACTER },
+            { character: CHARACTER, ...MOVE_GRANTED },
         );
 
         // The plan has no attributes to count the capacity from.
@@ -116,6 +129,62 @@ export default function PlannerGems({
     );
 
     const nameOf = (id: string): string => map[refKey('gem', id)]?.name ?? id;
+
+    // The groups before supports were dropped, and right after: undone only while nothing
+    // else has changed since.
+    const dropped = useRef<{ before: GemGroup[]; after: GemGroup[] } | null>(
+        null,
+    );
+    const latestChange = useRef(onChange);
+
+    useEffect(() => {
+        latestChange.current = onChange;
+    });
+
+    useEffect(() => {
+        if (dropped.current && dropped.current.after !== groups) {
+            dropped.current = null;
+            toast.dismiss(DROPPED_TOAST);
+        }
+    }, [groups]);
+
+    useEffect(() => () => void toast.dismiss(DROPPED_TOAST), []);
+
+    const deselect = useCallback(() => setSelected(null), []);
+
+    /** A skill dragged into a meta gem or out of one; says which supports had no room, and offers them back. */
+    function swapSocketed(
+        socket: { skill: number; index: number },
+        slot: number,
+    ): void {
+        const next = withSocketedSkillSwapped(groups, data, socket, slot);
+        change(next.groups);
+
+        if (next.unsocketed.length === 0) {
+            return;
+        }
+
+        dropped.current = { before: groups, after: next.groups };
+        toast(
+            next.unsocketed.length === 1
+                ? 'A support was removed'
+                : `${next.unsocketed.length} supports were removed`,
+            {
+                ...NOTICE_TOAST,
+                id: DROPPED_TOAST,
+                duration: 12000,
+                description: `${nameOf(groups[socket.skill].gems[0].id)} did not take ${next.unsocketed.map(nameOf).join(', ')}.`,
+                action: {
+                    label: 'Undo',
+                    onClick: () => {
+                        if (dropped.current) {
+                            latestChange.current?.(dropped.current.before);
+                        }
+                    },
+                },
+            },
+        );
+    }
 
     function change(next: GemGroup[]): void {
         setSelected(null);
@@ -131,7 +200,7 @@ export default function PlannerGems({
         const gem = target.kind === 'support' ? target.socket.index + 1 : 0;
 
         if (picked) {
-            setSelected({ group, gem });
+            setSelected({ group, gem, anchor });
         } else {
             setSelected(null);
             // A plan has no gaps between its supports: a new one takes the first free socket.
@@ -200,12 +269,7 @@ export default function PlannerGems({
         setCollapsed(next);
     }
 
-    function tooltip(target: SkillPanelTarget) {
-        const key =
-            target.kind === 'support'
-                ? target.socket.support
-                : target.row.skill?.gem;
-
+    function tooltipOf(key: string | null | undefined) {
         if (!key || !tooltipData) {
             return null;
         }
@@ -225,6 +289,23 @@ export default function PlannerGems({
         }
     }
 
+    function details(key: string): React.ReactNode {
+        const tooltip = tooltipOf(key);
+
+        return (
+            tooltip &&
+            tooltipData && (
+                <TooltipView
+                    tooltip={tooltip}
+                    data={tooltipData}
+                    artUrl={tooltipArtUrl}
+                    className="game-tooltip"
+                />
+            )
+        );
+    }
+
+    const isSheet = editable && coarsePointer;
     const selectedGem = selected
         ? groups[selected.group]?.gems[selected.gem]
         : undefined;
@@ -266,6 +347,12 @@ export default function PlannerGems({
                         skillMoveProblem={(from, to) =>
                             skillSlotMoveProblem(slots, from, to)
                         }
+                        onSwapSocketedSkill={
+                            editable ? swapSocketed : undefined
+                        }
+                        socketedSkillProblem={(socket, slot) =>
+                            socketedSwapProblem(data, slots, socket, slot)
+                        }
                         highlighted={
                             selected && selectedGem
                                 ? {
@@ -277,11 +364,17 @@ export default function PlannerGems({
                                 : undefined
                         }
                         tooltips={
-                            tooltipData
+                            // On a touch screen the sheet of the picked gem has it.
+                            tooltipData && !isSheet
                                 ? {
                                       data: tooltipData,
                                       artUrl: tooltipArtUrl,
-                                      tooltip,
+                                      tooltip: (target) =>
+                                          tooltipOf(
+                                              target.kind === 'support'
+                                                  ? target.socket.support
+                                                  : target.row.skill?.gem,
+                                          ),
                                       className: 'game-tooltip',
                                   }
                                 : undefined
@@ -304,83 +397,39 @@ export default function PlannerGems({
             </div>
 
             {editable && selected && selectedGem && (
-                <div
-                    role="group"
-                    aria-label={`Selected gem: ${nameOf(selectedGem.id)}`}
-                    className="sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-2 border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] p-2"
-                >
-                    <span className="pl-text-sm min-w-0 flex-1 basis-full truncate font-semibold text-[var(--pl-text-strong)] sm:basis-0">
-                        {nameOf(selectedGem.id)}
-                    </span>
-                    <SelectInput
-                        aria-label="Move to"
-                        className="w-auto max-w-56"
-                        value=""
-                        onChange={(event) => {
-                            const [group, gem] = event.target.value
-                                .split(':')
-                                .map(Number);
+                <SelectedGem
+                    name={nameOf(selectedGem.id)}
+                    details={isSheet ? details(selectedGem.id) : undefined}
+                    destinations={destinations(selected)}
+                    removeLabel={selected.gem === 0 ? 'Remove skill' : 'Remove'}
+                    held={picker !== null}
+                    onChange={(anchor) => {
+                        // The sheet makes way for the picker, which opens by the gem itself.
+                        setPicker({
+                            group: selected.group,
+                            gem: selected.gem,
+                            anchor: isSheet ? selected.anchor : anchor,
+                        });
 
-                            change(
-                                selected.gem === 0
-                                    ? withSkillsSwapped(
-                                          groups,
-                                          selected.group,
-                                          group,
-                                      )
-                                    : withSupportsSwapped(
-                                          groups,
-                                          {
-                                              skill: selected.group,
-                                              index: selected.gem - 1,
-                                          },
-                                          { skill: group, index: gem - 1 },
-                                      ),
-                            );
-                        }}
-                    >
-                        <option value="" disabled>
-                            Move to…
-                        </option>
-                        {destinations(selected).map(({ place, label }) => (
-                            <option
-                                key={`${place.group}:${place.gem}`}
-                                value={`${place.group}:${place.gem}`}
-                            >
-                                {label}
-                            </option>
-                        ))}
-                    </SelectInput>
-                    <Button
-                        onClick={(event) =>
-                            setPicker({
-                                ...selected,
-                                anchor: event.currentTarget,
-                            })
+                        if (isSheet) {
+                            deselect();
                         }
-                    >
-                        Change
-                    </Button>
-                    <Button
-                        variant="danger"
-                        onClick={() =>
-                            change(
-                                selected.gem === 0
-                                    ? groups.filter(
-                                          (_, index) =>
-                                              index !== selected.group,
-                                      )
-                                    : withGemRemoved(
-                                          groups,
-                                          selected.group,
-                                          selected.gem,
-                                      ),
-                            )
-                        }
-                    >
-                        {selected.gem === 0 ? 'Remove skill' : 'Remove'}
-                    </Button>
-                </div>
+                    }}
+                    onRemove={() =>
+                        change(
+                            selected.gem === 0
+                                ? groups.filter(
+                                      (_, index) => index !== selected.group,
+                                  )
+                                : withGemRemoved(
+                                      groups,
+                                      selected.group,
+                                      selected.gem,
+                                  ),
+                        )
+                    }
+                    onClose={deselect}
+                />
             )}
 
             {editable && picker && (
@@ -407,45 +456,81 @@ export default function PlannerGems({
     );
 
     /** Every place a drag could take the gem to, the same rules asked. */
-    function destinations(
-        from: GemPlace,
-    ): { place: GemPlace; label: string }[] {
-        if (from.gem === 0) {
-            return withFreeSlot(slots).flatMap((slot, group) =>
-                group !== from.group &&
-                skillSlotMoveProblem(slots, from.group, group) === null
+    function destinations({ group: from, gem }: GemPlace): GemDestination[] {
+        const all = withFreeSlot(slots);
+        const slotLabel = (index: number): string => {
+            const slot = all[index];
+
+            return slot
+                ? `${index + 1}. ${nameOf(slot.gem)} (swap)`
+                : `${index + 1}. Empty slot`;
+        };
+
+        // The sockets of every skill: all that hold a gem, and the first free one, as the
+        // plan closes the gaps.
+        const sockets = slots.flatMap((slot, skill) =>
+            (slot?.supports ?? []).flatMap((held, index) =>
+                held !== null || index === slot!.supports.indexOf(null)
                     ? [
                           {
-                              place: { group, gem: 0 },
-                              label: slot
-                                  ? `${group + 1}. ${nameOf(slot.gem)} (swap)`
-                                  : `${group + 1}. Empty slot`,
+                              place: { skill, index },
+                              isFree: held === null,
+                              label: `${skill + 1}. ${nameOf(slot!.gem)}: ${held === null ? 'free socket' : `${nameOf(held)} (swap)`}`,
                           },
                       ]
                     : [],
-            );
+            ),
+        );
+
+        if (gem === 0) {
+            return [
+                ...all.flatMap((_, index) =>
+                    index !== from &&
+                    skillSlotMoveProblem(slots, from, index) === null
+                        ? {
+                              label: slotLabel(index),
+                              move: () =>
+                                  change(
+                                      withSkillsSwapped(groups, from, index),
+                                  ),
+                          }
+                        : [],
+                ),
+                ...sockets.flatMap(({ place, label }) =>
+                    place.skill !== from &&
+                    socketedSwapProblem(data, slots, place, from) === null
+                        ? { label, move: () => swapSocketed(place, from) }
+                        : [],
+                ),
+            ];
         }
 
-        const source = { skill: from.group, index: from.gem - 1 };
+        const source = { skill: from, index: gem - 1 };
 
-        return slots.flatMap((slot, skill) => {
-            // One free socket is enough: the plan closes the gaps.
-            const free = slot?.supports.indexOf(null) ?? -1;
-
-            return (slot?.supports ?? []).flatMap((support, index) =>
-                (support !== null ||
-                    (index === free && skill !== from.group)) &&
-                !(skill === from.group && index === source.index) &&
-                supportMoveProblem(data, slots, source, { skill, index }) ===
-                    null
-                    ? [
-                          {
-                              place: { group: skill, gem: index + 1 },
-                              label: `${nameOf(slot!.gem)}: ${support === null ? 'free socket' : `${nameOf(support)} (swap)`}`,
-                          },
-                      ]
+        return [
+            ...all.flatMap((_, index) =>
+                index !== from &&
+                socketedSwapProblem(data, slots, source, index) === null
+                    ? {
+                          label: slotLabel(index),
+                          move: () => swapSocketed(source, index),
+                      }
                     : [],
-            );
-        });
+            ),
+            ...sockets.flatMap(({ place, isFree, label }) =>
+                !(
+                    place.skill === from &&
+                    (isFree || place.index === gem - 1)
+                ) && supportMoveProblem(data, slots, source, place) === null
+                    ? {
+                          label,
+                          move: () =>
+                              change(
+                                  withSupportsSwapped(groups, source, place),
+                              ),
+                      }
+                    : [],
+            ),
+        ];
     }
 }

@@ -6,8 +6,10 @@ import {
     skillSlotMoveProblem,
     skillSlots,
     socketProblem,
+    socketedSwapProblem,
     supportMoveProblem,
     withSkillsSwapped,
+    withSocketedSkillSwapped,
     withSupportsSwapped,
 } from './skillSlots';
 import type { KalguuranLimits } from './skillSlots';
@@ -125,7 +127,8 @@ test('a skill is granted only where the data leaves no other way to get it', () 
         undefined,
         undefined,
     ]);
-    expect(skillSlotMoveProblem(slots, 0, 1)).toBe('granted');
+    // It moves all the same: the order of the skills is the author's.
+    expect(skillSlotMoveProblem(slots, 0, 1)).toBeNull();
     expect(skillSlotMoveProblem(slots, 1, 2)).toBeNull();
     // The free slot at the end.
     expect(skillSlotMoveProblem(slots, 1, 3)).toBeNull();
@@ -267,4 +270,57 @@ test('a skill takes its supports along, to the free slot last', () => {
         ['Parry'],
         ['Slam', 'Heft'],
     ]);
+});
+
+test('a skill goes into a meta gem with its supports, those without room named', () => {
+    const groups = [
+        group('a', 'Nova', 'Echo', 'Lineage'),
+        group('b', 'Blasphemy'),
+        group('c', 'Slam', 'Heft'),
+    ];
+    const { data, slots } = read(groups);
+    const into = { skill: 1, index: 0 };
+
+    expect(socketedSwapProblem(data, slots, into, 0)).toBeNull();
+    // Not a skill its rule takes.
+    expect(socketedSwapProblem(data, slots, into, 2)).toBe('unsupported');
+
+    const all = withSocketedSkillSwapped(groups, data, into, 0);
+    expect(ids(all.groups)).toEqual([
+        ['Blasphemy', 'Nova', 'Echo', 'Lineage'],
+        ['Slam', 'Heft'],
+    ]);
+    expect(all.groups.map(({ id }) => id)).toEqual(['b', 'c']);
+    expect(all.unsocketed).toEqual([]);
+
+    const full = [
+        group('a', 'Nova', 'Echo', 'Lineage'),
+        group('b', 'Blasphemy', 'Curse', 'Runic', 'RunicTwo', 'Curse'),
+    ];
+    const some = withSocketedSkillSwapped(
+        full,
+        read(full).data,
+        { skill: 1, index: 4 },
+        0,
+    );
+    expect(some.unsocketed).toEqual(['Echo', 'Lineage']);
+    expect(ids(some.groups)).toEqual([
+        ['Blasphemy', 'Curse', 'Runic', 'RunicTwo', 'Curse', 'Nova'],
+    ]);
+});
+
+test('a skill comes out of a meta gem alone, to a free slot or in place of another', () => {
+    const groups = [
+        group('a', 'Blasphemy', 'Curse', 'Echo'),
+        group('b', 'Nova'),
+    ];
+    const { data } = read(groups);
+    const from = { skill: 0, index: 0 };
+
+    expect(ids(withSocketedSkillSwapped(groups, data, from, 2).groups)).toEqual(
+        [['Blasphemy', 'Echo'], ['Nova'], ['Curse']],
+    );
+    expect(ids(withSocketedSkillSwapped(groups, data, from, 1).groups)).toEqual(
+        [['Blasphemy', 'Nova', 'Echo'], ['Curse']],
+    );
 });
