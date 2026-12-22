@@ -20,7 +20,7 @@ test('server render uses the default view even when another one is stored', asyn
         return <span>{useGemsView()[0]}</span>;
     }
 
-    expect(renderToString(<Probe />)).toContain('grid');
+    expect(renderToString(<Probe />)).toContain('window');
 });
 
 test('client render reads the stored view', async () => {

@@ -35,9 +35,6 @@ import {
 } from '@/lib/tooltipData';
 import type { GemGroup } from '@/types/planner';
 
-/** The window's widest on the page, in CSS pixels. */
-const MAX_WIDTH = 640;
-
 /** A gem of the plan: its group, and its place there (0 the skill, then its supports). */
 export interface GemPlace {
     group: number;
@@ -67,7 +64,9 @@ export default function SkillWindow({
     const { map } = useReferences();
     const { data: layout, failed } = useSkillPanelLayout();
     const limits = useKalguuranLimits();
-    const tooltipData = useTooltipData();
+    // The tooltips' data loads the first time the pointer or the focus reaches the window.
+    const [engaged, setEngaged] = useState(false);
+    const tooltipData = useTooltipData(engaged);
     const skills = useSupportSkills();
     const socketed = useSocketedSupports();
     const [containerRef, containerWidth] = useWidth();
@@ -205,6 +204,8 @@ export default function SkillWindow({
             <div
                 ref={containerRef}
                 className="flex w-full justify-center"
+                onPointerEnter={() => setEngaged(true)}
+                onFocusCapture={() => setEngaged(true)}
                 onClickCapture={(event) => {
                     clicked.current = (event.target as HTMLElement).closest(
                         'button',
@@ -215,7 +216,7 @@ export default function SkillWindow({
                     <SkillPanelView
                         scene={scene}
                         artUrl={tooltipArtUrl}
-                        width={Math.min(containerWidth, MAX_WIDTH)}
+                        width={containerWidth}
                         onToggle={toggle}
                         onSelect={editable ? select : undefined}
                         onMoveSupport={
@@ -272,7 +273,6 @@ export default function SkillWindow({
                 ) : (
                     <div
                         aria-busy
-                        style={{ maxWidth: MAX_WIDTH }}
                         className="aspect-[970/1266] w-full animate-pulse bg-[var(--pl-panel-2)]"
                     />
                 )}
@@ -282,7 +282,6 @@ export default function SkillWindow({
                 <div
                     role="group"
                     aria-label={`Selected gem: ${nameOf(selectedGem.id)}`}
-                    style={{ maxWidth: MAX_WIDTH }}
                     className="sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-2 border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] p-2"
                 >
                     <span className="pl-text-sm min-w-0 flex-1 basis-full truncate font-semibold text-[var(--pl-text-strong)] sm:basis-0">

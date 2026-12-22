@@ -5,7 +5,7 @@
  */
 export type GemsView = 'grid' | 'list' | 'window';
 
-export const DEFAULT_GEMS_VIEW: GemsView = 'grid';
+export const DEFAULT_GEMS_VIEW: GemsView = 'window';
 
 const STORAGE_KEY = 'planner-gems-view';
 
