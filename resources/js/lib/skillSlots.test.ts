@@ -203,6 +203,27 @@ test('nothing is wrong where the data has no rules to tell by', () => {
     ).toEqual({});
 });
 
+test("an older era's support without its item art shows its icon in the socket", () => {
+    const map: ReferenceMap = {
+        'gem:Old': reference('Old', { kind: 'support', icon: '/old.png' }),
+        'gem:New': reference('New', {
+            kind: 'support',
+            icon: '/i.png',
+            itemArt: '/art.png',
+        }),
+        'gem:Skill': reference('Skill', { icon: '/skill.png' }),
+    };
+    const { gems } = skillSlotData(
+        [group('a', 'Skill', 'New', 'Old')],
+        map,
+        null,
+    );
+
+    expect(gems.Old.itemArt).toBe('/old.png');
+    expect(gems.New.itemArt).toBe('/art.png');
+    expect(gems.Skill.itemArt).toBeNull();
+});
+
 test('a picked gem is judged before it is in the plan', () => {
     const groups = [group('a', 'Slam', 'Tempo')];
     const data = skillSlotData(groups, MAP, null, MAP['gem:TempoTwo']);
