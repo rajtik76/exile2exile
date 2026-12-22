@@ -7,12 +7,13 @@ namespace App\Pob\GameData;
 /**
  * Notable/keystone passives and their sprite-atlas icons, built from the GGPK-derived
  * passive tree the renderer draws from.
+ *
+ * @phpstan-type NotableEntry array{skill: ?int, stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, ascendancyId: ?string, keystone: bool, icon: ?string}
  */
 final class NotableCatalog
 {
     /**
-     * @var array<string, array{stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, ascendancyId: ?string, keystone: bool, icon: ?string}>|null
-     *                                                                                                                                                                                                                          Notable/keystone display name => its granted stat lines and atlas icon path.
+     * @var array<string, NotableEntry>|null Notable/keystone display name => its entry.
      */
     private ?array $notableIndex = null;
 
@@ -28,54 +29,109 @@ final class NotableCatalog
      * Notable passives keyed by display name, built from the GGPK-derived passive
      * tree ({@see public/tree/current/data.json}) the renderer draws from. Only the
      * notable nodes are kept, mapped to their granted stat lines; ascendancy notables
-     * are flagged so the reference can label them apart from base-tree notables.
+     * are flagged so the reference can label them apart from base-tree notables. The
+     * ones a class or an ascendancy shows in place of another ("Raw Destruction" for
+     * the Witch's "Raw Power") are in it too, at the place of the node they replace.
      *
-     * @return array<string, array{stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, ascendancyId: ?string, keystone: bool, icon: ?string}>
+     * @return array<string, NotableEntry>
      */
     public function all(): array
     {
         return $this->notableIndex ??= $this->store->remembered('notables', function (): array {
             $index = [];
             $data = $this->store->loadJson('public/tree/current/data.json');
+            $nodes = $data['nodes'] ?? [];
 
-            foreach ($data['nodes'] ?? [] as $node) {
-                // Notables and keystones are both cite-worthy "big" nodes; plain
-                // passives (no name/effect worth a chip) are skipped.
-                if (! is_array($node) || (empty($node['isNotable']) && empty($node['isKeystone']))) {
+            foreach ($nodes as $node) {
+                if (is_array($node) && self::isLandmark($node) && ($node['name'] ?? '') !== '') {
+                    $index[(string) $node['name']] = self::entry($node, $node);
+                }
+            }
+
+            // A replacement never takes the name of a notable that has its own node.
+            foreach (self::replacements($data['classes'] ?? []) as [$baseId, $targetId, $ascendancyId]) {
+                $base = $nodes[$baseId] ?? null;
+                $target = $nodes[$targetId] ?? null;
+
+                if (! is_array($base) || ! is_array($target) || ! self::isLandmark($base) || ($target['name'] ?? '') === '') {
                     continue;
                 }
 
-                $name = (string) ($node['name'] ?? '');
-
-                if ($name === '') {
-                    continue;
-                }
-
-                $icon = $node['icon'] ?? null;
-
-                $index[$name] = [
-                    'stats' => is_array($node['stats'] ?? null)
-                        ? array_values(array_filter($node['stats'], is_string(...)))
-                        : [],
-                    // The game's keyword links, kept apart from the plain text the
-                    // server matches on, for the tooltip the planner draws.
-                    'nameMarkup' => is_string($node['nameMarkup'] ?? null) ? $node['nameMarkup'] : null,
-                    'statsMarkup' => is_array($node['statsMarkup'] ?? null)
-                        ? array_values(array_filter($node['statsMarkup'], is_string(...)))
-                        : null,
-                    'flavourText' => is_string($node['flavourText'] ?? null) && $node['flavourText'] !== '' ? $node['flavourText'] : null,
-                    'recipe' => is_array($node['recipe'] ?? null)
-                        ? array_values(array_filter($node['recipe'], is_string(...)))
-                        : [],
-                    'ascendancy' => isset($node['ascendancyId']),
-                    'ascendancyId' => is_string($node['ascendancyId'] ?? null) ? $node['ascendancyId'] : null,
-                    'keystone' => ! empty($node['isKeystone']),
-                    'icon' => is_string($icon) && $icon !== '' ? $icon : null,
-                ];
+                $index[(string) $target['name']] ??= self::entry(
+                    $target,
+                    $ascendancyId === null ? $base : ['ascendancyId' => $ascendancyId] + $base,
+                );
             }
 
             return $index;
         });
+    }
+
+    /**
+     * Notables and keystones are both cite-worthy "big" nodes; plain passives are not.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private static function isLandmark(array $node): bool
+    {
+        return ! empty($node['isNotable']) || ! empty($node['isKeystone']);
+    }
+
+    /**
+     * Every node a class or an ascendancy shows in place of another.
+     *
+     * @param  array<int, array<string, mixed>>  $classes
+     * @return iterable<array{int, int, ?string}> The replaced node, its replacement and the ascendancy that does it.
+     */
+    private static function replacements(array $classes): iterable
+    {
+        foreach ($classes as $class) {
+            foreach ($class['overridePairs'] ?? [] as $base => $target) {
+                yield [(int) $base, (int) $target, null];
+            }
+
+            foreach ($class['ascendancies'] ?? [] as $ascendancy) {
+                foreach ($ascendancy['overridePairs'] ?? [] as $base => $target) {
+                    yield [(int) $base, (int) $target, (string) $ascendancy['id']];
+                }
+            }
+        }
+    }
+
+    /**
+     * The entry of a notable whose text and art come from `$shown`, its kind and its
+     * place on the tree from `$placed` (the same node, unless `$shown` replaces it).
+     *
+     * @param  array<string, mixed>  $shown
+     * @param  array<string, mixed>  $placed
+     * @return NotableEntry
+     */
+    private static function entry(array $shown, array $placed): array
+    {
+        $icon = ($shown['icon'] ?? '') ?: ($placed['icon'] ?? null);
+
+        return [
+            'skill' => isset($placed['skill']) ? (int) $placed['skill'] : null,
+            'stats' => self::strings($shown['stats'] ?? null) ?? [],
+            // The game's keyword links, kept apart from the plain text the
+            // server matches on, for the tooltip the planner draws.
+            'nameMarkup' => is_string($shown['nameMarkup'] ?? null) ? $shown['nameMarkup'] : null,
+            'statsMarkup' => self::strings($shown['statsMarkup'] ?? null),
+            'flavourText' => is_string($shown['flavourText'] ?? null) && $shown['flavourText'] !== '' ? $shown['flavourText'] : null,
+            'recipe' => self::strings($shown['recipe'] ?? null) ?? [],
+            'ascendancy' => isset($placed['ascendancyId']),
+            'ascendancyId' => is_string($placed['ascendancyId'] ?? null) ? $placed['ascendancyId'] : null,
+            'keystone' => ! empty($placed['isKeystone']),
+            'icon' => is_string($icon) && $icon !== '' ? $icon : null,
+        ];
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private static function strings(mixed $value): ?array
+    {
+        return is_array($value) ? array_values(array_filter($value, is_string(...))) : null;
     }
 
     /**

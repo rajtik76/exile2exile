@@ -450,6 +450,34 @@ test('resolve turns a notable token into its live stats', function () {
         ->and($references['notable:Gathering Winds']['tooltip'])->toContain('Tailwind');
 });
 
+test('a notable a class shows in place of another is found, with its icon and the place of the one it replaces', function (string $name, int $replaced, string $category) {
+    $found = collect(getJson(route('planner.references', ['q' => $name, 'type' => 'notable']))
+        ->assertOk()
+        ->json('results'))->firstWhere('name', $name);
+
+    $resolved = postJson(route('planner.references.resolve'), [
+        'refs' => [['type' => 'notable', 'id' => $name]],
+    ])->assertOk()->json("references.notable:{$name}");
+
+    expect($found)->not->toBeNull()
+        ->and($found['skill'])->toBe($replaced)
+        ->and($found['sprite'])->not->toBeNull()
+        ->and($found['category'])->toBe($category)
+        ->and($resolved)->toBe($found);
+})->with([
+    'class' => ['Raw Destruction', 51184, 'Notable Passive'],
+    'ascendancy' => ['Steward of Kulemak', 2516, 'Ascendancy Notable'],
+]);
+
+test('a replacement does not take the name of a notable with its own node', function () {
+    // Node 53849 replaces another for the Huntress and is an "Eagle Eye" as well.
+    $notable = postJson(route('planner.references.resolve'), [
+        'refs' => [['type' => 'notable', 'id' => 'Eagle Eye']],
+    ])->assertOk()->json('references.notable:Eagle Eye');
+
+    expect($notable['skill'])->toBe(19104);
+});
+
 test('resolve rejects an unknown reference type', function () {
     postJson(route('planner.references.resolve'), [
         'refs' => [['type' => 'item', 'id' => 'x']],

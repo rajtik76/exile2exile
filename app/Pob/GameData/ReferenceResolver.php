@@ -271,8 +271,8 @@ final readonly class ReferenceResolver
     }
 
     /**
-     * @param  array{stats: list<string>, nameMarkup?: ?string, statsMarkup?: ?list<string>, flavourText?: ?string, recipe?: list<string>, ascendancy: bool, ascendancyId?: ?string, keystone: bool, icon: ?string}  $node
-     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, node: array<string, mixed>}
+     * @param  array{skill?: ?int, stats: list<string>, nameMarkup?: ?string, statsMarkup?: ?list<string>, flavourText?: ?string, recipe?: list<string>, ascendancy: bool, ascendancyId?: ?string, keystone: bool, icon: ?string}  $node
+     * @return array{type: string, id: string, name: string, icon: ?string, category: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, skill?: int, node: array<string, mixed>}
      */
     private function notableReference(string $name, array $node): array
     {
@@ -297,6 +297,8 @@ final readonly class ReferenceResolver
             'twoHanded' => false,
             'implicits' => [],
             'sprite' => $this->notables->sprite($node['icon'], $node['keystone']),
+            // Where the tree map points, a replacement's own node having no place.
+            ...(isset($node['skill']) ? ['skill' => $node['skill']] : []),
             // The node as tooltip-core reads one (its TooltipNode): the plain text with
             // its keyword links, the anointing items and the kind flags its header
             // follows.
