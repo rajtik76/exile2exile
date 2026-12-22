@@ -145,11 +145,8 @@ function panelGem(gem: NonNullable<PlanReference['gem']>): PanelGem {
         name: gem.name,
         type: partial.type ?? gem.kind,
         icon: partial.icon ?? null,
-        // A support without its item art would leave its socket looking empty: the icon
-        // stands in. A skill has its icon on the row already.
-        itemArt:
-            partial.itemArt ??
-            (gem.kind === 'support' ? (partial.icon ?? null) : null),
+        // Without the gem as an item its socket would look empty: the icon stands in.
+        itemArt: partial.itemArt ?? partial.icon ?? null,
         socketArt: partial.socketArt ?? null,
         skillTypes: partial.skillTypes ?? null,
         supportRule: partial.supportRule ?? null,

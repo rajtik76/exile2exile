@@ -125,6 +125,16 @@ export default function PlannerGems({
             capacity: { ...built.capacity, counts: null },
             rows: built.rows.map((row) => ({
                 ...row,
+                // An icon standing in for the skill's item art is on the row already, and
+                // too square for its own socket.
+                socket: {
+                    ...row.socket,
+                    pieces: row.socket.pieces.filter(
+                        ({ image }) =>
+                            !row.skill ||
+                            image !== data.gems[row.skill.gem]?.icon,
+                    ),
+                },
                 supports: row.supports.map((socket) => ({
                     ...socket,
                     // A support the data lacks stays marked: it has no art to show.

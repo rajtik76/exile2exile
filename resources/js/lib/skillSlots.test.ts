@@ -203,7 +203,7 @@ test('nothing is wrong where the data has no rules to tell by', () => {
     ).toEqual({});
 });
 
-test("an older era's support without its item art shows its icon in the socket", () => {
+test("an older era's gem without its item art shows its icon in the socket", () => {
     const map: ReferenceMap = {
         'gem:Old': reference('Old', { kind: 'support', icon: '/old.png' }),
         'gem:New': reference('New', {
@@ -221,7 +221,7 @@ test("an older era's support without its item art shows its icon in the socket",
 
     expect(gems.Old.itemArt).toBe('/old.png');
     expect(gems.New.itemArt).toBe('/art.png');
-    expect(gems.Skill.itemArt).toBeNull();
+    expect(gems.Skill.itemArt).toBe('/skill.png');
 });
 
 test('a picked gem is judged before it is in the plan', () => {
