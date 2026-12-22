@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { equipmentOptions } from '@poe2-toolkit/tree-core';
 import { useState } from 'react';
 import {
@@ -31,6 +31,8 @@ import {
     emptyAllocation,
     sectionFor,
     SECTION_KEYS,
+    tabIdFromUrl,
+    urlWithTab,
 } from '@/lib/planner';
 import type { ReferenceMap } from '@/lib/planReferences';
 import { TreeSourceProvider } from '@/lib/treeSource';
@@ -91,9 +93,15 @@ export default function PlannerShow({
     filterStrictness: StrictnessPayload[];
     filterCategories: Record<string, FilterCategoryPayload[]>;
 }) {
-    const [activeTabId, setActiveTabId] = useState<string>(
-        plan.tabs[0]?.id ?? 'act-1',
-    );
+    // The open phase lives in the address, so each one can be linked to.
+    const { url } = usePage();
+    const activeTabId = tabIdFromUrl(url, plan.tabs);
+    const selectTab = (tabId: string): void =>
+        router.replace({
+            url: urlWithTab(url, tabId),
+            preserveState: true,
+            preserveScroll: true,
+        });
 
     // Whether the passive tree is currently fullscreen - hides the ScrollToTop
     // waypoint for the duration, since there's nothing to scroll to while the
@@ -163,7 +171,7 @@ export default function PlannerShow({
                                     tabs={plan.tabs}
                                     activeTabId={activeTabId}
                                     defaultOpen
-                                    onSelectTab={setActiveTabId}
+                                    onSelectTab={selectTab}
                                 />
                             )}
 

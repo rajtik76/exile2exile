@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clonePlanSection, emptySection, nextPhaseTab } from '@/lib/planner';
+import {
+    clonePlanSection,
+    emptySection,
+    nextPhaseTab,
+    tabIdFromUrl,
+    urlWithTab,
+} from '@/lib/planner';
 import { BASE_PHASES } from '@/types/planner';
 import type { PlanTab } from '@/types/planner';
 
@@ -31,6 +37,39 @@ describe('nextPhaseTab', () => {
         ];
 
         expect(nextPhaseTab(tabs)).toBeNull();
+    });
+});
+
+describe('phase addresses', () => {
+    const tabs: PlanTab[] = [
+        base('act-1', 'Renamed'),
+        base('act-2', 'Act II'),
+        { id: 'c 1&2', label: 'Custom', kind: 'custom' },
+    ];
+
+    it('opens the tab the address names', () => {
+        expect(tabIdFromUrl('/build-planner/abc?phase=act-2', tabs)).toBe(
+            'act-2',
+        );
+    });
+
+    it('opens the first tab when the address names none, or one the plan lacks', () => {
+        expect(tabIdFromUrl('/build-planner/abc', tabs)).toBe('act-1');
+        expect(tabIdFromUrl('/build-planner/abc?phase=gone', tabs)).toBe(
+            'act-1',
+        );
+    });
+
+    it('writes a tab into the address, keeping the rest of it', () => {
+        expect(
+            urlWithTab('/build-planner/abc?a=1&phase=act-1#tree', 'act-2'),
+        ).toBe('/build-planner/abc?a=1&phase=act-2#tree');
+    });
+
+    it('reads back any id it writes', () => {
+        const url = urlWithTab('/build-planner/abc', 'c 1&2');
+
+        expect(tabIdFromUrl(url, tabs)).toBe('c 1&2');
     });
 });
 

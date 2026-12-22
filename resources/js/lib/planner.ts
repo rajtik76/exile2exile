@@ -159,6 +159,24 @@ export function reindex(entries: PlanEntry[]): PlanEntry[] {
     return entries.map((entry, index) => ({ ...entry, priority: index + 1 }));
 }
 
+/**
+ * The tab a guide's address opens (`?phase=act-2`, by tab id, which a rename leaves
+ * alone), or the first one when it names none the plan has.
+ */
+export function tabIdFromUrl(url: string, tabs: PlanTab[]): string {
+    const wanted = new URL(url, 'http://localhost').searchParams.get('phase');
+
+    return tabs.find((tab) => tab.id === wanted)?.id ?? tabs[0]?.id ?? 'act-1';
+}
+
+/** The same address opening on the given tab. */
+export function urlWithTab(url: string, tabId: string): string {
+    const next = new URL(url, 'http://localhost');
+    next.searchParams.set('phase', tabId);
+
+    return `${next.pathname}${next.search}${next.hash}`;
+}
+
 /** Which section set a given tab/mode edits: the reserved key when tabs are off. */
 export function activeSectionKey(
     mode: PlanData['mode'],
