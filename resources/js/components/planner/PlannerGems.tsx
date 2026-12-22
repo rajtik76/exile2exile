@@ -460,6 +460,8 @@ export default function PlannerGems({
                             ? undefined
                             : (reference) => refusal(picker, reference)
                     }
+                    // A meta gem's socket takes skills too: far more to search.
+                    minQuery={pickedKind(picker) === undefined ? 2 : 1}
                     anchorEl={picker.anchor}
                     placeholder="Find a gem…"
                     onPick={(reference) => setGem(picker, reference)}

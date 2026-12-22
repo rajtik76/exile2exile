@@ -25,10 +25,10 @@ function selected(details?: React.ReactNode, held = false) {
     return { onClose, move };
 }
 
-test('the bar closes by a press elsewhere and by Escape, not by its own controls', () => {
+test('the bar closes by a click elsewhere and by Escape, not by its own controls', () => {
     const { onClose, move } = selected();
 
-    fireEvent.pointerDown(screen.getByText('Change'));
+    fireEvent.click(screen.getByText('Change'));
     fireEvent.change(screen.getByLabelText('Move to'), {
         target: { value: '0' },
     });
@@ -38,7 +38,7 @@ test('the bar closes by a press elsewhere and by Escape, not by its own controls
     expect(move).toHaveBeenCalledOnce();
     expect(onClose).not.toHaveBeenCalled();
 
-    fireEvent.pointerDown(screen.getByText('outside'));
+    fireEvent.click(screen.getByText('outside'));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
 });
@@ -46,7 +46,7 @@ test('the bar closes by a press elsewhere and by Escape, not by its own controls
 test('the bar stays while the picker it opened is in front', () => {
     const { onClose } = selected(undefined, true);
 
-    fireEvent.pointerDown(screen.getByText('outside'));
+    fireEvent.click(screen.getByText('outside'));
     expect(onClose).not.toHaveBeenCalled();
 });
 

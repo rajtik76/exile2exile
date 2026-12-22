@@ -111,3 +111,23 @@ test('a refused result comes last, says why and cannot be picked', async () => {
         expect.objectContaining({ id: 'Free' }),
     );
 });
+
+test('a search shorter than it takes asks for more letters, not the server', async () => {
+    const urls = captureFetch();
+    const { getByPlaceholderText, findByText } = render(
+        <ReferencePicker
+            lockType="gem"
+            minQuery={2}
+            placeholder="find"
+            onPick={() => {}}
+            onClose={() => {}}
+        />,
+    );
+
+    fireEvent.change(getByPlaceholderText('find'), { target: { value: 'a' } });
+    await findByText('Type at least 2 letters.');
+    expect(urls).toEqual([]);
+
+    fireEvent.change(getByPlaceholderText('find'), { target: { value: 'ar' } });
+    await waitFor(() => expect(urls).toHaveLength(1));
+});

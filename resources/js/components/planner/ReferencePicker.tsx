@@ -8,6 +8,12 @@ import planner from '@/routes/planner';
 /** Every match of a query, as far as the server gives them. */
 const MAX_MATCHES = 500;
 
+/** A result with why it cannot be picked, asked once as it arrives. */
+interface Found {
+    reference: PlanReference;
+    refused: string | null;
+}
+
 type TypeFilter =
     'all' | 'gem' | 'rune' | 'unique' | 'notable' | 'base' | 'item';
 
@@ -25,6 +31,7 @@ export default function ReferencePicker({
     gemKind,
     excludeIds,
     refusal,
+    minQuery = 1,
     anchorEl,
     placeholder = 'Search gems, runes, uniques & notables…',
 }: {
@@ -41,6 +48,8 @@ export default function ReferencePicker({
     excludeIds?: string[];
     /** Why a result cannot be picked, shown in its row; null for one that can. Such results come last. */
     refusal?: (reference: PlanReference) => string | null;
+    /** The letters a search takes at least, where one alone would match too much. */
+    minQuery?: number;
     /** Element to anchor the dropdown under (the trigger that opened it). */
     anchorEl?: HTMLElement | null;
     placeholder?: string;
@@ -51,10 +60,10 @@ export default function ReferencePicker({
     // so it must never override the lock (that leak let gems show in an equipment slot).
     const activeType: TypeFilter = lockType ?? type;
 
-    async function search(query: string): Promise<PlanReference[]> {
+    async function search(query: string): Promise<Found[]> {
         const trimmed = query.trim();
 
-        if (trimmed === '') {
+        if (trimmed.length < minQuery) {
             return [];
         }
 
@@ -93,17 +102,16 @@ export default function ReferencePicker({
         const body: { results?: PlanReference[] } = await response.json();
         const results = body.results ?? [];
 
-        const offered = results.filter(
-            (reference) => !excludeIds?.includes(reference.id),
-        );
-
-        if (!refusal) {
-            return offered;
-        }
+        const found = results
+            .filter((reference) => !excludeIds?.includes(reference.id))
+            .map((reference) => ({
+                reference,
+                refused: refusal?.(reference) ?? null,
+            }));
 
         return [
-            ...offered.filter((reference) => refusal(reference) === null),
-            ...offered.filter((reference) => refusal(reference) !== null),
+            ...found.filter(({ refused }) => refused === null),
+            ...found.filter(({ refused }) => refused !== null),
         ];
     }
 
@@ -124,11 +132,16 @@ export default function ReferencePicker({
     );
 
     return (
-        <SearchPicker<PlanReference>
+        <SearchPicker<Found>
             search={search}
-            keyOf={(reference) => `${reference.type}:${reference.id}`}
-            onSelect={onPick}
-            isDisabled={refusal && ((reference) => refusal(reference) !== null)}
+            keyOf={({ reference }) => `${reference.type}:${reference.id}`}
+            onSelect={({ reference }) => onPick(reference)}
+            isDisabled={({ refused }) => refused !== null}
+            emptyText={(query) =>
+                query.trim().length < minQuery
+                    ? `Type at least ${minQuery} letters.`
+                    : 'No matches.'
+            }
             onClose={onClose}
             anchorEl={anchorEl}
             placeholder={placeholder}
@@ -143,9 +156,7 @@ export default function ReferencePicker({
                 gemKind,
                 excludeIds?.join(','),
             ]}
-            renderOption={(reference) => {
-                const refused = refusal?.(reference) ?? null;
-
+            renderOption={({ reference, refused }) => {
                 return (
                     <>
                         {reference.icon ? (

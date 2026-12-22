@@ -11,7 +11,7 @@ export interface GemDestination {
 
 /**
  * What can be done with the gem picked in the skills window: move it, change it, remove
- * it, all without dragging. A bar at the foot of the window, closed by a press elsewhere
+ * it, all without dragging. A bar at the foot of the window, closed by a click elsewhere
  * or Escape; on a touch screen (`details` given) a sheet from the bottom of the screen
  * with the gem's description over the actions, as there is no hover to show it.
  */
@@ -45,7 +45,9 @@ export default function SelectedGem({
             return;
         }
 
-        const onPointerDown = (event: PointerEvent): void => {
+        // On the click, not the press: closing moves what is under the bar, and a press on
+        // something that moves away before the release clicks nothing.
+        const onClick = (event: MouseEvent): void => {
             if (!barRef.current?.contains(event.target as Node)) {
                 onClose();
             }
@@ -56,11 +58,11 @@ export default function SelectedGem({
             }
         };
 
-        document.addEventListener('pointerdown', onPointerDown, true);
+        document.addEventListener('click', onClick, true);
         document.addEventListener('keydown', onKeyDown);
 
         return () => {
-            document.removeEventListener('pointerdown', onPointerDown, true);
+            document.removeEventListener('click', onClick, true);
             document.removeEventListener('keydown', onKeyDown);
         };
     }, [isBar, held, onClose]);

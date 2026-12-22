@@ -48,7 +48,8 @@ export default function SearchPicker<T>({
     placeholder?: string;
     /** Optional controls between the search box and the list (e.g. a type filter). */
     header?: React.ReactNode;
-    emptyText?: string;
+    /** What a query without results shows; by the query where it depends on it. */
+    emptyText?: string | ((query: string) => string);
     loadingText?: string;
     /** Refetch whenever one of these changes (besides the query). List every fetch input. */
     deps?: React.DependencyList;
@@ -256,7 +257,9 @@ export default function SearchPicker<T>({
 
                 {!loading && results.length === 0 && query.trim() !== '' && (
                     <p className="pl-text-xs px-1 py-2 text-[var(--pl-muted)]">
-                        {emptyText}
+                        {typeof emptyText === 'function'
+                            ? emptyText(query)
+                            : emptyText}
                     </p>
                 )}
 
