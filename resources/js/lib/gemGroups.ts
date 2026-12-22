@@ -3,10 +3,17 @@ import type { GemGroup, ItemSlot } from '@/types/planner';
 
 /**
  * Pure transforms behind the gems panel: every edit of the `GemGroup[]` plan
- * shape lives here (set/remove a gem, reorder supports, the duplicate-gem
- * picker rules and the priority flattening), so the panel component only wires
+ * shape lives here (set/remove a gem, reorder supports, the skills a picker
+ * leaves out and the priority flattening), so the panel component only wires
  * events to these.
  */
+
+/** A new gem group's id, the client's own. */
+export function gemGroupId(): string {
+    return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? `gg-${crypto.randomUUID().slice(0, 8)}`
+        : `gg-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 /**
  * The groups with one gem slot set: replacing the gem at `gemIndex`, or
@@ -76,24 +83,17 @@ export function withSupportMoved(
 }
 
 /**
- * Reference ids to hide from a slot's picker so a gem is never slotted twice:
- * a skill can lead only one group (every other group's active skill is barred),
- * and a support can't repeat within its own group (its siblings are barred).
+ * The skills that lead a group other than the one at `target`: a skill can lead only one,
+ * so a skill slot's picker leaves them out.
  */
-export function excludedGemIds(
-    groups: GemGroup[],
-    target: { group: number; gem: number },
+export function excludedSkillIds(
+    groups: readonly GemGroup[],
+    target: number,
 ): string[] {
-    if (target.gem === 0) {
-        return groups
-            .filter((_, index) => index !== target.group)
-            .map((group) => group.gems[0]?.id)
-            .filter((id): id is string => Boolean(id));
-    }
-
-    return groups[target.group].gems
-        .filter((_, position) => position >= 1 && position !== target.gem)
-        .map((gem) => gem.id);
+    return groups
+        .filter((_, index) => index !== target)
+        .map((group) => group.gems[0]?.id)
+        .filter((id): id is string => Boolean(id));
 }
 
 /**

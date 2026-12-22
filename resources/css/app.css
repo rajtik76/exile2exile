@@ -1044,3 +1044,24 @@
         opacity: 1;
     }
 }
+
+/* The skills window: the game's faces, and its art at the size its scene gives (Tailwind's
+   preflight would hold an image to its parent's width). */
+.poe2-skillpanel {
+    font-family: 'Fontin SmallCaps', 'Fontin', Georgia, serif;
+}
+.poe2-skillpanel-refused {
+    font-family: 'Fontin', Georgia, serif;
+}
+.poe2-skillpanel img {
+    max-width: none;
+}
+/* Drawn as wide as its text asks: a phone has less room. */
+.poe2-skillpanel-tooltip,
+.poe2-paperdoll-tooltip {
+    max-width: calc(100vw - 1rem);
+}
+.poe2-skillpanel button:focus-visible {
+    outline: 3px solid var(--pl-focus);
+    outline-offset: 2px;
+}

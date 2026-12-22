@@ -21,6 +21,7 @@ export default function ReferencePicker({
     categories,
     gemKind,
     excludeIds,
+    refusal,
     anchorEl,
     placeholder = 'Search gems, runes, uniques & notables…',
 }: {
@@ -35,6 +36,8 @@ export default function ReferencePicker({
     gemKind?: 'skill' | 'support';
     /** Drop these reference ids from the results (e.g. gems already in the group). */
     excludeIds?: string[];
+    /** Why a result cannot be picked, shown in its row; null for one that can. */
+    refusal?: (reference: PlanReference) => string | null;
     /** Element to anchor the dropdown under (the trigger that opened it). */
     anchorEl?: HTMLElement | null;
     placeholder?: string;
@@ -107,6 +110,7 @@ export default function ReferencePicker({
             search={search}
             keyOf={(reference) => `${reference.type}:${reference.id}`}
             onSelect={onPick}
+            isDisabled={refusal && ((reference) => refusal(reference) !== null)}
             onClose={onClose}
             anchorEl={anchorEl}
             placeholder={placeholder}
@@ -121,42 +125,52 @@ export default function ReferencePicker({
                 gemKind,
                 excludeIds?.join(','),
             ]}
-            renderOption={(reference) => (
-                <>
-                    {reference.icon ? (
-                        <img
-                            src={reference.icon}
-                            alt=""
-                            loading="lazy"
-                            className="size-6 shrink-0 rounded-[2px] object-contain"
-                        />
-                    ) : reference.sprite ? (
-                        <SpriteIcon
-                            sprite={reference.sprite}
-                            size="1.5rem"
-                            className="shrink-0 rounded-[2px]"
-                        />
-                    ) : (
-                        <span className="size-6 shrink-0 rounded-[2px] bg-[var(--pl-panel-2)]" />
-                    )}
-                    <span className="min-w-0 flex-1">
-                        <span className="pl-text-sm block truncate text-[var(--pl-text-strong)]">
-                            {reference.name}
-                        </span>
-                        {reference.category && (
-                            <span className="pl-text-xs block truncate text-[var(--pl-muted)]">
-                                {reference.category}
-                                {reference.variant && ` · ${reference.variant}`}
-                                {/* A unique PoB has on several bases (Grand Spectrum)
-                                is one entry per base, told apart by its base. */}
-                                {reference.id !== reference.name &&
-                                    reference.baseType &&
-                                    ` · ${reference.baseType}`}
-                            </span>
+            renderOption={(reference) => {
+                const refused = refusal?.(reference) ?? null;
+
+                return (
+                    <>
+                        {reference.icon ? (
+                            <img
+                                src={reference.icon}
+                                alt=""
+                                loading="lazy"
+                                className="size-6 shrink-0 rounded-[2px] object-contain"
+                            />
+                        ) : reference.sprite ? (
+                            <SpriteIcon
+                                sprite={reference.sprite}
+                                size="1.5rem"
+                                className="shrink-0 rounded-[2px]"
+                            />
+                        ) : (
+                            <span className="size-6 shrink-0 rounded-[2px] bg-[var(--pl-panel-2)]" />
                         )}
-                    </span>
-                </>
-            )}
+                        <span className="min-w-0 flex-1">
+                            <span className="pl-text-sm block truncate text-[var(--pl-text-strong)]">
+                                {reference.name}
+                            </span>
+                            {reference.category && (
+                                <span className="pl-text-xs block truncate text-[var(--pl-muted)]">
+                                    {reference.category}
+                                    {reference.variant &&
+                                        ` · ${reference.variant}`}
+                                    {/* A unique PoB has on several bases (Grand Spectrum)
+                                is one entry per base, told apart by its base. */}
+                                    {reference.id !== reference.name &&
+                                        reference.baseType &&
+                                        ` · ${reference.baseType}`}
+                                </span>
+                            )}
+                            {refused && (
+                                <span className="pl-text-xs block text-[var(--pl-danger-lit)]">
+                                    {refused}
+                                </span>
+                            )}
+                        </span>
+                    </>
+                );
+            }}
         />
     );
 }

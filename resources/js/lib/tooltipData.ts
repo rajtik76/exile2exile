@@ -2,9 +2,11 @@ import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { Bone } from '@poe2-toolkit/mod-extractor/rolls';
 import type { DollLayout } from '@poe2-toolkit/paperdoll-scene';
+import type { PanelLayout } from '@poe2-toolkit/skillpanel-scene';
 import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
+import type { KalguuranLimits } from '@/lib/skillSlots';
 import { TREE_BASE } from '@/lib/tree-scene';
 
 /** How many times a failed load is tried again, and the wait before the first retry (doubling). */
@@ -129,8 +131,18 @@ const bones = sharedTreeJson<readonly Bone[]>('bones.json');
 /** The equipment panel the paper doll is drawn on (paperdoll-extractor's `paperdoll.json`). */
 const paperdollLayout = sharedTreeJson<DollLayout>('paperdoll.json');
 
+/** The skills window (skillpanel-extractor's `skillpanel.json`). */
+const skillPanelLayout = sharedTreeJson<PanelLayout>('skillpanel.json');
+
+/** How many Kalguuran supports a character may socket, by level (gem-extractor's). */
+const kalguuranLimits = sharedTreeJson<KalguuranLimits>(
+    'kalguuran-support-limits.json',
+);
+
 export const loadTooltipData = tooltipData.load;
 export const usePaperdollLayout = paperdollLayout.useState;
+export const useSkillPanelLayout = skillPanelLayout.useState;
+export const useKalguuranLimits = kalguuranLimits.use;
 export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;
 export const useModLadders = modLadders.use;

@@ -69,3 +69,41 @@ test('an unlocked picker defaults to a typeless (all) search', async () => {
     // No lock, no filter chosen → "all", so no type param (server searches gems/runes/uniques).
     expect(urls.every((url) => !url.includes('type='))).toBe(true);
 });
+
+test('a refused result says why and cannot be picked', async () => {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(() =>
+            Promise.resolve({
+                ok: true,
+                json: () =>
+                    Promise.resolve({
+                        results: [
+                            { type: 'gem', id: 'Taken', name: 'Taken' },
+                            { type: 'gem', id: 'Free', name: 'Free' },
+                        ],
+                    }),
+            } as Response),
+        ),
+    );
+    const onPick = vi.fn();
+
+    const { getByPlaceholderText, findByText } = render(
+        <ReferencePicker
+            lockType="gem"
+            placeholder="find"
+            onPick={onPick}
+            onClose={() => {}}
+            refusal={({ id }) => (id === 'Taken' ? 'No room for it' : null)}
+        />,
+    );
+
+    fireEvent.change(getByPlaceholderText('find'), { target: { value: 'a' } });
+    fireEvent.click(await findByText('No room for it'));
+    expect(onPick).not.toHaveBeenCalled();
+
+    fireEvent.click(await findByText('Free'));
+    expect(onPick).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'Free' }),
+    );
+});

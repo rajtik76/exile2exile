@@ -117,12 +117,13 @@ test('opening a build guide fetches no passive-tree data while the tree is off s
     // The class/ascendancy portrait is the one legitimate exception: it is the page's
     // faded backdrop, above the fold, named by the few-KB class catalog (classes.json),
     // so it needs no tree download. The equipment panel (paperdoll.json) is the paper
-    // doll's own, drawn with the items. Anything else under /tree/current/ - the tree
+    // doll's own, drawn with the items, and the Kalguuran support limits (a few bytes)
+    // are the gems panel's. Anything else under /tree/current/ - the tree
     // data, the node atlases, the hub ring textures, the tooltips' data before a tooltip
     // is wanted - means the deferral broke.
     $unexpected = array_values(array_filter(
         $state['treePaths'],
-        fn (string $path): bool => ! in_array($path, ['/tree/current/classes.json', '/tree/current/paperdoll.json'], true)
+        fn (string $path): bool => ! in_array($path, ['/tree/current/classes.json', '/tree/current/paperdoll.json', '/tree/current/kalguuran-support-limits.json'], true)
             && preg_match('#^/tree/current/assets/centre/(portrait|ascendancy)-[a-z0-9-]+\.webp$#', $path) !== 1,
     ));
 

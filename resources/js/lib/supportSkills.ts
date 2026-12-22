@@ -27,41 +27,6 @@ export function panelSkills(
     return groups.flatMap((group) => groupSkill(group, map, data) ?? []);
 }
 
-/**
- * The supports socketed in a skill they do not support, the skill itself nor any
- * further skill it has, keyed `<group id>:<index>`. A skill or support without the
- * data to tell (one from before 1.0.0.4.3) is never one of them.
- */
-export function ineffectiveSupportKeys(
-    groups: readonly GemGroup[],
-    map: ReferenceMap,
-): Set<string> {
-    const data = panelSource(groups, map);
-    const keys = new Set<string>();
-
-    for (const group of groups) {
-        const skill = groupSkill(group, map, data);
-
-        if (!skill?.skillTypes) {
-            continue;
-        }
-
-        group.gems.forEach((support, index) => {
-            const rule = data.gems[support.id]?.supportRule;
-
-            if (
-                index > 0 &&
-                rule &&
-                supportPanel(rule, [skill]).supportable.length === 0
-            ) {
-                keys.add(`${group.id}:${index}`);
-            }
-        });
-    }
-
-    return keys;
-}
-
 /** The groups' gems as {@link panelSkill} reads them, keyed by gem id. */
 function panelSource(
     groups: readonly GemGroup[],

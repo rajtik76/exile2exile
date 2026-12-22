@@ -1,9 +1,9 @@
 /**
- * The gems panel offers two layouts: the compact icon grid and a roomier list with
- * visible gem names. The choice is a display preference (not plan data), remembered in
+ * The gems panel offers three layouts: the compact icon grid, a roomier list with
+ * visible gem names and the game's own skills window. The choice is a display preference (not plan data), remembered in
  * localStorage so it carries across builds and reloads.
  */
-export type GemsView = 'grid' | 'list';
+export type GemsView = 'grid' | 'list' | 'window';
 
 export const DEFAULT_GEMS_VIEW: GemsView = 'grid';
 
@@ -18,7 +18,7 @@ export function loadGemsView(): GemsView {
     try {
         const stored = window.localStorage.getItem(STORAGE_KEY);
 
-        return stored === 'list' || stored === 'grid'
+        return stored === 'list' || stored === 'grid' || stored === 'window'
             ? stored
             : DEFAULT_GEMS_VIEW;
     } catch {

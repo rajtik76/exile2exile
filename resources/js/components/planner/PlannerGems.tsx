@@ -6,10 +6,12 @@ import { useReferences } from '@/components/planner/ReferencesContext';
 import ReferenceTooltip, {
     accentColor,
 } from '@/components/planner/ReferenceTooltip';
+import SkillWindow, { PROBLEM_TEXT } from '@/components/planner/SkillWindow';
 import { SupportSkillsProvider } from '@/components/planner/SupportSkillsContext';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
 import {
-    excludedGemIds,
+    excludedSkillIds,
+    gemGroupId,
     gemsByPriority as flattenGemsByPriority,
     withGemRemoved,
     withGemSet,
@@ -19,17 +21,17 @@ import type { GemsView } from '@/lib/gemsView';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import { moveById } from '@/lib/reorder';
-import { ineffectiveSupportKeys, panelSkills } from '@/lib/supportSkills';
+import {
+    skillSlotData,
+    skillSlots,
+    socketProblem,
+    supportProblems,
+} from '@/lib/skillSlots';
+import { panelSkills } from '@/lib/supportSkills';
+import { useKalguuranLimits } from '@/lib/tooltipData';
 import { useDragReorder } from '@/lib/useDragReorder';
 import { MAX_GEM_GROUPS, MAX_GEMS_PER_GROUP } from '@/types/planner';
 import type { GemGroup, ItemSlot } from '@/types/planner';
-
-/** A short client-only id for a new gem group. */
-function uid(): string {
-    return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? `gg-${crypto.randomUUID().slice(0, 8)}`
-        : `gg-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 /**
  * The visual gems panel: each group is one active
@@ -55,7 +57,7 @@ export default function PlannerGems(props: PlannerGemsProps) {
 interface PlannerGemsProps {
     groups: GemGroup[];
     editable: boolean;
-    /** Layout: the compact icon grid, or a roomier list with visible gem names. */
+    /** Layout: the compact icon grid, a roomier list with visible gem names or the game's skills window. */
     view?: GemsView;
     onChange?: (groups: GemGroup[]) => void;
 }
@@ -67,6 +69,7 @@ function GemGroups({
     onChange,
 }: PlannerGemsProps) {
     const { addReference, map } = useReferences();
+    const limits = useKalguuranLimits();
     const [picker, setPicker] = useState<{ group: number; gem: number } | null>(
         null,
     );
@@ -121,7 +124,11 @@ function GemGroups({
         addReference(reference);
         const slot: ItemSlot = { type: 'gem', id: reference.id };
 
-        onChange?.(withGemSet(groups, groupIndex, gemIndex, slot));
+        onChange?.(
+            groupIndex < groups.length
+                ? withGemSet(groups, groupIndex, gemIndex, slot)
+                : [...groups, { id: gemGroupId(), gems: [slot] }],
+        );
         setPicker(null);
     }
 
@@ -134,7 +141,7 @@ function GemGroups({
     }
 
     function addGroup(): void {
-        onChange?.([...groups, { id: uid(), gems: [] }]);
+        onChange?.([...groups, { id: gemGroupId(), gems: [] }]);
         // Defer opening the picker until the new group's empty skill frame mounts, so it
         // anchors over that frame rather than the "+ Gem group" button (which would cover
         // the frame). See the effect above.
@@ -156,10 +163,42 @@ function GemGroups({
     // hide every gem tooltip while any drag is in progress.
     const dragActive = groupDnd.dragKey !== null || supportDnd.dragKey !== null;
 
-    /** Reference ids to hide from a slot's picker so a gem is never slotted twice. */
-    function excludedIds(target: { group: number; gem: number }): string[] {
-        return excludedGemIds(groups, target);
+    /** Why a gem the open picker found does not go in its socket; null for one that does. */
+    function refusal(
+        target: { group: number; gem: number },
+        reference: PlanReference,
+    ): string | null {
+        if (target.gem === 0) {
+            return null;
+        }
+
+        const data = skillSlotData(groups, map, limits, reference);
+        const problem = socketProblem(
+            data,
+            skillSlots(groups, data),
+            { skill: target.group, index: target.gem - 1 },
+            reference.id,
+        );
+
+        return problem && PROBLEM_TEXT[problem];
     }
+
+    const gemPicker = picker && (
+        <ReferencePicker
+            lockType="gem"
+            gemKind={picker.gem === 0 ? 'skill' : 'support'}
+            excludeIds={
+                picker.gem === 0
+                    ? excludedSkillIds(groups, picker.group)
+                    : undefined
+            }
+            refusal={(reference) => refusal(picker, reference)}
+            anchorEl={pickerAnchor}
+            placeholder="Find a gem…"
+            onPick={(reference) => setGem(picker.group, picker.gem, reference)}
+            onClose={() => setPicker(null)}
+        />
+    );
 
     // One skill + its supports laid out on a fixed column grid so the row-number
     // (skill priority) and column-number (support priority) headers line up across
@@ -173,8 +212,8 @@ function GemGroups({
     // supports left-to-right) for the read-only summary row under the editor.
     const gemsByPriority = flattenGemsByPriority(groups);
     const ineffectiveSupports = useMemo(
-        () => ineffectiveSupportKeys(groups, map),
-        [groups, map],
+        () => supportProblems(groups, map, limits),
+        [groups, map, limits],
     );
 
     /** Display name + accent colour for a gem slot, resolved from the live reference. */
@@ -423,27 +462,9 @@ function GemGroups({
                                     </span>
                                 )}
 
-                                {editable && picker?.group === groupIndex && (
-                                    <ReferencePicker
-                                        lockType="gem"
-                                        gemKind={
-                                            picker.gem === 0
-                                                ? 'skill'
-                                                : 'support'
-                                        }
-                                        excludeIds={excludedIds(picker)}
-                                        anchorEl={pickerAnchor}
-                                        placeholder="Find a gem…"
-                                        onPick={(reference) =>
-                                            setGem(
-                                                groupIndex,
-                                                picker.gem,
-                                                reference,
-                                            )
-                                        }
-                                        onClose={() => setPicker(null)}
-                                    />
-                                )}
+                                {editable &&
+                                    picker?.group === groupIndex &&
+                                    gemPicker}
                             </div>
                         ))}
                     </div>
@@ -681,40 +702,38 @@ function GemGroups({
                                         )}
                                 </div>
 
-                                {editable && picker?.group === groupIndex && (
-                                    <ReferencePicker
-                                        lockType="gem"
-                                        gemKind={
-                                            picker.gem === 0
-                                                ? 'skill'
-                                                : 'support'
-                                        }
-                                        excludeIds={excludedIds(picker)}
-                                        anchorEl={pickerAnchor}
-                                        placeholder="Find a gem…"
-                                        onPick={(reference) =>
-                                            setGem(
-                                                groupIndex,
-                                                picker.gem,
-                                                reference,
-                                            )
-                                        }
-                                        onClose={() => setPicker(null)}
-                                    />
-                                )}
+                                {editable &&
+                                    picker?.group === groupIndex &&
+                                    gemPicker}
                             </div>
                         );
                     })}
                 </div>
             )}
 
-            {editable && groups.length < MAX_GEM_GROUPS && (
-                <div>
-                    <AddButton leadingPlus onClick={addGroup}>
-                        Gem group
-                    </AddButton>
+            {view === 'window' && (
+                <div className="relative">
+                    <SkillWindow
+                        groups={groups}
+                        onChange={editable ? onChange : undefined}
+                        onPickGem={(place, anchor) => {
+                            setPickerAnchor(anchor);
+                            setPicker(place);
+                        }}
+                    />
+                    {editable && gemPicker}
                 </div>
             )}
+
+            {editable &&
+                view !== 'window' &&
+                groups.length < MAX_GEM_GROUPS && (
+                    <div>
+                        <AddButton leadingPlus onClick={addGroup}>
+                            Gem group
+                        </AddButton>
+                    </div>
+                )}
 
             {gemsByPriority.length > 0 && (
                 <div className="mt-2 border-t border-[var(--pl-divider)] pt-3">
@@ -741,8 +760,8 @@ function GemGroups({
 }
 
 /**
- * The layout switch for the gems panel header: the compact icon grid, or the list with
- * visible gem names. A display preference only - it changes nothing in the plan.
+ * The layout switch for the gems panel header: the compact icon grid, the list with
+ * visible gem names or the game's skills window. A display preference only - it changes nothing in the plan.
  */
 export function GemsViewToggle({
     value,
@@ -767,6 +786,12 @@ export function GemsViewToggle({
                     label: <ListGlyph />,
                     title: 'List with names',
                     ariaLabel: 'List with names',
+                },
+                {
+                    value: 'window',
+                    label: <WindowGlyph />,
+                    title: 'Skills window as in game',
+                    ariaLabel: 'Skills window as in game',
                 },
             ]}
         />
@@ -809,6 +834,25 @@ function ListGlyph() {
     );
 }
 
+function WindowGlyph() {
+    return (
+        <svg
+            width="15"
+            height="15"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden
+        >
+            <rect x="1.5" y="1.5" width="13" height="13" rx="1" />
+            <path d="M1.5 5h13" />
+            <circle cx="5" cy="10" r="1.6" />
+            <circle cx="11" cy="10" r="1.6" />
+        </svg>
+    );
+}
+
 function GemThumb({
     slot,
     big = false,
@@ -830,7 +874,7 @@ function GemThumb({
     /** Render a circular frame - support gems, matching their in-game round socket. */
     round?: boolean;
     tooltipDisabled?: boolean;
-    /** A support that does not support its group's skill: framed red. */
+    /** A support that should not be in its socket: framed red. */
     ineffective?: boolean;
     onClick: (event: React.MouseEvent) => void;
     onRemove?: () => void;

@@ -13,7 +13,7 @@ import type {
 } from '@poe2-toolkit/paperdoll-scene';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { dismissPinnedTooltip } from '@/components/build/ItemDisplay';
 import {
     emptyItem,
@@ -29,6 +29,7 @@ import { SLOT_CORNER_TOP } from '@/components/planner/equipment/style';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
+import { useWidth } from '@/hooks/use-width';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import { withRawValues } from '@/lib/itemTooltip';
 import {
@@ -95,30 +96,6 @@ function useAltPressed(): boolean {
     }, [pressed]);
 
     return pressed;
-}
-
-/** The width of an element, followed as it resizes. */
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
-    const ref = useRef<HTMLDivElement>(null);
-    const [width, setWidth] = useState(0);
-
-    useLayoutEffect(() => {
-        const element = ref.current;
-
-        if (!element || typeof ResizeObserver === 'undefined') {
-            return;
-        }
-
-        const observer = new ResizeObserver(() =>
-            setWidth(element.clientWidth),
-        );
-        setWidth(element.clientWidth);
-        observer.observe(element);
-
-        return () => observer.disconnect();
-    }, []);
-
-    return [ref, width];
 }
 
 /**

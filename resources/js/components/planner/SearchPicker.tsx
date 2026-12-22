@@ -36,6 +36,7 @@ export default function SearchPicker<T>({
     width = POPOVER_WIDTH,
     highlightKey,
     initialQuery = '',
+    isDisabled,
 }: {
     /** Fetch the options for a query; resolve to [] for a blank query if none apply. */
     search: (query: string) => Promise<T[]>;
@@ -65,14 +66,21 @@ export default function SearchPicker<T>({
     /** The search box's starting value - every other picker opens blank; the item
      *  modifier picker seeds it with the row's current text when changing one. */
     initialQuery?: string;
+    /** An option that is listed but cannot be picked. */
+    isDisabled?: (item: T) => boolean;
 }) {
     const [query, setQuery] = useState(initialQuery);
     const [results, setResults] = useState<T[]>([]);
     const [loading, setLoading] = useState(false);
     const requestId = useRef(0);
+    const select = (item: T): void => {
+        if (!isDisabled?.(item)) {
+            onSelect(item);
+        }
+    };
     const { highlight, setHighlight, onKeyDown, listRef } = useKeyboardList(
         results,
-        onSelect,
+        select,
         onClose,
     );
 
@@ -258,10 +266,12 @@ export default function SearchPicker<T>({
                             <button
                                 type="button"
                                 data-idx={index}
-                                onClick={() => onSelect(item)}
+                                aria-disabled={isDisabled?.(item) || undefined}
+                                onClick={() => select(item)}
                                 onMouseEnter={() => setHighlight(index)}
                                 className={cn(
                                     'flex w-full items-start gap-2 rounded-[var(--pl-radius)] px-1.5 py-1.5 text-left transition',
+                                    isDisabled?.(item) && 'cursor-not-allowed',
                                     index === highlight &&
                                         'bg-[linear-gradient(90deg,var(--pl-accent-soft),transparent_70%)] shadow-[inset_2px_0_0_var(--color-ember-500)]',
                                 )}

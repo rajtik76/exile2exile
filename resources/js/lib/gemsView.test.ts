@@ -17,6 +17,9 @@ test('saves and reloads the chosen view', () => {
     saveGemsView('list');
     expect(loadGemsView()).toBe('list');
 
+    saveGemsView('window');
+    expect(loadGemsView()).toBe('window');
+
     saveGemsView('grid');
     expect(loadGemsView()).toBe('grid');
 });

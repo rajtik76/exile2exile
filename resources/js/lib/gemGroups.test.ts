@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { GemGroup, ItemSlot } from '@/types/planner';
 import {
-    excludedGemIds,
+    excludedSkillIds,
     gemsByPriority,
     withGemRemoved,
     withGemSet,
@@ -49,26 +49,13 @@ test('moves a support within its group and ignores a cross-group drop', function
     expect(withSupportMoved(GROUPS, '0:1', '1:0')).toBe(GROUPS);
 });
 
-test("a skill slot's picker bars every other group's active skill", function () {
-    // Editing group 1's skill: group 0's skill is barred; supports are not.
-    expect(excludedGemIds(GROUPS, { group: 1, gem: 0 })).toEqual(['Spark']);
-});
-
-test("a support slot's picker bars only its group's other supports", function () {
-    // Editing g-1's second support (Chain): sibling Pierce is barred, the
-    // skill Spark and the other group's gems are not.
-    expect(excludedGemIds(GROUPS, { group: 0, gem: 2 })).toEqual(['Pierce']);
-    // A new support slot past the end bars both existing supports.
-    expect(excludedGemIds(GROUPS, { group: 0, gem: 3 })).toEqual([
-        'Pierce',
-        'Chain',
+test("a skill slot's picker leaves out every other group's active skill", function () {
+    expect(excludedSkillIds(GROUPS, 1)).toEqual(['Spark']);
+    // A new group past the end leaves out them all; an empty group leads nothing.
+    expect(excludedSkillIds([...GROUPS, { id: 'g-3', gems: [] }], 3)).toEqual([
+        'Spark',
+        'Arc',
     ]);
-});
-
-test('an empty group excludes nothing for a skill pick', function () {
-    expect(
-        excludedGemIds([{ id: 'g-1', gems: [] }], { group: 0, gem: 0 }),
-    ).toEqual([]);
 });
 
 test('flattens every gem in priority order with stable keys', function () {

@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import type { GemGroup, ItemSlot } from '@/types/planner';
 import {
-    ineffectiveSupportKeys,
     panelSkills,
     socketedSupports,
     supportBracketsFor,
@@ -115,30 +114,6 @@ test('draws no boxes for a skill gem, a support without a rule or without skills
         supportPanelFor(gemReference('Old', { kind: 'support' }), skills),
     ).toBeNull();
     expect(supportPanelFor(MAP['gem:PotentExposure'], null)).toBeNull();
-});
-
-test('flags a support its skill takes neither itself nor through a granted skill', function () {
-    const groups: GemGroup[] = [
-        { id: 'g-1', gems: [slot('FreezingMark'), slot('PotentExposure')] },
-        {
-            id: 'g-2',
-            gems: [
-                slot('FreezingMark'),
-                slot('ChargedMark'),
-                slot('PotentExposure'),
-            ],
-        },
-        { id: 'g-3', gems: [slot('Spark'), slot('ChargedMark'), slot('Old')] },
-    ];
-    const map: ReferenceMap = {
-        ...MAP,
-        'gem:Old': gemReference('Old', { kind: 'support' }),
-    };
-
-    expect([...ineffectiveSupportKeys(groups, map)]).toEqual([
-        'g-1:1',
-        'g-3:1',
-    ]);
 });
 
 const DEX = { str: 0, dex: 5, int: 0 };
