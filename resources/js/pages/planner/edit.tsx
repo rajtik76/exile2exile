@@ -16,7 +16,7 @@ import PhaseTabs from '@/components/planner/PhaseTabs';
 import PlanConversionReport from '@/components/planner/PlanConversionReport';
 import type { PlanConversion } from '@/components/planner/PlanConversionReport';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
-import PlannerGems, { GemsViewToggle } from '@/components/planner/PlannerGems';
+import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
 import PobImportPanel from '@/components/planner/PobImportPanel';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
@@ -28,7 +28,6 @@ import { TextInput } from '@/components/planner/ui/Field';
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow } from '@/components/planner/ui/Text';
-import { useGemsView } from '@/hooks/use-gems-view';
 import { track } from '@/lib/analytics';
 import {
     ascendancyLabel,
@@ -361,10 +360,6 @@ function PlannerEdit({
     // The class opened in the gallery (before an ascendancy is picked), so its base
     // portrait can back the page while the author browses.
     const [galleryClass, setGalleryClass] = useState<string | null>(null);
-
-    // Read here so the gems panel header's toggle and the gems body below it share one
-    // source of truth.
-    const [gemsView, setGemsView] = useGemsView();
 
     // Mirror every edit into the draft so a refresh can restore it. Only the text
     // (tokens included) is stored - never resolved reference data. Debounced: a draft
@@ -1058,16 +1053,6 @@ function PlannerEdit({
                                                 onChange={(group) =>
                                                     setGroup(key, group)
                                                 }
-                                                action={
-                                                    key === 'gems' ? (
-                                                        <GemsViewToggle
-                                                            value={gemsView}
-                                                            onChange={
-                                                                setGemsView
-                                                            }
-                                                        />
-                                                    ) : undefined
-                                                }
                                                 visual={
                                                     key === 'tree' ? (
                                                         <PlannerTree
@@ -1119,7 +1104,6 @@ function PlannerEdit({
                                                     ) : key === 'gems' ? (
                                                         <PlannerGems
                                                             editable
-                                                            view={gemsView}
                                                             groups={
                                                                 currentSection
                                                                     .gems

@@ -1,8 +1,9 @@
+import { panelSkills } from '@poe2-toolkit/gem-core';
 import { expect, test } from 'vitest';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import type { GemGroup, ItemSlot } from '@/types/planner';
+import { skillSlotData, skillSlots } from './skillSlots';
 import {
-    panelSkills,
     socketedSupports,
     supportBracketsFor,
     supportPanelFor,
@@ -74,28 +75,17 @@ const GROUPS: GemGroup[] = [
     { id: 'g-3', gems: [slot('Spark')] },
 ];
 
-test('reads each group skill with the skills and rules its supports add', function () {
-    const skills = panelSkills(GROUPS, MAP);
+/** The groups' skills as the gems panel reads them. */
+function skillsOf(groups: GemGroup[]) {
+    const data = skillSlotData(groups, MAP, null);
 
-    expect(skills.map((skill) => skill.name)).toEqual([
-        'FreezingMark',
-        'Spark',
-    ]);
-    expect(skills[0]).toMatchObject({
-        icon: '/icons/FreezingMark.png',
-        skillTypes: types('Mark', 'Cold'),
-        grantedSkills: [
-            { name: null, skillTypes: types('Spell', 'Hit', 'Triggered') },
-        ],
-        supports: [rule(['Mark'])],
-    });
-});
+    return skillSlots(groups, data).flatMap((skill) =>
+        skill ? panelSkills(data, skill) : [],
+    );
+}
 
 test('splits the skills by what the support supports, through a granted skill too', function () {
-    const panel = supportPanelFor(
-        MAP['gem:PotentExposure'],
-        panelSkills(GROUPS, MAP),
-    );
+    const panel = supportPanelFor(MAP['gem:PotentExposure'], skillsOf(GROUPS));
 
     expect(
         panel?.supportable.map((row) => [row.name, row.grantedSkills]),
@@ -107,7 +97,7 @@ test('splits the skills by what the support supports, through a granted skill to
 });
 
 test('draws no boxes for a skill gem, a support without a rule or without skills', function () {
-    const skills = panelSkills(GROUPS, MAP);
+    const skills = skillsOf(GROUPS);
 
     expect(supportPanelFor(MAP['gem:Spark'], skills)).toBeNull();
     expect(

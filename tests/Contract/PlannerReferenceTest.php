@@ -33,6 +33,15 @@ test('the skill gem filter excludes support gems', function () {
         ->and($results->every(fn (array $r): bool => in_array($r['category'], ['Skill Gem', 'Meta Skill Gem'], true)))->toBeTrue();
 });
 
+test('a search gives as many matches as it is asked for', function () {
+    $count = fn (array $query): int => count(getJson(route('planner.references', ['q' => 'a', 'type' => 'gem', ...$query]))->assertOk()->json('results'));
+
+    expect($count([]))->toBe(20)
+        ->and($count(['limit' => 500]))->toBeGreaterThan(20);
+
+    getJson(route('planner.references', ['q' => 'a', 'limit' => 501]))->assertInvalid(['limit']);
+});
+
 test('the support gem filter returns only support gems', function () {
     $results = collect(getJson(route('planner.references', [
         'q' => 'fire',

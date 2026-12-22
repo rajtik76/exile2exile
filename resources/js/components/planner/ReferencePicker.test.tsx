@@ -70,7 +70,7 @@ test('an unlocked picker defaults to a typeless (all) search', async () => {
     expect(urls.every((url) => !url.includes('type='))).toBe(true);
 });
 
-test('a refused result says why and cannot be picked', async () => {
+test('a refused result comes last, says why and cannot be picked', async () => {
     vi.stubGlobal(
         'fetch',
         vi.fn(() =>
@@ -88,7 +88,7 @@ test('a refused result says why and cannot be picked', async () => {
     );
     const onPick = vi.fn();
 
-    const { getByPlaceholderText, findByText } = render(
+    const { getByPlaceholderText, findByText, getAllByRole } = render(
         <ReferencePicker
             lockType="gem"
             placeholder="find"
@@ -100,6 +100,10 @@ test('a refused result says why and cannot be picked', async () => {
 
     fireEvent.change(getByPlaceholderText('find'), { target: { value: 'a' } });
     fireEvent.click(await findByText('No room for it'));
+    expect(getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+        'Free',
+        'TakenNo room for it',
+    ]);
     expect(onPick).not.toHaveBeenCalled();
 
     fireEvent.click(await findByText('Free'));

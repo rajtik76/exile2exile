@@ -271,7 +271,8 @@ export default function SearchPicker<T>({
                                 onMouseEnter={() => setHighlight(index)}
                                 className={cn(
                                     'flex w-full items-start gap-2 rounded-[var(--pl-radius)] px-1.5 py-1.5 text-left transition',
-                                    isDisabled?.(item) && 'cursor-not-allowed',
+                                    isDisabled?.(item) &&
+                                        'cursor-not-allowed opacity-50',
                                     index === highlight &&
                                         'bg-[linear-gradient(90deg,var(--pl-accent-soft),transparent_70%)] shadow-[inset_2px_0_0_var(--color-ember-500)]',
                                 )}

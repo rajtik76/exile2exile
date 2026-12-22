@@ -6,7 +6,7 @@ import type { PlanBuild, PlanGroup, SectionKey } from '@/types/planner';
 
 /**
  * The editor for one content group (items, gems or passive tree) within a phase.
- * Items drive priority from the paper-doll badges, gems from the visual gem-group grid
+ * Items drive priority from the paper-doll badges, gems from the skills window
  * and the passive tree from the notables the author allocates (see
  * {@link TreeNotablePriority}); below sits a free-text notes field for prose.
  */
@@ -15,7 +15,6 @@ export default function SectionEditor({
     group,
     onChange,
     visual,
-    action,
     build,
 }: {
     sectionKey: SectionKey;
@@ -25,14 +24,12 @@ export default function SectionEditor({
     onChange: (group: PlanGroup) => void;
     /** Optional visual (e.g. the passive tree) rendered above the priority list. */
     visual?: React.ReactNode;
-    /** Optional control shown in the panel header (e.g. the gems layout switch). */
-    action?: React.ReactNode;
 }) {
     const meta = SECTION_META[sectionKey];
     const isTree = sectionKey === 'tree';
 
     return (
-        <Panel title={meta.label} collapsible overflowVisible action={action}>
+        <Panel title={meta.label} collapsible overflowVisible>
             {visual && <div className="mb-5">{visual}</div>}
 
             {isTree && (

@@ -27,6 +27,7 @@ class PlannerReferenceController extends Controller
             'type' => ['nullable', 'string', 'in:gem,rune,unique,base,item,notable'],
             'categories' => ['nullable', 'string', 'max:200'],
             'gemKind' => ['nullable', 'string', 'in:skill,support'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:500'],
         ]);
 
         // "item" is the equipment-slot filter: both craftable bases and uniques of the
@@ -48,6 +49,7 @@ class PlannerReferenceController extends Controller
                 $types,
                 $categories,
                 $validated['gemKind'] ?? null,
+                (int) ($validated['limit'] ?? 20),
             ),
         ]);
     }

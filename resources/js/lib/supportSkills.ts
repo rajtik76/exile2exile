@@ -1,10 +1,6 @@
-import {
-    panelSkill,
-    supportPanel,
-} from '@poe2-toolkit/gem-extractor/skill-types';
+import { supportPanel } from '@poe2-toolkit/gem-extractor/skill-types';
 import type {
     PanelSkill,
-    PanelSkillSource,
     SupportPanel,
 } from '@poe2-toolkit/gem-extractor/skill-types';
 import { supportBrackets } from '@poe2-toolkit/gem-extractor/support-requirement';
@@ -12,61 +8,6 @@ import type { SupportGemLike } from '@poe2-toolkit/gem-extractor/support-require
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import type { GemGroup } from '@/types/planner';
-
-/**
- * The skills of a phase's gem groups as a support's "Supportable Skills" panel reads
- * them: each group's skill gem with the supports socketed in it. A group without a
- * resolved skill gem is skipped.
- */
-export function panelSkills(
-    groups: readonly GemGroup[],
-    map: ReferenceMap,
-): PanelSkill[] {
-    const data = panelSource(groups, map);
-
-    return groups.flatMap((group) => groupSkill(group, map, data) ?? []);
-}
-
-/** The groups' gems as {@link panelSkill} reads them, keyed by gem id. */
-function panelSource(
-    groups: readonly GemGroup[],
-    map: ReferenceMap,
-): PanelSkillSource {
-    const references = groups
-        .flatMap((group) => group.gems)
-        .map(({ id }) => [id, map[refKey('gem', id)]] as const);
-
-    return {
-        gems: Object.fromEntries(
-            references.flatMap(([id, reference]) =>
-                reference?.gem ? [[id, reference.gem]] : [],
-            ),
-        ),
-        scaling: Object.fromEntries(
-            references.map(([id, reference]) => [
-                id,
-                reference?.scaling ?? undefined,
-            ]),
-        ),
-    };
-}
-
-/** A group's skill gem with its supports; null without a resolved skill gem. */
-function groupSkill(
-    { gems: [skill, ...supports] }: GemGroup,
-    map: ReferenceMap,
-    data: PanelSkillSource,
-): PanelSkill | null {
-    if (!skill || map[refKey('gem', skill.id)]?.gem?.kind === 'support') {
-        return null;
-    }
-
-    return panelSkill(
-        data,
-        skill.id,
-        supports.map((support) => support.id),
-    );
-}
 
 /** A gem socketed in the phase's gem groups, by id, as {@link supportBrackets} counts it. */
 export interface SocketedGem extends SupportGemLike {

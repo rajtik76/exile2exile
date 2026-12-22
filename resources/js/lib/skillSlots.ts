@@ -43,7 +43,10 @@ const NO_LIMITS: KalguuranLimits = [{ level: 1, count: Infinity }];
  * A plan stores no level, so its supports are held to the limits of the highest one: only
  * what no character may socket is refused.
  */
-const CHARACTER = { level: 100 };
+export const CHARACTER = {
+    level: 100,
+    attributes: { str: 0, dex: 0, int: 0 },
+};
 
 /** What gives a skill that no player cuts from a gem, where the data names one way only. */
 const GRANTED_BY: Readonly<Record<string, SkillSource>> = {
@@ -115,7 +118,7 @@ function sourceOf(gem: PanelGem | undefined): SkillSource | undefined {
 
 /**
  * Each group as gem-core's skill, its free sockets with it; a group without gems is an
- * empty slot. The level is gem-core's to have, not a plan's to say: nothing shows it.
+ * empty slot. A plan stores no gem level, so none is given.
  */
 export function skillSlots(
     groups: readonly GemGroup[],
@@ -136,7 +139,6 @@ export function skillSlots(
         );
         const instance: SkillInstance = {
             gem: skill.id,
-            level: 1,
             ...(source && { source }),
             supports: Array.from(
                 { length: sockets },
@@ -148,75 +150,14 @@ export function skillSlots(
     });
 }
 
-/**
- * Whether gem-core cannot tell what the skill's sockets take: a meta gem that holds a
- * skill gem of its own (Blasphemy a curse), whose supports support that one, or data
- * from before the skill types.
- */
-function isUnjudged(data: SkillSlotData, slot: SkillSlot | undefined): boolean {
-    const gem = slot && data.gems[slot.gem];
-
-    return (
-        !gem?.skillTypes ||
-        (gem.type === 'meta' &&
-            slot!.supports.some(
-                (key) =>
-                    key !== null &&
-                    data.gems[key] &&
-                    !data.gems[key].supportRule,
-            ))
-    );
-}
-
-/** Why `support` should not be in the socket, by gem-core's rules; null where it may, or where they cannot tell. */
+/** Why the gem does not go in the socket, by gem-core's rules; null where it does. */
 export function socketProblem(
     data: SkillSlotData,
     slots: readonly SkillSlot[],
     { skill, index }: SupportPlace,
-    support: string,
+    gem: string,
 ): SupportProblem | null {
-    const problem = characterSupportProblem(
-        data,
-        CHARACTER,
-        slots,
-        skill,
-        index,
-        support,
-    );
-
-    // No support at all is a skill gem a meta gem holds, unknown a gem the data lacks.
-    if (problem === 'not-support' || problem === 'unknown') {
-        return null;
-    }
-
-    return problem === 'unsupported' && isUnjudged(data, slots[skill])
-        ? null
-        : problem;
-}
-
-/** Every support that should not be where it is, by its key `<group id>:<gem index>`. */
-export function supportProblems(
-    groups: readonly GemGroup[],
-    map: ReferenceMap,
-    limits: KalguuranLimits | null,
-): Map<string, SupportProblem> {
-    const data = skillSlotData(groups, map, limits);
-    const slots = skillSlots(groups, data);
-    const problems = new Map<string, SupportProblem>();
-
-    slots.forEach((slot, skill) =>
-        slot?.supports.forEach((support, index) => {
-            const problem =
-                support &&
-                socketProblem(data, slots, { skill, index }, support);
-
-            if (problem) {
-                problems.set(`${groups[skill].id}:${index + 1}`, problem);
-            }
-        }),
-    );
-
-    return problems;
+    return characterSupportProblem(data, CHARACTER, slots, skill, index, gem);
 }
 
 /** Why the support at `from` cannot go to the socket at `to`, the one there in its place; null when it can. */
@@ -226,13 +167,7 @@ export function supportMoveProblem(
     from: SupportPlace,
     to: SupportPlace,
 ): SupportProblem | null {
-    const problem = moveProblem(data, CHARACTER, slots, from, to);
-
-    return problem === 'unsupported' &&
-        (isUnjudged(data, slots[from.skill]) ||
-            isUnjudged(data, slots[to.skill]))
-        ? null
-        : problem;
+    return moveProblem(data, CHARACTER, slots, from, to);
 }
 
 /** The groups with what the two sockets hold changed over, each group's gaps closed. */

@@ -5,6 +5,9 @@ import SearchPicker from '@/components/planner/SearchPicker';
 import type { PlanReference } from '@/lib/planReferences';
 import planner from '@/routes/planner';
 
+/** Every match of a query, as far as the server gives them. */
+const MAX_MATCHES = 500;
+
 type TypeFilter =
     'all' | 'gem' | 'rune' | 'unique' | 'notable' | 'base' | 'item';
 
@@ -36,7 +39,7 @@ export default function ReferencePicker({
     gemKind?: 'skill' | 'support';
     /** Drop these reference ids from the results (e.g. gems already in the group). */
     excludeIds?: string[];
-    /** Why a result cannot be picked, shown in its row; null for one that can. */
+    /** Why a result cannot be picked, shown in its row; null for one that can. Such results come last. */
     refusal?: (reference: PlanReference) => string | null;
     /** Element to anchor the dropdown under (the trigger that opened it). */
     anchorEl?: HTMLElement | null;
@@ -69,6 +72,12 @@ export default function ReferencePicker({
             params.gemKind = gemKind;
         }
 
+        // The server does not know what is refused: it sends every match, so that none that
+        // can be picked is left out for one that cannot.
+        if (refusal) {
+            params.limit = String(MAX_MATCHES);
+        }
+
         const response = await fetch(
             planner.references.url({ query: params }),
             {
@@ -84,9 +93,18 @@ export default function ReferencePicker({
         const body: { results?: PlanReference[] } = await response.json();
         const results = body.results ?? [];
 
-        return excludeIds && excludeIds.length > 0
-            ? results.filter((reference) => !excludeIds.includes(reference.id))
-            : results;
+        const offered = results.filter(
+            (reference) => !excludeIds?.includes(reference.id),
+        );
+
+        if (!refusal) {
+            return offered;
+        }
+
+        return [
+            ...offered.filter((reference) => refusal(reference) === null),
+            ...offered.filter((reference) => refusal(reference) !== null),
+        ];
     }
 
     const header = lockType ? undefined : (

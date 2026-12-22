@@ -19,7 +19,6 @@ import type { TooltipAccent } from '@/components/build/tooltip';
 import { referenceToDisplayItem } from '@/components/planner/equipment/displayItem';
 import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
-import { useSupportSkills } from '@/components/planner/SupportSkillsContext';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import { baseImplicitSources, itemTooltipSource } from '@/lib/itemTooltip';
@@ -161,7 +160,6 @@ export default function ReferenceTooltip({
     const tooltipRef = useRef<HTMLDivElement | null>(null);
     const coarsePointer = useCoarsePointer();
     const pin = useTooltipPin();
-    const skills = useSupportSkills();
     const socketedSupports = useSocketedSupports();
     const [hovering, setHovering] = useState(false);
     // Where the tooltip stood when Alt (or its pin) started holding it.
@@ -274,14 +272,14 @@ export default function ReferenceTooltip({
                 reference,
                 tooltipData,
                 socketed,
-                skills,
+                null,
                 socketedSupports,
                 advanced,
             );
         } catch {
             return null;
         }
-    }, [reference, tooltipData, socketed, skills, socketedSupports, advanced]);
+    }, [reference, tooltipData, socketed, socketedSupports, advanced]);
 
     const color = accentColor(type, reference?.color);
     const accent: TooltipAccent = {

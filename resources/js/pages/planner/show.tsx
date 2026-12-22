@@ -14,7 +14,7 @@ import type {
 import { ModsProvider } from '@/components/planner/ModsContext';
 import PhaseTabs from '@/components/planner/PhaseTabs';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
-import PlannerGems, { GemsViewToggle } from '@/components/planner/PlannerGems';
+import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
@@ -23,7 +23,6 @@ import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsC
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
-import { useGemsView } from '@/hooks/use-gems-view';
 import { classPortraitUrl, useClassCatalog } from '@/lib/classCatalog';
 import type { ModMap } from '@/lib/modLines';
 import {
@@ -107,10 +106,6 @@ export default function PlannerShow({
     // waypoint for the duration, since there's nothing to scroll to while the
     // tree fills the screen (see `PlannerTree`'s `onFullscreenChange`).
     const [treeFullscreen, setTreeFullscreen] = useState(false);
-
-    // Gems layout (icon grid vs named list) - a display preference remembered in
-    // localStorage, toggled from the gems panel header even in the read-only viewer.
-    const [gemsView, setGemsView] = useGemsView();
 
     const mode = plan.mode as PlanMode;
     const sectionKey = activeSectionKey(mode, activeTabId);
@@ -243,16 +238,6 @@ export default function PlannerShow({
                                             sectionKey={key}
                                             build={build}
                                             group={section[key]}
-                                            action={
-                                                key === 'gems' &&
-                                                (section.gems.groups?.length ??
-                                                    0) > 0 ? (
-                                                    <GemsViewToggle
-                                                        value={gemsView}
-                                                        onChange={setGemsView}
-                                                    />
-                                                ) : undefined
-                                            }
                                             visual={
                                                 // Paper-doll and the passive tree always draw -
                                                 // an empty build reads as an unfilled slot grid /
@@ -287,7 +272,6 @@ export default function PlannerShow({
                                                       ?.length ?? 0) > 0 ? (
                                                     <PlannerGems
                                                         editable={false}
-                                                        view={gemsView}
                                                         groups={
                                                             section.gems
                                                                 .groups ?? []
@@ -383,14 +367,12 @@ function ReadSection({
     sectionKey,
     group,
     visual,
-    action,
     build,
 }: {
     sectionKey: SectionKey;
     group: PlanGroup;
     build: PlanBuild;
     visual?: React.ReactNode;
-    action?: React.ReactNode;
 }) {
     const meta = SECTION_META[sectionKey];
     const isTree = sectionKey === 'tree';
@@ -400,7 +382,7 @@ function ReadSection({
     const hasContent = Boolean(visual) || showPriority || hasNotes;
 
     return (
-        <Panel title={meta.label} collapsible overflowVisible action={action}>
+        <Panel title={meta.label} collapsible overflowVisible>
             {visual && <div className="mb-5">{visual}</div>}
 
             {showPriority && (

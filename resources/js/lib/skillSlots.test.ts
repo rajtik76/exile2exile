@@ -7,10 +7,10 @@ import {
     skillSlots,
     socketProblem,
     supportMoveProblem,
-    supportProblems,
     withSkillsSwapped,
     withSupportsSwapped,
 } from './skillSlots';
+import type { KalguuranLimits } from './skillSlots';
 
 const slot = (id: string): ItemSlot => ({ type: 'gem', id });
 const group = (id: string, ...gems: string[]): GemGroup => ({
@@ -62,7 +62,26 @@ const MAP: ReferenceMap = Object.fromEntries(
         skill('Nova', ['Spell']),
         skill('Parry', ['Attack'], { origins: ['itemBase', 'itemMod'] }),
         skill('Throw', ['Attack'], { origins: ['itemBase', 'weapon'] }),
-        skill('Blasphemy', ['Buff'], { type: 'meta' }),
+        {
+            ...skill('Blasphemy', ['Buff'], { type: 'meta' }),
+            // The support it grants its sockets, whose rule says which skills they take.
+            scaling: {
+                grantedSkills: [
+                    {
+                        name: null,
+                        skillTypes: null,
+                        supportRule: {
+                            requires: ['Spell'],
+                            excludes: [],
+                            adds: [],
+                            addsMinion: [],
+                            gemsOnly: false,
+                            ignoreMinionTypes: false,
+                        },
+                    },
+                ],
+            } as unknown as PlanReference['scaling'],
+        },
         skill('Curse', ['Spell']),
         support('Heft', ['Attack']),
         support('Tempo', ['Attack'], {
@@ -112,49 +131,59 @@ test('a skill is granted only where the data leaves no other way to get it', () 
     expect(skillSlotMoveProblem(slots, 1, 3)).toBeNull();
 });
 
+/** What is wrong with each gem in a socket, by `<group id>:<socket>`. */
+function problems(groups: GemGroup[], limits: KalguuranLimits | null = null) {
+    const data = skillSlotData(groups, MAP, limits);
+    const slots = skillSlots(groups, data);
+
+    return Object.fromEntries(
+        slots.flatMap((entry, skill) =>
+            (entry?.supports ?? []).flatMap((gem, index) => {
+                const problem =
+                    gem && socketProblem(data, slots, { skill, index }, gem);
+
+                return problem
+                    ? [[`${groups[skill].id}:${index}`, problem]]
+                    : [];
+            }),
+        ),
+    );
+}
+
 test('names what is wrong with a support, by the skill, the category and the limits of all skills', () => {
     const groups = [
         group('a', 'Slam', 'Echo', 'Tempo', 'TempoTwo', 'Lineage', 'Runic'),
         group('b', 'Nova', 'Echo', 'Lineage', 'RunicTwo'),
     ];
 
-    expect(
-        Object.fromEntries(
-            supportProblems(groups, MAP, [{ level: 1, count: 1 }]),
-        ),
-    ).toEqual({
-        'a:1': 'unsupported',
+    expect(problems(groups, [{ level: 1, count: 1 }])).toEqual({
+        'a:0': 'unsupported',
+        'a:1': 'category',
         'a:2': 'category',
-        'a:3': 'category',
-        'a:4': 'lineage',
-        'a:5': 'kalguuran',
-        'b:2': 'lineage',
-        'b:3': 'kalguuran',
+        'a:3': 'lineage',
+        'a:4': 'kalguuran',
+        'b:1': 'lineage',
+        'b:2': 'kalguuran',
     });
     // Before the limits load nothing is over them.
-    expect(supportProblems(groups, MAP, null).has('a:5')).toBe(false);
+    expect(problems(groups)).not.toHaveProperty('a:4');
 });
 
-test('a skill gem in a meta gem and the supports beside it are not wrong', () => {
-    expect(
-        supportProblems([group('a', 'Blasphemy', 'Curse', 'Echo')], MAP, null)
-            .size,
-    ).toBe(0);
-    expect(
-        supportProblems([group('a', 'Blasphemy', 'Echo')], MAP, null).get(
-            'a:1',
-        ),
-    ).toBe('unsupported');
+test('a meta gem takes the skills of its rule, and supports of them', () => {
+    expect(problems([group('a', 'Blasphemy', 'Curse', 'Echo')])).toEqual({});
+    expect(problems([group('a', 'Blasphemy', 'Echo', 'Slam')])).toEqual({
+        'a:0': 'unsupported',
+        'a:1': 'unsupported',
+    });
+    expect(problems([group('a', 'Slam', 'Curse')])).toEqual({
+        'a:0': 'not-support',
+    });
 });
 
-test('a gem the data lacks is not judged', () => {
-    expect(
-        supportProblems(
-            [group('a', 'Slam', 'Gone'), group('b', 'Lost', 'Heft')],
-            MAP,
-            null,
-        ).size,
-    ).toBe(0);
+test('a gem the data lacks is unknown', () => {
+    expect(problems([group('a', 'Slam', 'Gone')])).toEqual({
+        'a:0': 'unknown',
+    });
 });
 
 test('a picked gem is judged before it is in the plan', () => {
