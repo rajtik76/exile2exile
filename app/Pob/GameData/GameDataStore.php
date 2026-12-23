@@ -41,9 +41,10 @@ final readonly class GameDataStore
      * their implicits' mods. v19: the tooltip item carries `flask` and `grantedSkills`. v20: and `tags`, `modDomain`. v21: no `modDomain`. v22: trap tools carry the Trap category. v23: categories are item-extractor's `gearCategory`. v24: an unknown implicit id is left out. v25: the tooltip item carries item-core's and the paper doll's base fields.  v26: the uniques are poe2-toolkit definitions, their mods cached per id. v27: the tooltip item carries its base's rows (baseVariants) and modDomain. v28: and a unique's art variants. v32: items carry `canBeCorrupted`, jewellery no
      * desecration tag; a gem's `type` is `active`, `support` or `meta`. v33: notables
      * carry the node they sit on and include the ones that replace another. v34: the
-     * tooltip gem entry carries `type`, `origins`, `maxSupportSockets` and `socketArt`.
+     * tooltip gem entry carries `type`, `origins`, `maxSupportSockets` and `socketArt`. v35: and
+     * `ascendancies`.
      */
-    public const string CACHE_SCHEMA = 'v34';
+    public const string CACHE_SCHEMA = 'v35';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

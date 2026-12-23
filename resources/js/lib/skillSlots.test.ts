@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import type { GemGroup, ItemSlot } from '@/types/planner';
 import {
+    isOverSocketLimit,
     skillSlotData,
     skillSlotMoveProblem,
     skillSlots,
@@ -12,7 +13,7 @@ import {
     withSocketedSkillSwapped,
     withSupportsSwapped,
 } from './skillSlots';
-import type { KalguuranLimits } from './skillSlots';
+import type { KalguuranLimits, PhaseCharacter } from './skillSlots';
 
 const slot = (id: string): ItemSlot => ({ type: 'gem', id });
 const group = (id: string, ...gems: string[]): GemGroup => ({
@@ -226,7 +227,13 @@ test("an older era's gem without its item art shows its icon in the socket", () 
 
 test('a picked gem is judged before it is in the plan', () => {
     const groups = [group('a', 'Slam', 'Tempo')];
-    const data = skillSlotData(groups, MAP, null, MAP['gem:TempoTwo']);
+    const data = skillSlotData(
+        groups,
+        MAP,
+        null,
+        undefined,
+        MAP['gem:TempoTwo'],
+    );
     const slots = skillSlots(groups, data);
     const at = (index: number) =>
         socketProblem(data, slots, { skill: 0, index }, 'TempoTwo');
@@ -358,4 +365,161 @@ test('a skill comes out of a meta gem alone, to a free slot or in place of anoth
     expect(ids(withSocketedSkillSwapped(groups, data, from, 1).groups)).toEqual(
         [['Blasphemy', 'Nova', 'Echo'], ['Curse']],
     );
+});
+
+/** The curve of a gem with no attributes, as gem-extractor writes it. */
+const CURVE = [
+    1, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90,
+];
+
+const granted = (id: string, origins: Gem['origins']): PlanReference => ({
+    ...skill(id, ['Attack'], {
+        origins,
+        ascendancies: [{ id: 'Witch2', name: 'Blood Mage' }],
+    }),
+    requirement: {
+        levels: Object.fromEntries(
+            CURVE.map((requiredLevel, index) => [
+                index + 1,
+                { requiredLevel, str: 0, dex: 0, int: 0 },
+            ]),
+        ),
+    },
+});
+
+const GRANTED_MAP: ReferenceMap = {
+    ...MAP,
+    'gem:Exsanguinate': granted('Exsanguinate', ['passive', 'itemBase']),
+    'gem:Dominate': granted('Dominate', ['passive']),
+};
+
+function phase(groups: GemGroup[], character: Partial<PhaseCharacter> = {}) {
+    const data = skillSlotData(groups, GRANTED_MAP, null, {
+        level: null,
+        ascendancy: 'Witch2',
+        ascendancySkills: [],
+        itemSkills: new Set(),
+        grantedSkillSockets: [
+            { level: 1, count: 2 },
+            { level: 10, count: 3 },
+            { level: 15, count: 4 },
+            { level: 20, count: 5 },
+        ],
+        ...character,
+    });
+
+    return { data, slots: skillSlots(groups, data) };
+}
+
+test("a skill an item grants too is the ascendancy's where the build has it", () => {
+    const groups = [group('a', 'Exsanguinate')];
+    const source = (ascendancy: string | null) =>
+        phase(groups, { ascendancy }).slots[0]?.source;
+
+    expect(source('Witch2')).toBe('passive');
+    expect(source('Witch1')).toBeUndefined();
+    expect(source(null)).toBeUndefined();
+});
+
+test("a skill an equipped item gives is the ascendancy's only by its passive", () => {
+    const groups = [group('a', 'Exsanguinate')];
+    const itemSkills = new Set(['Exsanguinate']);
+    const wand = phase(groups, { level: 30, itemSkills }).slots[0];
+    const passive = phase(groups, {
+        level: 30,
+        itemSkills,
+        ascendancySkills: ['Exsanguinate'],
+    }).slots[0];
+
+    expect(wand?.source).toBeUndefined();
+    expect(wand?.supports).toHaveLength(5);
+    expect(passive?.source).toBe('passive');
+    expect(passive?.supports).toHaveLength(2);
+});
+
+test.each([
+    [null, 5],
+    [1, 2],
+    [33, 2],
+    [35, 2],
+    [36, 3],
+    [64, 4],
+    [90, 5],
+    [100, 5],
+])("at level %s an ascendancy's skill has %i sockets", (level, sockets) => {
+    const { slots } = phase(
+        [
+            group('a', 'Exsanguinate'),
+            group('b', 'Dominate'),
+            group('c', 'Slam'),
+            group('d', 'Parry'),
+        ],
+        { level },
+    );
+
+    expect(slots.map((entry) => entry?.supports.length)).toEqual([
+        sockets,
+        sockets,
+        5,
+        5,
+    ]);
+});
+
+test('the level limits no skill an item grants, nor any before the data loads', () => {
+    const groups = [group('a', 'Exsanguinate')];
+
+    expect(
+        phase(groups, { level: 30, ascendancy: 'Witch1' }).slots[0]?.supports,
+    ).toHaveLength(5);
+    expect(
+        phase(groups, { level: 30, grantedSkillSockets: null }).slots[0]
+            ?.supports,
+    ).toHaveLength(5);
+});
+
+test('supports over the level stay in their sockets, marked', () => {
+    const groups = [group('a', 'Exsanguinate', 'Heft', 'Tempo', 'Runic')];
+    const { data, slots } = phase(groups, { level: 30 });
+
+    expect(slots[0]?.supports).toEqual(['Heft', 'Tempo', 'Runic']);
+    expect(
+        [0, 1, 2].map((index) =>
+            isOverSocketLimit(data, 'Exsanguinate', index),
+        ),
+    ).toEqual([false, false, true]);
+    expect(isOverSocketLimit(data, 'Slam', 9)).toBe(false);
+});
+
+test('a skill put in a meta gem over its level keeps every support the meta gem can take', () => {
+    const map: ReferenceMap = {
+        ...GRANTED_MAP,
+        'gem:Form': {
+            ...granted('Form', ['passive']),
+            gem: { ...MAP['gem:Blasphemy'].gem!, origins: ['passive'] },
+            scaling: MAP['gem:Blasphemy'].scaling,
+        },
+    };
+    const groups = [
+        group('a', 'Form'),
+        group('b', 'Nova', 'Echo', 'Lineage', 'Runic'),
+    ];
+    const data = skillSlotData(groups, map, null, {
+        level: 30,
+        ascendancy: null,
+        ascendancySkills: [],
+        itemSkills: new Set(),
+        grantedSkillSockets: [{ level: 1, count: 2 }],
+    });
+
+    expect(skillSlots(groups, data)[0]?.supports).toHaveLength(2);
+
+    const { groups: next, unsocketed } = withSocketedSkillSwapped(
+        groups,
+        data,
+        { skill: 0, index: 0 },
+        1,
+    );
+
+    expect(unsocketed).toEqual([]);
+    expect(ids(next)).toEqual([['Form', 'Nova', 'Echo', 'Lineage', 'Runic']]);
 });

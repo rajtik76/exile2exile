@@ -29,7 +29,13 @@ final class PlanSchema
      * Current JSON schema version. Bump this (and add an upgrade step below) on any
      * change to the stored shape.
      */
-    public const int CURRENT_VERSION = 5;
+    public const int CURRENT_VERSION = 6;
+
+    /** The version from which a unique's mods are stored by its definition (see the v4 -> v5 step). */
+    public const int UNIQUE_DEFINITIONS_VERSION = 5;
+
+    /** The character level cap. */
+    public const int MAX_CHARACTER_LEVEL = 100;
 
     /**
      * The fixed base phases, in their immutable display order (see {@see PlanTabs}).
@@ -267,6 +273,9 @@ final class PlanSchema
 
                 return $data;
             },
+            // v5 -> v6: added the gems group's optional `characterLevel`. Purely additive:
+            // canonicalize() defaults the missing key to null.
+            5 => fn (array $data): array => $data,
         ];
     }
 
@@ -425,15 +434,30 @@ final class PlanSchema
                 );
             }
 
-            // Only the gems group carries the visual gem groups (skill + supports).
+            // Only the gems group carries the visual gem groups (skill + supports) and the
+            // character level that sets how many sockets an ascendancy's skill has.
             if ($key === 'gems') {
                 $result[$key]['groups'] = self::canonicalGemGroups(
                     is_array($group['groups'] ?? null) ? $group['groups'] : [],
                 );
+                $result[$key]['characterLevel'] = self::canonicalCharacterLevel($group['characterLevel'] ?? null);
             }
         }
 
         return $result;
+    }
+
+    /**
+     * The character's level in the phase, 1..{@see MAX_CHARACTER_LEVEL}; null when the
+     * author gave none (an import without one says 0).
+     */
+    private static function canonicalCharacterLevel(mixed $level): ?int
+    {
+        if (! is_numeric($level) || (int) $level < 1) {
+            return null;
+        }
+
+        return min(self::MAX_CHARACTER_LEVEL, (int) $level);
     }
 
     /**

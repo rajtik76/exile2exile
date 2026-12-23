@@ -63,3 +63,22 @@ test('the sheet shows the description with the actions, and closes by a tap besi
     fireEvent.click(sheet.parentElement!);
     expect(onClose).toHaveBeenCalledOnce();
 });
+
+test('a gem the ascendancy gives can be moved, not changed or removed', () => {
+    render(
+        <SelectedGem
+            name="Life Remnants"
+            destinations={[]}
+            removeLabel="Remove skill"
+            fixedBy="Blood Mage"
+            onChange={() => {}}
+            onRemove={() => {}}
+            onClose={() => {}}
+        />,
+    );
+
+    expect(screen.getByText("From Blood Mage, can't be removed")).toBeTruthy();
+    expect(screen.getByLabelText('Move to')).toBeTruthy();
+    expect(screen.queryByText('Change')).toBeNull();
+    expect(screen.queryByText('Remove skill')).toBeNull();
+});

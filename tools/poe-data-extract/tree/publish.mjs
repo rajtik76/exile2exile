@@ -41,8 +41,9 @@ const pngToWebp = (pngPath, webpPath, quality = 80) =>
 // encode and centre art, which are client-render-only.
 const jsonOnly = Boolean(process.env.DATA_JSON_ONLY);
 
-// 1) data.json + classes.json (the class catalog the server and the class pickers read)
-for (const file of ['data.json', 'classes.json']) {
+// 1) data.json + classes.json (the class catalog the server and the class pickers read) +
+// ascendancy-skills.json (what the planner adds to a build's skills)
+for (const file of ['data.json', 'classes.json', 'ascendancy-skills.json']) {
   copyFileSync(fileURLToPath(new URL(file, OUT)), fileURLToPath(new URL(file, PUBLIC)));
   console.log(`${file} published`);
 }

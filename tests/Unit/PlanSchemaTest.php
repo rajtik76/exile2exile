@@ -22,7 +22,7 @@ test('canonicalize fills missing keys into the full current shape', function () 
         ->and($data['tabs'])->toHaveCount(1)
         ->and($data['sections']['single'])->toHaveKeys(['items', 'gems', 'tree'])
         ->and($data['sections']['single']['items'])->toBe(['notes' => '', 'entries' => [], 'slots' => []])
-        ->and($data['sections']['single']['gems'])->toBe(['notes' => '', 'entries' => [], 'groups' => []]);
+        ->and($data['sections']['single']['gems'])->toBe(['notes' => '', 'entries' => [], 'groups' => [], 'characterLevel' => null]);
 });
 
 test('canonicalize keeps valid gem groups and drops empty or malformed ones', function () {
@@ -632,3 +632,23 @@ test('canonicalize keeps Sanctified on a rare item and drops it from any other',
     'magic' => [['rarity' => 'magic', 'base' => ['type' => 'base', 'id' => 'Plate Vest']], false],
     'unique' => [['base' => ['type' => 'unique', 'id' => 'Tabula Rasa']], false],
 ]);
+
+test('canonicalize keeps a phase\'s character level within the level cap, none for a missing one', function (mixed $level, ?int $expected) {
+    $data = PlanSchema::canonicalize(['sections' => [PlanSchema::SINGLE_KEY => ['gems' => ['characterLevel' => $level]]]]);
+
+    expect($data['sections'][PlanSchema::SINGLE_KEY]['gems']['characterLevel'])->toBe($expected);
+})->with([
+    'a level' => [33, 33],
+    'past the cap' => [250, 100],
+    'none' => [null, null],
+    'an import without one' => [0, null],
+    'not a number' => ['high', null],
+]);
+
+test('normalize gives a v5 plan no character level', function () {
+    $data = PlanSchema::normalize(['sections' => [PlanSchema::SINGLE_KEY => ['gems' => ['groups' => [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemArc']]]]]]]], 5);
+
+    expect($data['sections'][PlanSchema::SINGLE_KEY]['gems'])
+        ->characterLevel->toBeNull()
+        ->groups->toHaveCount(1);
+});

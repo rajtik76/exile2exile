@@ -190,6 +190,8 @@ export interface PlanGroup {
     slots?: Record<string, ItemPlan>;
     /** Present only on the gems group: the visual gem groups (skill + supports). */
     groups?: GemGroup[];
+    /** Present only on the gems group: the character's level in the phase, null when not given. */
+    characterLevel?: number | null;
 }
 
 export type PlanSection = Record<SectionKey, PlanGroup>;
@@ -492,6 +494,9 @@ export const MAX_ITEM_NAME_LENGTH = 60;
  * Mirrors PlanSchema.
  */
 export const MAX_ITEM_LEVEL = 100;
+
+/** The character level cap, mirrored on the server in PlanSchema. */
+export const MAX_CHARACTER_LEVEL = 100;
 
 /** The three defence types; triple-hybrid bases carry all of them at once. */
 export const ITEM_DEFENCE_KEYS = ['armour', 'evasion', 'energyShield'] as const;

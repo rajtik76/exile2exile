@@ -59,7 +59,7 @@ export function emptyBuild(): PlanBuild {
 export function emptySection(): PlanSection {
     return {
         items: { ...emptyGroup(), slots: {} },
-        gems: { ...emptyGroup(), groups: [] },
+        gems: { ...emptyGroup(), groups: [], characterLevel: null },
         tree: { ...emptyGroup(), allocation: emptyAllocation() },
     };
 }

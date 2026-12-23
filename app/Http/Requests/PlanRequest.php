@@ -97,7 +97,8 @@ abstract class PlanRequest extends FormRequest
             'build.className' => ['nullable', 'string', 'max:50'],
             'build.ascendId' => ['nullable', 'string', 'max:50'],
 
-            // Per-phase visual gem groups (only the gems group carries them).
+            // Per-phase visual gem groups and character level (only the gems group carries them).
+            'sections.*.gems.characterLevel' => ['nullable', 'integer', 'min:1', 'max:'.PlanSchema::MAX_CHARACTER_LEVEL],
             'sections.*.gems.groups' => ['nullable', 'array', 'max:24'],
             'sections.*.gems.groups.*.id' => ['nullable', 'string', 'max:60'],
             'sections.*.gems.groups.*.gems' => ['nullable', 'array', 'max:12'],

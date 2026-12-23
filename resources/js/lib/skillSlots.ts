@@ -1,5 +1,7 @@
 import {
     characterSupportProblem,
+    grantedSkillLevel,
+    grantedSocketCount,
     moveProblem,
     moveSkill,
     skillMoveProblem,
@@ -8,6 +10,7 @@ import {
 } from '@poe2-toolkit/gem-core';
 import type {
     GemCoreData,
+    GrantedSkillData,
     SkillInstance,
     SkillMoveProblem,
     SkillSlot,
@@ -16,6 +19,7 @@ import type {
     SupportPlace,
     SupportProblem,
 } from '@poe2-toolkit/gem-core';
+import type { Gem } from '@poe2-toolkit/gem-extractor';
 import type { PanelGem } from '@poe2-toolkit/skillpanel-scene';
 import { gemGroupId } from '@/lib/gemGroups';
 import { refKey } from '@/lib/planReferences';
@@ -31,12 +35,39 @@ import type { GemGroup } from '@/types/planner';
  */
 
 export type KalguuranLimits = GemCoreData['kalguuranSupportLimits'];
+export type GrantedSkillSockets = GrantedSkillData['grantedSkillSockets'];
+
+/** What a phase says of its character, as far as its ascendancy's skills go. */
+export interface PhaseCharacter {
+    /** Null when the author gave none: every skill then has the sockets it reaches at most. */
+    level: number | null;
+    /** GGG's internal id (`Witch2`). */
+    ascendancy: string | null;
+    /** The skills its passives give the phase. */
+    ascendancySkills: readonly string[];
+    /** The skills an equipped item gives: the ascendancy's too only where a passive gives them. */
+    itemSkills: ReadonlySet<string>;
+    /** Null until loaded, or where the data has none. */
+    grantedSkillSockets: GrantedSkillSockets | null;
+}
+
+const NO_CHARACTER: PhaseCharacter = {
+    level: null,
+    ascendancy: null,
+    ascendancySkills: [],
+    itemSkills: new Set(),
+    grantedSkillSockets: null,
+};
 
 /** The gems and rules as gem-core and the skills window read them. */
 export interface SkillSlotData extends GemCoreData {
     gems: Readonly<Record<string, PanelGem>>;
     /** The gems whose data says what they support or take: an older era's may not. */
     ruled: ReadonlySet<string>;
+    /** The skills the character's ascendancy grants, though an item may grant them too. */
+    ascendancySkills: ReadonlySet<string>;
+    /** The support sockets an ascendancy's skill has at the character's level, by its gem. */
+    socketLimits: ReadonlyMap<string, number>;
 }
 
 /** Support sockets a skill has at most. */
@@ -46,8 +77,8 @@ const MAX_SUPPORTS = MAX_GEMS_PER_GROUP - 1;
 const NO_LIMITS: KalguuranLimits = [{ level: 1, count: Infinity }];
 
 /**
- * A plan stores no level, so its supports are held to the limits of the highest one: only
- * what no character may socket is refused.
+ * What the editor refuses is held to the limits of the highest level: only what no
+ * character may socket. A phase's own level marks, it refuses nothing.
  */
 export const CHARACTER = {
     level: 100,
@@ -62,11 +93,15 @@ const GRANTED_BY: Readonly<Record<string, SkillSource>> = {
     weapon: 'weapon',
 };
 
-/** The gems of the groups, with any `extra` reference (a gem not socketed yet), and the rules' data. */
+/**
+ * The gems of the groups, with any `extra` reference (a gem not socketed yet), and the
+ * rules' data for the phase's character.
+ */
 export function skillSlotData(
     groups: readonly GemGroup[],
     map: ReferenceMap,
     limits: KalguuranLimits | null,
+    character: PhaseCharacter = NO_CHARACTER,
     extra?: PlanReference,
 ): SkillSlotData {
     const references = [
@@ -75,8 +110,26 @@ export function skillSlotData(
         ),
         extra,
     ].filter((reference) => reference?.gem);
+    const ascendancySkills = new Set(
+        references
+            .filter((reference) => isFromAscendancy(reference!, character))
+            .map((reference) => reference!.id),
+    );
 
     return {
+        ascendancySkills,
+        socketLimits: new Map(
+            references.flatMap((reference) => {
+                const isAscendancys =
+                    ascendancySkills.has(reference!.id) ||
+                    sourceOf(panelGem(reference!.gem!)) === 'passive';
+                const count = isAscendancys
+                    ? ascendancySocketCount(reference!, character)
+                    : null;
+
+                return count === null ? [] : [[reference!.id, count] as const];
+            }),
+        ),
         gems: Object.fromEntries(
             references.map((reference) => [
                 reference!.id,
@@ -105,6 +158,44 @@ export function skillSlotData(
             ),
         ),
     };
+}
+
+/**
+ * Whether the character has the skill from its ascendancy: a passive of the phase gives
+ * it, or the ascendancy can and no equipped item does (a phase may have no tree).
+ */
+function isFromAscendancy(
+    { id, gem }: PlanReference,
+    { ascendancy, ascendancySkills, itemSkills }: PhaseCharacter,
+): boolean {
+    // An older era's data has no such field.
+    const ascendancies: Gem['ascendancies'] | undefined = gem?.ascendancies;
+
+    return (
+        ascendancySkills.includes(id) ||
+        (!itemSkills.has(id) &&
+            Boolean(ascendancies?.some((one) => one.id === ascendancy)))
+    );
+}
+
+/** The support sockets of a skill the ascendancy grants, at the character's level; null where that is not known. */
+function ascendancySocketCount(
+    { id, requirement }: PlanReference,
+    { level, grantedSkillSockets }: PhaseCharacter,
+): number | null {
+    if (level === null || !requirement || !grantedSkillSockets) {
+        return null;
+    }
+
+    const skillLevel = grantedSkillLevel(
+        { requirements: { [id]: requirement } },
+        id,
+        level,
+    );
+
+    return skillLevel === null
+        ? null
+        : grantedSocketCount({ grantedSkillSockets }, skillLevel);
 }
 
 /** Whether the gem's data has the rules gem-core reads: a support's, a skill's types, and what a meta gem takes. */
@@ -183,9 +274,14 @@ export function skillSlots(
         const gem = Object.hasOwn(data.gems, skill.id)
             ? data.gems[skill.id]
             : undefined;
-        const source = sourceOf(gem);
+        const source = data.ascendancySkills.has(skill.id)
+            ? 'passive'
+            : sourceOf(gem);
+        // The supports over a level's limit stay in the plan, in sockets of their own.
         const sockets = Math.max(
-            gem?.maxSupportSockets ?? MAX_SUPPORTS,
+            data.socketLimits.get(skill.id) ??
+                gem?.maxSupportSockets ??
+                MAX_SUPPORTS,
             supports.length,
         );
         const instance: SkillInstance = {
@@ -199,6 +295,21 @@ export function skillSlots(
 
         return instance;
     });
+}
+
+/**
+ * Whether the socket is one more than the skill has at the character's level. Only a
+ * mark: the support in it stays, and is moved and changed as any other.
+ */
+export function isOverSocketLimit(
+    data: SkillSlotData,
+    skill: string | undefined,
+    index: number,
+): boolean {
+    return (
+        skill !== undefined &&
+        index >= (data.socketLimits.get(skill) ?? Infinity)
+    );
 }
 
 /** Why the gem does not go in the socket, by gem-core's rules; null where it does. */
@@ -317,7 +428,8 @@ export function socketedSwapProblem(
 /**
  * The groups with a skill in a meta gem's socket and what a slot holds changed over. The
  * supports of the one that goes in go with it; `unsocketed` are those the meta gem has no
- * room for or does not take, which leave the plan.
+ * room for or does not take, which leave the plan. The room is the meta gem's at most: a
+ * character level takes no support away.
  */
 export function withSocketedSkillSwapped(
     groups: GemGroup[],
@@ -327,7 +439,7 @@ export function withSocketedSkillSwapped(
 ): { groups: GemGroup[]; unsocketed: string[] } {
     const { skills, unsocketed } = swapSocketedSkill(
         data,
-        withFreeSlot(skillSlots(groups, data)),
+        withFreeSlot(skillSlots(groups, { ...data, socketLimits: new Map() })),
         socket,
         slot,
     );

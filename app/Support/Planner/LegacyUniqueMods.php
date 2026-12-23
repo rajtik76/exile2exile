@@ -77,7 +77,7 @@ final readonly class LegacyUniqueMods
      */
     public function upgrade(BuildPlan $plan): bool
     {
-        if ($plan->schema_version >= PlanSchema::CURRENT_VERSION || ! $plan->isFromCurrentEra() || ! $this->ready()) {
+        if ($plan->schema_version >= PlanSchema::UNIQUE_DEFINITIONS_VERSION || ! $plan->isFromCurrentEra() || ! $this->ready()) {
             return false;
         }
 

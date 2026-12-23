@@ -46,6 +46,7 @@ final class GemCatalog
         'weaponRequirement' => true, 'tier' => true, 'flavourText' => true,
         'skillTypes' => true, 'supportRule' => true, 'supportRequirement' => true,
         'type' => true, 'origins' => true, 'maxSupportSockets' => true, 'socketArt' => true,
+        'ascendancies' => true,
     ];
 
     /**

@@ -20,6 +20,7 @@ export default function SelectedGem({
     details,
     destinations,
     removeLabel,
+    fixedBy,
     held = false,
     onChange,
     onRemove,
@@ -29,6 +30,8 @@ export default function SelectedGem({
     details?: React.ReactNode;
     destinations: GemDestination[];
     removeLabel: string;
+    /** What gives the gem, which then is neither changed nor removed. */
+    fixedBy?: string;
     /** Keeps the bar open while something it opened (the gem picker) is in front. */
     held?: boolean;
     onChange: (anchor: HTMLElement) => void;
@@ -95,19 +98,27 @@ export default function SelectedGem({
                     Move
                 </Button>
             </div>
-            <Button
-                className={isBar ? undefined : 'flex-1'}
-                onClick={(event) => onChange(event.currentTarget)}
-            >
-                Change
-            </Button>
-            <Button
-                variant="danger"
-                className={isBar ? undefined : 'flex-1'}
-                onClick={onRemove}
-            >
-                {removeLabel}
-            </Button>
+            {fixedBy !== undefined ? (
+                <span className="pl-text-sm text-[var(--pl-muted)]">
+                    From {fixedBy}, can't be removed
+                </span>
+            ) : (
+                <>
+                    <Button
+                        className={isBar ? undefined : 'flex-1'}
+                        onClick={(event) => onChange(event.currentTarget)}
+                    >
+                        Change
+                    </Button>
+                    <Button
+                        variant="danger"
+                        className={isBar ? undefined : 'flex-1'}
+                        onClick={onRemove}
+                    >
+                        {removeLabel}
+                    </Button>
+                </>
+            )}
         </>
     );
 

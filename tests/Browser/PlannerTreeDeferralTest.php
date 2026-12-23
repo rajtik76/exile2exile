@@ -123,7 +123,7 @@ test('opening a build guide fetches no passive-tree data while the tree is off s
     // is wanted - means the deferral broke.
     $unexpected = array_values(array_filter(
         $state['treePaths'],
-        fn (string $path): bool => ! in_array($path, ['/tree/current/classes.json', '/tree/current/paperdoll.json', '/tree/current/skillpanel.json', '/tree/current/kalguuran-support-limits.json'], true)
+        fn (string $path): bool => ! in_array($path, ['/tree/current/classes.json', '/tree/current/paperdoll.json', '/tree/current/skillpanel.json', '/tree/current/kalguuran-support-limits.json', '/tree/current/granted-skill-sockets.json', '/tree/current/ascendancy-skills.json'], true)
             && preg_match('#^/tree/current/assets/centre/(portrait|ascendancy)-[a-z0-9-]+\.webp$#', $path) !== 1,
     ));
 

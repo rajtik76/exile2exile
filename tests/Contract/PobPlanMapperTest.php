@@ -74,6 +74,10 @@ it('titles the plan from the ascendancy and level', function () {
         ->toBe('Lich · Level 80');
 });
 
+it('carries the character level for the gems', function () {
+    expect(mapFixture(WITCH_BUILD)['sections'][PlanSchema::SINGLE_KEY]['gems']['characterLevel'])->toBe(80);
+});
+
 it('carries the full passive allocation and tree version', function () {
     $allocation = mapFixture(WITCH_BUILD)['sections'][PlanSchema::SINGLE_KEY]['tree']['allocation'];
 

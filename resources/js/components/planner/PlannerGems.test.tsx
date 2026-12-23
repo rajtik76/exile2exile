@@ -8,6 +8,7 @@ const panelLayout = vi.fn();
 vi.mock('@/lib/tooltipData', () => ({
     useSkillPanelLayout: () => panelLayout(),
     useKalguuranLimits: () => null,
+    useGrantedSkillSockets: () => null,
     useTooltipData: () => null,
     tooltipArtUrl: (reference: string) => reference,
 }));

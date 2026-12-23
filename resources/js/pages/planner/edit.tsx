@@ -31,8 +31,15 @@ import { Eyebrow } from '@/components/planner/ui/Text';
 import { useRequestOnce } from '@/hooks/use-request-once';
 import { track } from '@/lib/analytics';
 import {
+    ascendancySkillIds,
+    itemSkillIds,
+    withoutLostSkills,
+    withPhaseSkills,
+} from '@/lib/ascendancySkills';
+import {
     ascendancyLabel,
     classPortraitUrl,
+    findAscendancy,
     useClassCatalog,
 } from '@/lib/classCatalog';
 import { xsrfToken } from '@/lib/csrf';
@@ -56,6 +63,7 @@ import {
     sameTreeAllocation,
     sectionFor,
     SECTION_KEYS,
+    SINGLE_KEY,
 } from '@/lib/planner';
 import type { PlanDraft } from '@/lib/planner';
 import { collectTokens, refKey } from '@/lib/planReferences';
@@ -64,6 +72,7 @@ import type {
     ReferenceMap,
     RefType,
 } from '@/lib/planReferences';
+import { useAscendancySkills } from '@/lib/tooltipData';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
@@ -540,6 +549,46 @@ function PlannerEdit({
         build.ascendId,
         resolvedAscName ?? ascendancyName,
     );
+    const ascendancy = findAscendancy(
+        classes ?? [],
+        build.className,
+        build.ascendId,
+    );
+    const itemSkills = useMemo(
+        () => itemSkillIds(currentSection.items.slots ?? {}, refMap),
+        [currentSection.items.slots, refMap],
+    );
+    const grantedSkills = useAscendancySkills();
+    // The skills the ascendancy gives each shown phase, which its gems then have.
+    const phaseSkills = useMemo(
+        () =>
+            Object.fromEntries(
+                (data.mode === 'single'
+                    ? [SINGLE_KEY]
+                    : data.tabs.map((tab) => tab.id)
+                ).map((key) => [
+                    key,
+                    ascendancySkillIds(
+                        grantedSkills,
+                        ascendancy,
+                        data.sections[key]?.tree.allocation,
+                    ),
+                ]),
+            ),
+        [data.mode, data.tabs, data.sections, ascendancy, grantedSkills],
+    );
+    const ascendancySkills = phaseSkills[sectionKey];
+
+    useEffect(
+        () =>
+            resolveMissing(
+                Object.values(phaseSkills)
+                    .flat()
+                    .map((id) => ({ type: 'gem' as const, id })),
+            ),
+        [phaseSkills, resolveMissing],
+    );
+
     const portraitClass = build.className ?? galleryClass;
     const portrait =
         classes && portraitClass
@@ -586,12 +635,23 @@ function PlannerEdit({
                     treeData,
                 );
 
+                const groups = withoutLostSkills(
+                    section.gems.groups ?? [],
+                    ascendancySkillIds(
+                        grantedSkills,
+                        ascendancy,
+                        section.tree.allocation,
+                    ),
+                    ascendancySkillIds(grantedSkills, ascendancy, allocation),
+                );
+
                 return {
                     ...previous,
                     sections: {
                         ...previous.sections,
                         [key]: {
                             ...section,
+                            gems: { ...section.gems, groups },
                             tree: {
                                 ...section.tree,
                                 allocation,
@@ -602,8 +662,17 @@ function PlannerEdit({
                 };
             });
         },
-        [setPlanData],
+        [setPlanData, grantedSkills, ascendancy],
     );
+
+    useEffect(() => {
+        // Whatever changed them (a class picked, a passive allocated, an import, a restored
+        // draft), the plan follows.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setPlanData((previous) =>
+            withPhaseSkills(previous, phaseSkills, refMap),
+        );
+    }, [phaseSkills, refMap]);
 
     function setMode(next: PlanMode): void {
         setPlanData((previous) => ({ ...previous, mode: next }));
@@ -1098,6 +1167,31 @@ function PlannerEdit({
                                                                     .gems
                                                                     .groups ??
                                                                 []
+                                                            }
+                                                            ascendancy={
+                                                                ascendancy
+                                                            }
+                                                            ascendancySkills={
+                                                                ascendancySkills
+                                                            }
+                                                            itemSkills={
+                                                                itemSkills
+                                                            }
+                                                            characterLevel={
+                                                                currentSection
+                                                                    .gems
+                                                                    .characterLevel
+                                                            }
+                                                            onCharacterLevelChange={(
+                                                                characterLevel,
+                                                            ) =>
+                                                                setGroup(
+                                                                    'gems',
+                                                                    {
+                                                                        ...currentSection.gems,
+                                                                        characterLevel,
+                                                                    },
+                                                                )
                                                             }
                                                             onChange={(
                                                                 groups,

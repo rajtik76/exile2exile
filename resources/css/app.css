@@ -1048,6 +1048,11 @@
 /* The skills window: the game's faces. */
 .poe2-skillpanel {
     font-family: 'Fontin SmallCaps', 'Fontin', Georgia, serif;
+    --poe2-skillpanel-label: #a8916b;
+}
+/* What gives a skill, under its name (the planner shows no level). */
+.poe2-skillpanel-level {
+    font-size: 0.75em;
 }
 .poe2-skillpanel-refused {
     font-family: 'Fontin', Georgia, serif;

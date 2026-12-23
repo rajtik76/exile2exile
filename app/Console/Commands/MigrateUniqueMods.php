@@ -17,8 +17,8 @@ use Illuminate\Console\Command;
  *
  * Refuses to run without the definitions (run `poe2:sync-pob-uniques` first): every
  * stored roll would be lost. A plan naming a unique no definition has is left as it is and
- * reported. Plans of older eras are left as they are. Idempotent: a plan already at the
- * current version is skipped.
+ * reported. Plans of older eras are left as they are. Idempotent: a plan already on
+ * them is skipped.
  *
  * Never run against production without approval - see the project's CLAUDE.md.
  */
@@ -38,7 +38,7 @@ class MigrateUniqueMods extends Command
         $plans = 0;
         $uniques = 0;
 
-        BuildPlan::query()->where('schema_version', '<', PlanSchema::CURRENT_VERSION)->orderBy('id')->chunkById(50, function ($chunk) use ($legacy, $dryRun, &$plans, &$uniques): void {
+        BuildPlan::query()->where('schema_version', '<', PlanSchema::UNIQUE_DEFINITIONS_VERSION)->orderBy('id')->chunkById(50, function ($chunk) use ($legacy, $dryRun, &$plans, &$uniques): void {
             foreach ($chunk as $plan) {
                 /** @var BuildPlan $plan */
                 if (! $plan->isFromCurrentEra()) {

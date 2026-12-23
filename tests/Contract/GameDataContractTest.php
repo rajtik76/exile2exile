@@ -370,6 +370,30 @@ it('ships the skills window with every image it names and what its rules read of
         ->and($lineage['socketArt']['item'] ?? null)->toStartWith('/icons/poe2/');
 });
 
+it('tells which ascendancy grants a skill, and its sockets by the level of the skill', function () {
+    $resolver = new IconResolver;
+
+    expect(array_column(gameData('public/tree/current/granted-skill-sockets.json'), 'count', 'level'))->toBe([1 => 2, 10 => 3, 15 => 4, 20 => 5])
+        ->and($resolver->resolveReference('gem', 'SkillGemExsanguinate')['gem']['ascendancies'])->toBe([['id' => 'Witch2', 'name' => 'Blood Mage']])
+        ->and($resolver->resolveReference('gem', 'SkillGemAscendancyLifeRemnants')['gem']['ascendancies'])->toBe([['id' => 'Witch2', 'name' => 'Blood Mage']])
+        ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem']['ascendancies'])->toBe([]);
+});
+
+it('names the gem each ascendancy passive grants', function () {
+    $resolver = new IconResolver;
+    $skills = gameData('public/tree/current/ascendancy-skills.json');
+    $gems = array_filter(array_merge(...array_map(
+        static fn (array $skill): array => isset($skill['options']) ? array_column($skill['options'], 'gem') : [$skill['gem']],
+        $skills,
+    )));
+
+    expect(array_column($skills, 'gem', 'node'))->toMatchArray([8415 => 'SkillGemAscendancyLifeRemnants', 26282 => 'SkillGemExsanguinate']);
+
+    foreach (array_unique($gems) as $gem) {
+        expect($resolver->resolveReference('gem', $gem))->not->toBeNull("unknown gem: {$gem}");
+    }
+});
+
 it('offers no gem the game no longer hands out, yet still resolves it for a plan', function () {
     $resolver = new IconResolver;
     $offered = static fn (string $query): array => array_column($resolver->searchReferences($query, ['gem']), 'id');

@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { equipmentOptions } from '@poe2-toolkit/tree-core';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
     useLiveGameVersion,
     versionedEyebrow,
@@ -23,7 +23,12 @@ import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsC
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
-import { classPortraitUrl, useClassCatalog } from '@/lib/classCatalog';
+import { ascendancySkillIds, itemSkillIds } from '@/lib/ascendancySkills';
+import {
+    classPortraitUrl,
+    findAscendancy,
+    useClassCatalog,
+} from '@/lib/classCatalog';
 import type { ModMap } from '@/lib/modLines';
 import {
     activeSectionKey,
@@ -34,6 +39,7 @@ import {
     urlWithTab,
 } from '@/lib/planner';
 import type { ReferenceMap } from '@/lib/planReferences';
+import { useAscendancySkills } from '@/lib/tooltipData';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
 import { useSettledTreeData } from '@/lib/useTreeData';
@@ -120,6 +126,26 @@ export default function PlannerShow({
         classes && build.className
             ? classPortraitUrl(classes, build.className, ascendancyName)
             : null;
+    const ascendancy = findAscendancy(
+        classes ?? [],
+        build.className,
+        build.ascendId,
+    );
+    // The live tree's: an older era's passives are not the same.
+    const grantedSkills = useAscendancySkills(archive === null);
+    const ascendancySkills = useMemo(
+        () =>
+            ascendancySkillIds(
+                archive === null ? grantedSkills : null,
+                ascendancy,
+                section.tree.allocation,
+            ),
+        [archive, grantedSkills, ascendancy, section.tree.allocation],
+    );
+    const itemSkills = useMemo(
+        () => itemSkillIds(section.items.slots ?? {}, references),
+        [section.items.slots, references],
+    );
     const liveVersion = useLiveGameVersion();
     const version = archive
         ? { era: archive.gameEra, name: archive.eraName }
@@ -272,6 +298,15 @@ export default function PlannerShow({
                                                       ?.length ?? 0) > 0 ? (
                                                     <PlannerGems
                                                         editable={false}
+                                                        ascendancy={ascendancy}
+                                                        ascendancySkills={
+                                                            ascendancySkills
+                                                        }
+                                                        itemSkills={itemSkills}
+                                                        characterLevel={
+                                                            section.gems
+                                                                .characterLevel
+                                                        }
                                                         groups={
                                                             section.gems
                                                                 .groups ?? []

@@ -58,3 +58,33 @@ export function SelectInput({
         />
     );
 }
+
+/** A digit-only text field - no spinner, and an empty value shows blank, not a 0. */
+export function NumberField({
+    value,
+    onChange,
+    placeholder = '0',
+    className,
+}: {
+    value: number;
+    onChange: (value: number) => void;
+    placeholder?: string;
+    className?: string;
+}) {
+    return (
+        <input
+            type="text"
+            inputMode="numeric"
+            value={value === 0 ? '' : String(value)}
+            placeholder={placeholder}
+            onChange={(event) => {
+                // Digits only, no leading zeros - a lone 0 clears the field.
+                const digits = event.target.value
+                    .replace(/[^0-9]/g, '')
+                    .replace(/^0+/, '');
+                onChange(digits === '' ? 0 : Number(digits));
+            }}
+            className={className}
+        />
+    );
+}

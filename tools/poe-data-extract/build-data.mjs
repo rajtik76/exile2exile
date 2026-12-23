@@ -164,6 +164,8 @@ writeFileSync(join(TREE_PUBLIC, 'paperdoll.json'), JSON.stringify(paperdoll.data
 // The skills window (skillpanel-extractor), and how many Kalguuran supports a character may socket by level (gem-core).
 writeFileSync(join(TREE_PUBLIC, 'skillpanel.json'), JSON.stringify(skillPanel.data));
 writeFileSync(join(TREE_PUBLIC, 'kalguuran-support-limits.json'), JSON.stringify(gems.data.kalguuranSupportLimits));
+// How many support sockets a skill an item or an ascendancy grants has, by the skill's level (gem-core).
+writeFileSync(join(TREE_PUBLIC, 'granted-skill-sockets.json'), JSON.stringify(gems.data.grantedSkillSockets));
 
 // --- icons --------------------------------------------------------------------
 // Every referenced icon must decode from the CDN; no committed fallback. Fail loud

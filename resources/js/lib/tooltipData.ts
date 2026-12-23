@@ -4,9 +4,10 @@ import type { Bone } from '@poe2-toolkit/mod-extractor/rolls';
 import type { DollLayout } from '@poe2-toolkit/paperdoll-scene';
 import type { PanelLayout } from '@poe2-toolkit/skillpanel-scene';
 import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
+import type { AscendancySkill } from '@poe2-toolkit/tree-core';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
-import type { KalguuranLimits } from '@/lib/skillSlots';
+import type { GrantedSkillSockets, KalguuranLimits } from '@/lib/skillSlots';
 import { TREE_BASE } from '@/lib/tree-scene';
 
 /** How many times a failed load is tried again, and the wait before the first retry (doubling). */
@@ -149,10 +150,22 @@ const kalguuranLimits = sharedTreeJson<KalguuranLimits>(
     'kalguuran-support-limits.json',
 );
 
+/** How many support sockets a skill an item or an ascendancy grants has, by the skill's level (gem-extractor's). */
+const grantedSkillSockets = sharedTreeJson<GrantedSkillSockets>(
+    'granted-skill-sockets.json',
+);
+
+/** The skills the ascendancies' passives grant, by passive (tree-extractor's). */
+const ascendancySkills = sharedTreeJson<readonly AscendancySkill[]>(
+    'ascendancy-skills.json',
+);
+
 export const loadTooltipData = tooltipData.load;
 export const usePaperdollLayout = paperdollLayout.useState;
 export const useSkillPanelLayout = skillPanelLayout.useState;
 export const useKalguuranLimits = kalguuranLimits.use;
+export const useGrantedSkillSockets = grantedSkillSockets.use;
+export const useAscendancySkills = ascendancySkills.use;
 export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;
 export const useModLadders = modLadders.use;

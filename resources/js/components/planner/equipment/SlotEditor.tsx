@@ -36,6 +36,7 @@ import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import {
     INPUT_CLASS,
+    NumberField,
     SelectInput,
     TextInput,
 } from '@/components/planner/ui/Field';
@@ -70,34 +71,6 @@ import type { ItemMod, ItemPlan, ItemProps, RuneRef } from '@/types/planner';
 const NUMBER_INPUT = `${INPUT_CLASS} pl-text-sm px-2 py-1`;
 
 const SECTION_LABEL = `${LABEL_CLASS} mb-1.5`;
-
-/** A digit-only text field - no spinner, and an empty value shows blank, not a 0. */
-function NumberField({
-    value,
-    onChange,
-    className,
-}: {
-    value: number;
-    onChange: (value: number) => void;
-    className?: string;
-}) {
-    return (
-        <input
-            type="text"
-            inputMode="numeric"
-            value={value === 0 ? '' : String(value)}
-            placeholder="0"
-            onChange={(event) => {
-                // Digits only, no leading zeros - a lone 0 clears the field.
-                const digits = event.target.value
-                    .replace(/[^0-9]/g, '')
-                    .replace(/^0+/, '');
-                onChange(digits === '' ? 0 : Number(digits));
-            }}
-            className={className}
-        />
-    );
-}
 
 /** The game's own Corrupted red - matches the tooltip's footer line. */
 const CORRUPTED_COLOR = '#d20000';

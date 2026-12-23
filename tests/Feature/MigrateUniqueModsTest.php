@@ -102,6 +102,19 @@ test('a plan of an older era is left as it is', function () {
         ->and($plan->data['sections']['single']['items']['slots']['belt']['uniqueMods'])->toBe([['key' => '+# to maximum Mana', 'values' => [43]]]);
 });
 
+test('a plan already on the definitions is left as it is', function () {
+    $plan = planWithBelt('livePlan0005', sameEraPatch(), [
+        'base' => ['type' => 'unique', 'id' => 'Byrnabas'],
+        'uniqueMods' => [['id' => 'UniqueIncreasedMana9', 'values' => [41]]],
+    ]);
+    $plan->update(['schema_version' => PlanSchema::UNIQUE_DEFINITIONS_VERSION]);
+
+    $this->artisan('planner:migrate-unique-mods')->assertSuccessful();
+
+    expect($plan->refresh()->schema_version)->toBe(PlanSchema::UNIQUE_DEFINITIONS_VERSION)
+        ->and($plan->data['sections']['single']['items']['slots']['belt']['uniqueMods'])->toBe([['id' => 'UniqueIncreasedMana9', 'values' => [41]]]);
+});
+
 test('a unique once keyed by name and base is the name, its base an option', function () {
     $plan = planWithBelt('livePlan0002', sameEraPatch(), [
         'base' => ['type' => 'unique', 'id' => 'Grand Spectrum, Emerald'],

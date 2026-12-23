@@ -4,6 +4,7 @@ import type { SkillPanelTarget } from '@poe2-toolkit/skillpanel-react';
 import { buildScene } from '@poe2-toolkit/skillpanel-scene';
 import type {
     PanelSlot,
+    SceneRow,
     SkillPanelScene,
 } from '@poe2-toolkit/skillpanel-scene';
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
@@ -16,8 +17,12 @@ import SelectedGem from '@/components/planner/SelectedGem';
 import type { GemDestination } from '@/components/planner/SelectedGem';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import ToggleAllSkills from '@/components/planner/ToggleAllSkills';
+import { INPUT_CLASS, NumberField } from '@/components/planner/ui/Field';
+import { LABEL_CLASS } from '@/components/planner/ui/Text';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useWidth } from '@/hooks/use-width';
+import { ascendancyGroups } from '@/lib/ascendancySkills';
+import type { Ascendancy } from '@/lib/ascendancySkills';
 import {
     excludedSkillIds,
     gemGroupId,
@@ -29,6 +34,7 @@ import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     CHARACTER,
+    isOverSocketLimit,
     judged,
     MOVE_GRANTED,
     skillSlotData,
@@ -44,10 +50,13 @@ import {
 } from '@/lib/skillSlots';
 import {
     tooltipArtUrl,
+    useGrantedSkillSockets,
     useKalguuranLimits,
     useSkillPanelLayout,
     useTooltipData,
 } from '@/lib/tooltipData';
+import { cn } from '@/lib/utils';
+import { MAX_CHARACTER_LEVEL } from '@/types/planner';
 import type { GemGroup, ItemSlot } from '@/types/planner';
 
 /** A gem of the plan: its group, and its place there (0 the skill, then its supports). */
@@ -59,27 +68,45 @@ interface GemPlace {
 /** The one notice of supports a meta gem had no room for. */
 const DROPPED_TOAST = 'gems-dropped';
 
+const NO_SKILLS: readonly string[] = [];
+const NO_ITEM_SKILLS: ReadonlySet<string> = new Set();
+
 /**
  * The gems panel: a phase's gem groups in the game's own skills window
  * (`@poe2-toolkit/skillpanel-react`), a row a group, its supports in their sockets,
  * dragged between them as in the game. A click on an empty socket or slot opens the gem
  * picker; one on a gem picks it for {@link SelectedGem}, which changes, removes and moves
  * it without dragging, on a touch screen with the gem's description. Only the {type, id} references are stored: no
- * gem level and no character, so the window shows neither a level nor the support gem
- * capacity.
+ * gem level and no attributes, so the window shows neither a level nor the support gem
+ * capacity. The phase's character level, where given, only marks what is over its limits.
  */
 export default function PlannerGems({
     groups,
     editable,
     onChange,
+    ascendancy = null,
+    ascendancySkills = NO_SKILLS,
+    itemSkills = NO_ITEM_SKILLS,
+    characterLevel = null,
+    onCharacterLevelChange,
 }: {
     groups: GemGroup[];
     editable: boolean;
+    /** The build's ascendancy: the skills it grants show as such. */
+    ascendancy?: Ascendancy | null;
+    /** The skills its passives give the phase, which cannot be removed. */
+    ascendancySkills?: readonly string[];
+    /** The skills the phase's equipped items give. */
+    itemSkills?: ReadonlySet<string>;
+    /** The character's level in the phase, which sets the sockets of those skills. */
+    characterLevel?: number | null;
+    onCharacterLevelChange?: (level: number | null) => void;
     onChange?: (groups: GemGroup[]) => void;
 }) {
     const { addReference, map } = useReferences();
     const { data: layout, missed } = useSkillPanelLayout();
     const limits = useKalguuranLimits();
+    const grantedSkillSockets = useGrantedSkillSockets();
     // The tooltips' data loads the first time the pointer or the focus reaches the window.
     const [engaged, setEngaged] = useState(false);
     const tooltipData = useTooltipData(engaged);
@@ -94,9 +121,29 @@ export default function PlannerGems({
         (GemPlace & { anchor: HTMLElement }) | null
     >(null);
 
+    const character = useMemo(
+        () => ({
+            level: characterLevel,
+            ascendancy: ascendancy?.internalId ?? null,
+            ascendancySkills,
+            itemSkills,
+            grantedSkillSockets,
+        }),
+        [
+            characterLevel,
+            ascendancy,
+            ascendancySkills,
+            itemSkills,
+            grantedSkillSockets,
+        ],
+    );
+    const fixedGroups = useMemo(
+        () => ascendancyGroups(groups, ascendancySkills, map),
+        [groups, ascendancySkills, map],
+    );
     const data = useMemo(
-        () => skillSlotData(groups, map, limits),
-        [groups, map, limits],
+        () => skillSlotData(groups, map, limits, character),
+        [groups, map, limits, character],
     );
     const slots = useMemo(() => skillSlots(groups, data), [groups, data]);
 
@@ -117,7 +164,13 @@ export default function PlannerGems({
             editable
                 ? withFreeSlot(shown).map((slot) => slot ?? { skill: null })
                 : shown,
-            { character: CHARACTER, ...MOVE_GRANTED },
+            {
+                character: {
+                    ...CHARACTER,
+                    level: characterLevel ?? CHARACTER.level,
+                },
+                ...MOVE_GRANTED,
+            },
         );
 
         return {
@@ -126,6 +179,9 @@ export default function PlannerGems({
             capacity: { ...built.capacity, counts: null },
             rows: built.rows.map((row) => ({
                 ...row,
+                ...(ascendancy !== null &&
+                    fixedGroups.has(row.index) &&
+                    withOrigin(row, ascendancy.name)),
                 // An icon standing in for the skill's item art is on the row already, and
                 // too square for its own socket.
                 socket: {
@@ -142,15 +198,32 @@ export default function PlannerGems({
                     problem:
                         socket.support && !data.gems[socket.support]
                             ? socket.problem
-                            : judged(
+                            : (judged(
                                   data,
                                   [row.skill?.gem, socket.support],
                                   socket.problem,
-                              ),
+                              ) ??
+                              (isOverSocketLimit(
+                                  data,
+                                  row.skill?.gem,
+                                  socket.index,
+                              )
+                                  ? 'no-socket'
+                                  : null)),
                 })),
             })),
         };
-    }, [layout, slots, collapsed, groups, data, editable]);
+    }, [
+        layout,
+        slots,
+        collapsed,
+        groups,
+        data,
+        editable,
+        characterLevel,
+        ascendancy,
+        fixedGroups,
+    ]);
 
     // What a support's tooltip lists as supportable, a meta gem's own skills with it.
     const skills = useMemo(
@@ -259,7 +332,13 @@ export default function PlannerGems({
         { group, gem }: GemPlace,
         reference: PlanReference,
     ): string | null {
-        const withPicked = skillSlotData(groups, map, limits, reference);
+        const withPicked = skillSlotData(
+            groups,
+            map,
+            limits,
+            character,
+            reference,
+        );
         const problem = socketProblem(
             withPicked,
             skillSlots(groups, withPicked),
@@ -348,6 +427,40 @@ export default function PlannerGems({
 
     return (
         <div className="relative flex flex-col items-center gap-3">
+            {editable ? (
+                <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
+                    <label className="flex items-center gap-2.5">
+                        <span className={LABEL_CLASS}>Character level</span>
+                        <NumberField
+                            value={characterLevel ?? 0}
+                            onChange={(level) =>
+                                onCharacterLevelChange?.(
+                                    level === 0
+                                        ? null
+                                        : Math.min(MAX_CHARACTER_LEVEL, level),
+                                )
+                            }
+                            placeholder="Any"
+                            className={cn(
+                                INPUT_CLASS,
+                                'pl-text-sm w-16 px-2 py-1',
+                            )}
+                        />
+                    </label>
+                    <span className="pl-text-sm text-[var(--pl-muted)]">
+                        Optional. Sets how many supports your ascendancy skills
+                        take.
+                    </span>
+                </div>
+            ) : (
+                characterLevel !== null && (
+                    <p className="w-full">
+                        <span className={LABEL_CLASS}>
+                            Character level {characterLevel}
+                        </span>
+                    </p>
+                )
+            )}
             <div
                 ref={containerRef}
                 className="relative flex w-full justify-center"
@@ -441,6 +554,11 @@ export default function PlannerGems({
                     details={isSheet ? details(selectedGem.id) : undefined}
                     destinations={destinations(selected)}
                     removeLabel={selected.gem === 0 ? 'Remove skill' : 'Remove'}
+                    fixedBy={
+                        selected.gem === 0 && fixedGroups.has(selected.group)
+                            ? ascendancy?.name
+                            : undefined
+                    }
                     held={picker !== null}
                     onChange={(anchor) => {
                         // The sheet makes way for the picker, which opens by the gem itself.
@@ -574,6 +692,29 @@ export default function PlannerGems({
             ),
         ];
     }
+}
+
+/** How far the name and what gives the skill sit from the middle of the row's head, in reference pixels. */
+const ORIGIN_OFFSET = 14;
+
+/** An expanded row's name with what gives the skill under it, in the place of its level. */
+function withOrigin(
+    { name }: SceneRow,
+    origin: string,
+): Partial<Pick<SceneRow, 'name' | 'level'>> {
+    if (name === null) {
+        return {};
+    }
+
+    const under = { ...name.at, y: name.at.y + ORIGIN_OFFSET };
+
+    return {
+        name: { ...name, at: { ...name.at, y: name.at.y - ORIGIN_OFFSET } },
+        level: {
+            label: { text: `From ${origin}`, at: under, align: 'left' },
+            value: { text: '', at: under, align: 'left' },
+        },
+    };
 }
 
 /** The gems by name, for as long as the window cannot be drawn: the live game data may be older than it. */
