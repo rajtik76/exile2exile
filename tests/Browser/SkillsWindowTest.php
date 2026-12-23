@@ -34,6 +34,12 @@ test('the skills window shows an imported skill and changes its gems without a p
         ->assertPresent('.poe2-skillpanel button[aria-label="Blasphemy"]')
         ->assertPresent('.poe2-skillpanel button[aria-label="Temporal Chains"]')
         ->assertNotPresent('.poe2-skillpanel [data-problem]')
+        ->click('[aria-label="Collapse all skills"]')
+        ->assertPresent('.poe2-skillpanel button[aria-label="Expand Blasphemy"]')
+        ->assertPresent('.poe2-skillpanel button[aria-label="Expand Leap Slam"]')
+        ->click('[aria-label="Expand all skills"]')
+        ->assertPresent('.poe2-skillpanel button[aria-label="Collapse Blasphemy"]')
+        ->assertPresent('.poe2-skillpanel button[aria-label="Collapse Leap Slam"]')
         // A gem picked opens the bar that changes, moves and removes it.
         ->click('.poe2-skillpanel button[aria-label="Heavy Swing"]')
         ->assertPresent('[aria-label="Selected gem: Heavy Swing"]')

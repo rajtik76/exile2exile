@@ -15,6 +15,7 @@ import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
 import SelectedGem from '@/components/planner/SelectedGem';
 import type { GemDestination } from '@/components/planner/SelectedGem';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
+import ToggleAllSkills from '@/components/planner/ToggleAllSkills';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useWidth } from '@/hooks/use-width';
 import {
@@ -298,6 +299,12 @@ export default function PlannerGems({
         setCollapsed(next);
     }
 
+    const allCollapsed = groups.every(({ id }) => collapsed.has(id));
+
+    function toggleAll(): void {
+        setCollapsed(new Set(allCollapsed ? [] : groups.map(({ id }) => id)));
+    }
+
     function tooltipOf(key: string | null | undefined) {
         if (!key || !tooltipData) {
             return null;
@@ -343,7 +350,7 @@ export default function PlannerGems({
         <div className="relative flex flex-col items-center gap-3">
             <div
                 ref={containerRef}
-                className="flex w-full justify-center"
+                className="relative flex w-full justify-center"
                 onPointerEnter={() => setEngaged(true)}
                 onFocusCapture={() => setEngaged(true)}
             >
@@ -415,6 +422,14 @@ export default function PlannerGems({
                     <div
                         aria-busy
                         className="aspect-[970/1266] w-full animate-pulse bg-[var(--pl-panel-2)]"
+                    />
+                )}
+                {layout && scene && containerWidth > 0 && groups.length > 0 && (
+                    <ToggleAllSkills
+                        layout={layout}
+                        scale={containerWidth / scene.width}
+                        collapsed={allCollapsed}
+                        onToggle={toggleAll}
                     />
                 )}
             </div>
