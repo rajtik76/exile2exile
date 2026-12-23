@@ -28,6 +28,7 @@ import { TextInput } from '@/components/planner/ui/Field';
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow } from '@/components/planner/ui/Text';
+import { useRequestOnce } from '@/hooks/use-request-once';
 import { track } from '@/lib/analytics';
 import {
     ascendancyLabel,
@@ -58,7 +59,11 @@ import {
 } from '@/lib/planner';
 import type { PlanDraft } from '@/lib/planner';
 import { collectTokens, refKey } from '@/lib/planReferences';
-import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
+import type {
+    PlanReference,
+    ReferenceMap,
+    RefType,
+} from '@/lib/planReferences';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
@@ -193,6 +198,26 @@ interface PlannerEditProps {
     conversion?: PlanConversion | null;
 }
 
+/** A JSON answer to a JSON request; rejects for any but a successful one. */
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-XSRF-TOKEN': xsrfToken(),
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+
+    return response.json() as Promise<T>;
+}
+
 interface PlanContent {
     title: string;
     description: string;
@@ -319,6 +344,10 @@ function PlannerEdit({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    const { request: requestReferences, forget: forgetReferences } =
+        useRequestOnce();
+    const { request: requestMods, forget: forgetMods } = useRequestOnce();
+
     // Create and edit both render this same 'planner/edit' component, so an Inertia
     // visit between them (e.g. a fresh plan created by PoB import redirecting into the
     // editor) reuses this mounted instance and only swaps props - it never remounts, so
@@ -341,6 +370,8 @@ function PlannerEdit({
         setActiveTabId(fresh?.activeTabId ?? plan.tabs[0]?.id ?? 'act-1');
         setRefMap({ ...references });
         setModMap({ ...mods });
+        forgetReferences();
+        forgetMods();
         // Only the slug change drives a re-seed; the guard above keeps a same-plan prop
         // update (e.g. after saving) from clobbering in-progress edits.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -385,9 +416,33 @@ function PlannerEdit({
 
     // Resolve any reference token present in the text but not yet in the map (e.g.
     // tokens restored from a draft on a hard refresh, or pasted) to live catalogue
-    // data. Freshly picked tokens are already added by the picker. Each token is
-    // requested at most once (tracked in a ref) so unresolvable tokens can't loop.
-    const requestedTokens = useRef<Set<string>>(new Set());
+    // data. Freshly picked tokens are already added by the picker.
+    const resolveMissing = useCallback(
+        (tokens: readonly { type: RefType; id: string }[]): void => {
+            const missing = new Map(
+                tokens
+                    .map(
+                        (token) =>
+                            [refKey(token.type, token.id), token] as const,
+                    )
+                    .filter(([key]) => !refMap[key]),
+            );
+
+            requestReferences([...missing.keys()], async (keys) => {
+                const { references: resolved } = await postJson<{
+                    references?: ReferenceMap;
+                }>(resolveReferences.url(), {
+                    refs: keys.map((key) => missing.get(key)),
+                });
+
+                if (resolved && Object.keys(resolved).length > 0) {
+                    setRefMap((previous) => ({ ...previous, ...resolved }));
+                }
+            });
+        },
+        [refMap, requestReferences],
+    );
+
     useEffect(() => {
         const sections = data.sections as Record<string, PlanSection>;
         const texts = [
@@ -411,100 +466,34 @@ function PlannerEdit({
             (section.gems?.groups ?? []).flatMap((group) => group.gems),
         );
 
-        const missing = [
-            ...collectTokens(texts),
-            ...slotRefs,
-            ...gemRefs,
-        ].filter((token) => {
-            const key = refKey(token.type, token.id);
-
-            return !refMap[key] && !requestedTokens.current.has(key);
-        });
-
-        if (missing.length === 0) {
-            return;
-        }
-
-        missing.forEach((token) =>
-            requestedTokens.current.add(refKey(token.type, token.id)),
-        );
-
-        void fetch(resolveReferences.url(), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-XSRF-TOKEN': xsrfToken(),
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify({ refs: missing }),
-        })
-            .then((response) =>
-                response.ok ? response.json() : { references: {} },
-            )
-            .then((body: { references?: ReferenceMap }) => {
-                if (
-                    body.references &&
-                    Object.keys(body.references).length > 0
-                ) {
-                    setRefMap((previous) => ({
-                        ...previous,
-                        ...body.references,
-                    }));
-                }
-            })
-            .catch(() => {});
-    }, [data, refMap]);
+        resolveMissing([...collectTokens(texts), ...slotRefs, ...gemRefs]);
+    }, [data, resolveMissing]);
 
     // Resolve any stored affix id present in an equipment slot but not yet in the mod
     // map (e.g. ids restored from a draft on refresh) to its live tier line. Freshly
-    // picked mods are already added by the picker. Each id is requested at most once.
-    const requestedMods = useRef<Set<string>>(new Set());
+    // picked mods are already added by the picker.
     useEffect(() => {
         const sections = data.sections as Record<string, PlanSection>;
-        const missing = [
-            ...new Set(
-                Object.values(sections).flatMap((section) =>
-                    Object.values(section.items?.slots ?? {}).flatMap((item) =>
-                        [
-                            ...item.stats,
-                            ...(item.jewels ?? []).flatMap(
-                                (jewel) => jewel?.stats ?? [],
-                            ),
-                        ]
-                            .map((stat) => stat.modId)
-                            .filter((id): id is string => id !== null),
-                    ),
-                ),
-            ),
-        ].filter(
-            (id) => id !== '' && !modMap[id] && !requestedMods.current.has(id),
-        );
+        const missing = Object.values(sections)
+            .flatMap((section) => Object.values(section.items?.slots ?? {}))
+            .flatMap((item) => [
+                ...item.stats,
+                ...(item.jewels ?? []).flatMap((jewel) => jewel?.stats ?? []),
+            ])
+            .map((stat) => stat.modId)
+            .filter((id): id is string => Boolean(id) && !modMap[id!]);
 
-        if (missing.length === 0) {
-            return;
-        }
+        requestMods(missing, async (ids) => {
+            const { mods: resolved } = await postJson<{ mods?: ModMap }>(
+                resolveMods.url(),
+                { ids },
+            );
 
-        missing.forEach((id) => requestedMods.current.add(id));
-
-        void fetch(resolveMods.url(), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-XSRF-TOKEN': xsrfToken(),
-            },
-            credentials: 'same-origin',
-            body: JSON.stringify({ ids: missing }),
-        })
-            .then((response) => (response.ok ? response.json() : { mods: {} }))
-            .then((body: { mods?: ModMap }) => {
-                if (body.mods && Object.keys(body.mods).length > 0) {
-                    setModMap((previous) => ({ ...previous, ...body.mods }));
-                }
-            })
-            .catch(() => {});
-    }, [data, modMap]);
+            if (resolved && Object.keys(resolved).length > 0) {
+                setModMap((previous) => ({ ...previous, ...resolved }));
+            }
+        });
+    }, [data, modMap, requestMods]);
 
     // The tree once its own section has loaded it: reading it here must not start
     // the download, or the section's lazy mount would be for nothing.
@@ -613,7 +602,7 @@ function PlannerEdit({
                 };
             });
         },
-        [],
+        [setPlanData],
     );
 
     function setMode(next: PlanMode): void {
