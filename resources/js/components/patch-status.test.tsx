@@ -73,3 +73,20 @@ test('the status strip renders nothing before the first patch poll', () => {
 
     expect(container.firstChild).toBeNull();
 });
+
+test('the footer widget says how far the refresh of the data is, only while there is one', () => {
+    page.props = { patch: PATCH, dataVersion: PATCH.version };
+    const { unmount } = render(<PatchStatusWidget />);
+    expect(screen.queryByRole('status')).toBeNull();
+    unmount();
+
+    page.props.dataProgress = {
+        phase: 'extracting',
+        since: new Date(Date.now() - 3 * 60_000).toISOString(),
+        nextAt: null,
+    };
+    render(<PatchStatusWidget />);
+    expect(screen.getByRole('status').textContent).toBe(
+        'Extracting game data· 3m',
+    );
+});

@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Support\GameDataProgress;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Process;
@@ -37,5 +38,13 @@ class WarmGameDataCache implements ShouldQueue
             ->timeout(600)
             ->run($command)
             ->throw();
+    }
+
+    /** Out of tries: a release not warmed never gets to CI. The live data is unharmed. */
+    public function failed(): void
+    {
+        if ($this->root !== null) {
+            app(GameDataProgress::class)->failed();
+        }
     }
 }

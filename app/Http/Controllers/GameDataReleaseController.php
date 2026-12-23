@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\WarmGameDataCache;
 use App\Services\GameDataReleases;
+use App\Support\GameDataProgress;
 use App\Support\GameEra;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * The two HTTP faces of the game-data release pipeline.
+ * The HTTP faces of the game-data release pipeline.
  *
  * Download: CI fetches a staged release as a tarball to run the Contract suite
  * against it. Public - the same data is served by the site anyway.
@@ -23,6 +24,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * token and idempotent, so a re-run of the workflow is harmless. An older
  * extraction of the live patch is refused, so of two re-extractions validated
  * out of order the newer one stays live.
+ *
+ * Reject: called by the same workflow after a red run, for the footer's read-out.
  */
 class GameDataReleaseController extends Controller
 {
@@ -63,18 +66,15 @@ class GameDataReleaseController extends Controller
         return response($release, 200, ['Content-Type' => 'text/plain']);
     }
 
-    public function activate(Request $request, GameDataReleases $releases, GameEra $eras): JsonResponse
+    public function activate(Request $request, GameDataReleases $releases, GameEra $eras, GameDataProgress $progress): JsonResponse
     {
-        $token = config()->string('poe.data.activate_token', '');
-
-        abort_if($token === '', 503, 'Activation is not configured.');
-        abort_unless(hash_equals($token, (string) $request->bearerToken()), 401);
-
-        $release = $request->string('release')->toString();
-
-        abort_unless(GameDataReleases::isValidRelease($release), 422, 'Invalid release.');
+        $release = $this->authorizedRelease($request);
 
         if ($releases->currentRelease() === $release) {
+            if ($progress->isChecking($release)) {
+                $progress->clear();
+            }
+
             return response()->json(['status' => 'already-active', 'release' => $release]);
         }
 
@@ -88,6 +88,7 @@ class GameDataReleaseController extends Controller
 
         $releases->activate($release);
         $releases->prune();
+        $progress->updated();
 
         // The cache stamp is read from the swapped-in version.json at runtime, but a
         // long-running queue worker keeps the catalogues it already resolved: have
@@ -98,5 +99,37 @@ class GameDataReleaseController extends Controller
         WarmGameDataCache::dispatch();
 
         return response()->json(['status' => 'activated', 'release' => $release]);
+    }
+
+    /**
+     * Called by the data-contract workflow when a release did not pass, so the footer
+     * stops waiting for it. A run of any release but the one being checked changes nothing.
+     */
+    public function reject(Request $request, GameDataProgress $progress): JsonResponse
+    {
+        $release = $this->authorizedRelease($request);
+
+        if (! $progress->isChecking($release)) {
+            return response()->json(['status' => 'ignored', 'release' => $release]);
+        }
+
+        $progress->failed();
+
+        return response()->json(['status' => 'rejected', 'release' => $release]);
+    }
+
+    /** The release a workflow names, once its shared token checks out. */
+    private function authorizedRelease(Request $request): string
+    {
+        $token = config()->string('poe.data.activate_token', '');
+
+        abort_if($token === '', 503, 'Activation is not configured.');
+        abort_unless(hash_equals($token, (string) $request->bearerToken()), 401);
+
+        $release = $request->string('release')->toString();
+
+        abort_unless(GameDataReleases::isValidRelease($release), 422, 'Invalid release.');
+
+        return $release;
     }
 }

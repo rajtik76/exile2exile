@@ -1,5 +1,9 @@
-import { useDataVersion, usePatchStatus } from '@/lib/usePatchStatus';
-import type { PatchStatus } from '@/lib/usePatchStatus';
+import {
+    useDataProgress,
+    useDataVersion,
+    usePatchStatus,
+} from '@/lib/usePatchStatus';
+import type { DataProgress, PatchStatus } from '@/lib/usePatchStatus';
 
 /*
  * The live patch read-outs: what the watcher last saw on GGG's patch server and
@@ -119,11 +123,40 @@ function VersionLink({ sync }: { sync: Sync }) {
     );
 }
 
+const PROGRESS_TONE: Record<DataProgress['phase'], string> = {
+    queued: 'text-pewter-300',
+    extracting: 'text-paper',
+    checking: 'text-paper',
+    updated: 'text-verdigris',
+    failed: 'text-ember-300',
+};
+
+/** What happens to the site's game data right now, its mark pulsing while work is under way. */
+function DataProgressLine({ progress }: { progress: DataProgress }) {
+    const { phase, label, note } = progress;
+    const isWorking = phase === 'extracting' || phase === 'checking';
+
+    return (
+        <div
+            role="status"
+            className={`flex items-center gap-2 border-t border-line px-4 py-2 font-ui text-[13px] font-medium tabular-nums ${PROGRESS_TONE[phase]}`}
+        >
+            <span
+                aria-hidden="true"
+                className={`size-[7px] shrink-0 rotate-45 bg-current ${isWorking ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+            />
+            <span>{label}</span>
+            {note && <span className="text-mist">· {note}</span>}
+        </div>
+    );
+}
+
 /**
  * The compact read-out in the footer: the latest PoE2 patch and the patch the
  * site's own data is built from, as two tablets joined by a link that shows
  * whether they match. Release age and last-checked time stay fresh through
- * the hook's poll; the data version is request-only.
+ * the hook's poll; the data version is request-only. While the site's data is being
+ * refreshed, and for a while after, a line says how far that is.
  *
  * Before the first patch poll the game tablet holds a dash and the link stays
  * neutral - there is no latest patch to compare the data with yet.
@@ -132,6 +165,7 @@ export function PatchStatusWidget() {
     const status = usePatchStatus();
     const dataVersion = useDataVersion();
     const sync = syncOf(status);
+    const progress = useDataProgress();
 
     return (
         <div className="panel w-fit">
@@ -159,6 +193,8 @@ export function PatchStatusWidget() {
                     behind={sync === 'behind'}
                 />
             </div>
+
+            {progress && <DataProgressLine progress={progress} />}
 
             <div className="flex items-center gap-1.5 border-t border-line px-4 py-2 font-ui text-[13px] font-medium text-mist tabular-nums">
                 {sync === 'current' && (

@@ -29,6 +29,21 @@ export interface PatchStatus {
     isDataCurrent: boolean;
 }
 
+/** The refresh of the site's game data, while one runs or has just ended (see GameDataProgress). */
+export type DataProgressProp = {
+    phase: 'queued' | 'extracting' | 'checking' | 'updated' | 'failed';
+    since: string;
+    /** When the extraction or the next try is due, where that is known. */
+    nextAt: string | null;
+} | null;
+
+export interface DataProgress {
+    phase: NonNullable<DataProgressProp>['phase'];
+    label: string;
+    /** "3m", "starts in 4m", "next try in 2h"; null where there is no more to say. */
+    note: string | null;
+}
+
 /** Short, human "x ago" from an ISO timestamp. */
 function ago(iso: string, now: number): string {
     const minutes = Math.max(
@@ -59,6 +74,68 @@ function ago(iso: string, now: number): string {
     return `${Math.floor(days / 7)}w ago`;
 }
 
+/** Whole minutes as "4m" or "2h". */
+function duration(milliseconds: number): string {
+    const minutes = Math.max(1, Math.round(milliseconds / 60000));
+
+    return minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`;
+}
+
+/** The refresh of the game data in words. */
+export function dataProgress(
+    progress: DataProgressProp | undefined,
+    now: number,
+): DataProgress | null {
+    if (!progress) {
+        return null;
+    }
+
+    const { phase } = progress;
+    const elapsed = now - new Date(progress.since).getTime();
+    const left = progress.nextAt
+        ? new Date(progress.nextAt).getTime() - now
+        : null;
+
+    switch (phase) {
+        case 'queued':
+            return {
+                phase,
+                label: 'New data queued',
+                note:
+                    left !== null && left > 0
+                        ? `starts in ${duration(left)}`
+                        : 'starting',
+            };
+        case 'extracting':
+            return {
+                phase,
+                label: 'Extracting game data',
+                note: duration(elapsed),
+            };
+        case 'checking':
+            return {
+                phase,
+                label: 'Checking new data',
+                note: duration(elapsed),
+            };
+        case 'updated':
+            return {
+                phase,
+                label: 'Data updated',
+                note: ago(progress.since, now),
+            };
+        case 'failed':
+            return {
+                phase,
+                label: 'Data update failed',
+                note:
+                    left !== null && left > 0
+                        ? `next try in ${duration(left)}`
+                        : null,
+            };
+    }
+}
+
 /**
  * The patch the app's own game data is built from, or null when unknown.
  * Request-only: it rides the initial props and changes only when a data
@@ -69,8 +146,34 @@ export function useDataVersion(): string | null {
 }
 
 /**
+ * The refresh of the game data, in words that stay fresh; it is part of the poll
+ * {@link usePatchStatus} runs, so a surface reads both.
+ */
+export function useDataProgress(): DataProgress | null {
+    const now = useNow();
+
+    return dataProgress(
+        usePage().props.dataProgress as DataProgressProp | undefined,
+        now,
+    );
+}
+
+/** The time, ticking often enough for a read-out in minutes. */
+function useNow(): number {
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        const id = window.setInterval(() => setNow(Date.now()), 30_000);
+
+        return () => window.clearInterval(id);
+    }, []);
+
+    return now;
+}
+
+/**
  * Headless patch status: reads the shared props, polls the latest-version status
- * every 60s (partial reload of just `patch`), and ticks the relative-time
+ * every 60s (partial reload of just `patch` and `dataProgress`), and ticks the relative-time
  * read-out between polls. Returns the computed data only - each surface (footer,
  * patch-webhook page) styles it itself. Null before the first patch poll.
  *
@@ -81,15 +184,9 @@ export function useDataVersion(): string | null {
 export function usePatchStatus(): PatchStatus | null {
     const props = usePage().props;
     const dataVersion = useDataVersion();
-    const [now, setNow] = useState(() => Date.now());
+    const now = useNow();
 
-    usePoll(60_000, { only: ['patch'] });
-
-    useEffect(() => {
-        const id = window.setInterval(() => setNow(Date.now()), 30_000);
-
-        return () => window.clearInterval(id);
-    }, []);
+    usePoll(60_000, { only: ['patch', 'dataProgress'] });
 
     const patch = props.patch as PatchProp;
 

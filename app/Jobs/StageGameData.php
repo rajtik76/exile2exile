@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
+use App\Support\GameDataProgress;
 use App\Support\GameEra;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
+use Throwable;
 
 /**
  * Stages a newly detected patch next to the live data, then asks CI to validate it.
@@ -68,13 +70,26 @@ class StageGameData implements ShouldQueue
         return [900, 900, 900, 900];
     }
 
-    public function handle(GameDataReleases $releases, ExtractorFingerprint $extractor): void
+    public function handle(GameDataReleases $releases, ExtractorFingerprint $extractor, GameDataProgress $progress): void
+    {
+        try {
+            $this->stage($releases, $extractor, $progress);
+        } catch (Throwable $e) {
+            $wait = $this->attempts() < $this->tries ? ($this->backoff()[$this->attempts() - 1] ?? null) : null;
+            $progress->failed($wait === null ? null : now()->addSeconds($wait));
+
+            throw $e;
+        }
+    }
+
+    private function stage(GameDataReleases $releases, ExtractorFingerprint $extractor, GameDataProgress $progress): void
     {
         if (! GameDataReleases::isValidVersion($this->version)) {
             throw new RuntimeException("refusing to stage an invalid version: {$this->version}");
         }
 
         if (app(GameEra::class)->forPatch($this->version) === null) {
+            $progress->clear();
             $this->holdUnmappedEra();
 
             return;
@@ -86,7 +101,10 @@ class StageGameData implements ShouldQueue
             $release = null;
         }
 
-        $release ??= $this->extract($releases);
+        if ($release === null) {
+            $progress->extracting();
+            $release = $this->extract($releases);
+        }
 
         $checksum = $releases->checksum($release) ?? $releases->pack($release);
 

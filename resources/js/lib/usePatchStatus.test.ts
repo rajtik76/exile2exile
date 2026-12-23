@@ -8,7 +8,7 @@ vi.mock('@inertiajs/react', () => ({
     usePoll: vi.fn(),
 }));
 
-import { usePatchStatus } from '@/lib/usePatchStatus';
+import { dataProgress, usePatchStatus } from '@/lib/usePatchStatus';
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -81,4 +81,40 @@ describe('usePatchStatus', () => {
         expect(result.current?.checkedAgo).toBe('3h ago');
         expect(result.current?.isDataCurrent).toBe(false);
     });
+});
+
+it('words each step of a data refresh', () => {
+    const now = Date.parse('2026-12-23T12:00:00Z');
+    const words = (
+        phase: 'queued' | 'extracting' | 'checking' | 'updated' | 'failed',
+        since: string,
+        nextAt: string | null = null,
+    ) => {
+        const progress = dataProgress({ phase, since, nextAt }, now);
+
+        return `${progress?.label} / ${progress?.note}`;
+    };
+
+    expect(dataProgress(null, now)).toBeNull();
+    expect(
+        words('queued', '2026-12-23T11:59:00Z', '2026-12-23T12:04:00Z'),
+    ).toBe('New data queued / starts in 4m');
+    expect(
+        words('queued', '2026-12-23T11:55:00Z', '2026-12-23T11:59:00Z'),
+    ).toBe('New data queued / starting');
+    expect(words('extracting', '2026-12-23T11:57:00Z')).toBe(
+        'Extracting game data / 3m',
+    );
+    expect(words('checking', '2026-12-23T11:59:50Z')).toBe(
+        'Checking new data / 1m',
+    );
+    expect(words('updated', '2026-12-23T11:55:00Z')).toBe(
+        'Data updated / 5m ago',
+    );
+    expect(
+        words('failed', '2026-12-23T11:55:00Z', '2026-12-23T17:55:00Z'),
+    ).toBe('Data update failed / next try in 6h');
+    expect(words('failed', '2026-12-23T11:55:00Z')).toBe(
+        'Data update failed / null',
+    );
 });

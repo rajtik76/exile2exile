@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Support\GameDataProgress;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
@@ -37,11 +38,12 @@ class TriggerContractRun implements ShouldQueue
         return [10, 60, 300, 900];
     }
 
-    public function handle(): void
+    public function handle(GameDataProgress $progress): void
     {
         $token = config()->string('services.github.token', '');
 
         if ($token === '') {
+            $progress->clear();
             Log::info('Skipping contract-run dispatch: no GitHub dispatch token configured.');
 
             return;
@@ -65,5 +67,13 @@ class TriggerContractRun implements ShouldQueue
                 ],
             ])
             ->throw();
+
+        $progress->checking($this->release);
+    }
+
+    /** Out of tries: CI will never hear of the release. */
+    public function failed(): void
+    {
+        app(GameDataProgress::class)->failed();
     }
 }

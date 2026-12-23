@@ -234,6 +234,22 @@ jobs:
             -H "Accept: application/json" \
             -d '{"release":"${{ steps.release.outputs.release }}"}'
 
+      # The site shows that the data is being checked: tell it that it did not pass. The
+      # verdict is this run's own, so a server that does not answer changes nothing.
+      - name: Report the rejected release
+        if: failure() && inputs.release != ''
+        env:
+          BASE_URL: ${{ vars.DATA_BASE_URL }}
+          RELEASE: ${{ inputs.release }}
+          TOKEN: ${{ secrets.DATA_ACTIVATE_TOKEN }}
+        run: |
+          jq -n --arg release "$RELEASE" '{release: $release}' \
+            | curl -fsS --retry 3 -X POST "$BASE_URL/api/data/reject" \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Content-Type: application/json" \
+              -H "Accept: application/json" \
+              -d @- || echo "::warning::The app was not told that $RELEASE did not pass."
+
   # Manual-only: exercises the extractor pipeline end to end against the GGPK
   # patch CDN. Use it for pull requests that change tools/poe-data-extract. It
   # never activates anything on the server.

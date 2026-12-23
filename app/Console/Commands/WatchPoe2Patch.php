@@ -10,6 +10,7 @@ use App\Models\PatchSubscriber;
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\Poe2PatchServer;
+use App\Support\GameDataProgress;
 use App\Support\GameEra;
 use App\Support\Poe2PatchStatus;
 use Illuminate\Console\Attributes\Description;
@@ -22,6 +23,9 @@ use Illuminate\Support\Facades\Log;
 #[Description('Detect a new Path of Exile 2 patch and notify webhook subscribers')]
 class WatchPoe2Patch extends Command
 {
+    /** How often the scheduler runs this command (routes/console.php). */
+    public const int INTERVAL_MINUTES = 5;
+
     /** Minimum time between validation nudges for a patch that is not live yet. */
     private const int RETRY_INTERVAL_HOURS = 6;
 
@@ -33,6 +37,11 @@ class WatchPoe2Patch extends Command
      * the job's retry backoff.
      */
     private const int FIRST_STAGE_DELAY_MINUTES = 10;
+
+    public function __construct(private readonly GameDataProgress $progress)
+    {
+        parent::__construct();
+    }
 
     public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, GameDataReleases $releases, ExtractorFingerprint $extractor, GameEra $eras): int
     {
@@ -69,8 +78,10 @@ class WatchPoe2Patch extends Command
         // calls the activation endpoint). Seed the retry key so the next ticks do
         // not re-dispatch while the extraction is still running. Delayed: see
         // FIRST_STAGE_DELAY_MINUTES.
-        Cache::put($this->retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS));
-        StageGameData::dispatch($version)->delay(now()->addMinutes(self::FIRST_STAGE_DELAY_MINUTES));
+        $firstStageAt = now()->addMinutes(self::FIRST_STAGE_DELAY_MINUTES);
+        Cache::put(self::retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS));
+        $this->progress->queued($firstStageAt, now()->addHours(self::RETRY_INTERVAL_HOURS));
+        StageGameData::dispatch($version)->delay($firstStageAt);
 
         // Announce the patch on Discord immediately - subscribers want to know a
         // patch is out now, independent of when staging gets around to running.
@@ -120,13 +131,15 @@ class WatchPoe2Patch extends Command
 
     private function restage(string $version, ExtractorFingerprint $extractor): void
     {
-        if (Cache::add($this->retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS))) {
+        if (Cache::add(self::retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS))) {
             $this->warn("Patch {$version} is not live with this extractor's data - re-dispatching staging + validation.");
+            $this->progress->queued(now(), now()->addHours(self::RETRY_INTERVAL_HOURS));
             StageGameData::dispatch($version);
         }
     }
 
-    private function retryKey(string $version, ExtractorFingerprint $extractor): string
+    /** Held while a version was staged with an extractor less than an interval ago. */
+    public static function retryKey(string $version, ExtractorFingerprint $extractor): string
     {
         return "poe2:stage-retry:{$version}:{$extractor->current()}";
     }

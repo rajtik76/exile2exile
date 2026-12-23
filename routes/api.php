@@ -5,8 +5,9 @@ use App\Http\Controllers\PatchSubscriberController;
 use Illuminate\Support\Facades\Route;
 
 // Game-data release pipeline: CI downloads a staged release tarball, runs the
-// Contract suite on it, and on green calls activate to swap it live. The
-// download is public (the site serves the same data); activation requires the
+// Contract suite on it, and on green calls activate to swap it live, on red
+// reject to say it will not be. The
+// download is public (the site serves the same data); both calls require the
 // shared bearer token.
 Route::get('data/releases/{release}.tar.gz', [GameDataReleaseController::class, 'download'])
     ->where('release', '[0-9]+(?:\.[0-9]+)*(?:-[0-9]+)?');
@@ -14,6 +15,8 @@ Route::get('data/releases/{release}.tar.gz.sha256', [GameDataReleaseController::
     ->where('release', '[0-9]+(?:\.[0-9]+)*(?:-[0-9]+)?');
 Route::get('data/current', [GameDataReleaseController::class, 'current']);
 Route::post('data/activate', [GameDataReleaseController::class, 'activate'])
+    ->middleware('throttle:10,1');
+Route::post('data/reject', [GameDataReleaseController::class, 'reject'])
     ->middleware('throttle:10,1');
 
 // Public "new PoE2 patch" webhook subscription. Subscribe a URL, prove you own

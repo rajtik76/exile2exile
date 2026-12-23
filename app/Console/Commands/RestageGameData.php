@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Jobs\StageGameData;
 use App\Services\GameDataReleases;
+use App\Support\GameDataProgress;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -19,7 +20,7 @@ class RestageGameData extends Command
      * pinned patch or one given explicitly, going through the usual CI gate
      * before anything is activated.
      */
-    public function handle(GameDataReleases $releases): int
+    public function handle(GameDataReleases $releases, GameDataProgress $progress): int
     {
         $version = (string) ($this->argument('version') ?: $releases->currentVersion());
 
@@ -37,6 +38,7 @@ class RestageGameData extends Command
 
         $force = (bool) $this->option('force');
 
+        $progress->queued(now());
         StageGameData::dispatch($version, $force);
 
         $this->info("Dispatched StageGameData for {$version}".($force ? ' (forced re-extraction)' : ' (extraction skipped if already staged)'));

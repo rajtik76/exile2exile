@@ -15,6 +15,10 @@ php artisan view:cache
 # must never block the boot.
 php artisan poe2:warm-game-data || true
 
+# Tells the footer that the watcher is about to re-extract the data, when this deploy
+# ships another extractor.
+php artisan poe2:announce-extraction || true
+
 # Backfills the per-patch passive trees that went live before activation captured them.
 php artisan poe2:snapshot-trees || true
 
