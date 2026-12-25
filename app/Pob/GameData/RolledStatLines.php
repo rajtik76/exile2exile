@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Pob\GameData;
+
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Words mods at their rolls as the game does, by poe2-toolkit's own renderer: the
+ * rules live there alone, so this asks its Node script and keeps the answer.
+ */
+final readonly class RolledStatLines
+{
+    private const string SCRIPT = 'tools/poe-data-extract/stat-lines/render.mjs';
+
+    private const string DESCRIPTIONS = 'public/tree/current/stat-descriptions.json';
+
+    private const int TIMEOUT_SECONDS = 10;
+
+    public function __construct(private GameDataStore $store) {}
+
+    /**
+     * Each mod's lines under its key, a roll of one value as that value and any other as its
+     * range. A mod the data cannot word is left out, and so are
+     * all of them when the renderer fails: the caller shows the mods' own lines then.
+     *
+     * @param  array<string, array{stats: list<string>, rolls: list<array{int|float, int|float}>}>  $mods
+     * @return array<string, list<string>>
+     */
+    public function render(array $mods): array
+    {
+        if ($mods === [] || ! $this->store->has(self::DESCRIPTIONS)) {
+            return [];
+        }
+
+        $input = (string) json_encode(array_values($mods));
+
+        try {
+            $lines = $this->store->remembered('stat_lines.'.hash('sha256', $input), fn (): array => $this->run($input, count($mods)));
+        } catch (Throwable $e) {
+            Log::warning('Rolled mod values could not be worded.', ['error' => $e->getMessage()]);
+
+            return [];
+        }
+
+        return array_filter(array_combine(array_keys($mods), $lines), is_array(...));
+    }
+
+    /**
+     * @return list<list<string>|null>
+     */
+    private function run(string $input, int $count): array
+    {
+        $output = Process::path(base_path())
+            ->timeout(self::TIMEOUT_SECONDS)
+            ->input($input)
+            ->run(['node', self::SCRIPT, $this->store->path(self::DESCRIPTIONS)])
+            ->throw()
+            ->output();
+
+        $lines = json_decode($output, true);
+
+        if (! is_array($lines) || count($lines) !== $count) {
+            throw new RuntimeException('The stat line renderer gave a malformed answer.');
+        }
+
+        return array_values($lines);
+    }
+}

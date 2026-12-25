@@ -10,8 +10,8 @@ use App\Pob\ModCatalogue;
 
 /**
  * Finds and resolves the inline reference tokens embedded in a plan's Markdown
- * texts. A token - `{{type:id|Display Name}}` - points at a gem, rune or (later)
- * unique item; this collects the ones a plan uses and resolves them to display data
+ * texts. A token - `{{type:id|Display Name}}` - points at a gem, rune,
+ * unique item or notable; this collects the ones a plan uses and resolves them to display data
  * (name, icon, tooltip) so the viewer can render them as chips. All catalogue data
  * comes from {@see IconResolver} (GGPK only).
  *
@@ -23,7 +23,7 @@ final class PlanReferences
      * Matches an inline reference token: type, catalogue id, and a plain-text
      * fallback name. Ids can't contain the delimiters, keeping the match unambiguous.
      */
-    public const string TOKEN_PATTERN = '/\{\{(gem|rune|unique):([^|{}]+)\|([^{}]*)\}\}/';
+    public const string TOKEN_PATTERN = '/\{\{(gem|rune|unique|notable):([^|{}]+)\|([^{}]*)\}\}/';
 
     /**
      * The distinct "type:id" references a plan's texts contain, across the build

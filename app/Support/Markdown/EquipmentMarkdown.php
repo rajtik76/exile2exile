@@ -41,7 +41,7 @@ final readonly class EquipmentMarkdown
         'block' => 'Block chance',
     ];
 
-    public function __construct(private IconResolver $icons, private ReferenceText $references) {}
+    public function __construct(private IconResolver $icons, private ReferenceText $references, private RolledMods $rolledMods) {}
 
     /**
      * @param  array<string, array<string, mixed>>  $slots  see {@see PlanItemSchema::canonicalSlots()}
@@ -147,16 +147,40 @@ final readonly class EquipmentMarkdown
      */
     private function uniqueLines(array $item, ?array $resolved): array
     {
-        $values = array_column($item['uniqueMods'], 'values', 'id');
+        $modLines = fn (array $line, array $mod): array => $this->rolledMods->lines($line, $mod, $item);
         [$definition, $mods, $gems] = [$resolved['definition'] ?? null, $resolved['uniqueMods'] ?? [], $resolved['gems'] ?? []];
 
         return [
+            ...self::picked($definition, $item['picks']),
             ...array_map(
                 static fn (string $line): string => "{$line} (implicit)",
-                UniqueLines::text($definition, $mods, $gems, 'implicits', $item['picks'], $values),
+                UniqueLines::text($definition, $mods, $gems, 'implicits', $item['picks'], $modLines),
             ),
-            ...UniqueLines::text($definition, $mods, $gems, 'explicits', $item['picks'], $values),
+            ...UniqueLines::text($definition, $mods, $gems, 'explicits', $item['picks'], $modLines),
         ];
+    }
+
+    /**
+     * The options the author picked, each choice its first where they picked none. The base
+     * is in the item's title already.
+     *
+     * @param  array<string, mixed>|null  $definition
+     * @param  array<string, string>  $picks
+     * @return list<string>
+     */
+    private static function picked(?array $definition, array $picks): array
+    {
+        $lines = [];
+
+        foreach ($definition['choices'] ?? [] as $choice) {
+            $labels = array_column($choice['options'], 'label', 'id');
+
+            if ($choice['id'] !== 'base' && $labels !== []) {
+                $lines[] = "{$choice['label']}: ".($labels[$picks[$choice['id']] ?? ''] ?? reset($labels));
+            }
+        }
+
+        return $lines;
     }
 
     /**

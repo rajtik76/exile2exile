@@ -13,9 +13,9 @@ use App\Tree\TreeSummary;
 final class PassiveTreeMarkdown
 {
     /**
-     * @param  list<int>  $priority  node ids in the order the author takes them
+     * @param  list<int>|null  $priority  node ids in the order the author takes them; null for a tree without one
      */
-    public static function render(TreeSummary $summary, TreeAllocation $allocation, array $priority = []): string
+    public static function render(TreeSummary $summary, TreeAllocation $allocation, ?array $priority = null): string
     {
         if ($allocation->allocated === []) {
             return 'No passives allocated.';
@@ -41,7 +41,7 @@ final class PassiveTreeMarkdown
             }
         }
 
-        $order = self::prioritised([...$summary->keystones, ...$summary->notables], $priority);
+        $order = $priority === null ? [] : self::ordered([...$summary->keystones, ...$summary->notables], $priority, $allocation->allocated);
 
         if ($order !== []) {
             $blocks[] = "Order to take them in:\n\n".implode("\n", array_map(
@@ -51,7 +51,7 @@ final class PassiveTreeMarkdown
             ));
         }
 
-        $jewels = self::jewels($allocation->jewels);
+        $jewels = self::jewels(array_intersect_key($allocation->jewels, array_flip($allocation->allocated)));
 
         if ($jewels !== []) {
             $blocks[] = "Jewels:\n\n".implode("\n", EquipmentMarkdown::bullets($jewels));
@@ -74,18 +74,25 @@ final class PassiveTreeMarkdown
     }
 
     /**
+     * The author's order, the landmarks they gave no place after it as they were allocated:
+     * the guide page's `reconcileNotablePriority`.
+     *
      * @param  list<array{id: int, name: string}>  $nodes
      * @param  list<int>  $priority
+     * @param  list<int>  $allocated
      * @return list<string>
      */
-    private static function prioritised(array $nodes, array $priority): array
+    private static function ordered(array $nodes, array $priority, array $allocated): array
     {
         $names = array_column($nodes, 'name', 'id');
+        $ids = array_filter(array_unique([...$priority, ...$allocated]), static fn (int $id): bool => isset($names[$id]));
 
-        return array_values(array_filter(array_map(static fn (int $id): ?string => $names[$id] ?? null, $priority)));
+        return array_values(array_map(static fn (int $id): string => $names[$id], $ids));
     }
 
     /**
+     * The jewels in the sockets the build takes; one in any other does nothing.
+     *
      * @param  array<int|string, mixed>  $jewels
      * @return list<string>
      */

@@ -9,6 +9,7 @@ use App\Pob\GameData\GemCatalog;
 use App\Pob\GameData\ItemCatalog;
 use App\Pob\GameData\NotableCatalog;
 use App\Pob\GameData\ReferenceResolver;
+use App\Pob\GameData\RolledStatLines;
 use App\Pob\GameData\RuneCatalog;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\GameData\UniqueModCatalog;
@@ -47,6 +48,8 @@ final readonly class IconResolver
 
     private ReferenceResolver $references;
 
+    private RolledStatLines $rolledStatLines;
+
     /**
      * The derived indices are built from multi-MB GGPK JSON. When a cache is given
      * (the container binding passes one, keyed by the data version) each index is
@@ -69,6 +72,7 @@ final readonly class IconResolver
         $this->uniqueMods = new UniqueModCatalog($store);
         $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems);
         $this->notables = new NotableCatalog($store);
+        $this->rolledStatLines = new RolledStatLines($store);
         $this->references = new ReferenceResolver(
             $this->gems,
             $this->items,
@@ -77,6 +81,17 @@ final readonly class IconResolver
             $this->notables,
             $this->uniqueMods,
         );
+    }
+
+    /**
+     * Mods worded at their rolls (see {@see RolledStatLines::render}).
+     *
+     * @param  array<string, array{stats: list<string>, rolls: list<array{int|float, int|float}>}>  $mods
+     * @return array<string, list<string>>
+     */
+    public function rolledStatLines(array $mods): array
+    {
+        return $this->rolledStatLines->render($mods);
     }
 
     /**

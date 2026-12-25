@@ -60,11 +60,12 @@ final readonly class BuildMarkdown
             return implode("\n\n", [...$blocks, self::unarchived()]);
         }
 
-        $equipment = new EquipmentMarkdown($catalogues['icons'], $references);
         $trees = new TreeSummaryBuilder($catalogues['tree'], $catalogues['classes']);
         $phases = $data['mode'] === 'single'
             ? [['id' => PlanSchema::SINGLE_KEY, 'label' => 'Build']]
             : $data['tabs'];
+        $slots = array_map(static fn (array $phase): array => $data['sections'][$phase['id']]['items']['slots'], $phases);
+        $equipment = new EquipmentMarkdown($catalogues['icons'], $references, RolledMods::of($slots, $catalogues['icons']));
 
         foreach ($phases as $phase) {
             $section = $data['sections'][$phase['id']];
@@ -86,7 +87,9 @@ final readonly class BuildMarkdown
     public function tree(SharedTree $sharedTree): string
     {
         $build = $sharedTree->build;
-        $catalogues = $this->catalogues($sharedTree->game_patch);
+        $catalogues = $this->eras->isLive($sharedTree->game_patch)
+            ? ['tree' => $this->tree, 'classes' => $this->classes]
+            : $this->archives->treeForPatch($sharedTree->game_patch);
         $url = route('shared.show', $sharedTree->slug);
 
         if ($catalogues === null) {
@@ -148,7 +151,8 @@ final readonly class BuildMarkdown
     }
 
     /**
-     * Each group's first gem is the skill, the rest its supports.
+     * Each group's first gem is the skill, the rest its supports; a meta gem holds other
+     * skills beside them.
      *
      * @param  array<string, mixed>  $section
      */
@@ -157,9 +161,17 @@ final readonly class BuildMarkdown
         $lines = $section['characterLevel'] === null ? [] : ["Character level: {$section['characterLevel']}"];
 
         foreach ($section['groups'] as $group) {
-            $names = array_map($references->name(...), $group['gems']);
-            $supports = array_slice($names, 1);
-            $lines[] = $names[0].($supports === [] ? '' : ' - supports: '.implode(', ', $supports));
+            $socketed = array_slice($group['gems'], 1);
+            $line = $references->name($group['gems'][0]);
+
+            foreach ([
+                'socketed skills' => array_filter($socketed, $references->isSkill(...)),
+                'supports' => array_filter($socketed, static fn (array $gem): bool => ! $references->isSkill(['type' => $gem['type'], 'id' => $gem['id']])),
+            ] as $label => $gems) {
+                $line .= $gems === [] ? '' : " - {$label}: ".implode(', ', array_map($references->name(...), $gems));
+            }
+
+            $lines[] = $line;
         }
 
         return implode("\n", EquipmentMarkdown::bullets($lines));

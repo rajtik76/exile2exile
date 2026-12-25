@@ -160,6 +160,19 @@ final readonly class GameDataStore
         return is_array($decoded) ? $decoded : [];
     }
 
+    public function has(string $relative): bool
+    {
+        return $this->disk()->exists($relative);
+    }
+
+    /**
+     * The absolute path of a file addressed relative to the project root.
+     */
+    public function path(string $relative): string
+    {
+        return $this->disk()->path($relative);
+    }
+
     private function disk(): Filesystem
     {
         return $this->disk ?? Storage::disk('game-data');

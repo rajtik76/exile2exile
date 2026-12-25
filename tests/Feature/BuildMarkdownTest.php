@@ -5,7 +5,10 @@ use App\Models\SharedTree;
 use App\Services\TreeSnapshots;
 use App\Support\Planner\PlanSchema;
 use App\Tree\ClassCatalog;
+use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 
 /*
  * A finished build is readable without JavaScript: as a Markdown document, linked from the
@@ -35,8 +38,9 @@ function markdownGameFiles(): array
             'Thornguard' => ['rarity' => 'unique', 'category' => 'Body Armour'],
         ],
         'resources/poe2/ggpk/gems.json' => [
-            'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'a.png', 'color' => 'b', 'kind' => 'active'],
-            'SupportGemChill' => ['name' => 'Deep Chill', 'icon' => 'b.png', 'color' => 'b', 'kind' => 'support'],
+            'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'a.png', 'color' => 'b', 'kind' => 'active', 'type' => 'active'],
+            'SkillGemEcho' => ['name' => 'Echo Totem', 'icon' => 'c.png', 'color' => 'b', 'kind' => 'meta', 'type' => 'meta'],
+            'SupportGemChill' => ['name' => 'Deep Chill', 'icon' => 'b.png', 'color' => 'b', 'kind' => 'support', 'type' => 'support'],
         ],
         'resources/poe2/ggpk/runes.json' => [
             'Iron Rune' => ['levelRequirement' => 1, 'effects' => ['Armour: 20% increased Armour'], 'bonded' => []],
@@ -44,8 +48,10 @@ function markdownGameFiles(): array
         'resources/poe2/ggpk/unique_mods.json' => [
             'UniqueLife' => ['stats' => ['+(60-90) to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 60, 'max' => 90, 'displayMin' => 60, 'displayMax' => 90]]],
             'UniqueRegen' => ['stats' => ['Regenerate (50-100) Life per second'], 'rolls' => [['stat' => 'regen', 'min' => 3000, 'max' => 6000, 'displayMin' => 50, 'displayMax' => 100]]],
+            'UniqueSpeed' => ['stats' => ['(-10-10)% increased Speed'], 'rolls' => [['stat' => 'speed', 'min' => -10, 'max' => 10], ['stat' => 'hidden_stat', 'min' => 1, 'max' => 1]]],
             'UniqueSpirit' => ['stats' => ['+(5-9) to Spirit'], 'rolls' => [['stat' => 'spirit', 'min' => 5, 'max' => 9, 'displayMin' => 5, 'displayMax' => 9]]],
         ],
+        'public/tree/current/stat-descriptions.json' => [],
         'public/tree/current/data.json' => markdownTree(),
         ClassCatalog::PATH => [catalogClass(0, 'Witch', ['Witch2' => 'Blood Mage'])],
     ];
@@ -62,11 +68,11 @@ function markdownPlan(array $overrides = []): BuildPlan
             'notes' => 'Look for {{rune:Gone Rune|Gone Rune}}.',
             'slots' => [
                 'helmet' => ['rarity' => 'rare', 'name' => 'Doom Crown', 'base' => ['type' => 'base', 'id' => 'Gilded Circlet'], 'stats' => [['text' => '+7 to maximum Life']], 'sockets' => [['type' => 'rune', 'id' => 'Iron Rune']]],
-                'body' => ['base' => ['type' => 'unique', 'id' => 'Thornguard'], 'uniqueMods' => [['id' => 'UniqueLife', 'values' => [75]], ['id' => 'UniqueRegen', 'values' => [4500]]]],
+                'body' => ['base' => ['type' => 'unique', 'id' => 'Thornguard'], 'uniqueMods' => [['id' => 'UniqueLife', 'values' => [75]], ['id' => 'UniqueRegen', 'values' => [4510]], ['id' => 'UniqueSpeed', 'values' => [-6, 1]]]],
             ],
         ],
-        'gems' => ['groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]]]],
-        'tree' => ['allocation' => ['allocated' => [10, 11, 12, 13], 'attributeChoices' => [13 => 'int'], 'weaponSets' => [12 => 2]], 'notablePriority' => [12, 11]],
+        'gems' => ['groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]], ['id' => 'm', 'gems' => [['type' => 'gem', 'id' => 'SkillGemEcho'], ['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]]]],
+        'tree' => ['notes' => 'Rush {{notable:Deadly Force|Deadly Force}}.', 'allocation' => ['allocated' => [10, 11, 12, 13], 'attributeChoices' => [13 => 'int'], 'weaponSets' => [12 => 2]], 'notablePriority' => [12]],
     ];
     $data['sections']['act-2']['tree']['notes'] = 'Respec here.';
 
@@ -90,7 +96,7 @@ function markdownSharedTree(array $overrides = []): SharedTree
             'ascendId' => 'Witch2',
             'allocated' => [10, 11, 13],
             'attributeChoices' => [13 => 'int'],
-            'jewels' => [11 => ['name' => 'Grim Eye', 'baseType' => 'Ruby', 'rarity' => 'RARE', 'mods' => ['10% increased Fire Damage']]],
+            'jewels' => [11 => ['name' => 'Grim Eye', 'baseType' => 'Ruby', 'rarity' => 'RARE', 'mods' => ['10% increased Fire Damage']], 12 => ['name' => 'Left Behind', 'baseType' => 'Ruby', 'rarity' => 'RARE', 'mods' => []]],
         ],
         ...$overrides,
     ]);
@@ -116,9 +122,12 @@ beforeEach(function () {
     $uniques = fakePobUniquesRoot();
     File::ensureDirectoryExists($uniques);
     File::put("{$uniques}/current.json", (string) json_encode(['uniques' => [
-        'Thornguard' => ['unique' => 'Thornguard', 'base' => 'Strider Vest', 'explicits' => [['id' => 'UniqueLife'], ['id' => 'UniqueRegen'], ['id' => 'UniqueSpirit']]],
+        'Thornguard' => ['unique' => 'Thornguard', 'base' => 'Strider Vest', 'explicits' => [['id' => 'UniqueLife'], ['id' => 'UniqueRegen'], ['id' => 'UniqueSpeed'], ['id' => 'UniqueSpirit']]],
     ]]));
     fakeGameData(files: markdownGameFiles());
+    Process::fake(['*' => Process::result((string) json_encode([
+        ['+75 to maximum Life'], ['Regenerate 75.1 Life per second'], ['6% reduced Speed'],
+    ]))]);
 });
 
 test('a build guide is served whole as markdown, under real names', function () {
@@ -134,9 +143,12 @@ test('a build guide is served whole as markdown, under real names', function () 
             '#### Helmet: Doom Crown, Gilded Circlet (rare)', '- +7 to maximum Life', '- Sockets: Iron Rune',
             'Look for Gone Rune.',
             '- Ice Nova - supports: Deep Chill',
+            '- Echo Totem - socketed skills: Ice Nova - supports: Deep Chill',
             'Attribute passives: Intelligence 1',
             '- Iron Reflexes', '- Deadly Force', '- Raw Power (weapon set 2 only)',
-            '1. Raw Power', '2. Deadly Force',
+            // The author's order first, what they gave no place after it.
+            '1. Raw Power', '2. Iron Reflexes', '3. Deadly Force',
+            'Rush Deadly Force.',
             '## Act II', 'Respec here.',
         ], false);
 
@@ -147,16 +159,40 @@ test('a build guide is served whole as markdown, under real names', function () 
         ->and($plan->refresh()->last_viewed_at)->not->toBeNull();
 });
 
-test('a unique shows its rolled values as the game does and the range where none is stored', function () {
-    $this->get(route('planner.markdown', markdownPlan()))
-        ->assertSeeInOrder([
-            '#### Body armour: Thornguard, Strider Vest (unique)',
-            '- +75 to maximum Life',
-            // Stored per minute, shown per second.
-            '- Regenerate 75 Life per second',
-            '- +(5-9) to Spirit',
-        ], false);
+test('a unique shows its rolled values as the toolkit words them and the range where none is stored', function () {
+    Cache::flush();
+    $plan = markdownPlan();
+
+    foreach (range(1, 2) as $visit) {
+        $this->get(route('planner.markdown', $plan))
+            ->assertSeeInOrder([
+                '#### Body armour: Thornguard, Strider Vest (unique)',
+                '- +75 to maximum Life',
+                '- Regenerate 75.1 Life per second',
+                '- 6% reduced Speed',
+                '- +(5-9) to Spirit',
+            ], false);
+    }
+
+    // Asked once for the whole plan, its answer kept.
+    Process::assertRanTimes(fn (PendingProcess $process): bool => $process->input === json_encode([
+        ['stats' => ['life'], 'rolls' => [[75, 75]]],
+        ['stats' => ['regen'], 'rolls' => [[4510, 4510]]],
+        ['stats' => ['speed', 'hidden_stat'], 'rolls' => [[-6, -6], [1, 1]]],
+    ]), 1);
 });
+
+test('a unique shows its ranges when the renderer fails', function (Closure $result) {
+    Cache::flush();
+    Process::fake(['*' => $result()]);
+
+    $this->get(route('planner.markdown', markdownPlan()))
+        ->assertOk()
+        ->assertSeeInOrder(['- +(60-90) to maximum Life', '- Regenerate (50-100) Life per second', '- (-10-10)% increased Speed'], false);
+})->with([
+    'an error' => [fn () => Process::result(errorOutput: 'node: not found', exitCode: 127)],
+    'a malformed answer' => [fn () => Process::result('[]')],
+]);
 
 test('a shared tree is served as markdown', function () {
     $tree = markdownSharedTree();
@@ -168,6 +204,9 @@ test('a shared tree is served as markdown', function () {
             '# Blood Mage passive tree', 'Class: Witch', 'Passive points allocated: 3',
             '- Iron Reflexes', '- Deadly Force', '- Grim Eye, Ruby: 10% increased Fire Damage',
         ], false)
+        // Its socket is not allocated, so the jewel does nothing.
+        ->assertDontSee('Left Behind')
+        ->assertDontSee('Order to take them in')
         ->assertDontSee($tree->edit_token);
 });
 
@@ -181,6 +220,41 @@ test('builds of an older era are named by its archived data', function () {
     $this->get(route('shared.markdown', markdownSharedTree(['game_patch' => '4.4.3.1'])))
         ->assertOk()
         ->assertSeeInOrder(['Ascendancy: Blood Mage', '- Iron Reflexes'], false);
+});
+
+test('a shared tree of an era with only its passive tree kept is named by it', function () {
+    archiveMarkdownEra();
+    File::deleteDirectory(config()->string('poe.data.releases_root').'/archive');
+
+    $this->get(route('shared.markdown', markdownSharedTree(['game_patch' => '4.4.3.1'])))
+        ->assertOk()
+        ->assertSeeInOrder(['Ascendancy: Blood Mage', '- Iron Reflexes'], false);
+});
+
+test('a unique names the option picked and rolls in the range that option gives', function () {
+    Cache::flush();
+    File::put(config()->string('poe.pob_uniques.storage_path').'/current.json', (string) json_encode(['uniques' => [
+        'Thornguard' => [
+            'unique' => 'Thornguard',
+            'base' => 'Strider Vest',
+            'choices' => [['id' => 'variant', 'label' => 'Variant', 'options' => [['id' => '1', 'label' => 'Lesser'], ['id' => '2', 'label' => 'Greater']]]],
+            'explicits' => [
+                ['id' => 'UniqueLife', 'rolls' => [[60, 65]], 'when' => ['variant' => ['1']]],
+                ['id' => 'UniqueLife', 'rolls' => [[80, 90]], 'when' => ['variant' => ['2']]],
+            ],
+        ],
+    ]]));
+    Process::fake(['*' => Process::result((string) json_encode([['+(80-90) to maximum Life']]))]);
+
+    $plan = markdownPlan();
+    $data = $plan->data;
+    $data['sections']['act-1']['items']['slots']['body'] = ['base' => ['type' => 'unique', 'id' => 'Thornguard'], 'picks' => ['variant' => '2']];
+    $plan->update(['data' => $data]);
+
+    $this->get(route('planner.markdown', $plan))
+        ->assertSeeInOrder(['(unique)', '- Variant: Greater', '- +(80-90) to maximum Life'], false);
+
+    Process::assertRan(fn (PendingProcess $process): bool => $process->input === json_encode([['stats' => ['life'], 'rolls' => [[80, 90]]]]));
 });
 
 test('a build whose era was never archived keeps what the author wrote', function () {

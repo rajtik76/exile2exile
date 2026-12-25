@@ -28,6 +28,16 @@ final readonly class ReferenceText
     }
 
     /**
+     * Whether a gem is a skill of its own, so one in a meta gem's socket is no support of it.
+     *
+     * @param  array{type: string, id: string}  $gem
+     */
+    public function isSkill(array $gem): bool
+    {
+        return in_array($this->icons->resolveReference($gem['type'], $gem['id'])['category'] ?? null, ['Skill Gem', 'Meta Skill Gem'], true);
+    }
+
+    /**
      * @param  array{type: string, id: string}  $reference
      */
     public function name(array $reference): string
