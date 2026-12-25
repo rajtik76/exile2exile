@@ -15,38 +15,29 @@ import type { ReferenceSprite } from '@/lib/planReferences';
 /** Atlases that back nodes: skill icons, frames, mastery patterns. */
 const NODE_ATLASES = ['skills', 'frame', 'mastery-effect-active'];
 
+/**
+ * The circles jewels draw. An older game era's tree has no such atlas, nor has the live one
+ * until its data is extracted again: the renderer draws a plain line without it.
+ */
+const JEWEL_RADIUS_ATLAS = 'jewel-radius';
+
 /** The skill icons alone, for a reader that draws nothing else of the tree. */
 export const ICON_ATLASES = ['skills'];
 
 export async function loadTreeAtlases(
     assetBase: string,
     stamp: (url: string) => string = withAssetVersion,
-    names: readonly string[] = NODE_ATLASES,
+    names: readonly string[] = [...NODE_ATLASES, JEWEL_RADIUS_ATLAS],
 ): Promise<RenderResources> {
-    const loaded = await Promise.all(
-        names.map(async (name) => {
-            const [json, image] = await Promise.all([
-                fetch(stamp(`${assetBase}/${name}.json`)).then((response) => {
-                    if (!response.ok) {
-                        throw new Error(
-                            `HTTP ${response.status} for ${name}.json`,
-                        );
-                    }
-
-                    return response.json() as Promise<unknown>;
-                }),
-                loadImage(stamp(`${assetBase}/${name}.webp`)),
-            ]);
-
-            // The manifest is deploy-served data; refuse anything that is not
-            // a frame map rather than blitting from NaN coordinates.
-            if (!isRecord(json) || !isRecord(json.frames)) {
-                throw new Error(`Malformed atlas manifest: ${name}.json`);
-            }
-
-            return [name, json as unknown as AtlasFrameMap, image] as const;
-        }),
-    );
+    const loaded = (
+        await Promise.all(
+            names.map((name) =>
+                name === JEWEL_RADIUS_ATLAS
+                    ? loadAtlas(assetBase, stamp, name).catch(() => null)
+                    : loadAtlas(assetBase, stamp, name),
+            ),
+        )
+    ).filter((atlas) => atlas !== null);
 
     return {
         manifest: spriteManifest(
@@ -56,6 +47,31 @@ export async function loadTreeAtlases(
             loaded.map(([name, , image]) => [name, image]),
         ),
     };
+}
+
+async function loadAtlas(
+    assetBase: string,
+    stamp: (url: string) => string,
+    name: string,
+): Promise<readonly [string, AtlasFrameMap, HTMLImageElement]> {
+    const [json, image] = await Promise.all([
+        fetch(stamp(`${assetBase}/${name}.json`)).then((response) => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status} for ${name}.json`);
+            }
+
+            return response.json() as Promise<unknown>;
+        }),
+        loadImage(stamp(`${assetBase}/${name}.webp`)),
+    ]);
+
+    // The manifest is deploy-served data; refuse anything that is not
+    // a frame map rather than blitting from NaN coordinates.
+    if (!isRecord(json) || !isRecord(json.frames)) {
+        throw new Error(`Malformed atlas manifest: ${name}.json`);
+    }
+
+    return [name, json as unknown as AtlasFrameMap, image];
 }
 
 /**

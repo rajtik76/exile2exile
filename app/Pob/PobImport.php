@@ -267,7 +267,7 @@ final class PobImport implements BuildDecoder
      * Jewels socketed into the passive tree, keyed by the socket's tree node id,
      * from <Spec><Sockets><Socket nodeId itemId> referencing the build's items.
      *
-     * @return array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string}>
+     * @return array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}>
      */
     private function parseSocketedJewels(SimpleXMLElement $root, SimpleXMLElement $spec): array
     {
@@ -302,6 +302,11 @@ final class PobImport implements BuildDecoder
                 'mods' => $jewel->mods,
                 'icon' => $jewel->icon,
             ];
+
+            // The size of the circle it draws on the tree; a unique's is nowhere else.
+            if (preg_match('/^\s*Radius:\s*(\S.*?)\s*$/m', $itemsById[$itemId], $radius) === 1) {
+                $jewels[$nodeId]['radius'] = $radius[1];
+            }
         }
 
         return $jewels;

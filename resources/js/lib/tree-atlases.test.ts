@@ -61,8 +61,30 @@ test('loads every node atlas and keys its frames as the extractor wrote them', a
         y: 6,
     });
     expect(Object.keys(resources.atlases)).toEqual(
-        expect.arrayContaining(['skills', 'frame', 'mastery-effect-active']),
+        expect.arrayContaining([
+            'skills',
+            'frame',
+            'mastery-effect-active',
+            'jewel-radius',
+        ]),
     );
+});
+
+test('loads a tree that has no jewel circles', async () => {
+    const found = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((url, init) =>
+        String(url).includes('jewel-radius')
+            ? Promise.resolve({ ok: false, status: 404 } as Response)
+            : found(url, init),
+    );
+
+    const resources = await loadTreeAtlases('/tree/patches/0.5');
+
+    expect(Object.keys(resources.atlases)).toEqual([
+        'skills',
+        'frame',
+        'mastery-effect-active',
+    ]);
 });
 
 test('rejects when a manifest fetch is not ok', async () => {

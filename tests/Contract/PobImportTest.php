@@ -289,3 +289,35 @@ it('splits item mods into implicit and explicit', function () {
         ->and($belt->explicitMods())->not->toBeEmpty()
         ->and([...$belt->implicitMods(), ...$belt->explicitMods()])->toBe($belt->mods);
 });
+
+it('keeps the radius a tree-socketed jewel names, and leaves it out where it names none', function () {
+    $xml = <<<'XML'
+    <PathOfBuilding2>
+        <Build level="1" className="Witch" ascendClassName="None" />
+        <Tree activeSpec="1"><Spec classId="1" treeVersion="1_0" nodes="">
+            <Sockets><Socket nodeId="42961" itemId="1" /><Socket nodeId="7960" itemId="2" /></Sockets>
+        </Spec></Tree>
+        <Skills />
+        <Items>
+            <Item id="1">Rarity: UNIQUE
+            Against the Darkness
+            Time-Lost Diamond
+            Limited to: 1
+            Radius: Very Large
+            Implicits: 0
+            Notable Passive Skills in Radius also grant 5% increased maximum Life</Item>
+            <Item id="2">Rarity: RARE
+            Oblivion Glisten
+            Sapphire
+            Implicits: 0
+            12% increased Chaos Damage</Item>
+        </Items>
+    </PathOfBuilding2>
+    XML;
+
+    $jewels = (new PobImport)->import(base64_encode(gzcompress($xml)))->jewels;
+
+    expect($jewels[42961]['radius'])->toBe('Very Large')
+        ->and($jewels[42961]['mods'])->toBe(['Notable Passive Skills in Radius also grant 5% increased maximum Life'])
+        ->and($jewels[7960])->not->toHaveKey('radius');
+});

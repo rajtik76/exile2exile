@@ -48,7 +48,7 @@ for (const file of ['data.json', 'classes.json', 'ascendancy-skills.json']) {
   console.log(`${file} published`);
 }
 
-// 2) the three node atlases: PNG -> webp, + their frame-map JSON. Quality per atlas:
+// 2) the node atlases and the jewels' circles: PNG -> webp, + their frame-map JSON. Quality per atlas:
 // the mastery glows are soft (q62), the live icons stay sharp (q72), the thin frame
 // keeps detail (q80). Unallocated nodes reuse the sharp icons dimmed at render time,
 // so there is no separate disabled atlas.
@@ -56,6 +56,7 @@ const ATLASES = [
   { name: 'skills', quality: 72 },
   { name: 'frame', quality: 80 },
   { name: 'mastery-effect-active', quality: 62 },
+  { name: 'jewel-radius', quality: 72 },
 ];
 for (const { name, quality } of ATLASES) {
   const srcPng = fileURLToPath(new URL(`assets/${name}.png`, OUT));

@@ -30,7 +30,7 @@ final readonly class BuildSnapshot
      * @param  list<EquippedItem>  $items
      * @param  array{str: int, dex: int, int: int}  $attributes  Total Strength/Dexterity/Intelligence of the character (tree + gear + base).
      * @param  array{str: list<int>, dex: list<int>, int: list<int>}  $attributeNodes  Chosen attribute per generic +attribute node.
-     * @param  array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string}>  $jewels  Socketed tree jewels, keyed by socket node id.
+     * @param  array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}>  $jewels  Socketed tree jewels, keyed by socket node id.
      * @param  array<int, int>  $weaponSets  Weapon set (1, 2 or 3) per set-specific passive node id.
      * @param  array<int, int>  $variantChoices  Picked effect skill id per variant passive node id.
      */
@@ -61,7 +61,7 @@ final readonly class BuildSnapshot
      *     passiveNodes: list<int>,
      *     attributes: array{str: int, dex: int, int: int},
      *     attributeNodes: array{str: list<int>, dex: list<int>, int: list<int>},
-     *     jewels: array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string}>,
+     *     jewels: array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}>,
      *     weaponSets: array<int, int>,
      *     variantChoices: array<int, int>,
      *     skillGroups: list<array<string, mixed>>,
