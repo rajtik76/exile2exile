@@ -6,7 +6,7 @@ use App\Pob\GameData\GameDataStore;
 use App\Pob\GameData\RolledStatLines;
 
 test('the toolkit words rolled values from the published descriptions', function () {
-    $lines = (new RolledStatLines(new GameDataStore))->render([
+    $lines = new RolledStatLines(new GameDataStore)->render([
         'life' => ['stats' => ['base_maximum_life'], 'rolls' => [[75, 75]]],
         'regen' => ['stats' => ['allies_in_presence_life_regeneration_rate_per_minute'], 'rolls' => [[4500, 4500]]],
         'range' => ['stats' => ['base_maximum_life'], 'rolls' => [[10, 20]]],
