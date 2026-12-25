@@ -7,6 +7,7 @@ use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SharedTreeController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\TreeController;
+use App\Http\Middleware\NegotiateMarkdown;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -77,6 +78,7 @@ Route::get('build-planner/{plan:slug}.md', [PlannerController::class, 'showMarkd
     ->whereAlphaNumeric('plan')
     ->name('planner.markdown');
 Route::get('build-planner/{plan:slug}', [PlannerController::class, 'show'])
+    ->middleware(NegotiateMarkdown::class)
     ->whereAlphaNumeric('slug')
     ->name('planner.show');
 Route::get('build-planner/{plan:slug}/edit', [PlannerController::class, 'edit'])
@@ -137,6 +139,7 @@ Route::get('t/{sharedTree}.md', [SharedTreeController::class, 'showMarkdown'])
     ->name('shared.markdown');
 // The read-only viewer for a shared build, resolved by its public slug.
 Route::get('t/{sharedTree}', [SharedTreeController::class, 'show'])
+    ->middleware(NegotiateMarkdown::class)
     ->whereAlphaNumeric('sharedTree')
     ->name('shared.show');
 // The editor for a saved tree. Shows the unlock form until the session holds the

@@ -291,6 +291,23 @@ test('the pages link to their markdown in the head and in the body', function (C
     'old tree' => [fn () => markdownSharedTree(['game_patch' => olderEraPatch()]), 'shared.show', 'shared.markdown'],
 ]);
 
+test('a page answers in markdown a client that asks for it before html', function (Closure $make, string $page, string $heading, string $accept, bool $isMarkdown) {
+    $response = $this->get(route($page, $make()), ['Accept' => $accept])->assertOk();
+
+    expect(str_starts_with((string) $response->headers->get('Content-Type'), 'text/markdown'))->toBe($isMarkdown)
+        ->and(str_starts_with((string) $response->getContent(), $heading))->toBe($isMarkdown)
+        ->and($response->baseResponse->getVary())->toContain('Accept');
+})->with([
+    'guide' => [fn () => markdownPlan(), 'planner.show', '# Frozen Witch'],
+    'tree' => [fn () => markdownSharedTree(), 'shared.show', '# Blood Mage passive tree'],
+])->with([
+    'markdown only' => ['text/markdown', true],
+    'markdown first' => ['text/markdown, text/html, */*', true],
+    'html preferred' => ['text/html, text/markdown;q=0.5', false],
+    'a browser' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', false],
+    'anything' => ['*/*', false],
+]);
+
 test('an unknown slug has no markdown', function () {
     $this->get('/build-planner/nope.md')->assertNotFound();
     $this->get('/t/nope.md')->assertNotFound();

@@ -11,7 +11,7 @@ Exile to Exile is an unofficial community project. It is not affiliated with, en
 
 ## Reading a shared build
 
-Every shared build has a Markdown version with its full content, readable without JavaScript. Add `.md` to its link:
+Every shared build has a Markdown version with its full content, readable without JavaScript. Add `.md` to its link, or request the link itself with `Accept: text/markdown`:
 
 - Build guide: `{{ url('build-planner') }}/{slug}.md` - description, and per phase the gear with modifiers, skill gems with supports, passive tree and the author's notes.
 - Passive tree: `{{ url('t') }}/{slug}.md` - class, ascendancy, points, attributes, notables, keystones and jewels.
