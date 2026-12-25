@@ -174,12 +174,17 @@ test('a unique shows its rolled values as the toolkit words them and the range w
             ], false);
     }
 
-    // Asked once for the whole plan, its answer kept.
-    Process::assertRanTimes(fn (PendingProcess $process): bool => $process->input === json_encode([
+    // Asked once for the whole plan, its answer kept for a while.
+    $asked = fn (PendingProcess $process): bool => $process->input === json_encode([
         ['stats' => ['life'], 'rolls' => [[75, 75]]],
         ['stats' => ['regen'], 'rolls' => [[4510, 4510]]],
         ['stats' => ['speed', 'hidden_stat'], 'rolls' => [[-6, -6], [1, 1]]],
-    ]), 1);
+    ]);
+    Process::assertRanTimes($asked, 1);
+
+    $this->travel(8)->days();
+    $this->get(route('planner.markdown', $plan))->assertOk();
+    Process::assertRanTimes($asked, 2);
 });
 
 test('a unique shows its ranges when the renderer fails', function (Closure $result) {

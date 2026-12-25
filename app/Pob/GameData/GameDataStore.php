@@ -62,20 +62,21 @@ final readonly class GameDataStore
 
     /**
      * Build a derived index once, caching it across requests (keyed by the data
-     * version) when a cache is available; otherwise build in-process every call.
+     * version) when a cache is available; otherwise build in-process every call. Kept
+     * forever unless `$seconds` is given, which a key made of user input needs.
      *
      * @template TValue
      *
      * @param  Closure(): TValue  $build
      * @return TValue
      */
-    public function remembered(string $key, Closure $build): mixed
+    public function remembered(string $key, Closure $build, ?int $seconds = null): mixed
     {
         if ($this->cache === null) {
             return $build();
         }
 
-        return $this->cache->rememberForever("icons.{$key}:{$this->dataVersion}:".self::CACHE_SCHEMA, $build);
+        return $this->cache->remember("icons.{$key}:{$this->dataVersion}:".self::CACHE_SCHEMA, $seconds, $build);
     }
 
     /**

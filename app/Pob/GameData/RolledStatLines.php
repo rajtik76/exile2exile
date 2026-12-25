@@ -21,6 +21,9 @@ final readonly class RolledStatLines
 
     private const int TIMEOUT_SECONDS = 10;
 
+    /** The key is the plan's own rolls, so every edit leaves an entry behind: a week, not forever. */
+    private const int CACHE_SECONDS = 7 * 86_400;
+
     public function __construct(private GameDataStore $store) {}
 
     /**
@@ -40,7 +43,7 @@ final readonly class RolledStatLines
         $input = (string) json_encode(array_values($mods));
 
         try {
-            $lines = $this->store->remembered('stat_lines.'.hash('sha256', $input), fn (): array => $this->run($input, count($mods)));
+            $lines = $this->store->remembered('stat_lines.'.hash('sha256', $input), fn (): array => $this->run($input, count($mods)), self::CACHE_SECONDS);
         } catch (Throwable $e) {
             Log::warning('Rolled mod values could not be worded.', ['error' => $e->getMessage()]);
 
