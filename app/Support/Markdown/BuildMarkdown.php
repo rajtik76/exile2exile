@@ -70,14 +70,14 @@ final readonly class BuildMarkdown
         foreach ($phases as $phase) {
             $section = $data['sections'][$phase['id']];
             $allocation = TreeAllocation::fromArray($section['tree']['allocation']);
-            $summary = $trees->build(new TreeSnapshot((string) $build['className'], $build['ascendId'], $allocation));
+            $snapshot = new TreeSnapshot((string) $build['className'], $build['ascendId'], $allocation);
 
             array_push(
                 $blocks,
                 '## '.Str::squish($phase['label']),
                 ...self::section('Equipment', $equipment->render($section['items']['slots']), $references->prose($section['items']['notes'])),
                 ...self::section('Skill gems', self::gems($section['gems'], $references), $references->prose($section['gems']['notes'])),
-                ...self::section('Passive tree', PassiveTreeMarkdown::render($summary, $allocation, $catalogues['tree']->nodes(), $section['tree']['notablePriority']), $references->prose($section['tree']['notes'])),
+                ...self::section('Passive tree', PassiveTreeMarkdown::render($trees->build($snapshot), $allocation, $trees->ascendancyPassives($snapshot), $catalogues['tree']->nodes(), $section['tree']['notablePriority']), $references->prose($section['tree']['notes'])),
             );
         }
 
@@ -100,12 +100,13 @@ final readonly class BuildMarkdown
             ]);
         }
 
-        $summary = new TreeSummaryBuilder($catalogues['tree'], $catalogues['classes'])->build($build);
+        $trees = new TreeSummaryBuilder($catalogues['tree'], $catalogues['classes']);
+        $summary = $trees->build($build);
 
         return implode("\n\n", [
             '# '.($summary->ascendancy ?? $summary->class).' passive tree',
             $this->facts($summary->class, $summary->ascendancy, $sharedTree->game_patch, $url),
-            PassiveTreeMarkdown::render($summary, $build->allocation, $catalogues['tree']->nodes()),
+            PassiveTreeMarkdown::render($summary, $build->allocation, $trees->ascendancyPassives($build), $catalogues['tree']->nodes()),
         ]);
     }
 

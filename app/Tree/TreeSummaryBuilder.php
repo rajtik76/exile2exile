@@ -25,11 +25,8 @@ final readonly class TreeSummaryBuilder
         $attributeChoices = $snapshot->allocation->attributeChoices;
 
         $nodes = $this->tree->nodes();
-        $class = $this->tree->classes()[$className] ?? null;
         $ascendancy = $this->resolveAscendancy($className, $snapshot->ascendId);
-        // Class overrides touch main-tree nodes, ascendancy overrides only the
-        // ascendancy disc, so the two never collide.
-        $overrides = ($class['overrides'] ?? []) + ($class['ascendancyOverrides'][$ascendancy ?? ''] ?? []);
+        $overrides = $this->overrides($className, $ascendancy);
 
         $notables = [];
         $keystones = [];
@@ -42,8 +39,7 @@ final readonly class TreeSummaryBuilder
                 continue;
             }
 
-            $name = $this->variantName($node['variants'], $snapshot->allocation->variantChoices[$id] ?? null)
-                ?? $this->resolveName($id, $node['name'], $overrides, $nodes);
+            $name = $this->shownName($id, $snapshot, $overrides);
 
             match ($node['kind']) {
                 'notable' => $notables[] = ['id' => $id, 'name' => $name],
@@ -62,6 +58,58 @@ final readonly class TreeSummaryBuilder
             notables: $notables,
             keystones: $keystones,
         );
+    }
+
+    /**
+     * The allocated passives of the ascendancy's own tree, small ones too, in the order they
+     * were taken. Its start is no passive.
+     *
+     * @return list<array{id: int, name: string, notable: bool, costsPoint: bool}>
+     */
+    public function ascendancyPassives(TreeSnapshot $snapshot): array
+    {
+        $nodes = $this->tree->nodes();
+        $overrides = $this->overrides($snapshot->className, $this->resolveAscendancy($snapshot->className, $snapshot->ascendId));
+        $passives = [];
+
+        foreach ($snapshot->allocation->allocated as $id) {
+            $node = $nodes[$id] ?? null;
+
+            if ($node !== null && $node['ascendancy'] && $node['kind'] !== 'start') {
+                $passives[] = [
+                    'id' => $id,
+                    'name' => $this->shownName($id, $snapshot, $overrides),
+                    'notable' => $node['kind'] === 'notable',
+                    'costsPoint' => $node['costsPoint'],
+                ];
+            }
+        }
+
+        return $passives;
+    }
+
+    /**
+     * The nodes the class and the ascendancy show as others. Class overrides touch main-tree
+     * nodes, ascendancy overrides only the ascendancy disc, so the two never collide.
+     *
+     * @return array<int, int>
+     */
+    private function overrides(string $className, ?string $ascendancy): array
+    {
+        $class = $this->tree->classes()[$className] ?? null;
+
+        return ($class['overrides'] ?? []) + ($class['ascendancyOverrides'][$ascendancy ?? ''] ?? []);
+    }
+
+    /**
+     * @param  array<int, int>  $overrides
+     */
+    private function shownName(int $id, TreeSnapshot $snapshot, array $overrides): string
+    {
+        $nodes = $this->tree->nodes();
+
+        return $this->variantName($nodes[$id]['variants'], $snapshot->allocation->variantChoices[$id] ?? null)
+            ?? $this->resolveName($id, $nodes[$id]['name'], $overrides, $nodes);
     }
 
     /**
@@ -84,7 +132,7 @@ final readonly class TreeSummaryBuilder
      * the class remaps it, otherwise the base node's own name.
      *
      * @param  array<int, int>  $overrides
-     * @param  array<int, array{name: string, kind: string, variants: array<int, string>}>  $nodes
+     * @param  array<int, array{name: string, kind: string, ascendancy: bool, costsPoint: bool, variants: array<int, string>}>  $nodes
      */
     private function resolveName(int $id, string $baseName, array $overrides, array $nodes): string
     {

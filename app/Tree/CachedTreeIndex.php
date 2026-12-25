@@ -26,8 +26,9 @@ final class CachedTreeIndex implements TreeIndex
      * thus the data version - is unchanged. v2: classes carry `ascendancyOverrides`.
      * v4: classes drop `ascendancies` (names come from the ClassCatalog). v5: off hand
      * rule grants. v6: nodes carry `ascendancy`.
+     * v7: and `costsPoint`.
      */
-    public const string CACHE_SCHEMA = 'v6';
+    public const string CACHE_SCHEMA = 'v7';
 
     /** tree-core's (and PoB's) `AdditionalWeaponSet` stat line. */
     private const string ADDITIONAL_WEAPON_SET = '/^gain an additional weapon set$/i';
@@ -48,7 +49,7 @@ final class CachedTreeIndex implements TreeIndex
         'arcaneArchery' => 'keystone_arcane_archery',
     ];
 
-    /** @var array<int, array{name: string, kind: string, ascendancy: bool, variants: array<int, string>}>|null */
+    /** @var array<int, array{name: string, kind: string, ascendancy: bool, costsPoint: bool, variants: array<int, string>}>|null */
     private ?array $nodes = null;
 
     /** @var array<string, array{overrides: array<int, int>, ascendancyOverrides: array<string, array<int, int>>}>|null */
@@ -200,7 +201,7 @@ final class CachedTreeIndex implements TreeIndex
     }
 
     /**
-     * @return array<int, array{name: string, kind: string, ascendancy: bool, variants: array<int, string>}>
+     * @return array<int, array{name: string, kind: string, ascendancy: bool, costsPoint: bool, variants: array<int, string>}>
      */
     private function buildNodes(): array
     {
@@ -224,6 +225,8 @@ final class CachedTreeIndex implements TreeIndex
                 'name' => (string) ($node['name'] ?? ''),
                 'kind' => $this->kind($node),
                 'ascendancy' => isset($node['ascendancyId']),
+                'costsPoint' => empty($node['isAscendancyStart']) && empty($node['isFreeAllocate']) && ! isset($node['classStartIndex'])
+                    && ! (isset($node['ascendancyId']) && ! empty($node['isMultipleChoiceOption'])),
                 'variants' => $variants,
             ];
         }
@@ -275,6 +278,7 @@ final class CachedTreeIndex implements TreeIndex
     private function kind(array $node): string
     {
         return match (true) {
+            ! empty($node['isAscendancyStart']) => 'start',
             ! empty($node['isKeystone']) => 'keystone',
             ! empty($node['isNotable']) => 'notable',
             ! empty($node['isMastery']) => 'mastery',

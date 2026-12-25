@@ -23,7 +23,9 @@ function markdownTree(): array
             '11' => ['name' => 'Deadly Force', 'isNotable' => true],
             '12' => ['name' => 'Raw Power', 'isNotable' => true],
             '13' => ['name' => 'Attribute', 'isGenericAttribute' => true],
-            '14' => ['name' => 'Sanguimancy', 'isNotable' => true, 'ascendancyId' => 'Witch2'],
+            '14' => ['name' => 'Sanguimancy', 'isNotable' => true, 'ascendancyId' => 'Witch2', 'isFreeAllocate' => true],
+            '15' => ['name' => 'Physical Damage', 'ascendancyId' => 'Witch2'],
+            '16' => ['name' => 'Witch Start', 'ascendancyId' => 'Witch2', 'isAscendancyStart' => true],
         ],
         'skillOverrides' => [],
         'classes' => [['name' => 'Witch', 'overridePairs' => [], 'ascendancies' => []]],
@@ -73,7 +75,7 @@ function markdownPlan(array $overrides = []): BuildPlan
             ],
         ],
         'gems' => ['groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]], ['id' => 'm', 'gems' => [['type' => 'gem', 'id' => 'SkillGemEcho'], ['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]]]],
-        'tree' => ['notes' => 'Rush {{notable:Deadly Force|Deadly Force}}.', 'allocation' => ['allocated' => [10, 11, 12, 13, 14], 'attributeChoices' => [13 => 'int'], 'weaponSets' => [12 => 2]], 'notablePriority' => [12]],
+        'tree' => ['notes' => 'Rush {{notable:Deadly Force|Deadly Force}}.', 'allocation' => ['allocated' => [10, 11, 12, 13, 14, 15, 16], 'attributeChoices' => [13 => 'int'], 'weaponSets' => [12 => 2]], 'notablePriority' => [12]],
     ];
     $data['sections']['act-2']['tree']['notes'] = 'Respec here.';
 
@@ -145,8 +147,10 @@ test('a build guide is served whole as markdown, under real names', function () 
             'Look for Gone Rune.',
             '- Ice Nova - supports: Deep Chill',
             '- Echo Totem - socketed skills: Ice Nova - supports: Deep Chill',
+            '- Passive points allocated: 4', '- Ascendancy points allocated: 1',
             'Attribute passives: Intelligence 1',
-            '- Iron Reflexes', '- Deadly Force', '- Raw Power (weapon set 2 only)', '- Sanguimancy (ascendancy)',
+            "Ascendancy passives:\n\n- Sanguimancy (notable, free)\n- Physical Damage\n\nKeystones:",
+            '- Iron Reflexes', '- Deadly Force', "- Raw Power (weapon set 2 only)\n\nOrder",
             // The author's order first, what they gave no place after it.
             '1. Raw Power', '2. Iron Reflexes', '3. Deadly Force', '4. Sanguimancy (ascendancy)',
             'Rush Deadly Force.',
