@@ -52,6 +52,9 @@
         @isset($meta['alternateJson'])
             <link rel="alternate" type="application/json" href="{{ $meta['alternateJson'] }}" title="Machine-readable build data">
         @endisset
+        @isset($meta['alternateMarkdown'])
+            <link rel="alternate" type="text/markdown" href="{{ $meta['alternateMarkdown'] }}" title="The whole build as Markdown">
+        @endisset
         <link rel="canonical" href="{{ \App\Support\CanonicalUrl::current() }}">
         @if(request()->routeIs(config('seo.noindex')))
             <meta name="robots" content="noindex">
@@ -115,6 +118,15 @@
                 @isset($meta['alternateJson'])
                     <p>Full machine-readable build data for this build is available as JSON at: <a href="{{ $meta['alternateJson'] }}">{{ $meta['alternateJson'] }}</a></p>
                 @endisset
+            </div>
+        @endisset
+        @isset($meta['alternateMarkdown'])
+            <div class="sr-only">
+                @empty($summary)
+                    <h1>{{ $meta['title'] }}</h1>
+                    <p>{{ $meta['description'] }}</p>
+                @endempty
+                <p>The whole build as Markdown, readable without JavaScript: <a href="{{ $meta['alternateMarkdown'] }}">{{ $meta['alternateMarkdown'] }}</a></p>
             </div>
         @endisset
         <x-inertia::app />

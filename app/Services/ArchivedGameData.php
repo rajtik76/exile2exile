@@ -10,6 +10,7 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Support\GameEra;
+use App\Tree\CachedTreeIndex;
 use App\Tree\ClassCatalog;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Facades\Storage;
@@ -51,11 +52,13 @@ class ArchivedGameData
         $fingerprint = $this->directories->treeStamp($root.'/public/tree/current')['data'] ?? '';
         $version = "archive:{$archive}:{$fingerprint}";
 
+        $treeVersion = $this->trees->version($treePatch);
+
         return new ArchivedCatalogues(
             gameEra: $era,
             eraName: $this->eras->nameOf($era),
             treePatch: $treePatch,
-            treeVersion: $this->trees->version($treePatch),
+            treeVersion: $treeVersion,
             icons: new IconResolver(
                 pobUniqueStore: new PobUniqueStore($root.'/pob-uniques'),
                 gemRequirements: new GemRequirements(disk: $disk),
@@ -63,6 +66,12 @@ class ArchivedGameData
             ),
             mods: new ModCatalogue($this->cache, $version, $disk),
             classes: new ClassCatalog($disk),
+            tree: new CachedTreeIndex(
+                $this->cache,
+                "archive:{$treePatch}:{$treeVersion}",
+                'data.json',
+                Storage::build(['driver' => 'local', 'root' => $this->trees->path($treePatch), 'throw' => false, 'report' => false]),
+            ),
         );
     }
 

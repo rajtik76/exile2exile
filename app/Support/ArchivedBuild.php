@@ -46,6 +46,7 @@ final readonly class ArchivedBuild
             'meta' => [
                 'title' => "{$title} (PoE2 {$era})",
                 'description' => "Made on Path of Exile 2 version {$era}.",
+                'alternateMarkdown' => route('shared.markdown', $slug),
             ],
         ])->toResponse(request());
     }
@@ -73,6 +74,7 @@ final readonly class ArchivedBuild
             'meta' => [
                 'title' => $era === null ? $title : "{$title} (PoE2 {$era})",
                 'description' => $description ?? "Made on Path of Exile 2 {$version}.",
+                'alternateMarkdown' => route($kind === 'plan' ? 'planner.markdown' : 'shared.markdown', $slug),
             ],
         ])->toResponse(request())->setStatusCode($era === null ? 500 : 200);
     }

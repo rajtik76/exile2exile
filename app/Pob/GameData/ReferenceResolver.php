@@ -332,7 +332,8 @@ final readonly class ReferenceResolver
         $definition = $this->uniques->find($key);
         $mods = $definition !== null ? $this->uniqueMods->mods(UniqueModCatalog::idsOf($definition)) : [];
         $base = $this->uniques->baseType($key);
-        $explicits = $this->shownLines($definition, $mods, 'explicits');
+        $gems = $this->skillGems($definition);
+        $explicits = UniqueLines::text($definition, $mods, $gems, 'explicits');
 
         return [
             'type' => 'unique',
@@ -347,11 +348,11 @@ final readonly class ReferenceResolver
             'tooltip' => $explicits !== [] ? implode("\n", $explicits) : null,
             'flavour' => $this->items->flavour($key),
             'twoHanded' => $this->items->isTwoHanded($art),
-            'implicits' => $this->shownLines($definition, $mods, 'implicits'),
+            'implicits' => UniqueLines::text($definition, $mods, $gems, 'implicits'),
             'definition' => $definition,
             'uniqueMods' => $mods,
             // The gems its definition's skill lines name (tooltip-core's `data.gems`).
-            'gems' => $this->skillGems($definition),
+            'gems' => $gems,
             'baseType' => $base,
             // The unique's base's own stats: .dat has no unique-to-base link, the
             // definition's base is a real GGPK base.
@@ -415,40 +416,6 @@ final readonly class ReferenceResolver
         }
 
         return $gems;
-    }
-
-    /**
-     * A definition's lines of one kind at its first options, as text: a mod's lines and
-     * the skills it grants, a skill line's skill, or the line's own text.
-     *
-     * @param  array<string, mixed>|null  $definition
-     * @param  array<string, array<string, mixed>>  $mods
-     * @param  'implicits'|'explicits'  $kind
-     * @return list<string>
-     */
-    private function shownLines(?array $definition, array $mods, string $kind): array
-    {
-        if ($definition === null) {
-            return [];
-        }
-
-        $lines = [];
-
-        $grants = static fn (?array $skill): array => $skill !== null ? ['Grants Skill: '.($skill['skillName'] ?? $skill['name'])] : [];
-
-        foreach (UniqueCatalog::activeLines($definition, $kind) as $line) {
-            array_push($lines, ...match (true) {
-                // A mod that writes its "Grants Skill" line itself (Conquerors' Unleash) shows it once.
-                isset($line['id']) => array_values(array_unique([
-                    ...$mods[$line['id']]['stats'] ?? [],
-                    ...array_merge([], ...array_map($grants, $mods[$line['id']]['grantedSkills'] ?? [])),
-                ])),
-                isset($line['skill']) => $grants($this->gems->skillGemByKey((string) $line['skill'])),
-                default => [(string) ($line['text'] ?? '')],
-            });
-        }
-
-        return array_map(strval(...), $lines);
     }
 
     /**

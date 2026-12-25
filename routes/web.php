@@ -72,6 +72,10 @@ Route::get('build-planner/mods', [PlannerReferenceController::class, 'mods'])
 Route::post('build-planner/mods/resolve', [PlannerReferenceController::class, 'resolveMods'])
     ->middleware('throttle:60,1')
     ->name('planner.mods.resolve');
+// The whole guide as Markdown, for readers that run no JavaScript.
+Route::get('build-planner/{plan:slug}.md', [PlannerController::class, 'showMarkdown'])
+    ->whereAlphaNumeric('plan')
+    ->name('planner.markdown');
 Route::get('build-planner/{plan:slug}', [PlannerController::class, 'show'])
     ->whereAlphaNumeric('slug')
     ->name('planner.show');
@@ -127,6 +131,10 @@ Route::post('tree/share', [SharedTreeController::class, 'store'])
 Route::get('t/{slug}.json', [SharedTreeController::class, 'showJson'])
     ->whereAlphaNumeric('slug')
     ->name('shared.json');
+// The whole tree as Markdown, for readers that run no JavaScript.
+Route::get('t/{sharedTree}.md', [SharedTreeController::class, 'showMarkdown'])
+    ->whereAlphaNumeric('sharedTree')
+    ->name('shared.markdown');
 // The read-only viewer for a shared build, resolved by its public slug.
 Route::get('t/{sharedTree}', [SharedTreeController::class, 'show'])
     ->whereAlphaNumeric('sharedTree')

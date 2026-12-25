@@ -9,6 +9,13 @@ Exile to Exile is an unofficial community project. It is not affiliated with, en
 - [Build planner]({{ route('planner.create') }}): plan a Path of Exile 2 build across campaign phases - gear, skill gems, passive tree and notes - import a Path of Building 2 code, generate a matching loot filter, and share a read-only link.
 - [Passive tree planner]({{ route('tree') }}): plan a Path of Exile 2 passive skill tree - click to allocate, switch class and ascendancy, search nodes, and import a Path of Building 2 code.
 
+## Reading a shared build
+
+Every shared build has a Markdown version with its full content, readable without JavaScript. Add `.md` to its link:
+
+- Build guide: `{{ url('build-planner') }}/{slug}.md` - description, and per phase the gear with modifiers, skill gems with supports, passive tree and the author's notes.
+- Passive tree: `{{ url('t') }}/{slug}.md` - class, ascendancy, points, attributes, notables, keystones and jewels.
+
 ## Developers
 
 - [PoE2 patch webhook]({{ route('patch-webhook') }}): subscribe a URL and receive an HMAC-signed POST the moment a new Path of Exile 2 client version is detected on GGG's patch server (polled every five minutes). No account, no polling on your side.

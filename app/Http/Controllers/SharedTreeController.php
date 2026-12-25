@@ -11,6 +11,7 @@ use App\Http\Resources\TreeSummaryResource;
 use App\Models\SharedTree;
 use App\Support\ArchivedBuild;
 use App\Support\GameEra;
+use App\Support\Markdown\BuildMarkdown;
 use App\Support\TreeDataVersion;
 use App\Tree\TreeSummary;
 use App\Tree\TreeSummaryBuilder;
@@ -121,6 +122,7 @@ class SharedTreeController extends Controller
                 'title' => $summary->title(),
                 'description' => $summary->description(),
                 'alternateJson' => route('shared.json', $sharedTree->slug),
+                'alternateMarkdown' => route('shared.markdown', $sharedTree->slug),
             ],
             // The resolved summary the blade template renders as visible (sr-only)
             // body text, so a plain HTML→markdown fetch - which strips head meta,
@@ -134,6 +136,16 @@ class SharedTreeController extends Controller
                 'keystones' => array_column($summary->keystones, 'name'),
             ],
         ]);
+    }
+
+    /**
+     * The whole tree as Markdown, for readers that run no JavaScript.
+     */
+    public function showMarkdown(SharedTree $sharedTree, BuildMarkdown $markdown): HttpResponse
+    {
+        $sharedTree->forceFill(['last_viewed_at' => now()])->saveQuietly();
+
+        return $markdown->response($markdown->tree($sharedTree), route('shared.show', $sharedTree->slug));
     }
 
     /**

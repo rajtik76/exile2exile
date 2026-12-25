@@ -19,6 +19,7 @@ use App\Pob\ModCatalogue;
 use App\Services\ArchivedGameData;
 use App\Support\ArchivedBuild;
 use App\Support\GameEra;
+use App\Support\Markdown\BuildMarkdown;
 use App\Support\Planner\LegacyUniqueMods;
 use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanItemSchema;
@@ -252,8 +253,19 @@ class PlannerController extends Controller
             'meta' => [
                 'title' => $archive === null ? $plan->title : "{$plan->title} (PoE2 {$archive->gameEra})",
                 'description' => $description,
+                'alternateMarkdown' => route('planner.markdown', $plan->slug),
             ],
         ]);
+    }
+
+    /**
+     * The whole guide as Markdown, for readers that run no JavaScript.
+     */
+    public function showMarkdown(BuildPlan $plan, BuildMarkdown $markdown): HttpResponse
+    {
+        $plan->forceFill(['last_viewed_at' => now()])->saveQuietly();
+
+        return $markdown->response($markdown->plan($plan), route('planner.show', $plan->slug));
     }
 
     /**
