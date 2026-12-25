@@ -492,7 +492,7 @@ final class PobImport implements BuildDecoder
         $rawModLines = [];
 
         foreach ($modLines as $i => $line) {
-            $inactiveVariant = $variants !== null && $variantSelection !== null
+            $inactiveVariant = $variants !== null
                 && ! $variants->isActive(TaggedLine::parse($line), $variantSelection);
 
             if ($this->hasRuneTag($line) || $inactiveVariant) {

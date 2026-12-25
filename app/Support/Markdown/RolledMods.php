@@ -35,9 +35,10 @@ final readonly class RolledMods
 
             $unique = $icons->resolveReference('unique', $item['base']['id']);
             $definition = $unique['definition'] ?? [];
+            $known = $unique['uniqueMods'] ?? [];
 
             foreach ([...UniqueCatalog::activeLines($definition, 'implicits', $item['picks']), ...UniqueCatalog::activeLines($definition, 'explicits', $item['picks'])] as $line) {
-                $mod = $unique['uniqueMods'][$line['id'] ?? ''] ?? [];
+                $mod = $known[$line['id'] ?? ''] ?? [];
                 $rolls = self::rolls($line, $mod, $item);
 
                 if ($rolls !== null) {
