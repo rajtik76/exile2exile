@@ -23,6 +23,7 @@ function markdownTree(): array
             '11' => ['name' => 'Deadly Force', 'isNotable' => true],
             '12' => ['name' => 'Raw Power', 'isNotable' => true],
             '13' => ['name' => 'Attribute', 'isGenericAttribute' => true],
+            '14' => ['name' => 'Sanguimancy', 'isNotable' => true, 'ascendancyId' => 'Witch2'],
         ],
         'skillOverrides' => [],
         'classes' => [['name' => 'Witch', 'overridePairs' => [], 'ascendancies' => []]],
@@ -72,7 +73,7 @@ function markdownPlan(array $overrides = []): BuildPlan
             ],
         ],
         'gems' => ['groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]], ['id' => 'm', 'gems' => [['type' => 'gem', 'id' => 'SkillGemEcho'], ['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]]]],
-        'tree' => ['notes' => 'Rush {{notable:Deadly Force|Deadly Force}}.', 'allocation' => ['allocated' => [10, 11, 12, 13], 'attributeChoices' => [13 => 'int'], 'weaponSets' => [12 => 2]], 'notablePriority' => [12]],
+        'tree' => ['notes' => 'Rush {{notable:Deadly Force|Deadly Force}}.', 'allocation' => ['allocated' => [10, 11, 12, 13, 14], 'attributeChoices' => [13 => 'int'], 'weaponSets' => [12 => 2]], 'notablePriority' => [12]],
     ];
     $data['sections']['act-2']['tree']['notes'] = 'Respec here.';
 
@@ -145,9 +146,9 @@ test('a build guide is served whole as markdown, under real names', function () 
             '- Ice Nova - supports: Deep Chill',
             '- Echo Totem - socketed skills: Ice Nova - supports: Deep Chill',
             'Attribute passives: Intelligence 1',
-            '- Iron Reflexes', '- Deadly Force', '- Raw Power (weapon set 2 only)',
+            '- Iron Reflexes', '- Deadly Force', '- Raw Power (weapon set 2 only)', '- Sanguimancy (ascendancy)',
             // The author's order first, what they gave no place after it.
-            '1. Raw Power', '2. Iron Reflexes', '3. Deadly Force',
+            '1. Raw Power', '2. Iron Reflexes', '3. Deadly Force', '4. Sanguimancy (ascendancy)',
             'Rush Deadly Force.',
             '## Act II', 'Respec here.',
         ], false);

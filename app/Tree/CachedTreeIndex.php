@@ -25,9 +25,9 @@ final class CachedTreeIndex implements TreeIndex
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged. v2: classes carry `ascendancyOverrides`.
      * v4: classes drop `ascendancies` (names come from the ClassCatalog). v5: off hand
-     * rule grants.
+     * rule grants. v6: nodes carry `ascendancy`.
      */
-    public const string CACHE_SCHEMA = 'v5';
+    public const string CACHE_SCHEMA = 'v6';
 
     /** tree-core's (and PoB's) `AdditionalWeaponSet` stat line. */
     private const string ADDITIONAL_WEAPON_SET = '/^gain an additional weapon set$/i';
@@ -48,7 +48,7 @@ final class CachedTreeIndex implements TreeIndex
         'arcaneArchery' => 'keystone_arcane_archery',
     ];
 
-    /** @var array<int, array{name: string, kind: string, variants: array<int, string>}>|null */
+    /** @var array<int, array{name: string, kind: string, ascendancy: bool, variants: array<int, string>}>|null */
     private ?array $nodes = null;
 
     /** @var array<string, array{overrides: array<int, int>, ascendancyOverrides: array<string, array<int, int>>}>|null */
@@ -200,7 +200,7 @@ final class CachedTreeIndex implements TreeIndex
     }
 
     /**
-     * @return array<int, array{name: string, kind: string, variants: array<int, string>}>
+     * @return array<int, array{name: string, kind: string, ascendancy: bool, variants: array<int, string>}>
      */
     private function buildNodes(): array
     {
@@ -223,6 +223,7 @@ final class CachedTreeIndex implements TreeIndex
             $index[(int) $id] = [
                 'name' => (string) ($node['name'] ?? ''),
                 'kind' => $this->kind($node),
+                'ascendancy' => isset($node['ascendancyId']),
                 'variants' => $variants,
             ];
         }

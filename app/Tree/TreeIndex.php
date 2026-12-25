@@ -13,12 +13,13 @@ namespace App\Tree;
 interface TreeIndex
 {
     /**
-     * Every passive node keyed by id, as `{name, kind, variants}`. `kind` is one of
+     * Every passive node keyed by id, as `{name, kind, ascendancy, variants}`. `kind` is one of
      * `keystone`, `notable`, `mastery`, `jewel`, `attribute` or `small`. `variants`
      * names a 1.0 variant node's effects by effect id in game order (the first is
      * what an allocated node without a pick counts as); empty for any other node.
+     * `ascendancy` says whether the node sits on an ascendancy's own tree.
      *
-     * @return array<int, array{name: string, kind: string, variants: array<int, string>}>
+     * @return array<int, array{name: string, kind: string, ascendancy: bool, variants: array<int, string>}>
      */
     public function nodes(): array;
 

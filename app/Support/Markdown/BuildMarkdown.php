@@ -77,7 +77,7 @@ final readonly class BuildMarkdown
                 '## '.Str::squish($phase['label']),
                 ...self::section('Equipment', $equipment->render($section['items']['slots']), $references->prose($section['items']['notes'])),
                 ...self::section('Skill gems', self::gems($section['gems'], $references), $references->prose($section['gems']['notes'])),
-                ...self::section('Passive tree', PassiveTreeMarkdown::render($summary, $allocation, $section['tree']['notablePriority']), $references->prose($section['tree']['notes'])),
+                ...self::section('Passive tree', PassiveTreeMarkdown::render($summary, $allocation, $catalogues['tree']->nodes(), $section['tree']['notablePriority']), $references->prose($section['tree']['notes'])),
             );
         }
 
@@ -105,7 +105,7 @@ final readonly class BuildMarkdown
         return implode("\n\n", [
             '# '.($summary->ascendancy ?? $summary->class).' passive tree',
             $this->facts($summary->class, $summary->ascendancy, $sharedTree->game_patch, $url),
-            PassiveTreeMarkdown::render($summary, $build->allocation),
+            PassiveTreeMarkdown::render($summary, $build->allocation, $catalogues['tree']->nodes()),
         ]);
     }
 

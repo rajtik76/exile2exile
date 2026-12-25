@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Markdown;
 
 use App\Tree\TreeAllocation;
+use App\Tree\TreeIndex;
 use App\Tree\TreeSummary;
 
 /**
@@ -13,14 +14,16 @@ use App\Tree\TreeSummary;
 final class PassiveTreeMarkdown
 {
     /**
+     * @param  array<int, array{ascendancy: bool, ...}>  $index  the tree's nodes, see {@see TreeIndex::nodes()}
      * @param  list<int>|null  $priority  node ids in the order the author takes them; null for a tree without one
      */
-    public static function render(TreeSummary $summary, TreeAllocation $allocation, ?array $priority = null): string
+    public static function render(TreeSummary $summary, TreeAllocation $allocation, array $index, ?array $priority = null): string
     {
         if ($allocation->allocated === []) {
             return 'No passives allocated.';
         }
 
+        [$keystones, $notables] = [self::marked($summary->keystones, $index), self::marked($summary->notables, $index)];
         $facts = ["Passive points allocated: {$summary->pointsAllocated}"];
         $attributes = array_filter($summary->attributes);
 
@@ -35,13 +38,13 @@ final class PassiveTreeMarkdown
 
         $blocks = [implode("\n", EquipmentMarkdown::bullets($facts))];
 
-        foreach (['Keystones' => $summary->keystones, 'Notables' => $summary->notables] as $label => $nodes) {
+        foreach (['Keystones' => $keystones, 'Notables' => $notables] as $label => $nodes) {
             if ($nodes !== []) {
                 $blocks[] = "{$label}:\n\n".implode("\n", EquipmentMarkdown::bullets(self::nodes($nodes, $allocation)));
             }
         }
 
-        $order = $priority === null ? [] : self::ordered([...$summary->keystones, ...$summary->notables], $priority, $allocation->allocated);
+        $order = $priority === null ? [] : self::ordered([...$keystones, ...$notables], $priority, $allocation->allocated);
 
         if ($order !== []) {
             $blocks[] = "Order to take them in:\n\n".implode("\n", array_map(
@@ -58,6 +61,21 @@ final class PassiveTreeMarkdown
         }
 
         return implode("\n\n", $blocks);
+    }
+
+    /**
+     * The nodes with those of the ascendancy's own tree named as such.
+     *
+     * @param  list<array{id: int, name: string}>  $nodes
+     * @param  array<int, array{ascendancy: bool, ...}>  $index
+     * @return list<array{id: int, name: string}>
+     */
+    private static function marked(array $nodes, array $index): array
+    {
+        return array_map(static fn (array $node): array => [
+            'id' => $node['id'],
+            'name' => $node['name'].(($index[$node['id']]['ascendancy'] ?? false) ? ' (ascendancy)' : ''),
+        ], $nodes);
     }
 
     /**

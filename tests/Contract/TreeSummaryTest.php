@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\SharedTree;
+use App\Tree\TreeIndex;
 use App\Tree\TreeSnapshot;
 use App\Tree\TreeSummaryBuilder;
 use Illuminate\Support\Facades\Cache;
@@ -145,4 +146,12 @@ test('the shared page server-renders a machine-readable summary a raw fetch can 
         ->toContain('Infernalist')
         ->toContain('Raw Destruction')
         ->toContain("Zealot's Oath");
+});
+
+test('the published tree tells ascendancy passives from the main tree', function () {
+    $notables = array_filter(app(TreeIndex::class)->nodes(), static fn (array $node): bool => $node['kind'] === 'notable');
+    $ascendancy = array_filter($notables, static fn (array $node): bool => $node['ascendancy']);
+
+    expect($ascendancy)->not->toBeEmpty()
+        ->and(count($ascendancy))->toBeLessThan(count($notables));
 });
