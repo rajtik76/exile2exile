@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Log;
  * documented exception to the project's GGPK-only rule: which unique has which mods is not
  * in GGG's own data files.
  */
-#[Signature('poe2:sync-pob-uniques')]
+#[Signature('poe2:sync-pob-uniques {--complete : Fail without writing anything when any file could not be synced}')]
 #[Description('Refresh the cached Path of Building unique-item mods')]
 class SyncPobUniques extends Command
 {
@@ -48,8 +48,8 @@ class SyncPobUniques extends Command
                     $parsed[] = ['file' => $file['name'], 'unique' => $unique];
                 }
             } catch (\Throwable $e) {
-                // Isolate a per-file failure so the rest of the sync still completes - a
-                // partial snapshot (missing one item class) is better than none at all.
+                // Isolate a per-file failure so the rest of the sync still completes: the
+                // uniques of the failed one are kept from the last snapshot below.
                 $failed++;
                 $this->error("  Failed to sync \"{$file['name']}\": {$e->getMessage()}");
                 report($e);
@@ -64,14 +64,29 @@ class SyncPobUniques extends Command
             return self::FAILURE;
         }
 
+        if ($failed > 0 && $this->option('complete')) {
+            $this->error("{$failed} of ".count($files).' source files failed, most likely an outage at GitHub. Nothing was written - try again later.');
+
+            return self::FAILURE;
+        }
+
+        $previous = $store->read();
+        $kept = 0;
+
+        // Which file a unique came from is not kept, so every one missing now is taken for
+        // the failed file's. One removed upstream goes with the next sync without failures.
+        if ($failed > 0) {
+            $synced = count($uniques);
+            $uniques += $previous['uniques'] ?? [];
+            $kept = count($uniques) - $synced;
+        }
+
         // A parse-format mismatch upstream (a renamed prefix, a restructured block) can make
         // every file "succeed" over HTTP while yielding far fewer uniques than before - a
         // silent snapshot collapse the per-file try/catch above can't see. Refuse to overwrite
         // a healthy snapshot with a suspiciously small one; the app keeps serving the last
         // known-good data (a unique with no synced mods yet just renders without them, same
         // as before this feature existed) instead of losing most of its unique catalogue.
-        $previous = $store->read();
-
         if ($previous !== null && $previous['uniques'] !== []) {
             $maxDropRatio = config()->float('poe.pob_uniques.max_drop_ratio');
             $minAcceptable = (int) ceil(count($previous['uniques']) * (1 - $maxDropRatio));
@@ -91,7 +106,7 @@ class SyncPobUniques extends Command
         $ref = $this->resolveSourceRef($source);
         $store->write($uniques, $ref);
 
-        $this->info(sprintf('%d unique(s) cached from %d file(s)%s.', count($uniques), count($files), $failed > 0 ? ", {$failed} file(s) failed" : ''));
+        $this->info(sprintf('%d unique(s) cached from %d file(s)%s.', count($uniques), count($files), $failed > 0 ? ", {$failed} file(s) failed, {$kept} unique(s) kept from the last sync" : ''));
         $this->reportTextSkills($store);
 
         return self::SUCCESS;

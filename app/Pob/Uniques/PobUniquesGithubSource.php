@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Pob\Uniques;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 /**
  * Lists and fetches the `.lua` files under PoB's `Data/Uniques` directory from GitHub - the
@@ -20,6 +23,9 @@ use RuntimeException;
  */
 final class PobUniquesGithubSource
 {
+    /** @var list<int> */
+    private const array RETRY_DELAYS_MS = [500, 2000];
+
     /**
      * The commit SHA the configured ref currently resolves to - the persisted snapshot
      * records this (not the mutable ref name) so a bad sync can be traced to the exact
@@ -114,11 +120,10 @@ final class PobUniquesGithubSource
     {
         $token = config()->string('services.github.token');
 
-        $request = Http::withHeaders([
+        $request = $this->client()->withHeaders([
             'Accept' => 'application/vnd.github+json',
             'X-GitHub-Api-Version' => '2022-11-28',
-            'User-Agent' => 'ExileToExile-pob-uniques-sync',
-        ])->connectTimeout(5)->timeout(30);
+        ]);
 
         return $token === '' ? $request : $request->withToken($token);
     }
@@ -126,8 +131,23 @@ final class PobUniquesGithubSource
     /** Used for raw-content downloads. Deliberately carries no auth token. */
     private function rawClient(): PendingRequest
     {
-        return Http::withHeaders([
-            'User-Agent' => 'ExileToExile-pob-uniques-sync',
-        ])->connectTimeout(5)->timeout(30);
+        return $this->client();
+    }
+
+    /**
+     * Tries again when GitHub is briefly down or busy; the last answer is the caller's to
+     * read, whatever it is.
+     */
+    private function client(): PendingRequest
+    {
+        return Http::withHeaders(['User-Agent' => 'ExileToExile-pob-uniques-sync'])
+            ->connectTimeout(5)
+            ->timeout(30)
+            ->retry(
+                self::RETRY_DELAYS_MS,
+                when: static fn (Throwable $e): bool => $e instanceof ConnectionException
+                    || ($e instanceof RequestException && ($e->response->serverError() || $e->response->tooManyRequests())),
+                throw: false,
+            );
     }
 }

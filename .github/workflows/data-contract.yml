@@ -203,7 +203,7 @@ jobs:
       - name: Sync PoB uniques
         env:
           GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: php artisan poe2:sync-pob-uniques
+        run: php artisan poe2:sync-pob-uniques --complete
 
       # On data of another extractor a failure only warns: the data is about to be
       # replaced, but until then production runs this code on it.
@@ -337,7 +337,7 @@ jobs:
       - name: Sync PoB uniques
         env:
           GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: php artisan poe2:sync-pob-uniques
+        run: php artisan poe2:sync-pob-uniques --complete
 
       - name: Contract tests (real data)
         run: php artisan test --parallel --testsuite=Contract

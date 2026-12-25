@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Pob\Uniques\PobUniqueStore;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 function fakePobUniquesRepo(): void
 {
@@ -30,6 +31,7 @@ function fakePobUniquesRepo(): void
 }
 
 beforeEach(function () {
+    Sleep::fake();
     fakePobUniquesRoot();
 });
 
@@ -107,8 +109,13 @@ test('it fails without overwriting when the directory listing is empty', functio
     expect(app(PobUniqueStore::class)->read())->toBeNull();
 });
 
-test('a single failed file does not abort the whole sync', function () {
+/** A repo of two files, `broken.lua` answering with the given responses in turn. */
+function fakePobUniquesRepoWithBrokenFile(array $answers): void
+{
     Http::preventStrayRequests();
+
+    $broken = Http::sequence();
+    array_walk($answers, fn (array $answer) => $broken->push(...$answer));
 
     Http::fake([
         'api.github.com/repos/*/contents/*' => Http::response([
@@ -116,22 +123,64 @@ test('a single failed file does not abort the whole sync', function () {
             ['type' => 'file', 'name' => 'broken.lua', 'download_url' => 'https://raw.example/broken.lua'],
         ]),
         'api.github.com/repos/*/commits/*' => Http::response(['sha' => 'fakecommit123']),
-        'raw.example/helmet.lua' => Http::response(<<<'LUA'
-            return {
-            [[
-            Constricting Command
-            Viper Cap
-            UniqueIncreasedLife1
-            ]],
-            }
-            LUA),
-        'raw.example/broken.lua' => Http::response('', 500),
+        'raw.example/helmet.lua' => Http::response("return {\n[[\nConstricting Command\nViper Cap\nUniqueIncreasedLife1\n]],\n}"),
+        'raw.example/broken.lua' => $broken,
     ]);
+}
+
+function storedUnique(string $name, string $mod): array
+{
+    return ['unique' => $name, 'base' => 'Viper Cap', 'explicits' => [['id' => $mod]]];
+}
+
+test('the uniques of a file that failed are kept from the last sync', function () {
+    fakePobUniquesRepoWithBrokenFile(array_fill(0, 3, ['', 503]));
+    app(PobUniqueStore::class)->write([
+        'Constricting Command' => storedUnique('Constricting Command', 'OldMod1'),
+        'Skysliver' => storedUnique('Skysliver', 'UniqueShock1'),
+    ], 'before');
 
     $this->artisan('poe2:sync-pob-uniques')->assertSuccessful();
 
-    $snapshot = app(PobUniqueStore::class)->read();
-    expect($snapshot['uniques'])->toHaveKey('Constricting Command');
+    $uniques = app(PobUniqueStore::class)->read()['uniques'];
+
+    expect($uniques['Skysliver']['explicits'])->toBe([['id' => 'UniqueShock1']])
+        // One that synced is the new one.
+        ->and($uniques['Constricting Command']['explicits'])->toBe([['id' => 'UniqueIncreasedLife1']]);
+});
+
+test('a unique gone upstream goes with a sync that had no failure', function () {
+    config()->set('poe.pob_uniques.max_drop_ratio', 0.5);
+    fakePobUniquesRepo();
+    app(PobUniqueStore::class)->write([
+        'Constricting Command' => storedUnique('Constricting Command', 'OldMod1'),
+        'Skysliver' => storedUnique('Skysliver', 'UniqueShock1'),
+    ], 'before');
+
+    $this->artisan('poe2:sync-pob-uniques')->assertSuccessful();
+
+    expect(app(PobUniqueStore::class)->read()['uniques'])->toHaveKeys(['Constricting Command'])->not->toHaveKey('Skysliver');
+});
+
+test('a failed file does not abort the first sync, unless all of them are asked for', function () {
+    fakePobUniquesRepoWithBrokenFile(array_fill(0, 6, ['', 503]));
+
+    $this->artisan('poe2:sync-pob-uniques', ['--complete' => true])
+        ->expectsOutputToContain('1 of 2 source files failed')
+        ->assertFailed();
+    expect(app(PobUniqueStore::class)->read())->toBeNull();
+
+    $this->artisan('poe2:sync-pob-uniques')->assertSuccessful();
+    expect(app(PobUniqueStore::class)->read()['uniques'])->toHaveKey('Constricting Command');
+});
+
+test('a file that is briefly unavailable is asked for again, a missing one is not', function () {
+    fakePobUniquesRepoWithBrokenFile([['', 503], ["return {\n[[\nSkysliver\nWinged Spear\nUniqueShock1\n]],\n}", 200], ['', 404]]);
+
+    $this->artisan('poe2:sync-pob-uniques', ['--complete' => true])->assertSuccessful();
+    expect(app(PobUniqueStore::class)->read()['uniques'])->toHaveKeys(['Constricting Command', 'Skysliver']);
+
+    $this->artisan('poe2:sync-pob-uniques', ['--complete' => true])->assertFailed();
 });
 
 test('the snapshot records the resolved commit sha, not the mutable ref', function () {
