@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support\Planner\Matching;
+
+use App\Pob\Data\EquippedItem;
+use App\Pob\ModCatalogue;
+
+/**
+ * Places the affixes an item names by id (Path of Building's "Prefix: " and "Suffix: "
+ * lines, see {@see EquippedItem::$affixes}) on the lines they show. A hybrid's lines may
+ * stand apart, and two affixes may be worded alike: each takes the lines closest to the
+ * rolls it is exported with. What it leaves is for {@see AffixMatcher} to explain.
+ */
+final readonly class NamedAffixMatcher
+{
+    /** Where PoB places a roll it exports no position for. */
+    private const float DEFAULT_POSITION = 0.5;
+
+    public function __construct(private ModCatalogue $mods) {}
+
+    /**
+     * @param  list<string>  $lines
+     * @param  list<array{id: string, positions: list<float>}>  $affixes
+     * @param  list<string>  $allowed  the ids of the affixes that go on the item
+     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes it takes
+     * @return array{MatchContext, list<string>} the item with its named affixes on, and the lines left
+     */
+    public function place(array $lines, array $affixes, array $allowed, array $limits): array
+    {
+        $context = new MatchContext;
+        $allowed = array_flip($allowed);
+
+        foreach ($affixes as $affix) {
+            $mod = isset($allowed[$affix['id']]) ? $this->mods->resolve($affix['id']) : null;
+
+            // An affix the planner's own rules refuse stays a line of text.
+            if ($mod === null
+                || $mod['stats'] === []
+                || $context->counts[$mod['type']] >= $limits[$mod['type']]
+                || array_intersect($mod['families'], $context->families) !== []) {
+                continue;
+            }
+
+            $match = $this->closest($lines, $mod['stats'], $mod['rolls'], $affix['positions']);
+
+            if ($match === null) {
+                continue;
+            }
+
+            $context->counts[$mod['type']]++;
+            $context->families = [...$context->families, ...$mod['families']];
+            $context->stats[] = [
+                'modId' => $affix['id'],
+                'values' => $match['values'],
+                'text' => implode("\n", array_intersect_key($lines, array_flip($match['lines']))),
+            ];
+            $lines = array_diff_key($lines, array_flip($match['lines']));
+        }
+
+        return [$context, array_values($lines)];
+    }
+
+    /**
+     * The lines that show the affix, one per stat, whose values are the nearest to its rolls.
+     *
+     * @param  array<int, string>  $lines
+     * @param  list<string>  $stats
+     * @param  list<array{stat: string, min: int, max: int}>  $rolls
+     * @param  list<float>  $positions
+     * @return array{lines: list<int>, values: list<int|float>}|null
+     */
+    private function closest(array $lines, array $stats, array $rolls, array $positions): ?array
+    {
+        $best = null;
+
+        foreach ($this->arrangements($lines, array_map(ModLineText::template(...), $stats)) as $arrangement) {
+            $shown = ModLineText::numbers(implode("\n", array_map(static fn (int $line): string => $lines[$line], $arrangement)));
+            $values = AffixMatcher::canonicalValues($rolls, $shown, quality: false);
+
+            if ($values === null) {
+                continue;
+            }
+
+            $distance = self::distance($rolls, $values, $positions);
+
+            if ($best === null || $distance < $best['distance']) {
+                $best = ['lines' => $arrangement, 'values' => $values, 'distance' => $distance];
+            }
+        }
+
+        return $best === null ? null : ['lines' => $best['lines'], 'values' => $best['values']];
+    }
+
+    /**
+     * Every way to give each template a line of its own.
+     *
+     * @param  array<int, string>  $lines
+     * @param  list<string>  $templates
+     * @return list<list<int>>
+     */
+    private function arrangements(array $lines, array $templates): array
+    {
+        $arrangements = [[]];
+
+        foreach ($templates as $template) {
+            $fits = array_keys(array_filter($lines, static fn (string $line): bool => ModLineText::template($line) === $template));
+            $extended = [];
+
+            foreach ($arrangements as $arrangement) {
+                foreach (array_diff($fits, $arrangement) as $line) {
+                    $extended[] = [...$arrangement, $line];
+                }
+            }
+
+            $arrangements = $extended;
+        }
+
+        return $arrangements;
+    }
+
+    /**
+     * @param  list<array{stat: string, min: int, max: int}>  $rolls
+     * @param  list<int|float>  $values
+     * @param  list<float>  $positions
+     */
+    private static function distance(array $rolls, array $values, array $positions): float
+    {
+        $distance = 0.0;
+        $next = 0;
+
+        foreach ($rolls as $i => $roll) {
+            if ($roll['min'] === $roll['max']) {
+                continue;
+            }
+
+            $position = $positions[$next++] ?? self::DEFAULT_POSITION;
+            $distance += abs($values[$i] - ($roll['min'] + $position * ($roll['max'] - $roll['min'])));
+        }
+
+        return $distance;
+    }
+}

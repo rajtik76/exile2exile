@@ -435,6 +435,7 @@ final class PobPlanMapper
             $this->icons->augmentTags($item->baseType, $runes),
             $rarity,
             $item->itemLevel,
+            $item->affixes,
         );
 
         return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];

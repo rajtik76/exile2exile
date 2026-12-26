@@ -557,6 +557,7 @@ final class PobImport implements BuildDecoder
             corrupted: $corrupted,
             variantSelection: $variantSelection,
             sanctified: in_array('Sanctified', $rawModLines, true),
+            affixes: $this->parseAffixes($lines),
             enchants: $enchants,
         );
     }
@@ -594,6 +595,32 @@ final class PobImport implements BuildDecoder
         }
 
         return str_contains($match[1], '{rune}');
+    }
+
+    /**
+     * The affixes a crafted item names, e.g. `Prefix: {range:0.5,0.636}AddedLightningDamage8`.
+     *
+     * @param  list<string>  $lines
+     * @return list<array{id: string, positions: list<float>}>
+     */
+    private function parseAffixes(array $lines): array
+    {
+        $affixes = [];
+
+        foreach ($lines as $line) {
+            if (preg_match('/^(?:Prefix|Suffix): ((?:\{[^}]*\})*)(\w+)$/', $line, $match) !== 1 || $match[2] === 'None') {
+                continue;
+            }
+
+            $affixes[] = [
+                'id' => $match[2],
+                'positions' => preg_match('/\{range:([^}]+)\}/', $match[1], $range) === 1
+                    ? array_map(floatval(...), explode(',', $range[1]))
+                    : [],
+            ];
+        }
+
+        return $affixes;
     }
 
     /**

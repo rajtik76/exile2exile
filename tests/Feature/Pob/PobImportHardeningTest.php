@@ -121,7 +121,8 @@ it('reads what a crafted item names and what was added to it', function () {
 
     [$amulet, $belt] = $import->fromXml($xml)->items;
 
-    expect($amulet->enchants)->toBe(['Allocates Heavy Frost'])
+    expect($amulet->affixes)->toBe([['id' => 'AddedColdDamage9', 'positions' => [0.5, 0.25]]])
+        ->and($amulet->enchants)->toBe(['Allocates Heavy Frost'])
         ->and($amulet->implicitMods())->toBe(['12% increased Rarity of Items found'])
         ->and($amulet->explicitMods())->toBe(['+15 to Strength'])
         ->and($amulet->sanctified)->toBeTrue()

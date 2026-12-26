@@ -32,10 +32,14 @@ final readonly class AffixMatcher
      */
     private const float MAX_CATALYST_QUALITY = 2.0;
 
+    private NamedAffixMatcher $named;
+
     public function __construct(
         private ModCatalogue $mods,
         private AggregateSplitter $splitter = new AggregateSplitter,
-    ) {}
+    ) {
+        $this->named = new NamedAffixMatcher($mods);
+    }
 
     /**
      * Match an item's rendered lines against the affixes its base can carry. $catalyst
@@ -48,15 +52,17 @@ final readonly class AffixMatcher
      * @param  list<string>  $augmentTags  the tags the item's runes give it
      * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      * @param  ?int  $itemLevel  the item's level, by which a summed line is told from a tier above it
+     * @param  list<array{id: string, positions: list<float>}>  $affixes  the affixes the item names itself, placed first
      * @return array{stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
      */
-    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = []): array
     {
         if ($limits['prefix'] + $limits['suffix'] === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines];
         }
 
         $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity);
+        [$placed, $lines] = $this->named->place($lines, $affixes, array_column($candidates, 'id'), $limits);
 
         // Desecrated, essence and genesis-tree affixes reach a base only through
         // crafting, so they must not compete with naturally rolling affixes: the
@@ -98,10 +104,10 @@ final readonly class AffixMatcher
 
         // A tier above the item's level is more likely two lower mods added together, but real
         // items do have such tiers: a split stands only where it costs no other line its mod.
-        [$context, $left] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: false);
+        [$context, $left] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: false, placed: $placed);
 
         if ($itemLevel !== null) {
-            [$splitContext, $splitLeft] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: true);
+            [$splitContext, $splitLeft] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: true, placed: $placed);
 
             if (count($splitLeft) <= count($left)) {
                 [$context, $left] = [$splitContext, $splitLeft];
@@ -121,14 +127,21 @@ final readonly class AffixMatcher
             ));
         }
 
-        // Freeze every matched line into a full snapshot now, while the catalogue lookup
-        // is still cheap and certain - nothing downstream ever resolves a modId again.
-        $stats = array_map(
+        return ['stats' => $this->snapshots($context), 'dropped' => $unmatched];
+    }
+
+    /**
+     * Every placed affix as a full snapshot, taken while the catalogue lookup is still
+     * cheap and certain - nothing downstream ever resolves a modId again.
+     *
+     * @return list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
+     */
+    private function snapshots(MatchContext $context): array
+    {
+        return array_map(
             fn (array $stat): array => $this->mods->modSnapshot($stat['modId'], $stat['values'], $stat['text']),
             $context->stats,
         );
-
-        return ['stats' => $stats, 'dropped' => $unmatched];
     }
 
     /**
@@ -143,9 +156,9 @@ final readonly class AffixMatcher
      * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      * @return array{MatchContext, list<string>}
      */
-    private function place(array $pending, array $unmatched, array $lines, array $candidates, array $limits, ?int $itemLevel, bool $splitAboveLevel): array
+    private function place(array $pending, array $unmatched, array $lines, array $candidates, array $limits, ?int $itemLevel, bool $splitAboveLevel, MatchContext $placed): array
     {
-        $context = new MatchContext;
+        $context = clone $placed;
         $spawnLevels = array_column($candidates, 'spawnLevel', 'id');
         $aboveLevel = [];
 
@@ -392,7 +405,7 @@ final readonly class AffixMatcher
      * @param  list<int|float>  $values
      * @return list<int|float>|null
      */
-    private static function canonicalValues(array $rolls, array $values, bool $quality): ?array
+    public static function canonicalValues(array $rolls, array $values, bool $quality): ?array
     {
         if (count($values) > count($rolls)) {
             return null;
