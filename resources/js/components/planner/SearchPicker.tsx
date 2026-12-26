@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Button from '@/components/planner/Button';
-import { TextInput } from '@/components/planner/ui/Field';
 import { PopoverCard } from '@/components/planner/ui/Overlay';
+import Button from '@/components/ui/button';
+import { TextInput } from '@/components/ui/field';
 import { useKeyboardList } from '@/lib/useKeyboardList';
 import { cn } from '@/lib/utils';
 
@@ -231,7 +231,7 @@ export default function SearchPicker<T>({
     }, [results, highlightKey]);
 
     const card = (
-        <PopoverCard className={cn('w-full p-2', className)}>
+        <PopoverCard className={cn('w-full p-2.5', className)}>
             <div className="mb-2 flex items-center gap-1.5">
                 <TextInput
                     autoFocus
@@ -248,7 +248,10 @@ export default function SearchPicker<T>({
 
             {header}
 
-            <div ref={listRef} className="max-h-64 overflow-y-auto">
+            <div
+                ref={listRef}
+                className="max-h-64 scroll-quiet overflow-y-auto"
+            >
                 {loading && results.length === 0 && (
                     <p className="pl-text-xs px-1 py-2 text-[var(--pl-muted)]">
                         {loadingText}

@@ -311,7 +311,7 @@ export default function PlannerEquipment({
                         }}
                         // Shown while the pointer is on the item (or the button has the focus),
                         // always where there is no pointer to hover with (planner-clear-slot, app.css).
-                        className={`planner-clear-slot absolute ${SLOT_CORNER_TOP} z-[61] flex size-5 items-center justify-center rounded-[2px] bg-stone-900 text-blood-lit shadow-[inset_0_0_0_1px_var(--color-blood),0_1px_4px_rgba(0,0,0,0.6)] transition hover:bg-blood hover:text-white`}
+                        className={`planner-clear-slot absolute ${SLOT_CORNER_TOP} z-[61] flex size-5 items-center justify-center rounded-[2px] bg-ink text-blood-lit shadow-[inset_0_0_0_1px_var(--color-blood),0_1px_4px_rgba(0,0,0,0.6)] transition hover:bg-blood hover:text-white`}
                     >
                         <svg
                             aria-hidden

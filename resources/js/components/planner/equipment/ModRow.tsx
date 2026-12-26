@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import Button from '@/components/planner/Button';
 import {
+    EDITOR_ROW,
     MOD_COLOR,
     MOD_TYPE_STYLE,
 } from '@/components/planner/equipment/style';
 import ModPicker from '@/components/planner/ModPicker';
 import type { ModPickerItem } from '@/components/planner/ModPicker';
+import Button from '@/components/ui/button';
 import type { ItemMod } from '@/types/planner';
 
 /** A muted colour for a stat the catalogue couldn't match - a plain-text line, not a
@@ -47,7 +48,7 @@ export default function ModRow({
 
     return (
         <div className="relative">
-            <div className="flex items-start gap-2 rounded-[var(--pl-radius)] border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] px-2 py-1.5">
+            <div className={`flex items-start gap-2 ${EDITOR_ROW}`}>
                 <span
                     className="pl-text-2xs mt-1 rounded-[2px] px-1 py-px font-semibold tabular-nums"
                     style={
@@ -69,7 +70,7 @@ export default function ModRow({
                     {(stat.text ?? '').split('\n').map((line, index) => (
                         <p
                             key={index}
-                            className="pl-text-sm"
+                            className="mod-line"
                             style={{
                                 color: matched ? MOD_COLOR : UNMATCHED_COLOR,
                             }}

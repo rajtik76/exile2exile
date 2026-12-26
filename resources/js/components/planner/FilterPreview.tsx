@@ -126,7 +126,7 @@ export default function FilterPreview({
 
     return (
         <div
-            className="relative overflow-hidden border border-line"
+            className="relative overflow-hidden border border-pewter-900"
             style={{
                 backgroundImage: `url(${ground})`,
                 backgroundSize: 'cover',

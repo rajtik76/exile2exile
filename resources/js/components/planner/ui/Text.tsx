@@ -3,12 +3,13 @@ import { cn } from '@/lib/utils';
 /**
  * Shared planner typography primitives - the eyebrow, field label, headings and
  * hairline divider. Fontin carries headings and section labels (its own small
- * caps, never letter-spaced capitals); anything small is the UI face. Use these
+ * caps, never letter-spaced capitals). Use these
  * instead of ad-hoc spans so every surface reads identically.
  */
 
-/** Small label over a form field or a group: UI face, never capitals. */
-export const LABEL_CLASS = 'pl-text-xs font-medium text-[var(--pl-muted)]';
+/** Small label over a form field or a group, in the face's own small caps. */
+export const LABEL_CLASS =
+    'font-label text-[15px] leading-tight tracking-[0.06em] text-pewter-300';
 
 /** Section label in the face's own small caps (e.g. "Build planner"). */
 export function Eyebrow({

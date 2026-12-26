@@ -24,6 +24,7 @@ import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsC
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
+import { buttonClass } from '@/components/ui/button';
 import { ascendancySkillIds, itemSkillIds } from '@/lib/ascendancySkills';
 import {
     classPortraitUrl,
@@ -202,8 +203,8 @@ export default function PlannerShow({
                                     {versionedEyebrow('Build guide', version)}
                                 </Eyebrow>
                                 {build.className && (
-                                    <p className="pl-text-sm mt-1">
-                                        <span className="font-semibold text-[var(--pl-text-strong)]">
+                                    <p className="pl-text-lg mt-1">
+                                        <span className="text-[var(--pl-text-strong)]">
                                             {build.className}
                                         </span>
                                         {ascendancyName && (
@@ -258,7 +259,7 @@ export default function PlannerShow({
                             <SocketedSupportsProvider
                                 groups={section.gems.groups ?? []}
                             >
-                                <div className="flex flex-col gap-4">
+                                <div className="flex flex-col gap-6">
                                     {SECTION_KEYS.map((key) => (
                                         <ReadSection
                                             key={`${sectionKey}:${key}`}
@@ -326,7 +327,7 @@ export default function PlannerShow({
                                 </p>
                                 <Link
                                     href={planner.create.url()}
-                                    className="btn btn-iron"
+                                    className={buttonClass()}
                                 >
                                     Start a build plan
                                 </Link>
@@ -385,7 +386,7 @@ function ArchiveNotice({ slug }: { slug: string }) {
                 </p>
                 <Link
                     href={planner.convert.url(slug)}
-                    className="btn btn-iron shrink-0"
+                    className={buttonClass({ className: 'shrink-0' })}
                 >
                     Convert to current version
                 </Link>

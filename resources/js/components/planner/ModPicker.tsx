@@ -262,7 +262,7 @@ export default function ModPicker({
             ]}
             renderOption={(option) =>
                 option.kind === 'text' ? (
-                    <span className="pl-text-sm min-w-0 flex-1 text-[var(--pl-muted)] italic">
+                    <span className="min-w-0 flex-1 text-bone italic">
                         Use as typed: “{option.text}”
                     </span>
                 ) : (
@@ -274,7 +274,7 @@ export default function ModPicker({
                             {option.group.type === 'prefix' ? 'P' : 'S'}
                             {option.tier.tier ?? ''}
                         </span>
-                        <span className="pl-text-xs min-w-0 flex-1 break-words text-[var(--pl-text)]">
+                        <span className="mod-line min-w-0 flex-1 break-words">
                             {option.tier.stats.join(', ')}
                         </span>
                         {CRAFT_BADGES.map(([key, label, color]) =>
@@ -291,7 +291,7 @@ export default function ModPicker({
                                 </span>
                             ) : null,
                         )}
-                        <span className="pl-text-2xs mt-0.5 shrink-0 py-px whitespace-nowrap text-[var(--pl-faint)]">
+                        <span className="pl-text-sm shrink-0 py-px whitespace-nowrap text-mist">
                             lvl {option.tier.level}
                         </span>
                     </>

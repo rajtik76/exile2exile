@@ -38,7 +38,7 @@ export default function PriorityStrip({
         : undefined;
 
     return (
-        <div className="flex max-w-full flex-wrap items-center justify-center gap-y-2 border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] px-4 py-2.5">
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-y-2 border-y border-[var(--pl-panel-border)] px-4 py-2.5">
             <span className={`${LABEL_CLASS} mr-2 shrink-0`}>Chase order</span>
             {items.map(({ slot, item }, index) => {
                 const reference = item.base

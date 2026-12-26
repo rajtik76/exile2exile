@@ -8,7 +8,6 @@ import {
     versionedEyebrow,
 } from '@/components/build/GameVersion';
 import BuildClassGallery from '@/components/planner/BuildClassGallery';
-import Button from '@/components/planner/Button';
 import DroppedModsNotice from '@/components/planner/DroppedModsNotice';
 import MarkdownField from '@/components/planner/MarkdownField';
 import { ModsProvider } from '@/components/planner/ModsContext';
@@ -24,10 +23,11 @@ import ScrollToTop from '@/components/planner/ScrollToTop';
 import SectionEditor from '@/components/planner/SectionEditor';
 import SharePanel from '@/components/planner/SharePanel';
 import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
-import { TextInput } from '@/components/planner/ui/Field';
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow } from '@/components/planner/ui/Text';
+import Button from '@/components/ui/button';
+import { TextInput } from '@/components/ui/field';
 import { useRequestOnce } from '@/hooks/use-request-once';
 import { track } from '@/lib/analytics';
 import {
@@ -960,7 +960,7 @@ function PlannerEdit({
                                 {pageMode === 'create' && (
                                     <div className="mb-8 flex justify-center">
                                         <Button
-                                            variant="ghost"
+                                            variant="primary"
                                             onClick={() => setShowImport(true)}
                                         >
                                             Import from Path of Building
@@ -1006,8 +1006,8 @@ function PlannerEdit({
                                                     )}
                                                 </Eyebrow>
                                                 {/* The locked class/ascendancy - change it via New build. */}
-                                                <p className="pl-text-sm mt-1">
-                                                    <span className="font-semibold text-[var(--pl-text-strong)]">
+                                                <p className="pl-text-lg mt-1">
+                                                    <span className="text-[var(--pl-text-strong)]">
                                                         {build.className}
                                                     </span>
                                                     {selectedAscName && (
@@ -1038,7 +1038,7 @@ function PlannerEdit({
                                                     }}
                                                     placeholder="Name your build…"
                                                     maxLength={120}
-                                                    className="pl-text-2xl mt-10 !rounded-none !border-0 !border-b !border-line-strong !bg-transparent !px-0 !pt-1 !pb-2 font-display !shadow-none [word-spacing:-0.1em] placeholder:text-[var(--pl-muted)] focus-visible:!border-ember-400 sm:placeholder:text-[var(--pl-faint)]"
+                                                    className="pl-text-2xl mt-8 pb-2"
                                                 />
                                                 {formErrors.title && (
                                                     <p className="pl-text-sm mt-1 text-[var(--pl-danger-lit)]">
@@ -1121,7 +1121,7 @@ function PlannerEdit({
                                 <SocketedSupportsProvider
                                     groups={currentSection.gems.groups ?? []}
                                 >
-                                    <div className="flex flex-col gap-4">
+                                    <div className="flex flex-col gap-6">
                                         {SECTION_KEYS.map((key) => (
                                             <SectionEditor
                                                 key={`${sectionKey}:${key}`}

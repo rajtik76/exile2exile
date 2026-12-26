@@ -45,7 +45,7 @@ export default function PrioritySelector({
 
     // The small hint shown while the pointer is over the square (the item card is hidden).
     const hint = (
-        <span className="pl-text-sm pointer-events-none absolute right-0 bottom-full z-[65] mb-1.5 hidden border border-line-strong bg-stone-700 px-2.5 py-1 font-normal whitespace-nowrap text-[var(--pl-text-strong)] shadow-[0_10px_24px_-8px_#000] group-focus-within/prio:block group-hover/prio:block">
+        <span className="pl-text-sm pointer-events-none absolute right-0 bottom-full z-[65] mb-1.5 hidden border border-pewter-700 bg-stone-900 px-2.5 py-1 font-normal whitespace-nowrap text-[var(--pl-text-strong)] shadow-[0_10px_24px_-8px_#000] group-focus-within/prio:block group-hover/prio:block">
             {priority !== null ? `Priority #${priority}` : 'Set priority'}
         </span>
     );
@@ -130,10 +130,10 @@ function PriorityMenu({
                                 onClick={() => onPick(value)}
                                 className={`pl-text-2xs flex size-6 items-center justify-center rounded-[var(--pl-radius)] tabular-nums transition ${
                                     isCurrent
-                                        ? 'bg-stone-700 font-semibold text-paper shadow-[inset_0_-2px_0_var(--color-ember-500)]'
+                                        ? 'bg-stone-900 font-semibold text-paper shadow-[inset_0_-2px_0_var(--color-ember-500)]'
                                         : disabled
                                           ? 'cursor-not-allowed text-[var(--pl-faint)] opacity-50'
-                                          : 'text-[var(--pl-text)] hover:bg-stone-800 hover:text-paper'
+                                          : 'text-[var(--pl-text)] hover:bg-stone-900 hover:text-paper'
                                 }`}
                             >
                                 {value}
@@ -145,7 +145,7 @@ function PriorityMenu({
                     <button
                         type="button"
                         onClick={() => onPick(null)}
-                        className="pl-text-2xs mt-1.5 w-full rounded-[var(--pl-radius)] px-1 py-1 text-center text-[var(--pl-muted)] transition-colors hover:bg-stone-800 hover:text-paper"
+                        className="pl-text-2xs mt-1.5 w-full rounded-[var(--pl-radius)] px-1 py-1 text-center text-[var(--pl-muted)] transition-colors hover:bg-stone-900 hover:text-paper"
                     >
                         Clear priority
                     </button>

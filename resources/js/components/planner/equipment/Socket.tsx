@@ -1,7 +1,8 @@
 import { SocketIcon } from '@/components/build/ItemDisplay';
-import Button from '@/components/planner/Button';
+import { EDITOR_ROW } from '@/components/planner/equipment/style';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
+import Button from '@/components/ui/button';
 import { refKey } from '@/lib/planReferences';
 import type { RuneRef } from '@/types/planner';
 
@@ -28,7 +29,7 @@ export default function Socket({
     // right beside the row.
     return (
         <div className="relative">
-            <div className="flex items-center gap-2 rounded-[var(--pl-radius)] border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] p-1.5">
+            <div className={`flex items-center gap-2 ${EDITOR_ROW}`}>
                 {/* The rune's own art (soul-core icon); an empty ring for a blank socket. */}
                 <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--pl-radius)] bg-[var(--pl-input-bg)]">
                     {reference?.icon ? (
@@ -43,7 +44,7 @@ export default function Socket({
                     )}
                 </span>
 
-                <span className="pl-text-sm min-w-0 flex-1 truncate">
+                <span className="min-w-0 flex-1 truncate text-[17px] text-paper">
                     {reference?.name ?? (
                         <span className="text-[var(--pl-muted)]">
                             Empty socket

@@ -7,6 +7,7 @@ import {
 } from '@/components/build/GameVersion';
 import { BAR_GUTTER, LABEL, Medallion } from '@/components/passive-tree/chrome';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
+import Button, { buttonClass } from '@/components/ui/button';
 import { resolveClassId } from '@/lib/classCatalog';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
@@ -203,15 +204,14 @@ export function JsonCopyButton({ url }: { url: string }) {
 
     return (
         <span className="relative inline-flex">
-            <button
-                type="button"
+            <Button
                 onClick={copyJson}
                 disabled={copying}
                 aria-label="Copy build JSON"
-                className="btn btn-plain btn-display disabled:cursor-wait"
+                className="disabled:cursor-wait"
             >
                 JSON
-            </button>
+            </Button>
             {feedback !== null && (
                 <span
                     role="status"
@@ -245,7 +245,7 @@ function ArchiveNotice({
             </p>
             <Link
                 href={tree.url({ query: { from: slug } })}
-                className="btn btn-sm btn-iron shrink-0"
+                className={buttonClass({ size: 'sm', className: 'shrink-0' })}
             >
                 Convert to current version
             </Link>

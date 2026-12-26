@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { Medallion } from '@/components/passive-tree/chrome';
+import { buttonClass } from '@/components/ui/button';
 import UnlockGate from '@/components/UnlockGate';
 import { track } from '@/lib/analytics';
 import shared from '@/routes/shared';
@@ -23,7 +24,7 @@ export default function TreeUnlock({
                 backLink={
                     <a
                         href={shared.show.url({ sharedTree: slug })}
-                        className="btn btn-plain btn-display"
+                        className={buttonClass()}
                     >
                         Back to the build
                     </a>

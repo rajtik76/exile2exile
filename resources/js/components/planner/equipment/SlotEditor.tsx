@@ -2,7 +2,6 @@ import { TooltipText } from '@poe2-toolkit/tooltip-react';
 import { Fragment, useState } from 'react';
 import { SocketCluster } from '@/components/build/ItemDisplay';
 import AddButton from '@/components/planner/AddButton';
-import Button from '@/components/planner/Button';
 import {
     resolveRunes,
     toDisplayItem,
@@ -27,7 +26,10 @@ import {
 } from '@/components/planner/equipment/itemEdits';
 import ModRow from '@/components/planner/equipment/ModRow';
 import Socket from '@/components/planner/equipment/Socket';
-import { MOD_TYPE_STYLE } from '@/components/planner/equipment/style';
+import {
+    EDITOR_ROW,
+    MOD_TYPE_STYLE,
+} from '@/components/planner/equipment/style';
 import TextStatRow from '@/components/planner/equipment/TextStatRow';
 import UniqueChoicePicker from '@/components/planner/equipment/UniqueChoicePicker';
 import UniqueModRow from '@/components/planner/equipment/UniqueModRow';
@@ -36,14 +38,15 @@ import type { ModPickerItem } from '@/components/planner/ModPicker';
 import { useMods } from '@/components/planner/ModsContext';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
+import { Modal } from '@/components/planner/ui/Overlay';
+import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import Button from '@/components/ui/button';
 import {
     INPUT_CLASS,
     NumberField,
     SelectInput,
     TextInput,
-} from '@/components/planner/ui/Field';
-import { Modal } from '@/components/planner/ui/Overlay';
-import { Divider, LABEL_CLASS } from '@/components/planner/ui/Text';
+} from '@/components/ui/field';
 import type { EnchantOption } from '@/lib/enchantOptions';
 import { itemProblems, problemMessages } from '@/lib/itemAssembly';
 import { AFFIX_RARITIES, deriveRarity, itemRarity } from '@/lib/itemRarity';
@@ -79,7 +82,7 @@ import type {
     UniqueModValue,
 } from '@/types/planner';
 
-const NUMBER_INPUT = `${INPUT_CLASS} pl-text-sm px-2 py-1`;
+const NUMBER_INPUT = INPUT_CLASS;
 
 const SECTION_LABEL = `${LABEL_CLASS} mb-1.5`;
 
@@ -128,17 +131,15 @@ function FlagToggle({
             title={title}
             onClick={() => onToggle(!active)}
             aria-pressed={active}
-            className="pl-text-xs rounded-[var(--pl-radius)] border px-2 py-0.5 font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+            className="px-1.5 py-0.5 font-display text-base transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-50"
             style={
                 active
                     ? {
                           color,
-                          borderColor: `${color}66`,
-                          backgroundColor: `${color}1f`,
+                          boxShadow: `inset 0 -2px 0 ${color}`,
                       }
                     : {
                           color: 'var(--pl-muted)',
-                          borderColor: 'var(--pl-input-border)',
                       }
             }
         >
@@ -529,7 +530,7 @@ export default function SlotEditor({
                     long scroll) the top and bottom bars stick, keeping the slot name
                     and the Done/Clear actions reachable without scroll-hunting. On
                     sm+ they scroll with the card as before. */}
-                <div className="z-20 flex items-center gap-3 border-b border-line bg-[var(--pl-panel)] px-4 py-3 max-sm:sticky max-sm:top-0">
+                <div className="z-20 flex items-center gap-3 border-b border-pewter-900 bg-[var(--pl-panel)] px-4 py-3 max-sm:sticky max-sm:top-0">
                     {/* Below sm the full art column (a fixed 11rem wide) has nowhere to
                         go next to the form - it's hidden there (see the row below), so
                         its only trace on mobile is this header thumbnail instead. */}
@@ -564,6 +565,8 @@ export default function SlotEditor({
                             className="relative flex flex-1 items-center justify-center rounded-[var(--pl-radius)] border bg-[var(--pl-input-bg)] p-2"
                             style={{
                                 borderColor: `${rarityColor}aa`,
+                                // The item stands in a glow of its rarity.
+                                backgroundImage: `radial-gradient(circle 9rem at center, ${rarityColor}40, transparent)`,
                                 minHeight: '12rem',
                             }}
                         >
@@ -577,7 +580,7 @@ export default function SlotEditor({
                                 <span className="flex flex-col items-center gap-2 px-3 text-center">
                                     <span
                                         aria-hidden
-                                        className="font-display text-6xl leading-none text-line-strong"
+                                        className="font-display text-6xl leading-none text-pewter-700"
                                     >
                                         ?
                                     </span>
@@ -650,7 +653,7 @@ export default function SlotEditor({
                                 {item.base && (
                                     <div className="flex items-center gap-1.5">
                                         <span
-                                            className="pl-text-sm min-w-0 flex-1 truncate"
+                                            className="min-w-0 flex-1 truncate font-display text-[24px] leading-[1.2]"
                                             style={{ color: rarityColor }}
                                         >
                                             {reference?.name ?? item.base.id}
@@ -683,7 +686,7 @@ export default function SlotEditor({
 
                             {/* A jewel in a jewel socket keeps its base and affixes alone. */}
                             {!slot.basesOnly && (
-                                <div className="flex items-end gap-2">
+                                <div className="flex flex-wrap items-end gap-x-3 gap-y-2 sm:flex-nowrap">
                                     <label className="min-w-0 flex-1">
                                         <p className={SECTION_LABEL}>Name</p>
                                         <TextInput
@@ -709,7 +712,7 @@ export default function SlotEditor({
                                             className={NUMBER_INPUT}
                                         />
                                     </label>
-                                    <div className="flex shrink-0 flex-wrap gap-1 pb-1">
+                                    <div className="flex shrink-0 flex-wrap gap-1 pb-1 max-sm:-ml-1.5 max-sm:w-full">
                                         {/* A stored flag the base cannot have stays shown, to turn off. */}
                                         {(canBeCorrupted || item.corrupted) && (
                                             <FlagToggle
@@ -758,7 +761,7 @@ export default function SlotEditor({
 
                             {!isUnique && item.base && (
                                 <div className="flex items-center gap-2">
-                                    <p className={SECTION_LABEL}>Rarity</p>
+                                    <p className={LABEL_CLASS}>Rarity</p>
                                     <div className="flex gap-1">
                                         {AFFIX_RARITIES.map((option) => {
                                             const below =
@@ -840,7 +843,7 @@ export default function SlotEditor({
                             show in the game's augmented blue. */}
                             {weaponLines.length > 0 && (
                                 <>
-                                    <Divider />
+                                    <div className="h-px rule-pewter" />
                                     <EditorSection label="Weapon">
                                         <div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
                                             {weaponLines.map((line) => (
@@ -848,11 +851,11 @@ export default function SlotEditor({
                                                     key={line.label}
                                                     className="flex items-baseline justify-between gap-2"
                                                 >
-                                                    <span className="pl-text-xs text-[var(--pl-muted)]">
+                                                    <span className="text-bone">
                                                         {line.label}
                                                     </span>
                                                     <span
-                                                        className="pl-text-sm"
+                                                        className="text-[17px]"
                                                         style={{
                                                             color: line.modified
                                                                 ? AUGMENTED_COLOR
@@ -868,7 +871,9 @@ export default function SlotEditor({
                                 </>
                             )}
 
-                            {!slot.basesOnly && <Divider />}
+                            {!slot.basesOnly && (
+                                <div className="h-px rule-pewter" />
+                            )}
 
                             {!slot.basesOnly && (
                                 <EditorSection
@@ -881,7 +886,7 @@ export default function SlotEditor({
                                                 key={field.key}
                                                 className="flex min-w-0 items-center gap-1.5"
                                             >
-                                                <span className="pl-text-xs shrink-0 basis-24 text-[var(--pl-muted)]">
+                                                <span className="shrink-0 basis-24 text-bone">
                                                     {field.label}
                                                 </span>
                                                 <NumberField
@@ -900,7 +905,7 @@ export default function SlotEditor({
                                         ))}
                                         {catalysts.length > 0 && (
                                             <label className="flex min-w-0 items-center gap-1.5">
-                                                <span className="pl-text-xs shrink-0 text-[var(--pl-muted)]">
+                                                <span className="shrink-0 text-bone">
                                                     Catalyst
                                                 </span>
                                                 <SelectInput
@@ -938,7 +943,7 @@ export default function SlotEditor({
                             values instead (see UniqueModRow). */}
                             {!isUnique && implicits.length > 0 && (
                                 <>
-                                    <Divider />
+                                    <div className="h-px rule-pewter" />
                                     <EditorSection
                                         label="Implicit"
                                         defaultOpen={wide}
@@ -947,7 +952,7 @@ export default function SlotEditor({
                                             {implicits.map((line, index) => (
                                                 <p
                                                     key={index}
-                                                    className="pl-text-sm whitespace-pre-line text-[#7f8aa3]"
+                                                    className="mod-line whitespace-pre-line"
                                                 >
                                                     {line}
                                                 </p>
@@ -960,7 +965,7 @@ export default function SlotEditor({
 
                         {(enchants.length > 0 || takesEnchants) && (
                             <>
-                                <Divider />
+                                <div className="h-px rule-pewter" />
                                 <EditorSection label="Enchantments">
                                     <div className="flex flex-col gap-1.5">
                                         {enchants.map((row) => (
@@ -1075,7 +1080,7 @@ export default function SlotEditor({
                                 (reference?.definition?.choices?.length ?? 0) >
                                     0) && (
                                 <>
-                                    <Divider />
+                                    <div className="h-px rule-pewter" />
                                     <EditorSection label="Modifiers">
                                         {reference?.definition?.choices
                                             ?.length ? (
@@ -1130,7 +1135,7 @@ export default function SlotEditor({
                                         {tooltipData &&
                                             uniqueSkillLines.length > 0 && (
                                                 <TooltipText
-                                                    className="mt-2"
+                                                    className="granted-skill-lines mt-2 px-1.5"
                                                     lines={uniqueSkillLines}
                                                     data={tooltipData}
                                                     artUrl={tooltipArtUrl}
@@ -1149,7 +1154,7 @@ export default function SlotEditor({
                         >
                             {showMods && (
                                 <>
-                                    <Divider />
+                                    <div className="h-px rule-pewter" />
                                     <EditorSection
                                         label="Modifiers"
                                         meta={`${modCounts.prefix}/${affixCaps.prefixes} prefix · ${modCounts.suffix}/${affixCaps.suffixes} suffix`}
@@ -1178,7 +1183,7 @@ export default function SlotEditor({
                                                                     }}
                                                                 />
                                                                 <span
-                                                                    className="pl-text-xs font-medium"
+                                                                    className="font-label text-base tracking-[0.06em]"
                                                                     style={{
                                                                         color: MOD_TYPE_STYLE
                                                                             .suffix
@@ -1295,7 +1300,7 @@ export default function SlotEditor({
                             {!slot.basesOnly &&
                                 (maxSockets > 0 || item.sockets.length > 0) && (
                                     <>
-                                        <Divider />
+                                        <div className="h-px rule-pewter" />
                                         <EditorSection
                                             label="Rune sockets"
                                             meta={`${item.sockets.length}/${maxSockets}`}
@@ -1379,7 +1384,7 @@ export default function SlotEditor({
 
                             {jewelRows > 0 && (
                                 <>
-                                    <Divider />
+                                    <div className="h-px rule-pewter" />
                                     <EditorSection
                                         label="Jewel sockets"
                                         meta={`${(item.jewels ?? []).filter(Boolean).length}/${jewelSockets}`}
@@ -1396,7 +1401,7 @@ export default function SlotEditor({
                                                     return (
                                                         <div
                                                             key={index}
-                                                            className="flex items-center justify-between gap-2 rounded-[var(--pl-radius)] border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] px-2 py-1.5"
+                                                            className={`flex items-center justify-between gap-2 ${EDITOR_ROW}`}
                                                         >
                                                             <span
                                                                 className="pl-text-sm"
@@ -1482,7 +1487,7 @@ export default function SlotEditor({
                     </ul>
                 )}
 
-                <div className="z-20 mt-auto flex items-center justify-between border-t border-line bg-void px-4 py-3 max-sm:sticky max-sm:bottom-0">
+                <div className="z-20 mt-auto flex items-center justify-between border-t border-pewter-900 bg-ink px-4 py-3 max-sm:sticky max-sm:bottom-0">
                     <Button variant="danger" size="sm" onClick={onClear}>
                         Clear slot
                     </Button>

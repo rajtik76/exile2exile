@@ -1,7 +1,7 @@
 import { ClassPortrait } from '@/components/build/classPortrait';
 import { MEDALLION } from '@/components/passive-tree/chrome';
-import Button from '@/components/planner/Button';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
+import Button from '@/components/ui/button';
 import { useClassCatalog } from '@/lib/classCatalog';
 import type { PlanBuild } from '@/types/planner';
 

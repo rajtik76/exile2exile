@@ -17,13 +17,6 @@ export const ICON_STROKE = 1.6;
 export const FOCUS_RING =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400';
 
-/**
- * A control floating over the canvas: flat stone behind a strong line border,
- * with the shadow only floating layers carry.
- */
-export const PLAQUE =
-    'rounded-[2px] border border-line-strong bg-stone-900/95 p-1 shadow-lg shadow-black/45 backdrop-blur-sm';
-
 /** Colour treatment of a quiet control inside a plaque or a field. */
 const SEGMENT_TONE = `text-slate transition-colors duration-[120ms] hover:bg-stone-700 hover:text-paper ${FOCUS_RING}`;
 

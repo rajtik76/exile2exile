@@ -63,9 +63,7 @@ test('copies the token verbatim (no origin prefix) to the clipboard', () => {
         />,
     );
 
-    // The three Copy buttons, in row order: public, edit link, token.
-    const copyButtons = screen.getAllByRole('button', { name: 'Copy' });
-    fireEvent.click(copyButtons[2]);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy edit token' }));
 
     expect(writeText).toHaveBeenCalledWith('s3cr3t-token');
 });
@@ -80,7 +78,7 @@ test('copies a link as an absolute URL', () => {
         />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy public link' }));
 
     expect(writeText).toHaveBeenCalledWith(
         `${window.location.origin}/t/abc123`,

@@ -6,6 +6,7 @@ import {
     ICON_SEGMENT,
     LABEL,
 } from '@/components/passive-tree/chrome';
+import Button from '@/components/ui/button';
 import type {
     ChangedNode,
     DroppedNode,
@@ -72,14 +73,13 @@ export function TreeConversionReport({
 
                 <div className="flex shrink-0 items-center gap-2">
                     {hasDetails ? (
-                        <button
-                            type="button"
+                        <Button
+                            size="sm"
                             onClick={() => setOpen((value) => !value)}
                             aria-expanded={open}
-                            className="btn btn-sm btn-iron"
                         >
                             {open ? 'Hide details' : 'Details'}
-                        </button>
+                        </Button>
                     ) : null}
                     <button
                         type="button"

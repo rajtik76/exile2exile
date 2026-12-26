@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import AddButton from '@/components/planner/AddButton';
-import { SegmentedControl } from '@/components/planner/Button';
+import { SegmentedControl } from '@/components/ui/button';
 import { nextPhaseTab } from '@/lib/planner';
 import type { PlanMode, PlanTab } from '@/types/planner';
 
@@ -140,7 +140,7 @@ export default function PhaseTabs({
                         onClick={() => setHidden(true)}
                         title="Hide phases"
                         aria-label="Hide phases"
-                        className="absolute top-full left-1/2 inline-flex -translate-x-1/2 items-center justify-center rounded-b-[2px] border border-t-0 border-pewter-700 bg-stone-800 px-5 py-1 text-slate transition-colors duration-[120ms] outline-none hover:border-ember-400 hover:text-ember-300 focus-visible:ring-2 focus-visible:ring-[var(--pl-ring)]"
+                        className="absolute top-full left-1/2 inline-flex -translate-x-1/2 items-center justify-center rounded-b-[2px] border border-t-0 border-pewter-700 bg-ink px-5 py-1 text-pewter-300 transition-colors duration-[120ms] outline-none hover:border-ember-400 hover:text-ember-300 focus-visible:ring-2 focus-visible:ring-[var(--pl-ring)]"
                     >
                         <svg
                             viewBox="0 0 16 16"
@@ -165,7 +165,7 @@ export default function PhaseTabs({
                         type="button"
                         onClick={() => setHidden(false)}
                         title="Show phases"
-                        className="inline-flex h-[30px] items-center gap-2 rounded-[2px] border border-pewter-700 bg-stone-800 px-3.5 font-label text-[15px] tracking-[0.06em] text-paper shadow-[0_8px_20px_-8px_rgba(0,0,0,0.85)] transition-colors duration-[120ms] outline-none hover:border-ember-400 focus-visible:ring-2 focus-visible:ring-[var(--pl-ring)]"
+                        className="inline-flex h-[30px] items-center gap-2 rounded-[2px] border border-pewter-700 bg-ink px-3.5 font-display text-[17px] text-paper shadow-[0_8px_20px_-8px_rgba(0,0,0,0.85)] transition-colors duration-[120ms] outline-none hover:border-ember-400 focus-visible:ring-2 focus-visible:ring-[var(--pl-ring)]"
                     >
                         <svg
                             viewBox="0 0 16 16"
@@ -195,8 +195,8 @@ export default function PhaseTabs({
 }
 
 /**
- * One phase tab - a bordered box whose active state matches the segmented controls
- * (lifted stone, ember underline). While
+ * One phase tab - its name over the ember underline of the segmented controls while
+ * active. While
  * editing, any phase (base or custom) takes an inline name input, so "Act I" etc. are
  * just prefilled defaults the author can rename. Small ‹/› arrows reorder the phase
  * and a ✕ removes it (as long as at least one phase remains).
@@ -224,14 +224,12 @@ function PhaseChip({
     onMove: (direction: 'left' | 'right') => void;
     onRemove: () => void;
 }) {
-    const frame = active
-        ? 'border-line-strong bg-stone-700 shadow-[inset_0_-2px_0_var(--color-ember-500)]'
-        : 'border-line hover:border-line-strong';
-    const text = active ? 'text-paper' : 'text-slate hover:text-paper';
+    const frame = active ? '[background:var(--mark-ember)]' : '';
+    const text = active ? 'text-paper' : 'text-mist hover:text-paper';
 
     return (
         <div
-            className={`relative inline-flex items-center rounded-[2px] border transition-colors duration-[120ms] ${frame} ${removable ? 'pr-6' : ''}`}
+            className={`relative inline-flex items-center transition-colors duration-[120ms] ${frame} ${removable ? 'pr-6' : ''}`}
         >
             {editable && (canMoveLeft || canMoveRight) && (
                 <span className="flex items-center pl-1">
@@ -272,13 +270,13 @@ function PhaseChip({
                     placeholder="Phase name"
                     maxLength={60}
                     style={{ width: `${Math.max(tab.label.length, 4)}ch` }}
-                    className={`pl-text-sm box-content bg-transparent px-[0.75em] py-[0.25em] font-medium outline-none ${text}`}
+                    className={`pl-text-lg box-content bg-transparent px-[0.6em] py-[0.2em] font-display outline-none ${text}`}
                 />
             ) : (
                 <button
                     type="button"
                     onClick={onSelect}
-                    className={`pl-text-sm px-[0.75em] py-[0.25em] font-medium transition ${text}`}
+                    className={`pl-text-lg px-[0.6em] py-[0.2em] font-display transition ${text}`}
                 >
                     {tab.label || 'Untitled'}
                 </button>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SpriteIcon } from '@/components/build/tooltip';
-import { SegmentedControl } from '@/components/planner/Button';
 import SearchPicker from '@/components/planner/SearchPicker';
+import { SegmentedControl } from '@/components/ui/button';
 import type { PlanReference } from '@/lib/planReferences';
 import planner from '@/routes/planner';
 

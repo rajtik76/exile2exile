@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import Button from '@/components/planner/Button';
-import { TextArea } from '@/components/planner/ui/Field';
 import { Panel } from '@/components/planner/ui/Panel';
+import Button from '@/components/ui/button';
+import { TextArea } from '@/components/ui/field';
 import { track } from '@/lib/analytics';
 import { xsrfToken } from '@/lib/csrf';
 import { isPobbinLink, looksImportable } from '@/lib/pobCode';
@@ -145,7 +145,7 @@ export default function PobImportPanel({
     return (
         <Panel
             title="Import from Path of Building"
-            className="border-0 before:hidden"
+            className="px-5 before:hidden"
             action={
                 <button
                     type="button"

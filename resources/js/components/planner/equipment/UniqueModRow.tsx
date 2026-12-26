@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { FocusEvent } from 'react';
-import { MOD_COLOR } from '@/components/planner/equipment/style';
+import { EDITOR_ROW, MOD_COLOR } from '@/components/planner/equipment/style';
+import { INPUT_CLASS } from '@/components/ui/field';
 import type { UniqueModLine } from '@/lib/planReferences';
 import { uniqueModTokens } from '@/lib/uniqueModLines';
+import { cn } from '@/lib/utils';
 
 /**
  * A bounded value input for one rolled unique-mod value. Decimal-capable (unlike the
@@ -104,14 +106,14 @@ function UniqueModValueInput({
                         event.preventDefault();
                     }
                 }}
-                className={`pl-text-sm w-14 rounded-[var(--pl-radius)] border px-1 py-0.5 text-center outline-none focus-visible:border-[var(--pl-focus)] ${
-                    invalid
-                        ? 'border-[var(--pl-danger)] bg-[var(--pl-danger-soft)] text-[var(--pl-danger-lit)]'
-                        : 'border-[var(--pl-input-border)] bg-[var(--pl-input-bg)] text-[#a9c0ec]'
-                }`}
+                className={cn(
+                    INPUT_CLASS,
+                    'inline-block w-14 border-pewter-500 px-1 py-0 text-center text-lg',
+                    invalid && 'field-line-bad text-blood-lit',
+                )}
             />
             <span
-                className="pl-text-2xs"
+                className="pl-text-sm"
                 style={{
                     color: invalid ? 'var(--pl-danger-lit)' : 'var(--pl-faint)',
                 }}
@@ -151,12 +153,14 @@ export default function UniqueModRow({
     }
 
     return (
-        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 rounded-[var(--pl-radius)] border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] px-2 py-1.5">
+        <div
+            className={`flex flex-wrap items-center gap-x-1 gap-y-1 ${EDITOR_ROW}`}
+        >
             {uniqueModTokens(line).map((token, tokenIndex) =>
                 token.kind === 'text' ? (
                     <span
                         key={tokenIndex}
-                        className="pl-text-sm whitespace-pre-line"
+                        className="mod-line whitespace-pre-line"
                         style={{ color: MOD_COLOR }}
                     >
                         {token.text}

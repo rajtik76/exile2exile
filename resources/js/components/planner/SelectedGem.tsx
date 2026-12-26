@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import Button from '@/components/planner/Button';
-import { SelectInput } from '@/components/planner/ui/Field';
 import { BottomSheet } from '@/components/planner/ui/Overlay';
+import Button from '@/components/ui/button';
+import { SelectInput } from '@/components/ui/field';
 
 /** A place the picked gem can go to, and what takes it there. */
 export interface GemDestination {
@@ -144,9 +144,9 @@ export default function SelectedGem({
             ref={barRef}
             role="group"
             aria-label={`Selected gem: ${name}`}
-            className="sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-2 border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] p-2"
+            className="sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-2 border border-pewter-700 bg-ink p-2"
         >
-            <span className="pl-text-sm min-w-0 flex-1 truncate font-semibold text-[var(--pl-text-strong)]">
+            <span className="pl-text-lg min-w-0 flex-1 truncate px-1 text-[var(--pl-text-strong)]">
                 {name}
             </span>
             {actions}

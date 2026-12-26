@@ -1,24 +1,43 @@
 import { cn } from '@/lib/utils';
 
-type Variant = 'primary' | 'ghost' | 'danger' | 'done';
+type Variant = 'primary' | 'ghost' | 'danger' | 'destroy' | 'done';
 type Size = 'sm' | 'md';
 
 /**
- * Copper is the one main action of a screen, iron every ordinary button, danger
- * the destructive one; `done` is iron confirming a finished action (copied).
+ * Copper is the one main action of a screen; every other button is only its
+ * words, red for the destructive ones. `destroy` frames the final, irreversible
+ * step. `done` confirms a finished action (copied).
  */
 const VARIANTS: Record<Variant, string> = {
     primary: 'btn-copper',
-    ghost: 'btn-iron',
-    danger: 'btn-danger',
-    done: 'btn-iron border-verdigris text-verdigris',
+    ghost: 'btn-plain',
+    danger: 'btn-plain btn-danger',
+    destroy: 'btn-danger',
+    done: 'btn-plain text-verdigris',
 };
 
+/** The classes of a {@link Button}, for a link that looks like one. */
+export function buttonClass({
+    variant = 'ghost',
+    size = 'md',
+    className,
+}: {
+    variant?: Variant;
+    size?: Size;
+    className?: string;
+} = {}): string {
+    return cn(
+        'btn btn-display',
+        VARIANTS[variant],
+        size === 'sm' && 'btn-sm',
+        className,
+    );
+}
+
 /**
- * The single button used across the build planner, so Save, "Add entry", delete
- * and every toggle share one look - the shared `.btn` classes of the working
- * tier. `active` applies the pressed state (for toggles); `icon` makes a square
- * icon button.
+ * The single button used across the tools, so Save, "Add entry", delete and every
+ * toggle share one look. `active` applies the pressed state (for toggles); `icon`
+ * makes a square icon button.
  */
 export default function Button({
     variant = 'ghost',
@@ -42,14 +61,7 @@ export default function Button({
         <button
             type={type}
             aria-pressed={active || undefined}
-            className={cn(
-                'btn',
-                VARIANTS[variant],
-                active && 'btn-on',
-                size === 'sm' && 'btn-sm',
-                icon && 'size-7 p-0',
-                className,
-            )}
+            className={buttonClass({ variant, size, className: cn(active && 'btn-on', icon && 'size-7 p-0', className) })}
             {...props}
         >
             {leadingPlus && (
@@ -72,7 +84,7 @@ export default function Button({
 
 /**
  * A segmented control (Phases/No tabs, Edit/Preview, Skill/Support, type filter):
- * one sunken group, the active option lifted with an ember underline.
+ * words parted by hairlines, the active one over an ember underline.
  */
 export function SegmentedControl<T extends string>({
     options,

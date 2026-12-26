@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
-import Button, { SegmentedControl } from '@/components/planner/Button';
+import Button, { SegmentedControl } from '@/components/ui/button';
 
 test('Button applies the variant class and defaults to type=button', () => {
     render(<Button variant="primary">Save</Button>);

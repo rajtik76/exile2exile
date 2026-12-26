@@ -453,9 +453,9 @@ export default function ReferenceTooltip({
                         tree with this notable highlighted, so the reader sees where
                         it sits at a glance. */}
                         {type === 'notable' && reference?.id && (
-                            <div className="mt-2 overflow-hidden border border-line-strong bg-stone-900/95 shadow-2xl backdrop-blur-sm">
+                            <div className="mt-2 overflow-hidden border border-pewter-700 bg-ink/95 shadow-2xl backdrop-blur-sm">
                                 <div
-                                    className="border-b border-line px-4 py-2 font-label text-[15px] tracking-[0.06em]"
+                                    className="border-b border-pewter-900 px-4 py-2 font-label text-[15px] tracking-[0.06em]"
                                     style={{ color }}
                                 >
                                     Tree location

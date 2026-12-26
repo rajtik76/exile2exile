@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * The one panel used across the build planner - build description, every section,
- * the loot filter. It is the working-tier `.panel`: flat stone, a line border and
- * the pewter rule on top. A section title renders the `.panel-head` bar (pewter
- * diamond, small-caps label); `collapsible` adds a chevron toggle.
+ * The one section used across the build planner - build description, every content
+ * group, the loot filter. No box: a pewter rule opens it, a display-face title names
+ * it and the content takes the full width. `collapsible` adds a chevron toggle.
  */
 export function Panel({
     title,
@@ -34,15 +33,17 @@ export function Panel({
     const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
     return (
-        <section className={cn('panel flex flex-col', className)}>
+        <section
+            className={cn(
+                "relative flex flex-col pt-5 pb-4 before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:content-[''] before:rule-pewter",
+                className,
+            )}
+        >
             {title && (
-                <div
-                    className={cn(
-                        'panel-head sm:px-5',
-                        collapsed && 'border-b-0',
-                    )}
-                >
-                    <h2 className="min-w-0">{title}</h2>
+                <div className="flex items-center gap-3">
+                    <h2 className="min-w-0 font-display text-[26px] leading-[1.2] text-paper">
+                        {title}
+                    </h2>
                     {action && <div className="ml-auto">{action}</div>}
                     {collapsible && (
                         <button
@@ -51,7 +52,7 @@ export function Panel({
                             aria-label={collapsed ? 'Expand' : 'Collapse'}
                             aria-expanded={!collapsed}
                             className={cn(
-                                'inline-flex size-6 items-center justify-center rounded-[2px] text-mist transition-colors duration-[120ms] hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400',
+                                'inline-flex size-6 items-center justify-center rounded-[2px] text-pewter-300 transition-colors duration-[120ms] hover:text-ember-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400',
                                 action ? 'ml-1.5' : 'ml-auto',
                             )}
                         >
@@ -77,7 +78,8 @@ export function Panel({
             {!collapsed && (
                 <div
                     className={cn(
-                        'flex flex-1 flex-col p-4 sm:p-5',
+                        'flex flex-1 flex-col',
+                        title && 'pt-4',
                         !overflowVisible && 'overflow-hidden',
                         bodyClassName,
                     )}

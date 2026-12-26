@@ -1,11 +1,7 @@
 import { ArrowUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-    FOCUS_RING,
-    ICON_STROKE,
-    PLAQUE,
-} from '@/components/passive-tree/chrome';
+import { FOCUS_RING, ICON_STROKE } from '@/components/passive-tree/chrome';
 import { useHydrated } from '@/hooks/use-hydrated';
 
 /** How far down the page the reader must scroll before the button appears. */
@@ -17,7 +13,7 @@ const SHOW_AFTER_PX = 480;
  * quick way up short of the browser's own scrollbar. A floating plaque like the tree
  * controls. Rendered through a portal straight into `<body>` so its stacking order
  * never depends on a page ancestor (the site footer, painted later in the DOM, would
- * otherwise sit above it despite a higher z-index of its own).
+ * otherwise sit above it despite a higher z-index of its own). Dialogs open above it.
  */
 export default function ScrollToTop() {
     const hydrated = useHydrated();
@@ -52,7 +48,7 @@ export default function ScrollToTop() {
             aria-label="Back to top"
             aria-hidden={!visible}
             tabIndex={visible ? 0 : -1}
-            className={`${PLAQUE} ${FOCUS_RING} fixed right-4 bottom-4 z-[9999] grid size-11 place-items-center text-slate transition-[opacity,color,border-color] duration-[120ms] hover:border-ember-400 hover:text-ember-300 sm:right-6 sm:bottom-6 ${
+            className={`${FOCUS_RING} fixed right-4 bottom-4 z-[150] grid size-11 place-items-center rounded-[2px] border border-pewter-700 bg-ink/95 text-pewter-300 shadow-lg shadow-black/45 transition-[opacity,color,border-color] duration-[120ms] hover:border-ember-400 hover:text-ember-300 sm:right-6 sm:bottom-6 ${
                 visible ? 'opacity-100' : 'pointer-events-none opacity-0'
             }`}
         >

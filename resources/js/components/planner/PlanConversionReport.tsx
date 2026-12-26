@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { gameVersionLabel } from '@/components/build/GameVersion';
-import Button from '@/components/planner/Button';
 import { Panel } from '@/components/planner/ui/Panel';
+import Button from '@/components/ui/button';
 import type { PlanTreeReport } from '@/lib/planMigration';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
 

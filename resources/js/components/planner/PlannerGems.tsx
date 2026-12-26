@@ -17,8 +17,8 @@ import SelectedGem from '@/components/planner/SelectedGem';
 import type { GemDestination } from '@/components/planner/SelectedGem';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import ToggleAllSkills from '@/components/planner/ToggleAllSkills';
-import { INPUT_CLASS, NumberField } from '@/components/planner/ui/Field';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import { INPUT_CLASS, NumberField } from '@/components/ui/field';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useWidth } from '@/hooks/use-width';
 import { ascendancyGroups } from '@/lib/ascendancySkills';
@@ -441,10 +441,7 @@ export default function PlannerGems({
                                 )
                             }
                             placeholder="Any"
-                            className={cn(
-                                INPUT_CLASS,
-                                'pl-text-sm w-16 px-2 py-1',
-                            )}
+                            className={cn(INPUT_CLASS, 'w-16')}
                         />
                     </label>
                     <span className="pl-text-sm text-[var(--pl-muted)]">

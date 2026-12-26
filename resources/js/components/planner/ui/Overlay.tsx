@@ -72,9 +72,9 @@ export function Modal({
         >
             <div
                 className={cn(
-                    'dialog w-full max-w-3xl',
+                    'dialog w-full max-w-3xl bg-ink',
                     fullScreenMobile &&
-                        'max-sm:min-h-dvh max-sm:max-w-none max-sm:border-0',
+                        'max-sm:min-h-dvh max-sm:max-w-none max-sm:border-0 max-sm:before:inset-x-0',
                     className,
                 )}
                 onClick={(event) => event.stopPropagation()}
@@ -125,7 +125,7 @@ export function BottomSheet({
                 onClick={(event) => event.stopPropagation()}
             >
                 <div className="flex items-center gap-2 border-b border-[var(--pl-divider)] py-1 pr-1 pl-4">
-                    <span className="min-w-0 flex-1 truncate font-label text-lg text-[var(--pl-text-strong)]">
+                    <span className="min-w-0 flex-1 truncate font-display text-xl text-[var(--pl-text-strong)]">
                         {title}
                     </span>
                     <button

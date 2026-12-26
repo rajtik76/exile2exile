@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import Button, { SegmentedControl } from '@/components/planner/Button';
 import FilterPreview from '@/components/planner/FilterPreview';
 import { Panel } from '@/components/planner/ui/Panel';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import Button, { buttonClass, SegmentedControl } from '@/components/ui/button';
 import { track } from '@/lib/analytics';
 
 export type FilterThemePayload = {
@@ -139,7 +139,7 @@ export default function FilterPanel({
                                         className={`size-1.5 rotate-45 ${
                                             index <= activeLevel.level
                                                 ? 'bg-ember-500'
-                                                : 'bg-line-strong'
+                                                : 'bg-pewter-900'
                                         }`}
                                     />
                                 ),
@@ -227,7 +227,7 @@ export default function FilterPanel({
                                 strictness: activeLevel.value,
                             })
                         }
-                        className="btn btn-copper"
+                        className={buttonClass({ variant: 'primary' })}
                     >
                         Download filter
                     </a>

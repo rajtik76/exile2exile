@@ -1,6 +1,6 @@
 import type { UniqueDefinition } from '@poe2-toolkit/item-core';
-import { SelectInput } from '@/components/planner/ui/Field';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import { SelectInput } from '@/components/ui/field';
 import { validPicks } from '@/lib/uniqueItems';
 import type { ItemPlan } from '@/types/planner';
 

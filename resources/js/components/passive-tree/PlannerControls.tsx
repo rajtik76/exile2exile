@@ -3,6 +3,8 @@ import { ChevronDown, Link2, Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GameVersionBadge } from '@/components/build/GameVersion';
 import TreeSharePanel from '@/components/passive-tree/TreeSharePanel';
+import Button from '@/components/ui/button';
+import { TextField } from '@/components/ui/field';
 import {
     BAR_GUTTER,
     ClearGlyph,
@@ -159,23 +161,21 @@ function EditorActions({
 }) {
     return (
         <div className="ml-auto flex items-center gap-4">
-            <button
-                type="button"
+            <Button
                 onClick={onTogglePanel}
                 aria-expanded={panelOpen}
                 title="Public link, edit link and token"
-                className="btn btn-plain btn-display aria-expanded:text-ember-300"
+                className="aria-expanded:text-ember-300"
             >
                 Links
-            </button>
-            <button
-                type="button"
+            </Button>
+            <Button
+                variant="primary"
                 onClick={onSave}
                 disabled={saving || !canSave || (!dirty && !saveError)}
-                className="btn btn-copper btn-display"
             >
                 {saving ? 'Saving…' : saved ? 'Saved ✓' : 'Save changes'}
-            </button>
+            </Button>
 
             {saveError && (
                 <p
@@ -228,25 +228,27 @@ function BuildImporter({
 }) {
     return (
         <div className="relative flex w-full flex-wrap items-center gap-x-5 gap-y-2.5 lg:w-auto lg:min-w-0 lg:flex-1 lg:flex-nowrap">
-            <div className="field-line min-w-0 basis-full lg:flex-1 lg:basis-auto">
-                <Link2
-                    size={18}
-                    strokeWidth={ICON_STROKE}
-                    className="shrink-0"
-                    aria-hidden="true"
-                />
-                <input
-                    value={code}
-                    onChange={(event) => onCode(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                            onLoad();
-                        }
-                    }}
-                    placeholder="Paste a Path of Building 2 code or pobb.in link…"
-                    aria-label="Path of Building 2 code or pobb.in link"
-                    spellCheck={false}
-                />
+            <TextField
+                className="min-w-0 basis-full lg:flex-1 lg:basis-auto"
+                icon={
+                    <Link2
+                        size={18}
+                        strokeWidth={ICON_STROKE}
+                        className="shrink-0"
+                        aria-hidden="true"
+                    />
+                }
+                value={code}
+                onChange={(event) => onCode(event.target.value)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                        onLoad();
+                    }
+                }}
+                placeholder="Paste a Path of Building 2 code or pobb.in link…"
+                aria-label="Path of Building 2 code or pobb.in link"
+                spellCheck={false}
+            >
                 {code !== '' && (
                     <button
                         type="button"
@@ -258,24 +260,23 @@ function BuildImporter({
                         <ClearGlyph />
                     </button>
                 )}
-            </div>
-            <button
-                type="button"
+            </TextField>
+            <Button
                 onClick={onLoad}
                 disabled={loading || code.trim() === ''}
-                className="btn btn-plain btn-display flex-1 lg:flex-none"
+                className="flex-1 lg:flex-none"
             >
                 {loading ? 'Reading…' : 'Load build'}
-            </button>
-            <button
-                type="button"
+            </Button>
+            <Button
+                variant="primary"
                 onClick={onSave}
                 disabled={!canSave || saving}
                 title="Save this tree and get its public link and edit token"
-                className="btn btn-copper btn-display flex-1 lg:flex-none"
+                className="flex-1 lg:flex-none"
             >
                 {saving ? 'Saving…' : 'Save & share'}
-            </button>
+            </Button>
 
             {error && <p className={`${FIELD_ERROR} left-0`}>{error}</p>}
 

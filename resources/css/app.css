@@ -322,6 +322,13 @@
         #998371 90%,
         transparent
     );
+    --mark-ember: linear-gradient(
+            90deg,
+            transparent,
+            var(--color-ember-500),
+            transparent
+        )
+        center bottom / calc(100% - 12px) 2px no-repeat;
     --chamfer: polygon(
         6px 0,
         calc(100% - 6px) 0,
@@ -422,6 +429,20 @@
 
     .btn-plain:hover:not(:disabled) {
         color: var(--color-ember-300);
+    }
+
+    .btn-sm.btn-display {
+        font-size: 16px;
+    }
+
+    .btn-plain.btn-danger {
+        border-color: transparent;
+        color: var(--color-blood-lit);
+    }
+
+    .btn-plain.btn-danger:hover:not(:disabled) {
+        background: none;
+        color: #ffab9f;
     }
 
     .btn-copper {
@@ -666,35 +687,40 @@
         border-left-color: var(--color-verdigris);
     }
 
-    /* A switch between a few states: the active segment is lifted stone with
-       an ember underline. Also the look of any pressed toggle button. */
+    /* A switch between a few states: words parted by hairlines, the active one
+       over an ember underline that fades at both ends. Also the look of any
+       pressed toggle button. */
     .seg {
         display: inline-flex;
         flex-wrap: wrap;
-        padding: 2px;
-        border: 1px solid var(--color-line);
-        border-radius: 2px;
-        background: var(--color-void);
+        /* Hides the hairline of a button that opens a wrapped row. */
+        overflow-x: clip;
     }
 
     .seg > button {
         display: inline-flex;
+        position: relative;
         align-items: center;
         justify-content: center;
         gap: 6px;
-        min-height: 26px;
-        padding: 0 12px;
+        min-height: 32px;
+        padding: 0 14px;
         border: 0;
-        background: none;
         color: var(--color-mist);
-        font-family: var(--font-ui);
-        font-size: 13px;
-        font-weight: 500;
+        font-family: var(--font-display);
+        font-size: 17px;
         white-space: nowrap;
         cursor: pointer;
-        transition:
-            color 120ms,
-            background-color 120ms;
+        transition: color 120ms;
+    }
+
+    .seg > button + button::before {
+        content: '';
+        position: absolute;
+        left: -1px;
+        width: 1px;
+        height: 1em;
+        background: var(--color-pewter-700);
     }
 
     .seg > button:hover {
@@ -703,15 +729,13 @@
 
     .seg > button:focus-visible {
         outline: 2px solid var(--color-ember-400);
-        outline-offset: 1px;
+        outline-offset: -2px;
     }
 
     .seg > button[aria-pressed='true'],
     .btn-on,
     .btn-on:hover:not(:disabled) {
-        border-color: var(--color-line-strong);
-        background: var(--color-stone-700);
-        box-shadow: inset 0 -2px 0 var(--color-ember-500);
+        background: var(--mark-ember);
         color: var(--color-paper);
     }
 
@@ -724,10 +748,9 @@
         border: 1px dashed var(--color-pewter-700);
         border-radius: 2px;
         background: none;
-        color: var(--color-slate);
-        font-family: var(--font-ui);
-        font-size: 13px;
-        font-weight: 500;
+        color: var(--color-bone);
+        font-family: var(--font-display);
+        font-size: 16px;
         cursor: pointer;
         transition:
             color 120ms,
@@ -874,22 +897,22 @@
 
 /* Build planner - semantic tokens of the working tier. Every planner surface
    reads these --pl-* variables instead of raw colours, so the whole page shares
-   one palette and type scale. The values are the shared design tokens: stone
+   one palette and type scale. The values are the shared design tokens: ink
    surfaces, pewter lines, ember for action, selection and focus only. Content
    sizes stay em-based (pl-text-* ladder), so they scale from --pl-font-size. */
 .planner-reading {
     /* Typography */
-    --pl-font: var(--font-ui);
+    --pl-font: var(--font-display);
     --pl-font-head: var(--font-display);
     --pl-font-size: 16px;
     --pl-line: 1.55;
     /* Surfaces */
-    --pl-panel: var(--color-stone-900);
-    --pl-panel-2: var(--color-stone-800);
-    --pl-panel-border: var(--color-line);
+    --pl-panel: var(--color-ink);
+    --pl-panel-2: var(--color-stone-900);
+    --pl-panel-border: var(--color-pewter-900);
     --pl-input-bg: var(--color-void);
-    --pl-input-border: var(--color-line);
-    --pl-focus: var(--color-ember-400);
+    --pl-input-border: var(--color-pewter-700);
+    --pl-focus: var(--color-ember-500);
     /* Text */
     --pl-text: var(--color-bone);
     --pl-text-strong: var(--color-paper);
@@ -904,13 +927,15 @@
     --pl-danger-lit: var(--color-blood-lit);
     --pl-danger-soft: rgba(210, 71, 60, 0.14);
     /* Structure */
-    --pl-divider: var(--color-line);
+    --pl-divider: var(--color-pewter-900);
     --pl-radius: 2px;
     --pl-shadow: 0 30px 80px -20px #000;
     --pl-ring: var(--color-ember-400);
 
     font-family: var(--pl-font);
     font-size: var(--pl-font-size);
+    /* Fontin SmallCaps draws its ffi ligature blank ("Effigy"). */
+    font-variant-ligatures: no-common-ligatures;
     font-weight: 400;
     line-height: var(--pl-line);
     color: var(--pl-text);
@@ -921,14 +946,25 @@
    in one step. Desktop is untouched. */
 @media (max-width: 640px) {
     .planner-reading {
-        --pl-font-size: 14px;
+        --pl-font-size: 15px;
     }
 }
 
-@media (max-width: 400px) {
-    .planner-reading {
-        --pl-font-size: 13px;
+/* A modifier in the item editor and its picker, set as the item tooltip sets it:
+   the game's small caps in the game's blue. */
+@layer components {
+    .mod-line {
+        font-family: var(--font-label);
+        font-size: 17px;
+        line-height: 1.35;
+        color: #8888ff;
     }
+}
+
+/* A unique's granted skills in the editor, drawn by tooltip-react. */
+.granted-skill-lines {
+    --poe2-tooltip-font: var(--font-label);
+    --poe2-tooltip-font-size: 17px;
 }
 
 /* Form controls don't inherit fonts by default - pull them onto the reading font.
@@ -1026,7 +1062,7 @@
 .planner-md hr {
     margin: 0.9em 0;
     border: 0;
-    border-top: 1px solid var(--color-line);
+    border-top: 1px solid var(--color-pewter-900);
 }
 
 /* Build-planner typography scale. One em-based ladder (relative to the reading

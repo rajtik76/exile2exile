@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import AddButton from '@/components/planner/AddButton';
-import Button from '@/components/planner/Button';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
-import { TextArea } from '@/components/planner/ui/Field';
+import Button from '@/components/ui/button';
+import { TextArea } from '@/components/ui/field';
 import { xsrfToken } from '@/lib/csrf';
 import {
     itemProblems,

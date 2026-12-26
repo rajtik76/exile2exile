@@ -1,5 +1,5 @@
-import Button from '@/components/planner/Button';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import Button from '@/components/ui/button';
 import { useQuestRewards } from '@/lib/tooltipData';
 
 /**
@@ -30,7 +30,7 @@ export default function QuestRewards({
                 {rewards.map((reward) => (
                     <li
                         key={reward.skill}
-                        className="flex items-start gap-2 rounded-[var(--pl-radius)] border border-[var(--pl-panel-border)] bg-[var(--pl-panel-2)] px-2.5 py-1.5"
+                        className="flex items-start gap-2 border-b border-[var(--pl-panel-border)] px-0.5 py-1.5"
                     >
                         <div className="min-w-0 flex-1">
                             <p className="pl-text-sm text-[var(--pl-text-strong)]">

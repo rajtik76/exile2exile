@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import AddButton from '@/components/planner/AddButton';
-import { SegmentedControl } from '@/components/planner/Button';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
-import { TextArea } from '@/components/planner/ui/Field';
 import { FieldLabel } from '@/components/planner/ui/Text';
+import { SegmentedControl } from '@/components/ui/button';
+import { TextArea } from '@/components/ui/field';
 import { insertToken } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 
@@ -102,7 +102,7 @@ export default function MarkdownField({
                     maxLength={maxLength}
                 />
             ) : (
-                <div className="min-h-[5rem] rounded-[var(--pl-radius)] border border-[var(--pl-panel-border)] bg-[var(--pl-input-bg)] p-3">
+                <div className="min-h-[5rem] rounded-[2px] border border-pewter-900 bg-void/60 p-3">
                     {value.trim() === '' ? (
                         <p className="pl-text-sm text-[var(--pl-muted)]">
                             Nothing to preview.

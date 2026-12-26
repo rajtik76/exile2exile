@@ -9,7 +9,7 @@ type Shape = 'pill' | 'circle' | 'block';
  * exists because gems are round game art.
  */
 const SHAPES: Record<Shape, string> = {
-    pill: 'h-[30px] px-3',
+    pill: 'h-8 px-3.5',
     circle: 'rounded-full',
     block: '',
 };

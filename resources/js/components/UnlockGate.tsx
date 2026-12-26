@@ -1,6 +1,8 @@
 import { useForm } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { LABEL } from '@/components/passive-tree/chrome';
+import Button from '@/components/ui/button';
+import { TextField } from '@/components/ui/field';
 
 /**
  * The gate in front of a saved tree's or build's editor: its secret edit token
@@ -50,38 +52,34 @@ export default function UnlockGate({
                 <p className="mt-4 text-lg text-bone">{children}</p>
 
                 <form onSubmit={submit} className="mt-5">
-                    <div
-                        className={`field-line ${error ? 'field-line-bad' : ''}`}
-                    >
-                        <input
-                            autoFocus
-                            type="password"
-                            name="token"
-                            autoComplete="off"
-                            value={form.data.token}
-                            onChange={(event) =>
-                                form.setData('token', event.target.value)
-                            }
-                            placeholder="Paste your edit token…"
-                            aria-label="Edit token"
-                            aria-invalid={error ? true : undefined}
-                        />
-                    </div>
+                    <TextField
+                        autoFocus
+                        type="password"
+                        name="token"
+                        autoComplete="off"
+                        value={form.data.token}
+                        onChange={(event) =>
+                            form.setData('token', event.target.value)
+                        }
+                        placeholder="Paste your edit token…"
+                        aria-label="Edit token"
+                        invalid={Boolean(error)}
+                    />
 
                     {error && (
                         <p className="mt-2 text-base text-blood-lit">{error}</p>
                     )}
 
                     <div className="mt-6 flex items-center gap-5">
-                        <button
+                        <Button
+                            variant="primary"
                             type="submit"
                             disabled={
                                 form.processing || form.data.token.trim() === ''
                             }
-                            className="btn btn-copper btn-display"
                         >
                             {form.processing ? 'Unlocking…' : 'Unlock'}
-                        </button>
+                        </Button>
                         {backLink}
                     </div>
                 </form>

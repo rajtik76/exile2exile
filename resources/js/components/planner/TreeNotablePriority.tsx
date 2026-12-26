@@ -168,7 +168,7 @@ function NotablePriorityList({
 
                         <span
                             aria-hidden
-                            className="pl-text-2xs absolute -top-1 -left-1 flex size-5 items-center justify-center rounded-[2px] border border-line-strong bg-stone-800 font-semibold text-[var(--pl-text-strong)] tabular-nums"
+                            className="pl-text-2xs absolute -top-1 -left-1 flex size-5 items-center justify-center rounded-[2px] border border-pewter-700 bg-stone-900 font-semibold text-[var(--pl-text-strong)] tabular-nums"
                         >
                             {index + 1}
                         </span>

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { COLOR } from '@/components/brand';
+import { TextField } from '@/components/ui/field';
 import {
     ClearGlyph,
     FIELD_ICON_BUTTON,
@@ -60,28 +61,30 @@ export function SearchBox({
 }) {
     return (
         <div className="flex min-w-0 flex-1 items-center gap-2 @3xl:gap-4">
-            <div className="field-line min-w-0 flex-1 @3xl:max-w-[22rem]">
-                <Search
-                    size={18}
-                    strokeWidth={ICON_STROKE}
-                    className="shrink-0"
-                    aria-hidden="true"
-                />
-                <input
-                    type="text"
-                    name="node-search"
-                    value={value}
-                    onChange={(event) => onValue(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                            event.preventDefault();
-                            onSubmit();
-                        }
-                    }}
-                    placeholder="Search name or stat…"
-                    aria-label="Search passive nodes by name or stat"
-                    spellCheck={false}
-                />
+            <TextField
+                className="min-w-0 flex-1 @3xl:max-w-[22rem]"
+                icon={
+                    <Search
+                        size={18}
+                        strokeWidth={ICON_STROKE}
+                        className="shrink-0"
+                        aria-hidden="true"
+                    />
+                }
+                type="text"
+                name="node-search"
+                value={value}
+                onChange={(event) => onValue(event.target.value)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        onSubmit();
+                    }
+                }}
+                placeholder="Search name or stat…"
+                aria-label="Search passive nodes by name or stat"
+                spellCheck={false}
+            >
                 {value !== '' && (
                     <button
                         type="button"
@@ -98,7 +101,7 @@ export function SearchBox({
                 >
                     <SearchHint />
                 </span>
-            </div>
+            </TextField>
             <span
                 className={`shrink-0 font-display text-base text-paper tabular-nums ${value === '' ? 'hidden @3xl:inline' : ''}`}
             >
