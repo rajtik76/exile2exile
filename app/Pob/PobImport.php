@@ -490,6 +490,7 @@ final class PobImport implements BuildDecoder
         $modLines = $modStart === null ? [] : array_slice($lines, $modStart);
         $droppedInImplicitRange = 0;
         $rawModLines = [];
+        $rolled = new RangedModLine($this->icons()->statLineFormats());
 
         foreach ($modLines as $i => $line) {
             $inactiveVariant = $variants !== null
@@ -503,7 +504,7 @@ final class PobImport implements BuildDecoder
                 continue;
             }
 
-            $rawModLines[] = $this->stripModTags(RangedModLine::resolve($line));
+            $rawModLines[] = $this->stripModTags($rolled->resolve($line));
         }
 
         $implicitsCount -= $droppedInImplicitRange;

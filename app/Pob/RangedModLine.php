@@ -4,66 +4,146 @@ declare(strict_types=1);
 
 namespace App\Pob;
 
+use App\Pob\GameData\StatLineFormats;
 use App\Pob\Uniques\UniqueModLine;
 
 /**
  * An item line PoB exports as a range and the roll's place in it, e.g.
  * `{range:0.7}+(20-30) to Evasion Rating`, written out as the rolled line
- * ("+27 to Evasion Rating"). Mirrors `itemLib.applyRange` in PathOfBuilding-PoE2's
- * src/Modules/ItemTools.lua; a roll keeps as many decimals as its bounds are written with.
+ * ("+27 to Evasion Rating"). `{corruptedRange:1.2}` multiplies the line's numbers, as a
+ * corruption does. Mirrors `itemLib.applyRange` in PathOfBuilding-PoE2's
+ * src/Modules/ItemTools.lua; only a line the game's descriptions lack is rounded by the
+ * decimals its bounds are written with.
+ *
+ * @phpstan-import-type NumberFormat from StatLineFormats
  */
-final class RangedModLine
+final readonly class RangedModLine
 {
     /** Where PoB places a roll it has no position for. */
     private const float DEFAULT_POSITION = 0.5;
 
-    private const string RANGE = '/([+-]?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)(?:% (increased|reduced|more|less)\b)?/';
+    private const string TOKEN = '/([+-]?)\(('.StatLineFormats::NUMBER.')-('.StatLineFormats::NUMBER.')\)|'.StatLineFormats::NUMBER.'/';
 
-    /** The line with its ranges rolled; one without a `{range:}` tag is returned as it is. */
-    public static function resolve(string $line): string
+    public function __construct(private StatLineFormats $formats) {}
+
+    /** The line without its tags, its numbers rolled; one that needs no rolling keeps its tags. */
+    public function resolve(string $line): string
     {
-        if (preg_match('/\{range:([^}]*)\}/', $line, $tag) !== 1) {
+        $positions = self::tag($line, 'range');
+        $multiplier = self::tag($line, 'corruptedRange')[0] ?? 1.0;
+
+        if ($positions === [] && $multiplier === 1.0) {
             return $line;
         }
 
-        $positions = array_map(floatval(...), explode(',', $tag[1]));
-        $shared = count($positions) === 1 ? $positions[0] : self::DEFAULT_POSITION;
-        $index = 0;
+        $text = trim((string) preg_replace('/\{[^}]*\}/', '', $line));
+        [$template, $numbers] = $this->numbers($text, $positions);
+        $formats = $this->formats->of(vsprintf($template, array_fill(0, count($numbers), '0')));
+        $ranged = array_filter($numbers, static fn (array $number): bool => $number['decimals'] !== null);
 
-        return preg_replace_callback(
-            self::RANGE,
-            static function (array $match) use ($positions, $shared, &$index): string {
-                return self::roll($match, $positions[$index++] ?? $shared);
-            },
-            $line,
-        ) ?? $line;
+        $shown = [];
+
+        foreach ($numbers as $i => ['value' => $value, 'plus' => $plus, 'decimals' => $decimals]) {
+            $rolled = match (true) {
+                $formats !== null && $formats[$i] !== null => self::write($value, $formats[$i], $multiplier),
+                $formats !== null => (string) $value,
+                // Of a line without a range, PoB takes the first number for the stat's.
+                $ranged === [] && $i > 0 => (string) $value,
+                default => (string) round(round($value, $decimals ?? 0) * $multiplier, $decimals ?? 0),
+            };
+
+            $shown[] = ($plus && $value > 0 ? '+' : '').$rolled;
+        }
+
+        return vsprintf($template, $shown);
     }
 
     /**
-     * @param  array<int, string>  $match  sign, both bounds and the word after the percentage, if any
+     * The line as a sprintf template of its numbers, a negative percentage already worded as
+     * its opposite: "-6% reduced" is "6% increased".
+     *
+     * @param  list<float>  $positions
+     * @return array{string, list<array{value: float, plus: bool, decimals: ?int}>}
      */
-    private static function roll(array $match, float $position): string
+    private function numbers(string $text, array $positions): array
     {
-        [, $sign, $from, $to] = $match;
-        $word = $match[4] ?? null;
+        $numbers = [];
+        $index = 0;
+        $shared = count($positions) === 1 ? $positions[0] : self::DEFAULT_POSITION;
 
-        $value = round(
-            (float) $from + $position * ((float) $to - (float) $from),
-            max(self::decimals($from), self::decimals($to)),
+        $template = (string) preg_replace_callback(
+            self::TOKEN,
+            static function (array $match) use (&$numbers, &$index, $positions, $shared): string {
+                if (! isset($match[2])) {
+                    $numbers[] = ['value' => (float) $match[0], 'plus' => false, 'decimals' => null];
+
+                    return '%s';
+                }
+
+                [, $sign, $from, $to] = $match;
+                $value = (float) $from + ($positions[$index++] ?? $shared) * ((float) $to - (float) $from);
+                $numbers[] = [
+                    'value' => $sign === '-' ? 0.0 - $value : $value,
+                    'plus' => $sign === '+',
+                    'decimals' => max(self::decimals($from), self::decimals($to)),
+                ];
+
+                return '%s';
+            },
+            str_replace('%', '%%', $text),
         );
 
-        if ($sign === '-') {
-            $value = 0.0 - $value;
+        $number = 0;
+        $template = (string) preg_replace_callback(
+            '/%s(?:(%%) (increased|reduced|more|less)\b)?/',
+            static function (array $match) use (&$numbers, &$number): string {
+                $i = $number++;
+
+                if (! isset($match[2]) || $numbers[$i]['value'] >= 0) {
+                    return $match[0];
+                }
+
+                $numbers[$i]['value'] = abs($numbers[$i]['value']);
+
+                return '%s%% '.UniqueModLine::ANTONYMS[$match[2]];
+            },
+            $template,
+        );
+
+        return [$template, $numbers];
+    }
+
+    /**
+     * PoB's `itemLib.formatValue`: rounded in the stat's own units, then in the shown ones.
+     *
+     * @param  NumberFormat  $format
+     */
+    private static function write(float $value, array $format, float $multiplier): string
+    {
+        // PoB passes the roll on as text, which holds 14 digits: 0.325, not 0.32499999999999996.
+        $units = round((float) sprintf('%.14G', $value) * $format['units']);
+
+        if ($multiplier !== 1.0) {
+            $units = (float) (int) ($units * $multiplier + 0.5);
         }
 
-        if ($word === null) {
-            return ($sign === '+' && $value > 0 ? '+' : '').$value;
+        $shown = $units / $format['units'];
+
+        if ($format['decimals'] !== null && ! $format['ifRequired']) {
+            return sprintf('%.'.$format['decimals'].'f', round($shown, $format['decimals']));
         }
 
-        // A negative percentage is worded as its opposite: "-6% reduced" is "6% increased".
-        return $value < 0
-            ? abs($value).'% '.UniqueModLine::ANTONYMS[$word]
-            : ($sign === '+' && $value > 0 ? '+' : '').$value.'% '.$word;
+        return (string) round($shown, $format['decimals'] ?? min(2, (int) floor(log10($format['units']) + 0.001)));
+    }
+
+    /**
+     * @return list<float>
+     */
+    private static function tag(string $line, string $name): array
+    {
+        return preg_match('/\{'.$name.':([^}]+)\}/', $line, $match) === 1
+            ? array_map(floatval(...), explode(',', $match[1]))
+            : [];
     }
 
     private static function decimals(string $number): int

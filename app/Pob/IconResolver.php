@@ -11,6 +11,7 @@ use App\Pob\GameData\NotableCatalog;
 use App\Pob\GameData\ReferenceResolver;
 use App\Pob\GameData\RolledStatLines;
 use App\Pob\GameData\RuneCatalog;
+use App\Pob\GameData\StatLineFormats;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\Uniques\ManualUniqueStore;
@@ -50,6 +51,8 @@ final readonly class IconResolver
 
     private RolledStatLines $rolledStatLines;
 
+    private StatLineFormats $statLineFormats;
+
     /**
      * The derived indices are built from multi-MB GGPK JSON. When a cache is given
      * (the container binding passes one, keyed by the data version) each index is
@@ -73,6 +76,7 @@ final readonly class IconResolver
         $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems);
         $this->notables = new NotableCatalog($store);
         $this->rolledStatLines = new RolledStatLines($store);
+        $this->statLineFormats = new StatLineFormats($store);
         $this->references = new ReferenceResolver(
             $this->gems,
             $this->items,
@@ -92,6 +96,11 @@ final readonly class IconResolver
     public function rolledStatLines(array $mods): array
     {
         return $this->rolledStatLines->render($mods);
+    }
+
+    public function statLineFormats(): StatLineFormats
+    {
+        return $this->statLineFormats;
     }
 
     /**
