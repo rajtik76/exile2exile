@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import PobImportPanel from '@/components/planner/PobImportPanel';
 
@@ -46,4 +46,35 @@ test('waits for the author when the import would replace an unsaved build', () =
     expect(fetched).not.toHaveBeenCalled();
     screen.getByText(/Importing replaces it/);
     expect(screen.getByRole('textbox')).toHaveProperty('value', CODE);
+});
+
+test('an import still running when the panel closes changes nothing', async () => {
+    let answer: (response: unknown) => void = () => {};
+    const fetched = vi.fn<typeof fetch>(
+        () =>
+            new Promise((resolve) => {
+                answer = resolve as typeof answer;
+            }),
+    );
+    vi.stubGlobal('fetch', fetched);
+    const onImported = vi.fn();
+    const { unmount } = render(
+        <PobImportPanel
+            initialCode={CODE}
+            onImported={onImported}
+            onClose={() => {}}
+        />,
+    );
+
+    unmount();
+    await act(async () =>
+        answer({
+            ok: true,
+            status: 200,
+            json: async () => ({ title: 'Lich', plan: {} }),
+        }),
+    );
+
+    expect(fetched.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(onImported).not.toHaveBeenCalled();
 });

@@ -48,7 +48,15 @@ export default function PobImportPanel({
     const [error, setError] = useState<string | null>(null);
     const [importing, setImporting] = useState(false);
 
+    // Closing the panel drops the import, so a late answer cannot replace what the
+    // author has started since.
+    const request = useRef<AbortController | null>(null);
+
     async function submit(): Promise<void> {
+        const controller = new AbortController();
+        const { signal } = controller;
+        request.current = controller;
+
         setImporting(true);
         setError(null);
 
@@ -66,6 +74,7 @@ export default function PobImportPanel({
                     'X-XSRF-TOKEN': xsrfToken(),
                 },
                 credentials: 'same-origin',
+                signal,
                 body: JSON.stringify({ code }),
             });
 
@@ -95,6 +104,11 @@ export default function PobImportPanel({
                 droppedMods?: Record<string, string[]>;
                 ascendancyName?: string | null;
             };
+
+            if (signal.aborted) {
+                return;
+            }
+
             report('ok');
             onImported(
                 body.title,
@@ -103,22 +117,27 @@ export default function PobImportPanel({
                 body.ascendancyName ?? null,
             );
         } catch {
+            if (signal.aborted) {
+                return;
+            }
+
             report('network');
             setError('The import could not be reached. Try again.');
         } finally {
-            setImporting(false);
+            if (!signal.aborted) {
+                setImporting(false);
+            }
         }
     }
 
-    const started = useRef(false);
     useEffect(() => {
-        if (started.current || initialCode === '' || replacesDraft) {
-            return;
+        if (initialCode !== '' && !replacesDraft) {
+            // Starting the request flips the busy state; it is the point of the mount.
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            void submit();
         }
 
-        started.current = true;
-
-        void submit();
+        return () => request.current?.abort();
         // Mount only: the code handed over is imported once.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
