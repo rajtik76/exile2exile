@@ -17,8 +17,6 @@ the endgame, import one from Path of Building, share it with a link, get a loot
 filter made for it, and hear about new patches as they ship. No ads, no
 accounts, nothing to buy. It's a fan project, free and open source.
 
-![Build planner demo](https://github.com/rajtik76/exile2exile/releases/download/media/build-planner.gif)
-
 ## Features
 
 ### Build planner
