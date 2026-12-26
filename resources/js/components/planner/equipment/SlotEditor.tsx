@@ -709,6 +709,7 @@ export default function SlotEditor({
                                                     baseRows[0].id
                                                         ? null
                                                         : event.target.value,
+                                                implicits: [],
                                             })
                                         }
                                     >

@@ -7,6 +7,7 @@ use App\Pob\Data\EquippedItem;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Pob\Uniques\VariantSelection;
+use App\Support\Planner\Matching\UniqueModMatcher;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
 use Illuminate\Support\Facades\File;
@@ -251,4 +252,18 @@ test('a mod whose description breaks inside a stat reads its lines as the game s
     expect(importedHelmet(['Spells you cast remove 100% of your maximum Life from a nearby', 'Minion to deal 50% more Damage'], $mapper)['uniqueMods'])
         ->toBe([['id' => 'UniqueSpellsRemoveLifeFromNearbyMinion1', 'values' => [100, 50]]])
         ->and($mapper->droppedMods()['helmet'] ?? [])->toBe([]);
+});
+
+test('a base item keeps its implicits at their rolls', function () {
+    $matcher = new UniqueModMatcher(app(IconResolver::class));
+    $records = [
+        'Regeneration' => ['stats' => ['(2-4) Life Regeneration per second'], 'rolls' => [['stat' => 'per_minute', 'min' => 120, 'max' => 240]]],
+        'Slower' => ['stats' => ['(10-20)% reduced Charm Charges used'], 'rolls' => [['stat' => 'charges', 'min' => -20, 'max' => -10]]],
+        'Spirit' => ['stats' => ['+(10-15) to Spirit'], 'rolls' => [['stat' => 'spirit', 'min' => 10, 'max' => 15]]],
+    ];
+
+    expect($matcher->implicits(array_keys($records), $records, ['3.5 Life Regeneration per second', '18% reduced Charm Charges used']))->toBe([
+        ['id' => 'Regeneration', 'values' => [210]],
+        ['id' => 'Slower', 'values' => [-18]],
+    ]);
 });

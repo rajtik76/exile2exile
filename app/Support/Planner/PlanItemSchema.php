@@ -115,7 +115,7 @@ final class PlanItemSchema
      * slots are dropped.
      *
      * @param  array<int|string, mixed>  $slots
-     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, name: string, corrupted: bool, sanctified: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>, priority: int|null}>
+     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>, priority: int|null}>
      */
     public static function canonicalSlots(array $slots): array
     {
@@ -244,7 +244,7 @@ final class PlanItemSchema
      * no mod lines and no runes).
      *
      * @param  array<string, mixed>  $entry
-     * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, name: string, corrupted: bool, sanctified: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
+     * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
      */
     private static function canonicalItem(array $entry): ?array
     {
@@ -273,16 +273,7 @@ final class PlanItemSchema
 
         $rarity = self::rarityOf($base, $stats, $entry['rarity'] ?? null);
 
-        $uniqueMods = [];
-        $rawUniqueMods = is_array($entry['uniqueMods'] ?? null) ? $entry['uniqueMods'] : [];
-
-        foreach (array_slice(array_values($rawUniqueMods), 0, self::MAX_ITEM_STATS) as $stat) {
-            $mod = self::canonicalUniqueMod($stat);
-
-            if ($mod !== null) {
-                $uniqueMods[] = $mod;
-            }
-        }
+        $uniqueMods = self::canonicalModValues($entry['uniqueMods'] ?? null);
 
         $sockets = self::canonicalSockets(is_array($entry['sockets'] ?? null) ? $entry['sockets'] : []);
         $props = self::canonicalProps(is_array($entry['props'] ?? null) ? $entry['props'] : []);
@@ -302,6 +293,9 @@ final class PlanItemSchema
             // The row of its base's name it is (a Two-Stone Ring of its own resistances), by
             // the row's id; null for the base itself. A unique's row is its definition's.
             'baseVariant' => ($base['type'] ?? null) === 'base' && is_string($entry['baseVariant'] ?? null) && preg_match('/^[A-Za-z0-9_]{1,80}$/', $entry['baseVariant']) === 1 ? $entry['baseVariant'] : null,
+            // Its base's implicits by mod id at their raw values, as `uniqueMods`; one not
+            // here has no roll known.
+            'implicits' => ($base['type'] ?? null) === 'base' ? self::canonicalModValues($entry['implicits'] ?? null) : [],
             'name' => self::canonicalItemName($entry['name'] ?? null),
             'corrupted' => (bool) ($entry['corrupted'] ?? false),
             // The Omen of Sanctification works on a rare item only: a plan that has the flag
@@ -610,6 +604,17 @@ final class PlanItemSchema
         }
 
         return $rolls === [] ? null : $rolls;
+    }
+
+    /**
+     * @return list<array{id: string, values: list<int|float>}>
+     */
+    private static function canonicalModValues(mixed $raw): array
+    {
+        return array_values(array_filter(array_map(
+            self::canonicalUniqueMod(...),
+            array_slice(array_values(is_array($raw) ? $raw : []), 0, self::MAX_ITEM_STATS),
+        )));
     }
 
     /**

@@ -52,8 +52,9 @@ export function withBasePicked(
     return {
         ...item,
         base: { type: picked.type as 'base' | 'unique', id: picked.id },
-        // A new base starts on its first row.
+        // A new base starts on its first row, its implicits unrolled.
         baseVariant: null,
+        implicits: [],
         stats: picked.type === 'unique' ? [] : item.stats,
         uniqueMods: [],
         // A new pick starts on each choice's first option, its jewel sockets empty.

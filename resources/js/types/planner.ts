@@ -112,6 +112,8 @@ export interface ItemPlan {
      * for the base itself. A unique's row is its definition's.
      */
     baseVariant?: string | null;
+    /** A base item's implicits as rolled, by mod id at their raw values; one not here shows its range. */
+    implicits?: UniqueModValue[];
     /**
      * The item's own rolled name (e.g. "Rift Pelt" on a "Slipstrike Vest"), author-typed
      * or carried over from a PoB import. Empty falls back to the base/unique's own name

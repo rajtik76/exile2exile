@@ -29,15 +29,9 @@ final readonly class RolledMods
         $mods = [];
 
         foreach (array_merge([], ...array_map(array_values(...), array_values($equipment))) as $item) {
-            if (($item['base']['type'] ?? null) !== 'unique') {
-                continue;
-            }
+            [$lines, $known] = self::modsOf($item, $icons);
 
-            $unique = $icons->resolveReference('unique', $item['base']['id']);
-            $definition = $unique['definition'] ?? [];
-            $known = $unique['uniqueMods'] ?? [];
-
-            foreach ([...UniqueCatalog::activeLines($definition, 'implicits', $item['picks']), ...UniqueCatalog::activeLines($definition, 'explicits', $item['picks'])] as $line) {
+            foreach ($lines as $line) {
                 $mod = $known[$line['id'] ?? ''] ?? [];
                 $rolls = self::rolls($line, $mod, $item);
 
@@ -51,7 +45,35 @@ final readonly class RolledMods
     }
 
     /**
-     * The lines of a mod a unique's definition names, with the mod's own ranges where the
+     * The mods whose rolls an item stores, a unique's own or a base's implicits: the lines
+     * that name them and their records.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array{list<array<string, mixed>>, array<string, array<string, mixed>>}
+     */
+    private static function modsOf(array $item, IconResolver $icons): array
+    {
+        if (($item['base']['type'] ?? null) === 'base') {
+            $implicits = $icons->baseImplicits($item['base']['id'], $item['baseVariant']);
+
+            return [array_map(static fn (string $id): array => ['id' => $id], $implicits['ids']), $implicits['records']];
+        }
+
+        if (($item['base']['type'] ?? null) !== 'unique') {
+            return [[], []];
+        }
+
+        $unique = $icons->resolveReference('unique', $item['base']['id']);
+        $definition = $unique['definition'] ?? [];
+
+        return [
+            [...UniqueCatalog::activeLines($definition, 'implicits', $item['picks']), ...UniqueCatalog::activeLines($definition, 'explicits', $item['picks'])],
+            $unique['uniqueMods'] ?? [],
+        ];
+    }
+
+    /**
+     * The lines of a mod an item names, with the mod's own ranges where the
      * item's rolls are not known.
      *
      * @param  array<string, mixed>  $line  the definition's
@@ -79,7 +101,7 @@ final readonly class RolledMods
     private static function rolls(array $line, array $mod, array $item): ?array
     {
         $count = count($mod['rolls'] ?? []);
-        $values = array_column($item['uniqueMods'], 'values', 'id')[$line['id'] ?? ''] ?? [];
+        $values = array_column([...$item['uniqueMods'], ...$item['implicits']], 'values', 'id')[$line['id'] ?? ''] ?? [];
 
         if ($count === 0) {
             return null;

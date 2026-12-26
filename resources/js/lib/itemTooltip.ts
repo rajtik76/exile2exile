@@ -18,7 +18,7 @@ import type {
 } from '@poe2-toolkit/tooltip-core';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import type { PlanReference } from '@/lib/planReferences';
-import type { ItemMod } from '@/types/planner';
+import type { ItemMod, UniqueModValue } from '@/types/planner';
 
 /**
  * An item's tooltip as tooltip-core builds it, from what the planner knows of the item:
@@ -112,16 +112,25 @@ export function planModSources(
     });
 }
 
-/** A base's implicits: its implicits' mods, or the lines of an era that has no ids. */
+/** A base's implicits: its implicits' mods at the values rolled, or the lines of an era that has no ids. */
 export function baseImplicitSources(
     reference: PlanReference | undefined,
     row: string | null = null,
+    rolled: readonly UniqueModValue[] = [],
 ): ItemModSource[] {
     const ids = baseRow(reference, row)?.implicits ?? [];
     const mods = reference?.implicitMods ?? {};
 
     if (ids.length > 0 && ids.every((id) => mods[id] !== undefined)) {
-        return ids.map((id) => ({ id, mod: mods[id] }));
+        const values = new Map(rolled.map((mod) => [mod.id, mod.values]));
+
+        return ids.map((id) => {
+            const rolls = values.get(id);
+
+            return rolls?.length === mods[id].rolls.length
+                ? { id, mod: mods[id], values: rolls }
+                : { id, mod: mods[id] };
+        });
     }
 
     return (reference?.implicits ?? []).map((text) => ({ text }));

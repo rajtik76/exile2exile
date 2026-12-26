@@ -118,7 +118,7 @@ final readonly class EquipmentMarkdown
 
     /**
      * The implicits of the base, or of the row of its name the item is (a Two-Stone Ring of
-     * its own resistances).
+     * its own resistances), at the values they rolled.
      *
      * @param  array<string, mixed>  $item
      * @param  array<string, mixed>|null  $resolved
@@ -126,18 +126,18 @@ final readonly class EquipmentMarkdown
      */
     private function baseImplicits(array $item, ?array $resolved): array
     {
-        $row = $item['baseVariant'] === null
-            ? null
-            : array_find($resolved['item']['baseVariants'] ?? [], static fn (array $row): bool => ($row['id'] ?? null) === $item['baseVariant']);
+        ['ids' => $ids, 'records' => $records] = $item['base'] === null || $item['base']['type'] !== 'base'
+            ? ['ids' => [], 'records' => []]
+            : $this->icons->baseImplicits($item['base']['id'], $item['baseVariant']);
 
-        if ($row === null) {
+        if ($ids === [] || array_diff_key(array_flip($ids), $records) !== []) {
             return $resolved['implicits'] ?? [];
         }
 
-        return array_values(array_merge([], ...array_map(
-            static fn (string $id): array => $resolved['implicitMods'][$id]['stats'] ?? [],
-            array_values($row['implicits'] ?? []),
-        )));
+        return array_merge([], ...array_map(
+            fn (string $id): array => $this->rolledMods->lines(['id' => $id], $records[$id], $item),
+            $ids,
+        ));
     }
 
     /**

@@ -146,6 +146,11 @@ abstract class PlanRequest extends FormRequest
             // base/rare/magic item carries.
             'sections.*.items.slots.*.picks' => ['nullable', 'array', 'max:8'],
             'sections.*.items.slots.*.picks.*' => ['string', 'max:80'],
+            // A base item's implicits as rolled, by mod id at their raw values.
+            'sections.*.items.slots.*.implicits' => ['nullable', 'array', 'max:20'],
+            'sections.*.items.slots.*.implicits.*.id' => ['required', 'string', 'max:120'],
+            'sections.*.items.slots.*.implicits.*.values' => ['nullable', 'array', 'max:8'],
+            'sections.*.items.slots.*.implicits.*.values.*' => ['numeric'],
             'sections.*.items.slots.*.uniqueMods' => ['nullable', 'array', 'max:40'],
             'sections.*.items.slots.*.uniqueMods.*.id' => ['required', 'string', 'max:120'],
             'sections.*.items.slots.*.uniqueMods.*.values' => ['nullable', 'array', 'max:8'],

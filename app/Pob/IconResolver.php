@@ -487,6 +487,23 @@ final readonly class IconResolver
     }
 
     /**
+     * The implicits of a base, or of the row of its name an item is on, as the mods they are:
+     * their ids in the item's order and their records.
+     *
+     * @return array{ids: list<string>, records: array<string, array<string, mixed>>}
+     */
+    public function baseImplicits(string $baseType, ?string $row): array
+    {
+        $item = $this->items->tooltipItem($baseType) ?? [];
+        $variant = $row === null ? null : array_find($item['baseVariants'] ?? [], static fn (array $candidate): bool => $candidate['id'] === $row);
+
+        return [
+            'ids' => array_values($variant['implicits'] ?? $item['implicits'] ?? []),
+            'records' => $this->items->implicitMods($baseType),
+        ];
+    }
+
+    /**
      * The row of a base's name an item's implicit lines show (its implicits' lines, the skill
      * its "Grants Skill" line names), or null for the base itself or no row that shows them.
      * A row only a unique is on is never one.

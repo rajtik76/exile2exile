@@ -352,6 +352,7 @@ export function toDisplayItem(
                       implicits: baseImplicitSources(
                           baseRef,
                           item.baseVariant ?? null,
+                          item.implicits,
                       ),
                       explicits: planModSources(item.stats, mods),
                       ...shared,

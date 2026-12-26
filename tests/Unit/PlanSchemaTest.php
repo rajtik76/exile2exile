@@ -247,6 +247,7 @@ test('canonicalize coerces equipment items and drops empty or unknown slots', fu
             'rarity' => 'rare',
             'base' => ['type' => 'base', 'id' => 'Advanced Plate Vest'],
             'baseVariant' => null,
+            'implicits' => [],
             'name' => '',
             'corrupted' => false,
             'sanctified' => false,

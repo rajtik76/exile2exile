@@ -43,11 +43,82 @@ final readonly class UniqueModMatcher
         // A socketed rune's "Bonded: ..." lines are the rune's, never the unique's; a
         // "Grants Skill: ..." line is the skill its mod grants, which the item draws apart.
         $lines = array_values(array_filter($rawLines, static fn (string $line): bool => ! str_starts_with($line, 'Bonded:') && ! str_starts_with($line, 'Grants Skill:')));
-        $records = $this->icons->uniqueModRecords($definition);
+        $result = $this->matchLines(
+            [...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)],
+            $this->icons->uniqueModRecords($definition),
+            $lines,
+            $clamp,
+        );
+
+        return [
+            'mods' => array_map(static fn (array $mod): array => ['id' => $mod['id'], 'values' => $mod['values']], $result['mods']),
+            'unmatched' => $result['unmatched'],
+        ];
+    }
+
+    /**
+     * The rolled implicits of a base item, each by its mod id at the raw values its line
+     * shows; one no line shows is left out.
+     *
+     * @param  list<string>  $implicits  the ids of its base's (or its base's row's) implicits
+     * @param  array<string, array<string, mixed>>  $records
+     * @param  list<string>  $lines
+     * @return list<array{id: string, values: list<int|float>}>
+     */
+    public function implicits(array $implicits, array $records, array $lines): array
+    {
+        $result = $this->matchLines(
+            array_map(static fn (string $id): array => ['id' => $id], $implicits),
+            array_map(self::withShownRanges(...), $records),
+            $lines,
+            clamp: false,
+        );
+
+        return array_values(array_map(
+            static fn (array $mod): array => ['id' => $mod['id'], 'values' => $mod['values']],
+            array_filter($result['mods'], static fn (array $mod): bool => $mod['shown'] && $mod['values'] !== []),
+        ));
+    }
+
+    /**
+     * An implicit's record with the ranges its rolls show, which its data gives only in its
+     * lines ("(2-4) Life Regeneration per second" for 120-240 per minute); a negative roll
+     * shows as its opposite ("(10-20)% reduced" for -20 to -10).
+     *
+     * @param  array<string, mixed>  $record
+     * @return array<string, mixed>
+     */
+    private static function withShownRanges(array $record): array
+    {
+        $shown = array_merge([], ...array_map(static fn (string $stat): array => UniqueModLine::parse($stat)->rolls, self::statLines($record)));
+        $rolls = is_array($record['rolls'] ?? null) ? $record['rolls'] : [];
+        $ranged = array_keys(array_filter($rolls, static fn (array $roll): bool => $roll['min'] !== $roll['max']));
+
+        if (count($shown) !== count($ranged)) {
+            return $record;
+        }
+
+        foreach ($ranged as $index => $roll) {
+            $opposite = $rolls[$roll]['max'] <= 0 && $shown[$index]['min'] >= 0;
+            $rolls[$roll]['displayMin'] = $shown[$index][$opposite ? 'max' : 'min'];
+            $rolls[$roll]['displayMax'] = $shown[$index][$opposite ? 'min' : 'max'];
+        }
+
+        return ['rolls' => $rolls] + $record;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $modLines  a definition's lines, each a mod's id or a text
+     * @param  array<string, array<string, mixed>>  $records
+     * @param  array<int, string>  $lines
+     * @return array{mods: list<array{id: string, values: list<int|float>, shown: bool}>, unmatched: list<string>}
+     */
+    private function matchLines(array $modLines, array $records, array $lines, bool $clamp): array
+    {
         $mods = [];
         $pastRange = [];
 
-        foreach ([...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)] as $line) {
+        foreach ($modLines as $line) {
             // A text line no mod has: its own line is the unique's, nothing to keep of it.
             if (isset($line['text'])) {
                 $lines = self::withoutLine($lines, UniqueModLine::parse((string) $line['text']));
@@ -102,7 +173,7 @@ final readonly class UniqueModMatcher
                 $pastRange[count($mods)] = [$record, $rolls];
             }
 
-            $mods[] = ['id' => (string) $line['id'], 'values' => array_values($values)];
+            $mods[] = ['id' => (string) $line['id'], 'values' => array_values($values), 'shown' => $shownLines > 0];
         }
 
         // Only now, so that a line in one mod's range is never taken for another's past it.
@@ -110,7 +181,7 @@ final readonly class UniqueModMatcher
             [$values, $lines] = self::valuesPastRange($record, $rolls, $lines);
 
             if ($values !== null) {
-                $mods[$index] = ['id' => $mods[$index]['id'], 'values' => $values];
+                $mods[$index] = ['id' => $mods[$index]['id'], 'values' => $values, 'shown' => true];
             }
         }
 
