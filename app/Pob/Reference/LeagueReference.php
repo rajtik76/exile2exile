@@ -53,7 +53,7 @@ final class LeagueReference implements BuildReference
     public function questRewardNodeIds(): array
     {
         return $this->questRewards ??= array_fill_keys(
-            array_map(intval(...), $this->readJson($this->questRewardsPath)),
+            array_map(intval(...), array_column($this->readJson($this->questRewardsPath), 'skill')),
             true,
         );
     }
