@@ -22,3 +22,14 @@ test('importing a PoB build lands the author in the editor, not the class galler
         ->assertSee('New build')
         ->assertSee('Build description');
 });
+
+test('a PoB code pasted on the landing page opens as a build in the editor', function () {
+    $code = file_get_contents(dirname(__DIR__, 2).'/resources/pob/poe2/witch-lvl80-runes-of-aldur-league.txt');
+
+    visit(route('home'))
+        ->fill('pob', $code)
+        ->click('Import build')
+        ->assertSee('Build description')
+        ->assertDontSee('Choose your class')
+        ->assertNoJavaScriptErrors();
+});

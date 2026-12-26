@@ -56,20 +56,21 @@ export default function Credits() {
                     are self-hosted.
                 </p>
                 <p>
-                    The artwork on this site (the league banner, the tools
-                    shelf, its icons, the 1.0 news panels, the candlelit book,
-                    the scriptorium and the broken bridge) was made for{' '}
-                    {appName} with AI image tools, then cut and composed for the
-                    site. It is not Grinding Gear Games art.
+                    The painted artwork on this site (the landing scene, the
+                    league picture, the tool icons, the candlelit book, the
+                    scriptorium and the broken bridge) was made for {appName}{' '}
+                    with AI image tools, then cut and composed for the site. It
+                    is not Grinding Gear Games art.
                 </p>
             </LegalSection>
 
             <LegalSection heading="Game content">
                 <p>
                     Path of Exile 2, all game data, gem and item icons, class
-                    and ascendancy portraits, the passive skill tree, and the
-                    art of the tooltips, equipment and skills windows are ©
-                    Grinding Gear Games. They are used here for a free,
+                    and ascendancy portraits, the passive skill tree and its
+                    nodes, and the art of the tooltips, equipment and skills
+                    windows are © Grinding Gear Games, also where the landing
+                    page shows them. They are used here for a free,
                     non-commercial community tool, in line with GGG's fan
                     content terms. {appName} is not affiliated with, endorsed
                     by, or sponsored by Grinding Gear Games.
