@@ -338,6 +338,10 @@
         border: 15px solid transparent;
         border-image: url('../images/landing/cta-frame.webp') 40 stretch;
     }
+    /* The plate's clip-path cuts off anything drawn outside it. */
+    .cta:focus-visible {
+        outline-offset: -6px;
+    }
     .cta:hover {
         filter: brightness(1.18);
     }
