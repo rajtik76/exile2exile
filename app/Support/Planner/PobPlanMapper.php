@@ -89,13 +89,6 @@ final class PobPlanMapper
      */
     private array $droppedMods = [];
 
-    /**
-     * Whether a unique's values are kept as its item shows them (one pasted from the game,
-     * which the editor checks), not within their rolls (a build's, maybe of an older
-     * version).
-     */
-    private bool $keepShownValues = false;
-
     private readonly AffixMatcher $affixMatcher;
 
     private readonly UniqueModMatcher $uniqueMatcher;
@@ -150,13 +143,8 @@ final class PobPlanMapper
     public function mapItem(EquippedItem $item, string $slotKey): array
     {
         $this->droppedMods = [];
-        $this->keepShownValues = true;
 
-        try {
-            return $this->item($item, $slotKey);
-        } finally {
-            $this->keepShownValues = false;
-        }
+        return $this->item($item, $slotKey);
     }
 
     /**
@@ -349,7 +337,7 @@ final class PobPlanMapper
         // A line no mod of its definition shows (a corrupted roll, a unique with no
         // definition) stays on the item as text.
         $uniqueMods = $definition !== null
-            ? $this->uniqueMatcher->match($base['id'], $picks, $item->mods, ! $this->keepShownValues)
+            ? $this->uniqueMatcher->match($base['id'], $picks, $item->mods, clamp: false)
             : ['mods' => [], 'unmatched' => $item->mods];
 
         return [

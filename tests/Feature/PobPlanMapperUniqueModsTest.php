@@ -110,6 +110,17 @@ test('it reads every mod at the raw value its line shows, a decimal per-second v
         ]);
 });
 
+test('a mod past its range keeps the value its line shows', function () {
+    $mapper = app(PobPlanMapper::class);
+    $slot = importedHelmet(['+132 to maximum Life', '-6 to all Attributes', '15 Life Regeneration per second'], $mapper);
+
+    expect(array_column($slot['uniqueMods'], 'values', 'id'))->toMatchArray([
+        'UniqueIncreasedLife1' => [132],
+        'UniqueAllAttributes1' => [-6],
+        'UniqueLifeRegeneration1' => [900],
+    ])->and($slot['stats'])->toBe([]);
+});
+
 test('a mod no line shows keeps the top of its range; a line no mod shows stays as text', function () {
     $mapper = app(PobPlanMapper::class);
     $slot = importedHelmet(['Bonded: +10 to maximum Mana', '+14% to Fire Resistance', '+110 to maximum Life'], $mapper);

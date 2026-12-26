@@ -422,8 +422,9 @@ abstract class PlanRequest extends FormRequest
     /**
      * A unique item's mods, checked against its definition at its options picked - the
      * counterpart to {@see ModCatalogue::modErrors} for `stats`: each a mod of a line its
-     * options bring, once, with one raw value per roll, each within the roll's range (the
-     * line's own where it gives one). Picks its definition does not offer are refused.
+     * options bring, once, with one raw value per roll. A value may be past its range: real
+     * items have them, rolled before a patch or changed by a corruption. Picks its
+     * definition does not offer are refused.
      *
      * @param  array<string, mixed>  $item
      * @return list<string>
@@ -455,7 +456,7 @@ abstract class PlanRequest extends FormRequest
 
         foreach ([...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)] as $line) {
             if (isset($line['id'], $records[$line['id']])) {
-                $lines[$line['id']] = $line;
+                $lines[$line['id']] = true;
             }
         }
 
@@ -464,9 +465,8 @@ abstract class PlanRequest extends FormRequest
 
         foreach ($uniqueMods as $mod) {
             $id = is_array($mod) && is_string($mod['id'] ?? null) ? $mod['id'] : '';
-            $line = $lines[$id] ?? null;
 
-            if ($line === null || isset($seen[$id])) {
+            if (! isset($lines[$id]) || isset($seen[$id])) {
                 $errors[] = 'A unique item modifier is not one of its mods.';
 
                 continue;
@@ -478,19 +478,6 @@ abstract class PlanRequest extends FormRequest
 
             if (count($values) !== count($rolls)) {
                 $errors[] = "A unique item modifier's value count does not match its rolls.";
-
-                continue;
-            }
-
-            foreach ($rolls as $index => $roll) {
-                $range = $line['rolls'][$index] ?? [$roll['min'], $roll['max']];
-                $value = $values[$index];
-
-                if (! is_numeric($value) || $value < min($range) || $value > max($range)) {
-                    $errors[] = "A unique item modifier's value is outside its rolled range.";
-
-                    break;
-                }
             }
         }
 

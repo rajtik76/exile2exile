@@ -11,7 +11,9 @@ use App\Pob\Uniques\UniqueModLine;
 /**
  * Reads a unique's rolled mods off its text lines (a Path of Building item, a stored line):
  * each mod its definition brings at the options picked, by GGPK mod id, at the raw values
- * its lines show. A mod no line shows keeps the top of its range, as a new unique has it.
+ * its lines show. A real item's mod may be past its range (rolled before a patch changed
+ * it, or changed by a corruption): it keeps the value its line shows. A mod no line shows
+ * keeps the top of its range, as a new unique has it.
  *
  * A mod's lines are mod-extractor's `stats` ("+(30-40)% to Lightning Resistance"), each
  * broken where its description breaks, as the game shows it; the ranges in them stand for
@@ -26,8 +28,8 @@ final readonly class UniqueModMatcher
     /**
      * @param  array<string, string>  $picks  the unique's options picked
      * @param  list<string>  $rawLines
-     * @param  bool  $clamp  whether a value outside its roll is kept within it (a build's older
-     *                       item) or kept as shown (an item pasted from the game, checked after)
+     * @param  bool  $clamp  whether a value outside its roll is kept within it (a stored line of
+     *                       an older version) or kept as shown (a real item's)
      * @return array{mods: list<array{id: string, values: list<int|float>}>, unmatched: list<string>}
      */
     public function match(string $unique, array $picks, array $rawLines, bool $clamp = true): array
@@ -43,6 +45,7 @@ final readonly class UniqueModMatcher
         $lines = array_values(array_filter($rawLines, static fn (string $line): bool => ! str_starts_with($line, 'Bonded:') && ! str_starts_with($line, 'Grants Skill:')));
         $records = $this->icons->uniqueModRecords($definition);
         $mods = [];
+        $pastRange = [];
 
         foreach ([...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)] as $line) {
             // A text line no mod has: its own line is the unique's, nothing to keep of it.
@@ -62,6 +65,7 @@ final readonly class UniqueModMatcher
             $values = array_map(static fn (array $roll): int|float => $roll['max'], $rolls);
             $ranged = array_keys(array_filter($rolls, static fn (array $roll): bool => $roll['min'] !== $roll['max']));
             $token = 0;
+            $shownLines = 0;
             // The ranges in its lines stand for its rolls that roll, in order: where they
             // count otherwise, no number is read into a roll it may not be.
             $ranges = array_sum(array_map(static fn (string $stat): int => count(UniqueModLine::parse($stat)->rolls), self::statLines($record)));
@@ -87,16 +91,74 @@ final readonly class UniqueModMatcher
                     }
 
                     unset($lines[$index]);
+                    $shownLines++;
                     break;
                 }
 
                 $token += $count;
             }
 
+            if ($shownLines === 0) {
+                $pastRange[count($mods)] = [$record, $rolls];
+            }
+
             $mods[] = ['id' => (string) $line['id'], 'values' => array_values($values)];
         }
 
+        // Only now, so that a line in one mod's range is never taken for another's past it.
+        foreach ($pastRange as $index => [$record, $rolls]) {
+            [$values, $lines] = self::valuesPastRange($record, $rolls, $lines);
+
+            if ($values !== null) {
+                $mods[$index] = ['id' => $mods[$index]['id'], 'values' => $values];
+            }
+        }
+
         return ['mods' => $mods, 'unmatched' => array_values($lines)];
+    }
+
+    /**
+     * The values of a one-line mod off a line worded as it is with other numbers ("+36% to
+     * Fire Resistance" for a mod fixed at +40%), and the lines without it; null where no line
+     * is, or where its numbers do not all stand for a roll.
+     *
+     * @param  array<string, mixed>  $record
+     * @param  list<array{min: int|float, max: int|float, displayMin: int|float|null, displayMax: int|float|null}>  $rolls
+     * @param  array<int, string>  $lines
+     * @return array{list<int|float>|null, array<int, string>}
+     */
+    private static function valuesPastRange(array $record, array $rolls, array $lines): array
+    {
+        $stats = self::statLines($record);
+
+        if (count($stats) !== 1 || $rolls === []) {
+            return [null, $lines];
+        }
+
+        foreach ($lines as $index => $line) {
+            $opposite = strtr($line, UniqueModLine::ANTONYMS);
+            $negated = self::wording($line) !== self::wording($stats[0]);
+            $shown = ModLineText::numbers($line);
+
+            if (count($shown) !== count($rolls) || ($negated && ($opposite === $line || self::wording($opposite) !== self::wording($stats[0])))) {
+                continue;
+            }
+
+            unset($lines[$index]);
+
+            return [array_map(
+                static fn (array $roll, int|float $number): int|float => self::raw($roll, (float) ($negated ? -$number : $number), clamp: false),
+                $rolls,
+                $shown,
+            ), $lines];
+        }
+
+        return [null, $lines];
+    }
+
+    private static function wording(string $line): string
+    {
+        return str_replace('+', '', ModLineText::template($line));
     }
 
     /**
@@ -282,9 +344,12 @@ final readonly class UniqueModMatcher
         $displayMin = $roll['displayMin'];
         $displayMax = $roll['displayMax'];
 
-        $raw = $displayMin === null || $displayMax === null || $displayMin === $displayMax
-            ? $shown
-            : $roll['min'] + ($shown - $displayMin) * ($roll['max'] - $roll['min']) / ($displayMax - $displayMin);
+        $raw = match (true) {
+            $displayMin === null || $displayMax === null => $shown,
+            // One value shown: its scale is all there is to go by.
+            $displayMin === $displayMax => (float) $displayMax === 0.0 ? $shown : $shown * $roll['max'] / $displayMax,
+            default => $roll['min'] + ($shown - $displayMin) * ($roll['max'] - $roll['min']) / ($displayMax - $displayMin),
+        };
 
         $raw = $clamp ? max($low, min($high, $raw)) : $raw;
 

@@ -394,7 +394,7 @@ test('a unique item mod is checked against the lines of its options picked', fun
     'an option the unique does not offer' => [['variant' => '7'], false],
 ]);
 
-test('a unique item mod value outside its rolled range is rejected', function () {
+test('a unique item keeps a mod value past its range, as real items have', function () {
     seedBramblejackMods();
 
     $this->post(route('planner.store'), planPayload([
@@ -408,16 +408,17 @@ test('a unique item mod value outside its rolled range is rejected', function ()
                             'rarity' => 'unique',
                             'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
                             'uniqueMods' => [
-                                // The synced roll caps at 120 - 500 could not have rolled.
-                                ['id' => 'UniqueIncreasedLife1', 'values' => [500]],
+                                // The synced roll caps at 120.
+                                ['id' => 'UniqueIncreasedLife1', 'values' => [132]],
                             ],
                         ],
                     ],
                 ],
             ],
         ],
-    ]))->assertInvalid(['sections.act-1.items.slots.body']);
+    ]))->assertValid();
 
+    expect(BuildPlan::first()->data['sections']['act-1']['items']['slots']['body']['uniqueMods'][0]['values'])->toBe([132]);
 });
 
 test('a unique item mod that is none of its mods is rejected', function () {
