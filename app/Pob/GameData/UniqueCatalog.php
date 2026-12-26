@@ -354,7 +354,8 @@ final class UniqueCatalog
 
     /**
      * A stored definition under its key, the base's implicits put in front of its own where
-     * it takes them, the exile-only `baseImplicits` taken off.
+     * it takes them, the exile-only `baseImplicits` taken off. A base's implicit Path of
+     * Building writes out on the unique as well (Rearguard's) is one line, the unique's own.
      *
      * @param  array<string, mixed>  $unique
      * @return array<string, mixed>
@@ -362,10 +363,16 @@ final class UniqueCatalog
     private function definition(string $key, array $unique): array
     {
         $baseImplicits = ($unique['baseImplicits'] ?? false) === true ? $this->baseImplicits($unique) : [];
-        $implicits = [...$baseImplicits, ...(is_array($unique['implicits'] ?? null) ? array_values(array_filter($unique['implicits'], is_array(...))) : [])];
+        $ownImplicits = is_array($unique['implicits'] ?? null) ? array_values(array_filter($unique['implicits'], is_array(...))) : [];
+        $ownIds = array_column($ownImplicits, 'id');
+        $implicits = [
+            ...array_values(array_filter($baseImplicits, static fn (array $line): bool => ! in_array($line['id'], $ownIds, true))),
+            ...$ownImplicits,
+        ];
         unset($unique['baseImplicits'], $unique['implicits']);
         [$unique, $implicits] = $this->withSkillRows($unique, $implicits);
         $explicits = is_array($unique['explicits'] ?? null) ? array_values(array_filter($unique['explicits'], is_array(...))) : [];
+        $unique['sockets'] ??= self::writtenSockets($explicits);
         $granted = $this->modSkills([...$implicits, ...$explicits]);
         $implicits = $this->skillLines($implicits, $granted);
         $unique['explicits'] = $this->skillLines($explicits, $granted);
@@ -376,5 +383,22 @@ final class UniqueCatalog
             static fn (mixed $value, string $field): bool => $field === 'explicits' || ($value !== null && $value !== []),
             ARRAY_FILTER_USE_BOTH,
         );
+    }
+
+    /**
+     * The sockets a unique says it has in a line no mod of the game stands for ("Has 4 Augment
+     * Sockets" on The Bringer of Rain), null without one. Path of Building gives no `Sockets:` then.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private static function writtenSockets(array $lines): ?int
+    {
+        foreach ($lines as $line) {
+            if (! isset($line['when']) && preg_match('/^Has (\d+) Augment Sockets?$/', (string) ($line['text'] ?? ''), $match) === 1) {
+                return (int) $match[1];
+            }
+        }
+
+        return null;
     }
 }

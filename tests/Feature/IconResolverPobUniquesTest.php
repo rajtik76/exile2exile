@@ -110,6 +110,21 @@ test('a unique Path of Building has no base for takes the slot and size of a bas
     ]);
 });
 
+test("a base's implicit the unique writes out as well is one line", function () {
+    app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand(['implicits' => [['id' => 'LightRadiusImplicitHelmet1']]])], 'repo@sha');
+
+    expect(app(IconResolver::class)->uniqueDefinition('Constricting Command')['implicits'])->toBe([['id' => 'LightRadiusImplicitHelmet1']]);
+});
+
+test('a unique has the sockets its text line says', function () {
+    app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand(['explicits' => [['text' => 'Has 4 Augment Sockets']]])], 'repo@sha');
+
+    expect(app(IconResolver::class)->uniqueDefinition('Constricting Command'))->toMatchArray([
+        'sockets' => 4,
+        'explicits' => [['text' => 'Has 4 Augment Sockets']],
+    ]);
+});
+
 test('the hand-kept list supplies a unique Path of Building has no definition of', function () {
     writeManualUniques(['Constricting Command' => constrictingCommand(['baseImplicits' => false, 'explicits' => [['id' => 'UniqueIncreasedLife1']]])]);
 
