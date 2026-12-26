@@ -27,6 +27,14 @@ final class PobUniquesGithubSource
     private const array RETRY_DELAYS_MS = [500, 2000];
 
     /**
+     * The sync makes two API calls and cannot go on without the first, so they wait out an
+     * outage; of the many files, the sync asks again for those that failed.
+     *
+     * @var list<int>
+     */
+    private const array API_RETRY_DELAYS_MS = [500, 2000, 10_000, 20_000, 30_000];
+
+    /**
      * The commit SHA the configured ref currently resolves to - the persisted snapshot
      * records this (not the mutable ref name) so a bad sync can be traced to the exact
      * upstream commit that produced it.
@@ -102,17 +110,23 @@ final class PobUniquesGithubSource
      * Downloads raw file content directly from its `download_url` - never through
      * {@see apiClient()}, so the GitHub API token never reaches that host.
      *
-     * @throws RuntimeException on a non-2xx response.
+     * @throws RuntimeException on a non-2xx response, its status the code.
      */
     public function fetch(string $downloadUrl): string
     {
         $response = $this->rawClient()->get($downloadUrl);
 
         if ($response->failed()) {
-            throw new RuntimeException("Failed to download {$downloadUrl} ({$response->status()}).");
+            throw new RuntimeException("Failed to download {$downloadUrl} ({$response->status()}).", $response->status());
         }
 
         return $response->body();
+    }
+
+    /** Whether a failed {@see fetch()} may work later: GitHub was down or busy, not the file missing. */
+    public static function isOutage(Throwable $e): bool
+    {
+        return $e instanceof ConnectionException || $e->getCode() === 429 || $e->getCode() >= 500;
     }
 
     /** Used only for api.github.com calls - the only host allowed to see the token. */
@@ -120,7 +134,7 @@ final class PobUniquesGithubSource
     {
         $token = config()->string('services.github.token');
 
-        $request = $this->client()->withHeaders([
+        $request = $this->client(self::API_RETRY_DELAYS_MS)->withHeaders([
             'Accept' => 'application/vnd.github+json',
             'X-GitHub-Api-Version' => '2022-11-28',
         ]);
@@ -137,14 +151,16 @@ final class PobUniquesGithubSource
     /**
      * Tries again when GitHub is briefly down or busy; the last answer is the caller's to
      * read, whatever it is.
+     *
+     * @param  list<int>  $retryDelays
      */
-    private function client(): PendingRequest
+    private function client(array $retryDelays = self::RETRY_DELAYS_MS): PendingRequest
     {
         return Http::withHeaders(['User-Agent' => 'ExileToExile-pob-uniques-sync'])
             ->connectTimeout(5)
             ->timeout(30)
             ->retry(
-                self::RETRY_DELAYS_MS,
+                $retryDelays,
                 when: static fn (Throwable $e): bool => $e instanceof ConnectionException
                     || ($e instanceof RequestException && ($e->response->serverError() || $e->response->tooManyRequests())),
                 throw: false,

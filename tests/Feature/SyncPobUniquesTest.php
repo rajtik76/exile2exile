@@ -134,7 +134,7 @@ function storedUnique(string $name, string $mod): array
 }
 
 test('the uniques of a file that failed are kept from the last sync', function () {
-    fakePobUniquesRepoWithBrokenFile(array_fill(0, 3, ['', 503]));
+    fakePobUniquesRepoWithBrokenFile(array_fill(0, 12, ['', 503]));
     app(PobUniqueStore::class)->write([
         'Constricting Command' => storedUnique('Constricting Command', 'OldMod1'),
         'Skysliver' => storedUnique('Skysliver', 'UniqueShock1'),
@@ -163,7 +163,7 @@ test('a unique gone upstream goes with a sync that had no failure', function () 
 });
 
 test('a failed file does not abort the first sync, unless all of them are asked for', function () {
-    fakePobUniquesRepoWithBrokenFile(array_fill(0, 6, ['', 503]));
+    fakePobUniquesRepoWithBrokenFile(array_fill(0, 24, ['', 503]));
 
     $this->artisan('poe2:sync-pob-uniques', ['--complete' => true])
         ->expectsOutputToContain('1 of 2 source files failed')
@@ -181,6 +181,16 @@ test('a file that is briefly unavailable is asked for again, a missing one is no
     expect(app(PobUniqueStore::class)->read()['uniques'])->toHaveKeys(['Constricting Command', 'Skysliver']);
 
     $this->artisan('poe2:sync-pob-uniques', ['--complete' => true])->assertFailed();
+});
+
+test('a file unavailable for longer is waited for, the others are not asked for again', function () {
+    fakePobUniquesRepoWithBrokenFile([...array_fill(0, 4, ['', 503]), ["return {\n[[\nSkysliver\nWinged Spear\nUniqueShock1\n]],\n}", 200]]);
+
+    $this->artisan('poe2:sync-pob-uniques', ['--complete' => true])->assertSuccessful();
+
+    expect(app(PobUniqueStore::class)->read()['uniques'])->toHaveKeys(['Constricting Command', 'Skysliver'])
+        ->and(Http::recorded(fn ($request) => $request->url() === 'https://raw.example/helmet.lua'))->toHaveCount(1);
+    Sleep::assertSlept(fn ($duration) => (int) $duration->totalSeconds === 10);
 });
 
 test('the snapshot records the resolved commit sha, not the mutable ref', function () {

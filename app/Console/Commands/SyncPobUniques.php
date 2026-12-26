@@ -15,6 +15,8 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
+use Throwable;
 
 /**
  * Refresh the local unique definitions from Path of Building's community-maintained
@@ -27,6 +29,13 @@ use Illuminate\Support\Facades\Log;
 #[Description('Refresh the cached Path of Building unique-item mods')]
 class SyncPobUniques extends Command
 {
+    /**
+     * How long to wait before each new try of the files GitHub was down for, all of them at once.
+     *
+     * @var list<int>
+     */
+    private const array OUTAGE_DELAYS_SECONDS = [10, 20, 30];
+
     public function handle(PobUniquesGithubSource $source, PobUniqueDefinitionParser $parser, PobUniqueStore $store): int
     {
         $files = $source->listFiles();
@@ -37,26 +46,34 @@ class SyncPobUniques extends Command
             return self::FAILURE;
         }
 
-        $parsed = [];
-        $failed = 0;
+        [$parsed, $failures] = $this->syncFiles($files, $source, $parser);
 
-        foreach ($files as $file) {
-            try {
-                $lua = $source->fetch($file['downloadUrl']);
+        foreach (self::OUTAGE_DELAYS_SECONDS as $delay) {
+            $unavailable = array_intersect_key($files, array_filter($failures, PobUniquesGithubSource::isOutage(...)));
 
-                foreach ($parser->parse($lua) as $unique) {
-                    $parsed[] = ['file' => $file['name'], 'unique' => $unique];
-                }
-            } catch (\Throwable $e) {
-                // Isolate a per-file failure so the rest of the sync still completes: the
-                // uniques of the failed one are kept from the last snapshot below.
-                $failed++;
-                $this->error("  Failed to sync \"{$file['name']}\": {$e->getMessage()}");
-                report($e);
+            if ($unavailable === []) {
+                break;
             }
+
+            $this->warn(sprintf('  %d file(s) unavailable, trying again in %d s.', count($unavailable), $delay));
+            Sleep::for($delay)->seconds();
+
+            [$parsedLater, $failedAgain] = $this->syncFiles($unavailable, $source, $parser);
+            $parsed += $parsedLater;
+            $failures = $failedAgain + array_diff_key($failures, $unavailable);
         }
 
-        $uniques = $this->keyById($parsed);
+        // A per-file failure is isolated so the rest of the sync still completes: the uniques
+        // of the failed one are kept from the last snapshot below.
+        foreach ($failures as $index => $e) {
+            $this->error("  Failed to sync \"{$files[$index]['name']}\": {$e->getMessage()}");
+            report($e);
+        }
+
+        $failed = count($failures);
+        // In the order of the files, whichever try got them: of a name twice the first is kept.
+        ksort($parsed);
+        $uniques = $this->keyById(array_merge(...$parsed));
 
         if ($failed === count($files)) {
             $this->error('Every source file failed - not overwriting the last known-good snapshot.');
@@ -110,6 +127,31 @@ class SyncPobUniques extends Command
         $this->reportTextSkills($store);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param  array<int, array{name: string, downloadUrl: string}>  $files
+     * @return array{array<int, list<array{file: string, unique: array<string, mixed>}>>, array<int, Throwable>} the parsed uniques and the failures, by the file's index
+     */
+    private function syncFiles(array $files, PobUniquesGithubSource $source, PobUniqueDefinitionParser $parser): array
+    {
+        $parsed = [];
+        $failures = [];
+
+        foreach ($files as $index => $file) {
+            try {
+                $parsed[$index] = [];
+
+                foreach ($parser->parse($source->fetch($file['downloadUrl'])) as $unique) {
+                    $parsed[$index][] = ['file' => $file['name'], 'unique' => $unique];
+                }
+            } catch (Throwable $e) {
+                unset($parsed[$index]);
+                $failures[$index] = $e;
+            }
+        }
+
+        return [$parsed, $failures];
     }
 
     /**
@@ -176,7 +218,7 @@ class SyncPobUniques extends Command
 
         try {
             return "{$repo}@{$source->resolveRef()}";
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->warn("  Could not resolve \"{$ref}\" to a commit sha: {$e->getMessage()}");
             report($e);
 
