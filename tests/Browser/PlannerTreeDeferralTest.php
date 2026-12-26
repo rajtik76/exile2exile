@@ -142,6 +142,8 @@ test('scrolling the passive tree into view loads the tree and all its atlases', 
 
     $page->assertSee('Build guide')->assertCount('canvas', 0);
 
+    // The browser logs 250 resources by default, which a dev server's unbundled modules fill up.
+    $page->script('performance.setResourceTimingBufferSize(5000)');
     $page->script('window.scrollTo({ top: document.body.scrollHeight })');
 
     // Wait for both halves of "it loaded", in one place: every file in the payload
