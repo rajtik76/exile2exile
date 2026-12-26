@@ -481,3 +481,7 @@ test('a mod is presented with the item level it goes on from, its level where th
     expect($withoutSpawnLevel)->toMatchArray(['level' => 10, 'spawnLevel' => 10])
         ->and(boneCatalogue(null)->resolve('AbyssMod'))->toMatchArray(['level' => 65, 'spawnLevel' => 1]);
 });
+
+test('a normal item may carry a line kept as text, an anointment', function () {
+    expect($this->catalogue->modErrors('normal', [['modId' => null, 'text' => 'Allocates Beef', 'values' => []]]))->toBe([]);
+});

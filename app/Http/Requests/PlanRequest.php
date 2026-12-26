@@ -29,6 +29,9 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 abstract class PlanRequest extends FormRequest
 {
+    /** What a mod's raw value may be: past any the game has (a duration in milliseconds). */
+    private const string MOD_VALUE_BOUNDS = '-10000000,10000000';
+
     /**
      * Each weapon set's main-hand slot mapped to its off-hand slot.
      *
@@ -150,11 +153,11 @@ abstract class PlanRequest extends FormRequest
             'sections.*.items.slots.*.implicits' => ['nullable', 'array', 'max:20'],
             'sections.*.items.slots.*.implicits.*.id' => ['required', 'string', 'max:120'],
             'sections.*.items.slots.*.implicits.*.values' => ['nullable', 'array', 'max:8'],
-            'sections.*.items.slots.*.implicits.*.values.*' => ['numeric'],
+            'sections.*.items.slots.*.implicits.*.values.*' => ['numeric', 'between:'.self::MOD_VALUE_BOUNDS],
             'sections.*.items.slots.*.uniqueMods' => ['nullable', 'array', 'max:40'],
             'sections.*.items.slots.*.uniqueMods.*.id' => ['required', 'string', 'max:120'],
             'sections.*.items.slots.*.uniqueMods.*.values' => ['nullable', 'array', 'max:8'],
-            'sections.*.items.slots.*.uniqueMods.*.values.*' => ['numeric'],
+            'sections.*.items.slots.*.uniqueMods.*.values.*' => ['numeric', 'between:'.self::MOD_VALUE_BOUNDS],
             'sections.*.items.slots.*.sockets' => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_ITEM_SOCKETS],
             'sections.*.items.slots.*.sockets.*' => ['nullable', 'array'],
             'sections.*.items.slots.*.sockets.*.type' => ['nullable', 'string', 'in:rune'],

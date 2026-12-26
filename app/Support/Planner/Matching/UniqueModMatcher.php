@@ -20,6 +20,9 @@ use App\Pob\Uniques\UniqueModLine;
  * the mod's rolls that roll, in order, and a shown number goes
  * back to its raw value along the roll's display range (7-12 per second is 420-720 per
  * minute).
+ *
+ * @phpstan-type ModRoll array{min: int|float, max: int|float, displayMin: int|float|null, displayMax: int|float|null}
+ * @phpstan-type MatchedMod array{id: string, record: array<string, mixed>, rolls: list<ModRoll>, values: list<int|float>, shown: list<int>}
  */
 final readonly class UniqueModMatcher
 {
@@ -116,7 +119,6 @@ final readonly class UniqueModMatcher
     private function matchLines(array $modLines, array $records, array $lines, bool $clamp): array
     {
         $mods = [];
-        $pastRange = [];
 
         foreach ($modLines as $line) {
             // A text line no mod has: its own line is the unique's, nothing to keep of it.
@@ -133,59 +135,107 @@ final readonly class UniqueModMatcher
             }
 
             $rolls = self::rolls($record, $line['rolls'] ?? null);
-            $values = array_map(static fn (array $roll): int|float => $roll['max'], $rolls);
-            $ranged = array_keys(array_filter($rolls, static fn (array $roll): bool => $roll['min'] !== $roll['max']));
-            $token = 0;
-            $shownLines = 0;
-            // The ranges in its lines stand for its rolls that roll, in order: where they
-            // count otherwise, no number is read into a roll it may not be.
-            $ranges = array_sum(array_map(static fn (string $stat): int => count(UniqueModLine::parse($stat)->rolls), self::statLines($record)));
-            $readsValues = $ranges === count($ranged);
+            $mods[] = [
+                'id' => (string) $line['id'],
+                'record' => $record,
+                'rolls' => $rolls,
+                'values' => array_map(static fn (array $roll): int|float => $roll['max'], $rolls),
+                'shown' => [],
+            ];
+        }
 
-            foreach (self::statLines($record) as $stat) {
-                $template = UniqueModLine::parse($stat);
-                $count = count($template->rolls);
+        // Every mod takes the lines in its range before any takes one past it, so of two mods
+        // worded alike neither gets the other's.
+        foreach ([true, false] as $inRange) {
+            foreach ($mods as $index => $mod) {
+                [$mods[$index], $lines] = self::takeLines($mod, $lines, $inRange, $clamp);
+            }
+        }
 
-                foreach ($lines as $index => $text) {
-                    $shown = $template->matchConcrete($text);
+        $matched = [];
 
-                    if ($shown === null) {
-                        continue;
-                    }
+        foreach ($mods as $mod) {
+            if ($mod['shown'] === []) {
+                [$values, $lines] = self::valuesPastRange($mod['record'], $mod['rolls'], $lines, $clamp);
+            } else {
+                $values = $mod['values'];
+            }
 
-                    foreach ($readsValues ? $shown : [] as $offset => $number) {
-                        $roll = $ranged[$token + $offset] ?? null;
+            $matched[] = ['id' => $mod['id'], 'values' => $values ?? $mod['values'], 'shown' => $values !== null];
+        }
 
-                        if ($roll !== null) {
-                            $values[$roll] = self::raw($rolls[$roll], $number, $clamp);
-                        }
-                    }
+        return ['mods' => $matched, 'unmatched' => array_values($lines)];
+    }
 
-                    unset($lines[$index]);
-                    $shownLines++;
-                    break;
+    /**
+     * A mod with the values of its lines not yet found that are among the item's, and the
+     * item's lines without them.
+     *
+     * @param  MatchedMod  $mod
+     * @param  array<int, string>  $lines
+     * @param  bool  $inRange  whether only a line within the mod's range is taken
+     * @return array{MatchedMod, array<int, string>}
+     */
+    private static function takeLines(array $mod, array $lines, bool $inRange, bool $clamp): array
+    {
+        $templates = array_map(UniqueModLine::parse(...), self::statLines($mod['record']));
+        $ranged = array_keys(array_filter($mod['rolls'], static fn (array $roll): bool => $roll['min'] !== $roll['max']));
+        // The ranges in its lines stand for its rolls that roll, in order: where they count
+        // otherwise, no number is read into a roll it may not be.
+        $readsValues = array_sum(array_map(static fn (UniqueModLine $template): int => count($template->rolls), $templates)) === count($ranged);
+        $token = 0;
+
+        foreach ($templates as $stat => $template) {
+            $rolls = array_slice($ranged, $token, count($template->rolls));
+            $token += count($template->rolls);
+
+            if (in_array($stat, $mod['shown'], true)) {
+                continue;
+            }
+
+            foreach ($lines as $index => $text) {
+                $shown = $template->matchConcrete($text);
+
+                if ($shown === null) {
+                    continue;
                 }
 
-                $token += $count;
-            }
+                $values = [];
 
-            if ($shownLines === 0) {
-                $pastRange[count($mods)] = [$record, $rolls];
-            }
+                foreach ($readsValues ? $rolls : [] as $offset => $roll) {
+                    $values[$roll] = self::raw($mod['rolls'][$roll], $shown[$offset], clamp: false);
+                }
 
-            $mods[] = ['id' => (string) $line['id'], 'values' => array_values($values), 'shown' => $shownLines > 0];
+                if ($inRange && array_any($values, static fn (int|float $value, int $roll): bool => ! self::within($mod['rolls'][$roll], $value))) {
+                    continue;
+                }
+
+                $mod['values'] = array_map(static function (int|float $kept, int $roll) use ($values, $mod, $clamp): int|float {
+                    $value = $values[$roll] ?? $kept;
+
+                    return $clamp ? self::clamped($mod['rolls'][$roll], $value) : $value;
+                }, $mod['values'], array_keys($mod['values']));
+
+                $mod['shown'][] = $stat;
+                unset($lines[$index]);
+
+                break;
+            }
         }
 
-        // Only now, so that a line in one mod's range is never taken for another's past it.
-        foreach ($pastRange as $index => [$record, $rolls]) {
-            [$values, $lines] = self::valuesPastRange($record, $rolls, $lines);
+        return [$mod, $lines];
+    }
 
-            if ($values !== null) {
-                $mods[$index] = ['id' => $mods[$index]['id'], 'values' => $values, 'shown' => true];
-            }
-        }
+    /** @param  array{min: int|float, max: int|float, ...}  $roll */
+    private static function within(array $roll, int|float $value): bool
+    {
+        return self::clamped($roll, $value) === $value;
+    }
 
-        return ['mods' => $mods, 'unmatched' => array_values($lines)];
+    /** @param  array{min: int|float, max: int|float, ...}  $roll */
+    private static function clamped(array $roll, int|float $value): int|float
+    {
+        return max(min($roll['min'], $roll['max']), min(max($roll['min'], $roll['max']), $value));
     }
 
     /**
@@ -198,7 +248,7 @@ final readonly class UniqueModMatcher
      * @param  array<int, string>  $lines
      * @return array{list<int|float>|null, array<int, string>}
      */
-    private static function valuesPastRange(array $record, array $rolls, array $lines): array
+    private static function valuesPastRange(array $record, array $rolls, array $lines, bool $clamp): array
     {
         $stats = self::statLines($record);
 
@@ -218,7 +268,7 @@ final readonly class UniqueModMatcher
             unset($lines[$index]);
 
             return [array_map(
-                static fn (array $roll, int|float $number): int|float => self::raw($roll, (float) ($negated ? -$number : $number), clamp: false),
+                static fn (array $roll, int|float $number): int|float => self::raw($roll, (float) ($negated ? -$number : $number), $clamp),
                 $rolls,
                 $shown,
             ), $lines];
@@ -410,8 +460,6 @@ final readonly class UniqueModMatcher
      */
     private static function raw(array $roll, float $shown, bool $clamp): int|float
     {
-        $low = min($roll['min'], $roll['max']);
-        $high = max($roll['min'], $roll['max']);
         $displayMin = $roll['displayMin'];
         $displayMax = $roll['displayMax'];
 
@@ -422,8 +470,8 @@ final readonly class UniqueModMatcher
             default => $roll['min'] + ($shown - $displayMin) * ($roll['max'] - $roll['min']) / ($displayMax - $displayMin),
         };
 
-        $raw = $clamp ? max($low, min($high, $raw)) : $raw;
+        $raw = is_int($roll['min']) && is_int($roll['max']) ? (int) round($raw) : $raw;
 
-        return is_int($roll['min']) && is_int($roll['max']) ? (int) round($raw) : $raw;
+        return $clamp ? self::clamped($roll, $raw) : $raw;
     }
 }

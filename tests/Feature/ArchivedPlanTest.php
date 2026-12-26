@@ -247,3 +247,49 @@ test('converting a guide names its uniques as the live data does', function () {
             ->where('plan.sections.act-2.items.slots.body.base', ['type' => 'unique', 'id' => 'The Biting Gale'])
         );
 });
+
+test('converting a guide keeps a unique value that was past its range before the patch', function () {
+    $plan = archivedEraPlan();
+    $data = $plan->data;
+    $data['sections']['act-2']['items']['slots']['body']['uniqueMods'][0]['values'] = [130];
+    $plan->update(['data' => $data]);
+
+    $this->get(route('planner.convert', $plan))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('plan.sections.act-2.items.slots.body.uniqueMods', [['id' => 'UniqueIncreasedLife1', 'values' => [130]]])
+            ->has('conversion.gear.changed', 1)
+            ->where('conversion.gear.changed.0.kind', 'mod')
+        );
+});
+
+test('converting a guide keeps a modifier that only a socketed rune makes room for', function (array $sockets, int $kept) {
+    $plan = archivedEraPlan();
+    $data = $plan->data;
+    $data['sections']['act-1']['items']['slots']['helmet'] = [
+        'base' => ['type' => 'base', 'id' => 'Gilded Circlet'],
+        'rarity' => 'magic',
+        'sockets' => $sockets,
+        'stats' => [
+            ['modId' => 'IncreasedLife1', 'text' => '+12 to maximum Life', 'values' => [12]],
+            ['modId' => 'LifeAlt1', 'text' => '+2 to maximum Life', 'values' => [2]],
+        ],
+    ];
+    $plan->update(['data' => $data]);
+
+    $rune = ['levelRequirement' => null, 'effects' => [], 'bonded' => [], 'slotClasses' => ['Helmet' => ['Helmet']], 'slotFlags' => ['Helmet' => null], 'effectStats' => [
+        ['slot' => 'Helmet', 'stats' => [['stat' => 'local_maximum_prefixes_allowed_+', 'value' => 1]]],
+    ]];
+    $disk = Storage::disk('game-data');
+    $disk->put('resources/poe2/ggpk/runes.json', (string) json_encode(['Roomy Rune' => $rune]));
+    $disk->put('resources/poe2/ggpk/mods.json', (string) json_encode(archivedPlanMods(10, 20, false, 'body_armour', 'LifeAlt')));
+
+    $this->get(route('planner.convert', $plan))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('plan.sections.act-1.items.slots.helmet.stats', $kept)
+        );
+})->with([
+    'with the rune' => [[['type' => 'rune', 'id' => 'Roomy Rune']], 2],
+    'without it' => [[], 1],
+]);

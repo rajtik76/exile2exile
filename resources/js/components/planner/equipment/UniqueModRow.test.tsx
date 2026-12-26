@@ -259,3 +259,27 @@ test('a flavour-text line with no rolls renders as plain text, no input', () => 
     expect(screen.getByText('Unwavering Stance')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
 });
+
+test('the value the item came with is valid past the range, any other such one is not', () => {
+    const onValidityChange = vi.fn();
+
+    render(
+        <UniqueModRow
+            id="mod"
+            line={line}
+            values={[132]}
+            onChange={vi.fn()}
+            onValidityChange={onValidityChange}
+        />,
+    );
+
+    const input = screen.getByTitle('Valid range: 80-120') as HTMLInputElement;
+
+    expect(input.getAttribute('aria-invalid')).not.toBe('true');
+
+    fireEvent.change(input, { target: { value: '133' } });
+    expect(onValidityChange).toHaveBeenLastCalledWith('mod#0', true);
+
+    fireEvent.change(input, { target: { value: '132' } });
+    expect(onValidityChange).toHaveBeenLastCalledWith('mod#0', false);
+});

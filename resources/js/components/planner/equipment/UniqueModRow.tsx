@@ -19,7 +19,8 @@ import { uniqueModTokens } from '@/lib/uniqueModLines';
  * the same blur handler, before the browser paints the change - not deferred to a timeout,
  * which visibly flickers focus away and back. The author must fix it before doing anything
  * else - it can never reach the item's stored `uniqueMods`, let alone get saved. Only a
- * value that is actually in range is ever committed via `onChange`.
+ * value that is actually in range is ever committed via `onChange`; the one the item came with
+ * may be past it.
  */
 function UniqueModValueInput({
     value,
@@ -50,7 +51,11 @@ function UniqueModValueInput({
     }
 
     const parsed = text.trim() === '' ? NaN : Number(text);
-    const invalid = Number.isNaN(parsed) || parsed < min || parsed > max;
+    // The value the item came with stands, wherever it is: a real item's may be past the
+    // range (rolled before a patch, changed by a corruption).
+    const invalid =
+        Number.isNaN(parsed) ||
+        (parsed !== value && (parsed < min || parsed > max));
 
     // Live, not just on blur - the lock (Done disabled, sockets/Corrupted/Change frozen)
     // must engage the instant the field goes bad, not only once the author tries to leave.

@@ -366,8 +366,8 @@ final class ModCatalogue
             $errors[] = 'Only a corrupted item carries more than one desecrated modifier.';
         }
 
-        // A corruption gives any item an implicit, kept as text.
-        if ($rarity === 'normal' && ! ($corrupted && array_sum($counts) === 0)) {
+        // An anointment or a corruption's implicit goes on any item, kept as text.
+        if ($rarity === 'normal' && array_sum($counts) > 0) {
             $errors[] = 'A normal item cannot carry modifiers.';
         } elseif ($rarity !== 'normal') {
             foreach (['prefix', 'suffix'] as $type) {

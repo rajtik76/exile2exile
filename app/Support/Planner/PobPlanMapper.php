@@ -277,6 +277,8 @@ final class PobPlanMapper
             $slotKey = self::SLOT_MAP[$match[1]] ?? null;
 
             if ($slotKey === null || ! isset($slots[$slotKey])) {
+                $this->recordDropped($slotKey ?? $match[1], [$item->name]);
+
                 continue;
             }
 
@@ -299,7 +301,7 @@ final class PobPlanMapper
             $slots[$slotKey]['jewels'][$index] = [
                 'base' => $base,
                 'rarity' => $rarity,
-                'stats' => $this->matchMods($item, $rarity, $slotKey, []),
+                'stats' => [...$this->matchMods($item, $rarity, $slotKey, []), ...$this->plainTextStats($item->enchants)],
             ];
         }
 

@@ -280,13 +280,17 @@ export default function SlotEditor({
     // author fixes it (or clears the slot) first, so a broken item never reaches the
     // form. The server re-validates the whole request on submit either way.
     const problems = itemProblems(item, map, mods, descriptions, bones);
+    // A real unique's value may be past its mod's range; its fields take no other such one.
+    const shownProblems = (problems ?? []).filter(
+        (problem) => !(isUnique && problem.problem === 'range'),
+    );
     const errors = [
         ...itemErrors(
             item,
             limits,
             reference,
             problems
-                ? problemMessages(problems, {
+                ? problemMessages(shownProblems, {
                       ...reference?.uniqueMods,
                       ...mods,
                   })

@@ -267,3 +267,57 @@ test('a base item keeps its implicits at their rolls', function () {
         ['id' => 'Slower', 'values' => [-18]],
     ]);
 });
+
+test('of two mods worded alike each takes the line in its range', function () {
+    $matcher = new UniqueModMatcher(app(IconResolver::class));
+    $record = static fn (int $min, int $max): array => ['stats' => ["+({$min}-{$max})% to Cold Resistance"], 'rolls' => [['stat' => 'cold', 'min' => $min, 'max' => $max]]];
+
+    expect($matcher->implicits(['Low', 'High'], ['Low' => $record(20, 30), 'High' => $record(31, 40)], ['+38% to Cold Resistance', '+25% to Cold Resistance']))->toBe([
+        ['id' => 'Low', 'values' => [25]],
+        ['id' => 'High', 'values' => [38]],
+    ]);
+});
+
+test('a stored line of an older version is kept within its roll', function () {
+    $result = new UniqueModMatcher(app(IconResolver::class))->match('Constricting Command', [], ['+132 to maximum Life', '-6 to all Attributes'], clamp: true);
+
+    expect(array_column($result['mods'], 'values', 'id'))->toMatchArray(['UniqueIncreasedLife1' => [120], 'UniqueAllAttributes1' => [10]]);
+});
+
+/**
+ * An imported build's gloves, with a rune that makes a jewel socket, and a jewel beside them.
+ *
+ * @return array{slots: array<string, array<string, mixed>>, dropped: array<mixed>}
+ */
+function importedGlovesJewel(string $jewelSlot): array
+{
+    $disk = Storage::disk('game-data');
+    $disk->put('resources/poe2/ggpk/items.json', (string) json_encode([
+        'Stocky Mitts' => ['icon' => 'Gloves/Mitts.png', 'rarity' => 'normal', 'itemClass' => 'Gloves', 'gearCategory' => 'Gloves'],
+        'Ruby' => ['icon' => 'Jewels/Ruby.png', 'rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel'],
+    ]));
+    $disk->put('resources/poe2/ggpk/runes.json', (string) json_encode(['Socket Rune' => [
+        'levelRequirement' => null, 'effects' => [], 'bonded' => [], 'slotClasses' => ['Gloves' => ['Gloves']], 'slotFlags' => ['Gloves' => null],
+        'effectStats' => [['slot' => 'Gloves', 'stats' => [['stat' => 'dummy_display_stat_rune_create_jewel_socket', 'value' => 1]]]],
+    ]]));
+
+    $gloves = new EquippedItem(slot: 'Gloves', rarity: 'RARE', name: 'Grim Hand', baseType: 'Stocky Mitts', itemLevel: null, implicitsCount: 0, mods: [], runes: [['name' => 'Socket Rune', 'icon' => null, 'levelRequirement' => null, 'effects' => []]]);
+    $jewel = new EquippedItem(slot: $jewelSlot, rarity: 'RARE', name: 'Doom Heart', baseType: 'Ruby', itemLevel: null, implicitsCount: 0, mods: [], corrupted: true, enchants: ['+1% to maximum Fire Resistance']);
+    $snapshot = new BuildSnapshot(level: 80, class: 'Witch', ascendancy: null, classId: 3, treeVersion: '0.5', passiveNodes: [], skillGroups: [], items: [$gloves, $jewel]);
+    $mapper = app(PobPlanMapper::class);
+
+    return ['slots' => $mapper->map($snapshot)['sections'][PlanSchema::SINGLE_KEY]['items']['slots'], 'dropped' => $mapper->droppedMods()];
+}
+
+test('a jewel in an item keeps the lines a corruption added to it', function () {
+    ['slots' => $slots, 'dropped' => $dropped] = importedGlovesJewel('Gloves Jewel Socket 1');
+
+    expect(array_column($slots['gloves']['jewels'][0]['stats'], 'text'))->toBe(['+1% to maximum Fire Resistance'])
+        ->and($dropped)->toBe([]);
+});
+
+test('a jewel beside an item the build lacks is reported', function () {
+    ['dropped' => $dropped] = importedGlovesJewel('Helmet Jewel Socket 1');
+
+    expect(json_encode($dropped))->toContain('Doom Heart');
+});

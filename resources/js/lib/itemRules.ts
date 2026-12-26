@@ -1,4 +1,3 @@
-import { uniqueModProblems } from '@poe2-toolkit/item-core';
 import type { ItemLimits } from '@/lib/paperdoll';
 import type { PlanReference } from '@/lib/planReferences';
 import {
@@ -108,8 +107,8 @@ function limitErrors(item: ItemPlan, limits: ItemLimits): string[] {
 
 /**
  * The messages for a unique item's own mods, mirroring the server's
- * `PlanRequest::uniqueModErrors`: each one of its definition's mods at its options picked,
- * within its range (item-core's `uniqueModProblems`). Skips validation while the reference
+ * `PlanRequest::uniqueModErrors`: each one of its definition's mods at its options picked. A
+ * value past its range is a real item's; the editor's own fields take none. Skips validation while the reference
  * has no definition (nothing to check against client-side; the server still validates the
  * whole request on submit), same leniency {@link modErrors} gives an unmatched mod.
  */
@@ -125,19 +124,10 @@ function uniqueModErrors(
     }
 
     const own = new Set(instanceUniqueMods(instance).map((mod) => mod.id));
-    const errors: string[] = item.uniqueMods.some((mod) => !own.has(mod.id))
+
+    return item.uniqueMods.some((mod) => !own.has(mod.id))
         ? ['A unique item modifier is not one of its mods.']
         : [];
-
-    for (const problem of uniqueModProblems(data, instance)) {
-        if (problem.problem === 'out-of-range') {
-            errors.push(
-                "A unique item modifier's value is outside its rolled range.",
-            );
-        }
-    }
-
-    return [...new Set(errors)];
 }
 
 /**
@@ -194,7 +184,10 @@ function modErrors(rarity: ItemRarity, stats: ItemMod[]): string[] {
     }
 
     if (rarity === 'normal') {
-        errors.push('A normal item cannot carry modifiers.');
+        // An anointment or a corruption's implicit goes on any item, kept as text.
+        if (counts.prefix + counts.suffix > 0) {
+            errors.push('A normal item cannot carry modifiers.');
+        }
     } else {
         for (const type of ['prefix', 'suffix'] as const) {
             if (counts[type] > maxPerType) {

@@ -421,6 +421,18 @@ test('a unique item keeps a mod value past its range, as real items have', funct
     expect(BuildPlan::first()->data['sections']['act-1']['items']['slots']['body']['uniqueMods'][0]['values'])->toBe([132]);
 });
 
+test('a unique item mod value no game number reaches is rejected', function () {
+    seedBramblejackMods();
+
+    $this->post(route('planner.store'), planPayload([
+        'sections' => ['act-1' => ['items' => ['notes' => '', 'entries' => [], 'slots' => ['body' => [
+            'rarity' => 'unique',
+            'base' => ['type' => 'unique', 'id' => 'Bramblejack'],
+            'uniqueMods' => [['id' => 'UniqueIncreasedLife1', 'values' => [1e300]]],
+        ]]]]],
+    ]))->assertInvalid(['sections.act-1.items.slots.body.uniqueMods.0.values.0']);
+});
+
 test('a unique item mod that is none of its mods is rejected', function () {
     seedBramblejackMods();
 

@@ -141,6 +141,22 @@ test('a normal item with any modifier is an error', () => {
     expect(errors).toContain('A normal item cannot carry modifiers.');
 });
 
+test('a normal item may carry a line kept as text, an anointment', () => {
+    const anointment = stat({
+        modId: null,
+        text: 'Allocates Beef',
+        type: null,
+        family: null,
+        tier: null,
+        rolls: null,
+        values: [],
+    });
+
+    expect(errorsOf(item({ rarity: 'normal', stats: [anointment] }))).toEqual(
+        [],
+    );
+});
+
 test('a magic item carries at most one prefix', () => {
     const errors = errorsOf(
         item({

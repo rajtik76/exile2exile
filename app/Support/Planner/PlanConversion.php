@@ -237,7 +237,7 @@ final class PlanConversion
             $this->icons->itemClass($id),
             $this->icons->augmentTags($id, $runes),
             $corrupted,
-            $this->icons->itemImplicitRolls($id),
+            $this->icons->itemImplicitRolls($id, $runes),
             $itemLevel,
         ) === [];
     }
@@ -280,8 +280,8 @@ final class PlanConversion
 
     /**
      * A unique's options and mods on its live definition: an option it no longer offers
-     * goes to its default, a mod it no longer brings is dropped, a value outside its roll
-     * is clamped.
+     * goes to its default, a mod it no longer brings is dropped, a value the patch
+     * put outside its roll is clamped.
      *
      * @param  array<string, mixed>  $item
      * @return array{0: array<string, string>, 1: list<array{id: string, values: list<int|float>}>}
@@ -295,14 +295,8 @@ final class PlanConversion
         }
 
         $picks = UniquePicks::valid(is_array($item['picks'] ?? null) ? $item['picks'] : [], $definition);
-        $records = $this->icons->uniqueModRecords($definition);
-        $lines = [];
-
-        foreach ([...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)] as $line) {
-            if (isset($line['id'], $records[$line['id']])) {
-                $lines[$line['id']] = $line;
-            }
-        }
+        $live = self::uniqueRolls($this->icons, $definition, $picks);
+        $previous = self::uniqueRolls($this->from->icons, $this->from->icons->uniqueDefinition($key) ?? [], $picks);
 
         $kept = [];
 
@@ -313,20 +307,18 @@ final class PlanConversion
                 continue;
             }
 
-            $rolls = array_map(
-                static fn (array $roll, int $index): array => ['min' => min($lines[$id]['rolls'][$index] ?? [$roll['min'], $roll['max']]), 'max' => max($lines[$id]['rolls'][$index] ?? [$roll['min'], $roll['max']])],
-                array_values($records[$id]['rolls'] ?? []),
-                array_keys(array_values($records[$id]['rolls'] ?? [])),
-            );
+            $rolls = $live[$id] ?? null;
             $values = is_array($mod['values'] ?? null) ? array_values($mod['values']) : [];
 
-            if (! isset($lines[$id]) || count($values) !== count($rolls)) {
+            if ($rolls === null || count($values) !== count($rolls)) {
                 $this->drop('uniqueMod', $id, $phase);
 
                 continue;
             }
 
-            $clamped = $this->clamp($values, $rolls);
+            // A value already past its range is a real item's own: no patch changed it.
+            $wasPast = isset($previous[$id]) && $this->clamp($values, $previous[$id]) !== $values;
+            $clamped = $wasPast ? $values : $this->clamp($values, $rolls);
 
             if ($clamped !== $values) {
                 $this->change('uniqueMod', $id, implode(' / ', $values), implode(' / ', $clamped), $phase);
@@ -336,6 +328,39 @@ final class PlanConversion
         }
 
         return [$picks, $kept];
+    }
+
+    /**
+     * The rolls of each mod a unique has at its options picked, by the mod's id: its
+     * definition's range where that gives one, else the mod's own.
+     *
+     * @param  array<string, mixed>  $definition  empty for a unique the data lacks
+     * @param  array<string, string>  $picks
+     * @return array<string, list<array{min: int|float, max: int|float}>>
+     */
+    private static function uniqueRolls(IconResolver $icons, array $definition, array $picks): array
+    {
+        if ($definition === []) {
+            return [];
+        }
+
+        $records = $icons->uniqueModRecords($definition);
+        $rolls = [];
+
+        foreach ([...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)] as $line) {
+            if (! isset($line['id'], $records[$line['id']])) {
+                continue;
+            }
+
+            $own = array_values($records[$line['id']]['rolls'] ?? []);
+            $rolls[$line['id']] = array_map(static function (array $roll, int $index) use ($line): array {
+                $range = $line['rolls'][$index] ?? [$roll['min'], $roll['max']];
+
+                return ['min' => min($range), 'max' => max($range)];
+            }, $own, array_keys($own));
+        }
+
+        return $rolls;
     }
 
     /**

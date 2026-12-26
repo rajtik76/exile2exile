@@ -299,6 +299,52 @@ export function rawValues(
     return next;
 }
 
+const NUMBER = /[+-]?\d+(?:\.\d+)?/g;
+
+/**
+ * A mod's line as the editor writes it, a fixed one at its planned values: a real item's may
+ * differ from what the mod has now ("+36%" where it is fixed at +40%).
+ */
+function plannedLine(
+    record: UniqueModRecord,
+    values: readonly number[],
+    lineRolls?: readonly (readonly [number, number])[],
+): UniqueModLine {
+    const { line } = uniqueModLine(record, lineRolls);
+    const rolls = shownRolls(record, lineRolls);
+
+    if (
+        line.rolls.length > 0 ||
+        rolls.every((roll, index) => roll.max === (values[index] ?? roll.max))
+    ) {
+        return line;
+    }
+
+    const numbers = line.template.match(NUMBER) ?? [];
+
+    // Each number must stand for a roll, or there is no telling which one to write.
+    if (numbers.length !== rolls.length) {
+        return line;
+    }
+
+    let slot = 0;
+
+    return {
+        ...line,
+        template: line.template.replace(NUMBER, (written) => {
+            const roll = rolls[slot];
+            const value = values[slot++] ?? roll.max;
+            const shown = rounded(
+                roll.max === 0 ? value : (value * Number(written)) / roll.max,
+            );
+
+            return written.startsWith('+') && shown > 0
+                ? `+${shown}`
+                : String(shown);
+        }),
+    };
+}
+
 /** One of a planned unique's lines in the editor: a mod with its values as its line shows them, or a text line. */
 export interface UniqueRow {
     key: string;
@@ -344,7 +390,7 @@ export function uniqueRows(
             {
                 key: mod.id,
                 id: mod.id,
-                line: uniqueModLine(record, lineRolls).line,
+                line: plannedLine(record, mod.values, lineRolls),
                 shown: shownValues(record, mod.values, lineRolls),
                 raw: (shown) => rawValues(record, mod.values, shown, lineRolls),
             },
