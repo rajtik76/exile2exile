@@ -29,7 +29,7 @@ committed to the repository. The extraction itself lives in
 | `Economy/` | Market prices from poe2scout: client, price book, priced items |
 | `Services/`, `Jobs/`, `Console/` | Game-data release store (staging, atomic swap, pruning), the patch watcher, staging and CI-trigger jobs, deploy commands |
 | `Http/` | Controllers, form requests and middleware; form requests carry domain validation (an import request resolves and validates the PoB code, then stashes the snapshot for the controller) |
-| `Models/` | Eloquent models: build plans, shared builds, patch releases and subscribers, economy prices, page views |
+| `Models/` | Eloquent models: build plans, shared builds, patch releases and subscribers, economy prices |
 | `Support/` | Small shared value objects and helpers (versions, hashes, patch status) |
 
 Conventions worth knowing:
