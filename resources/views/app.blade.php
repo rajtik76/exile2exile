@@ -38,6 +38,14 @@
 
         @fonts
 
+        {{-- The landing's title is set in Fontin: found only through the stylesheet, it
+             arrives after the first paint and moves the title as it swaps in. --}}
+        @if($page['component'] === 'welcome')
+            @foreach(['Regular', 'Italic'] as $cut)
+                <link rel="preload" as="font" type="font/ttf" href="{{ Vite::asset("resources/fonts/fontin/Fontin-{$cut}.ttf") }}" crossorigin>
+            @endforeach
+        @endif
+
         {{-- Per-page AI/SEO metadata, server-rendered so it survives a raw fetch
              (no SSR): pages that expose a machine-readable document (e.g. a shared
              build) set a `meta` prop with a digest and a link to its JSON.
