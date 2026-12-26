@@ -238,6 +238,29 @@ export function itemTooltipSource({
     };
 }
 
+/** A made tooltip source with lines known only as text after its explicit mods. */
+export function withTextLines(
+    source: ItemTooltipSource,
+    lines: string[],
+): ItemTooltipSource {
+    if (lines.length === 0) {
+        return source;
+    }
+
+    const keys = lines.map((text) => `text:${text}`);
+
+    return {
+        ...source,
+        mods: {
+            ...source.mods,
+            ...Object.fromEntries(
+                lines.map((text, index) => [keys[index], textMod(text)]),
+            ),
+        },
+        explicits: [...(source.explicits ?? []), ...keys],
+    };
+}
+
 /** The stat descriptions' indexes, made once per loaded set. */
 const statIndexes = new WeakMap<
     readonly StatDescriptions[],

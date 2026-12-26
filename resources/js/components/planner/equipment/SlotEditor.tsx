@@ -27,6 +27,7 @@ import {
 import ModRow from '@/components/planner/equipment/ModRow';
 import Socket from '@/components/planner/equipment/Socket';
 import { MOD_TYPE_STYLE } from '@/components/planner/equipment/style';
+import TextStatRow from '@/components/planner/equipment/TextStatRow';
 import UniqueChoicePicker from '@/components/planner/equipment/UniqueChoicePicker';
 import UniqueModRow from '@/components/planner/equipment/UniqueModRow';
 import ModPicker from '@/components/planner/ModPicker';
@@ -814,7 +815,8 @@ export default function SlotEditor({
                         </fieldset>
 
                         {isUnique &&
-                            (uniqueModRows.length > 0 ||
+                            (item.stats.length > 0 ||
+                                uniqueModRows.length > 0 ||
                                 uniqueSkillLines.length > 0 ||
                                 (reference?.definition?.choices?.length ?? 0) >
                                     0) && (
@@ -849,6 +851,24 @@ export default function SlotEditor({
                                                     }
                                                     onValidityChange={
                                                         reportUniqueModValidity
+                                                    }
+                                                />
+                                            ))}
+                                            {/* What the unique does not have itself: an
+                                            anointment, a line a corruption changed. */}
+                                            {item.stats.map((stat, index) => (
+                                                <TextStatRow
+                                                    key={index}
+                                                    text={stat.text}
+                                                    onRemove={() =>
+                                                        commit({
+                                                            ...item,
+                                                            stats: item.stats.filter(
+                                                                (_, position) =>
+                                                                    position !==
+                                                                    index,
+                                                            ),
+                                                        })
                                                     }
                                                 />
                                             ))}

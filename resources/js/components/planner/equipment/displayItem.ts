@@ -13,6 +13,8 @@ import {
     baseRow,
     itemTooltipSource,
     planModSources,
+    textSources,
+    withTextLines,
     UNKNOWN_ITEM,
 } from '@/lib/itemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
@@ -196,6 +198,8 @@ function uniqueTooltip(
         ...emptyItem(),
         base: reference ? { type: 'unique' as const, id: reference.id } : null,
     };
+    // The lines its definition does not have: an anointment, what a corruption changed.
+    const textLines = (item?.stats ?? []).map((stat) => stat.text);
     const instance = data
         ? uniqueInstance(
               planned,
@@ -208,7 +212,7 @@ function uniqueTooltip(
     if (data && instance && input) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { kind, descriptions, ...built } = input;
-        const source = withTextSkills(built);
+        const source = withTextLines(withTextSkills(built), textLines);
 
         return item
             ? source
@@ -229,7 +233,7 @@ function uniqueTooltip(
         title: overBase ? name : undefined,
         flavourText: reference?.flavour?.split('\n') ?? null,
         implicits: [],
-        explicits: [],
+        explicits: textSources(textLines),
         quality: item?.props.quality || undefined,
         corrupted: item?.corrupted,
         itemLevel: item?.itemLevel ?? undefined,

@@ -76,8 +76,8 @@ final readonly class EquipmentMarkdown
             ...$this->properties($item),
             ...($isUnique ? $this->uniqueLines($item, $resolved) : [
                 ...array_map(static fn (string $line): string => "{$line} (implicit)", $this->baseImplicits($item, $resolved)),
-                ...array_column($item['stats'], 'text'),
             ]),
+            ...array_column($item['stats'], 'text'),
             ...$this->runes($item['sockets']),
             ...$this->jewels($item['jewels']),
         ];
