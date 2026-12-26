@@ -88,8 +88,14 @@ describe('appModSources', () => {
     it('puts a mod the genesis tree crafts on the jewellery its weights name', () => {
         const crafted = { ...mod, spawnWeights: [{ tag: 'default', weight: 0 }, { tag: 'belt', weight: 0 }] };
 
-        expect(appModSources({ GenesisTreeBeltMinionMeleeSplashCrafted: crafted, GenesisTreeBeltMinionMeleeSplash: crafted }).filter((source) => source.mod.startsWith('GenesisTree'))).toEqual([
+        expect(modSources({ GenesisTreeBeltMinionMeleeSplashCrafted: crafted, GenesisTreeBeltMinionMeleeSplash: crafted }).filter((source) => source.mod.startsWith('GenesisTree'))).toEqual([
             { mod: 'GenesisTreeBeltMinionMeleeSplashCrafted', itemClasses: ['Belt'], source: 'genesis tree' },
+        ]);
+    });
+
+    it('puts a Liquid Emotion\'s mod on the jewels it names', () => {
+        expect(modSources({ CraftedJewelPrefixEffect: { ...mod, liquidEmotionBases: ['Ruby'] } }).filter((source) => source.mod === 'CraftedJewelPrefixEffect')).toEqual([
+            { mod: 'CraftedJewelPrefixEffect', itemClasses: ['Jewel'], bases: ['Ruby'], source: 'liquid emotion' },
         ]);
     });
 

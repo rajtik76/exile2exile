@@ -8,6 +8,7 @@
 
 import { mkdirSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { instillableNodes } from '@poe2-toolkit/tree-core';
 import sharp from 'sharp';
 import { GGPK_OUT, TREE_PUBLIC } from '../paths.mjs';
 import { stampVersion } from './stamp.mjs';
@@ -42,11 +43,18 @@ const pngToWebp = (pngPath, webpPath, quality = 80) =>
 const jsonOnly = Boolean(process.env.DATA_JSON_ONLY);
 
 // 1) data.json + classes.json (the class catalog the server and the class pickers read) +
-// ascendancy-skills.json (what the planner adds to a build's skills)
-for (const file of ['data.json', 'classes.json', 'ascendancy-skills.json']) {
+// ascendancy-skills.json (what the planner adds to a build's skills) + quest-rewards.json (the passives quests grant)
+for (const file of ['data.json', 'classes.json', 'ascendancy-skills.json', 'quest-rewards.json']) {
   copyFileSync(fileURLToPath(new URL(file, OUT)), fileURLToPath(new URL(file, PUBLIC)));
   console.log(`${file} published`);
 }
+
+// The passives an amulet can be instilled with: what the item editor offers without the whole tree.
+const tree = JSON.parse(readFileSync(fileURLToPath(new URL('data.json', OUT)), 'utf8'));
+writeFileSync(
+  fileURLToPath(new URL('instilled-passives.json', PUBLIC)),
+  JSON.stringify(instillableNodes(tree).map(({ skill, name, stats }) => ({ skill, name, stats }))),
+);
 
 // 2) the node atlases and the jewels' circles: PNG -> webp, + their frame-map JSON. Quality per atlas:
 // the mastery glows are soft (q62), the live icons stay sharp (q72), the thin frame

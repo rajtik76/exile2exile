@@ -9,7 +9,7 @@
 // numeric ranges, prefix/suffix generation type, mutual-exclusion families and the
 // spawn-weight gate the app joins to a base's tags.
 
-import { essenceSources, isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
+import { essenceSources, genesisTreeSources, isDesecrated, liquidEmotionSources } from '@poe2-toolkit/mod-extractor/rolls';
 
 /**
  * The mod domains (`Mod.domainId`, `Mods.Domain`) the planner offers as explicit affixes:
@@ -268,18 +268,10 @@ const TRADE_VERIFIED_SOURCE = {
     HandWrapsDecayInfluenceLeechAmount1: [['Gloves', 'gloves'], ['Ring', 'ring']],
 };
 /**
- * The mods the genesis tree crafts on jewellery (`GenesisTreeBeltMinionMeleeSplashCrafted`,
- * the twin of the desecrated `GenesisTreeBeltMinionMeleeSplash`), as real items carry them:
- * of zero weight everywhere, they name their one kind of jewellery by the tag of that weight.
- */
-const GENESIS_CRAFTED = /^GenesisTree\w+Crafted$/;
-const GENESIS_CLASS_OF_TAG = { amulet: 'Amulet', belt: 'Belt', ring: 'Ring' };
-
-/**
  * The ways the app knows mods go on items their spawn weights keep them off, as
  * mod-extractor's `ModSource`s (`addableMods`' and item-core's `data.modSources`): the
- * runeforged-gloves pool, the genesis tree's crafted mods, the Alloy patches and the trade-verified mods above. The
- * essences' own come from the data (`essenceSources`).
+ * runeforged-gloves pool, the Alloy patches and the trade-verified mods above. The
+ * essences', the genesis tree's and the Liquid Emotions' come from the data.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @returns {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]}
@@ -292,14 +284,6 @@ export function appModSources(modData) {
     for (const [id, mod] of Object.entries(modData)) {
         if (isRuneforgedHandWrapsMod(id) && (mod.generationType === 'Prefix' || mod.generationType === 'Suffix')) {
             sources.push({ mod: id, itemClasses: ['Gloves'], tags: [RUNEFORGED_TAG], source: 'Path of Building (Runeforged gloves)' });
-        }
-    }
-
-    for (const [id, mod] of Object.entries(modData)) {
-        const itemClasses = GENESIS_CRAFTED.test(id) ? mod.spawnWeights.flatMap(({ tag }) => GENESIS_CLASS_OF_TAG[tag] ?? []) : [];
-
-        if (itemClasses.length > 0) {
-            sources.push({ mod: id, itemClasses, source: 'genesis tree' });
         }
     }
 
@@ -321,13 +305,13 @@ export function appModSources(modData) {
 }
 
 /**
- * Every source of the mods the catalogue carries: the essences' (the data's) and the app's.
+ * Every source of the mods the catalogue carries: the data's (the essences', the genesis tree's, the Liquid Emotions') and the app's.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @returns {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]}
  */
 export function modSources(modData) {
-    return [...essenceSources(modData), ...appModSources(modData)];
+    return [...essenceSources(modData), ...genesisTreeSources(modData), ...liquidEmotionSources(modData), ...appModSources(modData)];
 }
 
 /**
@@ -346,6 +330,11 @@ export function toDisplayRolls(rolls) {
             ? { stat, min: displayMin, max: displayMax }
             : { stat, min, max },
     );
+}
+
+/** A mod's rolls on the raw stat scale, with `scalable` where it is false: a value no quality raises. */
+function rawRollsOf(mod) {
+    return (mod.rolls ?? []).map(({ stat, min, max, scalable }) => ({ stat, min, max, ...(scalable === false ? { scalable } : {}) }));
 }
 
 /** Whether two roll lists hold the same ranges. */
@@ -386,7 +375,7 @@ export function buildModCatalogue(modData, sources = []) {
             continue;
         }
 
-        const rawRolls = (mod.rolls ?? []).map(({ stat, min, max }) => ({ stat, min, max }));
+        const rawRolls = rawRollsOf(mod);
         const stats = mod.stats ?? [];
 
         // A mod the stat-description renderer produced no line for is unusable: the
@@ -423,7 +412,9 @@ export function buildModCatalogue(modData, sources = []) {
             rolls: displayRolls,
             // The extractor's own rolls where the display scale differs from them: the
             // item tooltip (tooltip-core) reads values on the raw scale.
-            ...(sameRolls(displayRolls, rawRolls) ? {} : { rawRolls }),
+            ...(sameRolls(displayRolls, rawRolls) && rawRolls.every((roll) => roll.scalable !== false) ? {} : { rawRolls }),
+            // Its tags by id: what a Catalyst's quality raises it by.
+            tagIds: mod.tagIds ?? [],
             // The same lines with the game's keyword links, for the item tooltip.
             statsMarkup: mod.statsMarkup ?? stats,
             families: mod.families ?? [],
@@ -486,7 +477,8 @@ export function buildImplicitMods(items, modData) {
                 level: mod.level ?? 0,
                 stats: mod.stats ?? [],
                 statsMarkup: mod.statsMarkup ?? mod.stats ?? [],
-                rolls: (mod.rolls ?? []).map(({ stat, min, max }) => ({ stat, min, max })),
+                rolls: rawRollsOf(mod),
+                tagIds: mod.tagIds ?? [],
             };
         }
     }

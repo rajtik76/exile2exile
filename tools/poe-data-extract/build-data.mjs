@@ -26,7 +26,7 @@ import { Worker } from 'node:worker_threads';
 import { createCdnSource } from '@poe2-toolkit/ggpk';
 import { uniqueList } from '@poe2-toolkit/item-extractor';
 import { buildModDescriptions } from '@poe2-toolkit/mod-extractor';
-import { checkModSources } from '@poe2-toolkit/mod-extractor/rolls';
+import { checkModSources, enchantmentKind } from '@poe2-toolkit/mod-extractor/rolls';
 import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
 import { extractSkillPanel } from '@poe2-toolkit/skillpanel-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
@@ -145,6 +145,9 @@ writeJson('implicit_mods', implicitMods);
 writeJson('unique_mods', uniqueMods);
 // The Abyssal bones (mod-extractor's `Bone`): which desecrated mods go on which item.
 writeJson('bones', modExtract.bones);
+// Which of the mods above a corruption puts on an item, over its own.
+const corruptions = Object.fromEntries(Object.entries(uniqueMods).filter(([id, mod]) => enchantmentKind(id, mod) === 'corruption'));
+writeJson('corruptions', Object.keys(corruptions));
 // Every unique by the name the game shows, with its internal name: what unique data from elsewhere maps to.
 writeJson('uniques', uniqueList(items.data));
 
@@ -159,6 +162,10 @@ writeFileSync(join(TREE_PUBLIC, 'mod-ladders.json'), JSON.stringify(modExtract.l
 // The Abyssal bones, for the browser: item-core checks a desecrated mod by them, the
 // advanced view counts its tier with the tag they give.
 writeFileSync(join(TREE_PUBLIC, 'bones.json'), JSON.stringify(modExtract.bones));
+// The same for the browser, whole: the editor offers those that go on the item (mod-extractor's `canCorrupt`).
+writeFileSync(join(TREE_PUBLIC, 'corruptions.json'), JSON.stringify(corruptions));
+// The kinds of quality a Catalyst gives (item-extractor), read by the server too.
+writeFileSync(join(TREE_PUBLIC, 'quality-types.json'), JSON.stringify(items.qualityTypes));
 // The equipment panel the browser draws the paper doll on (paperdoll-extractor), its art by GGPK reference.
 writeFileSync(join(TREE_PUBLIC, 'paperdoll.json'), JSON.stringify(paperdoll.data));
 // The skills window (skillpanel-extractor), and how many Kalguuran supports a character may socket by level (gem-core).
