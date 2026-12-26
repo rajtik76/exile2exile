@@ -1295,6 +1295,29 @@ test('more rune sockets than the base takes is rejected', function () {
     expect(BuildPlan::count())->toBe(0);
 });
 
+test('a unique has the rune sockets of its own on a base that takes none', function (int $sockets, bool $accepted) {
+    fakePobUniquesRoot();
+    $disk = Storage::disk('game-data');
+    $items = json_decode((string) $disk->get('resources/poe2/ggpk/items.json'), true);
+    $items['Fine Belt'] = ['rarity' => 'normal', 'itemClass' => 'Belt', 'gearCategory' => 'Belt', 'inventoryType' => 'Belt', 'width' => 2, 'height' => 1, 'maxSockets' => 0, 'socketCap' => 0];
+    $items['Darkness Enthroned'] = ['rarity' => 'unique', 'category' => 'Belt'];
+    $disk->put('resources/poe2/ggpk/items.json', (string) json_encode($items));
+    app(PobUniqueStore::class)->write(['Darkness Enthroned' => ['unique' => 'Darkness Enthroned', 'base' => 'Fine Belt', 'sockets' => 2, 'explicits' => []]], 'repo@sha');
+
+    $response = $this->post(route('planner.store'), planWithItem('belt', [
+        'rarity' => 'unique',
+        'base' => ['type' => 'unique', 'id' => 'Darkness Enthroned'],
+        'sockets' => array_fill(0, $sockets, ['type' => 'rune', 'id' => 'RuneA']),
+    ]));
+
+    $accepted
+        ? $response->assertRedirect()->assertValid()
+        : $response->assertInvalid(['sections.act-1.items.slots.belt' => 'This item holds at most 2 rune sockets.']);
+})->with([
+    'its own two' => [2, true],
+    'one more' => [3, false],
+]);
+
 test('a unique helmet carries up to the global socket ceiling', function () {
     // Greymake and The Bringer of Rain wear four rune sockets on a helmet.
     $this->post(route('planner.store'), planWithItem('helmet', [

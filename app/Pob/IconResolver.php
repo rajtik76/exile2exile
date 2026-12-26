@@ -430,14 +430,24 @@ final readonly class IconResolver
 
     /**
      * The limits of an item's base (see {@see ItemCatalog::limits}): a unique's by its
-     * synced base type. Null for an unknown base or one the data has no limits of.
+     * synced base type, with the sockets of its own (a Darkness Enthroned's two, on a belt
+     * that takes none). Null for an unknown base or one the data has no limits of.
      *
      * @param  array{type: string, id: string}  $base
      * @return array{socketCap: int, rarities: list<string>|null, cells: int}|null
      */
     public function itemLimits(array $base): ?array
     {
-        return $this->items->limits($base['type'] === 'unique' ? $this->uniques->baseType($base['id']) : $base['id']);
+        if ($base['type'] !== 'unique') {
+            return $this->items->limits($base['id']);
+        }
+
+        $limits = $this->items->limits($this->uniques->baseType($base['id']));
+
+        return $limits === null ? null : [
+            ...$limits,
+            'socketCap' => max($limits['socketCap'], (int) ($this->uniqueDefinition($base['id'])['sockets'] ?? 0)),
+        ];
     }
 
     /**
