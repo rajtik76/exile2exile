@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { handOffPobCode, looksImportable } from '@/lib/pobCode';
 import planner from '@/routes/planner';
 
@@ -11,6 +12,8 @@ import planner from '@/routes/planner';
 export default function PobImportBar() {
     const [code, setCode] = useState('');
     const [rejected, setRejected] = useState(false);
+    // Until then the browser would submit the form itself and lose the code.
+    const hydrated = useHydrated();
 
     function submit(event: FormEvent): void {
         event.preventDefault();
@@ -52,7 +55,7 @@ export default function PobImportBar() {
                     autoComplete="off"
                     spellCheck={false}
                 />
-                <button type="submit" className="cta">
+                <button type="submit" className="cta" disabled={!hydrated}>
                     Import build
                 </button>
                 {rejected && (

@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 import PobImportBar from '@/components/landing/PobImportBar';
 import { takePobCode } from '@/lib/pobCode';
@@ -27,4 +28,10 @@ test('text that is no build stays here with an error', () => {
 
     expect(router.visit).not.toHaveBeenCalled();
     screen.getByRole('alert');
+});
+
+test('cannot be submitted before the page is interactive', () => {
+    const html = renderToString(<PobImportBar />);
+
+    expect(html).toMatch(/<button[^>]* disabled=""/);
 });
