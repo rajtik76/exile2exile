@@ -92,6 +92,9 @@ function arbitraryMods(): array
         // the belt zero ahead of it keeps it off belts (GGG first-match semantics).
         ['id' => 'GenesisSpellDamage1', 'name' => 'Runic', 'domain' => 'Item', 'group' => 'GenesisSpellDamage', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['#% increased Spell Damage'], 'rolls' => [['stat' => 'spell_damage', 'min' => 26, 'max' => 29]], 'families' => ['GenesisSpellDamage'], 'spawnWeights' => [['tag' => 'belt', 'weight' => 0], ['tag' => 'genesis_tree_caster', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
 
+        // A mod the genesis tree crafts on belts: zero weight everywhere, a source puts it there.
+        ['id' => 'GenesisCraftedSplash1', 'name' => 'of Ravaging', 'domain' => 'Item', 'group' => 'GenesisCraftedSplash', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ["Minions' Strikes have Melee Splash"], 'rolls' => [['stat' => 'melee_splash', 'min' => 1, 'max' => 1]], 'families' => ['GenesisCraftedSplash'], 'spawnWeights' => [['tag' => 'default', 'weight' => 0]], 'sources' => [['itemClasses' => ['Belt'], 'source' => 'genesis tree']]],
+
         // A boss-influence mod (BerserkInfluence-style): its only positive weight is a tag
         // no base carries, which a warping rune gives (Vorana's Carnage on a helmet).
         ['id' => 'InfluenceMaxRage1', 'name' => 'Berserker\'s', 'domain' => 'Item', 'group' => 'InfluenceMaxRage', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to Maximum Rage'], 'rolls' => [['stat' => 'max_rage', 'min' => 10, 'max' => 15]], 'families' => ['InfluenceMaxRage'], 'spawnWeights' => [['tag' => 'berserking', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
@@ -366,6 +369,16 @@ test('a genesis-tree mod goes on a base its genesis tag is given to, unless its 
 
     expect($forRing->firstWhere('group', 'GenesisSpellDamage')['tiers'][0]['genesis'])->toBeTrue()
         ->and($forRing->firstWhere('group', 'FireResistance')['tiers'][0]['genesis'])->toBeFalse();
+});
+
+test('a mod the genesis tree crafts goes on its class alone, flagged in search', function () {
+    $mod = [['modId' => 'GenesisCraftedSplash1', 'values' => [1]]];
+
+    expect($this->catalogue->modErrors('rare', $mod, 'Item', ['belt', 'default'], 'Belt'))->toBe([])
+        ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['ring', 'default'], 'Ring'))
+        ->toContain('A modifier cannot roll on this base type.')
+        ->and(collect($this->catalogue->search('Item', ['belt', 'default'], '', itemClass: 'Belt'))->firstWhere('group', 'GenesisCraftedSplash')['tiers'][0]['genesis'])
+        ->toBeTrue();
 });
 
 test('a boss-influence mod goes on an item a rune gives its tag, flagged in search', function () {

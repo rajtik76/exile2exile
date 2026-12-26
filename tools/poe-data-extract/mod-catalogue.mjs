@@ -268,9 +268,17 @@ const TRADE_VERIFIED_SOURCE = {
     HandWrapsDecayInfluenceLeechAmount1: [['Gloves', 'gloves'], ['Ring', 'ring']],
 };
 /**
+ * The mods the genesis tree crafts on jewellery (`GenesisTreeBeltMinionMeleeSplashCrafted`,
+ * the twin of the desecrated `GenesisTreeBeltMinionMeleeSplash`), as real items carry them:
+ * of zero weight everywhere, they name their one kind of jewellery by the tag of that weight.
+ */
+const GENESIS_CRAFTED = /^GenesisTree\w+Crafted$/;
+const GENESIS_CLASS_OF_TAG = { amulet: 'Amulet', belt: 'Belt', ring: 'Ring' };
+
+/**
  * The ways the app knows mods go on items their spawn weights keep them off, as
  * mod-extractor's `ModSource`s (`addableMods`' and item-core's `data.modSources`): the
- * runeforged-gloves pool, the Alloy patches and the trade-verified mods above. The
+ * runeforged-gloves pool, the genesis tree's crafted mods, the Alloy patches and the trade-verified mods above. The
  * essences' own come from the data (`essenceSources`).
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
@@ -284,6 +292,14 @@ export function appModSources(modData) {
     for (const [id, mod] of Object.entries(modData)) {
         if (isRuneforgedHandWrapsMod(id) && (mod.generationType === 'Prefix' || mod.generationType === 'Suffix')) {
             sources.push({ mod: id, itemClasses: ['Gloves'], tags: [RUNEFORGED_TAG], source: 'Path of Building (Runeforged gloves)' });
+        }
+    }
+
+    for (const [id, mod] of Object.entries(modData)) {
+        const itemClasses = GENESIS_CRAFTED.test(id) ? mod.spawnWeights.flatMap(({ tag }) => GENESIS_CLASS_OF_TAG[tag] ?? []) : [];
+
+        if (itemClasses.length > 0) {
+            sources.push({ mod: id, itemClasses, source: 'genesis tree' });
         }
     }
 

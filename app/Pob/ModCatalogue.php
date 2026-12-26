@@ -54,6 +54,9 @@ final class ModCatalogue
     /** The prefix of the Kalguuran genesis tree's spawn-weight tags (`genesis_tree_caster`), which ItemCatalog gives jewellery. */
     private const string GENESIS_TAG_PREFIX = 'genesis_tree_';
 
+    /** How the data names the genesis tree as a mod's source. */
+    private const string GENESIS_SOURCE = 'genesis tree';
+
     /** The tag the Altered Collarbone gives jewellery, which data from before the bones does not say. */
     private const string BREACH_BONE_TAG = 'breach_desecration';
 
@@ -218,7 +221,7 @@ final class ModCatalogue
                 'families' => $mod['families'],
                 'desecrated' => $desecrated,
                 'essence' => $source === 'essence',
-                'genesis' => $natural && str_starts_with($tag, self::GENESIS_TAG_PREFIX),
+                'genesis' => $source === self::GENESIS_SOURCE || ($natural && str_starts_with($tag, self::GENESIS_TAG_PREFIX)),
                 'influence' => $natural && in_array($tag, $augmentTags, true) && ! in_array($tag, $baseTags, true),
             ];
         }

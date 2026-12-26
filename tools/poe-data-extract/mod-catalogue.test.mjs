@@ -85,6 +85,14 @@ describe('appModSources', () => {
         ]);
     });
 
+    it('puts a mod the genesis tree crafts on the jewellery its weights name', () => {
+        const crafted = { ...mod, spawnWeights: [{ tag: 'default', weight: 0 }, { tag: 'belt', weight: 0 }] };
+
+        expect(appModSources({ GenesisTreeBeltMinionMeleeSplashCrafted: crafted, GenesisTreeBeltMinionMeleeSplash: crafted }).filter((source) => source.mod.startsWith('GenesisTree'))).toEqual([
+            { mod: 'GenesisTreeBeltMinionMeleeSplashCrafted', itemClasses: ['Belt'], source: 'genesis tree' },
+        ]);
+    });
+
     it('gives a trade-verified mod one source per class it was seen on', () => {
         expect(appModSources({ GlobalChaosSpellGemsLevel1: mod }).filter((source) => source.mod === 'GlobalChaosSpellGemsLevel1')).toEqual([
             { mod: 'GlobalChaosSpellGemsLevel1', itemClasses: ['Wand'], tags: ['wand'], source: 'trade listing' },
