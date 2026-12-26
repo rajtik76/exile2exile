@@ -17,5 +17,5 @@ it('does not 500 when the edit token query param is an array', function () {
     // ?token[]=x arrives as an array; the token check must not pass it into the string
     // matchesEditToken() param (which would throw a TypeError -> 500 on this public route).
     $this->get("/build-planner/{$plan->slug}/edit?token[]=x")
-        ->assertOk();
+        ->assertRedirect(route('planner.edit', ['plan' => $plan->slug]));
 });

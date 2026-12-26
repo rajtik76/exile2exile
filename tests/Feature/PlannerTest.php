@@ -922,10 +922,12 @@ test('the editor shows the unlock form until the session is unlocked', function 
         );
 });
 
-test('the editor still shows the unlock form for a wrong token in the url', function () {
+test('a wrong token in the url is dropped and leads to the unlock form', function () {
     $plan = makePlan();
+    $editUrl = route('planner.edit', ['plan' => $plan->slug]);
 
-    $this->get(route('planner.edit', ['plan' => $plan->slug, 'token' => 'wrong']))
+    $this->get(route('planner.edit', ['plan' => $plan->slug, 'token' => 'wrong']))->assertRedirect($editUrl);
+    $this->get($editUrl)
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->component('planner/unlock'));
 

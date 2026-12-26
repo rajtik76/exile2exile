@@ -307,7 +307,10 @@ class PlannerController extends Controller
 
         if (is_string($token) && $plan->matchesEditToken($token)) {
             $request->session()->put($plan->unlockSessionKey(), $token);
+        }
 
+        // A wrong token leaves the URL too: it may be one typo away from the right one.
+        if ($request->query->has('token')) {
             return to_route('planner.edit', ['plan' => $plan->slug]);
         }
 
