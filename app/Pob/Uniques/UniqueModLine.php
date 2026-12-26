@@ -22,7 +22,8 @@ final readonly class UniqueModLine
     /** A range with the sign PoB renders it by, and the word a negative roll swaps for its antonym. */
     private const string TOKEN = '/([+-]?)\(('.self::NUMBER.')-('.self::NUMBER.')\)(?:% (increased|reduced|more|less)\b)?/';
 
-    private const array ANTONYMS = [
+    /** @var array<string, string> */
+    public const array ANTONYMS = [
         'increased' => 'reduced',
         'reduced' => 'increased',
         'more' => 'less',

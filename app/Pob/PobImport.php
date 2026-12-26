@@ -503,7 +503,7 @@ final class PobImport implements BuildDecoder
                 continue;
             }
 
-            $rawModLines[] = $this->stripModTags($line);
+            $rawModLines[] = $this->stripModTags(RangedModLine::resolve($line));
         }
 
         $implicitsCount -= $droppedInImplicitRange;

@@ -78,3 +78,22 @@ it('does not resolve external entities (XXE) when parsing an export', function (
         @unlink($secret);
     }
 });
+
+it('writes out a mod exported as a range and its roll', function () {
+    $import = new PobImport;
+    $xml = '<?xml version="1.0"?><PathOfBuilding2>'
+        .'<Build level="1" className="Warrior"/>'
+        .'<Tree activeSpec="1"><Spec classId="0" treeVersion="x" nodes=""/></Tree>'
+        .'<Skills activeSkillSet="1"><SkillSet id="1"/></Skills>'
+        .'<Items activeItemSet="1"><Item id="1">Rarity: UNIQUE'."\n"
+        .'Headhunter'."\n"
+        .'Heavy Belt'."\n"
+        .'Implicits: 1'."\n"
+        .'{range:0.8}(20-30)% increased Stun Threshold'."\n"
+        .'{tags:resource,life}{range:0.3}+(40-60) to maximum Life</Item>'
+        .'<ItemSet id="1"><Slot name="Belt" itemId="1"/></ItemSet></Items>'
+        .'</PathOfBuilding2>';
+
+    expect($import->fromXml($xml)->items[0]->mods)
+        ->toBe(['28% increased Stun Threshold', '+46 to maximum Life']);
+});
