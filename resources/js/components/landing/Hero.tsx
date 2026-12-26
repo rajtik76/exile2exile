@@ -39,8 +39,12 @@ export default function Hero() {
                 />
             </picture>
             <div className="title">
-                <h1>Exile to Exile</h1>
-                <p>Free Path of Exile 2 tools, made by a player.</p>
+                <h1>
+                    <span className="name">Exile to Exile</span>{' '}
+                    <span className="tagline">
+                        Free Path of Exile 2 tools, made by a player.
+                    </span>
+                </h1>
             </div>
             <nav
                 className="tools"

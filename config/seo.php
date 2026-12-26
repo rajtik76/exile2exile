@@ -17,7 +17,7 @@ return [
     'pages' => [
         'home' => [
             'title' => 'Free Path of Exile 2 tools',
-            'description' => 'A free, fan-made set of Path of Exile 2 tools, one player to another: plan a passive tree, write a phased build guide, turn it into a loot filter, or get pinged when a new patch ships. No ads, no accounts.',
+            'description' => 'Free Path of Exile 2 tools: plan your build and passive tree, import from Path of Building and get a matching loot filter. No ads, no account.',
         ],
         'tree' => [
             'title' => 'Passive tree',

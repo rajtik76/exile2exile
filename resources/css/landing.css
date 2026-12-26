@@ -118,7 +118,8 @@
         padding: 5vh 20px 2vh;
         text-align: center;
     }
-    .hero h1 {
+    .title .name {
+        display: block;
         font-size: clamp(50px, min(7.6vw, 14vh), 150px);
         line-height: 1;
         letter-spacing: -0.012em;
@@ -129,7 +130,8 @@
         filter: drop-shadow(0 3px 10px #000);
         padding-bottom: 0.12em;
     }
-    .title p {
+    .title .tagline {
+        display: block;
         font-style: italic;
         font-size: clamp(20px, min(2vw, 3.6vh), 38px);
         text-shadow: 0 2px 6px #000;
