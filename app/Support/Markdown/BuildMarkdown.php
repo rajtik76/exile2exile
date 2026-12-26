@@ -77,7 +77,7 @@ final readonly class BuildMarkdown
                 '## '.Str::squish($phase['label']),
                 ...self::section('Equipment', $equipment->render($section['items']['slots']), $references->prose($section['items']['notes'])),
                 ...self::section('Skill gems', self::gems($section['gems'], $references), $references->prose($section['gems']['notes'])),
-                ...self::section('Passive tree', PassiveTreeMarkdown::render($trees->build($snapshot), $allocation, $trees->ascendancyPassives($snapshot), $catalogues['tree']->nodes(), $section['tree']['notablePriority']), $references->prose($section['tree']['notes'])),
+                ...self::section('Passive tree', PassiveTreeMarkdown::render($trees->build($snapshot), $allocation, $trees->ascendancyPassives($snapshot), $catalogues['tree']->nodes(), $section['tree']['notablePriority']).self::questRewards($section['tree']['questRewards'], $catalogues['icons']), $references->prose($section['tree']['notes'])),
             );
         }
 
@@ -137,6 +137,21 @@ final readonly class BuildMarkdown
             $ascendancy === null ? '' : "Ascendancy: {$ascendancy}",
             "Page: {$url}",
         ]));
+    }
+
+    /**
+     * The passives quests granted, each with its lines; one the data lacks is left out.
+     *
+     * @param  list<int>  $ids
+     */
+    private static function questRewards(array $ids, IconResolver $icons): string
+    {
+        $rewards = array_intersect_key($icons->questRewards(), array_flip($ids));
+
+        return $rewards === [] ? '' : "\n\nQuest rewards:\n\n".implode("\n", EquipmentMarkdown::bullets(array_map(
+            static fn (array $reward): string => $reward['name'].($reward['stats'] === [] ? '' : ': '.implode(', ', $reward['stats'])),
+            array_values($rewards),
+        )));
     }
 
     /**

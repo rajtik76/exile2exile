@@ -167,6 +167,8 @@ abstract class PlanRequest extends FormRequest
             'sections.*.tree.allocation.allocated.*' => ['integer'],
             'sections.*.tree.notablePriority' => ['nullable', 'array', 'max:600'],
             'sections.*.tree.notablePriority.*' => ['integer'],
+            'sections.*.tree.questRewards' => ['nullable', 'array', 'max:'.PlanSchema::MAX_QUEST_REWARDS],
+            'sections.*.tree.questRewards.*' => ['integer'],
             'sections.*.tree.allocation.treeVersion' => ['nullable', 'string', 'max:20'],
             'sections.*.tree.allocation.attributeChoices' => ['nullable', 'array', 'max:600'],
             'sections.*.tree.allocation.weaponSets' => ['nullable', 'array', 'max:600'],

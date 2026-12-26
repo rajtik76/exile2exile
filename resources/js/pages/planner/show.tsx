@@ -16,6 +16,7 @@ import PhaseTabs from '@/components/planner/PhaseTabs';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
+import QuestRewards from '@/components/planner/QuestRewards';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
 import ScrollToTop from '@/components/planner/ScrollToTop';
@@ -432,6 +433,7 @@ function ReadSection({
                         variantChoices={group.allocation?.variantChoices}
                         build={build}
                     />
+                    <QuestRewards ids={group.questRewards ?? []} />
                 </div>
             )}
 

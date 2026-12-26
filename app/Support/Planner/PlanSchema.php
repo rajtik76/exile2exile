@@ -101,6 +101,9 @@ final class PlanSchema
     /** Upper bound on allocated passive nodes stored per phase tree. */
     private const int MAX_ALLOCATED = TreeAllocation::MAX_NODES;
 
+    /** Upper bound on the passives quests granted per phase: well past the game's own. */
+    public const int MAX_QUEST_REWARDS = 60;
+
     /**
      * Most gem groups a phase holds. Beside its socketed skill gems a build has the
      * skills its items, tree and weapons grant, each a group of its own with real
@@ -390,11 +393,15 @@ final class PlanSchema
      */
     private static function canonicalNotablePriority(array $priority): array
     {
-        return array_values(array_slice(
-            array_unique(array_map(intval(...), $priority)),
-            0,
-            self::MAX_ALLOCATED,
-        ));
+        return array_slice(self::uniqueIds($priority), 0, self::MAX_ALLOCATED);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private static function uniqueIds(mixed $ids): array
+    {
+        return array_values(array_unique(array_map(intval(...), is_array($ids) ? $ids : [])));
     }
 
     /**
@@ -417,7 +424,7 @@ final class PlanSchema
             ];
 
             // Only the tree group carries a visual passive-tree allocation and the
-            // notable priority the author built from it.
+            // notable priority the author built from it, and the passives quests granted.
             if ($key === 'tree') {
                 $result[$key]['allocation'] = self::canonicalAllocation(
                     is_array($group['allocation'] ?? null) ? $group['allocation'] : [],
@@ -425,6 +432,7 @@ final class PlanSchema
                 $result[$key]['notablePriority'] = self::canonicalNotablePriority(
                     is_array($group['notablePriority'] ?? null) ? $group['notablePriority'] : [],
                 );
+                $result[$key]['questRewards'] = array_slice(self::uniqueIds($group['questRewards'] ?? null), 0, self::MAX_QUEST_REWARDS);
             }
 
             // Only the items group carries the equipment paper-doll's slots.

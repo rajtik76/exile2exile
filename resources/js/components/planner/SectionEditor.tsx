@@ -1,4 +1,5 @@
 import MarkdownField from '@/components/planner/MarkdownField';
+import QuestRewards from '@/components/planner/QuestRewards';
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
 import { SECTION_META } from '@/types/planner';
@@ -45,6 +46,12 @@ export default function SectionEditor({
                         variantChoices={group.allocation?.variantChoices}
                         onChange={(notablePriority) =>
                             onChange({ ...group, notablePriority })
+                        }
+                    />
+                    <QuestRewards
+                        ids={group.questRewards ?? []}
+                        onChange={(questRewards) =>
+                            onChange({ ...group, questRewards })
                         }
                     />
                 </div>

@@ -20,7 +20,7 @@ final readonly class BuildSnapshot
      * {@see CachingBuildDecoder}) is invalidated and stale,
      * differently-shaped entries are never read back.
      */
-    public const int SCHEMA_VERSION = 10;
+    public const int SCHEMA_VERSION = 11;
 
     /**
      * @param  string  $class  The class name, as the {@see ClassCatalog} spells it.
@@ -33,6 +33,7 @@ final readonly class BuildSnapshot
      * @param  array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}>  $jewels  Socketed tree jewels, keyed by socket node id.
      * @param  array<int, int>  $weaponSets  Weapon set (1, 2 or 3) per set-specific passive node id.
      * @param  array<int, int>  $variantChoices  Picked effect skill id per variant passive node id.
+     * @param  list<int>  $questRewards  The passives quests granted, each the option picked where it offers some.
      */
     public function __construct(
         public int $level,
@@ -48,17 +49,22 @@ final readonly class BuildSnapshot
         public array $jewels = [],
         public array $weaponSets = [],
         public array $variantChoices = [],
+        public array $questRewards = [],
     ) {}
 
     /**
-     * The same build without the given passive nodes, nor the choices made on them.
+     * The same build with the passives quests grant told apart from those on the tree, which
+     * PoB exports in one list.
      *
-     * @param  array<int, true>  $nodeIds
+     * @param  array<int, true>  $nodeIds  every passive a quest grants
      */
-    public function withoutPassiveNodes(array $nodeIds): self
+    public function withQuestRewards(array $nodeIds): self
     {
+        $granted = array_filter($this->passiveNodes, static fn (int $id): bool => isset($nodeIds[$id]));
+
         return new self(...[
             ...get_object_vars($this),
+            'questRewards' => array_values(array_map(fn (int $id): int => $this->variantChoices[$id] ?? $id, $granted)),
             'passiveNodes' => array_values(array_filter(
                 $this->passiveNodes,
                 static fn (int $id): bool => ! isset($nodeIds[$id]),
@@ -82,6 +88,7 @@ final readonly class BuildSnapshot
      *     jewels: array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}>,
      *     weaponSets: array<int, int>,
      *     variantChoices: array<int, int>,
+     *     questRewards: list<int>,
      *     skillGroups: list<array<string, mixed>>,
      *     items: list<array<string, mixed>>,
      * }
@@ -101,6 +108,7 @@ final readonly class BuildSnapshot
             'jewels' => $this->jewels,
             'weaponSets' => $this->weaponSets,
             'variantChoices' => $this->variantChoices,
+            'questRewards' => $this->questRewards,
             'skillGroups' => array_map(static fn (GemGroup $group): array => $group->toArray(), $this->skillGroups),
             'items' => array_map(static fn (EquippedItem $item): array => $item->toArray(), $this->items),
         ];

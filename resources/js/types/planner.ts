@@ -188,6 +188,8 @@ export interface PlanGroup {
     /** Present only on the tree group: notable/keystone skill ids in the order the
      * author allocated them - the "take this first" priority, built from tree clicks. */
     notablePriority?: number[];
+    /** Present only on the tree group: the passives quests granted, by skill id. */
+    questRewards?: number[];
     /** Present only on the items group: equipment slot -> planned item. */
     slots?: Record<string, ItemPlan>;
     /** Present only on the gems group: the visual gem groups (skill + supports). */

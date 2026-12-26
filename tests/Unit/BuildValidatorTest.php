@@ -109,7 +109,7 @@ it('rejects a build allocating a node that is not in the current tree', function
         ->and($result->errors[0])->toContain('passive node');
 });
 
-it('leaves the passives quests grant out of the build', function () {
+it('tells the passives quests grant from those on the tree', function () {
     $validator = new BuildValidator(
         decoderReturning(snapshotWith([1, 34570])),
         reference([1 => true], [], [34570 => true]),
@@ -118,7 +118,8 @@ it('leaves the passives quests grant out of the build', function () {
     $validity = $validator->validate('code');
 
     expect($validity->valid)->toBeTrue()
-        ->and($validity->snapshot?->passiveNodes)->toBe([1]);
+        ->and($validity->snapshot?->passiveNodes)->toBe([1])
+        ->and($validity->snapshot?->questRewards)->toBe([34570]);
 });
 
 it('still rejects an unknown node beside a quest passive', function () {

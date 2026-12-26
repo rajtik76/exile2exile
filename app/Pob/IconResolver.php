@@ -35,6 +35,8 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  */
 final readonly class IconResolver
 {
+    private const string QUEST_REWARDS = 'public/tree/current/quest-rewards.json';
+
     private const string JEWEL_SOCKET_STAT = 'dummy_display_stat_rune_create_jewel_socket';
 
     private GemCatalog $gems;
@@ -55,6 +57,8 @@ final readonly class IconResolver
 
     private StatLineFormats $statLineFormats;
 
+    private GameDataStore $store;
+
     /**
      * The derived indices are built from multi-MB GGPK JSON. When a cache is given
      * (the container binding passes one, keyed by the data version) each index is
@@ -70,6 +74,7 @@ final readonly class IconResolver
         ?ManualUniqueStore $manualUniqueStore = null,
     ) {
         $store ??= new GameDataStore($cache, $dataVersion);
+        $this->store = $store;
 
         $this->gems = new GemCatalog($store, $gemRequirements);
         $this->items = new ItemCatalog($store);
@@ -98,6 +103,17 @@ final readonly class IconResolver
     public function rolledStatLines(array $mods): array
     {
         return $this->rolledStatLines->render($mods);
+    }
+
+    /**
+     * The passives quests grant, by the id PoB and the plan name them by; none for data from
+     * before the tree extract listed them.
+     *
+     * @return array<int, array{name: string, stats: list<string>}>
+     */
+    public function questRewards(): array
+    {
+        return array_column($this->store->loadJson(self::QUEST_REWARDS), null, 'skill');
     }
 
     public function statLineFormats(): StatLineFormats

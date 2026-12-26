@@ -126,7 +126,7 @@ final class PobPlanMapper
             'tabs' => PlanSchema::initialTabs(),
             'sections' => [
                 PlanSchema::SINGLE_KEY => [
-                    'tree' => ['allocation' => $this->allocation($snapshot)],
+                    'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards],
                     'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
                     'items' => ['slots' => $this->slots($snapshot)],
                 ],

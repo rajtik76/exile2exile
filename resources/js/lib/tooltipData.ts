@@ -21,6 +21,13 @@ interface LoadState<T> {
     failed: boolean;
 }
 
+/** A passive a quest grants, as the tree extract lists it. */
+export interface QuestReward {
+    skill: number;
+    name: string;
+    stats: string[];
+}
+
 /**
  * A JSON file the tooltips read beside the tree's data: fetched once on first use,
  * every caller sharing the same request, and a React hook over it. Always the live
@@ -160,12 +167,17 @@ const ascendancySkills = sharedTreeJson<readonly AscendancySkill[]>(
     'ascendancy-skills.json',
 );
 
+/** The passives quests grant (tree-extractor's), which are not on the tree. */
+const questRewards =
+    sharedTreeJson<readonly QuestReward[]>('quest-rewards.json');
+
 export const loadTooltipData = tooltipData.load;
 export const usePaperdollLayout = paperdollLayout.useState;
 export const useSkillPanelLayout = skillPanelLayout.useState;
 export const useKalguuranLimits = kalguuranLimits.use;
 export const useGrantedSkillSockets = grantedSkillSockets.use;
 export const useAscendancySkills = ascendancySkills.use;
+export const useQuestRewards = questRewards.use;
 export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;
 export const useModLadders = modLadders.use;
