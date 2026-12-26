@@ -342,6 +342,19 @@
         filter: brightness(1.18);
     }
 
+    /* A section's painted backdrop, loaded as the section nears the viewport. */
+    .backdrop img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .loot .backdrop img {
+        filter: brightness(0.67);
+    }
+    .free .backdrop img {
+        object-position: 62% center;
+    }
+
     /* loot filter: the drops lie on the game's own ground */
     .loot {
         position: relative;
@@ -353,14 +366,10 @@
         padding: clamp(64px, 7vw, 130px) var(--gutter);
         overflow: hidden;
     }
-    .loot::before {
-        content: '';
+    .loot .backdrop {
         position: absolute;
         inset: 0 0 0 34%;
         z-index: -1;
-        background:
-            linear-gradient(#05080c55, #05080c55),
-            url('../images/filter/ground.jpg') center / cover;
         mask-image:
             linear-gradient(90deg, transparent, #000 38%),
             linear-gradient(transparent, #000 14%, #000 86%, transparent);
@@ -525,10 +534,18 @@
         gap: 14px;
         margin-right: 2.2%;
     }
-    .windows img {
-        display: block;
-        width: 100%;
+    .window {
+        aspect-ratio: 1400 / 1046;
         box-shadow: 0 20px 60px #000;
+    }
+    .window.skills {
+        aspect-ratio: 900 / 1182;
+    }
+    .window img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: top;
     }
 
     /* toolkit */
@@ -544,12 +561,10 @@
         overflow: hidden;
         background: #000;
     }
-    .toolkit::before {
-        content: '';
+    .toolkit .backdrop {
         position: absolute;
         inset: 0 40% 0 0;
         z-index: -1;
-        background: url('../images/landing/toolkit-tree.webp') center / cover;
         mask-image:
             linear-gradient(90deg, #000 62%, transparent),
             linear-gradient(transparent, #000 12%, #000 88%, transparent);
@@ -567,12 +582,10 @@
         overflow: hidden;
         background: #070b10;
     }
-    .free::before {
-        content: '';
+    .free .backdrop {
         position: absolute;
         inset: 0 0 0 30%;
         z-index: -1;
-        background: url('../images/landing/about.webp') 62% center / cover;
         mask-image:
             linear-gradient(90deg, transparent, #0005 30%, black 62%),
             linear-gradient(transparent, black 16%, black 84%, transparent);
@@ -669,12 +682,10 @@
             grid-template-columns: 1fr;
             margin: 0;
         }
-        .windows .skills {
-            height: 88vw;
-            object-fit: cover;
-            object-position: top;
+        .window.skills {
+            aspect-ratio: 1;
         }
-        .loot::before {
+        .loot .backdrop {
             inset: 45% 0 0;
             mask-image: linear-gradient(
                 transparent,
@@ -698,7 +709,7 @@
         .toolkit .copy {
             grid-column: 1;
         }
-        .toolkit::before {
+        .toolkit .backdrop {
             inset: 0 0 auto;
             height: 96vw;
             mask-image: linear-gradient(#000 70%, transparent);
@@ -706,7 +717,7 @@
         .free {
             padding: 60vw 6% 64px;
         }
-        .free::before {
+        .free .backdrop {
             inset: 0 0 auto;
             height: 70vw;
             mask-image: linear-gradient(#000 50%, transparent);

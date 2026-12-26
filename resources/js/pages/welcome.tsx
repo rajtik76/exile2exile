@@ -3,10 +3,14 @@ import Hero from '@/components/landing/Hero';
 import LeagueStrip from '@/components/landing/LeagueStrip';
 import LootDrops from '@/components/landing/LootDrops';
 import PobImportBar from '@/components/landing/PobImportBar';
+import LazyMount from '@/components/LazyMount';
 import planner from '@/routes/planner';
 import '../../css/landing.css';
+import ground from '../../images/filter/ground.jpg';
+import book from '../../images/landing/about.webp';
 import plannerGear from '../../images/landing/planner-gear.webp';
 import plannerSkills from '../../images/landing/planner-skills.webp';
+import toolkitTree from '../../images/landing/toolkit-tree.webp';
 
 /**
  * The landing: the league strip, the painted hero with the three tools, a Path of
@@ -42,6 +46,23 @@ function Rule() {
     return <div className="rule" aria-hidden />;
 }
 
+/** A picture below the first screen, fetched only once the visitor scrolls near it. */
+function LazyArt({
+    src,
+    alt = '',
+    className,
+}: {
+    src: string;
+    alt?: string;
+    className: string;
+}) {
+    return (
+        <LazyMount className={className} fallback={null}>
+            <img src={src} alt={alt} />
+        </LazyMount>
+    );
+}
+
 function BuildPlanner() {
     return (
         <section className="planner band" aria-labelledby="planner-title">
@@ -67,20 +88,15 @@ function BuildPlanner() {
                 </div>
             </div>
             <div className="windows">
-                <img
+                <LazyArt
+                    className="window"
                     src={plannerGear}
                     alt="The equipment window of the build planner"
-                    width={1400}
-                    height={1046}
-                    loading="lazy"
                 />
-                <img
-                    className="skills"
+                <LazyArt
+                    className="window skills"
                     src={plannerSkills}
                     alt="The skills window of the build planner"
-                    width={900}
-                    height={1182}
-                    loading="lazy"
                 />
             </div>
         </section>
@@ -90,6 +106,7 @@ function BuildPlanner() {
 function LootFilter() {
     return (
         <section className="loot band" aria-labelledby="loot-title">
+            <LazyArt className="backdrop" src={ground} />
             <div className="copy">
                 <h2 id="loot-title">And get a loot filter made for it</h2>
                 <p>
@@ -126,6 +143,7 @@ function Patches() {
 function Toolkit() {
     return (
         <section className="toolkit band" aria-labelledby="toolkit-title">
+            <LazyArt className="backdrop" src={toolkitTree} />
             <div className="copy">
                 <h2 id="toolkit-title">Drawn by my own poe2-toolkit</h2>
                 <p>
@@ -155,6 +173,7 @@ function Toolkit() {
 function About() {
     return (
         <section className="free band" id="why" aria-labelledby="about-title">
+            <LazyArt className="backdrop" src={book} />
             <div className="copy">
                 <h2 id="about-title" className="big">
                     No ads.
