@@ -39,20 +39,20 @@ final readonly class RangedModLine
         $text = trim((string) preg_replace('/\{[^}]*\}/', '', $line));
         [$template, $numbers] = $this->numbers($text, $positions);
         $formats = $this->formats->of(vsprintf($template, array_fill(0, count($numbers), '0')));
-        $ranged = array_filter($numbers, static fn (array $number): bool => $number['decimals'] !== null);
-
+        $hasRange = array_any($numbers, static fn (array $number): bool => $number['ranged']);
         $shown = [];
 
-        foreach ($numbers as $i => ['value' => $value, 'plus' => $plus, 'decimals' => $decimals]) {
-            $rolled = match (true) {
-                $formats !== null && $formats[$i] !== null => self::write($value, $formats[$i], $multiplier),
-                $formats !== null => (string) $value,
-                // Of a line without a range, PoB takes the first number for the stat's.
-                $ranged === [] && $i > 0 => (string) $value,
-                default => (string) round(round($value, $decimals ?? 0) * $multiplier, $decimals ?? 0),
-            };
+        foreach ($numbers as $i => $number) {
+            $format = $formats[$i] ?? null;
+            // Of a line the descriptions lack, PoB takes its ranges for the stat's numbers, or
+            // the first number where it has none.
+            $isStat = $number['ranged'] || ($formats === null && ! $hasRange && $i === 0);
 
-            $shown[] = ($plus && $value > 0 ? '+' : '').$rolled;
+            $shown[] = ($number['plus'] && $number['value'] > 0 ? '+' : '').match (true) {
+                $format !== null => self::write($number['value'], $format, $multiplier),
+                $isStat => (string) round(round($number['value'], $number['decimals']) * $multiplier, $number['decimals']),
+                default => $number['text'],
+            };
         }
 
         return vsprintf($template, $shown);
@@ -63,7 +63,7 @@ final readonly class RangedModLine
      * its opposite: "-6% reduced" is "6% increased".
      *
      * @param  list<float>  $positions
-     * @return array{string, list<array{value: float, plus: bool, decimals: ?int}>}
+     * @return array{string, list<array{value: float, text: string, plus: bool, ranged: bool, decimals: int}>}
      */
     private function numbers(string $text, array $positions): array
     {
@@ -75,7 +75,7 @@ final readonly class RangedModLine
             self::TOKEN,
             static function (array $match) use (&$numbers, &$index, $positions, $shared): string {
                 if (! isset($match[2])) {
-                    $numbers[] = ['value' => (float) $match[0], 'plus' => false, 'decimals' => null];
+                    $numbers[] = ['value' => (float) $match[0], 'text' => $match[0], 'plus' => false, 'ranged' => false, 'decimals' => self::decimals($match[0])];
 
                     return '%s';
                 }
@@ -84,7 +84,9 @@ final readonly class RangedModLine
                 $value = (float) $from + ($positions[$index++] ?? $shared) * ((float) $to - (float) $from);
                 $numbers[] = [
                     'value' => $sign === '-' ? 0.0 - $value : $value,
+                    'text' => '',
                     'plus' => $sign === '+',
+                    'ranged' => true,
                     'decimals' => max(self::decimals($from), self::decimals($to)),
                 ];
 
@@ -104,6 +106,7 @@ final readonly class RangedModLine
                 }
 
                 $numbers[$i]['value'] = abs($numbers[$i]['value']);
+                $numbers[$i]['text'] = ltrim($numbers[$i]['text'], '-');
 
                 return '%s%% '.UniqueModLine::ANTONYMS[$match[2]];
             },

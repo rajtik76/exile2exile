@@ -73,8 +73,15 @@ final class StatLineFormats
         foreach ($this->store->loadJson(self::DESCRIPTIONS) as $file) {
             foreach ($file['blocks'] ?? [] as $block) {
                 foreach ($block['lines'] as $line) {
-                    // Of descriptions worded alike, PoB keeps the last.
-                    $formats = [...$formats, ...$this->describe((string) $line)];
+                    // Of descriptions worded alike PoB keeps the last; a number only one of them
+                    // rolls is still the stat's.
+                    foreach ($this->describe((string) $line) as $key => $numbers) {
+                        $formats[$key] = array_map(
+                            static fn (?array $format, ?array $earlier): ?array => $format ?? $earlier,
+                            $numbers,
+                            $formats[$key] ?? array_fill(0, count($numbers), null),
+                        );
+                    }
                 }
             }
         }
