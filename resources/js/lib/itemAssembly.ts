@@ -56,6 +56,7 @@ export function itemParts(instance: ItemInstance): ItemParts {
             : {}),
         ...(instance.corrupted ? { corrupted: true } : {}),
         ...(instance.sanctified ? { sanctified: true } : {}),
+        ...(instance.exceptional ? { exceptional: true } : {}),
         ...(instance.implicits ? { implicits: instance.implicits } : {}),
         ...(instance.explicits ? { explicits: instance.explicits } : {}),
         sockets: instance.sockets,

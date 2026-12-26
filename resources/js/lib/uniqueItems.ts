@@ -102,7 +102,7 @@ export function uniqueData(
  * The planned unique as item-core holds it: its definition at its options picked, each
  * mod at the values the plan stores for it (the top of its range where it stores none,
  * or values of another count of rolls), its quality, corruption and the augments in its
- * sockets. Null where its definition does not build (a mod or a base the data lacks).
+ * sockets, those past its definition's (a corruption's, an augment's) too. Null where its definition does not build (a mod or a base the data lacks).
  */
 export function uniqueInstance(
     item: ItemPlan,
@@ -142,7 +142,10 @@ export function uniqueInstance(
         ...(item.corrupted ? { corrupted: true } : {}),
         ...(item.sanctified ? { sanctified: true } : {}),
         ...(item.itemLevel !== null ? { itemLevel: item.itemLevel } : {}),
-        sockets: instance.sockets.map((_, index) => sockets[index] ?? null),
+        sockets: Array.from(
+            { length: Math.max(instance.sockets.length, sockets.length) },
+            (_, index) => sockets[index] ?? null,
+        ),
     };
 }
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import type { PlanReference } from '@/lib/planReferences';
-import { uniqueRows } from '@/lib/uniqueItems';
+import { uniqueData, uniqueInstance, uniqueRows } from '@/lib/uniqueItems';
 import type { ItemPlan } from '@/types/planner';
 
 const VEST = baseReference('Strider Vest', {
@@ -36,8 +36,8 @@ const FIXED: PlanReference = {
     },
 };
 
-function lineAt(values: number[]): string {
-    const item: ItemPlan = {
+function fixedVest(values: number[]): ItemPlan {
+    return {
         rarity: 'unique',
         base: { type: 'unique', id: 'Fixed Vest' },
         name: '',
@@ -49,12 +49,22 @@ function lineAt(values: number[]): string {
         sockets: [],
         priority: null,
     };
+}
 
-    return uniqueRows(item, FIXED)[0].line.template;
+function lineAt(values: number[]): string {
+    return uniqueRows(fixedVest(values), FIXED)[0].line.template;
 }
 
 test('a fixed mod is written at the value the item has', () => {
     expect(lineAt([36])).toBe('+36% to Fire Resistance');
     expect(lineAt([-5])).toBe('-5% to Fire Resistance');
     expect(lineAt([40])).toBe('+40% to Fire Resistance');
+});
+
+test('a unique keeps the runes past the sockets it comes with', () => {
+    const runes = ['Iron Rune', 'Body Rune', 'Mind Rune'];
+
+    expect(
+        uniqueInstance(fixedVest([40]), uniqueData(FIXED)!, runes)?.sockets,
+    ).toEqual(runes);
 });

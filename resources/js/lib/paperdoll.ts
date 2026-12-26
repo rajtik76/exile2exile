@@ -287,7 +287,13 @@ export function itemInstance(
         const instance = data ? uniqueInstance(item, data, sockets) : null;
 
         return instance
-            ? withPlannedJewels(instance, item, map, mods, descriptions)
+            ? withPlannedJewels(
+                  asExceptional(instance, equipmentData([item], map, mods)),
+                  item,
+                  map,
+                  mods,
+                  descriptions,
+              )
             : null;
     }
 
@@ -315,7 +321,8 @@ export function itemInstance(
         });
     }
 
-    const instance: ItemInstance = {
+    const data = equipmentData([item], map, mods);
+    const planned: ItemInstance = {
         base: names.base,
         ...(names.unique ? { unique: names.unique } : {}),
         rarity: item.rarity,
@@ -329,11 +336,9 @@ export function itemInstance(
             socket ? (map[refKey('rune', socket.id)]?.name ?? socket.id) : null,
         ),
     };
+    const instance = asExceptional(planned, data);
     // Its jewel sockets as item-core counts them: a Bejewelled base's one, those an augment makes.
-    const jewels = jewelSocketLimit(
-        socketData(equipmentData([item], map, mods)),
-        instance,
-    );
+    const jewels = jewelSocketLimit(socketData(data), instance);
 
     return jewels > 0
         ? withPlannedJewels(
@@ -346,6 +351,24 @@ export function itemInstance(
         : instance;
 }
 
+/**
+ * The instance as an Exceptional item where only that gives it as many sockets as it has:
+ * neither the planner nor Path of Building keeps the flag.
+ */
+function asExceptional(
+    instance: ItemInstance,
+    data: EquipmentData,
+): ItemInstance {
+    const limits = socketData(data);
+    const exceptional = { ...instance, exceptional: true };
+    const limit = socketLimit(limits, instance);
+
+    return instance.sockets.length > limit &&
+        socketLimit(limits, exceptional) > limit
+        ? exceptional
+        : instance;
+}
+
 /** Whether a rune's data carries what item-core reads of it (rune-extractor 1.6 on). */
 export function isCoreAugment(
     augment: NonNullable<PlanReference['augment']>,
@@ -354,14 +377,14 @@ export function isCoreAugment(
 }
 
 /** The equipment data as item-core counts sockets by: the augments of data that carries their slots. */
-function socketData(data: EquipmentData): SocketData {
+function socketData(data: EquipmentData): EquipmentData & SocketData {
     return {
         ...data,
         augments: Object.fromEntries(
             Object.entries(data.augments).filter(([, augment]) =>
                 isCoreAugment(augment),
             ),
-        ) as Record<string, CoreAugment>,
+        ) as Record<string, DollRune & CoreAugment>,
     };
 }
 
@@ -510,7 +533,7 @@ export function itemLimits(
     descriptions: readonly StatDescriptions[] | null = null,
 ): ItemLimits {
     const instance = itemInstance(item, map, mods, descriptions);
-    const data = equipmentData([item], map, mods);
+    const data = socketData(equipmentData([item], map, mods));
     const base = instance ? data.items[instance.base] : undefined;
 
     if (!instance || !base) {
@@ -530,7 +553,7 @@ export function itemLimits(
         sockets: guessed
             ? Math.min(Math.max(sockets, cells), MAX_ITEM_SOCKETS)
             : sockets,
-        jewels: jewelSocketLimit(socketData(data), instance),
+        jewels: jewelSocketLimit(data, instance),
         quality: qualityLimit(data, instance),
         rarities: base.rarities,
         affixes: affixLimits(

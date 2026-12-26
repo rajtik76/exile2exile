@@ -218,3 +218,20 @@ test('corruption on a base that takes none and Sanctified off a rare item are na
         'Sanctification needs a rare item.',
     ]);
 });
+
+test('an item with a socket more than its base rolls is an Exceptional one', () => {
+    const problems = (sockets: number) =>
+        itemProblems(
+            {
+                ...vest('magic', [stat('Life1')]),
+                sockets: Array.from({ length: sockets }, () => null),
+            },
+            MAP,
+            MODS,
+            null,
+            BONES,
+        );
+
+    expect(problems(2)).toEqual([]);
+    expect(problems(3)).toMatchObject([{ part: 'socket', problem: 'limit' }]);
+});
