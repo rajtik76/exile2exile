@@ -756,6 +756,29 @@ test("an off-hand beside a two-handed mace is accepted only with Giant's Blood",
     'without' => [[], false],
 ]);
 
+test("a worn unique with Giant's Blood lets an off-hand beside a two-handed mace", function (array $mods, bool $accepted) {
+    fakePobUniquesRoot();
+    Storage::disk('game-data')->put('resources/poe2/ggpk/unique_mods.json', (string) json_encode([
+        'UniqueGiantsBlood1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ["Giant's Blood"], 'rolls' => [['stat' => 'keystone_giants_blood', 'min' => 1, 'max' => 1]]],
+    ]));
+    app(PobUniqueStore::class)->write(['Bramblejack' => ['unique' => 'Bramblejack', 'base' => 'Leather Vest', 'explicits' => [['id' => 'UniqueGiantsBlood1']]]], 'repo@sha');
+
+    $response = $this->post(route('planner.store'), planPayload([
+        'sections' => ['act-1' => ['items' => ['notes' => '', 'entries' => [], 'slots' => [
+            'weapon1' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Temple Maul']],
+            'weapon2' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Iron Focus']],
+            'body' => ['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => 'Bramblejack'], 'uniqueMods' => $mods],
+        ]]]],
+    ]));
+
+    $accepted
+        ? $response->assertRedirect()->assertValid()
+        : $response->assertInvalid(['sections.act-1.items.slots.weapon2']);
+})->with([
+    'with the mod' => [[['id' => 'UniqueGiantsBlood1', 'values' => [1]]], true],
+    'without it' => [[], false],
+]);
+
 test('a two-handed weapon with an empty off-hand is accepted', function () {
     $this->post(route('planner.store'), planPayload([
         'sections' => [

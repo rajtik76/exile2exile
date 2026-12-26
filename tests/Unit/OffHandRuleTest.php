@@ -24,6 +24,8 @@ test('an off hand beside a main hand follows Path of Building', function (?array
     'a quiver beside a sword' => [hand('One Hand Sword'), hand('Quiver', 'Offhand'), false, [], 'A quiver goes only beside a bow.'],
     'a quiver with an empty main hand' => [null, hand('Quiver', 'Offhand'), false, [], 'A quiver goes only beside a bow.'],
     'a sword beside a wand' => [hand('Wand'), hand('One Hand Sword'), false, [], 'A weapon cannot be used in the off-hand beside a wand or a sceptre.'],
+    'a sceptre beside a wand' => [hand('Wand'), hand('Sceptre'), false, [], null],
+    'a sceptre beside a sceptre' => [hand('Sceptre'), hand('Sceptre'), false, [], 'Two sceptres cannot be used together.'],
     'a shield beside a sword' => [hand('One Hand Sword'), hand('Shield', 'Offhand'), false, [], null],
     'an off hand whose base is not known' => [hand('Two Hand Mace', twoHanded: true), null, false, [], null],
 ]);

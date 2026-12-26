@@ -291,8 +291,11 @@ abstract class PlanRequest extends FormRequest
             }
 
             // What each set's main hand lets in its off hand, by the doll's rules and the
-            // phase's passives (Giant's Blood) - checked for every weapon set.
-            $rules = $offHandRules->of(TreeAllocation::fromArray(is_array($section['tree']['allocation'] ?? null) ? $section['tree']['allocation'] : []));
+            // phase's passives and items (Giant's Blood) - checked for every weapon set.
+            $rules = [
+                ...$offHandRules->of(TreeAllocation::fromArray(is_array($section['tree']['allocation'] ?? null) ? $section['tree']['allocation'] : [])),
+                ...OffHandRule::givenBy(self::uniqueModStats($slots, $icons)),
+            ];
 
             foreach (self::WEAPON_PAIRS as $weapon => $offhand) {
                 $main = self::handKind($slots[$weapon] ?? null, $icons);
@@ -322,6 +325,35 @@ abstract class PlanRequest extends FormRequest
         $base = is_array($item) ? ($item['base'] ?? null) : null;
 
         return is_array($base) && is_string($base['id'] ?? null) && $base['id'] !== '';
+    }
+
+    /**
+     * The stats the mods of a phase's uniques roll.
+     *
+     * @param  array<array-key, mixed>  $slots
+     * @return list<string>
+     */
+    private static function uniqueModStats(array $slots, IconResolver $icons): array
+    {
+        $stats = [];
+
+        foreach ($slots as $item) {
+            $base = is_array($item) ? ($item['base'] ?? null) : null;
+            $mods = is_array($item) ? ($item['uniqueMods'] ?? null) : null;
+
+            if (! is_array($base) || ($base['type'] ?? null) !== 'unique' || ! is_string($base['id'] ?? null) || ! is_array($mods)) {
+                continue;
+            }
+
+            $ids = array_flip(array_filter(array_column($mods, 'id'), is_string(...)));
+            $records = array_intersect_key($icons->uniqueModRecords($icons->uniqueDefinition($base['id']) ?? []), $ids);
+
+            foreach ($records as $record) {
+                $stats = [...$stats, ...array_column($record['rolls'] ?? [], 'stat')];
+            }
+        }
+
+        return $stats;
     }
 
     /**
