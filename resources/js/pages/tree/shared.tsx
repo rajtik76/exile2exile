@@ -95,9 +95,10 @@ function SharedTreeView({
         <>
             <Head
                 title={
-                    archive
+                    meta?.title ??
+                    (archive
                         ? `${build.className} build (PoE2 ${archive.gameEra})`
-                        : `${build.className} build`
+                        : `${build.className} build`)
                 }
             />
 

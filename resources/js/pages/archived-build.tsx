@@ -19,6 +19,7 @@ export default function ArchivedBuild({
     gameEra,
     eraName,
     gamePatch,
+    meta,
 }: {
     kind: 'tree' | 'plan';
     title: string;
@@ -26,6 +27,7 @@ export default function ArchivedBuild({
     gameEra: string | null;
     eraName: string | null;
     gamePatch: string;
+    meta?: { title: string };
 }) {
     const noun = kind === 'tree' ? 'tree' : 'build guide';
     const version =
@@ -35,7 +37,7 @@ export default function ArchivedBuild({
 
     return (
         <div className="mx-auto max-w-lg px-4 pt-16 pb-28 font-ui">
-            <Head title={title} />
+            <Head title={meta?.title ?? title} />
 
             <header className="mb-6 flex items-center gap-4">
                 <span
