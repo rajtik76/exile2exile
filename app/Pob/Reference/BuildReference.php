@@ -18,6 +18,14 @@ interface BuildReference
     public function passiveNodeIds(): array;
 
     /**
+     * Set of the passives a quest grants (value `true`), keyed by node id. PoB exports
+     * the ones a character has, but they are not on the tree.
+     *
+     * @return array<int, true>
+     */
+    public function questRewardNodeIds(): array;
+
+    /**
      * Set of valid gem ids (value `true`), keyed by the gem's stable id (the
      * final segment of its metadata path, e.g. "SkillGemFragmentationRounds").
      *

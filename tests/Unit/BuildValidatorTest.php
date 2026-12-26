@@ -35,12 +35,18 @@ function gem(?string $gemId, string $name = 'Gem'): Gem
 /**
  * @param  array<int, true>  $nodes
  * @param  array<string, true>  $gems
+ * @param  array<int, true>  $questRewards
  */
-function reference(array $nodes, array $gems): BuildReference
+function reference(array $nodes, array $gems, array $questRewards = []): BuildReference
 {
-    return new readonly class($nodes, $gems) implements BuildReference
+    return new readonly class($nodes, $gems, $questRewards) implements BuildReference
     {
-        public function __construct(private array $nodes, private array $gems) {}
+        public function __construct(private array $nodes, private array $gems, private array $questRewards) {}
+
+        public function questRewardNodeIds(): array
+        {
+            return $this->questRewards;
+        }
 
         public function passiveNodeIds(): array
         {
@@ -101,6 +107,28 @@ it('rejects a build allocating a node that is not in the current tree', function
 
     expect($result->valid)->toBeFalse()
         ->and($result->errors[0])->toContain('passive node');
+});
+
+it('leaves the passives quests grant out of the build', function () {
+    $validator = new BuildValidator(
+        decoderReturning(snapshotWith([1, 34570])),
+        reference([1 => true], [], [34570 => true]),
+    );
+
+    $validity = $validator->validate('code');
+
+    expect($validity->valid)->toBeTrue()
+        ->and($validity->snapshot?->passiveNodes)->toBe([1]);
+});
+
+it('still rejects an unknown node beside a quest passive', function () {
+    $validator = new BuildValidator(
+        decoderReturning(snapshotWith([1, 2, 34570])),
+        reference([1 => true], [], [34570 => true]),
+    );
+
+    expect($validator->validate('code')->errors)
+        ->toBe(['This build allocates 1 passive node(s) that do not exist in the current passive tree.']);
 });
 
 it('rejects a build using a gem that is not in the current league', function () {

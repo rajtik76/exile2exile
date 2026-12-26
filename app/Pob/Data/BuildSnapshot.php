@@ -51,6 +51,24 @@ final readonly class BuildSnapshot
     ) {}
 
     /**
+     * The same build without the given passive nodes, nor the choices made on them.
+     *
+     * @param  array<int, true>  $nodeIds
+     */
+    public function withoutPassiveNodes(array $nodeIds): self
+    {
+        return new self(...[
+            ...get_object_vars($this),
+            'passiveNodes' => array_values(array_filter(
+                $this->passiveNodes,
+                static fn (int $id): bool => ! isset($nodeIds[$id]),
+            )),
+            'weaponSets' => array_diff_key($this->weaponSets, $nodeIds),
+            'variantChoices' => array_diff_key($this->variantChoices, $nodeIds),
+        ]);
+    }
+
+    /**
      * @return array{
      *     level: int,
      *     className: string,

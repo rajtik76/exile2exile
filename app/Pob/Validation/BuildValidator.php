@@ -34,6 +34,8 @@ final readonly class BuildValidator
             ]);
         }
 
+        $snapshot = $snapshot->withoutPassiveNodes($this->reference->questRewardNodeIds());
+
         $errors = [
             ...$this->passiveNodeErrors($snapshot),
             ...$this->gemErrors($snapshot),

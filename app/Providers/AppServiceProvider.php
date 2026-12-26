@@ -81,6 +81,7 @@ class AppServiceProvider extends ServiceProvider
             TreeDataVersion::cacheStamp(),
             'public/tree/current/data.json',
             'resources/poe2/ggpk/gems.json',
+            'public/tree/current/quest-rewards.json',
         ));
 
         // Slim name/kind and class-override lookups for the current league, so a

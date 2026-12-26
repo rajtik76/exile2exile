@@ -27,6 +27,9 @@ final class LeagueReference implements BuildReference
     /** @var array<int, true>|null */
     private ?array $nodes = null;
 
+    /** @var array<int, true>|null */
+    private ?array $questRewards = null;
+
     /** @var array<string, true>|null */
     private ?array $gems = null;
 
@@ -35,6 +38,7 @@ final class LeagueReference implements BuildReference
         private readonly string $dataVersion,
         private readonly string $treeDataPath,
         private readonly string $gemDataPath,
+        private readonly string $questRewardsPath,
     ) {}
 
     public function passiveNodeIds(): array
@@ -42,6 +46,15 @@ final class LeagueReference implements BuildReference
         return $this->nodes ??= $this->cache->rememberForever(
             "ggg.ref.nodes:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildNodeSet(),
+        );
+    }
+
+    /** Empty until the tree extract ships the list; the live data may predate it. */
+    public function questRewardNodeIds(): array
+    {
+        return $this->questRewards ??= array_fill_keys(
+            array_map(intval(...), $this->readJson($this->questRewardsPath)),
+            true,
         );
     }
 
