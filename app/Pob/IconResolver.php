@@ -35,6 +35,8 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  */
 final readonly class IconResolver
 {
+    private const string JEWEL_SOCKET_STAT = 'dummy_display_stat_rune_create_jewel_socket';
+
     private GemCatalog $gems;
 
     private ItemCatalog $items;
@@ -248,22 +250,58 @@ final readonly class IconResolver
     }
 
     /**
-     * The rolls of a base type's own implicits (see {@see ItemCatalog::implicitRolls}).
+     * The rolls an item has beside its own mods: its base's implicits' (see
+     * {@see ItemCatalog::implicitRolls}) and what the runes in its sockets give it.
      *
+     * @param  list<string>  $runes
      * @return list<array{stat: string, min: int|float, max: int|float}>
      */
-    public function itemImplicitRolls(?string $baseType): array
+    public function itemImplicitRolls(?string $baseType, array $runes = []): array
     {
-        return $this->items->implicitRolls($baseType);
+        return [...$this->items->implicitRolls($baseType), ...$this->augmentRolls($baseType, $runes)];
     }
 
     /**
-     * A base's own jewel sockets (a Bejewelled sword's one, see item-extractor's
-     * `jewelSockets`), 0 for an unknown base.
+     * @param  list<string>  $runes
+     * @return list<array{stat: string, min: int|float, max: int|float}>
      */
-    public function itemJewelSockets(?string $baseType): int
+    private function augmentRolls(?string $baseType, array $runes): array
     {
-        return $this->items->jewelSockets($baseType);
+        $base = $runes === [] ? null : $this->items->augmentBase($baseType);
+
+        return $base === null ? [] : $this->runes->augmentRolls($base, $runes);
+    }
+
+    /**
+     * The jewel sockets an item has, as item-core's `jewelSocketLimit` counts them: its
+     * unique's own (Tabula Rasa's six) or its base's (a Bejewelled sword's one), and those a
+     * rune makes (Cadigan's Epiphany's one on gloves).
+     *
+     * @param  array{type?: mixed, id?: mixed}|null  $base
+     * @param  list<string>  $runes
+     */
+    public function jewelSockets(?array $base, array $runes): int
+    {
+        $id = is_string($base['id'] ?? null) ? $base['id'] : null;
+
+        if (($base['type'] ?? null) !== 'unique') {
+            return $this->items->jewelSockets($id) + $this->jewelSocketsMade($id, $runes);
+        }
+
+        $definition = $id === null ? null : $this->uniqueDefinition($id);
+
+        return (int) ($definition['jewelSockets'] ?? 0) + $this->jewelSocketsMade($definition['base'] ?? null, $runes);
+    }
+
+    /**
+     * @param  list<string>  $runes
+     */
+    private function jewelSocketsMade(?string $baseType, array $runes): int
+    {
+        return (int) array_sum(array_column(array_filter(
+            $this->augmentRolls($baseType, $runes),
+            static fn (array $roll): bool => $roll['stat'] === self::JEWEL_SOCKET_STAT,
+        ), 'max'));
     }
 
     /**

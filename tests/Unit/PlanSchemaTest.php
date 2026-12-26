@@ -546,9 +546,9 @@ test('sockets past what the base takes are rejected, a unique may fill its cells
         ->toBe([])
         ->and(PlanSchema::itemErrors('body', ['sockets' => [['type' => 'rune', 'id' => 'A']]], ['socketCap' => 0, 'rarities' => null, 'cells' => 1]))
         ->toContain('This item cannot hold rune sockets.')
-        // A unique on a big base still carries four at most: what canonicalize keeps.
+        // A unique carries six at most: what canonicalize keeps.
         ->and(PlanSchema::itemErrors('body', ['base' => ['type' => 'unique', 'id' => 'X'], 'sockets' => [...$four, ...$four]], ['socketCap' => 4, 'rarities' => null, 'cells' => 6]))
-        ->toContain('This item holds at most 4 rune sockets.');
+        ->toContain('This item holds at most 6 rune sockets.');
 });
 
 test("an item whose base is not known is held to its slot's limits", function () {

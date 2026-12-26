@@ -97,3 +97,33 @@ it('writes out a mod exported as a range and its roll', function () {
     expect($import->fromXml($xml)->items[0]->mods)
         ->toBe(['28% increased Stun Threshold', '+46 to maximum Life']);
 });
+
+it('reads what a crafted item names and what was added to it', function () {
+    $import = new PobImport;
+    $xml = '<?xml version="1.0"?><PathOfBuilding2>'
+        .'<Build level="1" className="Warrior"/>'
+        .'<Tree activeSpec="1"><Spec classId="0" treeVersion="x" nodes=""/></Tree>'
+        .'<Skills activeSkillSet="1"><SkillSet id="1"/></Skills>'
+        .'<Items activeItemSet="1"><Item id="1">Rarity: RARE'."\n"
+        .'Dusk Heart'."\n"
+        .'Gold Amulet'."\n"
+        .'Crafted: true'."\n"
+        .'Prefix: {fractured}{range:0.5,0.25}AddedColdDamage9'."\n"
+        .'Suffix: None'."\n"
+        .'Implicits: 2'."\n"
+        .'{enchant}Allocates Heavy Frost'."\n"
+        .'{range:0}(12-20)% increased Rarity of Items found'."\n"
+        .'+15 to Strength'."\n"
+        .'Sanctified</Item>'
+        .'<Item id="2">Rarity: RELIC'."\n".'Headhunter'."\n".'Heavy Belt'."\n".'Implicits: 0</Item>'
+        .'<ItemSet id="1"><Slot name="Amulet" itemId="1"/><Slot name="Belt" itemId="2"/></ItemSet></Items>'
+        .'</PathOfBuilding2>';
+
+    [$amulet, $belt] = $import->fromXml($xml)->items;
+
+    expect($amulet->enchants)->toBe(['Allocates Heavy Frost'])
+        ->and($amulet->implicitMods())->toBe(['12% increased Rarity of Items found'])
+        ->and($amulet->explicitMods())->toBe(['+15 to Strength'])
+        ->and($amulet->sanctified)->toBeTrue()
+        ->and($belt->rarity)->toBe('UNIQUE');
+});

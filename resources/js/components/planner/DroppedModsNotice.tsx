@@ -7,13 +7,9 @@ const SLOT_LABEL: Record<string, string> = Object.fromEntries(
 );
 
 /**
- * A dismissible notice listing the mod lines a PoB import could not explain, grouped by
- * the item they came from and shown verbatim, line by line. Ordinary equipment mods are
- * never dropped any more - an unrecognised wording is kept as a plain-text stat on the
- * item instead (see `PobPlanMapper::matchMods` / `plainTextStats`), so this notice now
- * only ever fires for a UNIQUE item's own fixed mod lines: the handful neither its synced
- * catalogue nor the general affix matcher can explain (PoB folding item quality into a
- * composite value, or genuine flavour text with no roll at all). It stays until dismissed.
+ * A dismissible notice of what a PoB import had no place for, grouped by the slot it came
+ * from: an item in a slot the planner lacks, a socketed thing that is no known rune. A
+ * line no known mod explains is not here, it stays on its item as text.
  */
 export default function DroppedModsNotice({
     dropped,
@@ -37,14 +33,12 @@ export default function DroppedModsNotice({
             <div className="flex items-start justify-between gap-4">
                 <div>
                     <p className="pl-text-sm font-medium text-[var(--pl-text-strong)]">
-                        {total} unique modifier{total === 1 ? '' : 's'} couldn't
-                        be imported
+                        {total} thing{total === 1 ? '' : 's'} couldn't be
+                        imported
                     </p>
                     <p className="pl-text-xs mt-0.5 text-[var(--pl-muted)]">
-                        A unique's own fixed mods - PoB shows composite values
-                        (item quality folded into a roll) and a few wordings
-                        that don't map to a rolled value. These lines were left
-                        off - everything else imported.
+                        The planner has no place for these yet. Everything else
+                        was imported.
                     </p>
                 </div>
                 <button

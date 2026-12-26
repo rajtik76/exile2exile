@@ -446,8 +446,8 @@ export interface ItemLimits {
     magicAffixes: { prefixes: number; suffixes: number };
 }
 
-/** Most rune sockets any item carries: a unique's own (Greymake wears four on a helmet). Mirrors PlanItemSchema. */
-export const MAX_ITEM_SOCKETS = 4;
+/** Most rune sockets any item carries: a unique's own (Atziri's Splendour has six). Mirrors PlanItemSchema. */
+export const MAX_ITEM_SOCKETS = 6;
 
 /** The loosest quality an item whose base is unknown may have. Mirrors PlanItemSchema. */
 export const MAX_ITEM_QUALITY = 100;

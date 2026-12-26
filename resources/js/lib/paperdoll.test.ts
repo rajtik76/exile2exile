@@ -144,7 +144,7 @@ test('an item without a known base is no item-core item', () => {
     ).toBeNull();
 });
 
-test("an item's limits are item-core's, an Exceptional base counted; a unique may fill its cells up to four", () => {
+test("an item's limits are item-core's, an Exceptional base counted; a unique may fill its cells up to six", () => {
     expect(itemLimits('helmet', item({}), map, {})).toEqual({
         sockets: 2,
         jewels: 0,
@@ -191,7 +191,7 @@ test("an item's limits are item-core's, an Exceptional base counted; a unique ma
             },
             {},
         ).sockets,
-    ).toBe(4);
+    ).toBe(6);
 });
 
 test("an item whose base is not known takes its slot's limits", () => {
@@ -200,7 +200,7 @@ test("an item whose base is not known takes its slot's limits", () => {
     );
     expect(slotLimits('amulet').sockets).toBe(0);
     expect(slotLimits('body')).toEqual({
-        sockets: 4,
+        sockets: 6,
         jewels: 0,
         quality: 100,
         rarities: null,

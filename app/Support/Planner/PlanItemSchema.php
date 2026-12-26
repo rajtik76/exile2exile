@@ -38,8 +38,8 @@ final class PlanItemSchema
     /** The rarities an author picks for a base item, lowest first. */
     private const array AFFIX_RARITIES = ['normal', 'magic', 'rare'];
 
-    /** Most rune sockets an item may carry: a unique's own (Greymake wears four on a helmet). */
-    private const int MAX_ITEM_SOCKETS = 4;
+    /** Most rune sockets an item may carry: a unique's own (Atziri's Splendour has six). */
+    public const int MAX_ITEM_SOCKETS = 6;
 
     /** Most jewel sockets any item has: Tabula Rasa's six. */
     private const int MAX_JEWEL_SOCKETS = 6;
@@ -206,12 +206,13 @@ final class PlanItemSchema
                 : "This item holds at most {$maxSockets} rune sockets.";
         }
 
-        // A unique's modifiers are fixed by the unique itself, so the author picks none -
+        // A unique's modifiers are fixed by the unique itself, so the author picks none
+        // (a line an import could not explain stays on it as text) -
         // it may only carry the rolled *value* of each mod the unique already has
         // (uniqueMods), never an author-picked affix (stats). Its level requirement and
         // defensive properties are legitimate to record though (the planner holds no base
         // defence data - typing them is the only way to plan a unique's armour/ES).
-        if ($isUnique && $stats !== []) {
+        if ($isUnique && array_any($stats, static fn (mixed $stat): bool => ($stat['modId'] ?? null) !== null)) {
             $errors[] = 'A unique item carries its own modifiers and cannot add more.';
         }
 

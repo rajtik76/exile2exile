@@ -366,9 +366,10 @@ final class ModCatalogue
             $errors[] = 'Only a corrupted item carries more than one desecrated modifier.';
         }
 
-        if ($rarity === 'normal') {
+        // A corruption gives any item an implicit, kept as text.
+        if ($rarity === 'normal' && ! ($corrupted && array_sum($counts) === 0)) {
             $errors[] = 'A normal item cannot carry modifiers.';
-        } else {
+        } elseif ($rarity !== 'normal') {
             foreach (['prefix', 'suffix'] as $type) {
                 if ($counts[$type] > $limits[$type]) {
                     $errors[] = "This item carries at most {$limits[$type]} {$type} modifier".($limits[$type] === 1 ? '' : 's').'.';

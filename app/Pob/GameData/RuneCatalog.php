@@ -8,7 +8,7 @@ namespace App\Pob\GameData;
  * The augment (rune / soul core / idol) catalogue keyed by display name, as the
  * rune-extractor writes it to `ggpk/runes.json`.
  *
- * @phpstan-type Augment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>}
+ * @phpstan-type Augment array{effectStats?: list<array{slot: string, stats: list<array{stat: string, value: int|float}>}>, levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>}
  * @phpstan-type StoredAugment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>, icon?: ?string}
  */
 final class RuneCatalog
@@ -70,6 +70,32 @@ final class RuneCatalog
         }
 
         return array_values(array_unique($tags));
+    }
+
+    /**
+     * The stats the named augments give an item of the base, those of their slots that apply
+     * to it, each as a roll of one value.
+     *
+     * @param  array{itemClass: ?string, socketsAs: ?string, classFlags: list<string>|null}  $base
+     * @param  list<string>  $names
+     * @return list<array{stat: string, min: int|float, max: int|float}>
+     */
+    public function augmentRolls(array $base, array $names): array
+    {
+        $rolls = [];
+
+        foreach ($names as $name) {
+            $augment = $this->data($name);
+            $slots = $augment === null ? [] : self::augmentSlots($base, $augment);
+
+            foreach ($augment['effectStats'] ?? [] as $given) {
+                foreach (in_array($given['slot'], $slots, true) ? $given['stats'] : [] as $stat) {
+                    $rolls[] = ['stat' => $stat['stat'], 'min' => $stat['value'], 'max' => $stat['value']];
+                }
+            }
+        }
+
+        return $rolls;
     }
 
     /**

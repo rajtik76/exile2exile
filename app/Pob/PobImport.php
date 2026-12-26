@@ -458,6 +458,8 @@ final class PobImport implements BuildDecoder
         ));
 
         $rarity = strtoupper($this->stripPrefix($lines[0] ?? '', 'Rarity:'));
+        // PoB's word for a foil unique.
+        $rarity = $rarity === 'RELIC' ? 'UNIQUE' : $rarity;
         $name = $lines[1] ?? '';
         $baseType = new ItemBaseNames($this->icons())->baseType($rarity, $name, $lines[2] ?? '');
         $requirements = $this->icons()->itemRequirements($baseType);
@@ -490,6 +492,7 @@ final class PobImport implements BuildDecoder
         $modLines = $modStart === null ? [] : array_slice($lines, $modStart);
         $droppedInImplicitRange = 0;
         $rawModLines = [];
+        $enchants = [];
         $rolled = new RangedModLine($this->icons()->statLineFormats());
 
         foreach ($modLines as $i => $line) {
@@ -504,7 +507,16 @@ final class PobImport implements BuildDecoder
                 continue;
             }
 
-            $rawModLines[] = $this->stripModTags($rolled->resolve($line));
+            $text = $this->stripModTags($rolled->resolve($line));
+
+            if ($i < $implicitsCount && str_contains($line, '{enchant}')) {
+                $enchants[] = $text;
+                $droppedInImplicitRange++;
+
+                continue;
+            }
+
+            $rawModLines[] = $text;
         }
 
         $implicitsCount -= $droppedInImplicitRange;
@@ -544,6 +556,8 @@ final class PobImport implements BuildDecoder
             block: $this->intMeta($lines, 'Block:'),
             corrupted: $corrupted,
             variantSelection: $variantSelection,
+            sanctified: in_array('Sanctified', $rawModLines, true),
+            enchants: $enchants,
         );
     }
 

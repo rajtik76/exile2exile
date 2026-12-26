@@ -416,7 +416,7 @@ it('reads the options a unique exported without its variant pick shows', functio
         ->and($slots['charm2']['uniqueMods'])->toContain(['id' => 'UniqueCharmCatPossess1', 'values' => [17]]);
 });
 
-it('drops and reports a line none of the unique\'s mods shows', function () {
+it('keeps a line none of the unique\'s mods shows as text', function () {
     $xml = <<<'XML'
     <PathOfBuilding2>
         <Build level="80" className="Huntress" />
@@ -443,7 +443,8 @@ it('drops and reports a line none of the unique\'s mods shows', function () {
 
     // "+25 to Dexterity" is no line of Skysliver's: its definition says which mods it has.
     expect(array_column($weapon1['uniqueMods'], 'id'))->not->toContain('Dexterity1')
-        ->and($mapper->droppedMods()['weapon1'] ?? null)->toBe(['+25 to Dexterity']);
+        ->and(array_column($weapon1['stats'], 'text', 'modId'))->toBe(['' => '+25 to Dexterity'])
+        ->and($mapper->droppedMods())->toBe([]);
 });
 
 it('leaves a unique item without author mods but keeps its properties', function () {
@@ -454,9 +455,9 @@ it('leaves a unique item without author mods but keeps its properties', function
     expect($uniques)->not->toBeEmpty();
 
     foreach ($uniques as $item) {
-        // A unique carries its own modifiers, so none are authored; its defensive
-        // properties come across as the only way to record the unique's defences.
-        expect($item['stats'])->toBe([])
+        // A unique carries its own modifiers, so none are authored beside lines kept as
+        // text; its defensive properties come across as the only way to record the unique's defences.
+        expect(array_filter(array_column($item['stats'], 'modId')))->toBe([])
             ->and($item)->not->toHaveKey('req.str')
             ->and($item['props'])->toHaveKeys(['quality', 'armour', 'evasion', 'energyShield', 'block']);
     }

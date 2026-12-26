@@ -20,7 +20,7 @@ final readonly class BuildSnapshot
      * {@see CachingBuildDecoder}) is invalidated and stale,
      * differently-shaped entries are never read back.
      */
-    public const int SCHEMA_VERSION = 9;
+    public const int SCHEMA_VERSION = 10;
 
     /**
      * @param  string  $class  The class name, as the {@see ClassCatalog} spells it.

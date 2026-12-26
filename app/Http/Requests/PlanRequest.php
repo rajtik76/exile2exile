@@ -150,7 +150,7 @@ abstract class PlanRequest extends FormRequest
             'sections.*.items.slots.*.uniqueMods.*.id' => ['required', 'string', 'max:120'],
             'sections.*.items.slots.*.uniqueMods.*.values' => ['nullable', 'array', 'max:8'],
             'sections.*.items.slots.*.uniqueMods.*.values.*' => ['numeric'],
-            'sections.*.items.slots.*.sockets' => ['nullable', 'array', 'max:4'],
+            'sections.*.items.slots.*.sockets' => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_ITEM_SOCKETS],
             'sections.*.items.slots.*.sockets.*' => ['nullable', 'array'],
             'sections.*.items.slots.*.sockets.*.type' => ['nullable', 'string', 'in:rune'],
             'sections.*.items.slots.*.sockets.*.id' => ['nullable', 'string', 'max:120'],
@@ -349,8 +349,8 @@ abstract class PlanRequest extends FormRequest
     }
 
     /**
-     * The rolls of an item's chosen base's implicits (what changes the prefixes and
-     * suffixes it takes), or empty when it has no base (or a unique).
+     * The rolls of an item's chosen base's implicits and of its runes (what changes the
+     * prefixes and suffixes it takes), or empty when it has no base (or a unique).
      *
      * @param  array<array-key, mixed>  $item
      * @return list<array{stat: string, min: int|float, max: int|float}>
@@ -363,7 +363,7 @@ abstract class PlanRequest extends FormRequest
             return [];
         }
 
-        return $icons->itemImplicitRolls($base['id']);
+        return $icons->itemImplicitRolls($base['id'], PlanItemSchema::runeNames($item));
     }
 
     /**
@@ -537,14 +537,7 @@ abstract class PlanRequest extends FormRequest
         $jewels = is_array($item['jewels'] ?? null) ? array_values($item['jewels']) : [];
         $filled = array_keys(array_filter($jewels, is_array(...)));
 
-        // Its jewel sockets are its unique's own (Tabula Rasa's six) or its base's (a
-        // Bejewelled sword's one), as item-core's `jewelSocketLimit` counts them.
-        $base = is_array($item['base'] ?? null) ? $item['base'] : null;
-        $isUnique = ($base['type'] ?? null) === 'unique';
-        $definition = $isUnique && is_string($base['id'] ?? null) ? $icons->uniqueDefinition($base['id']) : null;
-        $sockets = $isUnique
-            ? (int) ($definition['jewelSockets'] ?? 0)
-            : $icons->itemJewelSockets(is_string($base['id'] ?? null) ? $base['id'] : null);
+        $sockets = $icons->jewelSockets(is_array($item['base'] ?? null) ? $item['base'] : null, PlanItemSchema::runeNames($item));
 
         if ($filled !== [] && max($filled) >= $sockets) {
             $errors[] = $sockets === 0 ? 'This item has no jewel sockets.' : "This item has {$sockets} jewel sockets.";

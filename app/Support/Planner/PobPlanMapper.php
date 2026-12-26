@@ -43,8 +43,8 @@ final class PobPlanMapper
     private const string THIRD_RING = 'Ring 3';
 
     /**
-     * PoB's equipment slot names mapped to the planner's slot keys. Any flask/charm
-     * beyond the planner's paper-doll is dropped (it has no home in the fixed slot set).
+     * PoB's equipment slot names mapped to the planner's slot keys. An item in any other
+     * (a fourth charm, a limb) has no home in the planner's paper doll and is reported.
      *
      * @var array<string, string>
      */
@@ -80,12 +80,10 @@ final class PobPlanMapper
     private const array CATALYST_SLOTS = ['ring1', 'ring2', 'ring3', 'amulet', 'belt'];
 
     /**
-     * Author-mod lines the last {@see map} could not attach anywhere at all, kept per
-     * planner slot so the caller can tell the author what the import left off entirely.
-     * An equipment item's own unmatched lines no longer end up here - they are stored as
-     * plain-text stats instead (see {@see matchMods}) - so this now only ever collects the
-     * rare unique-item line neither the synced unique catalogue nor the general affix
-     * pool can explain (see {@see matchUniqueMods}).
+     * What the last {@see map} could not put on the plan, per planner slot (or PoB's slot
+     * where the planner has none), for the caller to tell the author: an item without a
+     * slot, a socketed thing that is no known rune, a unique jewel in an item. A line no
+     * known mod explains is not here: it stays on its item as text.
      *
      * @var array<string, list<string>>
      */
@@ -253,6 +251,11 @@ final class PobPlanMapper
             $slotKey = self::SLOT_MAP[$item->slot] ?? null;
 
             if ($slotKey === null) {
+                // Its jewels go in the item they are beside (see withJewels).
+                if (! str_contains($item->slot, ' Jewel Socket ')) {
+                    $this->recordDropped($item->slot, [$item->name]);
+                }
+
                 continue;
             }
 
@@ -263,6 +266,53 @@ final class PobPlanMapper
             }
 
             $slots[$slotKey] = $this->item($item, $slotKey);
+        }
+
+        return $this->withJewels($slots, $snapshot);
+    }
+
+    /**
+     * The items with the jewels PoB keeps beside them, in slots of their own ("Gloves Jewel
+     * Socket 1"). The planner's jewel sockets take base jewels: a unique
+     * one is reported, as is one in a socket the item is not known to have.
+     *
+     * @param  array<string, array<string, mixed>>  $slots
+     * @return array<string, array<string, mixed>>
+     */
+    private function withJewels(array $slots, BuildSnapshot $snapshot): array
+    {
+        foreach ($snapshot->items as $item) {
+            if (preg_match('/^(.+) Jewel Socket (\d+)$/', $item->slot, $match) !== 1) {
+                continue;
+            }
+
+            $slotKey = self::SLOT_MAP[$match[1]] ?? null;
+
+            if ($slotKey === null || ! isset($slots[$slotKey])) {
+                continue;
+            }
+
+            $rarity = $this->rarity($item->rarity);
+            $base = $this->baseReference($item, $rarity === 'unique');
+
+            $index = (int) $match[2] - 1;
+            $sockets = $this->icons->jewelSockets($slots[$slotKey]['base'], PlanItemSchema::runeNames($slots[$slotKey]));
+
+            if ($base === null || $base['type'] !== 'base' || $index >= $sockets) {
+                $this->recordDropped($slotKey, [$item->name]);
+
+                continue;
+            }
+
+            $jewels = $slots[$slotKey]['jewels'] ?? [];
+            $slots[$slotKey]['jewels'] = [
+                ...array_replace(array_fill(0, max(count($jewels), $index + 1), null), $jewels),
+            ];
+            $slots[$slotKey]['jewels'][$index] = [
+                'base' => $base,
+                'rarity' => $rarity,
+                'stats' => $this->matchMods($item, $rarity, $slotKey, []),
+            ];
         }
 
         return $slots;
@@ -288,7 +338,7 @@ final class PobPlanMapper
     {
         $rarity = $this->rarity($item->rarity);
         $isUnique = $rarity === 'unique';
-        $sockets = $this->sockets($item);
+        $sockets = $this->sockets($item, $slotKey);
         $base = $this->baseReference($item, $isUnique);
         $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id']) : null;
         // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant) as its
@@ -296,6 +346,11 @@ final class PobPlanMapper
         $picks = $definition !== null
             ? $this->uniqueMatcher->inferPicks($base['id'], UniquePicks::fromSelection($item->variantSelection, $item->baseType, $definition), $item->mods)
             : [];
+        // A line no mod of its definition shows (a corrupted roll, a unique with no
+        // definition) stays on the item as text.
+        $uniqueMods = $definition !== null
+            ? $this->uniqueMatcher->match($base['id'], $picks, $item->mods, ! $this->keepShownValues)
+            : ['mods' => [], 'unmatched' => $item->mods];
 
         return [
             'rarity' => $rarity,
@@ -321,8 +376,11 @@ final class PobPlanMapper
                 'energyShield' => $item->energyShield ?? 0,
                 'block' => $item->block ?? 0,
             ],
-            'stats' => $isUnique ? [] : $this->matchMods($item, $rarity, $slotKey, $sockets),
-            'uniqueMods' => $definition !== null ? $this->matchUniqueMods($item, $base['id'], $picks, $slotKey) : [],
+            'stats' => [
+                ...($isUnique ? $this->plainTextStats($uniqueMods['unmatched']) : $this->matchMods($item, $rarity, $slotKey, $sockets)),
+                ...$this->plainTextStats($item->enchants),
+            ],
+            'uniqueMods' => $uniqueMods['mods'],
             'picks' => $picks,
             'sockets' => $sockets,
         ];
@@ -352,23 +410,6 @@ final class PobPlanMapper
     }
 
     /**
-     * A unique's mods read off its rendered lines by its definition ({@see UniqueModMatcher}):
-     * every mod its options bring, by id, at the raw values its lines show. A line no mod
-     * of its definition shows (a corruption, an enchantment) is recorded as dropped for
-     * the slot.
-     *
-     * @param  array<string, string>  $picks
-     * @return list<array{id: string, values: list<int|float>}>
-     */
-    private function matchUniqueMods(EquippedItem $item, string $key, array $picks, string $slotKey): array
-    {
-        $result = $this->uniqueMatcher->match($key, $picks, $item->mods, ! $this->keepShownValues);
-        $this->recordDropped($slotKey, $result['unmatched']);
-
-        return $result['mods'];
-    }
-
-    /**
      * Reverse-match an item's rendered author-mod lines to GGPK affix ids via
      * {@see AffixMatcher}, feeding it the base's domain/tags/class, the prefixes and
      * suffixes it takes and whether the slot takes catalysts. A line that doesn't
@@ -381,15 +422,17 @@ final class PobPlanMapper
      */
     private function matchMods(EquippedItem $item, string $rarity, string $slotKey, array $sockets): array
     {
+        $runes = PlanItemSchema::runeNames(['sockets' => $sockets]);
         $result = $this->affixMatcher->match(
             $item->explicitMods(),
             $this->icons->itemModDomain($item->baseType),
             $this->icons->itemTags($item->baseType),
             $this->icons->itemClass($item->baseType),
-            // Its rarity's prefixes and suffixes, and its base's implicits' (a Dusk Amulet's).
-            $this->mods->affixLimits($rarity, [], $this->icons->itemImplicitRolls($item->baseType)),
+            // Its rarity's prefixes and suffixes, its base's implicits' (a Dusk Amulet's) and
+            // its runes' (Serle's Triumph's).
+            $this->mods->affixLimits($rarity, [], $this->icons->itemImplicitRolls($item->baseType, $runes)),
             in_array($slotKey, self::CATALYST_SLOTS, true),
-            $this->icons->augmentTags($item->baseType, PlanItemSchema::runeNames(['sockets' => $sockets])),
+            $this->icons->augmentTags($item->baseType, $runes),
             $rarity,
             $item->itemLevel,
         );
@@ -444,7 +487,7 @@ final class PobPlanMapper
      *
      * @return list<array{type: string, id: string}|null>
      */
-    private function sockets(EquippedItem $item): array
+    private function sockets(EquippedItem $item, string $slotKey): array
     {
         // The game's text names no rune: its sockets are there, empty.
         if ($item->socketCount !== null) {
@@ -455,9 +498,11 @@ final class PobPlanMapper
 
         foreach ($item->runes as $rune) {
             $name = $rune['name'];
+            $known = $this->icons->resolveReference('rune', $name) !== null;
+            $sockets[] = $known ? ['type' => 'rune', 'id' => $name] : null;
 
-            if ($this->icons->resolveReference('rune', $name) !== null) {
-                $sockets[] = ['type' => 'rune', 'id' => $name];
+            if (! $known && $name !== 'None') {
+                $this->recordDropped($slotKey, ["Socketed {$name}"]);
             }
         }
 

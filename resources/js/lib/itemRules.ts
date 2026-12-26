@@ -56,11 +56,12 @@ export function itemErrors(
         return [...new Set([...errors, ...assembly])];
     }
 
-    // A unique's modifiers are fixed by the unique itself, so the author adds none; its
+    // A unique's modifiers are fixed by the unique itself, so the author adds none (a line
+    // an import could not explain stays on it as text); its
     // defensive properties (checked above) are legitimate to record. It may only carry the
     // rolled *value* of each mod the unique already has (uniqueMods).
     if (item.rarity === 'unique') {
-        if (item.stats.length > 0) {
+        if (item.stats.some((stat) => stat.modId !== null)) {
             errors.push(
                 'A unique item carries its own modifiers and cannot add more.',
             );
