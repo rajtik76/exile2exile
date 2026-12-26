@@ -72,6 +72,7 @@ import type {
     ReferenceMap,
     RefType,
 } from '@/lib/planReferences';
+import { takePobCode } from '@/lib/pobCode';
 import { useAscendancySkills } from '@/lib/tooltipData';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
@@ -387,8 +388,26 @@ function PlannerEdit({
     }, [slug]);
 
     // Whether the PoB import modal is open (create only). Opened from a button on the
-    // class gallery; an import seeds the editor and closes it.
+    // class gallery or by a code from the landing; an import seeds the editor and closes it.
     const [showImport, setShowImport] = useState(false);
+    // A code pasted on the landing page: the import opens with it, over a restored
+    // draft too.
+    const [handedCode, setHandedCode] = useState('');
+    useEffect(() => {
+        const code = pageMode === 'create' ? takePobCode() : null;
+
+        if (code !== null) {
+            // Reading sessionStorage after hydration, as with the draft above.
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setHandedCode(code);
+            setShowImport(true);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    const closeImport = (): void => {
+        setShowImport(false);
+        setHandedCode('');
+    };
     // Author-mod lines a PoB import couldn't map, kept until the author dismisses them.
     const [droppedMods, setDroppedMods] = useState<Record<string, string[]>>(
         {},
@@ -909,6 +928,29 @@ function PlannerEdit({
 
                     <div className="planner-reading relative z-10">
                         {notice}
+                        {showImport && (
+                            <Modal onClose={closeImport} className="max-w-2xl">
+                                <PobImportPanel
+                                    initialCode={handedCode}
+                                    replacesDraft={Boolean(build.className)}
+                                    onImported={(
+                                        importedTitle,
+                                        imported,
+                                        importedDropped,
+                                        importedAscendancyName,
+                                    ) => {
+                                        loadImported(
+                                            importedTitle,
+                                            imported,
+                                            importedDropped,
+                                            importedAscendancyName,
+                                        );
+                                        closeImport();
+                                    }}
+                                    onClose={closeImport}
+                                />
+                            </Modal>
+                        )}
                         {!build.className ? (
                             <>
                                 {/* A fresh plan can start from a PoB import (opened as a
@@ -928,30 +970,6 @@ function PlannerEdit({
                                     onOpenClassChange={setGalleryClass}
                                     onPick={pickBuild}
                                 />
-                                {showImport && (
-                                    <Modal
-                                        onClose={() => setShowImport(false)}
-                                        className="max-w-2xl"
-                                    >
-                                        <PobImportPanel
-                                            onImported={(
-                                                importedTitle,
-                                                imported,
-                                                importedDropped,
-                                                importedAscendancyName,
-                                            ) => {
-                                                loadImported(
-                                                    importedTitle,
-                                                    imported,
-                                                    importedDropped,
-                                                    importedAscendancyName,
-                                                );
-                                                setShowImport(false);
-                                            }}
-                                            onClose={() => setShowImport(false)}
-                                        />
-                                    </Modal>
-                                )}
                             </>
                         ) : (
                             <>

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Button from '@/components/planner/Button';
 import { TextArea } from '@/components/planner/ui/Field';
 import { Panel } from '@/components/planner/ui/Panel';
 import { track } from '@/lib/analytics';
 import { xsrfToken } from '@/lib/csrf';
+import { isPobbinLink, looksImportable } from '@/lib/pobCode';
 import planner from '@/routes/planner';
 import type { PlanData } from '@/types/planner';
 
@@ -20,20 +21,16 @@ import type { PlanData } from '@/types/planner';
  * a code actually decodes (and whether a pobb.in link resolves), surfacing its verdict
  * as the field error.
  */
-const POBBIN_LINK = /^https?:\/\/(?:www\.)?pobb\.in\/[\w-]+\/?$/i;
-// PoB codes are URL-safe base64; anything shorter than this can't be a real build.
-const PLAUSIBLE_CODE = /^[A-Za-z0-9\-_+/=\s]{40,}$/;
-
-function looksImportable(value: string): boolean {
-    const trimmed = value.trim();
-
-    return POBBIN_LINK.test(trimmed) || PLAUSIBLE_CODE.test(trimmed);
-}
-
 export default function PobImportPanel({
     onImported,
     onClose,
+    initialCode = '',
+    replacesDraft = false,
 }: {
+    /** A code brought from the landing page; imported right away unless it would replace a draft. */
+    initialCode?: string;
+    /** Whether an unsaved build is open, which an import would overwrite. */
+    replacesDraft?: boolean;
     onImported: (
         title: string,
         plan: PlanData,
@@ -47,7 +44,7 @@ export default function PobImportPanel({
     ) => void;
     onClose: () => void;
 }) {
-    const [code, setCode] = useState('');
+    const [code, setCode] = useState(initialCode);
     const [error, setError] = useState<string | null>(null);
     const [importing, setImporting] = useState(false);
 
@@ -55,7 +52,7 @@ export default function PobImportPanel({
         setImporting(true);
         setError(null);
 
-        const source = POBBIN_LINK.test(code.trim()) ? 'pobbin' : 'code';
+        const source = isPobbinLink(code) ? 'pobbin' : 'code';
         const report = (result: string): void =>
             track('pob-import', { source, result });
 
@@ -113,6 +110,19 @@ export default function PobImportPanel({
         }
     }
 
+    const started = useRef(false);
+    useEffect(() => {
+        if (started.current || initialCode === '' || replacesDraft) {
+            return;
+        }
+
+        started.current = true;
+
+        void submit();
+        // Mount only: the code handed over is imported once.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     return (
         <Panel
             title="Import from Path of Building"
@@ -144,6 +154,14 @@ export default function PobImportPanel({
                     Paste a PoB export code or a pobb.in link to start from an
                     existing build. Nothing is saved until you save the plan.
                 </p>
+                {replacesDraft && (
+                    <p
+                        role="alert"
+                        className="pl-text-sm text-[var(--pl-danger-lit)]"
+                    >
+                        You have an unsaved build open. Importing replaces it.
+                    </p>
+                )}
                 <TextArea
                     name="code"
                     value={code}
