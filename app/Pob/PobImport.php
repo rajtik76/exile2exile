@@ -29,6 +29,9 @@ final class PobImport implements BuildDecoder
     /** Largest accepted decoded XML, bounding zlib-bomb expansion (real builds are tens of KB). */
     public const int MAX_DECODED_BYTES = 4194304;
 
+    /** Most lines read of one item: several times the longest real one, so junk text stays cheap to match. */
+    private const int MAX_ITEM_LINES = 250;
+
     public function __construct(
         private ?IconResolver $icons = null,
         private ?ClassCatalog $classes = null,
@@ -456,6 +459,7 @@ final class PobImport implements BuildDecoder
             array_map(trim(...), preg_split('/\r\n|\r|\n/', $text) ?: []),
             static fn (string $line): bool => $line !== '',
         ));
+        $lines = array_slice($lines, 0, self::MAX_ITEM_LINES);
 
         $rarity = strtoupper($this->stripPrefix($lines[0] ?? '', 'Rarity:'));
         // PoB's word for a foil unique.

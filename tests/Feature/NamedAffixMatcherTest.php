@@ -58,3 +58,13 @@ test('an affix past what the item takes is left as its line', function (array $a
 
     expect($context->stats)->toBe([])->and($left)->toBe(['64% increased Physical Damage']);
 })->with(['does not go on the base' => [[], 3], 'no prefix left' => [['Physical'], 0]]);
+
+test('thousands of lines worded alike stay cheap to place', function () {
+    $lines = array_merge(...array_fill(0, 3000, ['55% increased Physical Damage', '+100 to Accuracy Rating']));
+    $before = memory_get_usage();
+
+    [$context] = $this->matcher->place($lines, [['id' => 'Hybrid', 'positions' => []]], ['Hybrid'], ['prefix' => 3, 'suffix' => 3]);
+
+    expect($context->stats)->toHaveCount(1)
+        ->and(memory_get_peak_usage() - $before)->toBeLessThan(64 * 1024 * 1024);
+});

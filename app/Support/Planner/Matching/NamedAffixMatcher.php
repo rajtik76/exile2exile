@@ -18,6 +18,12 @@ final readonly class NamedAffixMatcher
     /** Where PoB places a roll it exports no position for. */
     private const float DEFAULT_POSITION = 0.5;
 
+    /** Most lines worded alike one stat is tried on: real items have two or three. */
+    private const int MAX_LINES_PER_STAT = 6;
+
+    /** Most ways an affix's lines are put together. */
+    private const int MAX_ARRANGEMENTS = 1000;
+
     public function __construct(private ModCatalogue $mods) {}
 
     /**
@@ -105,7 +111,7 @@ final readonly class NamedAffixMatcher
         $arrangements = [[]];
 
         foreach ($templates as $template) {
-            $fits = array_keys(array_filter($lines, static fn (string $line): bool => ModLineText::template($line) === $template));
+            $fits = array_slice(array_keys(array_filter($lines, static fn (string $line): bool => ModLineText::template($line) === $template)), 0, self::MAX_LINES_PER_STAT);
             $extended = [];
 
             foreach ($arrangements as $arrangement) {
@@ -114,7 +120,7 @@ final readonly class NamedAffixMatcher
                 }
             }
 
-            $arrangements = $extended;
+            $arrangements = array_slice($extended, 0, self::MAX_ARRANGEMENTS);
         }
 
         return $arrangements;
