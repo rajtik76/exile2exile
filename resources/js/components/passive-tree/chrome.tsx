@@ -27,19 +27,14 @@ export const PLAQUE =
 /** Colour treatment of a quiet control inside a plaque or a field. */
 const SEGMENT_TONE = `text-slate transition-colors duration-[120ms] hover:bg-stone-700 hover:text-paper ${FOCUS_RING}`;
 
-/** An icon-button segment - zoom and fullscreen. */
+/** A square icon button on a panel or notice. */
 export const ICON_SEGMENT = `grid size-8 place-items-center rounded-[2px] ${SEGMENT_TONE}`;
 
 /** A small icon button sitting inside a text field (clear, hint). */
 export const FIELD_ICON_BUTTON = `grid size-6 shrink-0 place-items-center rounded-[2px] text-mist transition-colors duration-[120ms] hover:text-paper ${FOCUS_RING}`;
 
-/** A text field shell that holds an icon, the input and its inline buttons. */
-export const FIELD_SHELL =
-    'rounded-[2px] border border-line bg-void transition-[border-color,box-shadow] duration-[120ms] hover:border-line-strong focus-within:border-ember-400 focus-within:shadow-[0_0_0_3px_rgba(255,154,77,0.22)]';
-
-/** The bare input inside a {@link FIELD_SHELL}. 16px on phones stops iOS zooming in on focus. */
-export const FIELD_INPUT =
-    'h-full min-w-0 flex-1 bg-transparent font-ui text-base text-paper outline-none placeholder:text-sm placeholder:text-mist md:text-[15px]';
+/** An icon button standing free on the tool strip - zoom, fullscreen, clear. */
+export const STRIP_ICON_BUTTON = `grid size-8 place-items-center text-pewter-300 @3xl:size-9 transition-[color,filter] duration-[120ms] hover:text-ember-300 hover:drop-shadow-[0_0_6px_rgba(255,106,0,0.65)] ${FOCUS_RING}`;
 
 /** Side padding of the bars above the canvas, matching the masthead's. */
 export const BAR_GUTTER = 'px-[min(3.4%,76px)] max-[820px]:px-[6%]';
@@ -51,16 +46,13 @@ export const FIELD_ERROR =
 /** Section label in the face's own small caps. */
 export const LABEL = 'font-label text-[15px] tracking-[0.06em] text-pewter-300';
 
-/** Hairline between segments - a thin seam dividing one kind from another. */
-export function Divider({
-    orientation = 'vertical',
-}: {
-    orientation?: 'vertical' | 'horizontal';
-}) {
-    return orientation === 'vertical' ? (
-        <span className="mx-0.5 h-5 w-px bg-line-strong" aria-hidden="true" />
-    ) : (
-        <span className="my-0.5 h-px w-5 bg-line-strong" aria-hidden="true" />
+/** Hairline between groups of controls, like the one between the masthead links. */
+export function Divider({ className = '' }: { className?: string }) {
+    return (
+        <span
+            className={`h-6 w-px shrink-0 bg-pewter-700 ${className}`}
+            aria-hidden="true"
+        />
     );
 }
 

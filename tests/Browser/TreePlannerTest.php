@@ -10,9 +10,9 @@ test('the passive tree planner renders with its editing controls', function () {
         ->assertSee('Load build')
         ->assertSee('Witch')
         ->assertSee('/123')
-        // The combined budget bar: the "Points" label, the paint segments and
+        // The point budgets: the basic count, the paint segments and
         // the weapon-set counters (24-point cap, shown for set I and II).
-        ->assertSee('Points')
+        ->assertSee('Set II')
         ->assertSee('/24');
 });
 

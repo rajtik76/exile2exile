@@ -47,7 +47,7 @@ import { centreSprites } from '@/lib/classCatalog';
 import { useTooltipData } from '@/lib/tooltipData';
 import { TREE_VERSION } from '@/lib/tree-scene';
 import { useTreeData } from '@/lib/useTreeData';
-import { FOCUS_RING, PLAQUE } from './chrome';
+import { BAR_GUTTER, Divider } from './chrome';
 import { searchTreeNodes } from './nodeSearch';
 import {
     attributePickIcons,
@@ -60,7 +60,7 @@ import {
     BudgetBar,
     ClearBuildButton,
     SearchBox,
-    ToolsGlyph,
+    ToolsToggle,
     ZoomBar,
 } from './treeControls';
 import { ascendancyPreviewFor, previewFor } from './treePreview';
@@ -237,8 +237,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         skill: number;
         screen: { x: number; y: number };
     } | null>(null);
-    // Mobile only: whether the folded controls panel (search, paint, clear) is
-    // open. Inline on desktop, so this flag is ignored there.
+    // Whether a narrow tool strip shows its search and budgets; a wide one always does.
     const [toolsOpen, setToolsOpen] = useState(false);
     const [fullscreen, setFullscreen] = useState(false);
     // Chrome-flag overrides active only while fullscreen, sourced from
@@ -1043,10 +1042,6 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             <ClearBuildButton onClear={onClearBuild} />
         ) : null;
 
-    // Whether there's anything to fold behind the mobile "Tools" toggle. Clear
-    // and zoom stay out of the fold, so only search and the budget bar count.
-    const hasFoldedTools = chrome.showSearch || budgetBar !== null;
-
     return (
         <div className={className}>
             <div
@@ -1080,39 +1075,47 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                           // flex-1 panel) and hands it down via `className`, in
                           // both modes - read-only never wants a fixed aspect
                           // ratio shrinking the canvas inside a taller box.
-                          'relative h-full overflow-hidden border border-line bg-void'
+                          'relative h-full overflow-hidden bg-void'
                 }
             >
-                {/* On-canvas controls. On mobile the search box and budget bar
-                    fold into a dropdown panel behind the Tools toggle; clear-build
-                    and the zoom rail stay out so they're always one tap away. On
-                    desktop everything is an inline row. Chrome flags
-                    ({@link onBeforeFullscreen}) gate search and the budgets. */}
-                <div className="absolute top-4 right-2 left-2 z-10 flex flex-wrap items-center justify-end gap-2 font-ui sm:right-4 sm:left-4">
-                    {clearBar}
-
-                    {hasFoldedTools && (
-                        <button
-                            type="button"
-                            onClick={() => setToolsOpen((open) => !open)}
-                            aria-expanded={toolsOpen}
-                            className={`flex h-10 items-center gap-1.5 px-3 text-[13px] font-semibold text-slate transition-colors duration-[120ms] hover:text-paper aria-expanded:border-ember-400 aria-expanded:text-paper sm:hidden ${PLAQUE} ${FOCUS_RING}`}
-                        >
-                            <ToolsGlyph />
-                            Tools
-                        </button>
-                    )}
-
-                    {/* Folded controls: a dropdown panel on mobile (shown only when
-                        toolsOpen), an inline row on desktop. */}
+                {/* The tool strip over the top of the canvas. It answers to its
+                    own width, not the window's: the build planner embeds the tree
+                    in a column. Narrow, search and the budgets stay folded behind
+                    the Tools toggle, and open the budgets take a second row.
+                    Chrome flags ({@link onBeforeFullscreen}) gate both. */}
+                <div className="@container absolute inset-x-0 top-0 z-10">
                     <div
-                        className={`${toolsOpen ? 'flex' : 'hidden'} absolute top-[calc(100%+0.5rem)] right-0 left-2 flex-col items-end gap-2 sm:static sm:left-auto sm:flex sm:flex-1 sm:flex-row sm:items-center sm:justify-between`}
+                        className={`tool-strip relative flex min-h-12 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1.5 @3xl:min-h-[76px] @3xl:flex-nowrap @3xl:gap-x-5 @3xl:py-0 ${BAR_GUTTER}`}
                     >
-                        {chrome.showSearch && searchBox}
-                        {budgetBar}
+                        {chrome.showSearch && (
+                            <div
+                                className={`min-w-0 flex-1 @3xl:flex ${toolsOpen ? 'flex' : 'hidden'}`}
+                            >
+                                {searchBox}
+                            </div>
+                        )}
+                        {(chrome.showSearch || budgetBar) && (
+                            <div
+                                className={`flex items-center @3xl:order-none @3xl:mr-0 @3xl:w-auto ${toolsOpen ? 'order-last w-full' : 'mr-auto'}`}
+                            >
+                                <ToolsToggle
+                                    open={toolsOpen}
+                                    searching={search !== ''}
+                                    onToggle={() =>
+                                        setToolsOpen((open) => !open)
+                                    }
+                                />
+                                <div
+                                    className={`flex-1 justify-center @3xl:flex ${toolsOpen ? 'flex' : 'hidden'}`}
+                                >
+                                    {budgetBar}
+                                </div>
+                            </div>
+                        )}
+                        {budgetBar && <Divider className="hidden @3xl:block" />}
+                        {clearBar}
+                        {zoomBar}
                     </div>
-
-                    {zoomBar}
                 </div>
 
                 {scene ? (

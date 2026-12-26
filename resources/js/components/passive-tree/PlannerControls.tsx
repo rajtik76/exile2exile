@@ -6,10 +6,9 @@ import TreeSharePanel from '@/components/passive-tree/TreeSharePanel';
 import {
     BAR_GUTTER,
     ClearGlyph,
+    Divider,
     FIELD_ERROR,
     FIELD_ICON_BUTTON,
-    FIELD_INPUT,
-    FIELD_SHELL,
     FOCUS_RING,
     ICON_STROKE,
     Medallion,
@@ -86,7 +85,7 @@ export function PlannerControls({
     // instead of being painted over by it.
     return (
         <div
-            className={`relative z-20 flex w-full flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-line bg-stone-900 py-3 font-ui text-paper ${BAR_GUTTER}`}
+            className={`relative z-20 flex w-full flex-wrap items-center gap-x-6 gap-y-2.5 bg-ink py-3 font-ui text-paper ${BAR_GUTTER}`}
         >
             <PlannerPanel
                 classes={classes}
@@ -159,13 +158,13 @@ function EditorActions({
     onTogglePanel: () => void;
 }) {
     return (
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-4">
             <button
                 type="button"
                 onClick={onTogglePanel}
                 aria-expanded={panelOpen}
                 title="Public link, edit link and token"
-                className="btn btn-iron aria-expanded:border-ember-400 aria-expanded:text-ember-300"
+                className="btn btn-plain btn-display aria-expanded:text-ember-300"
             >
                 Links
             </button>
@@ -173,7 +172,7 @@ function EditorActions({
                 type="button"
                 onClick={onSave}
                 disabled={saving || !canSave || (!dirty && !saveError)}
-                className="btn btn-copper"
+                className="btn btn-copper btn-display"
             >
                 {saving ? 'Saving…' : saved ? 'Saved ✓' : 'Save changes'}
             </button>
@@ -189,17 +188,15 @@ function EditorActions({
     );
 }
 
-/** The joined shell of the class and ascendancy pickers. */
-const PICKER_SHELL =
-    'flex h-9 items-stretch rounded-[2px] border border-line bg-void';
+/** The shape of a class or ascendancy picker: its portrait and name in the display face. */
+const SEGMENT_SHAPE =
+    'flex h-9 items-center gap-2.5 text-left font-display text-lg whitespace-nowrap sm:text-xl';
 
-/** An interactive picker segment inside the shell. */
-const SEGMENT =
-    'group flex h-full items-center gap-2 pr-2.5 pl-1.5 text-left text-sm font-medium text-paper transition-colors duration-[120ms] hover:bg-stone-800';
+/** An interactive picker segment. */
+const SEGMENT = `group text-paper transition-colors duration-[120ms] hover:text-ember-300 ${SEGMENT_SHAPE}`;
 
 /** Locked segment: reads out the import's choice, no hover, can't open. */
-const SEGMENT_LOCKED =
-    'flex h-full items-center gap-2 pr-2.5 pl-1.5 text-left text-sm font-medium text-bone';
+const SEGMENT_LOCKED = `text-bone ${SEGMENT_SHAPE}`;
 
 /**
  * The build importer: paste a PoB code or pobb.in link to read its allocation
@@ -230,14 +227,12 @@ function BuildImporter({
     saveError: string | null;
 }) {
     return (
-        <div className="relative flex w-full flex-wrap items-center gap-2 md:w-auto md:min-w-0 md:flex-1 md:flex-nowrap">
-            <div
-                className={`flex h-9 min-w-0 basis-full items-center gap-2 pr-1.5 pl-3 md:flex-1 md:basis-auto ${FIELD_SHELL}`}
-            >
+        <div className="relative flex w-full flex-wrap items-center gap-x-5 gap-y-2.5 lg:w-auto lg:min-w-0 lg:flex-1 lg:flex-nowrap">
+            <div className="field-line min-w-0 basis-full lg:flex-1 lg:basis-auto">
                 <Link2
-                    size={15}
+                    size={18}
                     strokeWidth={ICON_STROKE}
-                    className="shrink-0 text-mist"
+                    className="shrink-0"
                     aria-hidden="true"
                 />
                 <input
@@ -249,8 +244,8 @@ function BuildImporter({
                         }
                     }}
                     placeholder="Paste a Path of Building 2 code or pobb.in link…"
+                    aria-label="Path of Building 2 code or pobb.in link"
                     spellCheck={false}
-                    className={FIELD_INPUT}
                 />
                 {code !== '' && (
                     <button
@@ -268,7 +263,7 @@ function BuildImporter({
                 type="button"
                 onClick={onLoad}
                 disabled={loading || code.trim() === ''}
-                className="btn btn-iron flex-1 md:flex-none"
+                className="btn btn-plain btn-display flex-1 lg:flex-none"
             >
                 {loading ? 'Reading…' : 'Load build'}
             </button>
@@ -277,7 +272,7 @@ function BuildImporter({
                 onClick={onSave}
                 disabled={!canSave || saving}
                 title="Save this tree and get its public link and edit token"
-                className="btn btn-copper flex-1 md:flex-none"
+                className="btn btn-copper btn-display flex-1 lg:flex-none"
             >
                 {saving ? 'Saving…' : 'Save & share'}
             </button>
@@ -292,7 +287,7 @@ function BuildImporter({
 }
 
 /**
- * The class and ascendancy pickers in one joined shell. When `locked` (a build
+ * The class and ascendancy pickers side by side. When `locked` (a build
  * has been imported), both pickers freeze - the import fixes the class and
  * ascendancy, so they read out but no longer open.
  */
@@ -318,7 +313,7 @@ function PlannerPanel({
 
     return (
         <div className="shrink-0">
-            <div className={PICKER_SHELL}>
+            <div className="flex items-center gap-3 sm:gap-5">
                 {classes.length > 0 && (
                     <ClassDropdown
                         classes={classes}
@@ -330,7 +325,7 @@ function PlannerPanel({
 
                 {showAscendancy && (
                     <>
-                        <span className="w-px bg-line" aria-hidden="true" />
+                        <Divider />
                         <AscendancyDropdown
                             className={activeClass.name}
                             ascendancies={ascendancies}
@@ -366,7 +361,7 @@ function ClassDropdown({
                 className={SEGMENT_LOCKED}
                 title="Locked by the imported build"
             >
-                <Medallion className={active?.name ?? '?'} size={26} />
+                <Medallion className={active?.name ?? '?'} size={32} />
                 <span>{name}</span>
                 <LockGlyph />
             </span>
@@ -378,7 +373,7 @@ function ClassDropdown({
             label="Class"
             trigger={
                 <span className={SEGMENT}>
-                    <Medallion className={active?.name ?? '?'} size={26} />
+                    <Medallion className={active?.name ?? '?'} size={32} />
                     <span>{name}</span>
                     <Chevron />
                 </span>
@@ -425,11 +420,13 @@ function AscendancyDropdown({
                 className={SEGMENT_LOCKED}
                 title="Locked by the imported build"
             >
-                <Medallion
-                    className={className}
-                    ascendancy={current?.name ?? null}
-                    size={24}
-                />
+                {current && (
+                    <Medallion
+                        className={className}
+                        ascendancy={current.name}
+                        size={32}
+                    />
+                )}
                 <span>{current?.name ?? 'No ascendancy'}</span>
                 <LockGlyph />
             </span>
@@ -441,11 +438,13 @@ function AscendancyDropdown({
             label="Ascendancy"
             trigger={
                 <span className={SEGMENT}>
-                    <Medallion
-                        className={className}
-                        ascendancy={current?.name ?? null}
-                        size={24}
-                    />
+                    {current && (
+                        <Medallion
+                            className={className}
+                            ascendancy={current.name}
+                            size={32}
+                        />
+                    )}
                     <span>{current?.name ?? 'No ascendancy'}</span>
                     <Chevron />
                 </span>
@@ -545,7 +544,7 @@ function Dropdown({
             {open && (
                 <div
                     role="listbox"
-                    className="absolute top-full left-0 z-30 mt-1.5 max-h-96 min-w-[13rem] scroll-quiet overflow-auto rounded-[2px] border border-pewter-700 bg-stone-900 shadow-xl shadow-black/60"
+                    className="absolute top-full left-0 z-30 mt-1.5 max-h-96 min-w-[13rem] scroll-quiet overflow-auto rounded-[2px] border border-pewter-700 bg-ink py-1 shadow-xl shadow-black/60"
                 >
                     {children(() => setOpen(false))}
                 </div>
@@ -569,7 +568,7 @@ function DropdownItem({
             role="option"
             aria-selected={active}
             onClick={onClick}
-            className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm font-medium transition-colors duration-[120ms] focus-visible:outline-none ${
+            className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left font-display text-lg transition-colors duration-[120ms] focus-visible:outline-none ${
                 active
                     ? 'bg-[linear-gradient(90deg,rgba(255,106,0,0.14),transparent_70%)] text-paper shadow-[inset_2px_0_0_var(--color-ember-500)]'
                     : 'text-bone hover:bg-stone-800 hover:text-paper focus-visible:bg-stone-800 focus-visible:text-paper'

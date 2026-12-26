@@ -39,12 +39,14 @@ export default function TreeSharePanel({
     const editUrl = useAbsoluteUrl(shared.edit.url({ sharedTree: slug }));
 
     return (
-        <div className="dialog absolute top-full right-[6%] left-[6%] z-30 mt-2 flex max-h-[calc(100dvh-160px)] flex-col font-ui min-[821px]:right-[min(3.4%,76px)] sm:left-auto sm:w-[36rem] sm:max-w-[calc(100%-3rem)]">
+        <div className="dialog absolute top-full right-[6%] left-[6%] z-30 mt-2 flex max-h-[calc(100dvh-160px)] flex-col bg-ink font-ui min-[821px]:right-[min(3.4%,76px)] sm:left-auto sm:w-[36rem] sm:max-w-[calc(100%-3rem)]">
             {/* The pewter rule sits on the dialog's border, so the scrolling
                 box is this inner one - a scroller would clip the rule. */}
             <div className="min-h-0 overflow-y-auto">
-                <div className="panel-head">
-                    <span className="mr-auto">Build links</span>
+                <div className="flex items-center px-5 pt-4 pb-1">
+                    <h2 className="mr-auto font-display text-[26px] leading-tight text-paper">
+                        Build links
+                    </h2>
                     <button
                         type="button"
                         onClick={onClose}
@@ -56,11 +58,11 @@ export default function TreeSharePanel({
                     </button>
                 </div>
 
-                <div className="px-4">
+                <div className="px-5 pb-2">
                     <Row label="Public" divider>
                         <a
                             href={publicUrl}
-                            className="min-w-0 flex-1 truncate text-sm text-paper transition-colors duration-[120ms] hover:text-ember-300"
+                            className="min-w-0 flex-1 truncate font-display text-lg text-paper transition-colors duration-[120ms] hover:text-ember-300"
                         >
                             {publicUrl}
                         </a>
@@ -69,7 +71,7 @@ export default function TreeSharePanel({
                     <Row label="Edit" divider>
                         <a
                             href={editUrl}
-                            className="min-w-0 flex-1 truncate text-sm text-paper transition-colors duration-[120ms] hover:text-ember-300"
+                            className="min-w-0 flex-1 truncate font-display text-lg text-paper transition-colors duration-[120ms] hover:text-ember-300"
                         >
                             {editUrl}
                         </a>
@@ -78,14 +80,14 @@ export default function TreeSharePanel({
                     <Row label="Token">
                         <TokenValue token={editToken} />
                         <CopyButton text={editToken} label="Copy edit token" />
-                        <p className="w-full text-[13px] text-mist">
+                        <p className="w-full font-display text-base text-mist">
                             The only key to edit this build - save it somewhere
                             safe and keep it private.
                         </p>
                     </Row>
                 </div>
 
-                <div className="border-t border-line bg-void px-4 py-3">
+                <div className="border-t border-pewter-900 px-5 py-3.5">
                     {deleting ? (
                         <DeleteConfirm
                             slug={slug}
@@ -93,13 +95,13 @@ export default function TreeSharePanel({
                         />
                     ) : (
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="text-sm text-slate">
+                            <p className="font-display text-base text-bone">
                                 Danger zone - deleting is permanent.
                             </p>
                             <button
                                 type="button"
                                 onClick={() => setDeleting(true)}
-                                className="btn btn-sm btn-danger"
+                                className="btn btn-plain btn-display text-blood-lit"
                             >
                                 Delete build
                             </button>
@@ -127,7 +129,7 @@ function Row({
 }) {
     return (
         <div
-            className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 ${divider ? 'border-b border-line' : ''}`}
+            className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 ${divider ? 'border-b border-pewter-900' : ''}`}
         >
             <span className={`w-full shrink-0 sm:w-16 ${LABEL}`}>{label}</span>
             {children}
@@ -196,9 +198,9 @@ function CopyButton({
             // reads as layout jitter to a human and as an unstable click target
             // to Playwright, which can then redispatch the click as a retry.
             className={cn(
-                'btn btn-sm btn-iron min-w-[6.5rem]',
-                state === 'copied' && 'border-verdigris text-verdigris',
-                state === 'failed' && 'border-blood text-blood-lit',
+                'btn btn-plain btn-display min-w-[6.5rem] justify-end',
+                state === 'copied' && 'text-verdigris',
+                state === 'failed' && 'text-blood-lit',
             )}
         >
             {state === 'copied'
@@ -219,7 +221,7 @@ function TokenValue({ token }: { token: string }) {
             type="button"
             onClick={() => setShown((value) => !value)}
             title={shown ? 'Hide token' : 'Reveal token'}
-            className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm text-paper transition-colors duration-[120ms] hover:text-ember-300"
+            className="min-w-0 flex-1 cursor-pointer truncate text-left font-display text-lg text-paper transition-colors duration-[120ms] hover:text-ember-300"
         >
             {shown ? token : '•'.repeat(24) + '  (click to reveal)'}
         </button>
@@ -265,18 +267,23 @@ function DeleteConfirm({
     return (
         <form
             onSubmit={submit}
-            className="notice notice-bad flex flex-col gap-2 p-3"
+            className="flex flex-col gap-2 font-display text-base"
         >
-            <p className="text-sm font-semibold text-paper">
+            <p className="text-xl text-blood-lit">
                 Delete this build permanently?
             </p>
-            <p className="text-sm text-bone">
+            <p className="text-bone">
                 The build and its public page disappear immediately.{' '}
                 <strong>There is no undo</strong> - nobody can bring it back,
                 not even with the token. Paste the edit token to confirm.
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-40 flex-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                <div
+                    className={cn(
+                        'field-line min-w-40 flex-1 basis-full sm:basis-0',
+                        error && 'field-line-bad',
+                    )}
+                >
                     <input
                         autoFocus
                         type={shown ? 'text' : 'password'}
@@ -286,12 +293,12 @@ function DeleteConfirm({
                             form.setData('token', event.target.value)
                         }
                         placeholder="Edit token…"
-                        className="input pr-16"
+                        aria-label="Edit token"
                     />
                     <button
                         type="button"
                         onClick={() => setShown((value) => !value)}
-                        className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-[13px] font-medium text-mist transition-colors duration-[120ms] hover:text-paper"
+                        className="cursor-pointer text-mist transition-colors duration-[120ms] hover:text-paper"
                     >
                         {shown ? 'Hide' : 'Show'}
                     </button>
@@ -299,19 +306,19 @@ function DeleteConfirm({
                 <button
                     type="submit"
                     disabled={form.processing || form.data.token.trim() === ''}
-                    className="btn btn-danger"
+                    className="btn btn-danger btn-display"
                 >
                     {form.processing ? 'Deleting…' : 'Delete for good'}
                 </button>
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="btn btn-ghost"
+                    className="btn btn-plain btn-display"
                 >
                     Cancel
                 </button>
             </div>
-            {error && <p className="text-sm text-blood-lit">{error}</p>}
+            {error && <p className="text-blood-lit">{error}</p>}
         </form>
     );
 }

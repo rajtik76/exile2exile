@@ -407,6 +407,23 @@
         font-size: 16px;
     }
 
+    /* A button in the display face, for the tools that carry the landing's look. */
+    .btn-display {
+        font-family: var(--font-display);
+        font-size: 18px;
+        font-weight: 400;
+    }
+
+    /* Only the words: the secondary action beside a copper button. */
+    .btn-plain {
+        padding: 0 4px;
+        color: var(--color-bone);
+    }
+
+    .btn-plain:hover:not(:disabled) {
+        color: var(--color-ember-300);
+    }
+
     .btn-copper {
         border: 0;
         clip-path: var(--chamfer);
@@ -562,6 +579,74 @@
     .input:focus {
         border-color: var(--color-ember-400);
         box-shadow: 0 0 0 3px rgba(255, 154, 77, 0.22);
+    }
+
+    /* A borderless field: the text stands on a pewter line that turns ember
+       while typing and blood when the value was refused. */
+    .field-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 38px;
+        border-bottom: 1px solid var(--color-pewter-700);
+        color: var(--color-pewter-300);
+        transition:
+            border-color 120ms,
+            box-shadow 120ms;
+    }
+
+    .field-line:hover {
+        border-color: var(--color-pewter-500);
+    }
+
+    .field-line:focus-within {
+        border-color: var(--color-ember-500);
+        box-shadow: 0 1px 0 var(--color-ember-500);
+    }
+
+    .field-line-bad,
+    .field-line-bad:hover,
+    .field-line-bad:focus-within {
+        border-color: var(--color-blood);
+        box-shadow: 0 1px 0 var(--color-blood);
+    }
+
+    .field-line > input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        outline: 0;
+        background: none;
+        color: var(--color-paper);
+        font-family: var(--font-display);
+        font-size: 18px;
+    }
+
+    .field-line > input::placeholder {
+        color: var(--color-mist);
+    }
+
+    /* The strip of tools over the top of the passive tree: near-opaque void
+       closed by the masthead's pewter rule, fading into the tree below it. */
+    .tool-strip {
+        background: linear-gradient(#05080cf7, #05080cdb);
+    }
+
+    .tool-strip::before {
+        content: '';
+        position: absolute;
+        inset: 100% 0 auto;
+        height: 34px;
+        background: linear-gradient(#05080cb3, transparent);
+        pointer-events: none;
+    }
+
+    .tool-strip::after {
+        content: '';
+        position: absolute;
+        inset: auto 1.5% 0;
+        height: 2px;
+        background: var(--rule-pewter);
     }
 
     /* A message with a coloured left edge: ember by default, blood for a

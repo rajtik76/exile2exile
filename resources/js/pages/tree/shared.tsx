@@ -104,7 +104,7 @@ function SharedTreeView({
 
             <div className="flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
                 <div
-                    className={`relative z-20 flex w-full flex-wrap items-center gap-4 border-b border-line bg-stone-900 py-3 font-ui sm:gap-5 ${BAR_GUTTER}`}
+                    className={`relative z-20 flex w-full flex-wrap items-center gap-4 bg-ink py-3 font-ui sm:gap-5 ${BAR_GUTTER}`}
                 >
                     <div className="flex min-w-0 items-center gap-4">
                         <Medallion
@@ -208,7 +208,7 @@ export function JsonCopyButton({ url }: { url: string }) {
                 onClick={copyJson}
                 disabled={copying}
                 aria-label="Copy build JSON"
-                className="btn btn-iron disabled:cursor-wait"
+                className="btn btn-plain btn-display disabled:cursor-wait"
             >
                 JSON
             </button>

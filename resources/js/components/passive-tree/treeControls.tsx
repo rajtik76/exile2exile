@@ -2,6 +2,7 @@ import type { AllocMode, WeaponSet } from '@poe2-toolkit/tree-core';
 import { DEFAULT_TREE_COLORS } from '@poe2-toolkit/tree-react';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import {
+    ChevronUp,
     CircleHelp,
     Maximize,
     Minimize,
@@ -9,19 +10,16 @@ import {
     Plus,
     Search,
     SlidersHorizontal,
+    Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
 import { COLOR } from '@/components/brand';
 import {
     ClearGlyph,
-    Divider,
     FIELD_ICON_BUTTON,
-    FIELD_INPUT,
     FOCUS_RING,
-    ICON_SEGMENT,
     ICON_STROKE,
-    LABEL,
-    PLAQUE,
+    STRIP_ICON_BUTTON,
 } from './chrome';
 import { hexColor, WEAPON_SET_LABEL } from './treeBudgets';
 
@@ -44,9 +42,10 @@ export const WEAPON_SET_HEX: Record<WeaponSet, string> = {
 const ASCENDANCY_HEX = '#b48ce0';
 
 /**
- * Node search over names and stat lines, in the same {@link PLAQUE}
- * shell as the rest of the rail. Typing highlights matches live on the tree;
- * Enter frames them. The match count reads out at the end.
+ * Node search over names and stat lines, standing on a line of its own in the
+ * tool strip. Typing highlights matches live on the tree; Enter frames them.
+ * The match count reads out beside it. A narrow strip has room for either the
+ * syntax hint or the count, so typing swaps one for the other.
  */
 export function SearchBox({
     value,
@@ -59,17 +58,13 @@ export function SearchBox({
     onSubmit: () => void;
     matchCount: number;
 }) {
-    // Wider than the other plaques: the clear and hint glyphs sit inside the
-    // field, next to its placeholder.
     return (
-        <div className="relative min-w-[12rem] flex-1 md:w-80 md:flex-none">
-            <div
-                className={`flex h-10 items-center gap-1 pr-1 pl-3 transition-colors duration-[120ms] focus-within:border-ember-400 ${PLAQUE}`}
-            >
+        <div className="flex min-w-0 flex-1 items-center gap-2 @3xl:gap-4">
+            <div className="field-line min-w-0 flex-1 @3xl:max-w-[22rem]">
                 <Search
-                    size={15}
+                    size={18}
                     strokeWidth={ICON_STROKE}
-                    className="mr-1 shrink-0 text-mist"
+                    className="shrink-0"
                     aria-hidden="true"
                 />
                 <input
@@ -86,7 +81,6 @@ export function SearchBox({
                     placeholder="Search name or stat…"
                     aria-label="Search passive nodes by name or stat"
                     spellCheck={false}
-                    className={FIELD_INPUT}
                 />
                 {value !== '' && (
                     <button
@@ -99,15 +93,20 @@ export function SearchBox({
                         <ClearGlyph />
                     </button>
                 )}
-                <SearchHint />
-                <Divider />
-                <span className="shrink-0 px-2 text-sm font-medium text-paper tabular-nums">
-                    {matchCount}
-                    <span className="text-mist">
-                        {matchCount === 1 ? ' hit' : ' hits'}
-                    </span>
+                <span
+                    className={`${value === '' ? 'contents' : 'hidden @3xl:contents'}`}
+                >
+                    <SearchHint />
                 </span>
             </div>
+            <span
+                className={`shrink-0 font-display text-base text-paper tabular-nums ${value === '' ? 'hidden @3xl:inline' : ''}`}
+            >
+                {matchCount}
+                <span className="hidden text-mist @xl:inline">
+                    {matchCount === 1 ? ' hit' : ' hits'}
+                </span>
+            </span>
         </div>
     );
 }
@@ -218,9 +217,9 @@ function SearchHint() {
 }
 
 /**
- * The point budgets in one compact plaque, doubling as the paint toggle: each
- * segment is a budget (Basic, Weapon set I/II/III) showing its `used/limit`, coloured
- * in its mode tint. While editing the segments are radio buttons picking the
+ * The point budgets, doubling as the paint toggle: each segment is a budget
+ * (Basic, Weapon set I/II/III) with its label in the mode tint over its
+ * `used/limit`. While editing the segments are radio buttons picking the
  * paint target (the active one carries the ember underline); read-only they
  * just read out.
  * Ascendancy, which isn't a paint mode, is appended as a static count. No ring
@@ -257,7 +256,7 @@ export function BudgetBar({
         {
             value: 0,
             label: 'Basic',
-            color: COLOR.paper,
+            color: COLOR.pewter300,
             used: basic,
             limit: basicLimit,
         },
@@ -268,7 +267,7 @@ export function BudgetBar({
 
         segments.push({
             value,
-            label: WEAPON_SET_LABEL[value],
+            label: `Set ${WEAPON_SET_LABEL[value]}`,
             color: WEAPON_SET_HEX[value],
             used,
             limit: weaponSets?.limit ?? 0,
@@ -277,108 +276,130 @@ export function BudgetBar({
 
     const segmentLabel = (
         label: string,
+        color: string,
         used: number,
         limit: number,
     ): React.JSX.Element => (
-        <span className="flex items-baseline gap-1.5">
-            <span>{label}</span>
+        <>
             <span
-                className={`tabular-nums ${used > limit ? 'text-blood-lit' : 'text-paper'}`}
+                className="font-label text-[15px] leading-[1.1] tracking-[0.06em]"
+                style={{ color }}
+            >
+                {label}
+            </span>
+            <span
+                className={`font-display text-[21px] leading-[1.15] tabular-nums @3xl:text-2xl ${used > limit ? 'text-blood-lit' : ''}`}
             >
                 {used}/{limit}
             </span>
-        </span>
+        </>
     );
 
     const segmentShape =
-        'flex h-8 items-center rounded-[2px] px-2.5 text-sm font-semibold';
+        'relative flex flex-col items-center px-2 pt-1 pb-2 @md:px-4 @5xl:px-5';
 
     return (
         <div
-            className={`flex h-10 items-center gap-2 ${PLAQUE}`}
+            className="flex items-center divide-x divide-pewter-700"
             role={onMode ? 'radiogroup' : undefined}
             aria-label="Point budgets"
         >
-            <span className={`pl-2 ${LABEL}`}>Points</span>
-            <Divider />
-            <div className="flex items-center gap-0.5">
-                {segments.map((segment) => {
-                    const label = segmentLabel(
-                        segment.label,
-                        segment.used,
-                        segment.limit,
-                    );
+            {segments.map((segment) => {
+                const label = segmentLabel(
+                    segment.label,
+                    segment.color,
+                    segment.used,
+                    segment.limit,
+                );
 
-                    return onMode ? (
-                        <button
-                            key={segment.value}
-                            type="button"
-                            role="radio"
-                            aria-checked={mode === segment.value}
-                            onClick={() => onMode(segment.value)}
-                            className={`${segmentShape} transition-colors duration-[120ms] hover:bg-stone-800 aria-checked:bg-stone-700 aria-checked:shadow-[inset_0_-2px_0_var(--color-ember-500)] ${FOCUS_RING}`}
-                            style={{ color: segment.color }}
-                        >
-                            {label}
-                        </button>
-                    ) : (
-                        <span
-                            key={segment.value}
-                            className={segmentShape}
-                            style={{ color: segment.color }}
-                        >
-                            {label}
-                        </span>
-                    );
-                })}
+                return onMode ? (
+                    <button
+                        key={segment.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={mode === segment.value}
+                        onClick={() => onMode(segment.value)}
+                        className={`${segmentShape} text-mist transition-colors duration-[120ms] after:absolute after:inset-x-3 after:bottom-0.5 after:h-0.5 after:bg-linear-to-r after:from-transparent after:via-ember-500 after:to-transparent after:opacity-0 hover:text-paper aria-checked:text-paper aria-checked:after:opacity-100 ${FOCUS_RING}`}
+                    >
+                        {label}
+                    </button>
+                ) : (
+                    <span
+                        key={segment.value}
+                        className={`${segmentShape} text-paper`}
+                    >
+                        {label}
+                    </span>
+                );
+            })}
 
-                {ascendancy && (
-                    <>
-                        <Divider />
-                        <span
-                            className={segmentShape}
-                            style={{ color: ASCENDANCY_HEX }}
-                            aria-label="Ascendancy points"
-                        >
-                            {segmentLabel(
-                                'Asc',
-                                ascendancy.used,
-                                ascendancy.limit,
-                            )}
-                        </span>
-                    </>
-                )}
-            </div>
+            {ascendancy && (
+                <span
+                    className={`${segmentShape} text-paper`}
+                    aria-label="Ascendancy points"
+                >
+                    {segmentLabel(
+                        'Asc',
+                        ASCENDANCY_HEX,
+                        ascendancy.used,
+                        ascendancy.limit,
+                    )}
+                </span>
+            )}
         </div>
     );
 }
 
 /**
- * Wipe-the-whole-build button, in the same plaque as the rest of the canvas
- * chrome. Clears every allocated node - basic, both weapon sets and the
- * ascendancy - in one click.
+ * Clears every allocated node - basic, the weapon sets and the ascendancy - in
+ * one click.
  */
 export function ClearBuildButton({ onClear }: { onClear: () => void }) {
     return (
-        <div className={`flex h-10 items-center ${PLAQUE}`}>
-            <button
-                type="button"
-                onClick={onClear}
-                title="Clear the whole build"
-                aria-label="Clear the whole build"
-                className={`flex h-8 items-center gap-1.5 rounded-[2px] px-3 text-[13px] font-semibold text-slate transition-colors duration-[120ms] hover:bg-blood/15 hover:text-blood-lit ${FOCUS_RING}`}
-            >
-                <ClearGlyph />
-                Clear
-            </button>
-        </div>
+        <button
+            type="button"
+            onClick={onClear}
+            title="Clear the whole build"
+            aria-label="Clear the whole build"
+            className={`flex h-9 shrink-0 items-center gap-2 px-2 font-display text-lg text-bone transition-colors duration-[120ms] hover:text-blood-lit ${FOCUS_RING}`}
+        >
+            <Trash2 size={17} strokeWidth={ICON_STROKE} aria-hidden="true" />
+            <span className="hidden @3xl:inline">Clear</span>
+        </button>
     );
 }
 
 /**
- * Zoom + fullscreen as one bar. View-only, both modes. Renders just the
- * plaque; the caller positions it.
+ * Unfolds the search and the budgets of a narrow tool strip; a wide one shows
+ * them anyway and drops the toggle. Lit while a folded search still marks nodes.
  */
+export function ToolsToggle({
+    open,
+    searching,
+    onToggle,
+}: {
+    open: boolean;
+    searching: boolean;
+    onToggle: () => void;
+}) {
+    const Icon = open ? ChevronUp : SlidersHorizontal;
+
+    return (
+        <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-label="Tree tools"
+            title={open ? 'Hide search and points' : 'Show search and points'}
+            className={`flex h-9 min-w-8 shrink-0 items-center gap-2 font-display text-lg transition-colors duration-[120ms] hover:text-ember-300 @3xl:hidden ${searching && !open ? 'text-ember-300' : 'text-bone'} ${FOCUS_RING}`}
+        >
+            <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden="true" />
+            {!open && 'Tools'}
+        </button>
+    );
+}
+
+/** Zoom + fullscreen as one group. View-only, both modes. */
 export function ZoomBar({
     onZoomIn,
     onZoomOut,
@@ -391,32 +412,31 @@ export function ZoomBar({
     onToggleFullscreen: () => void;
 }) {
     return (
-        <div className={`flex h-10 items-center gap-0.5 ${PLAQUE}`}>
+        <div className="flex shrink-0 items-center @3xl:gap-1.5">
             <button
                 type="button"
                 onClick={onZoomIn}
                 title="Zoom in"
                 aria-label="Zoom in"
-                className={ICON_SEGMENT}
+                className={STRIP_ICON_BUTTON}
             >
-                <Plus size={16} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <Plus size={21} strokeWidth={ICON_STROKE} aria-hidden="true" />
             </button>
             <button
                 type="button"
                 onClick={onZoomOut}
                 title="Zoom out"
                 aria-label="Zoom out"
-                className={ICON_SEGMENT}
+                className={STRIP_ICON_BUTTON}
             >
-                <Minus size={16} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <Minus size={21} strokeWidth={ICON_STROKE} aria-hidden="true" />
             </button>
-            <Divider />
             <button
                 type="button"
                 onClick={onToggleFullscreen}
                 title={fullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen'}
                 aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-                className={ICON_SEGMENT}
+                className={STRIP_ICON_BUTTON}
             >
                 <FullscreenIcon active={fullscreen} />
             </button>
@@ -424,20 +444,8 @@ export function ZoomBar({
     );
 }
 
-/** Sliders glyph for the mobile "Tools" toggle. */
-export function ToolsGlyph() {
-    return (
-        <SlidersHorizontal
-            size={15}
-            strokeWidth={ICON_STROKE}
-            className="shrink-0"
-            aria-hidden="true"
-        />
-    );
-}
-
 function FullscreenIcon({ active }: { active: boolean }) {
     const Icon = active ? Minimize : Maximize;
 
-    return <Icon size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />;
+    return <Icon size={19} strokeWidth={ICON_STROKE} aria-hidden="true" />;
 }

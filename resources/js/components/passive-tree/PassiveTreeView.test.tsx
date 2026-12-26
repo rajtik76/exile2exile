@@ -207,6 +207,30 @@ test('a mobile tap-away dismisses the read-only detail tooltip', () => {
  * see `PlannerTree`'s `onFullscreenChange` doc), so this component never
  * needs to move its own DOM.
  */
+test('the Tools toggle unfolds the strip and a press on the tree folds it again', () => {
+    render(
+        <PassiveTreeView
+            editable={false}
+            classId={0}
+            ascendancy={null}
+            allocation={{ classId: 0, allocated: [] }}
+            showSearch
+            showPointsCounter
+        />,
+    );
+
+    const toggle = screen.getByRole('button', { name: 'Tree tools' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    act(() => {
+        latestTreeViewProps.onInteractStart?.();
+    });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+});
+
 test('entering fullscreen swaps the stage class without remounting the canvas', () => {
     render(
         <PassiveTreeView
