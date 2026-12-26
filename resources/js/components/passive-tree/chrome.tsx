@@ -27,7 +27,7 @@ export const ICON_SEGMENT = `grid size-8 place-items-center rounded-[2px] ${SEGM
 export const FIELD_ICON_BUTTON = `grid size-6 shrink-0 place-items-center rounded-[2px] text-mist transition-colors duration-[120ms] hover:text-paper ${FOCUS_RING}`;
 
 /** An icon button standing free on the tool strip - zoom, fullscreen, clear. */
-export const STRIP_ICON_BUTTON = `grid size-8 place-items-center text-pewter-300 @3xl:size-9 transition-[color,filter] duration-[120ms] hover:text-ember-300 hover:drop-shadow-[0_0_6px_rgba(255,106,0,0.65)] ${FOCUS_RING}`;
+export const STRIP_ICON_BUTTON = `grid size-8 place-items-center text-pewter-300 @4xl:size-9 transition-[color,filter] duration-[120ms] hover:text-ember-300 hover:drop-shadow-[0_0_6px_rgba(255,106,0,0.65)] ${FOCUS_RING}`;
 
 /** Side padding of the bars above the canvas, matching the masthead's. */
 export const BAR_GUTTER = 'px-[min(3.4%,76px)] max-[820px]:px-[6%]';

@@ -1085,18 +1085,18 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     Chrome flags ({@link onBeforeFullscreen}) gate both. */}
                 <div className="@container absolute inset-x-0 top-0 z-10">
                     <div
-                        className={`tool-strip relative flex min-h-12 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1.5 @3xl:min-h-[76px] @3xl:flex-nowrap @3xl:gap-x-5 @3xl:py-0 ${BAR_GUTTER}`}
+                        className={`tool-strip relative flex min-h-12 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1.5 @4xl:min-h-[76px] @4xl:flex-nowrap @4xl:gap-x-5 @4xl:py-0 ${BAR_GUTTER}`}
                     >
                         {chrome.showSearch && (
                             <div
-                                className={`min-w-0 flex-1 @3xl:flex ${toolsOpen ? 'flex' : 'hidden'}`}
+                                className={`min-w-0 flex-1 @4xl:flex ${toolsOpen ? 'flex' : 'hidden'}`}
                             >
                                 {searchBox}
                             </div>
                         )}
                         {(chrome.showSearch || budgetBar) && (
                             <div
-                                className={`flex items-center @3xl:order-none @3xl:mr-0 @3xl:w-auto ${toolsOpen ? 'order-last w-full' : 'mr-auto'}`}
+                                className={`flex items-center @4xl:order-none @4xl:mr-0 @4xl:w-auto ${toolsOpen ? 'order-last w-full' : 'mr-auto'}`}
                             >
                                 <ToolsToggle
                                     open={toolsOpen}
@@ -1106,13 +1106,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                     }
                                 />
                                 <div
-                                    className={`flex-1 justify-center @3xl:flex ${toolsOpen ? 'flex' : 'hidden'}`}
+                                    className={`flex-1 justify-center @4xl:flex ${toolsOpen ? 'flex' : 'hidden'}`}
                                 >
                                     {budgetBar}
                                 </div>
                             </div>
                         )}
-                        {budgetBar && <Divider className="hidden @3xl:block" />}
+                        {budgetBar && <Divider className="hidden @4xl:block" />}
                         {clearBar}
                         {zoomBar}
                     </div>

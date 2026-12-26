@@ -60,9 +60,9 @@ export function SearchBox({
     matchCount: number;
 }) {
     return (
-        <div className="flex min-w-0 flex-1 items-center gap-2 @3xl:gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 @4xl:gap-4">
             <TextField
-                className="min-w-0 flex-1 @3xl:max-w-[22rem]"
+                className="min-w-0 flex-1 @4xl:max-w-[22rem]"
                 icon={
                     <Search
                         size={18}
@@ -97,16 +97,16 @@ export function SearchBox({
                     </button>
                 )}
                 <span
-                    className={`${value === '' ? 'contents' : 'hidden @3xl:contents'}`}
+                    className={`${value === '' ? 'contents' : 'hidden @4xl:contents'}`}
                 >
                     <SearchHint />
                 </span>
             </TextField>
             <span
-                className={`shrink-0 font-display text-base text-paper tabular-nums ${value === '' ? 'hidden @3xl:inline' : ''}`}
+                className={`shrink-0 font-display text-base text-paper tabular-nums ${value === '' ? 'hidden @4xl:inline' : ''}`}
             >
                 {matchCount}
-                <span className="hidden text-mist @xl:inline">
+                <span className="hidden text-mist @5xl:inline">
                     {matchCount === 1 ? ' hit' : ' hits'}
                 </span>
             </span>
@@ -291,7 +291,7 @@ export function BudgetBar({
                 {label}
             </span>
             <span
-                className={`font-display text-[21px] leading-[1.15] tabular-nums @3xl:text-2xl ${used > limit ? 'text-blood-lit' : ''}`}
+                className={`font-display text-[21px] leading-[1.15] tabular-nums @4xl:text-2xl ${used > limit ? 'text-blood-lit' : ''}`}
             >
                 {used}/{limit}
             </span>
@@ -299,7 +299,7 @@ export function BudgetBar({
     );
 
     const segmentShape =
-        'relative flex flex-col items-center px-2 pt-1 pb-2 @md:px-4 @5xl:px-5';
+        'relative flex flex-col items-center px-2 pt-1 pb-2 @md:px-3 @5xl:px-5';
 
     return (
         <div
@@ -367,7 +367,7 @@ export function ClearBuildButton({ onClear }: { onClear: () => void }) {
             className={`flex h-9 shrink-0 items-center gap-2 px-2 font-display text-lg text-bone transition-colors duration-[120ms] hover:text-blood-lit ${FOCUS_RING}`}
         >
             <Trash2 size={17} strokeWidth={ICON_STROKE} aria-hidden="true" />
-            <span className="hidden @3xl:inline">Clear</span>
+            <span className="hidden @5xl:inline">Clear</span>
         </button>
     );
 }
@@ -394,7 +394,7 @@ export function ToolsToggle({
             aria-expanded={open}
             aria-label="Tree tools"
             title={open ? 'Hide search and points' : 'Show search and points'}
-            className={`flex h-9 min-w-8 shrink-0 items-center gap-2 font-display text-lg transition-colors duration-[120ms] hover:text-ember-300 @3xl:hidden ${searching && !open ? 'text-ember-300' : 'text-bone'} ${FOCUS_RING}`}
+            className={`flex h-9 min-w-8 shrink-0 items-center gap-2 font-display text-lg transition-colors duration-[120ms] hover:text-ember-300 @4xl:hidden ${searching && !open ? 'text-ember-300' : 'text-bone'} ${FOCUS_RING}`}
         >
             <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden="true" />
             {!open && 'Tools'}
@@ -415,7 +415,7 @@ export function ZoomBar({
     onToggleFullscreen: () => void;
 }) {
     return (
-        <div className="flex shrink-0 items-center @3xl:gap-1.5">
+        <div className="flex shrink-0 items-center @4xl:gap-1.5">
             <button
                 type="button"
                 onClick={onZoomIn}
