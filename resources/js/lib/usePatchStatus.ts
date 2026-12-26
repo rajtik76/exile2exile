@@ -1,5 +1,6 @@
 import { usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { useHydrated } from '@/hooks/use-hydrated';
 
 /** Latest-version status shared from the server (see Poe2PatchStatus). */
 export type PatchProp = {
@@ -158,8 +159,13 @@ export function useDataProgress(): DataProgress | null {
     );
 }
 
-/** The time, ticking often enough for a read-out in minutes. */
+/**
+ * The time, ticking often enough for a read-out in minutes. Until hydrated it is the
+ * request's own time, so the browser first writes the same text as the server did.
+ */
 function useNow(): number {
+    const hydrated = useHydrated();
+    const renderedAt = usePage().props.renderedAt as string | undefined;
     const [now, setNow] = useState(() => Date.now());
 
     useEffect(() => {
@@ -168,7 +174,7 @@ function useNow(): number {
         return () => window.clearInterval(id);
     }, []);
 
-    return now;
+    return hydrated || !renderedAt ? now : new Date(renderedAt).getTime();
 }
 
 /**

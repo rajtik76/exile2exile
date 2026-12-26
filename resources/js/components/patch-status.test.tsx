@@ -93,8 +93,12 @@ test('the footer widget says how far the refresh of the data is, only while ther
     );
 });
 
-test('hydrating a server render from an earlier minute reports no mismatch', async () => {
-    page.props = { patch: PATCH, dataVersion: PATCH.version };
+test('hydrating a server render from an earlier minute corrects its times without a mismatch', async () => {
+    page.props = {
+        patch: PATCH,
+        dataVersion: PATCH.version,
+        renderedAt: '2026-07-10T12:00:00Z',
+    };
     const surfaces = (
         <>
             <PatchStatusWidget />
@@ -105,6 +109,7 @@ test('hydrating a server render from an earlier minute reports no mismatch', asy
     vi.setSystemTime('2026-07-10T12:00:00Z');
     const container = document.createElement('div');
     container.innerHTML = renderToString(surfaces);
+    expect(container.textContent).toContain('checked 2m ago');
     vi.setSystemTime('2026-07-10T12:05:00Z');
     const onRecoverableError = vi.fn();
     const consoleError = vi
@@ -115,7 +120,7 @@ test('hydrating a server render from an earlier minute reports no mismatch', asy
         hydrateRoot(container, surfaces, { onRecoverableError }),
     );
 
-    expect(container.innerHTML).toContain('checked');
+    expect(container.textContent).toContain('checked 7m ago');
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(consoleError).not.toHaveBeenCalled();
     expect(

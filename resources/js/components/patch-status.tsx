@@ -23,11 +23,6 @@ function useLocalTime(): (iso: string) => string | undefined {
     return (iso) => (hydrated ? new Date(iso).toLocaleString() : undefined);
 }
 
-/*
- * Elements holding a relative time carry `suppressHydrationWarning`: a minute may pass
- * between the server's render and the browser's, and the next tick corrects the text.
- */
-
 /** The pulsing dot: the watcher is alive and polling. */
 function LivePing() {
     return (
@@ -105,7 +100,6 @@ function VersionTablet({
             <span
                 className="font-ui text-[13px] text-mist tabular-nums"
                 title={noteTitle}
-                suppressHydrationWarning
             >
                 {note}
             </span>
@@ -163,11 +157,7 @@ function DataProgressLine({ progress }: { progress: DataProgress }) {
                 className={`size-[7px] shrink-0 rotate-45 bg-current ${isWorking ? 'animate-pulse motion-reduce:animate-none' : ''}`}
             />
             <span>{label}</span>
-            {note && (
-                <span className="text-mist" suppressHydrationWarning>
-                    · {note}
-                </span>
-            )}
+            {note && <span className="text-mist">· {note}</span>}
         </div>
     );
 }
@@ -228,10 +218,7 @@ export function PatchStatusWidget() {
                     </>
                 )}
                 {status ? (
-                    <span
-                        title={localTime(status.checkedAt)}
-                        suppressHydrationWarning
-                    >
+                    <span title={localTime(status.checkedAt)}>
                         checked {status.checkedAgo}
                     </span>
                 ) : (
@@ -263,7 +250,7 @@ function StatusCell({
                 className="mt-1 flex items-center gap-2 font-ui text-[15px] text-paper tabular-nums"
                 title={title}
             >
-                <span suppressHydrationWarning>{value}</span>
+                <span>{value}</span>
                 {badge}
             </div>
         </div>

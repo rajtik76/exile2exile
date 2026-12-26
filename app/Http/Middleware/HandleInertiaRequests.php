@@ -54,6 +54,8 @@ class HandleInertiaRequests extends Middleware
             // Latest PoE2 version + last poll + release time for the nav. Polled
             // client-side (see usePatchStatus), so this refreshes without a nav.
             'patch' => app(Poe2PatchStatus::class)->current(),
+            // What the server render and the browser's first one measure relative times from.
+            'renderedAt' => now()->toIso8601String(),
             // The patch the app's own committed data was built from. Request-only
             // (never polled): it only moves when a data refresh ships a new build.
             'dataVersion' => app(TreeDataVersion::class)->current(),
