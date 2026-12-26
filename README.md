@@ -12,26 +12,77 @@
 
 **Live:** https://poe2.rajtik.com (also https://poe.rajtik.com)
 
-Plan a Path of Exile 2 passive tree, lay a build out as a phased guide with
-gear, gems and notes, and turn that build into an in-game loot filter tuned to
-live market prices. No ads, no accounts, nothing to buy. It's a fan project,
-free and open source.
+A set of Path of Exile 2 tools in one place: plan a whole build from Act I to
+the endgame, import one from Path of Building, share it with a link, get a loot
+filter made for it, and hear about new patches as they ship. No ads, no
+accounts, nothing to buy. It's a fan project, free and open source.
+
+![Build planner demo](https://github.com/rajtik76/exile2exile/releases/download/media/build-planner.gif)
 
 ## Features
 
-- **Passive tree** - a full interactive PoE2 tree with allocation and shareable links.
-- **Build planner** - plan a build across campaign phases, save it, share it.
-- **Build import** - load a build from a Path of Building code or a pobb.in link.
-- **Loot-filter generator** - custom in-game filters built on NeverSink, with
-  highlights tuned to live market prices and your build.
-- **Patch webhook** - for developers: subscribe a URL and get a signed POST
-  the moment a new PoE2 patch ships.
+### Build planner
 
-## Build planner
+The whole build in one guide: gear, skills, passive tree and notes.
 
-Plan a build with the full tree, skill gems and item editor, then save and share it.
+- **Phases** - one set of gear, gems and tree for each part of the game, from
+  Act I to Early Endgame, plus up to four phases of your own. Or switch phases
+  off and plan a single setup.
+- **Gear** - every equipment slot including flasks, charms and weapon sets. Pick
+  a base or a unique, then its modifiers and rolls, runes, jewels, quality,
+  catalysts, corruptions and instilled passives.
+- **Items from the game** - copy an item in the game with Ctrl+C and paste it
+  into a slot. It goes in only if every line was read and the game allows such
+  an item; otherwise the planner says what does not fit.
+- **Skills** - skill gems with their supports, next to the skills granted by
+  items and the ascendancy.
+- **Priorities** - mark which gear to get first and which notables to take first.
+- **Notes** - Markdown with gem, rune and unique references that show the game's
+  tooltip.
 
-![Build planner demo](https://github.com/rajtik76/exile2exile/releases/download/media/build-planner.gif)
+### Passive tree
+
+- The full interactive tree with every class and ascendancy, weapon set points,
+  jewel radii and point budgets.
+- Search by node name or stat, regular expressions included.
+- Works on its own page, no build plan needed, or as a part of every phase of a
+  build.
+
+### Path of Building import
+
+Paste a Path of Building 2 export code or a [pobb.in](https://pobb.in) link. The
+build planner takes over the gear, gems, tree and quest rewards and lists the
+modifiers it could not match. The tree page takes just the tree.
+
+### Loot filter
+
+Every saved build has its own in-game filter to download. It starts from
+[NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2)
+and adds highlights on top:
+
+- the bases and modifiers your build looks for,
+- currency and uniques, tiered by the league's market prices.
+
+You choose one of NeverSink's colour themes and seven strictness levels, see a
+preview, and can hide whole categories of drops. `/filter/economy` serves the
+same filter with the price highlights only.
+
+### Sharing
+
+- Builds and trees are saved without an account. Anyone with the link can read
+  them; editing or deleting takes the secret edit token you get when saving.
+- Unsaved work is kept as a draft in your browser.
+- Every shared page has a Markdown version for AI assistants and scripts: add
+  `.md` to the link, or request it with `Accept: text/markdown`. Trees also have
+  a `.json` summary.
+- Builds from an older game version stay readable on the data of that version and
+  can be converted to the current one (see [Game eras](#game-eras)).
+
+### Patch webhook
+
+For developers: subscribe a URL and get a signed POST when a new PoE2 patch
+ships. The patch server is checked every five minutes. The app's `/patch-webhook`
+page documents the API.
 
 ## Tech stack
 
@@ -52,7 +103,10 @@ straight from the official GGPK / patch server by
 `@poe2-toolkit/*` npm packages for framework-agnostic GGPK extraction - driven from the pipeline in
 [`tools/poe-data-extract`](tools/poe-data-extract). No third-party data dumps or
 scrapes. Market prices come from [poe2scout](https://poe2scout.com). The loot
-filter builds on [NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter).
+filter builds on [NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2):
+`poe2:sync-neversink` checks for a new release every hour and switches to it only
+once every style and strictness checks out. The copy in
+[`resources/neversink`](resources/neversink) is the fallback.
 
 One documented exception: unique item mods aren't in GGG's own data files - the
 game composes a unique's rolls at runtime rather than shipping them in the
@@ -99,9 +153,9 @@ How it holds together:
   (`storage/game-data/current -> releases/<version>-<time>`). Activation is one
   atomic `rename`, so a request never sees a half-switched release. Every
   extraction is a release of its own, so re-extracting the live patch goes live
-  the same way a new patch does. Old releases stay on disk as instant rollback
-  targets (`POST /api/data/activate` with an older staged release swaps back
-  without re-extracting).
+  the same way a new patch does. The last few releases stay on disk, so
+  `POST /api/data/activate` can swap back to an older patch without
+  re-extracting. An older extraction of the live patch itself is refused (409).
 - The Contract suite ([`tests/Contract`](tests/Contract)) guards the app <->
   data contract against the real extract: tree structure, icons on disk, PoB
   import, seeded plans. Ordinary pushes to `main` run it too, against the
@@ -152,13 +206,20 @@ from that patch.
   `storage/game-data/archive/<patch>` (hard links, plus the PoB unique mods).
   Each era keeps a single archive, the last release that was live in it;
   pruning never reaches the archive.
-- A tree or plan from another era is read-only: its page shows a stand-in
-  instead of drawing it over the live tree, its JSON carries `archived: true`,
-  and editing, the loot filter and `/tree?from=` are off for it. One whose
-  patch no longer maps to any era shows an error page asking the visitor to
-  get in touch, and is logged. The editors send the patch they loaded with,
-  which the server only compares, so a tab opened before a swap to a new era
-  cannot save an old allocation.
+- Every patch that goes live also leaves a copy of its passive tree under
+  `storage/game-data/trees/<patch>`, so an old tree is drawn on the one it was
+  made on, or on the newest one of its era when that copy is missing.
+- A tree or plan from another era is read-only, but still shown in full: a tree on
+  its own snapshot, a plan on its era's archive. A stand-in page is left for
+  builds whose era has no such data. Editing and the loot filter are off, and
+  the tree's JSON carries only its class, its version and `archived: true`.
+- An old build can be converted: `/build-planner/{slug}/convert` and
+  `/tree?from={slug}` map it onto the live data and open it as a new, unsaved
+  build. The original stays as it was.
+- A build whose patch no longer maps to any era shows an error page asking the
+  visitor to get in touch, and is logged.
+- The editors send the patch they loaded with, which the server only compares, so
+  a tab opened before a swap to a new era cannot save an old allocation.
 
 To start a new era: adapt the extractor if the data format changed, add the
 new prefix to `poe.eras` and deploy. The watcher's next nudge (or
@@ -187,6 +248,8 @@ cp .env.example .env
 php artisan key:generate
 php artisan migrate
 npm run refresh:data   # extract game data from the GGPK patch CDN (~10 min, ~GBs cached)
+php artisan poe2:sync-pob-uniques   # unique item mods (from Path of Building)
+php artisan poe2:sync-economy       # optional: market prices for the loot filter
 composer run dev       # Vite + PHP server + queue worker, together
 ```
 
