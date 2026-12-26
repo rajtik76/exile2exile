@@ -76,13 +76,13 @@ same filter with the price highlights only.
 - Builds from an older game version stay readable on the data of that version and
   can be converted to the current one (see [Game eras](#game-eras)).
 
-### Patch webhook
+### Patch alerts
 
-For developers: subscribe a URL and get a signed POST when a new PoE2 patch
-ships. The patch server is checked every five minutes. The app's `/patch-webhook`
-page documents the API.
+An RSS feed at `/patches.rss` lists the detected PoE2 patches.
 
-For everyone else there is an RSS feed of the detected patches at `/patches.rss`.
+For developers there is a webhook: subscribe a URL and get a signed POST when a
+new PoE2 patch ships. The patch server is checked every five minutes. The app's
+`/patch-webhook` page documents the API.
 
 ## Tech stack
 

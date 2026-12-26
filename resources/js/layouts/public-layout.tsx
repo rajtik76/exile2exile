@@ -434,6 +434,11 @@ function Footer({ capped }: { capped: boolean }) {
                                     Patch alerts
                                 </FooterLink>
                             </li>
+                            <li>
+                                <FooterLink href="/patches.rss">
+                                    Patch RSS feed
+                                </FooterLink>
+                            </li>
                         </FooterColumn>
 
                         <FooterColumn title="Project">

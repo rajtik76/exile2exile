@@ -28,8 +28,8 @@ return [
             'description' => 'Plan a Path of Exile 2 build across the campaign: gear, skill gems, passive tree and notes. Import a Path of Building code, download a matching loot filter and share a read-only link.',
         ],
         'patch-webhook' => [
-            'title' => 'PoE2 patch webhook',
-            'description' => 'A free webhook that sends a signed POST the moment a new Path of Exile 2 patch goes live on the official patch server. No account, no polling.',
+            'title' => 'PoE2 patch alerts',
+            'description' => 'Know when a new Path of Exile 2 patch is out: an RSS feed for your reader and a free signed webhook for developers. No account, no emails.',
         ],
         'credits' => [
             'title' => 'Credits & Licenses',

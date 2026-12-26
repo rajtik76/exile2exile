@@ -7,8 +7,8 @@ import scriptorium from '../../images/legal/scriptorium.webp';
  * patch-webhook dev docs) so they read as one set: same small-caps label,
  * Fontin title, pewter flourish, and prose rhythm. `backdrop` lays a dark
  * painted scriptorium behind the text, kept still while the page scrolls on
- * desktop and fading out before the footer. `eyebrow` defaults to "Legal";
- * `updated` is the day the text last changed, as YYYY-MM-DD (dev docs carry none).
+ * desktop and fading out before the footer. `eyebrow` defaults to "Legal", null
+ * leaves it out; `updated` is the day the text last changed, as YYYY-MM-DD (dev docs carry none).
  */
 export function LegalPage({
     title,
@@ -18,7 +18,7 @@ export function LegalPage({
     children,
 }: {
     title: string;
-    eyebrow?: string;
+    eyebrow?: string | null;
     updated?: string;
     backdrop?: boolean;
     children: React.ReactNode;
@@ -41,7 +41,7 @@ export function LegalPage({
 
             <section className="mx-auto max-w-2xl px-4 py-16 sm:py-24">
                 <header className="text-center">
-                    <Eyebrow>{eyebrow}</Eyebrow>
+                    {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
                     <h1
                         className="mt-3 text-[34px] leading-[1.1] text-paper sm:text-[44px]"
                         style={DISPLAY}

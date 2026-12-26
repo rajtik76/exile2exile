@@ -20,8 +20,32 @@ function Mono({ children }: { children: React.ReactNode }) {
 
 export default function PatchWebhook() {
     return (
-        <LegalPage backdrop title="PoE2 patch webhook" eyebrow="Developers">
-            <LegalSection heading="What it does">
+        <LegalPage backdrop title="PoE2 patch alerts" eyebrow={null}>
+            <LegalSection heading="RSS feed">
+                <p>
+                    Add the{' '}
+                    <a href={feed.url()} className="link">
+                        RSS feed of new patches
+                    </a>{' '}
+                    to your feed reader and it tells you when a new Path of
+                    Exile 2 patch is out. It lists the last 20 versions and when
+                    each was first seen. No emails, no account.
+                </p>
+                <p>
+                    A reader checks on its own schedule. If you write code and
+                    want to know sooner, use the webhook below.
+                </p>
+            </LegalSection>
+
+            <LegalSection heading="Live status">
+                <p>
+                    What the watcher currently sees, and the patch this site's
+                    own bundled game data is built from.
+                </p>
+                <PatchStatusPanel />
+            </LegalSection>
+
+            <LegalSection heading="Webhook for developers">
                 <p>
                     A public webhook that fires when a new Path of Exile 2 patch
                     goes live. Subscribe a URL, prove you control it, and you
@@ -33,27 +57,7 @@ export default function PatchWebhook() {
                 <p>Every path below is relative to this site's origin.</p>
             </LegalSection>
 
-            <LegalSection heading="Live status">
-                <p>
-                    What the watcher currently sees, and the patch this site's
-                    own bundled game data is built from.
-                </p>
-                <PatchStatusPanel />
-            </LegalSection>
-
-            <LegalSection heading="RSS feed">
-                <p>
-                    Not a developer? Add the{' '}
-                    <a href={feed.url()} className="link">
-                        RSS feed of new patches
-                    </a>{' '}
-                    to your feed reader. It lists the last 20 versions and when
-                    each was first seen. A reader checks on its own schedule, so
-                    the webhook below is the faster of the two.
-                </p>
-            </LegalSection>
-
-            <LegalSection heading="How it works">
+            <LegalSection heading="How the webhook works">
                 <ol className="flex list-decimal flex-col gap-2 pl-5">
                     <li>
                         You <Mono>POST</Mono> your URL. I create a subscriber,

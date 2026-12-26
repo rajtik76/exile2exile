@@ -74,7 +74,7 @@ export default function Hero() {
                     kind="bell"
                     href="/patch-webhook"
                     name="Patch alerts"
-                    note="Webhook for developers"
+                    note="RSS feed and webhook"
                     rest={{ small: bellSmall, full: bell }}
                     lit={{ small: bellLitSmall, full: bellLit }}
                 />
