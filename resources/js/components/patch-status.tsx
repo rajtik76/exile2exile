@@ -1,3 +1,4 @@
+import { useHydrated } from '@/hooks/use-hydrated';
 import {
     useDataProgress,
     useDataVersion,
@@ -10,6 +11,21 @@ import type { DataProgress, PatchStatus } from '@/lib/usePatchStatus';
  * the patch this site's own game data is built from. Both read the same
  * {@link usePatchStatus} hook, so the footer and the patch-webhook page always
  * agree.
+ */
+
+/**
+ * Writes a time out in the visitor's own locale and time zone. Undefined until hydrated:
+ * the server knows neither, and React would keep the server's text in the attribute.
+ */
+function useLocalTime(): (iso: string) => string | undefined {
+    const hydrated = useHydrated();
+
+    return (iso) => (hydrated ? new Date(iso).toLocaleString() : undefined);
+}
+
+/*
+ * Elements holding a relative time carry `suppressHydrationWarning`: a minute may pass
+ * between the server's render and the browser's, and the next tick corrects the text.
  */
 
 /** The pulsing dot: the watcher is alive and polling. */
@@ -89,6 +105,7 @@ function VersionTablet({
             <span
                 className="font-ui text-[13px] text-mist tabular-nums"
                 title={noteTitle}
+                suppressHydrationWarning
             >
                 {note}
             </span>
@@ -146,7 +163,11 @@ function DataProgressLine({ progress }: { progress: DataProgress }) {
                 className={`size-[7px] shrink-0 rotate-45 bg-current ${isWorking ? 'animate-pulse motion-reduce:animate-none' : ''}`}
             />
             <span>{label}</span>
-            {note && <span className="text-mist">· {note}</span>}
+            {note && (
+                <span className="text-mist" suppressHydrationWarning>
+                    · {note}
+                </span>
+            )}
         </div>
     );
 }
@@ -166,6 +187,7 @@ export function PatchStatusWidget() {
     const dataVersion = useDataVersion();
     const sync = syncOf(status);
     const progress = useDataProgress();
+    const localTime = useLocalTime();
 
     return (
         <div className="panel w-fit">
@@ -179,9 +201,7 @@ export function PatchStatusWidget() {
                             : 'not checked yet'
                     }
                     noteTitle={
-                        status
-                            ? new Date(status.releasedAt).toLocaleString()
-                            : undefined
+                        status ? localTime(status.releasedAt) : undefined
                     }
                 />
                 <VersionLink sync={sync} />
@@ -208,7 +228,10 @@ export function PatchStatusWidget() {
                     </>
                 )}
                 {status ? (
-                    <span title={new Date(status.checkedAt).toLocaleString()}>
+                    <span
+                        title={localTime(status.checkedAt)}
+                        suppressHydrationWarning
+                    >
                         checked {status.checkedAgo}
                     </span>
                 ) : (
@@ -240,7 +263,7 @@ function StatusCell({
                 className="mt-1 flex items-center gap-2 font-ui text-[15px] text-paper tabular-nums"
                 title={title}
             >
-                <span>{value}</span>
+                <span suppressHydrationWarning>{value}</span>
                 {badge}
             </div>
         </div>
@@ -254,6 +277,7 @@ function StatusCell({
  */
 export function PatchStatusPanel() {
     const status = usePatchStatus();
+    const localTime = useLocalTime();
 
     if (!status) {
         return null;
@@ -273,12 +297,12 @@ export function PatchStatusPanel() {
             <StatusCell
                 label="Released"
                 value={status.releasedAgo}
-                title={new Date(status.releasedAt).toLocaleString()}
+                title={localTime(status.releasedAt)}
             />
             <StatusCell
                 label="Checked"
                 value={status.checkedAgo}
-                title={new Date(status.checkedAt).toLocaleString()}
+                title={localTime(status.checkedAt)}
             />
             <StatusCell
                 label="App data"

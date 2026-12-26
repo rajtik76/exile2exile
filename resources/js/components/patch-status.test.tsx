@@ -1,4 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const page = { props: {} as Record<string, unknown> };
@@ -89,4 +91,40 @@ test('the footer widget says how far the refresh of the data is, only while ther
     expect(screen.getByRole('status').textContent).toBe(
         'Extracting game data· 3m',
     );
+});
+
+test('hydrating a server render from an earlier minute reports no mismatch', async () => {
+    page.props = { patch: PATCH, dataVersion: PATCH.version };
+    const surfaces = (
+        <>
+            <PatchStatusWidget />
+            <PatchStatusPanel />
+        </>
+    );
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime('2026-07-10T12:00:00Z');
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(surfaces);
+    vi.setSystemTime('2026-07-10T12:05:00Z');
+    const onRecoverableError = vi.fn();
+    const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+
+    const root = await act(() =>
+        hydrateRoot(container, surfaces, { onRecoverableError }),
+    );
+
+    expect(container.innerHTML).toContain('checked');
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(
+        container.querySelector(
+            `[title="${new Date(PATCH.checkedAt).toLocaleString()}"]`,
+        ),
+    ).not.toBeNull();
+
+    act(() => root.unmount());
+    consoleError.mockRestore();
+    vi.useRealTimers();
 });
