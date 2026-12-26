@@ -128,3 +128,38 @@ it('reads what a crafted item names and what was added to it', function () {
         ->and($amulet->sanctified)->toBeTrue()
         ->and($belt->rarity)->toBe('UNIQUE');
 });
+
+/** An export of one ring with the given lines after its item level. */
+function exportOfRing(string ...$lines): string
+{
+    return '<?xml version="1.0"?><PathOfBuilding2>'
+        .'<Build level="1" className="Warrior"/>'
+        .'<Tree activeSpec="1"><Spec classId="0" treeVersion="x" nodes=""/></Tree>'
+        .'<Skills activeSkillSet="1"><SkillSet id="1"/></Skills>'
+        .'<Items activeItemSet="1"><Item id="1">'.implode("\n", ['Rarity: RARE', 'Doom Band', 'Iron Ring', 'Item Level: 80', ...$lines]).'</Item>'
+        .'<ItemSet id="1"><Slot name="Ring 1" itemId="1"/></ItemSet></Items>'
+        .'</PathOfBuilding2>';
+}
+
+it('reads the picked line of an item with a variant per gem', function () {
+    $variants = range(1, 600);
+    $xml = exportOfRing(
+        ...array_map(static fn (int $variant): string => "Variant: Gem {$variant}", $variants),
+        ...['Selected Variant: 580', 'Implicits: 0'],
+        ...array_map(static fn (int $variant): string => "{variant:{$variant}}+{$variant} to Level of all Gem Skills", $variants),
+    );
+
+    expect((new PobImport)->fromXml($xml)->items[0]->mods)->toBe(['+580 to Level of all Gem Skills']);
+});
+
+it('reads no more modifiers of an item than several real ones have', function () {
+    $xml = exportOfRing('Implicits: 0', ...array_fill(0, 3000, '+15 to Strength'));
+
+    expect((new PobImport)->fromXml($xml)->items[0]->mods)->toHaveCount(250);
+});
+
+it('writes the quality limit as the game does', function () {
+    $xml = exportOfRing('Implicits: 0', '{prefix}{fractured}{custom}20% to Maximum Quality', '25% increased Damage');
+
+    expect((new PobImport)->fromXml($xml)->items[0]->mods)->toBe(['+20% to Maximum Quality', '25% increased Damage']);
+});

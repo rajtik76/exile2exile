@@ -29,8 +29,11 @@ final class PobImport implements BuildDecoder
     /** Largest accepted decoded XML, bounding zlib-bomb expansion (real builds are tens of KB). */
     public const int MAX_DECODED_BYTES = 4194304;
 
-    /** Most lines read of one item: several times the longest real one, so junk text stays cheap to match. */
-    private const int MAX_ITEM_LINES = 250;
+    /** Most lines read of one item: a unique with a variant per gem (Prism of Belief) has over a thousand. */
+    private const int MAX_ITEM_LINES = 10000;
+
+    /** Most modifiers read of one item: several times the most a real one has, so junk text stays cheap to match. */
+    private const int MAX_ITEM_MODS = 250;
 
     public function __construct(
         private ?IconResolver $icons = null,
@@ -500,6 +503,10 @@ final class PobImport implements BuildDecoder
         $rolled = new RangedModLine($this->icons()->statLineFormats());
 
         foreach ($modLines as $i => $line) {
+            if (count($rawModLines) + count($enchants) >= self::MAX_ITEM_MODS) {
+                break;
+            }
+
             $inactiveVariant = $variants !== null
                 && ! $variants->isActive(TaggedLine::parse($line), $variantSelection);
 
@@ -512,6 +519,8 @@ final class PobImport implements BuildDecoder
             }
 
             $text = $this->stripModTags($rolled->resolve($line));
+            // PoB leaves out the plus the game writes.
+            $text = (string) preg_replace('/^(?=\d+% to Maximum Quality$)/', '+', $text);
 
             if ($i < $implicitsCount && str_contains($line, '{enchant}')) {
                 $enchants[] = $text;
