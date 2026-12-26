@@ -82,6 +82,8 @@ For developers: subscribe a URL and get a signed POST when a new PoE2 patch
 ships. The patch server is checked every five minutes. The app's `/patch-webhook`
 page documents the API.
 
+For everyone else there is an RSS feed of the detected patches at `/patches.rss`.
+
 ## Tech stack
 
 - **Backend:** Laravel 13, PHP 8.4

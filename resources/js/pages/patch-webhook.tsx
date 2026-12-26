@@ -1,5 +1,6 @@
 import { LegalPage, LegalSection } from '@/components/legal-page';
 import { PatchStatusPanel } from '@/components/patch-status';
+import { feed } from '@/routes/patches';
 
 /** Monospace request/response block. */
 function Code({ children }: { children: React.ReactNode }) {
@@ -38,6 +39,18 @@ export default function PatchWebhook() {
                     own bundled game data is built from.
                 </p>
                 <PatchStatusPanel />
+            </LegalSection>
+
+            <LegalSection heading="RSS feed">
+                <p>
+                    Not a developer? Add the{' '}
+                    <a href={feed.url()} className="link">
+                        RSS feed of new patches
+                    </a>{' '}
+                    to your feed reader. It lists the last 20 versions and when
+                    each was first seen. A reader checks on its own schedule, so
+                    the webhook below is the faster of the two.
+                </p>
             </LegalSection>
 
             <LegalSection heading="How it works">

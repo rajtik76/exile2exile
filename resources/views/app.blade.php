@@ -63,6 +63,9 @@
         @isset($meta['alternateMarkdown'])
             <link rel="alternate" type="text/markdown" href="{{ $meta['alternateMarkdown'] }}" title="The whole build as Markdown">
         @endisset
+        @if(request()->routeIs('patch-webhook'))
+            <link rel="alternate" type="application/rss+xml" href="{{ \App\Support\CanonicalUrl::for(route('patches.feed', absolute: false)) }}" title="Path of Exile 2 patches">
+        @endif
         <link rel="canonical" href="{{ \App\Support\CanonicalUrl::current() }}">
         @if(request()->routeIs(config('seo.noindex')))
             <meta name="robots" content="noindex">

@@ -37,6 +37,12 @@ Route::get('filter/preview', [FilterController::class, 'preview'])
 
 // Developer docs for the public "new PoE2 patch" webhook (API lives in routes/api.php).
 Route::inertia('patch-webhook', 'patch-webhook')->name('patch-webhook');
+// The same patches as an RSS feed. Readers poll it around the clock, so it skips the
+// session and cookies of a page visit.
+Route::get('patches.rss', [SeoController::class, 'patches'])
+    ->withoutMiddleware('web')
+    ->middleware('cache.headers:public;max_age=300;etag')
+    ->name('patches.feed');
 
 // Build planner - a guest authors and saves a build guide under a public slug,
 // editable only with the secret token minted at creation (no accounts). Store and
