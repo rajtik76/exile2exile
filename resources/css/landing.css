@@ -723,34 +723,42 @@
             mask-image: linear-gradient(#000 50%, transparent);
         }
     }
-    /* touch has no hover: the icons light up one after another, once */
+    /* Touch has no hover: once the page is open each icon flares up in turn and
+       fades back. The tree holds longer, for its paths to run out. */
     @media (hover: none) {
+        .tool {
+            --flare-at: 0.8s;
+            --flare-for: 1.8s;
+        }
+        .tool.tree {
+            --flare-for: 3s;
+        }
+        .tool.swords {
+            --flare-at: 3.4s;
+        }
+        .tool.bell {
+            --flare-at: 4.8s;
+        }
         .icon .lit,
         .icon .graph,
         .icon::before {
-            animation: landing-wake 0.7s ease forwards;
+            animation: landing-flare var(--flare-for) ease var(--flare-at);
         }
         .icon .rest {
-            animation: landing-sleep 0.7s ease forwards;
+            animation: landing-dim var(--flare-for) ease var(--flare-at);
         }
-        .tree .graph path {
-            animation: landing-run var(--d) linear calc(var(--t) + 1.2s)
-                backwards;
+        .graph path {
+            animation: landing-run var(--d) linear
+                calc(var(--t) + var(--flare-at) + 0.2s) backwards;
         }
-        .tree .graph .node {
-            animation: landing-pop 0.3s ease-out calc(var(--t) + 1.2s) backwards;
+        .graph .node {
+            animation: landing-pop 0.3s ease-out
+                calc(var(--t) + var(--flare-at) + 0.2s) backwards;
         }
-        .tree .icon > *,
-        .tree .icon::before {
-            animation-delay: 1s;
-        }
-        .swords .icon > *,
-        .swords .icon::before {
-            animation-delay: 1.6s;
-        }
-        .bell .icon > *,
-        .bell .icon::before {
-            animation-delay: 2.2s;
+        /* A tapped icon lights up at once, whatever its flare is doing. */
+        .tool:is(:hover, :focus-visible) .icon::before,
+        .tool:is(:hover, :focus-visible) .icon :is(.lit, .rest, .graph) {
+            animation: none;
         }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -758,8 +766,7 @@
         *::before,
         *::after {
             transition: none !important;
-            animation-duration: 1ms !important;
-            animation-delay: 0s !important;
+            animation: none !important;
         }
     }
 
@@ -805,14 +812,16 @@
     }
 }
 
-@keyframes landing-wake {
-    to {
+@keyframes landing-flare {
+    20%,
+    65% {
         opacity: 1;
     }
 }
 
-@keyframes landing-sleep {
-    to {
+@keyframes landing-dim {
+    20%,
+    65% {
         opacity: 0;
     }
 }
