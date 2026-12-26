@@ -1,19 +1,12 @@
 import { render, screen } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { LegalPage } from '@/components/legal-page';
 
 vi.mock('@inertiajs/react', () => ({ Head: () => null }));
 
-afterEach(() => {
-    vi.useRealTimers();
-});
-
-test('a dated page shows today as its last update', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2027-03-04T12:00:00Z'));
-
+test('a page shows the day its text last changed', () => {
     render(
-        <LegalPage title="Privacy Policy" dated>
+        <LegalPage title="Privacy Policy" updated="2027-03-04">
             body
         </LegalPage>,
     );

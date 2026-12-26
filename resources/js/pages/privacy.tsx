@@ -5,7 +5,7 @@ export default function Privacy() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Privacy Policy" dated>
+        <LegalPage backdrop title="Privacy Policy" updated="2026-12-26">
             <LegalSection heading="The short version">
                 <p>
                     {appName} is a free, fan-made tool with no accounts. I
@@ -15,14 +15,27 @@ export default function Privacy() {
                 </p>
             </LegalSection>
 
+            <LegalSection heading="Who runs this site">
+                <p>
+                    I do: Vladislav Rajtmajer, a developer from the Czech
+                    Republic. I'm the one responsible for your data here (the
+                    controller, in GDPR terms), and you can reach me at{' '}
+                    <a href={`mailto:${CONTACT_EMAIL}`} className="link">
+                        {CONTACT_EMAIL}
+                    </a>
+                    .
+                </p>
+            </LegalSection>
+
             <LegalSection heading="What I collect">
                 <p>
                     <strong>Trees and builds you save.</strong> When you save a
                     passive tree or a build plan, I store what you put in it -
                     the build, its title and your notes - under its own link.
                     Anyone with that link can view it; only the secret edit link
-                    can change or delete it. There are no accounts, so nothing
-                    ties it to you.
+                    can change or delete it. I also keep the dates it was
+                    created, last changed and last opened. There are no
+                    accounts, so nothing ties it to you unless you write it in.
                 </p>
                 <p>
                     <strong>Builds you import.</strong> When you paste a Path of
@@ -46,13 +59,20 @@ export default function Privacy() {
                 </p>
             </LegalSection>
 
-            <LegalSection heading="Cookies">
+            <LegalSection heading="Cookies and browser storage">
                 <p>
                     I only use the cookies needed to run the site. No
                     advertising or analytics cookies. Specifically: a session
-                    cookie and a CSRF token to operate the site securely, plus
-                    two small preference cookies that remember your theme and
-                    sidebar choice.
+                    cookie and a CSRF token to operate the site securely, plus a
+                    small cookie that holds the light or dark appearance
+                    setting.
+                </p>
+                <p>
+                    The planners also save your work in progress in your
+                    browser's local storage, so a refresh doesn't lose it, and
+                    the appearance setting is kept there too. The drafts stay on
+                    your device until you save the build or tree. Clearing the
+                    site's data in your browser removes all of it.
                 </p>
             </LegalSection>
 
@@ -75,20 +95,55 @@ export default function Privacy() {
                 </p>
             </LegalSection>
 
+            <LegalSection heading="How long I keep it">
+                <p>
+                    <strong>Saved trees and builds</strong> stay until someone
+                    with the edit link deletes them, or you ask me to.
+                </p>
+                <p>
+                    <strong>Webhook subscriptions</strong> stay until you
+                    unsubscribe. Ones that were never verified are removed after
+                    7 days, and verified ones after five failed deliveries in a
+                    row.
+                </p>
+                <p>
+                    <strong>Server logs</strong> are limited by size, not by
+                    date: new entries overwrite the oldest, usually within days,
+                    and every update of the site clears them.
+                </p>
+                <p>
+                    <strong>Analytics</strong> are deleted after 12 months.
+                </p>
+                <p>
+                    <strong>Error reports</strong> have no fixed end date, but
+                    the number I store is capped, so old ones make room for new
+                    ones.
+                </p>
+                <p>
+                    <strong>Backups.</strong> The database is backed up every
+                    day and each backup is kept for up to 90 days, so something
+                    you delete can remain in a backup for that long.
+                </p>
+            </LegalSection>
+
             <LegalSection heading="Who I share it with">
                 <p>
-                    I don't sell or rent your data. It's handled by the hosting
-                    provider that runs the site for me. When you import a build
-                    from a pobb.in link, I fetch that link to read the build.
+                    I don't sell or rent your data. Two companies handle it for
+                    me: Leaseweb hosts the server, in Amsterdam, and Cloudflare
+                    stores the database backups, in the EU. When you import a
+                    build from a pobb.in link, my server fetches that link to
+                    read the build.
                 </p>
             </LegalSection>
 
             <LegalSection heading="Legal basis">
                 <p>
-                    Where the GDPR applies, I rely on my legitimate interest in
-                    keeping the site secure and understanding, in aggregate, how
-                    it's used. I don't process any of this for advertising, and
-                    I don't sell it.
+                    Where the GDPR applies, I store the trees, builds and
+                    webhooks you save because that's the service you asked for.
+                    For logs, error reports, backups and analytics I rely on my
+                    legitimate interest in keeping the site secure and working,
+                    and in understanding, in aggregate, how it's used. I don't
+                    process any of this for advertising, and I don't sell it.
                 </p>
             </LegalSection>
 
@@ -98,6 +153,27 @@ export default function Privacy() {
                     edit link. For anything else - say, a build whose edit link
                     you lost, or a webhook you want removed - email me and I'll
                     take care of it.
+                </p>
+                <p>
+                    Under the GDPR you can also ask me for a copy of your data,
+                    have it corrected, erased, restricted or moved elsewhere,
+                    and object to processing based on my legitimate interest.
+                    With no accounts, I may need the link to your build to find
+                    it.
+                </p>
+                <p>
+                    If you think I'm handling your data wrong, you can complain
+                    to the data protection authority where you live. In the
+                    Czech Republic that's the{' '}
+                    <a
+                        href="https://uoou.gov.cz"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="link"
+                    >
+                        Office for Personal Data Protection
+                    </a>
+                    .
                 </p>
             </LegalSection>
 

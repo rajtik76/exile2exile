@@ -5,7 +5,7 @@ export default function Credits() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Credits & Licenses" dated>
+        <LegalPage backdrop title="Credits & Licenses" updated="2026-12-26">
             <LegalSection heading="Thanks">
                 <p>
                     {appName} stands on the work of the Path of Exile community.
@@ -26,8 +26,9 @@ export default function Credits() {
                     >
                         github.com/rajtik76/exile2exile
                     </a>
-                    , and the passive-tree packages - GGPK extraction, the
-                    geometry engine, and the WebGL renderer - at{' '}
+                    . The packages that extract the game data and draw the
+                    passive tree, tooltips, equipment and skills windows are
+                    mine too, also under the MIT License, at{' '}
                     <a
                         href="https://github.com/rajtik76/poe2-toolkit"
                         target="_blank"
@@ -44,7 +45,7 @@ export default function Credits() {
                 <p>
                     Headings and text are set in Fontin and Fontin SmallCaps by{' '}
                     <a
-                        href="https://www.exljbris.nl"
+                        href="https://www.exljbris.com"
                         target="_blank"
                         rel="noreferrer"
                         className="link"
@@ -55,18 +56,19 @@ export default function Credits() {
                     are self-hosted.
                 </p>
                 <p>
-                    The artwork on this site (the tools shelf, its icons, the
-                    1.0 news panels, the candlelit book, the scriptorium and the
-                    broken bridge) was made for {appName} with AI image tools,
-                    then cut and composed for the site. It is not Grinding Gear
-                    Games art.
+                    The artwork on this site (the league banner, the tools
+                    shelf, its icons, the 1.0 news panels, the candlelit book,
+                    the scriptorium and the broken bridge) was made for{' '}
+                    {appName} with AI image tools, then cut and composed for the
+                    site. It is not Grinding Gear Games art.
                 </p>
             </LegalSection>
 
             <LegalSection heading="Game content">
                 <p>
                     Path of Exile 2, all game data, gem and item icons, class
-                    and ascendancy portraits, and the passive skill tree are ©
+                    and ascendancy portraits, the passive skill tree, and the
+                    art of the tooltips, equipment and skills windows are ©
                     Grinding Gear Games. They are used here for a free,
                     non-commercial community tool, in line with GGG's fan
                     content terms. {appName} is not affiliated with, endorsed
@@ -76,11 +78,12 @@ export default function Credits() {
 
             <LegalSection heading="Data sources">
                 <p>
-                    Every piece of game data comes from Grinding Gear Games,
-                    with no third-party data sources. Gem, base-item, rune, and
-                    passive-tree data, the tree's sprite atlases, every gem and
-                    item icon, and all skill and rune descriptions are extracted
-                    directly from the game's own GGPK content files.
+                    Almost everything here comes straight from Grinding Gear
+                    Games' own files. The exceptions, unique item mods and
+                    market prices, are described below. Gem, base-item, rune,
+                    and passive-tree data, the tree's sprite atlases, every gem
+                    and item icon, and all skill and rune descriptions are
+                    extracted directly from the game's own GGPK content files.
                 </p>
                 <p>
                     Gem requirement values use Path of Building's{' '}
@@ -93,8 +96,8 @@ export default function Credits() {
                 <p>
                     A unique item's explicit mods aren't in GGG's data files -
                     the game composes them at runtime, not from the .dat tables
-                    everything else here is built from. The one exception to{' '}
-                    {appName}'s GGPK-only rule: unique mod lines are read from{' '}
+                    the rest of the game data here is built from. So unique mod
+                    lines are read from{' '}
                     <a
                         href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2"
                         target="_blank"
@@ -137,8 +140,7 @@ export default function Credits() {
                         poe2scout.com
                     </a>
                     . These are player-market values, not game data, so they
-                    don't come from GGG's files - GGG content stays the only
-                    source for everything else.
+                    don't come from GGG's files.
                 </p>
             </LegalSection>
 
@@ -165,7 +167,7 @@ export default function Credits() {
                     licensed under the MIT License; the full licence text is
                     kept alongside the redistributed files and is available in{' '}
                     <a
-                        href="https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2/blob/master/LICENSE"
+                        href="https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2/blob/main/LICENSE"
                         target="_blank"
                         rel="noreferrer"
                         className="link"

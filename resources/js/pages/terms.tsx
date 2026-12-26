@@ -5,12 +5,12 @@ export default function Terms() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Terms of Service" dated>
+        <LegalPage backdrop title="Terms of Service" updated="2026-12-26">
             <LegalSection heading="The short version">
                 <p>
-                    {appName} is a free, fan-made tool offered as-is. Use it,
-                    enjoy it, don't abuse it. By using it, you agree to the
-                    terms below.
+                    {appName} is a free, fan-made tool offered as-is, run by me,
+                    Vladislav Rajtmajer. Use it, enjoy it, don't abuse it. By
+                    using it, you agree to the terms below.
                 </p>
             </LegalSection>
 
