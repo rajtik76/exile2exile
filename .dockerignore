@@ -2,6 +2,7 @@
 /vendor/
 /node_modules/
 /public/build/
+/bootstrap/ssr/
 /public/hot
 /resources/js/actions/
 /resources/js/routes/

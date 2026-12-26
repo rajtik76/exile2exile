@@ -27,10 +27,13 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Ssr\SsrRenderFailed;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -116,11 +119,28 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->logSsrFailures();
 
         // Cache-busting stamp for the version-less /tree/current assets. publish.mjs
         // writes it on every data refresh; the root view emits it as a <meta> tag the
         // frontend appends as ?v= to tree URLs, so a refresh busts the immutable cache.
         view()->share('treeAssetVersion', $this->treeAssetVersion());
+    }
+
+    /**
+     * A failed server render falls back to the browser silently, so log it: once per
+     * page and kind of failure in ten minutes, as an outage fails every visit. The page's
+     * URL and props stay out of the log, they can carry an edit token.
+     */
+    protected function logSsrFailures(): void
+    {
+        Event::listen(function (SsrRenderFailed $failure): void {
+            $key = "ssr-failure:{$failure->component()}:{$failure->type->value}";
+
+            if ($this->app->make(Cache::class)->add($key, true, now()->addMinutes(10))) {
+                Log::error("Server render of {$failure->component()} failed: {$failure->error}");
+            }
+        });
     }
 
     /**

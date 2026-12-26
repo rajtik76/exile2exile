@@ -8,9 +8,10 @@ itself.
 ## Big picture
 
 The app is a Laravel 13 backend with an Inertia v3 / React 19 frontend - a
-server-routed SPA, no separate API layer. There is no user authentication:
-planning, importing and sharing builds are guest actions, keyed by slugs and
-edit tokens instead of accounts.
+server-routed SPA, no separate API layer. In production a Node process next to
+PHP renders the first visit to HTML; when it fails, the browser renders the
+page. There is no user authentication: planning, importing and sharing builds
+are guest actions, keyed by slugs and edit tokens instead of accounts.
 
 All PoE2 game data the app serves (passive tree, items, gems, runes, icons) is
 read from an extracted GGPK release behind the `current` symlink; nothing is

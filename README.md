@@ -86,7 +86,7 @@ page documents the API.
 
 - **Backend:** Laravel 13, PHP 8.4
 - **Database/cache/queue:** PostgreSQL, Redis
-- **Frontend:** Inertia v3, React 19, TypeScript, Tailwind v4, shadcn/ui, Vite
+- **Frontend:** Inertia v3, React 19, TypeScript, Tailwind v4, shadcn/ui, Vite, server-side rendering
 - **Tests:** Pest 5 (Unit/Feature/Contract), Vitest, E2E via Pest's Browser plugin (Playwright)
 - Built on Laravel's React starter kit.
 - **AI-assisted:** written with the help of AI coding tools. I review every change and take responsibility for all of it.

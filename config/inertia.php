@@ -15,8 +15,12 @@ return [
     */
 
     'ssr' => [
-        'enabled' => true,
+        'enabled' => (bool) env('INERTIA_SSR_ENABLED', true),
         'url' => 'http://127.0.0.1:13714',
+
+        // Seconds to wait for a render before the page goes out for the browser to render.
+        'timeout' => 3,
+
         // 'bundle' => base_path('bootstrap/ssr/ssr.mjs'),
 
     ],

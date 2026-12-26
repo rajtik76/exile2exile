@@ -123,7 +123,12 @@
         @isset($meta['alternateMarkdown'])
             <div class="sr-only">
                 @empty($summary)
-                    <h1>{{ $meta['title'] }}</h1>
+                    {{-- The other pages render an h1 of their own. --}}
+                    @if ($page['component'] === 'tree/shared')
+                        <h1>{{ $meta['title'] }}</h1>
+                    @else
+                        <p>{{ $meta['title'] }}</p>
+                    @endif
                     <p>{{ $meta['description'] }}</p>
                 @endempty
                 <p>The whole build as Markdown, readable without JavaScript: <a href="{{ $meta['alternateMarkdown'] }}">{{ $meta['alternateMarkdown'] }}</a></p>

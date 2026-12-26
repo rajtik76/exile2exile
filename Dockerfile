@@ -28,7 +28,7 @@ ARG VITE_CONTACT_EMAIL
 
 # Cache mount: Fontin is downloaded only when its pinned hash changes.
 RUN --mount=type=cache,id=fontin,target=/app/resources/fonts/fontin \
-    npm ci --no-audit --no-fund && npm run build
+    npm ci --no-audit --no-fund && npm run build:ssr
 
 # Runtime. No composer and no app node_modules - but node and npm stay: the
 # GGPK extractor (tools/poe-data-extract) runs inside this container whenever
@@ -55,6 +55,7 @@ WORKDIR /app
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=assets /app/public/build ./public/build
+COPY --from=assets /app/bootstrap/ssr ./bootstrap/ssr
 
 # Installed here rather than in a build stage so the native sharp binary
 # matches this image's libc. Exactly the committed lockfile, so the

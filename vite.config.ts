@@ -6,7 +6,10 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+    // The production image has no node_modules, so the built SSR bundle carries its
+    // packages itself. The dev server must keep them external: it cannot run CommonJS.
+    ssr: command === 'build' ? { noExternal: true } : {},
     resolve: {
         // The @poe2-toolkit/tree-react package declares react as a peer
         // dependency; dedupe keeps a single React instance so hooks don't see a
@@ -39,4 +42,4 @@ export default defineConfig({
             formVariants: true,
         }),
     ],
-});
+}));

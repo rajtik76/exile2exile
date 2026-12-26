@@ -296,6 +296,16 @@ test('the pages link to their markdown in the head and in the body', function (C
     'old tree' => [fn () => markdownSharedTree(['game_patch' => olderEraPatch()]), 'shared.show', 'shared.markdown'],
 ]);
 
+test('the hidden heading is left to the pages that show none of their own', function (Closure $make, string $page, bool $hasHiddenHeading) {
+    $content = (string) $this->get(route($page, $make()))->assertOk()->getContent();
+
+    expect(str_contains($content, '<h1>'))->toBe($hasHiddenHeading);
+})->with([
+    'guide' => [fn () => markdownPlan(), 'planner.show', false],
+    'tree' => [fn () => markdownSharedTree(), 'shared.show', true],
+    'old tree without its data' => [fn () => markdownSharedTree(['game_patch' => olderEraPatch()]), 'shared.show', false],
+]);
+
 test('a page answers in markdown a client that asks for it before html', function (Closure $make, string $page, string $heading, string $accept, bool $isMarkdown) {
     $response = $this->get(route($page, $make()), ['Accept' => $accept])->assertOk();
 

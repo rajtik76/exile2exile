@@ -103,7 +103,7 @@ jobs:
         uses: ./.github/actions/fontin-cache
 
       - name: Build Assets
-        run: npm run build
+        run: npm run build:ssr
 
       - name: Lint (eslint)
         run: npm run lint:check
