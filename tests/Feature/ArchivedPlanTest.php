@@ -293,3 +293,25 @@ test('converting a guide keeps a modifier that only a socketed rune makes room f
     'with the rune' => [[['type' => 'rune', 'id' => 'Roomy Rune']], 2],
     'without it' => [[], 1],
 ]);
+
+test('converting a guide clamps the other values of a unique mod one of which was past its range', function () {
+    $plan = archivedEraPlan();
+    $data = $plan->data;
+    $data['sections']['act-2']['items']['slots']['body']['uniqueMods'][0]['values'] = [18, 45];
+    $plan->update(['data' => $data]);
+
+    $coldDamage = static fn (int $min, int $max): string => (string) json_encode(['UniqueIncreasedLife1' => [
+        'domain' => 'Item', 'generationType' => 'Unique', 'level' => 1,
+        'stats' => ["Adds ({$min}-{$max}) to (30-40) Cold damage"],
+        'rolls' => [['stat' => 'cold_min', 'min' => $min, 'max' => $max], ['stat' => 'cold_max', 'min' => 30, 'max' => 40]],
+    ]]);
+    File::put(config()->string('poe.data.releases_root').'/archive/4.4.3.1/resources/poe2/ggpk/unique_mods.json', $coldDamage(10, 20));
+    Storage::disk('game-data')->put('resources/poe2/ggpk/unique_mods.json', $coldDamage(5, 10));
+
+    $this->get(route('planner.convert', $plan))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('plan.sections.act-2.items.slots.body.uniqueMods', [['id' => 'UniqueIncreasedLife1', 'values' => [10, 45]]])
+            ->where('conversion.gear.changed.1.after', '10 / 45')
+        );
+});

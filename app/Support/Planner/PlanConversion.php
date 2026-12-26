@@ -316,9 +316,18 @@ final class PlanConversion
                 continue;
             }
 
+            $clamped = $this->clamp($values, $rolls);
+            $before = $previous[$id] ?? [];
+
             // A value already past its range is a real item's own: no patch changed it.
-            $wasPast = isset($previous[$id]) && $this->clamp($values, $previous[$id]) !== $values;
-            $clamped = $wasPast ? $values : $this->clamp($values, $rolls);
+            if (count($before) === count($clamped)) {
+                $clamped = array_map(
+                    static fn (int|float $kept, mixed $value, array $roll): int|float => (is_int($value) || is_float($value)) && ($value < $roll['min'] || $value > $roll['max']) ? $value : $kept,
+                    $clamped,
+                    $values,
+                    $before,
+                );
+            }
 
             if ($clamped !== $values) {
                 $this->change('uniqueMod', $id, implode(' / ', $values), implode(' / ', $clamped), $phase);
