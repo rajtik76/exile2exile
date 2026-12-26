@@ -11,6 +11,7 @@ import {
     skillLines,
     textSources,
     UNKNOWN_ITEM,
+    withQualityType,
     withRawValues,
 } from '@/lib/itemTooltip';
 import type { ModInfo } from '@/lib/modLines';
@@ -208,4 +209,38 @@ test('the skill lines are those the tooltip draws, none before its data loads', 
         ),
     ).toEqual(['Grants Skill: Level 5 Raise Husk']);
     expect(skillLines(source, null)).toEqual([]);
+});
+
+test("a catalyst's quality raises the mods of its tags, a line known only as text as it is", () => {
+    const source = {
+        name: 'Gold Amulet',
+        item: UNKNOWN_ITEM,
+        mods: {
+            'text:Odd line': {
+                name: null,
+                generationType: 'Unique',
+                level: 0,
+                stats: ['Odd line'],
+                rolls: [],
+            },
+        },
+        quality: 20,
+        qualityKey: 'JewelleryQualityMana',
+    };
+    const type = {
+        name: 'Quality (Mana Modifiers)',
+        catalyst: 'Neural Catalyst',
+        itemClasses: ['Amulet'],
+        tags: ['mana'],
+        implicits: true,
+        explicits: true,
+    };
+
+    expect(withQualityType(source, null)).not.toHaveProperty('qualityType');
+    expect(
+        withQualityType(source, { JewelleryQualityMana: type }),
+    ).toMatchObject({
+        qualityType: type,
+        mods: { 'text:Odd line': { tagIds: [] } },
+    });
 });

@@ -29,7 +29,15 @@ import type {
     TooltipNode,
 } from '@poe2-toolkit/tooltip-core';
 
-export type RefType = 'gem' | 'rune' | 'unique' | 'notable' | 'base';
+export type RefType =
+    | 'gem'
+    | 'rune'
+    | 'unique'
+    | 'notable'
+    | 'base'
+    // What an item's enchantments name: the mod, and the passive one instils.
+    | 'enchant'
+    | 'passive';
 
 export interface PlanReference {
     type: RefType;
@@ -55,6 +63,8 @@ export interface PlanReference {
     definition?: UniqueDefinition | null;
     /** The mods a unique's definition names, as mod-extractor writes them. */
     uniqueMods?: Record<string, UniqueModRecord>;
+    /** An enchantment's mod, as mod-extractor writes it. */
+    enchant?: UniqueModRecord;
     /** The gems a unique's definition's skill lines name, by gem-extractor's key. */
     gems?: Record<string, TooltipSkillGem>;
     /** The bases a unique's options put it on (its definition's first), as tooltip-core and item-core read them. */

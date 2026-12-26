@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner;
 
+use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\GemCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
@@ -122,6 +123,17 @@ final class PlanReferences
                 foreach (is_array($slot['jewels'] ?? null) ? $slot['jewels'] : [] as $jewel) {
                     if (is_array($jewel) && is_string($jewel['base']['id'] ?? null)) {
                         $refs[] = ['type' => 'base', 'id' => $jewel['base']['id']];
+                    }
+                }
+
+                // An enchantment names its mod, an instilled notable's the passive too.
+                foreach (is_array($slot['enchants'] ?? null) ? $slot['enchants'] : [] as $enchant) {
+                    if (is_array($enchant) && is_string($enchant['id'] ?? null)) {
+                        $refs[] = ['type' => 'enchant', 'id' => $enchant['id']];
+
+                        if (in_array($enchant['id'], EnchantCatalog::INSTILLED, true) && is_int($enchant['values'][0] ?? null)) {
+                            $refs[] = ['type' => 'passive', 'id' => (string) $enchant['values'][0]];
+                        }
                     }
                 }
 

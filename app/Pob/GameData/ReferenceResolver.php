@@ -16,7 +16,7 @@ use App\Pob\TextSearch;
  * @phpstan-import-type ImplicitMod from ItemCatalog
  * @phpstan-import-type TooltipItem from ItemCatalog
  *
- * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, variant?: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item?: TooltipItem|null, implicitMods?: array<string, ImplicitMod>, node?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
+ * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, variant?: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item?: TooltipItem|null, implicitMods?: array<string, ImplicitMod>, node?: array<string, mixed>, enchant?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
  */
 final readonly class ReferenceResolver
 {
@@ -27,6 +27,7 @@ final readonly class ReferenceResolver
         private UniqueCatalog $uniques,
         private NotableCatalog $notables,
         private UniqueModCatalog $uniqueMods,
+        private EnchantCatalog $enchants,
     ) {}
 
     /**
@@ -150,7 +151,8 @@ final readonly class ReferenceResolver
 
     /**
      * Resolve a single reference token (type + id) to its display data, or null when
-     * the id is unknown or the type is unsupported.
+     * the id is unknown or the type is unsupported. An `enchant` (by mod id) and the
+     * `passive` one instils (by skill id) are what an item's enchantments name.
      *
      * @return ReferenceEntry|null
      */
@@ -166,6 +168,12 @@ final readonly class ReferenceResolver
             'notable' => ($node = $this->notables->all()[$id] ?? null) !== null
                 ? $this->notableReference($id, $node)
                 : null,
+            'enchant' => ($record = $this->enchants->record($id)) !== null
+                ? self::plainReference('enchant', $id, implode("\n", $record['stats'])) + ['enchant' => $record]
+                : null,
+            'passive' => ($name = $this->enchants->passive((int) $id)) !== null
+                ? self::plainReference('passive', $id, $name)
+                : null,
             'unique' => $this->knowsUnique($id)
                 ? $this->uniqueReference($id)
                 : null,
@@ -174,6 +182,16 @@ final readonly class ReferenceResolver
                 : null,
             default => null,
         };
+    }
+
+    /**
+     * A reference with nothing but its name.
+     *
+     * @return array{type: string, id: string, name: string, icon: null, category: null, color: null, tags: list<string>, tooltip: null, flavour: null, twoHanded: bool, implicits: list<string>, sprite: null}
+     */
+    private static function plainReference(string $type, string $id, string $name): array
+    {
+        return ['type' => $type, 'id' => $id, 'name' => $name, 'icon' => null, 'category' => null, 'color' => null, 'tags' => [], 'tooltip' => null, 'flavour' => null, 'twoHanded' => false, 'implicits' => [], 'sprite' => null];
     }
 
     /**

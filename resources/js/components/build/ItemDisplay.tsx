@@ -4,13 +4,14 @@ import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { useGemTooltip } from '@/lib/gemTooltip';
-import { withRawValues } from '@/lib/itemTooltip';
+import { withQualityType, withRawValues } from '@/lib/itemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
     useBones,
     useModLadders,
+    useQualityTypes,
     useStatDescriptions,
     useTooltipData,
 } from '@/lib/tooltipData';
@@ -369,6 +370,7 @@ export function ItemCard({
 }) {
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
+    const qualityTypes = useQualityTypes(item.tooltip.qualityKey !== undefined);
     const gemTooltip = useGemTooltip(tooltipData);
     // The ladders and the bones load the first time the advanced view shows; until then no tiers.
     const modLadders = useModLadders(advanced);
@@ -382,7 +384,10 @@ export function ItemCard({
             return buildTooltip(
                 {
                     kind: 'item',
-                    ...withRawValues(item.tooltip, descriptions),
+                    ...withRawValues(
+                        withQualityType(item.tooltip, qualityTypes),
+                        descriptions,
+                    ),
                     descriptions,
                     advanced,
                     modLadders: modLadders ?? undefined,
@@ -395,7 +400,15 @@ export function ItemCard({
 
             return null;
         }
-    }, [item.tooltip, tooltipData, descriptions, advanced, modLadders, bones]);
+    }, [
+        item.tooltip,
+        tooltipData,
+        descriptions,
+        qualityTypes,
+        advanced,
+        modLadders,
+        bones,
+    ]);
 
     if (tooltip && tooltipData) {
         return (

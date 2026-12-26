@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
@@ -117,6 +118,14 @@ abstract class PlanRequest extends FormRequest
             'sections.*.items.slots.*.name' => ['nullable', 'string', 'max:'.PlanSchema::MAX_ITEM_NAME_LENGTH],
             'sections.*.items.slots.*.corrupted' => ['nullable', 'boolean'],
             'sections.*.items.slots.*.sanctified' => ['nullable', 'boolean'],
+            'sections.*.items.slots.*.mirrored' => ['nullable', 'boolean'],
+            'sections.*.items.slots.*.foil' => ['nullable', 'boolean'],
+            'sections.*.items.slots.*.qualityType' => ['nullable', 'string', 'max:80'],
+            // What was put on the item over its own mods, by mod id at raw values.
+            'sections.*.items.slots.*.enchants' => ['nullable', 'array', 'max:12'],
+            'sections.*.items.slots.*.enchants.*.id' => ['required', 'string', 'max:120'],
+            'sections.*.items.slots.*.enchants.*.values' => ['nullable', 'array', 'max:8'],
+            'sections.*.items.slots.*.enchants.*.values.*' => ['numeric', 'between:'.self::MOD_VALUE_BOUNDS],
             'sections.*.items.slots.*.baseVariant' => ['nullable', 'string', 'max:80'],
             // The jewels in an item's jewel sockets: each empty, or a jewel base with its
             // affixes, the same frozen snapshots as an item's `stats`.
@@ -269,10 +278,13 @@ abstract class PlanRequest extends FormRequest
                         ($item['corrupted'] ?? false) === true,
                         self::baseImplicitRolls($item, $icons),
                         is_numeric($item['itemLevel'] ?? null) ? (int) $item['itemLevel'] : null,
+                        ($item['base']['type'] ?? null) === 'base' && is_string($item['base']['id'] ?? null) ? $item['base']['id'] : null,
                     ),
                     ...self::uniqueModErrors($item, $icons),
                     ...self::jewelErrors($item, $icons, $catalogue),
                     ...self::baseVariantErrors($item, $icons),
+                    ...self::enchantErrors($item, $icons),
+                    ...self::qualityTypeErrors($item, $icons),
                 ];
 
                 $priority = $item['priority'] ?? null;
@@ -328,6 +340,54 @@ abstract class PlanRequest extends FormRequest
     }
 
     /**
+     * Each enchantment is one the game has, with a value per roll; an instilled one names a
+     * notable. Where it goes is not checked: a real item is the proof of it.
+     *
+     * @param  array<array-key, mixed>  $item
+     * @return list<string>
+     */
+    private static function enchantErrors(array $item, IconResolver $icons): array
+    {
+        $errors = [];
+        $seen = [];
+
+        foreach (is_array($item['enchants'] ?? null) ? $item['enchants'] : [] as $enchant) {
+            $id = is_array($enchant) && is_string($enchant['id'] ?? null) ? $enchant['id'] : '';
+            $values = is_array($enchant['values'] ?? null) ? array_values($enchant['values']) : [];
+            $record = $icons->enchants()->record($id);
+            $instilled = in_array($id, EnchantCatalog::INSTILLED, true);
+
+            if ($record === null || isset($seen[$id]) || count($values) !== count($record['rolls']) || ($instilled && $icons->enchants()->passive((int) $values[0]) === null)) {
+                $errors[] = 'An enchantment is not one the game has.';
+            }
+
+            $seen[$id] = true;
+        }
+
+        return array_values(array_unique($errors));
+    }
+
+    /**
+     * A Catalyst's quality is of a kind the item's class takes.
+     *
+     * @param  array<array-key, mixed>  $item
+     * @return list<string>
+     */
+    private static function qualityTypeErrors(array $item, IconResolver $icons): array
+    {
+        $type = $item['qualityType'] ?? null;
+
+        if (! is_string($type) || $type === '') {
+            return [];
+        }
+
+        $classes = $icons->enchants()->qualityTypes()[$type]['itemClasses'] ?? [];
+        $class = self::handKind($item, $icons)['itemClass'] ?? null;
+
+        return in_array($class, $classes, true) ? [] : ['This item does not take that catalyst.'];
+    }
+
+    /**
      * The stats the mods of a phase's uniques roll.
      *
      * @param  array<array-key, mixed>  $slots
@@ -339,14 +399,17 @@ abstract class PlanRequest extends FormRequest
 
         foreach ($slots as $item) {
             $base = is_array($item) ? ($item['base'] ?? null) : null;
-            $mods = is_array($item) ? ($item['uniqueMods'] ?? null) : null;
+            $definition = is_array($base) && ($base['type'] ?? null) === 'unique' && is_string($base['id'] ?? null) ? $icons->uniqueDefinition($base['id']) : null;
 
-            if (! is_array($base) || ($base['type'] ?? null) !== 'unique' || ! is_string($base['id'] ?? null) || ! is_array($mods)) {
+            if ($definition === null) {
                 continue;
             }
 
-            $ids = array_flip(array_filter(array_column($mods, 'id'), is_string(...)));
-            $records = array_intersect_key($icons->uniqueModRecords($icons->uniqueDefinition($base['id']) ?? []), $ids);
+            // Its definition's at its options picked: the editor stores only the mods whose
+            // values the author set.
+            $picks = UniquePicks::valid(is_array($item['picks'] ?? null) ? $item['picks'] : [], $definition);
+            $lines = [...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)];
+            $records = array_intersect_key($icons->uniqueModRecords($definition), array_flip(array_filter(array_column($lines, 'id'), is_string(...))));
 
             foreach ($records as $record) {
                 $stats = [...$stats, ...array_column($record['rolls'] ?? [], 'stat')];
@@ -588,7 +651,7 @@ abstract class PlanRequest extends FormRequest
             $stats = is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [];
             $rarity = PlanItemSchema::rarityOf(['type' => 'base', 'id' => $id], $stats, $jewel['rarity'] ?? null);
 
-            array_push($errors, ...$catalogue->modErrors($rarity, $stats, $icons->itemModDomain($id), $icons->itemTags($id), 'Jewel', implicitRolls: $icons->itemImplicitRolls($id)));
+            array_push($errors, ...$catalogue->modErrors($rarity, $stats, $icons->itemModDomain($id), $icons->itemTags($id), 'Jewel', implicitRolls: $icons->itemImplicitRolls($id), base: $id));
         }
 
         return $errors;

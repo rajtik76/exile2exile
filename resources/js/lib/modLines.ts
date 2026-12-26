@@ -43,6 +43,8 @@ export interface ModInfo {
      * null for data from before the catalogue said (the scale is unknown).
      */
     rawRolls?: ModRoll[] | null;
+    /** Its tags by id: what a Catalyst's quality raises it by. */
+    tagIds?: string[];
     /** Mutual-exclusion group ids - two mods sharing one cannot both be on an item. */
     families: string[];
     /**

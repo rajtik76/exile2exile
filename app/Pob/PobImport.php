@@ -35,6 +35,15 @@ final class PobImport implements BuildDecoder
     /** Most modifiers read of one item: several times the most a real one has, so junk text stays cheap to match. */
     private const int MAX_ITEM_MODS = 250;
 
+    /** Most affixes and most runes an item names: a real one has up to seven and six. */
+    private const int MAX_ITEM_PARTS = 20;
+
+    /** Most items read as equipped: a character has some twenty, jewels in them included. */
+    private const int MAX_EQUIPPED = 100;
+
+    /** The quality PoB counts a catalyst at whose own it does not know. */
+    private const int CATALYST_QUALITY = 20;
+
     public function __construct(
         private ?IconResolver $icons = null,
         private ?ClassCatalog $classes = null,
@@ -423,6 +432,10 @@ final class PobImport implements BuildDecoder
         $equipped = [];
 
         foreach ($itemSet->Slot as $slot) {
+            if (count($equipped) >= self::MAX_EQUIPPED) {
+                break;
+            }
+
             $itemId = (int) ($slot['itemId'] ?? 0);
 
             if ($itemId === 0 || ! isset($itemsById[$itemId])) {
@@ -466,7 +479,9 @@ final class PobImport implements BuildDecoder
 
         $rarity = strtoupper($this->stripPrefix($lines[0] ?? '', 'Rarity:'));
         // PoB's word for a foil unique.
-        $rarity = $rarity === 'RELIC' ? 'UNIQUE' : $rarity;
+        $foil = $rarity === 'RELIC';
+        $rarity = $foil ? 'UNIQUE' : $rarity;
+        $catalyst = $this->textMeta($lines, 'Catalyst:');
         $name = $lines[1] ?? '';
         $baseType = new ItemBaseNames($this->icons())->baseType($rarity, $name, $lines[2] ?? '');
         $requirements = $this->icons()->itemRequirements($baseType);
@@ -562,7 +577,7 @@ final class PobImport implements BuildDecoder
             requiredIntelligence: ($requirements['int'] ?? 0) > 0 ? $requirements['int'] : null,
             // The item's computed defensive properties (base + quality + affixes), as PoB
             // renders them - the same numbers the game tooltip shows. Block carries a "%".
-            quality: $this->intMeta($lines, 'Quality:'),
+            quality: $catalyst === null ? $this->intMeta($lines, 'Quality:') : $this->intMeta($lines, 'CatalystQuality:') ?? self::CATALYST_QUALITY,
             armour: $this->intMeta($lines, 'Armour:'),
             evasion: $this->intMeta($lines, 'Evasion:'),
             energyShield: $this->intMeta($lines, 'Energy Shield:'),
@@ -572,6 +587,9 @@ final class PobImport implements BuildDecoder
             sanctified: in_array('Sanctified', $rawModLines, true),
             affixes: $this->parseAffixes($lines),
             enchants: $enchants,
+            mirrored: in_array('Mirrored', $rawModLines, true),
+            foil: $foil,
+            qualityKind: $catalyst,
         );
     }
 
@@ -621,6 +639,10 @@ final class PobImport implements BuildDecoder
         $affixes = [];
 
         foreach ($lines as $line) {
+            if (count($affixes) >= self::MAX_ITEM_PARTS) {
+                break;
+            }
+
             if (preg_match('/^(?:Prefix|Suffix): ((?:\{[^}]*\})*)(\w+)$/', $line, $match) !== 1 || $match[2] === 'None') {
                 continue;
             }
@@ -658,6 +680,10 @@ final class PobImport implements BuildDecoder
                     continue;
                 }
 
+                if (count($runes) >= self::MAX_ITEM_PARTS) {
+                    return $runes;
+                }
+
                 $data = $this->icons()->runeData($name);
 
                 $runes[] = [
@@ -682,9 +708,19 @@ final class PobImport implements BuildDecoder
      */
     private function intMeta(array $lines, string $prefix): ?int
     {
+        $value = $this->textMeta($lines, $prefix);
+
+        return $value === null ? null : (int) $value;
+    }
+
+    /**
+     * @param  list<string>  $lines
+     */
+    private function textMeta(array $lines, string $prefix): ?string
+    {
         foreach ($lines as $line) {
             if (str_starts_with($line, $prefix)) {
-                return (int) trim($this->stripPrefix($line, $prefix));
+                return trim($this->stripPrefix($line, $prefix));
             }
         }
 

@@ -18,7 +18,8 @@ import type { ItemMod, ItemPlan, ItemProps, JewelPlan } from '@/types/planner';
 /**
  * The item with its invariants restored: mods grouped prefixes-first (stable
  * within each type), the stored rarity raised to what the base and mods need, by
- * what a magic item of its base takes (`magic`), and Sanctified on a rare item only. Every editor mutation flows through this.
+ * what a magic item of its base takes (`magic`), Sanctified on a rare item only and Foil on
+ * a unique only. Every editor mutation flows through this.
  */
 export function normalizeItem(item: ItemPlan, magic?: MagicCaps): ItemPlan {
     const rank = (stat: ItemMod): number =>
@@ -33,6 +34,7 @@ export function normalizeItem(item: ItemPlan, magic?: MagicCaps): ItemPlan {
         stats,
         rarity,
         ...(item.sanctified && rarity !== 'rare' ? { sanctified: false } : {}),
+        ...(item.foil && rarity !== 'unique' ? { foil: false } : {}),
     };
 }
 
@@ -60,6 +62,9 @@ export function withBasePicked(
         // A new pick starts on each choice's first option, its jewel sockets empty.
         picks: {},
         jewels: [],
+        // What was put on the old one stays with it.
+        enchants: [],
+        qualityType: null,
         props: picked.armour
             ? {
                   ...item.props,

@@ -1,6 +1,7 @@
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import {
     affixLimits,
+    enchantLimits,
     jewelSocketLimit,
     qualityLimit,
     socketLimit,
@@ -8,6 +9,7 @@ import {
 } from '@poe2-toolkit/item-core';
 import type {
     CoreAugment,
+    EnchantLimits,
     ItemInstance,
     ItemMod,
     ItemRarity,
@@ -27,7 +29,7 @@ import type {
     TooltipMod,
     TooltipSkillGem,
 } from '@poe2-toolkit/tooltip-core';
-import { plannedRawValues, tooltipMod } from '@/lib/itemTooltip';
+import { itemEnchants, plannedRawValues, tooltipMod } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
 import { refKey } from '@/lib/planReferences';
 import type {
@@ -234,6 +236,8 @@ export function equipmentData(
             }
         }
 
+        Object.assign(data.mods, itemEnchants(item, map).mods);
+
         for (const socket of item.sockets) {
             const rune = socket ? map[refKey('rune', socket.id)] : undefined;
 
@@ -268,6 +272,29 @@ export function itemInstance(
     map: ReferenceMap,
     mods: ModMap,
     descriptions: readonly StatDescriptions[] | null = null,
+): ItemInstance | null {
+    const instance = ownInstance(item, map, mods, descriptions);
+    const { enchants } = itemEnchants(item, map);
+
+    return (
+        instance && {
+            ...instance,
+            ...(item.qualityType && instance.quality
+                ? { qualityType: item.qualityType }
+                : {}),
+            ...(item.mirrored ? { mirrored: true } : {}),
+            ...(item.foil && instance.unique ? { foil: true } : {}),
+            ...(enchants.length > 0 ? { enchants } : {}),
+        }
+    );
+}
+
+/** The item with its own mods alone. */
+function ownInstance(
+    item: ItemPlan,
+    map: ReferenceMap,
+    mods: ModMap,
+    descriptions: readonly StatDescriptions[] | null,
 ): ItemInstance | null {
     const names = instanceNames(item, map);
 
@@ -386,6 +413,20 @@ function socketData(data: EquipmentData): EquipmentData & SocketData {
             ),
         ) as Record<string, DollRune & CoreAugment>,
     };
+}
+
+/** The most enchantments of each kind the item may have (item-core's `enchantLimits`); null for one without a known base. */
+export function itemEnchantLimits(
+    item: ItemPlan,
+    map: ReferenceMap,
+    mods: ModMap,
+): EnchantLimits | null {
+    const instance = itemInstance(item, map, mods);
+
+    return (
+        instance &&
+        enchantLimits(socketData(equipmentData([item], map, mods)), instance)
+    );
 }
 
 /** A jewel as an item: the jewel's base with its affixes, nothing else. */

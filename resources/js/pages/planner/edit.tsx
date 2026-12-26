@@ -44,6 +44,7 @@ import {
 } from '@/lib/classCatalog';
 import { xsrfToken } from '@/lib/csrf';
 import { useLoadedGameData } from '@/lib/gameEra';
+import { enchantRefs } from '@/lib/itemTooltip';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
@@ -480,7 +481,7 @@ function PlannerEdit({
             ),
         ];
 
-        // References come from text tokens, equipment slots (base, runes, jewels) and gems.
+        // References come from text tokens, equipment slots (base, runes, jewels, enchantments) and gems.
         const slotRefs = Object.values(sections).flatMap((section) =>
             Object.values(section.items?.slots ?? {}).flatMap((item) => [
                 ...(item.base ? [item.base] : []),
@@ -488,6 +489,7 @@ function PlannerEdit({
                 ...(item.jewels ?? []).flatMap((jewel) =>
                     jewel ? [jewel.base] : [],
                 ),
+                ...enchantRefs(item),
             ]),
         );
         const gemRefs = Object.values(sections).flatMap((section) =>

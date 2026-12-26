@@ -122,6 +122,14 @@ export interface ItemPlan {
     name: string;
     /** Whether the item is Corrupted (author-toggled or carried over from a PoB import). */
     corrupted: boolean;
+    /** Whether the item is a mirrored copy. */
+    mirrored?: boolean;
+    /** Whether a unique is in its foil version. */
+    foil?: boolean;
+    /** The kind of its quality a Catalyst gave: a key of item-extractor's `qualityTypes`; null for plain quality. */
+    qualityType?: string | null;
+    /** What was put on it over its own mods, by mod id at raw values: a corruption's, an instilled notable (its skill id the value). */
+    enchants?: UniqueModValue[];
     /** Whether the item is Sanctified: each of its mods may roll 78% to 122% of its range. */
     sanctified?: boolean;
     /**

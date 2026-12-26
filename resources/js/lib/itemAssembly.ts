@@ -17,6 +17,7 @@ import { isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
 import type { Bone, ModSource } from '@poe2-toolkit/mod-extractor/rolls';
 import { augmentsFromLines } from '@poe2-toolkit/tooltip-core';
 import type { ItemInstanceData } from '@poe2-toolkit/tooltip-core';
+import type { QualityTypes } from '@/lib/itemTooltip';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import { equipmentData, itemInstance } from '@/lib/paperdoll';
 import type { ReferenceMap } from '@/lib/planReferences';
@@ -57,6 +58,10 @@ export function itemParts(instance: ItemInstance): ItemParts {
         ...(instance.corrupted ? { corrupted: true } : {}),
         ...(instance.sanctified ? { sanctified: true } : {}),
         ...(instance.exceptional ? { exceptional: true } : {}),
+        ...(instance.mirrored ? { mirrored: true } : {}),
+        ...(instance.foil ? { foil: true } : {}),
+        ...(instance.qualityType ? { qualityType: instance.qualityType } : {}),
+        ...(instance.enchants ? { enchants: instance.enchants } : {}),
         ...(instance.implicits ? { implicits: instance.implicits } : {}),
         ...(instance.explicits ? { explicits: instance.explicits } : {}),
         sockets: instance.sockets,
@@ -73,7 +78,8 @@ export function itemParts(instance: ItemInstance): ItemParts {
 /**
  * What does not fit in a planned item by the game's rules, or null where it cannot be
  * checked: no known base, a mod whose data does not say where it rolls (an older era's), a
- * desecrated mod before the bones that put it there are loaded.
+ * desecrated mod before the bones that put it there are loaded, a Catalyst's quality before
+ * its kinds are.
  */
 export function itemProblems(
     item: ItemPlan,
@@ -81,10 +87,11 @@ export function itemProblems(
     mods: ModMap,
     descriptions: readonly StatDescriptions[] | null,
     bones: readonly Bone[] | null,
+    qualityTypes: QualityTypes | null = null,
 ): readonly ItemProblem[] | null {
     const instance = itemInstance(item, map, mods, descriptions);
 
-    if (!instance) {
+    if (!instance || (instance.qualityType && !qualityTypes)) {
         return null;
     }
 
@@ -96,6 +103,7 @@ export function itemProblems(
         mods: { ...equipment.mods },
         modSources: [] as ModSource[],
         ...(bones ? { bones } : {}),
+        ...(qualityTypes ? { qualityTypes } : {}),
     } as unknown as AssembleData & {
         mods: Record<string, AssembleMod>;
         modSources: ModSource[];
@@ -121,10 +129,20 @@ export function itemProblems(
         );
     }
 
-    try {
-        assembleItem(data, itemParts(instance));
+    const problems: ItemProblem[] = [];
 
-        return [];
+    try {
+        // What a real item has from before a patch, or by a corruption, stands past its
+        // roll; an affix the author picks does not.
+        assembleItem(data, itemParts(instance), {
+            onLegacyValue: (problem) => {
+                if (!instance.unique && problem.part === 'explicit') {
+                    problems.push(problem);
+                }
+            },
+        });
+
+        return problems;
     } catch (error) {
         if (error instanceof ItemPartsError) {
             return error.problems;
@@ -197,6 +215,9 @@ const PROBLEMS: Record<string, string> = {
     only: 'is not the kind this item takes',
     'not-jewel': 'is not a jewel',
     'not-rare': 'needs a rare item',
+    'not-unique': 'needs a unique item',
+    'not-corrupted': 'needs a corrupted item',
+    'not-enchant': 'is no enchantment',
 };
 
 /** The lines of the mods a problem can name: the catalogue's, a unique's own. */
@@ -210,6 +231,10 @@ function partName(problem: ItemProblem, mods: ModLines): string {
         case 'explicit':
         case 'implicit':
             return `Modifier "${text ?? problem.id}"`;
+        case 'enchant':
+            return `Enchantment "${text || problem.id}"`;
+        case 'qualityType':
+            return 'Catalyst';
         case 'socket':
             return `Rune "${problem.id}"`;
         case 'jewel':

@@ -23,6 +23,7 @@ vi.mock('@/lib/tooltipData', async () => {
         useStatDescriptions: () => fixture.NO_STAT_DESCRIPTIONS,
         useModLadders: () => null,
         useBones: () => null,
+        useQualityTypes: () => null,
         usePaperdollLayout: () => paperdollLayout(),
         tooltipArtUrl: (reference: string) => reference,
     };

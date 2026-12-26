@@ -105,6 +105,7 @@ class PlannerReferenceController extends Controller
                 augmentTags: $augmentTags,
                 desecratedTaken: $desecratedTaken,
                 itemLevel: isset($validated['itemLevel']) ? (int) $validated['itemLevel'] : null,
+                base: $hasBase ? $validated['base'] : null,
             ),
         ]);
     }
@@ -157,7 +158,7 @@ class PlannerReferenceController extends Controller
     {
         $validated = $request->validate([
             'refs' => ['array', 'max:400'],
-            'refs.*.type' => ['required', 'string', 'in:gem,rune,unique,base,notable'],
+            'refs.*.type' => ['required', 'string', 'in:gem,rune,unique,base,notable,enchant,passive'],
             'refs.*.id' => ['required', 'string', 'max:120'],
         ]);
 

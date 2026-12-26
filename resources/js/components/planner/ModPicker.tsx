@@ -23,6 +23,8 @@ interface ModTier {
     essence: boolean;
     /** Reaches the base only through the Kalguuran genesis tree, never naturally. */
     genesis: boolean;
+    /** Reaches a jewel only through a Liquid Emotion, never naturally. */
+    emotion: boolean;
     /** Reaches the base only through a tag a rune in its sockets gives it. */
     influence: boolean;
 }
@@ -60,6 +62,7 @@ const CRAFT_BADGES = [
     ['desecrated', 'Desecrated', '#b48fff'],
     ['essence', 'Essence', '#6fd3c7'],
     ['genesis', 'Genesis', '#9fd36f'],
+    ['emotion', 'Liquid Emotion', '#7fb2e5'],
     ['influence', 'Influence', '#e09a70'],
 ] as const;
 

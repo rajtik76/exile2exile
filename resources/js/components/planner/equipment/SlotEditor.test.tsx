@@ -9,11 +9,50 @@ import type { ReferenceMap } from '@/lib/planReferences';
 import { EQUIPMENT_SLOTS } from '@/types/planner';
 import type { ItemPlan } from '@/types/planner';
 
+/** A corruption's mod that goes on the items of a tag. */
+const corruption = vi.hoisted(() => (line: string, tag: string) => ({
+    name: null,
+    generationType: 'Corrupted',
+    domain: 'Item',
+    group: null,
+    tier: null,
+    level: 1,
+    stats: [line],
+    rolls: [{ stat: 'stat', min: 20, max: 30 }],
+    spawnWeights: [
+        { tag, weight: 1 },
+        ...(tag === 'default' ? [] : [{ tag: 'default', weight: 0 }]),
+    ],
+}));
+
+vi.mock('@/lib/tooltipData', async (original) => ({
+    ...(await original<object>()),
+    loadCorruptions: () =>
+        Promise.resolve({
+            CorruptionLife: corruption('+(20-30) to maximum Life', 'default'),
+            CorruptionBootsOnly: corruption('+(5-9)% Boot Speed', 'boots'),
+        }),
+    loadInstilledPassives: () =>
+        Promise.resolve([{ skill: 11184, name: 'Beef', stats: ['Beefy'] }]),
+    useQualityTypes: () => ({
+        JewelleryQualityMana: {
+            name: 'Quality (Mana Modifiers)',
+            catalyst: 'Neural Catalyst',
+            // A body armour takes none in the game: the editor asks the data alone.
+            itemClasses: ['Body Armour'],
+            tags: ['mana'],
+            implicits: true,
+            explicits: true,
+        },
+    }),
+}));
+
 const slot = EQUIPMENT_SLOTS.find((s) => s.key === 'body')!;
 
 const VEST = baseReference('Strider Vest', {
     itemClass: 'Body Armour',
     inventoryType: 'BodyArmour',
+    modDomain: 'Item',
 }).item!;
 
 const lifeMod = (id: string, min: number, max: number) => ({
@@ -76,6 +115,23 @@ const references: ReferenceMap = {
             ...lifeMod('UniqueLifeFire1', 1, 20),
             ...lifeMod('UniqueLifeCold1', 30, 40),
         },
+    },
+    [refKey('enchant', 'GrantedPassive')]: {
+        type: 'enchant',
+        id: 'GrantedPassive',
+        name: '',
+        enchant: {
+            name: null,
+            generationType: 'Unique',
+            level: 1,
+            stats: [],
+            rolls: [{ stat: 'mod_granted_passive_hash', min: 0, max: 0 }],
+        },
+    },
+    [refKey('passive', '11184')]: {
+        type: 'passive',
+        id: '11184',
+        name: 'Beef',
     },
     [refKey('base', 'Strider Vest')]: {
         type: 'base',
@@ -508,4 +564,105 @@ test('Corrupted is not offered on a base that cannot be, unless it is set', () =
     } finally {
         references[key] = original;
     }
+});
+
+test('Foil is offered on a unique only, Mirrored on any item', () => {
+    const onChange = vi.fn();
+    const { unmount } = renderEditor(itemWith(), { onChange });
+
+    fireEvent.click(screen.getByText('Foil'));
+    expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ foil: true }),
+    );
+    fireEvent.click(screen.getByText('Mirrored'));
+    expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ mirrored: true }),
+    );
+    unmount();
+
+    renderEditor(
+        itemWith({
+            rarity: 'rare',
+            base: { type: 'base', id: 'Strider Vest' },
+            uniqueMods: [],
+        }),
+    );
+    expect(screen.queryByText('Foil')).toBeNull();
+});
+
+test('a picked catalyst brings its quality with it', () => {
+    const onChange = vi.fn();
+    renderEditor(itemWith(), { onChange });
+
+    fireEvent.change(screen.getByLabelText('Catalyst'), {
+        target: { value: 'JewelleryQualityMana' },
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+            qualityType: 'JewelleryQualityMana',
+            props: expect.objectContaining({ quality: 20 }),
+        }),
+    );
+});
+
+test('an instilled notable shows by its name and can be taken off', () => {
+    const onChange = vi.fn();
+    renderEditor(
+        itemWith({ enchants: [{ id: 'GrantedPassive', values: [11184] }] }),
+        { onChange },
+    );
+
+    expect(screen.getByText('Allocates Beef')).toBeTruthy();
+    fireEvent.click(screen.getByTitle('Remove enchantment'));
+    expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enchants: [] }),
+    );
+});
+
+test('a corrupted item is offered the corruptions that go on it, and no passive it cannot be instilled with', async () => {
+    const onChange = vi.fn();
+    renderEditor(itemWith({ corrupted: true }), { onChange });
+
+    fireEvent.click(screen.getByText('Add enchantment'));
+    fireEvent.click(await screen.findByText('+(20-30) to maximum Life'));
+
+    expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+            enchants: [{ id: 'CorruptionLife', values: [20] }],
+        }),
+    );
+    expect(screen.queryByText('+(5-9)% Boot Speed')).toBeNull();
+    expect(screen.queryByText('Allocates Beef')).toBeNull();
+});
+
+test('an item that is neither corrupted nor instilled takes no enchantment', () => {
+    renderEditor(itemWith());
+
+    expect(screen.queryByText('Add enchantment')).toBeNull();
+});
+
+test('an emptied quality field, on the way to another number, keeps the catalyst', () => {
+    const onChange = vi.fn();
+    renderEditor(
+        itemWith({
+            qualityType: 'JewelleryQualityMana',
+            props: {
+                quality: 20,
+                armour: 0,
+                evasion: 0,
+                energyShield: 0,
+                block: 0,
+            },
+        }),
+        { onChange },
+    );
+
+    fireEvent.change(screen.getByLabelText('Quality'), {
+        target: { value: '' },
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ qualityType: 'JewelleryQualityMana' }),
+    );
 });

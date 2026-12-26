@@ -31,7 +31,7 @@ import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
 import { useWidth } from '@/hooks/use-width';
 import { useGemTooltip } from '@/lib/gemTooltip';
-import { withRawValues } from '@/lib/itemTooltip';
+import { withQualityType, withRawValues } from '@/lib/itemTooltip';
 import {
     dollBase,
     equipmentData,
@@ -44,6 +44,7 @@ import { refKey } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
     useBones,
+    useQualityTypes,
     useModLadders,
     usePaperdollLayout,
     useStatDescriptions,
@@ -135,6 +136,7 @@ export default function PlannerEquipment({
     const altPressed = useAltPressed();
     const modLadders = useModLadders(altPressed);
     const bones = useBones(altPressed);
+    const qualityTypes = useQualityTypes(engaged);
     const gemTooltip = useGemTooltip(tooltipData);
     const [containerRef, containerWidth] = useWidth();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
@@ -260,7 +262,10 @@ export default function PlannerEquipment({
             return buildTooltip(
                 {
                     kind: 'item',
-                    ...withRawValues(source.tooltip, descriptions),
+                    ...withRawValues(
+                        withQualityType(source.tooltip, qualityTypes),
+                        descriptions,
+                    ),
                     descriptions,
                     // Alt shows the game's advanced view, each mod apart with its range
                     // and tier; a tooltip pinned by its pin is held but not advanced.

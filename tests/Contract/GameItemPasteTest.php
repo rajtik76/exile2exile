@@ -113,3 +113,99 @@ it('offers a ring the mod the Altered Collarbone alone puts on, a magic ring non
     expect($ids('rare'))->toContain('GenesisTreeRingMinionPuppetMaster')
         ->and($ids('magic'))->not->toContain('GenesisTreeRingMinionPuppetMaster');
 });
+
+it('reads what was put on an item copied from the game', function () {
+    $response = pasteItem(implode("\n", [
+        'Item Class: Amulets',
+        'Rarity: Rare',
+        'Dusk Heart',
+        'Gold Amulet',
+        '--------',
+        'Quality (Mana Modifiers): +20% (augmented)',
+        '--------',
+        'Item Level: 70',
+        '--------',
+        'Allocates Heavy Frost (enchant)',
+        '--------',
+        '15% increased Rarity of Items found (implicit)',
+        '--------',
+        '+15 to Strength',
+        '--------',
+        'Mirrored',
+    ]), 'amulet')->assertOk();
+
+    expect($response->json('item.qualityType'))->toBe('JewelleryQualityMana')
+        ->and($response->json('item.props.quality'))->toBe(20)
+        ->and($response->json('item.mirrored'))->toBeTrue()
+        ->and($response->json('item.enchants.0.id'))->toBe('GrantedPassive')
+        ->and(collect($response->json('references'))->firstWhere('type', 'passive')['name'])->toBe('Heavy Frost');
+});
+
+it('keeps an enchantment the data lacks as text, told apart from a line it could not read', function () {
+    $response = pasteItem(implode("\n", [
+        'Item Class: Amulets',
+        'Rarity: Rare',
+        'Dusk Heart',
+        'Gold Amulet',
+        '--------',
+        'Item Level: 70',
+        '--------',
+        'Some future wording (enchant)',
+        '--------',
+        '+15 to Strength',
+    ]), 'amulet')->assertOk();
+
+    expect($response->json('enchantLines'))->toBe(['Some future wording'])
+        ->and(collect($response->json('item.stats'))->where('modId', null)->pluck('text')->all())->toBe(['Some future wording']);
+});
+
+it('reads where each mod of an advanced copy comes from off its header', function () {
+    $response = pasteItem(implode("\n", [
+        'Item Class: Amulets',
+        'Rarity: Rare',
+        'Vengeance Rosary',
+        'Lunar Amulet',
+        '--------',
+        'Quality (Attribute Modifiers): +20% (augmented)',
+        '--------',
+        'Requires: Level 48',
+        '--------',
+        'Item Level: 70',
+        '--------',
+        '{ Implicit Modifier — Energy Shield }',
+        '+22(20-30) to maximum Energy Shield',
+        '--------',
+        '{ Prefix Modifier "Gentian" (Tier: 6) — Mana }',
+        '+98(90-104) to maximum Mana',
+        '{ Prefix Modifier "Occultist\'s" (Tier: 2) — Damage, Caster }',
+        '25(35-41)% increased Spell Damage',
+        '{ Prefix Modifier "Collector\'s" (Tier: 2) }',
+        '14(12-15)% increased Rarity of Items found',
+        '{ Suffix Modifier "of the Prism" (Tier: 5) — Elemental, Fire, Cold, Lightning, Resistance }',
+        '+7(6-8)% to all Elemental Resistances',
+        '{ Suffix Modifier "of the Prodigy" (Tier: 6) — Attribute — 20% Increased }',
+        '+15(13-16) to Intelligence',
+        '{ Suffix Modifier "of the Brute" (Tier: 8) — Attribute — 20% Increased }',
+        '+8(5-8) to Strength',
+        '(Attributes are Strength, Dexterity,',
+        'and Intelligence)',
+        '--------',
+        '{ Corruption Enhancement — Mana }',
+        '+24(20-25) to maximum Mana',
+        '--------',
+        'Corrupted',
+    ]), 'amulet')->assertOk();
+
+    expect($response->json('item.implicits.0.values'))->toBe([22])
+        ->and($response->json('item.qualityType'))->toBe('JewelleryQualityAttribute')
+        ->and(collect($response->json('item.stats'))->mapWithKeys(fn (array $stat): array => [$stat['text'] => $stat['type']])->all())->toEqual([
+            '+98 to maximum Mana' => 'prefix',
+            '25% increased Spell Damage' => 'prefix',
+            '14% increased Rarity of Items found' => 'prefix',
+            '+7% to all Elemental Resistances' => 'suffix',
+            '+15 to Intelligence' => 'suffix',
+            '+8 to Strength' => 'suffix',
+        ])
+        ->and($response->json('enchantLines'))->toBe(['+24 to maximum Mana'])
+        ->and($response->json('dropped'))->toBe([]);
+});

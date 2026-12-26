@@ -53,15 +53,16 @@ final readonly class AffixMatcher
      * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
      * @param  ?int  $itemLevel  the item's level, by which a summed line is told from a tier above it
      * @param  list<array{id: string, positions: list<float>}>  $affixes  the affixes the item names itself, placed first
+     * @param  ?string  $base  the item's base by name
      * @return array{stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
      */
-    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = []): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null): array
     {
         if ($limits['prefix'] + $limits['suffix'] === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines];
         }
 
-        $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity);
+        $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity, $base);
         [$placed, $lines] = $this->named->place($lines, $affixes, array_column($candidates, 'id'), $limits);
 
         // Desecrated, essence and genesis-tree affixes reach a base only through
@@ -247,13 +248,13 @@ final readonly class AffixMatcher
      * @param  list<string>  $augmentTags
      * @return list<AffixCandidate>
      */
-    private function candidates(int|string $domain, array $tags, ?string $itemClass, array $augmentTags, ?string $rarity): array
+    private function candidates(int|string $domain, array $tags, ?string $itemClass, array $augmentTags, ?string $rarity, ?string $base): array
     {
         $candidates = [];
 
         // No group limit: the reverse-match must see every affix the base can carry,
         // not the first page the editor's search UI shows.
-        foreach ($this->mods->search($domain, $tags, '', PHP_INT_MAX, $itemClass, $rarity, $augmentTags) as $group) {
+        foreach ($this->mods->search($domain, $tags, '', PHP_INT_MAX, $itemClass, $rarity, $augmentTags, base: $base) as $group) {
             foreach ($group['tiers'] as $tier) {
                 $statTemplates = array_map(ModLineText::template(...), $tier['stats']);
 
@@ -268,7 +269,7 @@ final readonly class AffixMatcher
                     'spawnLevel' => $tier['spawnLevel'],
                     'rolls' => $tier['rolls'],
                     'families' => $tier['families'],
-                    'crafted' => $tier['desecrated'] || $tier['essence'] || $tier['genesis'] || $tier['influence'],
+                    'crafted' => $tier['desecrated'] || $tier['essence'] || $tier['genesis'] || $tier['emotion'] || $tier['influence'],
                 ];
             }
         }

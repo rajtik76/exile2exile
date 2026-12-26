@@ -251,8 +251,12 @@ test('canonicalize coerces equipment items and drops empty or unknown slots', fu
             'name' => '',
             'corrupted' => false,
             'sanctified' => false,
+            'mirrored' => false,
+            'foil' => false,
             'itemLevel' => null,
             'props' => ['quality' => 0, 'armour' => 0, 'evasion' => 0, 'energyShield' => 0, 'block' => 0],
+            'qualityType' => null,
+            'enchants' => [],
             // The blank-text entry and the bare string are dropped; only a real snapshot stays.
             'stats' => [
                 ['modId' => 'IncreasedLife5', 'text' => '+100 to maximum Life', 'name' => null, 'type' => null, 'family' => null, 'tier' => null, 'rolls' => null, 'values' => [100]],

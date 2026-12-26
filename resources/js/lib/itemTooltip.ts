@@ -1,5 +1,6 @@
 import { statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { CoreQualityType } from '@poe2-toolkit/item-core';
 import { rawModValues } from '@poe2-toolkit/mod-extractor/values';
 import { itemProperties, itemSkillLines } from '@poe2-toolkit/tooltip-core';
 import type {
@@ -14,11 +15,19 @@ import type {
     TooltipItemGrantedSkill,
     TooltipItemMod,
     TooltipMod,
+    TooltipPassive,
+    TooltipQualityType,
     TooltipRarity,
 } from '@poe2-toolkit/tooltip-core';
 import type { ModInfo, ModMap } from '@/lib/modLines';
-import type { PlanReference } from '@/lib/planReferences';
-import type { ItemMod, UniqueModValue } from '@/types/planner';
+import { refKey } from '@/lib/planReferences';
+import type {
+    PlanReference,
+    ReferenceMap,
+    RefType,
+    UniqueModRecord,
+} from '@/lib/planReferences';
+import type { ItemMod, ItemPlan, UniqueModValue } from '@/types/planner';
 
 /**
  * An item's tooltip as tooltip-core builds it, from what the planner knows of the item:
@@ -27,8 +36,13 @@ import type { ItemMod, UniqueModValue } from '@/types/planner';
  * (`shownValues`, by mod id): {@link withRawValues} turns them into the raw values once
  * the descriptions are there.
  */
-export type ItemTooltipSource = Omit<ItemTooltipInput, 'descriptions'> & {
+export type ItemTooltipSource = Omit<
+    ItemTooltipInput,
+    'descriptions' | 'qualityType'
+> & {
     shownValues?: Readonly<Record<string, ShownValues>>;
+    /** The kind of its quality by its key, whose data loads on its own ({@link withQualityType}). */
+    qualityKey?: string;
 };
 
 /** A planned mod's values as its line shows them, and that line. */
@@ -79,6 +93,7 @@ export function tooltipMod(mod: ModInfo): TooltipMod {
         stats: mod.stats,
         statsMarkup: mod.statsMarkup,
         rolls: mod.rawRolls ?? mod.rolls,
+        ...(mod.tagIds ? { tagIds: mod.tagIds } : {}),
     };
 }
 
@@ -270,6 +285,104 @@ export function withTextLines(
     };
 }
 
+/** How the mods of an amulet's instilled passives start: the passive's skill id is their value. */
+export const INSTILLED = 'GrantedPassive';
+
+/** item-extractor's `qualityTypes` by their key: each with the Catalyst that gives it. */
+export type QualityTypes = Readonly<
+    Record<string, CoreQualityType & TooltipQualityType & { catalyst: string }>
+>;
+
+/** What was put on an item over its own mods, and how it was made, as its tooltip shows them. */
+export function withItemExtras(
+    source: ItemTooltipSource,
+    item: ItemPlan,
+    map: ReferenceMap,
+): ItemTooltipSource {
+    const { enchants, mods, passives } = itemEnchants(item, map);
+
+    return {
+        ...source,
+        mods: { ...source.mods, ...mods },
+        ...(enchants.length > 0 ? { enchants, passives } : {}),
+        ...(item.mirrored ? { mirrored: true } : {}),
+        ...(item.foil ? { foil: true } : {}),
+        ...(item.qualityType ? { qualityKey: item.qualityType } : {}),
+    };
+}
+
+/** What an item's enchantments are resolved by: each one's mod, and the passive an instilled one names. */
+export function enchantRefs(item: ItemPlan): { type: RefType; id: string }[] {
+    return (item.enchants ?? []).flatMap(({ id, values }) => [
+        { type: 'enchant' as const, id },
+        ...(id.startsWith(INSTILLED)
+            ? [{ type: 'passive' as const, id: String(values[0]) }]
+            : []),
+    ]);
+}
+
+/** An item's enchantments the references know, their mods and the passives they instil. */
+export function itemEnchants(
+    item: ItemPlan,
+    map: ReferenceMap,
+): {
+    enchants: UniqueModValue[];
+    mods: Record<string, UniqueModRecord>;
+    passives: Record<number, TooltipPassive>;
+} {
+    const enchants: UniqueModValue[] = [];
+    const mods: Record<string, UniqueModRecord> = {};
+    const passives: Record<number, TooltipPassive> = {};
+
+    for (const enchant of item.enchants ?? []) {
+        const mod = map[refKey('enchant', enchant.id)]?.enchant;
+
+        if (!mod || mod.rolls.length !== enchant.values.length) {
+            continue;
+        }
+
+        if (enchant.id.startsWith(INSTILLED)) {
+            const [skill] = enchant.values;
+            const passive = map[refKey('passive', String(skill))];
+
+            if (!passive) {
+                continue;
+            }
+
+            passives[skill] = { name: passive.name };
+        }
+
+        enchants.push(enchant);
+        mods[enchant.id] = mod;
+    }
+
+    return { enchants, mods, passives };
+}
+
+/** The tooltip-core input with the kind of its quality, plain quality until its data is there. */
+export function withQualityType(
+    { qualityKey, ...source }: ItemTooltipSource,
+    types: QualityTypes | null,
+): Omit<ItemTooltipSource, 'qualityKey'> &
+    Pick<ItemTooltipInput, 'qualityType'> {
+    const qualityType = qualityKey ? types?.[qualityKey] : undefined;
+
+    if (!qualityType) {
+        return source;
+    }
+
+    // A line known only as text, or a mod from data before the tags, has none: no kind
+    // of quality raises it.
+    const mods = Object.fromEntries(
+        Object.entries(source.mods).map(([id, mod]) => [
+            id,
+            { ...mod, tagIds: mod.tagIds ?? [] },
+        ]),
+    );
+
+    return { ...source, mods, qualityType };
+}
+
 /** The stat descriptions' indexes, made once per loaded set. */
 const statIndexes = new WeakMap<
     readonly StatDescriptions[],
@@ -315,7 +428,8 @@ export function plannedRawValues(
  * its stored line. Without descriptions, each planned mod shows its whole range.
  */
 export function withRawValues(
-    source: ItemTooltipSource,
+    source: Omit<ItemTooltipSource, 'qualityKey'> &
+        Pick<ItemTooltipInput, 'qualityType'>,
     descriptions: readonly StatDescriptions[] | null,
 ): Omit<ItemTooltipInput, 'descriptions'> {
     const { shownValues = {}, ...input } = source;
@@ -388,7 +502,9 @@ export function weaponLines(
     let properties: ReturnType<typeof itemProperties>;
 
     try {
-        properties = itemProperties(withRawValues(source, descriptions));
+        properties = itemProperties(
+            withRawValues(withQualityType(source, null), descriptions),
+        );
     } catch {
         return [];
     }

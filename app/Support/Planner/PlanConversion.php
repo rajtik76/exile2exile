@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner;
 
+use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
@@ -164,6 +165,15 @@ final class PlanConversion
         }
 
         $item['stats'] = $stats;
+        $item['enchants'] = array_values(array_filter(array_map(
+            fn (mixed $enchant): ?array => is_array($enchant) ? $this->convertEnchant($enchant, $phase) : null,
+            is_array($item['enchants'] ?? null) ? $item['enchants'] : [],
+        )));
+
+        if (! isset($this->icons->enchants()->qualityTypes()[is_string($item['qualityType'] ?? null) ? $item['qualityType'] : ''])) {
+            $item['qualityType'] = null;
+        }
+
         $item['jewels'] = array_map(
             fn (mixed $jewel): ?array => is_array($jewel) ? $this->convertJewel($jewel, $phase) : null,
             is_array($item['jewels'] ?? null) ? array_values($item['jewels']) : [],
@@ -174,6 +184,41 @@ final class PlanConversion
         }
 
         return $item;
+    }
+
+    /**
+     * An enchantment on the live data, its values within its live rolls; null where that
+     * lacks it, or the passive an instilled one names.
+     *
+     * @param  array<array-key, mixed>  $enchant
+     * @return array{id: string, values: list<int|float>}|null
+     */
+    private function convertEnchant(array $enchant, ?string $phase): ?array
+    {
+        $id = is_string($enchant['id'] ?? null) ? $enchant['id'] : '';
+        $values = array_values(array_filter(is_array($enchant['values'] ?? null) ? $enchant['values'] : [], static fn (mixed $value): bool => is_int($value) || is_float($value)));
+        $rolls = $this->icons->enchants()->record($id)['rolls'] ?? null;
+        $instilled = in_array($id, EnchantCatalog::INSTILLED, true) && $values !== [];
+        $skill = $instilled ? (int) $values[0] : 0;
+
+        if ($rolls === null || count($values) !== count($rolls) || ($instilled && $this->icons->enchants()->passive($skill) === null)) {
+            $this->drop('mod', $instilled ? 'Allocates '.($this->from->icons->enchants()->passive($skill) ?? $skill) : $id, $phase);
+
+            return null;
+        }
+
+        // An instilled one's value is no roll.
+        if ($instilled) {
+            return ['id' => $id, 'values' => $values];
+        }
+
+        $converted = $this->converted($values, $this->from->icons->enchants()->record($id)['rolls'] ?? [], $rolls);
+
+        if ($converted !== $values) {
+            $this->change('mod', $id, implode(' / ', $values), implode(' / ', $converted), $phase);
+        }
+
+        return ['id' => $id, 'values' => $converted];
     }
 
     /**
@@ -239,6 +284,7 @@ final class PlanConversion
             $corrupted,
             $this->icons->itemImplicitRolls($id, $runes),
             $itemLevel,
+            $id,
         ) === [];
     }
 
@@ -316,18 +362,7 @@ final class PlanConversion
                 continue;
             }
 
-            $clamped = $this->clamp($values, $rolls);
-            $before = $previous[$id] ?? [];
-
-            // A value already past its range is a real item's own: no patch changed it.
-            if (count($before) === count($clamped)) {
-                $clamped = array_map(
-                    static fn (int|float $kept, mixed $value, array $roll): int|float => (is_int($value) || is_float($value)) && ($value < $roll['min'] || $value > $roll['max']) ? $value : $kept,
-                    $clamped,
-                    $values,
-                    $before,
-                );
-            }
+            $clamped = $this->converted($values, $previous[$id] ?? [], $rolls);
 
             if ($clamped !== $values) {
                 $this->change('uniqueMod', $id, implode(' / ', $values), implode(' / ', $clamped), $phase);
@@ -387,6 +422,31 @@ final class PlanConversion
         $this->drop($kind, (string) ($this->from->icons->resolveReference($type, $id)['name'] ?? $id), $phase);
 
         return false;
+    }
+
+    /**
+     * Rolled values within their live rolls, but one already past its own range before: that
+     * is a real item's own, no patch changed it.
+     *
+     * @param  list<mixed>  $values
+     * @param  list<array{min: int|float, max: int|float, ...}>  $before
+     * @param  list<array{min: int|float, max: int|float, ...}>  $rolls
+     * @return list<int|float>
+     */
+    private function converted(array $values, array $before, array $rolls): array
+    {
+        $clamped = $this->clamp($values, $rolls);
+
+        if (count($before) !== count($clamped)) {
+            return $clamped;
+        }
+
+        return array_map(
+            static fn (int|float $kept, mixed $value, array $roll): int|float => (is_int($value) || is_float($value)) && ($value < $roll['min'] || $value > $roll['max']) ? $value : $kept,
+            $clamped,
+            $values,
+            $before,
+        );
     }
 
     /**

@@ -14,6 +14,7 @@ import {
     itemTooltipSource,
     planModSources,
     textSources,
+    withItemExtras,
     withTextLines,
     UNKNOWN_ITEM,
 } from '@/lib/itemTooltip';
@@ -339,7 +340,7 @@ export function toDisplayItem(
         emptySockets: item.sockets.filter((socket) => socket === null).length,
         // A unique's mods are its definition's at their planned values; a non-unique's are
         // its catalogue mods at their rolled values, its stored text where unmatched.
-        tooltip:
+        tooltip: withItemExtras(
             item.base?.type === 'unique'
                 ? uniqueTooltip(baseRef, item.name || slot.label, item, runes)
                 : itemTooltipSource({
@@ -357,5 +358,8 @@ export function toDisplayItem(
                       explicits: planModSources(item.stats, mods),
                       ...shared,
                   }),
+            item,
+            map,
+        ),
     };
 }

@@ -10,6 +10,7 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
 use App\Support\Planner\Matching\AffixMatcher;
+use App\Support\Planner\Matching\EnchantMatcher;
 use App\Support\Planner\Matching\ModLineText;
 use App\Support\Planner\Matching\UniqueModMatcher;
 use App\Tree\ClassCatalog;
@@ -93,6 +94,8 @@ final class PobPlanMapper
 
     private readonly UniqueModMatcher $uniqueMatcher;
 
+    private readonly EnchantMatcher $enchantMatcher;
+
     public function __construct(
         private readonly IconResolver $icons,
         private readonly ModCatalogue $mods,
@@ -101,6 +104,7 @@ final class PobPlanMapper
     ) {
         $this->affixMatcher = new AffixMatcher($mods);
         $this->uniqueMatcher = new UniqueModMatcher($icons);
+        $this->enchantMatcher = new EnchantMatcher($icons->enchants(), $this->uniqueMatcher);
     }
 
     /**
@@ -322,7 +326,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -345,6 +349,8 @@ final class PobPlanMapper
         $uniqueMods = $definition !== null
             ? $this->uniqueMatcher->match($base['id'], $picks, $item->mods, clamp: false)
             : ['mods' => [], 'unmatched' => $item->mods];
+        // What the data does not know of them stays on the item as text too.
+        $enchants = $this->enchantMatcher->match($item->enchants, $this->icons->itemTags($item->baseType));
 
         return [
             'rarity' => $rarity,
@@ -374,8 +380,12 @@ final class PobPlanMapper
             ],
             'stats' => [
                 ...($isUnique ? $this->plainTextStats($uniqueMods['unmatched']) : $this->matchMods($item, $rarity, $slotKey, $sockets)),
-                ...$this->plainTextStats($item->enchants),
+                ...$this->plainTextStats($enchants['unmatched']),
             ],
+            'enchants' => $enchants['enchants'],
+            'mirrored' => $item->mirrored,
+            'foil' => $item->foil,
+            'qualityType' => $item->qualityKind === null ? null : $this->icons->enchants()->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType)),
             'uniqueMods' => $uniqueMods['mods'],
             'picks' => $picks,
             'sockets' => $sockets,
@@ -432,6 +442,7 @@ final class PobPlanMapper
             $rarity,
             $item->itemLevel,
             $item->affixes,
+            $item->baseType,
         );
 
         return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];

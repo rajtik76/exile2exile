@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Markdown;
 
+use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\UniqueLines;
 use App\Pob\IconResolver;
 use App\Support\Planner\PlanItemSchema;
@@ -74,6 +75,7 @@ final readonly class EquipmentMarkdown
 
         $lines = [
             ...$this->properties($item),
+            ...array_map(static fn (string $line): string => "{$line} (enchantment)", $this->enchants($item)),
             ...($isUnique ? $this->uniqueLines($item, $resolved) : [
                 ...array_map(static fn (string $line): string => "{$line} (implicit)", $this->baseImplicits($item, $resolved)),
             ]),
@@ -103,17 +105,37 @@ final readonly class EquipmentMarkdown
 
         foreach (self::PROP_LABELS as $key => $label) {
             if ($item['props'][$key] > 0) {
+                $label = $key === 'quality' ? $this->icons->enchants()->qualityTypes()[$item['qualityType'] ?? '']['name'] ?? $label : $label;
                 $lines[] = "{$label}: {$item['props'][$key]}".(in_array($key, ['quality', 'block'], true) ? '%' : '');
             }
         }
 
-        foreach (['corrupted' => 'Corrupted', 'sanctified' => 'Sanctified'] as $key => $label) {
+        foreach (['corrupted' => 'Corrupted', 'sanctified' => 'Sanctified', 'mirrored' => 'Mirrored', 'foil' => 'Foil'] as $key => $label) {
             if ($item[$key]) {
                 $lines[] = $label;
             }
         }
 
         return $lines;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function enchants(array $item): array
+    {
+        return array_merge([], ...array_map(function (array $enchant) use ($item): array {
+            $record = $this->icons->enchants()->record($enchant['id']);
+
+            if ($record === null) {
+                return [];
+            }
+
+            return in_array($enchant['id'], EnchantCatalog::INSTILLED, true)
+                ? ['Allocates '.($this->icons->enchants()->passive((int) ($enchant['values'][0] ?? 0)) ?? 'a notable')]
+                : $this->rolledMods->lines(['id' => $enchant['id']], $record, $item);
+        }, $item['enchants']));
     }
 
     /**

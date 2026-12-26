@@ -315,3 +315,28 @@ test('converting a guide clamps the other values of a unique mod one of which wa
             ->where('conversion.gear.changed.1.after', '10 / 45')
         );
 });
+
+test('converting a guide keeps the enchantments the live data has, within their rolls', function () {
+    $plan = archivedEraPlan();
+    $data = $plan->data;
+    $data['sections']['act-1']['items']['slots']['helmet']['enchants'] = [
+        ['id' => 'CorruptionMana', 'values' => [24]],
+        ['id' => 'CorruptionSplit', 'values' => [5]],
+        ['id' => 'CorruptionGone', 'values' => [1]],
+    ];
+    $plan->update(['data' => $data]);
+
+    $mod = static fn (array ...$rolls): array => ['stats' => ['Some line'], 'rolls' => array_map(static fn (array $roll): array => ['stat' => 'x', 'min' => $roll[0], 'max' => $roll[1]], $rolls)];
+    $archive = config()->string('poe.data.releases_root').'/archive/4.4.3.1/resources/poe2/ggpk';
+    File::put("{$archive}/corruptions.json", (string) json_encode(['CorruptionMana', 'CorruptionSplit', 'CorruptionGone']));
+    File::put("{$archive}/unique_mods.json", (string) json_encode(['CorruptionMana' => $mod([20, 25]), 'CorruptionSplit' => $mod([1, 9]), 'CorruptionGone' => $mod([1, 1])]));
+    $disk = Storage::disk('game-data');
+    $disk->put('resources/poe2/ggpk/corruptions.json', (string) json_encode(['CorruptionMana', 'CorruptionSplit']));
+    $disk->put('resources/poe2/ggpk/unique_mods.json', (string) json_encode(['CorruptionMana' => $mod([10, 15]), 'CorruptionSplit' => $mod([1, 9], [1, 9])]));
+
+    $this->get(route('planner.convert', $plan))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('plan.sections.act-1.items.slots.helmet.enchants', [['id' => 'CorruptionMana', 'values' => [15]]])
+        );
+});

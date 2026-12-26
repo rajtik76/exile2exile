@@ -8,7 +8,7 @@ use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 
 /**
- * The lines of a plan's unique mods at the values it stores, or in the range their unique
+ * The lines of a plan's unique mods, implicits and enchantments at the values it stores, or in the range their unique
  * narrows them to, worded for the whole plan at once: each request to the renderer starts a
  * process.
  *
@@ -30,6 +30,9 @@ final readonly class RolledMods
 
         foreach (array_merge([], ...array_map(array_values(...), array_values($equipment))) as $item) {
             [$lines, $known] = self::modsOf($item, $icons);
+            $enchants = array_column($item['enchants'], 'id');
+            $lines = [...$lines, ...array_map(static fn (string $id): array => ['id' => $id], $enchants)];
+            $known += array_filter(array_combine($enchants, array_map($icons->enchants()->record(...), $enchants)));
 
             foreach ($lines as $line) {
                 $mod = $known[$line['id'] ?? ''] ?? [];
@@ -101,7 +104,7 @@ final readonly class RolledMods
     private static function rolls(array $line, array $mod, array $item): ?array
     {
         $count = count($mod['rolls'] ?? []);
-        $values = array_column([...$item['uniqueMods'], ...$item['implicits']], 'values', 'id')[$line['id'] ?? ''] ?? [];
+        $values = array_column([...$item['uniqueMods'], ...$item['implicits'], ...$item['enchants']], 'values', 'id')[$line['id'] ?? ''] ?? [];
 
         if ($count === 0) {
             return null;

@@ -149,13 +149,6 @@ class PlannerController extends Controller
             throw ValidationException::withMessages(['text' => 'The game data knows no item of this name.']);
         }
 
-        $references = [];
-        $reference = $item['base'] !== null ? $icons->resolveReference($item['base']['type'], $item['base']['id']) : null;
-
-        if ($reference !== null) {
-            $references[$item['base']['type'].':'.$item['base']['id']] = $reference;
-        }
-
         $mods = [];
 
         foreach ($item['stats'] as $stat) {
@@ -171,7 +164,9 @@ class PlannerController extends Controller
         return response()->json([
             'item' => $item,
             'dropped' => $mapper->droppedMods()[$validated['slot']] ?? [],
-            'references' => (object) $references,
+            // What was put on it over its own mods: one the data lacks stays as text.
+            'enchantLines' => $equipped->enchants,
+            'references' => (object) PlanReferences::resolveMap(['sections' => [['items' => ['slots' => [$item]]]]], $icons),
             'mods' => (object) $mods,
             // What its runes add and how many sockets hold them (a stored item keeps no
             // empty socket): the editor finds the runes among every augment's

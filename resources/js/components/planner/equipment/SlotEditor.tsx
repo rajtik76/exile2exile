@@ -9,6 +9,7 @@ import {
 } from '@/components/planner/equipment/displayItem';
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import EditorSection from '@/components/planner/equipment/EditorSection';
+import EnchantPicker from '@/components/planner/equipment/EnchantPicker';
 import GameItemPaste from '@/components/planner/equipment/GameItemPaste';
 import {
     clampedProp,
@@ -43,31 +44,40 @@ import {
 } from '@/components/planner/ui/Field';
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Divider, LABEL_CLASS } from '@/components/planner/ui/Text';
+import type { EnchantOption } from '@/lib/enchantOptions';
 import { itemProblems, problemMessages } from '@/lib/itemAssembly';
 import { AFFIX_RARITIES, deriveRarity, itemRarity } from '@/lib/itemRarity';
 import { itemErrors } from '@/lib/itemRules';
 import {
     baseRow,
+    itemEnchants,
     skillLines as itemSkillLines,
     weaponLines as itemWeaponLines,
 } from '@/lib/itemTooltip';
-import { dollBase, itemLimits } from '@/lib/paperdoll';
+import { dollBase, itemEnchantLimits, itemLimits } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     tooltipArtUrl,
     useBones,
+    useQualityTypes,
     useStatDescriptions,
     useTooltipData,
 } from '@/lib/tooltipData';
-import { uniqueRows } from '@/lib/uniqueItems';
+import { enchantRows, uniqueRows } from '@/lib/uniqueItems';
 import {
     JEWEL_SLOT,
     MAX_ITEM_LEVEL,
     MAX_ITEM_NAME_LENGTH,
     RARITY_COLOR,
 } from '@/types/planner';
-import type { ItemMod, ItemPlan, ItemProps, RuneRef } from '@/types/planner';
+import type {
+    ItemMod,
+    ItemPlan,
+    ItemProps,
+    RuneRef,
+    UniqueModValue,
+} from '@/types/planner';
 
 const NUMBER_INPUT = `${INPUT_CLASS} pl-text-sm px-2 py-1`;
 
@@ -81,6 +91,18 @@ const SANCTIFIED_COLOR = '#a29162';
 
 /** The game's "augmented" blue - a stat line a modifier (or quality) has changed. */
 const AUGMENTED_COLOR = '#8888ff';
+
+/** The game's Mirrored line, in its magic blue. */
+const MIRRORED_COLOR = '#8888ff';
+
+/** The game's foil name colour. */
+const FOIL_COLOR = '#82ad6a';
+
+/** One list for every item without enchantments, so the picker does not search anew each render. */
+const NO_ENCHANTS: UniqueModValue[] = [];
+
+/** The quality Catalysts bring an item to by ordinary means. */
+const CATALYST_QUALITY = 20;
 
 /** A toggle for the item's Corrupted flag, tinted the tooltip's own Corrupted
  * red so it reads the same way in both places. */
@@ -141,6 +163,7 @@ export default function SlotEditor({
     const { map, addReference } = useReferences();
     const [pickerOpen, setPickerOpen] = useState(!item.base);
     const [modPickerOpen, setModPickerOpen] = useState(false);
+    const [enchantPickerOpen, setEnchantPickerOpen] = useState(false);
     const [socketPicker, setSocketPicker] = useState<number | null>(null);
     const [jewelEditor, setJewelEditor] = useState<number | null>(null);
     // Every unique-mod input currently holding a typed-but-uncommitted invalid value,
@@ -193,6 +216,7 @@ export default function SlotEditor({
     const { map: mods } = useMods();
     const descriptions = useStatDescriptions();
     const bones = useBones();
+    const qualityTypes = useQualityTypes();
     // Its sockets, quality, rarities and affixes by item-core; its slot's while its base
     // is unknown.
     const limits = itemLimits(slot.key, item, map, mods, descriptions);
@@ -263,6 +287,20 @@ export default function SlotEditor({
     // A unique's own mods, its definition's at its options picked - rendered with
     // editable value inputs instead of the base's plain-text `implicits` above (which
     // stays as read-only GGPK data for a non-unique). See UniqueModRow.
+    const enchants = enchantRows(item, map);
+    // What a corruption goes by: a unique's is its base's.
+    const rollBase =
+        reference?.baseItems?.[reference.baseType ?? ''] ?? reference?.item;
+    const enchantRoom = slot.basesOnly
+        ? null
+        : itemEnchantLimits(item, map, mods);
+    const takesEnchants =
+        enchantRoom !== null &&
+        enchantRoom.instilled + enchantRoom.corruptions > 0;
+    // The Catalysts the item's class takes: rings and amulets, none elsewhere.
+    const catalysts = Object.entries(qualityTypes ?? {}).filter(([, type]) =>
+        type.itemClasses.includes(reference?.item?.itemClass ?? ''),
+    );
     const uniqueModRows = isUnique ? uniqueRows(item, reference) : [];
     const displayed = toDisplayItem(slot, item, map, mods).tooltip;
     // A unique's "Grants Skill" lines, as its tooltip draws them.
@@ -279,10 +317,13 @@ export default function SlotEditor({
     // too many affixes) or a unique-mod field holds an uncommitted invalid value - the
     // author fixes it (or clears the slot) first, so a broken item never reaches the
     // form. The server re-validates the whole request on submit either way.
-    const problems = itemProblems(item, map, mods, descriptions, bones);
-    // A real unique's value may be past its mod's range; its fields take no other such one.
-    const shownProblems = (problems ?? []).filter(
-        (problem) => !(isUnique && problem.problem === 'range'),
+    const problems = itemProblems(
+        item,
+        map,
+        mods,
+        descriptions,
+        bones,
+        qualityTypes,
     );
     const errors = [
         ...itemErrors(
@@ -290,7 +331,8 @@ export default function SlotEditor({
             limits,
             reference,
             problems
-                ? problemMessages(shownProblems, {
+                ? problemMessages(problems, {
+                      ...itemEnchants(item, map).mods,
                       ...reference?.uniqueMods,
                       ...mods,
                   })
@@ -350,6 +392,54 @@ export default function SlotEditor({
 
     function setCorrupted(value: boolean): void {
         commit({ ...item, corrupted: value });
+    }
+
+    function setCatalyst(key: string): void {
+        commit({
+            ...item,
+            qualityType: key || null,
+            props: {
+                ...item.props,
+                quality:
+                    key && item.props.quality === 0
+                        ? CATALYST_QUALITY
+                        : item.props.quality,
+            },
+        });
+    }
+
+    // Whether the item with the enchantment on is one the game can have (assembleItem), as
+    // far as it can be checked.
+    function enchantFits({ enchant, references }: EnchantOption): boolean {
+        const withEnchant = itemProblems(
+            { ...item, enchants: [...(item.enchants ?? []), enchant] },
+            {
+                ...map,
+                ...Object.fromEntries(
+                    references.map((entry) => [
+                        refKey(entry.type, entry.id),
+                        entry,
+                    ]),
+                ),
+            },
+            mods,
+            descriptions,
+            bones,
+            qualityTypes,
+        );
+
+        return !withEnchant?.some(
+            ({ part, id }) => part === 'enchant' && id === enchant.id,
+        );
+    }
+
+    function addEnchant({ enchant, references }: EnchantOption): void {
+        references.forEach(addReference);
+        setEnchants([...(item.enchants ?? []), enchant]);
+    }
+
+    function setEnchants(next: UniqueModValue[]): void {
+        commit({ ...item, enchants: next });
     }
 
     function setItemLevel(value: number): void {
@@ -619,7 +709,7 @@ export default function SlotEditor({
                                             className={NUMBER_INPUT}
                                         />
                                     </label>
-                                    <div className="flex shrink-0 gap-1 pb-1">
+                                    <div className="flex shrink-0 flex-wrap gap-1 pb-1">
                                         {/* A stored flag the base cannot have stays shown, to turn off. */}
                                         {(canBeCorrupted || item.corrupted) && (
                                             <FlagToggle
@@ -641,6 +731,24 @@ export default function SlotEditor({
                                                         ...item,
                                                         sanctified,
                                                     })
+                                                }
+                                            />
+                                        )}
+                                        <FlagToggle
+                                            label="Mirrored"
+                                            color={MIRRORED_COLOR}
+                                            active={item.mirrored ?? false}
+                                            onToggle={(mirrored) =>
+                                                commit({ ...item, mirrored })
+                                            }
+                                        />
+                                        {isUnique && (
+                                            <FlagToggle
+                                                label="Foil"
+                                                color={FOIL_COLOR}
+                                                active={item.foil ?? false}
+                                                onToggle={(foil) =>
+                                                    commit({ ...item, foil })
                                                 }
                                             />
                                         )}
@@ -790,6 +898,37 @@ export default function SlotEditor({
                                                 />
                                             </label>
                                         ))}
+                                        {catalysts.length > 0 && (
+                                            <label className="flex min-w-0 items-center gap-1.5">
+                                                <span className="pl-text-xs shrink-0 text-[var(--pl-muted)]">
+                                                    Catalyst
+                                                </span>
+                                                <SelectInput
+                                                    value={
+                                                        item.qualityType ?? ''
+                                                    }
+                                                    onChange={(event) =>
+                                                        setCatalyst(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                >
+                                                    <option value="">
+                                                        None
+                                                    </option>
+                                                    {catalysts.map(
+                                                        ([key, type]) => (
+                                                            <option
+                                                                key={key}
+                                                                value={key}
+                                                            >
+                                                                {type.catalyst}
+                                                            </option>
+                                                        ),
+                                                    )}
+                                                </SelectInput>
+                                            </label>
+                                        )}
                                     </div>
                                 </EditorSection>
                             )}
@@ -818,6 +957,116 @@ export default function SlotEditor({
                                 </>
                             )}
                         </fieldset>
+
+                        {(enchants.length > 0 || takesEnchants) && (
+                            <>
+                                <Divider />
+                                <EditorSection label="Enchantments">
+                                    <div className="flex flex-col gap-1.5">
+                                        {enchants.map((row) => (
+                                            <div
+                                                key={row.key}
+                                                className="flex items-center gap-2"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <UniqueModRow
+                                                        id={row.key}
+                                                        line={row.line}
+                                                        values={row.shown}
+                                                        onChange={(shown) =>
+                                                            setEnchants(
+                                                                (
+                                                                    item.enchants ??
+                                                                    []
+                                                                ).map(
+                                                                    (
+                                                                        enchant,
+                                                                    ) =>
+                                                                        enchant.id ===
+                                                                        row.id
+                                                                            ? {
+                                                                                  ...enchant,
+                                                                                  values: row.raw(
+                                                                                      shown,
+                                                                                  ),
+                                                                              }
+                                                                            : enchant,
+                                                                ),
+                                                            )
+                                                        }
+                                                        onValidityChange={
+                                                            reportUniqueModValidity
+                                                        }
+                                                    />
+                                                </div>
+                                                <Button
+                                                    icon
+                                                    variant="danger"
+                                                    title="Remove enchantment"
+                                                    disabled={hasInvalidInput}
+                                                    onClick={() =>
+                                                        setEnchants(
+                                                            (
+                                                                item.enchants ??
+                                                                []
+                                                            ).filter(
+                                                                (enchant) =>
+                                                                    enchant.id !==
+                                                                    row.id,
+                                                            ),
+                                                        )
+                                                    }
+                                                >
+                                                    ✕
+                                                </Button>
+                                            </div>
+                                        ))}
+                                        {takesEnchants && (
+                                            <div className="relative">
+                                                <AddButton
+                                                    leadingPlus
+                                                    onClick={() =>
+                                                        setEnchantPickerOpen(
+                                                            (open) => !open,
+                                                        )
+                                                    }
+                                                >
+                                                    Add enchantment
+                                                </AddButton>
+                                                {enchantPickerOpen && (
+                                                    <EnchantPicker
+                                                        item={{
+                                                            modDomain:
+                                                                rollBase?.modDomain ??
+                                                                null,
+                                                            modDomainId:
+                                                                rollBase?.modDomainId,
+                                                            itemClass:
+                                                                rollBase?.itemClass,
+                                                            tags:
+                                                                rollBase?.tags ??
+                                                                [],
+                                                        }}
+                                                        limits={enchantRoom}
+                                                        taken={
+                                                            item.enchants ??
+                                                            NO_ENCHANTS
+                                                        }
+                                                        fits={enchantFits}
+                                                        onPick={addEnchant}
+                                                        onClose={() =>
+                                                            setEnchantPickerOpen(
+                                                                false,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </EditorSection>
+                            </>
+                        )}
 
                         {isUnique &&
                             (item.stats.length > 0 ||

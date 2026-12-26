@@ -16,9 +16,10 @@ use InvalidArgumentException;
  * A mod line carries where it comes from after it: `(implicit)`, `(rune)` (a socketed
  * augment's, never the item's own), `(enchant)`, `(desecrated)`, `(fractured)`,
  * `(crafted)`. The first section of other mods after the item level is the item's
- * explicits; a later one is its flavour or its description. The advanced form adds a
- * `{ Prefix Modifier "Hale" (Tier: 1) ... }` line ahead of each mod and its range after each
- * value (`31(25-34)`), both left out here. The game names no rune it holds: only how many
+ * explicits; a later one is its flavour or its description. The advanced form says it ahead
+ * of each mod instead (`{ Implicit Modifier ... }`, `{ Prefix Modifier "Hale" (Tier: 1) ... }`,
+ * `{ Corruption Enhancement ... }`), with the mod's range after each value (`31(25-34)`) and
+ * what a keyword means in brackets under it, both left out here. The game names no rune it holds: only how many
  * sockets it has (`Sockets: S S`) and what its runes add ({@see runeLines}).
  */
 final readonly class GameItemText
@@ -65,6 +66,7 @@ final readonly class GameItemText
         $baseType = new ItemBaseNames($this->icons)->baseType($rarity, $name, $header[2] ?? '');
         $lines = array_merge([], ...$sections);
         $implicits = [];
+        $enchants = [];
         $explicits = null;
         $afterItemLevel = false;
 
@@ -80,8 +82,10 @@ final readonly class GameItemText
             }
 
             $own = [];
+            $headed = null;
 
-            foreach ($section as $line) {
+            foreach (self::withoutReminders($section) as $line) {
+                $headed = self::headerSource($line) ?? $headed;
                 $mod = self::modLine($line);
 
                 if ($mod === null) {
@@ -89,9 +93,12 @@ final readonly class GameItemText
                 }
 
                 [$text, $source] = $mod;
+                $source ??= $headed;
 
                 if ($source === 'implicit') {
                     $implicits[] = $text;
+                } elseif ($source === 'enchant') {
+                    $enchants[] = $text;
                 } elseif ($source === null || in_array($source, self::OWN_SOURCES, true)) {
                     $own[] = $text;
                 }
@@ -103,6 +110,8 @@ final readonly class GameItemText
         }
 
         $sockets = self::meta($lines, 'Sockets:');
+        // A Catalyst's quality names what it raises: "Quality (Mana Modifiers): +20%".
+        $quality = preg_match('/^(Quality(?: \(.+\))?):(.*)$/m', implode("\n", $lines), $match) === 1 ? $match : null;
 
         return new EquippedItem(
             slot: '',
@@ -114,7 +123,7 @@ final readonly class GameItemText
             mods: [...$implicits, ...$explicits ?? []],
             twoHanded: $this->icons->isTwoHanded($baseType),
             itemClass: $this->icons->itemClass($baseType),
-            quality: self::number(self::meta($lines, 'Quality:')),
+            quality: self::number($quality[2] ?? null),
             armour: self::number(self::meta($lines, 'Armour:')),
             evasion: self::number(self::meta($lines, 'Evasion Rating:')),
             energyShield: self::number(self::meta($lines, 'Energy Shield:')),
@@ -122,6 +131,9 @@ final readonly class GameItemText
             corrupted: in_array('Corrupted', $lines, true) || in_array('Twice Corrupted', $lines, true),
             sanctified: in_array('Sanctified', $lines, true),
             socketCount: $sockets === null ? 0 : substr_count(strtoupper($sockets), 'S'),
+            enchants: $enchants,
+            mirrored: in_array('Mirrored', $lines, true),
+            qualityKind: ($quality[1] ?? 'Quality') === 'Quality' ? null : $quality[1],
         );
     }
 
@@ -171,10 +183,49 @@ final readonly class GameItemText
             $source = 'implicit';
         }
 
-        // The advanced form's range after a value: "31(25-34)" is 31.
-        $line = (string) preg_replace('/(\d+(?:\.\d+)?)\(-?\d+(?:\.\d+)?-\d+(?:\.\d+)?\)/', '$1', $line);
+        // The advanced form's range after a value, or its one base value: "31(25-34)" is 31.
+        $line = (string) preg_replace('/(\d+(?:\.\d+)?)\(-?\d+(?:\.\d+)?(?:--?\d+(?:\.\d+)?)?\)/', '$1', $line);
 
         return $line === '' ? null : [$line, $source];
+    }
+
+    /**
+     * Where the mods under an advanced form's header come from, or null for a line that is none.
+     */
+    private static function headerSource(string $line): ?string
+    {
+        return match (true) {
+            ! str_starts_with($line, '{') => null,
+            str_contains($line, 'Implicit Modifier') => 'implicit',
+            str_contains($line, 'Enhancement') => 'enchant',
+            // A prefix, a suffix or a unique's own, crafted, fractured or desecrated ones too.
+            default => 'crafted',
+        };
+    }
+
+    /**
+     * A section without what the advanced form explains under a mod, one or more whole lines
+     * in brackets: "(Attributes are Strength, Dexterity, and Intelligence)".
+     *
+     * @param  list<string>  $section
+     * @return list<string>
+     */
+    private static function withoutReminders(array $section): array
+    {
+        $lines = [];
+        $inReminder = false;
+
+        foreach ($section as $line) {
+            $inReminder = $inReminder || str_starts_with($line, '(');
+
+            if (! $inReminder) {
+                $lines[] = $line;
+            }
+
+            $inReminder = $inReminder && ! str_ends_with($line, ')');
+        }
+
+        return $lines;
     }
 
     /**

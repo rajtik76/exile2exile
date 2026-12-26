@@ -1,12 +1,14 @@
 import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
-import type { Bone } from '@poe2-toolkit/mod-extractor/rolls';
+import type { Bone, RollMod } from '@poe2-toolkit/mod-extractor/rolls';
 import type { DollLayout } from '@poe2-toolkit/paperdoll-scene';
 import type { PanelLayout } from '@poe2-toolkit/skillpanel-scene';
 import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
 import type { AscendancySkill } from '@poe2-toolkit/tree-core';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
+import type { QualityTypes } from '@/lib/itemTooltip';
+import type { UniqueModRecord } from '@/lib/planReferences';
 import type { GrantedSkillSockets, KalguuranLimits } from '@/lib/skillSlots';
 import { TREE_BASE } from '@/lib/tree-scene';
 
@@ -20,6 +22,9 @@ interface LoadState<T> {
     missed: boolean;
     failed: boolean;
 }
+
+/** A corruption's mod: its lines and rolls, and what it goes on. */
+export type CorruptionMod = UniqueModRecord & RollMod;
 
 /** A passive a quest grants, as the tree extract lists it. */
 export interface QuestReward {
@@ -146,6 +151,24 @@ const modLadders =
  */
 const bones = sharedTreeJson<readonly Bone[]>('bones.json');
 
+/** The kinds of quality a Catalyst gives (item-extractor's `qualityTypes`). */
+const qualityTypes = sharedTreeJson<QualityTypes>('quality-types.json');
+
+/** The mods a corruption puts on an item over its own (mod-extractor's), by id. */
+const corruptions =
+    sharedTreeJson<Readonly<Record<string, CorruptionMod>>>('corruptions.json');
+
+/** A passive an amulet can be instilled with. */
+export interface InstilledPassive {
+    skill: number;
+    name: string;
+    stats: string[];
+}
+
+const instilledPassives = sharedTreeJson<readonly InstilledPassive[]>(
+    'instilled-passives.json',
+);
+
 /** The equipment panel the paper doll is drawn on (paperdoll-extractor's `paperdoll.json`). */
 const paperdollLayout = sharedTreeJson<DollLayout>('paperdoll.json');
 
@@ -172,6 +195,8 @@ const questRewards =
     sharedTreeJson<readonly QuestReward[]>('quest-rewards.json');
 
 export const loadTooltipData = tooltipData.load;
+export const loadCorruptions = corruptions.load;
+export const loadInstilledPassives = instilledPassives.load;
 export const usePaperdollLayout = paperdollLayout.useState;
 export const useSkillPanelLayout = skillPanelLayout.useState;
 export const useKalguuranLimits = kalguuranLimits.use;
@@ -182,6 +207,7 @@ export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;
 export const useModLadders = modLadders.use;
 export const useBones = bones.use;
+export const useQualityTypes = qualityTypes.use;
 
 /**
  * The URL of a tooltip image's PNG, given a UI sprite name or a DDS path, or the

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Pob;
 
+use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\GameDataStore;
 use App\Pob\GameData\GemCatalog;
 use App\Pob\GameData\ItemCatalog;
@@ -51,6 +52,8 @@ final readonly class IconResolver
 
     private NotableCatalog $notables;
 
+    private EnchantCatalog $enchants;
+
     private ReferenceResolver $references;
 
     private RolledStatLines $rolledStatLines;
@@ -82,6 +85,7 @@ final readonly class IconResolver
         $this->uniqueMods = new UniqueModCatalog($store);
         $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems);
         $this->notables = new NotableCatalog($store);
+        $this->enchants = new EnchantCatalog($store, $this->uniqueMods);
         $this->rolledStatLines = new RolledStatLines($store);
         $this->statLineFormats = new StatLineFormats($store);
         $this->references = new ReferenceResolver(
@@ -91,6 +95,7 @@ final readonly class IconResolver
             $this->uniques,
             $this->notables,
             $this->uniqueMods,
+            $this->enchants,
         );
     }
 
@@ -114,6 +119,11 @@ final readonly class IconResolver
     public function questRewards(): array
     {
         return array_column($this->store->loadJson(self::QUEST_REWARDS), null, 'skill');
+    }
+
+    public function enchants(): EnchantCatalog
+    {
+        return $this->enchants;
     }
 
     public function statLineFormats(): StatLineFormats

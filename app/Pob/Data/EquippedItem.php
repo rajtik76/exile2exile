@@ -19,6 +19,8 @@ final readonly class EquippedItem
      * @param  ?VariantSelection  $variantSelection  The item's own PoB variant pick (normalised), null when it has no variants.
      * @param  list<array{id: string, positions: list<float>}>  $affixes  Its affixes by mod id, each with where in their ranges its rolls are; none where the text names none.
      * @param  list<string>  $enchants  Lines added to the item over its own mods: an anointment, a corruption's implicit.
+     * @param  bool  $foil  Whether it is a unique in its foil version.
+     * @param  ?string  $qualityKind  The Catalyst that gave its quality ("Neural"), or how the game's text names it ("Quality (Mana Modifiers)").
      * @param  ?int  $socketCount  How many rune sockets it has where its runes are not named (the game's text), null where they are.
      */
     public function __construct(
@@ -48,6 +50,9 @@ final readonly class EquippedItem
         public ?int $socketCount = null,
         public array $affixes = [],
         public array $enchants = [],
+        public bool $mirrored = false,
+        public bool $foil = false,
+        public ?string $qualityKind = null,
     ) {}
 
     /**

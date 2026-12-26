@@ -19,8 +19,10 @@ import type {
     TooltipAugment,
     TooltipItem,
 } from '@poe2-toolkit/tooltip-core';
+import { itemEnchants } from '@/lib/itemTooltip';
 import type {
     PlanReference,
+    ReferenceMap,
     UniqueModLine,
     UniqueModRecord,
 } from '@/lib/planReferences';
@@ -416,4 +418,24 @@ export function uniqueRows(
     });
 
     return [...modRows, ...textRows];
+}
+
+/** An item's enchantments in the editor, each at its values; an instilled notable by its name. */
+export function enchantRows(item: ItemPlan, map: ReferenceMap): UniqueRow[] {
+    const { enchants, mods, passives } = itemEnchants(item, map);
+
+    return enchants.map(({ id, values }): UniqueRow => {
+        const passive = passives[values[0]];
+
+        return {
+            key: `enchant:${id}`,
+            id,
+            line:
+                mods[id].stats.length === 0 && passive
+                    ? { template: `Allocates ${passive.name}`, rolls: [] }
+                    : plannedLine(mods[id], values),
+            shown: shownValues(mods[id], values),
+            raw: (shown) => rawValues(mods[id], values, shown),
+        };
+    });
 }

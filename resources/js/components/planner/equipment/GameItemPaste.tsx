@@ -12,7 +12,11 @@ import {
 } from '@/lib/itemAssembly';
 import type { ModMap } from '@/lib/modLines';
 import type { ReferenceMap } from '@/lib/planReferences';
-import { useBones, useStatDescriptions } from '@/lib/tooltipData';
+import {
+    useBones,
+    useQualityTypes,
+    useStatDescriptions,
+} from '@/lib/tooltipData';
 import { paste } from '@/routes/planner/items';
 import type { ItemPlan } from '@/types/planner';
 
@@ -24,6 +28,8 @@ import type { ItemPlan } from '@/types/planner';
 interface PastedItem {
     item: ItemPlan;
     dropped: string[];
+    /** Its enchantments' lines: one the data lacks stays on it as text. */
+    enchantLines: string[];
     references: ReferenceMap;
     mods: ModMap;
     runeLines: string[];
@@ -56,6 +62,7 @@ export default function GameItemPaste({
     const { map: mods, addMod } = useMods();
     const descriptions = useStatDescriptions();
     const bones = useBones();
+    const qualityTypes = useQualityTypes();
     const [open, setOpen] = useState(false);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
@@ -88,7 +95,11 @@ export default function GameItemPaste({
         const unread = [
             ...pasted.dropped,
             ...item.stats
-                .filter((stat) => stat.modId === null)
+                .filter(
+                    (stat) =>
+                        stat.modId === null &&
+                        !pasted.enchantLines.includes(stat.text),
+                )
                 .map((stat) => stat.text),
         ];
         const allMods = { ...mods, ...pasted.mods };
@@ -98,6 +109,7 @@ export default function GameItemPaste({
             allMods,
             descriptions,
             bones,
+            qualityTypes,
         );
         const messages = [
             ...unread.map(

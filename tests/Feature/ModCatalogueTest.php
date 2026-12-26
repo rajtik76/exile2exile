@@ -95,6 +95,9 @@ function arbitraryMods(): array
         // A mod the genesis tree crafts on belts: zero weight everywhere, a source puts it there.
         ['id' => 'GenesisCraftedSplash1', 'name' => 'of Ravaging', 'domain' => 'Item', 'group' => 'GenesisCraftedSplash', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ["Minions' Strikes have Melee Splash"], 'rolls' => [['stat' => 'melee_splash', 'min' => 1, 'max' => 1]], 'families' => ['GenesisCraftedSplash'], 'spawnWeights' => [['tag' => 'default', 'weight' => 0]], 'sources' => [['itemClasses' => ['Belt'], 'source' => 'genesis tree']]],
 
+        // A mod a Liquid Emotion puts on rubies: zero weight everywhere, a source of one base.
+        ['id' => 'EmotionPrefixEffect1', 'name' => 'of Delirium', 'domain' => 'Item', 'group' => 'EmotionPrefixEffect', 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'stats' => ['#% increased Effect of Prefixes'], 'rolls' => [['stat' => 'prefix_effect', 'min' => 40, 'max' => 60]], 'families' => ['EmotionPrefixEffect'], 'spawnWeights' => [['tag' => 'default', 'weight' => 0]], 'sources' => [['itemClasses' => ['Jewel'], 'bases' => ['Ruby'], 'source' => 'liquid emotion']]],
+
         // A boss-influence mod (BerserkInfluence-style): its only positive weight is a tag
         // no base carries, which a warping rune gives (Vorana's Carnage on a helmet).
         ['id' => 'InfluenceMaxRage1', 'name' => 'Berserker\'s', 'domain' => 'Item', 'group' => 'InfluenceMaxRage', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to Maximum Rage'], 'rolls' => [['stat' => 'max_rage', 'min' => 10, 'max' => 15]], 'families' => ['InfluenceMaxRage'], 'spawnWeights' => [['tag' => 'berserking', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
@@ -378,6 +381,15 @@ test('a mod the genesis tree crafts goes on its class alone, flagged in search',
         ->and($this->catalogue->modErrors('rare', $mod, 'Item', ['ring', 'default'], 'Ring'))
         ->toContain('A modifier cannot roll on this base type.')
         ->and(collect($this->catalogue->search('Item', ['belt', 'default'], '', itemClass: 'Belt'))->firstWhere('group', 'GenesisCraftedSplash')['tiers'][0]['genesis'])
+        ->toBeTrue();
+});
+
+test('a mod a Liquid Emotion puts on a jewel goes on its bases alone, flagged in search', function () {
+    $errors = fn (string $base): array => $this->catalogue->modErrors('rare', [['modId' => 'EmotionPrefixEffect1', 'values' => [50]]], 'Item', ['jewel', 'default'], 'Jewel', base: $base);
+
+    expect($errors('Ruby'))->toBe([])
+        ->and($errors('Time-Lost Ruby'))->toContain('A modifier cannot roll on this base type.')
+        ->and(collect($this->catalogue->search('Item', ['jewel', 'default'], '', itemClass: 'Jewel', base: 'Ruby'))->firstWhere('group', 'EmotionPrefixEffect')['tiers'][0]['emotion'])
         ->toBeTrue();
 });
 

@@ -126,7 +126,8 @@ it('reads what a crafted item names and what was added to it', function () {
         ->and($amulet->implicitMods())->toBe(['12% increased Rarity of Items found'])
         ->and($amulet->explicitMods())->toBe(['+15 to Strength'])
         ->and($amulet->sanctified)->toBeTrue()
-        ->and($belt->rarity)->toBe('UNIQUE');
+        ->and($belt->rarity)->toBe('UNIQUE')
+        ->and($belt->foil)->toBeTrue();
 });
 
 /** An export of one ring with the given lines after its item level. */
@@ -162,4 +163,23 @@ it('writes the quality limit as the game does', function () {
     $xml = exportOfRing('Implicits: 0', '{prefix}{fractured}{custom}20% to Maximum Quality', '25% increased Damage');
 
     expect((new PobImport)->fromXml($xml)->items[0]->mods)->toBe(['+20% to Maximum Quality', '25% increased Damage']);
+});
+
+it('reads a catalyst with the quality it gave, and a mirrored copy', function () {
+    $ring = (new PobImport)->fromXml(exportOfRing('Catalyst: Neural', 'CatalystQuality: 40', 'Implicits: 0', '+15 to Strength', 'Mirrored'))->items[0];
+
+    expect([$ring->qualityKind, $ring->quality, $ring->mirrored, $ring->mods])->toBe(['Neural', 40, true, ['+15 to Strength']]);
+});
+
+it('counts a catalyst whose quality the export leaves out at the usual twenty', function () {
+    expect((new PobImport)->fromXml(exportOfRing('Catalyst: Neural', 'Implicits: 0'))->items[0]->quality)->toBe(20);
+});
+
+it('reads no more affixes, runes and equipped items than several real builds have', function () {
+    $xml = exportOfRing(...array_fill(0, 3000, 'Prefix: IncreasedLife8'), ...array_fill(0, 3000, 'Rune: Iron Rune, Body Rune'), ...['Implicits: 0']);
+    $items = (new PobImport)->fromXml(str_replace('<Slot name="Ring 1" itemId="1"/>', str_repeat('<Slot name="Ring 1" itemId="1"/>', 300), $xml))->items;
+
+    expect($items)->toHaveCount(100)
+        ->and($items[0]->affixes)->toHaveCount(20)
+        ->and($items[0]->runes)->toHaveCount(20);
 });

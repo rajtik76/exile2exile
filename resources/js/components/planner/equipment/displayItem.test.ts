@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Item } from '@/components/build/ItemDisplay';
 import {
+    emptyItem,
     referenceToDisplayItem,
     toDisplayItem,
 } from '@/components/planner/equipment/displayItem';
@@ -563,4 +564,59 @@ test("an item on a row of its base's name is read as that row: its implicits", (
     );
 
     expect(lines(display, 'implicits')).toEqual(['FireLightning1']);
+});
+
+test('an item shows its enchantments, its catalyst and how it was made', () => {
+    const source = toDisplayItem(
+        EQUIPMENT_SLOTS[0],
+        {
+            ...emptyItem(),
+            mirrored: true,
+            qualityType: 'JewelleryQualityMana',
+            enchants: [
+                { id: 'CorruptionMana', values: [22] },
+                { id: 'GrantedPassive', values: [7] },
+                { id: 'NotInTheData', values: [1] },
+            ],
+        },
+        {
+            'enchant:CorruptionMana': {
+                type: 'enchant',
+                id: 'CorruptionMana',
+                name: '',
+                enchant: {
+                    name: null,
+                    generationType: 'Corrupted',
+                    level: 1,
+                    stats: ['+(20-25) to maximum Mana'],
+                    rolls: [{ stat: 'mana', min: 20, max: 25 }],
+                },
+            },
+            'enchant:GrantedPassive': {
+                type: 'enchant',
+                id: 'GrantedPassive',
+                name: '',
+                enchant: {
+                    name: null,
+                    generationType: 'Unique',
+                    level: 1,
+                    stats: [],
+                    rolls: [{ stat: 'passive', min: 0, max: 0 }],
+                },
+            },
+            'passive:7': { type: 'passive', id: '7', name: 'Beef' },
+        },
+        {},
+    ).tooltip;
+
+    expect(source).toMatchObject({
+        mirrored: true,
+        qualityKey: 'JewelleryQualityMana',
+        enchants: [
+            { id: 'CorruptionMana', values: [22] },
+            { id: 'GrantedPassive', values: [7] },
+        ],
+        passives: { 7: { name: 'Beef' } },
+    });
+    expect(source.mods.CorruptionMana).toBeDefined();
 });
