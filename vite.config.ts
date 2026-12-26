@@ -31,7 +31,8 @@ export default defineConfig(({ command }) => ({
                 }),
             ],
         }),
-        inertia(),
+        // The render server has no authentication, so only this container may reach it.
+        inertia({ ssr: { host: '127.0.0.1' } }),
         react({
             babel: {
                 plugins: ['babel-plugin-react-compiler'],

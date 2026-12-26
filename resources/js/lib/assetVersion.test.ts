@@ -70,3 +70,17 @@ test('keeps the stamp read from the meta over a handed-over one', async () => {
         '/tree/skills.webp?v=abc123',
     );
 });
+
+test('takes each page its own stamp on the server, which outlives a data refresh', async () => {
+    vi.stubGlobal('document', undefined);
+    const { primeAssetVersion, withAssetVersion } =
+        await import('@/lib/assetVersion');
+
+    primeAssetVersion('before');
+    primeAssetVersion('after');
+    vi.unstubAllGlobals();
+
+    expect(withAssetVersion('/tree/skills.webp')).toBe(
+        '/tree/skills.webp?v=after',
+    );
+});

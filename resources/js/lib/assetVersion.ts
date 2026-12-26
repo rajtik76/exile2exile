@@ -21,10 +21,16 @@ let assetVersion = readAssetVersion();
 /**
  * Hand over the stamp where there is no document to read it from: the server
  * render gets it from the page props, so it builds the same URLs the browser
- * will and hydration finds nothing to repair. A stamp already read wins.
+ * will and hydration finds nothing to repair. The render server outlives a data
+ * refresh, so there each page's own stamp replaces the last one; in the browser the
+ * stamp read from the document wins.
  */
 export function primeAssetVersion(version: unknown): void {
-    if (assetVersion === '' && typeof version === 'string') {
+    if (typeof version !== 'string') {
+        return;
+    }
+
+    if (typeof document === 'undefined' || assetVersion === '') {
         assetVersion = version;
     }
 }
