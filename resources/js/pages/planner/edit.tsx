@@ -19,6 +19,7 @@ import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
 import PobImportPanel from '@/components/planner/PobImportPanel';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
+import SaveProblems from '@/components/planner/SaveProblems';
 import ScrollToTop from '@/components/planner/ScrollToTop';
 import SectionEditor from '@/components/planner/SectionEditor';
 import SharePanel from '@/components/planner/SharePanel';
@@ -347,7 +348,7 @@ function PlannerEdit({
 
         // Reading localStorage after hydration is the point here, not a render-time
         // decision, so the rule's usual objection doesn't apply.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
+
         setPlanData(planContentFrom(saved, plan, title));
         setActiveTabId(saved.activeTabId ?? plan.tabs[0]?.id ?? 'act-1');
         setResolvedAscName(saved.ascendancyName ?? null);
@@ -399,7 +400,7 @@ function PlannerEdit({
 
         if (code !== null) {
             // Reading sessionStorage after hydration, as with the draft above.
-            // eslint-disable-next-line react-hooks/set-state-in-effect
+
             setHandedCode(code);
             setShowImport(true);
         }
@@ -689,7 +690,7 @@ function PlannerEdit({
     useEffect(() => {
         // Whatever changed them (a class picked, a passive allocated, an import, a restored
         // draft), the plan follows.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
+
         setPlanData((previous) =>
             withPhaseSkills(previous, phaseSkills, refMap),
         );
@@ -1067,6 +1068,11 @@ function PlannerEdit({
                                                 </Button>
                                             </div>
                                         </div>
+
+                                        <SaveProblems
+                                            errors={form.errors}
+                                            tabs={tabs}
+                                        />
 
                                         {publicUrl && (
                                             <SharePanel
