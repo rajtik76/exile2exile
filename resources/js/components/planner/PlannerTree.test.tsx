@@ -48,14 +48,18 @@ vi.mock('@/lib/tree-scene', () => ({
     loadTreeResources: () => mocks.loadTreeResources(),
 }));
 
-// The jewel editor's data files, which it works without until they load.
-vi.mock('@/lib/tooltipData', () => ({
-    tooltipArtUrl: (reference: string) => reference,
-    useTooltipData: () => null,
-    useStatDescriptions: () => null,
-    useBones: () => null,
-    useQualityTypes: () => null,
-}));
+// The jewel editor's data files.
+vi.mock('@/lib/tooltipData', async () => {
+    const fixture = await import('@/components/build/itemTooltipData.fixture');
+
+    return {
+        tooltipArtUrl: (reference: string) => reference,
+        useTooltipData: () => fixture.ITEM_TOOLTIP_DATA,
+        useStatDescriptions: () => fixture.NO_STAT_DESCRIPTIONS,
+        useBones: () => null,
+        useQualityTypes: () => null,
+    };
+});
 
 let latestPassiveTreeViewProps: {
     jewelEditing?: JewelEditing;
@@ -78,7 +82,12 @@ const TREE = {
     nodes: {
         700: { skill: 700, isJewelSocket: true },
         701: { skill: 701, isJewelSocket: true },
-        702: { skill: 702, isJewelSocket: true, sinister: true },
+        702: { skill: 702, isJewelSocket: true, noRadius: true },
+        703: {
+            skill: 703,
+            containJewelSocket: true,
+            statIds: ['phylactery_can_only_contain_non_unique_jewel'],
+        },
     },
     classes: [
         {
@@ -322,4 +331,38 @@ test('only a normal socket offers unique jewels', async () => {
 
     act(() => latestPassiveTreeViewProps.jewelEditing?.onEdit(700));
     expect(await screen.findByPlaceholderText(/base or unique/)).toBeTruthy();
+});
+
+test('the Crystalline Phylactery offers basic jewels alone', async () => {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(() =>
+            Promise.resolve(
+                new Response(
+                    JSON.stringify({
+                        results: ['Ruby', 'Time-Lost Ruby'].map((name) =>
+                            baseReference(name, {
+                                itemClass: 'Jewel',
+                                inventoryType: 'passivejewels',
+                            }),
+                        ),
+                    }),
+                ),
+            ),
+        ),
+    );
+    await renderEditor({}, 703);
+
+    fireEvent.change(screen.getByPlaceholderText('Find a jewel…'), {
+        target: { value: 'ruby' },
+    });
+
+    const refusal = 'Does not fit this socket';
+
+    expect(
+        (await screen.findByRole('button', { name: /^Ruby/ })).textContent,
+    ).not.toContain(refusal);
+    expect(
+        screen.getByRole('button', { name: /Time-Lost/ }).textContent,
+    ).toContain(refusal);
 });

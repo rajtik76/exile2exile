@@ -28,6 +28,7 @@ import type {
     TooltipAugment,
     TooltipItem,
     TooltipMod,
+    TooltipPassive,
     TooltipSkillGem,
 } from '@poe2-toolkit/tooltip-core';
 import { itemEnchants, plannedRawValues, tooltipMod } from '@/lib/itemTooltip';
@@ -95,6 +96,8 @@ export interface EquipmentData {
     uniques: UniqueDefinition[];
     /** The gems their definitions' skill lines name. */
     gems: Record<string, TooltipSkillGem>;
+    /** The passives their mods name by skill id. */
+    passives: Record<number, TooltipPassive>;
 }
 
 /** The base of a base or unique reference as the toolkit reads it, or null on data without its slot fields. */
@@ -181,6 +184,7 @@ export function equipmentData(
         mods: {},
         uniques: [],
         gems: {},
+        passives: {},
     };
 
     for (const item of all) {
@@ -214,6 +218,7 @@ export function equipmentData(
 
                 Object.assign(data.mods, reference.uniqueMods ?? {});
                 Object.assign(data.gems, reference.gems ?? {});
+                Object.assign(data.passives, reference.passives ?? {});
                 data.uniques.push(reference.definition);
             } else if (names.unique) {
                 const base = dollBase(reference, null);
@@ -237,7 +242,10 @@ export function equipmentData(
             }
         }
 
-        Object.assign(data.mods, itemEnchants(item, map).mods);
+        const enchants = itemEnchants(item, map);
+
+        Object.assign(data.mods, enchants.mods);
+        Object.assign(data.passives, enchants.passives);
 
         for (const socket of item.sockets) {
             const rune = socket ? map[refKey('rune', socket.id)] : undefined;

@@ -13,6 +13,7 @@ import type {
     ItemInstance,
     ItemMod,
     UniqueDefinition,
+    UniqueModLine as DefinitionLine,
 } from '@poe2-toolkit/item-core';
 import type {
     ItemInstanceData,
@@ -96,8 +97,25 @@ export function uniqueData(
         augments: augments as Record<string, TooltipAugment & CoreAugment>,
         mods: reference.uniqueMods ?? {},
         gems: reference.gems ?? {},
+        passives: reference.passives ?? {},
         uniques: [definition],
     };
+}
+
+/**
+ * A definition line whose option picks a roll of its mod (a timeless jewel's conqueror, From
+ * Nothing's keystone): how it reads with that option (`shown`, the server's PickedRollLines).
+ */
+export type PickedRollLine = DefinitionLine & { shown: string };
+
+/** The line of a mod among a unique's own that its option words, if it is one. */
+export function pickedLine(
+    { implicits, explicits }: ReturnType<typeof uniqueLines>,
+    id: string,
+): PickedRollLine | undefined {
+    return [...implicits, ...explicits].find(
+        (line): line is PickedRollLine => line.id === id && 'shown' in line,
+    );
 }
 
 /**
@@ -125,13 +143,25 @@ export function uniqueInstance(
     }
 
     const stored = new Map(item.uniqueMods.map((mod) => [mod.id, mod.values]));
+    const lines = uniqueLines(definition, instance.picks);
     const rolled = (mods: readonly ItemMod[] | undefined): ItemMod[] =>
         (mods ?? []).map((mod) => {
             const values = stored.get(mod.id);
 
-            return values && values.length === mod.values.length
-                ? { id: mod.id, values }
-                : mod;
+            if (values?.length !== mod.values.length) {
+                return mod;
+            }
+
+            const picked = pickedLine(lines, mod.id)?.rolls;
+
+            return {
+                id: mod.id,
+                values: values.map((value, index) =>
+                    picked?.[index] && picked[index][0] === picked[index][1]
+                        ? picked[index][0]
+                        : value,
+                ),
+            };
         });
 
     return {
@@ -206,6 +236,14 @@ function shownRolls(
     lineRolls?: readonly (readonly [number, number])[],
 ): ShownRoll[] {
     return record.rolls.map((roll, index) => {
+        const ends = [roll.displayMin ?? roll.min, roll.displayMax ?? roll.max];
+
+        // The data gives the shown ends low to high: a "(10-20)% less" of -20 to -10 shows
+        // its lowest roll as 20.
+        if (roll.max <= 0 && ends[0] >= 0) {
+            ends.reverse();
+        }
+
         const own: ShownRoll = {
             min: roll.min,
             max: roll.max,
@@ -236,14 +274,6 @@ export const GRANTS_SKILL = /^Grants Skill: (?:Level (\S+) )?(.+)$/;
  * The line the editor writes a mod by, and which of its rolls each range in it stands
  * for: the mod's text, its ranges those of its line where the definition gives its own.
  * Its ranges stand for the rolls that roll, in order; a mod whose text has another count
-        const ends = [roll.displayMin ?? roll.min, roll.displayMax ?? roll.max];
-
-        // The data gives the shown ends low to high: a "(10-20)% less" of -20 to -10 shows
-        // its lowest roll as 20.
-        if (roll.max <= 0 && ends[0] >= 0) {
-            ends.reverse();
-        }
-
  * of ranges shows as text, with nothing to take.
  */
 export function uniqueModLine(
@@ -392,7 +422,12 @@ export function uniqueRows(
     const all = [...lines.implicits, ...lines.explicits];
     const modRows = instanceUniqueMods(instance).flatMap(
         (mod, index, mods): UniqueRow[] => {
-            const record = data.mods[mod.id] as UniqueModRecord | undefined;
+            const own = data.mods[mod.id] as UniqueModRecord | undefined;
+            const picked = pickedLine(lines, mod.id);
+            const record =
+                own && picked
+                    ? { ...own, stats: picked.shown.split('\n') }
+                    : own;
 
             if (!record || record.stats.length === 0) {
                 return [];

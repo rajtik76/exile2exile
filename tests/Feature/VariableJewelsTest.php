@@ -16,6 +16,11 @@ beforeEach(function () {
         'domain' => 'Atlas', 'generationType' => 'Unique', 'level' => 1, 'stats' => [$line], 'statsMarkup' => [$line], 'rolls' => [], 'radiusPassives' => $passives,
     ]);
 
+    $namesPassive = fn (string ...$stats): array => [
+        'domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => [], 'statsMarkup' => [],
+        'rolls' => array_map(static fn (string $stat): array => $stat === 'radius' ? ['stat' => $stat, 'min' => 1000, 'max' => 1000] : ['stat' => $stat, 'min' => 0, 'max' => 0, 'passive' => true], $stats),
+    ];
+
     fakeGameData([
         'public/tree/current/data.json' => ['nodes' => [
             '1' => ['skill' => 1, 'name' => 'Iron Reflexes', 'isKeystone' => true],
@@ -29,11 +34,15 @@ beforeEach(function () {
             'SupportGemPierce' => ['name' => 'Pierce', 'type' => 'support', 'origins' => ['uncut']],
         ],
         'resources/poe2/ggpk/unique_mods.json' => [
-            'UniqueJewelRadiusLife' => $mod('1% increased maximum Life', 'small'),
-            'UniqueJewelRadiusIncreasedLife' => $mod('+8 to maximum Life', 'small'),
-            'UniqueJewelRadiusSpirit' => $mod('+(6-8) to Spirit', 'notable'),
+            'UniqueJewelRadiusLife' => $mod('Small Passive Skills in Radius also grant 1% increased maximum Life', 'small'),
+            'UniqueJewelRadiusIncreasedLife' => $mod('Small Passive Skills in Radius also grant +8 to maximum Life', 'small'),
+            'UniqueJewelRadiusSpirit' => $mod('Notable Passive Skills in Radius also grant +(6-8) to Spirit', 'notable'),
             'UniqueJewelRadiusGrantStats' => $mod('Grants all bonuses'),
             'UniqueVivisectionPriceLife1' => $mod('(10-20)% less maximum Life'),
+            'JewelUniqueAllocateDisconnectedPassivesAroundKeystone' => $namesPassive('keystone', 'radius'),
+            'UniqueJewelGrantedPassive1' => $namesPassive('notable1'),
+            'UniqueJewelGrantedPassive2' => $namesPassive('notable2'),
+            'UniqueJewelGrantedPassive3' => $namesPassive('notable3'),
             'UniqueHeartPrefixArmour' => $mod('(1-2)% increased Armour'),
             'UniqueHeartSuffixSpeed' => $mod('(1-2)% increased Movement Speed'),
         ],
@@ -63,6 +72,17 @@ test('a keystone jewel offers the keystones a jewel can give', function () {
     expect(choiceLabels('From Nothing'))->toBe(['keystone' => ['Iron Reflexes']])
         ->and(choiceLabels('Flesh Crucible'))->toBe(['keystone' => ['Iron Reflexes'], 'price' => ['(10-20)% less maximum Life']])
         ->and(app(IconResolver::class)->uniqueDefinition('Flesh Crucible')['explicits'][0])->toBe(['text' => 'Iron Reflexes', 'when' => ['keystone' => ['Iron Reflexes']]]);
+});
+
+test('From Nothing brings the mod of its keystone, named by the passive\'s id', function () {
+    $reference = app(IconResolver::class)->resolveReference('unique', 'From Nothing');
+
+    expect($reference['definition']['explicits'])->toBe([[
+        'id' => 'JewelUniqueAllocateDisconnectedPassivesAroundKeystone',
+        'rolls' => [[1, 1], [1000, 1000]],
+        'shown' => "Passives in Radius of Iron Reflexes can be Allocated\nwithout being connected to your tree",
+        'when' => ['keystone' => ['Iron Reflexes']],
+    ]])->and($reference['passives'])->toBe([1 => ['name' => 'Iron Reflexes']]);
 });
 
 test('Megalomaniac offers the notables an amulet can be anointed with, the third or none', function () {

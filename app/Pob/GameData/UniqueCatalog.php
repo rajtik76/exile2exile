@@ -27,6 +27,11 @@ final class UniqueCatalog
 {
     private const string AFFINITY_MOD = '/^UniqueConquerorJewel\w+Affinity\d+$/';
 
+    private const string AFFINITY_LINE = 'Grants ';
+
+    /** The affinity not every Pale Sovereign's Demand has. */
+    private const string OPTIONAL_AFFINITY = 'Greater ';
+
     /** @var array<string, array<string, mixed>>|null */
     private ?array $definitions = null;
 
@@ -44,6 +49,7 @@ final class UniqueCatalog
         private readonly ?UniqueModCatalog $mods = null,
         private readonly ?GemCatalog $gems = null,
         private readonly ?VariableJewels $variableJewels = null,
+        private readonly ?PickedRollLines $pickedRolls = null,
     ) {}
 
     /**
@@ -384,13 +390,33 @@ final class UniqueCatalog
         $granted = $this->modSkills([...$implicits, ...$explicits]);
         $implicits = $this->skillLines($implicits, $granted);
         $unique['explicits'] = self::affinityLines($this->skillLines($explicits, $granted), $unique['choices'] ?? []);
+        $unique['choices'] = self::withOptionalAffinity($unique['explicits'], $unique['choices'] ?? []);
         $unique = $this->withArtVariants($key, $unique);
+        $unique = $this->pickedRolls?->of($key, $unique) ?? $unique;
+        $unique = $this->variableJewels?->withDesecrations($key, $unique) ?? $unique;
 
         return array_filter(
             [...$unique, 'unique' => $key, 'implicits' => $implicits],
             static fn (mixed $value, string $field): bool => $field === 'explicits' || ($value !== null && $value !== []),
             ARRAY_FILTER_USE_BOTH,
         );
+    }
+
+    /**
+     * The choices with none for the affinity a jewel may lack: Path of Building always gives
+     * it one, real ones have two affinities or three.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  list<array{id: string, label: string, options: list<array{id: string, label: string}>}>  $choices
+     * @return list<array<string, mixed>>
+     */
+    private static function withOptionalAffinity(array $lines, array $choices): array
+    {
+        $line = array_find($lines, static fn (array $line): bool => str_starts_with($line['text'] ?? '', self::AFFINITY_LINE.self::OPTIONAL_AFFINITY));
+
+        return array_map(static fn (array $choice): array => isset($line['when'][$choice['id']])
+            ? ['options' => [['id' => 'None', 'label' => 'None'], ...$choice['options']]] + $choice
+            : $choice, $choices);
     }
 
     /**
@@ -414,7 +440,7 @@ final class UniqueCatalog
             $label = $labels[$choice][$line['when'][$choice][0] ?? ''] ?? null;
 
             return $label !== null && preg_match(self::AFFINITY_MOD, (string) ($line['id'] ?? '')) === 1
-                ? ['text' => "Grants {$label}", 'when' => $line['when']]
+                ? ['text' => self::AFFINITY_LINE.$label, 'when' => $line['when']]
                 : $line;
         }, $lines);
     }

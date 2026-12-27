@@ -8,7 +8,7 @@ namespace App\Pob\GameData;
  * Notable/keystone passives and their sprite-atlas icons, built from the GGPK-derived
  * passive tree the renderer draws from.
  *
- * @phpstan-type NotableEntry array{skill: ?int, stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, ascendancyId: ?string, keystone: bool, icon: ?string}
+ * @phpstan-type NotableEntry array{skill: ?int, passive: ?int, stats: list<string>, nameMarkup: ?string, statsMarkup: ?list<string>, flavourText: ?string, recipe: list<string>, ascendancy: bool, ascendancyId: ?string, keystone: bool, icon: ?string}
  */
 final class NotableCatalog
 {
@@ -112,6 +112,8 @@ final class NotableCatalog
 
         return [
             'skill' => isset($placed['skill']) ? (int) $placed['skill'] : null,
+            // Its own id, by which a mod names it: a replacement's is not that of its place.
+            'passive' => isset($shown['skill']) ? (int) $shown['skill'] : null,
             'stats' => self::strings($shown['stats'] ?? null) ?? [],
             // The game's keyword links, kept apart from the plain text the
             // server matches on, for the tooltip the planner draws.

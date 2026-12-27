@@ -42,9 +42,11 @@ final readonly class GameDataStore
      * desecration tag; a gem's `type` is `active`, `support` or `meta`. v33: notables
      * carry the node they sit on and include the ones that replace another. v34: the
      * tooltip gem entry carries `type`, `origins`, `maxSupportSockets` and `socketArt`. v35: and
-     * `ascendancies`. v38: and `minLevel`, `maxLevel` and `maxQuality`; the tooltip item carries `canBeTwiceCorrupted`.
+     * `ascendancies`. v38: and `minLevel`, `maxLevel` and `maxQuality`; the tooltip item carries `canBeTwiceCorrupted`. v39: and
+     * `canBeFractured`, `limit` and `origin`; notables carry `passive`; implicits' mods `tagIds` and
+     * their rolls' flags.
      */
-    public const string CACHE_SCHEMA = 'v38';
+    public const string CACHE_SCHEMA = 'v39';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

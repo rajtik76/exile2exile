@@ -21,6 +21,11 @@ beforeEach(function () {
         'spawnWeights' => [['tag' => 'jewel', 'weight' => 1], ['tag' => 'default', 'weight' => 0]],
     ];
 
+    $namesPassive = fn (string ...$stats): array => [
+        'domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => [], 'statsMarkup' => [],
+        'rolls' => array_map(static fn (string $stat): array => $stat === 'radius' ? ['stat' => $stat, 'min' => 1000, 'max' => 1000] : ['stat' => $stat, 'min' => 0, 'max' => 0, 'passive' => true], $stats),
+    ];
+
     fakeClassCatalog([
         'public/tree/current/data.json' => ['nodes' => [
             '700' => ['skill' => 700, 'name' => 'Jewel Socket', 'isJewelSocket' => true],
@@ -30,8 +35,7 @@ beforeEach(function () {
             '1' => ['skill' => 1, 'name' => 'Beef', 'isNotable' => true, 'recipe' => ['Ire', 'Fear', 'Guilt']],
             '2' => ['skill' => 2, 'name' => 'Raw Power', 'isNotable' => true, 'recipe' => ['Ire', 'Ire', 'Guilt']],
         ], 'skillOverrides' => [], 'classes' => []],
-        'resources/poe2/ggpk/items.json' => ['Ruby' => $jewel, 'Diamond' => $jewel],
-        'resources/poe2/ggpk/jewel_limits.json' => ['Red Nightmare' => 1],
+        'resources/poe2/ggpk/items.json' => ['Ruby' => $jewel, 'Diamond' => $jewel, 'Red Nightmare' => ['rarity' => 'unique', 'limit' => 1]],
         'resources/poe2/ggpk/gems.json' => ['SkillGemSpark' => ['name' => 'Spark', 'type' => 'active', 'origins' => ['uncut']]],
         'resources/poe2/ggpk/mods.json' => [
             $affix('JewelArmour1', 'prefix', '(5-10)% increased Armour'),
@@ -39,6 +43,11 @@ beforeEach(function () {
             $affix('JewelLife1', 'prefix', '(5-10)% increased Life'),
         ],
         'resources/poe2/ggpk/unique_mods.json' => [
+            'JewelUniqueAllocateDisconnectedPassivesAroundKeystone' => $namesPassive('keystone', 'radius'),
+            'UniqueJewelGrantedPassive1' => $namesPassive('notable1'),
+            'UniqueJewelGrantedPassive2' => $namesPassive('notable2'),
+            'UniqueJewelGrantedPassive3' => $namesPassive('notable3'),
+            'UniqueVivisectionPriceDamage1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ['(10-20)% less Damage'], 'rolls' => [['stat' => 'damage', 'min' => -20, 'max' => -10, 'displayMin' => 10, 'displayMax' => 20]]],
             'UniqueRed1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ['(5-10)% increased Fire Damage'], 'rolls' => [['stat' => 'fire', 'min' => 5, 'max' => 10, 'displayMin' => 5, 'displayMax' => 10]]],
         ],
     ]);
@@ -173,4 +182,11 @@ test('a jewel with one notable twice stays as text', function () {
 
     expect($jewel)->not->toHaveKey('item')
         ->and($jewel['mods'])->toBe(['Allocates Beef', 'Allocates Beef']);
+});
+
+test('a modifier that takes away keeps the number its line shows', function () {
+    $jewel = importedJewels(jewelText('UNIQUE', 'Flesh Crucible', ['19% less Damage', 'Blood Magic'], 'Diamond'))[700];
+
+    // The raw roll is -20 to -10, shown as 20 to 10.
+    expect($jewel['item']['uniqueMods'])->toBe([['id' => 'UniqueVivisectionPriceDamage1', 'values' => [-19]]]);
 });

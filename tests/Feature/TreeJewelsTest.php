@@ -36,9 +36,9 @@ beforeEach(function () {
             'Ruby' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['magic', 'rare', 'unique']],
             'Time-Lost Ruby' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['radius_jewel', 'jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['magic', 'rare', 'unique']],
             'Timeless Jewel' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['unique']],
+            'Red Nightmare' => ['rarity' => 'unique', 'limit' => 1],
             'Iron Ring' => ['rarity' => 'normal', 'itemClass' => 'Ring', 'gearCategory' => 'Ring', 'modDomain' => 'Item', 'tags' => ['ring', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1],
         ],
-        'resources/poe2/ggpk/jewel_limits.json' => ['Red Nightmare' => 1],
         'resources/poe2/ggpk/mods.json' => [
             $affix('JewelArmour1', 'prefix', 'Armour'),
             $affix('JewelDamage1', 'prefix', 'Damage'),

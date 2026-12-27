@@ -1,63 +1,140 @@
+import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { TooltipData } from '@poe2-toolkit/tooltip-core';
 import { expect, test } from 'vitest';
+import { ITEM_TOOLTIP_DATA } from '@/components/build/itemTooltipData.fixture';
 import { emptyItem } from '@/components/planner/equipment/displayItem';
+import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import { loadingErrors, treeJewel } from '@/lib/treeJewels';
+import type { JewelTexts } from '@/lib/treeJewels';
 import type { ItemPlan } from '@/types/planner';
 
-const base = {
-    rarity: 'normal',
-    itemClass: 'Jewel',
-    req: { str: 0, dex: 0, int: 0 },
-    armour: null,
-    weapon: null,
-    spirit: 0,
-    dropLevel: 1,
-    flavourText: null,
-};
+const jewelBase = (name: string): PlanReference =>
+    baseReference(name, {
+        itemClass: 'Jewel',
+        inventoryType: 'passivejewels',
+        modDomain: 'Atlas',
+    });
+const itemOf = (name: string) => jewelBase(name).item;
 
-/** A Timeless jewel: its lines are known as text alone, its variant a choice. */
-const map = {
-    [refKey('base', 'Ruby')]: { type: 'base', id: 'Ruby', name: 'Ruby' },
-    [refKey('unique', 'Heroic Tragedy')]: {
-        type: 'unique',
-        id: 'Heroic Tragedy',
-        name: 'Heroic Tragedy',
-        baseType: 'Timeless Jewel',
-        baseItems: { 'Timeless Jewel': base },
-        definition: {
-            unique: 'Heroic Tragedy',
-            base: 'Timeless Jewel',
-            radius: 'Very Large',
-            explicits: [
-                {
-                    text: 'Remembrancing (100-8000) songworthy deeds by the line of Vorana',
-                    when: { variant: ['1'] },
-                },
-                {
-                    text: 'Remembrancing (100-8000) songworthy deeds by the line of Olroth',
-                    when: { variant: ['3'] },
-                },
-                { text: 'Passives in radius are Conquered by the Kalguur' },
+/** A timeless jewel: one mod, its conqueror a roll its variant picks. */
+const HEROIC_TRAGEDY = {
+    type: 'unique',
+    id: 'Heroic Tragedy',
+    name: 'Heroic Tragedy',
+    baseType: 'Timeless Jewel',
+    item: itemOf('Timeless Jewel'),
+    baseItems: { 'Timeless Jewel': itemOf('Timeless Jewel') },
+    uniqueMods: {
+        Kalguur: {
+            name: null,
+            generationType: 'Unique',
+            level: 1,
+            stats: [
+                'Remembrancing 8000 songworthy deeds by the line of Olroth',
             ],
-            choices: [
+            rolls: [
+                { stat: 'seed', min: 100, max: 8000 },
+                { stat: 'conqueror', min: 1, max: 3 },
                 {
-                    id: 'variant',
-                    label: 'Variant',
-                    options: [
-                        { id: '1', label: 'Vorana' },
-                        { id: '3', label: 'Olroth' },
-                    ],
+                    stat: 'local_jewel_effect_base_radius',
+                    min: 1500,
+                    max: 1500,
+                    described: false,
                 },
             ],
         },
-    } as unknown as PlanReference,
-} as ReferenceMap;
+    },
+    definition: {
+        unique: 'Heroic Tragedy',
+        base: 'Timeless Jewel',
+        explicits: ['Vorana', 'Medved', 'Olroth'].map((name, index) => ({
+            id: 'Kalguur',
+            rolls: [
+                [100, 8000],
+                [index + 1, index + 1],
+                [1500, 1500],
+            ],
+            shown: `Remembrancing (100-8000) songworthy deeds by the line of ${name}`,
+            when: { variant: [String(index + 1)] },
+        })),
+        choices: [
+            {
+                id: 'variant',
+                label: 'Variant',
+                options: ['1', '2', '3'].map((id) => ({ id, label: id })),
+            },
+        ],
+    },
+} as unknown as PlanReference;
 
-test('a jewel on a base shows its modifiers, line by line, and keeps its item', () => {
+const GRAND_SPECTRUM = {
+    type: 'unique',
+    id: 'Grand Spectrum',
+    name: 'Grand Spectrum',
+    baseType: 'Ruby',
+    item: itemOf('Ruby'),
+    baseItems: { Ruby: itemOf('Ruby'), Emerald: itemOf('Emerald') },
+    definition: {
+        unique: 'Grand Spectrum',
+        base: 'Ruby',
+        explicits: [{ text: 'A line' }],
+        choices: [
+            {
+                id: 'base',
+                label: 'Base',
+                options: [
+                    { id: 'Ruby', label: 'Ruby', base: 'Ruby' },
+                    { id: 'Emerald', label: 'Emerald', base: 'Emerald' },
+                ],
+            },
+        ],
+    },
+} as unknown as PlanReference;
+
+const map: ReferenceMap = {
+    [refKey('base', 'Ruby')]: jewelBase('Ruby'),
+    [refKey('unique', 'Heroic Tragedy')]: HEROIC_TRAGEDY,
+    [refKey('unique', 'Grand Spectrum')]: GRAND_SPECTRUM,
+};
+
+const texts: JewelTexts = {
+    tooltips: {
+        ...ITEM_TOOLTIP_DATA,
+        jewelRadii: { 1500: 'Very Large' },
+    } as TooltipData,
+    descriptions: [
+        {
+            blocks: [
+                {
+                    stats: ['seed', 'conqueror'],
+                    lines: [
+                        '# 1 "Remembrancing {0} songworthy deeds by the line of Vorana"',
+                        '# 2 "Remembrancing {0} songworthy deeds by the line of Medved"',
+                        '# 3 "Remembrancing {0} songworthy deeds by the line of Olroth"',
+                    ],
+                    order: 1,
+                },
+            ],
+            stats: { seed: 0, conqueror: 0 },
+        } as unknown as StatDescriptions,
+    ],
+    qualityTypes: null,
+};
+
+const uniqueItem = (id: string, item: Partial<ItemPlan> = {}): ItemPlan => ({
+    ...emptyItem(),
+    rarity: 'unique',
+    base: { type: 'unique', id },
+    ...item,
+});
+
+test('a jewel on a base shows its text lines, its own name and its art, and keeps its item', () => {
     const item: ItemPlan = {
         ...emptyItem(),
-        rarity: 'magic',
+        name: 'Dread Shine',
+        rarity: 'rare',
         base: { type: 'base', id: 'Ruby' },
         stats: [
             {
@@ -73,25 +150,25 @@ test('a jewel on a base shows its modifiers, line by line, and keeps its item', 
         ],
     };
 
-    expect(treeJewel(item, map, {})).toEqual({
-        name: 'Ruby',
-        rarity: 'MAGIC',
+    expect(treeJewel(item, map, {}, texts)).toEqual({
+        name: 'Dread Shine',
+        rarity: 'RARE',
         baseType: 'Ruby',
         mods: ['7% increased Armour', '5% increased Damage'],
+        icon: '/icons/poe2/Ruby.png',
         item,
     });
 });
 
-test('a unique jewel shows the lines of its option picked and has its radius', () => {
+test('a timeless jewel shows what it rolled, the conqueror picked, and has its radius', () => {
     const jewel = treeJewel(
-        {
-            ...emptyItem(),
-            rarity: 'unique',
-            base: { type: 'unique', id: 'Heroic Tragedy' },
-            picks: { variant: '3' },
-        },
+        uniqueItem('Heroic Tragedy', {
+            picks: { variant: '2' },
+            uniqueMods: [{ id: 'Kalguur', values: [4521, 2, 1500] }],
+        }),
         map,
         {},
+        texts,
     );
 
     expect(jewel).toMatchObject({
@@ -99,69 +176,52 @@ test('a unique jewel shows the lines of its option picked and has its radius', (
         rarity: 'UNIQUE',
         baseType: 'Timeless Jewel',
         radius: 'Very Large',
-        mods: [
-            'Remembrancing (100-8000) songworthy deeds by the line of Olroth',
-            'Passives in radius are Conquered by the Kalguur',
-        ],
+        mods: ['Remembrancing 4521 songworthy deeds by the line of Medved'],
     });
 });
 
+test('another option picked takes its own roll, the author keeps the other', () => {
+    const jewel = treeJewel(
+        uniqueItem('Heroic Tragedy', {
+            picks: { variant: '3' },
+            uniqueMods: [{ id: 'Kalguur', values: [4521, 2, 1500] }],
+        }),
+        map,
+        {},
+        texts,
+    );
+
+    expect(jewel?.mods).toEqual([
+        'Remembrancing 4521 songworthy deeds by the line of Olroth',
+    ]);
+});
+
 test('an item on no base is no jewel', () => {
-    expect(treeJewel(emptyItem(), map, {})).toBeNull();
+    expect(treeJewel(emptyItem(), map, {}, texts)).toBeNull();
 });
 
 test('a unique jewel is on the base its option puts it on', () => {
-    const grandSpectrum = {
-        [refKey('unique', 'Grand Spectrum')]: {
-            type: 'unique',
-            id: 'Grand Spectrum',
-            name: 'Grand Spectrum',
-            baseType: 'Ruby',
-            baseItems: { Ruby: base, Emerald: base },
-            definition: {
-                unique: 'Grand Spectrum',
-                base: 'Ruby',
-                explicits: [{ text: 'A line' }],
-                choices: [
-                    {
-                        id: 'base',
-                        label: 'Base',
-                        options: [
-                            { id: 'Ruby', label: 'Ruby', base: 'Ruby' },
-                            {
-                                id: 'Emerald',
-                                label: 'Emerald',
-                                base: 'Emerald',
-                            },
-                        ],
-                    },
-                ],
-            },
-        } as unknown as PlanReference,
-    } as ReferenceMap;
-
     expect(
         treeJewel(
-            {
-                ...emptyItem(),
-                rarity: 'unique',
-                base: { type: 'unique', id: 'Grand Spectrum' },
-                picks: { base: 'Emerald' },
-            },
-            grandSpectrum,
+            uniqueItem('Grand Spectrum', { picks: { base: 'Emerald' } }),
+            map,
             {},
+            texts,
         )?.baseType,
     ).toBe('Emerald');
 });
 
 test('an item whose data has not loaded is not made a jewel', () => {
-    const item: ItemPlan = {
-        ...emptyItem(),
-        rarity: 'unique',
-        base: { type: 'unique', id: 'Heroic Tragedy' },
-    };
+    const item = uniqueItem('Heroic Tragedy');
 
-    expect(treeJewel(item, {}, {})).toBeNull();
-    expect(loadingErrors(item, {})).toHaveLength(1);
-    expect(loadingErrors(item, map)).toEqual([]);
+    expect(treeJewel(item, {}, {}, texts)).toBeNull();
+    expect(loadingErrors(item, {}, texts)).toHaveLength(1);
+    expect(loadingErrors(item, map, texts)).toEqual([]);
+    expect(loadingErrors(item, map, { ...texts, tooltips: null })).toHaveLength(
+        1,
+    );
+    // Its Catalyst's kind of quality, which raises its values.
+    expect(
+        loadingErrors({ ...item, qualityType: 'Fire' }, map, texts),
+    ).toHaveLength(1);
 });

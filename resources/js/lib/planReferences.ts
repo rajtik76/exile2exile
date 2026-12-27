@@ -27,6 +27,7 @@ import type {
     TooltipSkillGem,
     TooltipMod,
     TooltipNode,
+    TooltipPassive,
 } from '@poe2-toolkit/tooltip-core';
 
 export type RefType =
@@ -62,8 +63,6 @@ export interface PlanReference {
      */
     definition?:
         | (UniqueDefinition & {
-              /** A jewel's "Radius:" line, where it has one. */
-              radius?: string;
               /** Its choices share one pool, each option picked once. */
               distinct?: boolean;
           })
@@ -72,6 +71,8 @@ export interface PlanReference {
     jewelLimit?: { group: string; count: number } | null;
     /** The mods a unique's definition names, as mod-extractor writes them. */
     uniqueMods?: Record<string, UniqueModRecord>;
+    /** The passives a unique's lines name by their skill ids (From Nothing's keystones). */
+    passives?: Record<number, TooltipPassive>;
     /** An enchantment's mod, as mod-extractor writes it. */
     enchant?: UniqueModRecord;
     /** The gems a unique's definition's skill lines name, by gem-extractor's key. */

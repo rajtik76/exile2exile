@@ -70,12 +70,12 @@ final class ModCatalogue
     private const array BREACH_BONE_BASES = ['amulet', 'ring', 'belt'];
 
     /**
-     * @var list<array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
+     * @var list<array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, radiusPassives?: string, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
      */
     private ?array $mods = null;
 
     /**
-     * @var array<string, array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
+     * @var array<string, array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, radiusPassives?: string, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>|null
      */
     private ?array $byId = null;
 
@@ -680,7 +680,7 @@ final class ModCatalogue
      * (domain, spawn weights, sources, families), which poe2-toolkit's assembleItem checks an
      * item by.
      *
-     * @param  array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}  $mod
+     * @param  array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, radiusPassives?: string, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}  $mod
      * @return array{id: string, name: string, domain: string, domainId: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, sources: list<ModSource>}
      */
     private function present(array $mod): array
@@ -710,8 +710,8 @@ final class ModCatalogue
      * catalogue that carries the links leaves `rawRolls` out where they are `rolls`;
      * data from before it says nothing of the raw scale, so `rawRolls` is null there.
      *
-     * @param  array{stats: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>}  $mod
-     * @return array{statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, tagIds?: list<string>}
+     * @param  array{stats: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, radiusPassives?: string}  $mod
+     * @return array{statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, tagIds?: list<string>, radiusPassives?: string}
      */
     private static function tooltipFields(array $mod): array
     {
@@ -723,11 +723,13 @@ final class ModCatalogue
             'statsMarkup' => $mod['statsMarkup'],
             'rawRolls' => $mod['rawRolls'] ?? $mod['rolls'],
             'tagIds' => $mod['tagIds'] ?? [],
+            // The passives in a jewel's radius it is for: tooltip-core writes the sentence `stats` has.
+            ...(isset($mod['radiusPassives']) ? ['radiusPassives' => $mod['radiusPassives']] : []),
         ];
     }
 
     /**
-     * @return array<string, array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>
+     * @return array<string, array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, radiusPassives?: string, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>
      */
     private function index(): array
     {
@@ -745,7 +747,7 @@ final class ModCatalogue
     }
 
     /**
-     * @return list<array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>
+     * @return list<array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, radiusPassives?: string, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}>
      */
     private function all(): array
     {
@@ -762,7 +764,7 @@ final class ModCatalogue
                 return [];
             }
 
-            /** @var list<array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}> $decoded */
+            /** @var list<array{id: string, name: string, domain: string, domainId?: ?int, group: ?string, type: string, tier: ?int, level: int, spawnLevel?: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup?: list<string>, rawRolls?: list<array{stat: string, min: int|float, max: int|float}>, tagIds?: list<string>, radiusPassives?: string, families: list<string>, spawnWeights: list<array{tag: string, weight: int}>, desecrated?: bool, sources?: list<ModSource>, itemClasses?: list<string>}> $decoded */
             // Data from before the catalogue kept a desecrated mod's own domain wrote it
             // under "Item" with a `desecrated` flag.
             return array_map(

@@ -31,7 +31,7 @@ final class UniqueLines
         }
 
         $lines = [];
-        $modLines ??= static fn (array $line, array $mod): array => $mod['stats'] ?? [];
+        $modLines ??= static fn (array $line, array $mod): array => isset($line['shown']) ? explode("\n", $line['shown']) : ($mod['stats'] ?? []);
         $grants = static fn (?array $skill): array => $skill !== null ? ['Grants Skill: '.($skill['skillName'] ?? $skill['name'])] : [];
 
         foreach (UniqueCatalog::activeLines($definition, $kind, $picks) as $line) {

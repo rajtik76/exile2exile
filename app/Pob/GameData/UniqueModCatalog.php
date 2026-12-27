@@ -38,38 +38,11 @@ final class UniqueModCatalog
             ]);
 
             if (is_array($mod)) {
-                $mods[$id] = self::inRadius($mod);
+                $mods[$id] = $mod;
             }
         }
 
         return $mods;
-    }
-
-    /**
-     * A mod a jewel gives to the passives in its radius (`radiusPassives`), its lines in the
-     * game's sentence for them; any other mod as it is.
-     *
-     * @param  array<string, mixed>  $mod
-     * @return array<string, mixed>
-     */
-    public static function inRadius(array $mod): array
-    {
-        $kind = ['small' => 'Small', 'notable' => 'Notable'][$mod['radiusPassives'] ?? ''] ?? null;
-
-        if ($kind === null) {
-            return $mod;
-        }
-
-        foreach (['stats', 'statsMarkup'] as $lines) {
-            if (is_array($mod[$lines] ?? null)) {
-                $mod[$lines] = array_map(static fn (string $line): string => "{$kind} Passive Skills in Radius also grant {$line}", $mod[$lines]);
-            }
-        }
-
-        // The sentence is in the lines now: who draws them must not add it again.
-        unset($mod['radiusPassives']);
-
-        return $mod;
     }
 
     /**

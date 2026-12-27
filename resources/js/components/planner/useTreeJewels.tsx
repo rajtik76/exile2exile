@@ -1,4 +1,5 @@
-import type { TreeData, TreeNode } from '@poe2-toolkit/tree-core';
+import { jewelSocketProblem } from '@poe2-toolkit/tree-core';
+import type { TreeData } from '@poe2-toolkit/tree-core';
 import { lazy, Suspense, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { JewelEditing } from '@/components/passive-tree/PassiveTreeView';
@@ -11,18 +12,17 @@ const TreeJewelEditor = lazy(
     () => import('@/components/planner/TreeJewelEditor'),
 );
 
-/**
- * The editor's slot of a socket: a Sinister one takes no unique jewel (the extract's flag,
- * which tree-core does not type), a passive that holds one a basic jewel alone.
- */
-function socketSlot(
-    node: (TreeNode & { sinister?: boolean }) | undefined,
-): SlotDef {
-    if (node?.containJewelSocket) {
+/** The editor's slot of a socket, by the jewels tree-core's `jewelSocketProblem` lets in it. */
+function socketSlot(data: TreeData | null, socket: number): SlotDef {
+    const takes = (rarity: string, baseType: string): boolean =>
+        data === null ||
+        jewelSocketProblem(data, socket, { rarity, baseType }) === null;
+
+    if (!takes('MAGIC', 'Time-Lost Ruby')) {
         return BASIC_JEWEL_SLOT;
     }
 
-    return node?.sinister ? JEWEL_SLOT : TREE_JEWEL_SLOT;
+    return takes('UNIQUE', 'Ruby') ? TREE_JEWEL_SLOT : JEWEL_SLOT;
 }
 
 /**
@@ -71,7 +71,7 @@ export function useTreeJewels({
                                 ? [jewels[node]]
                                 : [],
                         )}
-                        slot={socketSlot(data?.nodes[socket])}
+                        slot={socketSlot(data, socket)}
                         onSave={(jewel) => setJewel(socket, jewel)}
                         onClose={() => setSocket(null)}
                     />

@@ -38,6 +38,8 @@ export interface ModInfo {
     rolls: ModRoll[];
     /** The same lines with the game's keyword links, for the item tooltip. */
     statsMarkup?: string[];
+    /** The passives in a jewel's radius it gives its stats to; `stats` says so, `statsMarkup` does not. */
+    radiusPassives?: 'small' | 'notable';
     /**
      * The rolls on the raw stat scale tooltip-core reads: absent where they are `rolls`,
      * null for data from before the catalogue said (the scale is unknown).

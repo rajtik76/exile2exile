@@ -36,7 +36,8 @@ final readonly class OffHandRules
 
         return array_any(
             array_intersect_key($allocation->jewels, array_flip($allocation->allocated)),
-            static fn (mixed $jewel): bool => is_array($jewel) && is_array($jewel['mods'] ?? null) && array_intersect($names, array_filter($jewel['mods'], is_string(...))) !== [],
+            static fn (mixed $jewel): bool => is_array($jewel) && is_array($jewel['mods'] ?? null)
+                && array_intersect($names, explode("\n", implode("\n", array_filter($jewel['mods'], is_string(...))))) !== [],
         );
     }
 }

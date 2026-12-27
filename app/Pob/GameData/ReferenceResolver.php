@@ -17,7 +17,7 @@ use App\Pob\TextSearch;
  * @phpstan-import-type JewelLimit from JewelLimits
  * @phpstan-import-type TooltipItem from ItemCatalog
  *
- * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, variant?: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, jewelLimit?: JewelLimit|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item?: TooltipItem|null, implicitMods?: array<string, ImplicitMod>, node?: array<string, mixed>, enchant?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
+ * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, variant?: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, passives?: array<int, array{name: string}>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, jewelLimit?: JewelLimit|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item?: TooltipItem|null, implicitMods?: array<string, ImplicitMod>, node?: array<string, mixed>, enchant?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
  */
 final readonly class ReferenceResolver
 {
@@ -371,6 +371,8 @@ final readonly class ReferenceResolver
             'implicits' => UniqueLines::text($definition, $mods, $gems, 'implicits'),
             'definition' => $definition,
             'uniqueMods' => $mods,
+            // The passives its lines name by id (From Nothing's keystones): tooltip-core's `data.passives`.
+            'passives' => self::namedPassives($definition, $mods),
             // The gems its definition's skill lines name (tooltip-core's `data.gems`).
             'gems' => $gems,
             'baseType' => $base,
@@ -392,6 +394,30 @@ final readonly class ReferenceResolver
             // How many of a unique jewel a passive tree may hold.
             'jewelLimit' => $this->jewelLimits->of($key, $base),
         ];
+    }
+
+    /**
+     * The passives a definition's lines name by their ids, each the option that brings it.
+     *
+     * @param  array<string, mixed>|null  $definition
+     * @param  array<string, array<string, mixed>>  $mods
+     * @return array<int, array{name: string}>
+     */
+    private static function namedPassives(?array $definition, array $mods): array
+    {
+        $passives = [];
+
+        foreach ($definition['explicits'] ?? [] as $line) {
+            $name = array_values($line['when'] ?? [])[0][0] ?? null;
+
+            foreach ($name === null ? [] : $line['rolls'] ?? [] as $index => [$value]) {
+                if ($mods[$line['id'] ?? '']['rolls'][$index]['passive'] ?? false) {
+                    $passives[(int) $value] = ['name' => (string) $name];
+                }
+            }
+        }
+
+        return $passives;
     }
 
     /**

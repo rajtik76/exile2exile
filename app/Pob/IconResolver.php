@@ -10,6 +10,7 @@ use App\Pob\GameData\GemCatalog;
 use App\Pob\GameData\ItemCatalog;
 use App\Pob\GameData\JewelLimits;
 use App\Pob\GameData\NotableCatalog;
+use App\Pob\GameData\PickedRollLines;
 use App\Pob\GameData\ReferenceResolver;
 use App\Pob\GameData\RolledStatLines;
 use App\Pob\GameData\RuneCatalog;
@@ -89,9 +90,9 @@ final readonly class IconResolver
         $this->runes = new RuneCatalog($store);
         $this->uniqueMods = new UniqueModCatalog($store);
         $this->notables = new NotableCatalog($store);
-        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems, new VariableJewels($store, $this->notables, $this->gems));
+        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems, new VariableJewels($store, $this->notables, $this->gems, $this->uniqueMods), new PickedRollLines($this->uniqueMods));
         $this->enchants = new EnchantCatalog($store, $this->uniqueMods);
-        $this->jewelLimits = new JewelLimits($store);
+        $this->jewelLimits = new JewelLimits($this->items);
         $this->rolledStatLines = new RolledStatLines($store);
         $this->statLineFormats = new StatLineFormats($store);
         $this->references = new ReferenceResolver(

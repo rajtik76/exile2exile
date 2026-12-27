@@ -17,6 +17,29 @@ final readonly class VariableJewels
     /** Bonuses of Against the Darkness from before 0.2.0, which no new one rolls. */
     private const array OLD_RADIUS_BONUSES = ['UniqueJewelRadiusLife', 'UniqueJewelRadiusMana'];
 
+    /** The mod of From Nothing: its keystone, a passive's id. */
+    private const string AROUND_KEYSTONE = 'JewelUniqueAllocateDisconnectedPassivesAroundKeystone';
+
+    /** The mods of Megalomaniac's notables, numbered from 1. */
+    private const string GRANTED_NOTABLE = 'UniqueJewelGrantedPassive';
+
+    /** The option of a choice that may bring nothing. */
+    private const string NONE = 'None';
+
+    /** The unique a desecration adds mods to, from four pools, one of each. */
+    private const string DESECRATED_JEWEL = 'Undying Hate';
+
+    /** The notables a jewel's mod puts in place of the tree's. */
+    private const string JEWEL_PASSIVES = 'public/tree/current/jewel-passives.json';
+
+    /** Its pools, by the tag their mods roll on. */
+    private const array DESECRATION_POOLS = [
+        'historic_abyss_jewel_1' => ['desecrated1', 'Desecrated: attributes'],
+        'historic_abyss_jewel_2' => ['desecrated2', 'Desecrated: small passives'],
+        'historic_abyss_jewel_3' => ['desecrated3', 'Desecrated: notable 1'],
+        'historic_abyss_jewel_4' => ['desecrated4', 'Desecrated: notable 2'],
+    ];
+
     /** The skill Prism of Belief never names. */
     private const string SKILL_LEFT_OUT = 'Detonate Minion';
 
@@ -24,6 +47,7 @@ final readonly class VariableJewels
         private GameDataStore $store,
         private NotableCatalog $notables,
         private GemCatalog $gems,
+        private UniqueModCatalog $mods,
     ) {}
 
     /**
@@ -66,7 +90,8 @@ final readonly class VariableJewels
     }
 
     /**
-     * A keystone at a price.
+     * A keystone at a price. The keystone is a line of text: the data has a unique's mod for
+     * half of them only.
      *
      * @return array<string, mixed>|null
      */
@@ -82,11 +107,8 @@ final readonly class VariableJewels
     private function fromNothing(): ?array
     {
         return self::definition('From Nothing', 'Diamond', [
-            self::textPool('keystone', 'Keystone', array_map(
-                static fn (string $name): array => [$name, "Passives in Radius of {$name} can be Allocated\nwithout being connected to your tree"],
-                $this->keystones(),
-            )),
-        ], 'Small');
+            $this->passivePool('keystone', 'Keystone', self::AROUND_KEYSTONE, "Passives in Radius of %s can be Allocated\nwithout being connected to your tree", $this->keystones()),
+        ]);
     }
 
     /** @return array<string, mixed>|null */
@@ -110,8 +132,7 @@ final readonly class VariableJewels
         $pools = [];
 
         foreach ([1, 2, 3] as $number) {
-            $entries = array_map(static fn (string $name): array => [$name, "Allocates {$name}"], self::rotated($names, $number - 1));
-            $pools[] = self::textPool("notable{$number}", "Notable {$number}", $number === 3 && $entries !== [] ? [['None', null], ...$entries] : $entries);
+            $pools[] = $this->passivePool("notable{$number}", "Notable {$number}", self::GRANTED_NOTABLE.$number, 'Allocates %s', self::rotated($names, $number - 1), isOptional: $number === 3);
         }
 
         return self::definition('Megalomaniac', 'Diamond', $pools, isDistinct: true);
@@ -178,6 +199,96 @@ final readonly class VariableJewels
     }
 
     /**
+     * A choice of passives a mod names by their ids, each option with the line it shows;
+     * no lines where the data lacks the mod.
+     *
+     * @param  list<string>  $names
+     * @param  array<string, int>|null  $ids  by name; the tree's own passives' without
+     * @return array{choice: array<string, mixed>, lines: list<array<string, mixed>>}
+     */
+    private function passivePool(string $choice, string $label, string $modId, string $line, array $names, bool $isOptional = false, ?array $ids = null): array
+    {
+        $mod = $this->mods->mods([$modId])[$modId] ?? ['rolls' => []];
+        $stat = array_find($mod['rolls'], static fn (array $roll): bool => $roll['passive'] ?? false)['stat'] ?? null;
+        $ids ??= array_map(static fn (array $notable): ?int => $notable['passive'], $this->notables->all());
+        $offered = $stat === null ? [] : array_values(array_filter($names, static fn (string $name): bool => isset($ids[$name])));
+        $lines = $stat === null ? [] : array_map(
+            static fn (string $name): array => PickedRollLines::line($modId, $mod, $stat, (int) $ids[$name], sprintf($line, $name), [$choice => [$name]]),
+            $offered,
+        );
+
+        return ['choice' => ['id' => $choice, 'label' => $label, 'options' => self::options($isOptional ? [self::NONE, ...$offered] : $offered)], 'lines' => $lines];
+    }
+
+    /**
+     * A definition of Undying Hate with a choice for each mod a desecration may add, none by
+     * default; any other definition as it is.
+     *
+     * @param  array<string, mixed>  $definition
+     * @return array<string, mixed>
+     */
+    public function withDesecrations(string $unique, array $definition): array
+    {
+        if ($unique !== self::DESECRATED_JEWEL) {
+            return $definition;
+        }
+
+        foreach ($this->desecrationPools() as $pool) {
+            $definition['choices'][] = $pool['choice'];
+            array_push($definition['explicits'], ...$pool['lines']);
+        }
+
+        return $definition;
+    }
+
+    /** @return list<array{choice: array<string, mixed>, lines: list<array<string, mixed>>}> */
+    private function desecrationPools(): array
+    {
+        return $this->store->remembered('desecration_pools', function (): array {
+            $mods = $this->modsNamed('HistoricAbyssJewel');
+            $notables = array_column($this->store->loadJson(self::JEWEL_PASSIVES), 'skill', 'name');
+            ksort($notables);
+            $pools = [];
+
+            foreach (self::DESECRATION_POOLS as $tag => [$id, $label]) {
+                $own = array_filter($mods, static fn (array $mod): bool => ($mod['spawnWeights'][0]['tag'] ?? null) === $tag);
+                $named = array_key_first(array_filter($own, static fn (array $mod): bool => $mod['stats'] === []));
+
+                $pool = $named === null
+                    ? self::optionalPool($id, $label, $own)
+                    : $this->passivePool($id, $label, $named, 'One Conquered Notable Passive Skill becomes %s', array_map(strval(...), array_keys($notables)), isOptional: true, ids: $notables);
+
+                if ($pool['lines'] !== []) {
+                    $pools[] = $pool;
+                }
+            }
+
+            return $pools;
+        });
+    }
+
+    /**
+     * A choice of one of the mods, or none.
+     *
+     * @param  array<string, array<string, mixed>>  $mods
+     * @return array{choice: array<string, mixed>, lines: list<array<string, mixed>>}
+     */
+    private static function optionalPool(string $id, string $label, array $mods): array
+    {
+        if ($mods === []) {
+            return ['choice' => [], 'lines' => []];
+        }
+
+        [$pool] = self::modPools($mods, 1, $label);
+        $options = [...self::options([self::NONE]), ...$pool['choice']['options']];
+
+        return [
+            'choice' => ['id' => $id, 'label' => $label, 'options' => $options],
+            'lines' => array_map(static fn (array $line): array => ['when' => [$id => [$line['id']]]] + $line, $pool['lines']),
+        ];
+    }
+
+    /**
      * `$count` choices of the same mods, each starting on another one, as a jewel does not
      * have a mod twice.
      *
@@ -208,22 +319,17 @@ final readonly class VariableJewels
     }
 
     /**
-     * A choice of names, each with the line it brings; null for none.
+     * A choice of names, each with the line it brings.
      *
-     * @param  list<array{string, string|null}>  $entries
+     * @param  list<array{string, string}>  $entries
      * @return array{choice: array<string, mixed>, lines: list<array<string, mixed>>}
      */
     private static function textPool(string $id, string $label, array $entries): array
     {
-        $lines = [];
-
-        foreach ($entries as [$name, $text]) {
-            if ($text !== null) {
-                $lines[] = ['text' => $text, 'when' => [$id => [$name]]];
-            }
-        }
-
-        return ['choice' => ['id' => $id, 'label' => $label, 'options' => self::options(array_column($entries, 0))], 'lines' => $lines];
+        return [
+            'choice' => ['id' => $id, 'label' => $label, 'options' => self::options(array_column($entries, 0))],
+            'lines' => array_map(static fn (array $entry): array => ['text' => $entry[1], 'when' => [$id => [$entry[0]]]], $entries),
+        ];
     }
 
     /**
@@ -264,12 +370,10 @@ final readonly class VariableJewels
      */
     private function modsNamed(string $prefix): array
     {
-        $mods = array_filter(
+        return array_filter(
             $this->store->load('ggpk/unique_mods.json'),
             static fn (string $id): bool => str_starts_with($id, $prefix),
             ARRAY_FILTER_USE_KEY,
         );
-
-        return array_map(static fn (array $mod): array => [...UniqueModCatalog::inRadius($mod), 'radiusPassives' => $mod['radiusPassives'] ?? null], $mods);
     }
 }

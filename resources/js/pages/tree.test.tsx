@@ -41,13 +41,17 @@ vi.mock('@/components/passive-tree/PassiveTreeView', () => ({
     },
 }));
 vi.mock('@/lib/useTreeData', () => ({ useTreeData: () => ({ data: TREE }) }));
-vi.mock('@/lib/tooltipData', () => ({
-    tooltipArtUrl: (reference: string) => reference,
-    useTooltipData: () => null,
-    useStatDescriptions: () => null,
-    useBones: () => null,
-    useQualityTypes: () => null,
-}));
+vi.mock('@/lib/tooltipData', async () => {
+    const fixture = await import('@/components/build/itemTooltipData.fixture');
+
+    return {
+        tooltipArtUrl: (reference: string) => reference,
+        useTooltipData: () => fixture.ITEM_TOOLTIP_DATA,
+        useStatDescriptions: () => fixture.NO_STAT_DESCRIPTIONS,
+        useBones: () => null,
+        useQualityTypes: () => null,
+    };
+});
 
 const TREE = {
     classes: [

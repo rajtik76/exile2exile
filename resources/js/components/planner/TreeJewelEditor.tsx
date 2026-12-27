@@ -4,6 +4,11 @@ import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
+import {
+    useQualityTypes,
+    useStatDescriptions,
+    useTooltipData,
+} from '@/lib/tooltipData';
 import { jewelLimitErrors, loadingErrors, treeJewel } from '@/lib/treeJewels';
 import type { ItemPlan } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
@@ -32,6 +37,11 @@ export default function TreeJewelEditor({
 }) {
     const { map } = useReferences();
     const { map: mods } = useMods();
+    const texts = {
+        tooltips: useTooltipData(),
+        descriptions: useStatDescriptions(),
+        qualityTypes: useQualityTypes(),
+    };
     // A jewel comes magic at least.
     const [opened] = useState<ItemPlan>(
         () => jewel?.item ?? { ...emptyItem(), rarity: 'magic' },
@@ -43,7 +53,7 @@ export default function TreeJewelEditor({
             slot={slot}
             item={item}
             extraErrors={[
-                ...loadingErrors(item, map),
+                ...loadingErrors(item, map, texts),
                 ...jewelLimitErrors(item, map, others),
             ]}
             onChange={setItem}
@@ -55,7 +65,7 @@ export default function TreeJewelEditor({
             onAbandon={onClose}
             onClose={() => {
                 const made =
-                    item === opened ? null : treeJewel(item, map, mods);
+                    item === opened ? null : treeJewel(item, map, mods, texts);
 
                 if (made) {
                     onSave(made);

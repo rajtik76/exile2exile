@@ -94,6 +94,7 @@ export function tooltipMod(mod: ModInfo): TooltipMod {
         statsMarkup: mod.statsMarkup,
         rolls: mod.rawRolls ?? mod.rolls,
         ...(mod.tagIds ? { tagIds: mod.tagIds } : {}),
+        ...(mod.radiusPassives ? { radiusPassives: mod.radiusPassives } : {}),
     };
 }
 
@@ -304,7 +305,9 @@ export function withItemExtras(
     return {
         ...source,
         mods: { ...source.mods, ...mods },
-        ...(enchants.length > 0 ? { enchants, passives } : {}),
+        ...(enchants.length > 0
+            ? { enchants, passives: { ...source.passives, ...passives } }
+            : {}),
         ...(item.mirrored ? { mirrored: true } : {}),
         ...(item.foil ? { foil: true } : {}),
         ...(item.qualityType ? { qualityKey: item.qualityType } : {}),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\Matching;
 
+use App\Pob\GameData\PickedRollLines;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\UniqueModLine;
@@ -134,6 +135,7 @@ final readonly class UniqueModMatcher
                 continue;
             }
 
+            $record = self::asShown($line, $record);
             $rolls = self::rolls($record, $line['rolls'] ?? null);
             $mods[] = [
                 'id' => (string) $line['id'],
@@ -378,7 +380,20 @@ final readonly class UniqueModMatcher
             return array_map(UniqueModLine::parse(...), explode("\n", (string) $line['text']));
         }
 
-        return array_map(UniqueModLine::parse(...), self::statLines($records[$line['id'] ?? ''] ?? []));
+        return array_map(UniqueModLine::parse(...), self::statLines(self::asShown($line, $records[$line['id'] ?? ''] ?? [])));
+    }
+
+    /**
+     * A mod's record with its lines as its definition line has them (`shown`, see
+     * {@see PickedRollLines}).
+     *
+     * @param  array<string, mixed>  $line
+     * @param  array<string, mixed>  $record
+     * @return array<string, mixed>
+     */
+    private static function asShown(array $line, array $record): array
+    {
+        return isset($line['shown']) ? ['stats' => [$line['shown']]] + $record : $record;
     }
 
     /**
@@ -432,6 +447,9 @@ final readonly class UniqueModMatcher
     private static function rolls(array $record, ?array $override): array
     {
         return array_map(static function (array $roll, int $index) use ($override): array {
+            // The data gives the shown ends low to high: a "(10-20)% less" of -20 to -10 shows
+            // its lowest roll as 20.
+            $isOpposite = $roll['max'] <= 0 && ($roll['displayMin'] ?? -1) >= 0;
             $own = [
                 'min' => $roll['min'],
                 'max' => $roll['max'],
@@ -447,9 +465,6 @@ final readonly class UniqueModMatcher
             // The line's own range, shown along the mod's own display range (420-720 per
             // minute shows 7-12 per second, so does any part of it).
             return [
-            // The data gives the shown ends low to high: a "(10-20)% less" of -20 to -10 shows
-            // its lowest roll as 20.
-            $isOpposite = $roll['max'] <= 0 && ($roll['displayMin'] ?? -1) >= 0;
                 'min' => $range[0],
                 'max' => $range[1],
                 'displayMin' => self::shown($own, $range[0]),

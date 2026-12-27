@@ -237,7 +237,7 @@ final class PobPlanMapper
     private function withOwnEnchants(EquippedItem $jewel): EquippedItem
     {
         $definition = $jewel->rarity === 'UNIQUE' ? $this->icons->uniqueDefinition($this->icons->uniqueKey($jewel->name)) : null;
-        $own = array_values(array_intersect($jewel->enchants, array_column($definition['explicits'] ?? [], 'text')));
+        $own = array_values(array_intersect($jewel->enchants, array_column($definition['explicits'] ?? [], 'shown')));
 
         return $own === [] ? $jewel : new EquippedItem(...[
             ...get_object_vars($jewel),

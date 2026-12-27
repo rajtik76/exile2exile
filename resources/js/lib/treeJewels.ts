@@ -1,89 +1,87 @@
-import { toDisplayItem } from '@/components/planner/equipment/displayItem';
+import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import { jewelInfo } from '@poe2-toolkit/tooltip-core';
+import type { ItemInstanceData, TooltipData } from '@poe2-toolkit/tooltip-core';
+import { itemIcon } from '@/components/planner/equipment/displayItem';
+import type { QualityTypes } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
+import { equipmentData, itemInstance } from '@/lib/paperdoll';
 import { itemReferences } from '@/lib/planItems';
 import { refKey } from '@/lib/planReferences';
-import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
-import {
-    enchantRows,
-    uniqueData,
-    uniqueInstance,
-    uniqueRows,
-} from '@/lib/uniqueItems';
-import type { UniqueRow } from '@/lib/uniqueItems';
-import { uniqueModTokens } from '@/lib/uniqueModLines';
-import { TREE_JEWEL_SLOT } from '@/types/planner';
+import type { ReferenceMap } from '@/lib/planReferences';
 import type { ItemPlan } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
 
-/** A row's line at its values, as an item shows it. */
-function rowText({ line, shown }: UniqueRow): string {
-    return uniqueModTokens(line)
-        .map((token) =>
-            token.kind === 'text'
-                ? token.text
-                : String(shown[token.rollIndex] ?? token.max),
-        )
-        .join('');
+/** The files a jewel's lines are written from, null until loaded. */
+export interface JewelTexts {
+    tooltips: TooltipData | null;
+    descriptions: readonly StatDescriptions[] | null;
+    qualityTypes: QualityTypes | null;
 }
 
-/** Whether everything the item names is in the map, which a page fills by requests. */
-const isLoaded = (item: ItemPlan, map: ReferenceMap): boolean =>
+/** Whether everything the item names is in the map, which a page fills by requests, and its texts are there. */
+const isLoaded = (
+    item: ItemPlan,
+    map: ReferenceMap,
+    { tooltips, descriptions, qualityTypes }: JewelTexts,
+): boolean =>
+    tooltips !== null &&
+    descriptions !== null &&
+    (!item.qualityType || qualityTypes !== null) &&
     itemReferences(item).every(({ type, id }) => map[refKey(type, id)]);
 
 /** Why an item cannot go in the tree yet: its data is still on the way. */
-export function loadingErrors(item: ItemPlan, map: ReferenceMap): string[] {
-    return isLoaded(item, map) ? [] : ["The jewel's data has not loaded yet."];
-}
-
-/** The base a jewel is on: a unique's the one its options pick (Grand Spectrum's three). */
-function jewelBase(
+export function loadingErrors(
     item: ItemPlan,
-    reference: PlanReference | undefined,
-): string | undefined {
-    const data = item.base?.type === 'unique' ? uniqueData(reference) : null;
-
-    return (
-        (data && uniqueInstance(item, data)?.base) ??
-        reference?.baseType ??
-        reference?.name
-    );
+    map: ReferenceMap,
+    texts: JewelTexts,
+): string[] {
+    return isLoaded(item, map, texts)
+        ? []
+        : ["The jewel's data has not loaded yet."];
 }
 
 /**
- * An item made in the jewel editor as the tree holds it: what the tree shows (tree-core's
- * `JewelInfo`: the name, the base, the mod lines its radius is read from) and the item
- * itself, to edit it again. Null for an item on no base, or whose data has not loaded: it
- * would be stored without the lines and the radius that data gives.
+ * An item made in the jewel editor as the tree holds it: tooltip-core's `jewelInfo` (the
+ * name, the base, the lines and the size of its circle) with the lines known only as text,
+ * its art and the item itself, to edit it again. Null for an item on no base, or whose data
+ * has not loaded: it would be stored without the lines and the radius that data gives.
  */
 export function treeJewel(
     item: ItemPlan,
     map: ReferenceMap,
     mods: ModMap,
+    texts: JewelTexts,
 ): TreeJewel | null {
-    if (!item.base || !isLoaded(item, map)) {
+    const { tooltips, descriptions, qualityTypes } = texts;
+    const instance = itemInstance(item, map, mods, descriptions);
+
+    if (!instance || !item.base || !tooltips || !isLoaded(item, map, texts)) {
         return null;
     }
 
-    const reference = map[refKey(item.base.type, item.base.id)];
-    const display = toDisplayItem(TREE_JEWEL_SLOT, item, map, mods);
-    const own =
-        item.base.type === 'unique'
-            ? uniqueRows(item, reference).map(rowText)
-            : (reference?.implicits ?? []);
+    const info = jewelInfo(
+        {
+            ...equipmentData([item], map, mods),
+            descriptions,
+            qualityTypes: qualityTypes ?? {},
+        } as unknown as ItemInstanceData,
+        tooltips,
+        instance,
+    );
+
+    if (!info) {
+        return null;
+    }
+
+    const icon = itemIcon(item, map[refKey(item.base.type, item.base.id)]);
+    const texted = item.stats.filter(({ modId }) => !modId || !mods[modId]);
 
     return {
-        name: item.name || (reference?.name ?? item.base.id),
-        rarity: item.rarity.toUpperCase(),
-        baseType: jewelBase(item, reference) ?? item.base.id,
-        mods: [
-            ...enchantRows(item, map).map(rowText),
-            ...own,
-            ...item.stats.map((stat) => stat.text),
-        ].flatMap((line) => line.split('\n')),
-        ...(display.icon ? { icon: display.icon } : {}),
-        ...(reference?.definition?.radius
-            ? { radius: reference.definition.radius }
-            : {}),
+        ...info,
+        // A rare jewel's own name; the toolkit's item has none.
+        name: item.name || info.name,
+        mods: [...info.mods, ...texted.flatMap(({ text }) => text.split('\n'))],
+        ...(icon ? { icon } : {}),
         item,
     };
 }

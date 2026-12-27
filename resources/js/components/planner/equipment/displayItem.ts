@@ -1,4 +1,8 @@
-import { augmentSlots, uniqueVariant } from '@poe2-toolkit/item-core';
+import {
+    augmentSlots,
+    uniqueLines,
+    uniqueVariant,
+} from '@poe2-toolkit/item-core';
 import type { CoreAugment, CoreBase } from '@poe2-toolkit/item-core';
 import { itemInstanceInput } from '@poe2-toolkit/tooltip-core';
 import type {
@@ -25,6 +29,7 @@ import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import {
     GRANTS_SKILL,
+    pickedLine,
     uniqueData,
     uniqueInstance,
     validPicks,
@@ -120,12 +125,18 @@ function socketedSlots(runes: Rune[]): string[] | undefined {
     return [...slots];
 }
 
-/** A unique's mods without values: each shows its range, as no planned item rolled them. */
+/**
+ * A unique's mods without values: each shows its range, as no planned item rolled them. One
+ * its option picks a roll of keeps its values, or its line would name another option.
+ */
 function shownRanges(
     mods: readonly TooltipItemMod[] | undefined,
+    lines: ReturnType<typeof uniqueLines>,
 ): TooltipItemMod[] | undefined {
     return mods?.map((mod): TooltipItemMod =>
-        typeof mod === 'object' && 'id' in mod ? mod.id : mod,
+        typeof mod === 'object' && 'id' in mod && !pickedLine(lines, mod.id)
+            ? mod.id
+            : mod,
     );
 }
 
@@ -214,13 +225,14 @@ function uniqueTooltip(
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { kind, descriptions, ...built } = input;
         const source = withTextLines(withTextSkills(built), textLines);
+        const lines = uniqueLines(data.uniques[0], instance.picks);
 
         return item
             ? source
             : {
                   ...source,
-                  implicits: shownRanges(source.implicits),
-                  explicits: shownRanges(source.explicits),
+                  implicits: shownRanges(source.implicits, lines),
+                  explicits: shownRanges(source.explicits, lines),
               };
     }
 
@@ -261,7 +273,7 @@ export function referenceToDisplayItem(reference: PlanReference): Item {
 }
 
 /** The item's art: a unique's the variant its options pick, else its reference's. */
-function itemIcon(
+export function itemIcon(
     item: ItemPlan,
     reference: PlanReference | undefined,
 ): string | null {
