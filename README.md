@@ -29,7 +29,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
 - **Gear** - every equipment slot including flasks, charms and weapon sets. Pick
   a base or a unique, then its modifiers and rolls, runes, jewels, quality,
   catalysts, corruptions, instilled passives, and which modifiers are fractured,
-  crafted or desecrated.
+  crafted or desecrated. A Martial Artist's unique gloves can be shown as the
+  Fists of Stone they turn into.
 - **Items from the game** - copy an item in the game with Ctrl+C and paste it
   into a slot. It goes in only if every line was read and the game allows such
   an item; otherwise the planner says what does not fit.
@@ -118,7 +119,8 @@ patch. The `poe2:sync-pob-uniques` command refreshes them daily from
 community-maintained data (MIT, see [`resources/pob-uniques`](resources/pob-uniques))
 into `storage/game-data/pob-uniques`, outside the GGPK release symlink so a
 patch swap never touches it - unique mods update on their own cadence, not the
-patch cycle. Full credits on the app's Credits & Licenses page.
+patch cycle. The few jewels that draw from a whole pool of modifiers, and the
+modifiers a Martial Artist's gloves turn into, do come from the GGPK. Full credits on the app's Credits & Licenses page.
 
 ### From patch to production
 
