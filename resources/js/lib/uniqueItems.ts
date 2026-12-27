@@ -209,8 +209,8 @@ function shownRolls(
         const own: ShownRoll = {
             min: roll.min,
             max: roll.max,
-            shownMin: roll.displayMin ?? roll.min,
-            shownMax: roll.displayMax ?? roll.max,
+            shownMin: ends[0],
+            shownMax: ends[1],
         };
         const range = lineRolls?.[index];
 
@@ -236,6 +236,14 @@ export const GRANTS_SKILL = /^Grants Skill: (?:Level (\S+) )?(.+)$/;
  * The line the editor writes a mod by, and which of its rolls each range in it stands
  * for: the mod's text, its ranges those of its line where the definition gives its own.
  * Its ranges stand for the rolls that roll, in order; a mod whose text has another count
+        const ends = [roll.displayMin ?? roll.min, roll.displayMax ?? roll.max];
+
+        // The data gives the shown ends low to high: a "(10-20)% less" of -20 to -10 shows
+        // its lowest roll as 20.
+        if (roll.max <= 0 && ends[0] >= 0) {
+            ends.reverse();
+        }
+
  * of ranges shows as text, with nothing to take.
  */
 export function uniqueModLine(

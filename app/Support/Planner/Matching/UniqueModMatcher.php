@@ -85,8 +85,7 @@ final readonly class UniqueModMatcher
 
     /**
      * An implicit's record with the ranges its rolls show, which its data gives only in its
-     * lines ("(2-4) Life Regeneration per second" for 120-240 per minute); a negative roll
-     * shows as its opposite ("(10-20)% reduced" for -20 to -10).
+     * lines ("(2-4) Life Regeneration per second" for 120-240 per minute).
      *
      * @param  array<string, mixed>  $record
      * @return array<string, mixed>
@@ -102,9 +101,8 @@ final readonly class UniqueModMatcher
         }
 
         foreach ($ranged as $index => $roll) {
-            $opposite = $rolls[$roll]['max'] <= 0 && $shown[$index]['min'] >= 0;
-            $rolls[$roll]['displayMin'] = $shown[$index][$opposite ? 'max' : 'min'];
-            $rolls[$roll]['displayMax'] = $shown[$index][$opposite ? 'min' : 'max'];
+            $rolls[$roll]['displayMin'] = $shown[$index]['min'];
+            $rolls[$roll]['displayMax'] = $shown[$index]['max'];
         }
 
         return ['rolls' => $rolls] + $record;
@@ -437,8 +435,8 @@ final readonly class UniqueModMatcher
             $own = [
                 'min' => $roll['min'],
                 'max' => $roll['max'],
-                'displayMin' => $roll['displayMin'] ?? null,
-                'displayMax' => $roll['displayMax'] ?? null,
+                'displayMin' => $roll[$isOpposite ? 'displayMax' : 'displayMin'] ?? null,
+                'displayMax' => $roll[$isOpposite ? 'displayMin' : 'displayMax'] ?? null,
             ];
             $range = $override[$index] ?? null;
 
@@ -449,6 +447,9 @@ final readonly class UniqueModMatcher
             // The line's own range, shown along the mod's own display range (420-720 per
             // minute shows 7-12 per second, so does any part of it).
             return [
+            // The data gives the shown ends low to high: a "(10-20)% less" of -20 to -10 shows
+            // its lowest roll as 20.
+            $isOpposite = $roll['max'] <= 0 && ($roll['displayMin'] ?? -1) >= 0;
                 'min' => $range[0],
                 'max' => $range[1],
                 'displayMin' => self::shown($own, $range[0]),

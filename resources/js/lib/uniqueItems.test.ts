@@ -68,3 +68,31 @@ test('a unique keeps the runes past the sockets it comes with', () => {
         uniqueInstance(fixedVest([40]), uniqueData(FIXED)!, runes)?.sockets,
     ).toEqual(runes);
 });
+
+test('a modifier that takes away shows its lowest roll as the highest number', () => {
+    const reference = {
+        ...FIXED,
+        uniqueMods: {
+            FireResist: {
+                name: null,
+                generationType: 'Unique',
+                level: 1,
+                stats: ['(10-20)% less Damage'],
+                rolls: [
+                    {
+                        stat: 'damage',
+                        min: -20,
+                        max: -10,
+                        displayMin: 10,
+                        displayMax: 20,
+                    },
+                ],
+            },
+        },
+    } as PlanReference;
+    const [row] = uniqueRows(fixedVest([-19]), reference);
+
+    expect(row.shown).toEqual([19]);
+    expect(row.raw([12])).toEqual([-12]);
+    expect(row.line.rolls).toEqual([{ min: 10, max: 20 }]);
+});
