@@ -19,7 +19,7 @@ use App\Pob\ModCatalogue;
  * already-produced result. Lines that don't resolve (unknown wording, out-of-range
  * rolls, a hybrid whose lines don't all fit) are reported back as dropped.
  *
- * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, spawnLevel?: int, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
+ * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, stats?: list<string>, spawnLevel?: int, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
  */
 final readonly class AffixMatcher
 {
@@ -293,6 +293,7 @@ final readonly class AffixMatcher
                     // The per-stat-line templates, so a hybrid can be reasoned about one
                     // stat at a time (which of its stats a summed line belongs to).
                     'statTemplates' => $statTemplates,
+                    'stats' => $tier['stats'],
                     'spawnLevel' => $tier['spawnLevel'],
                     'rolls' => $tier['rolls'],
                     'families' => $tier['families'],
@@ -337,7 +338,7 @@ final readonly class AffixMatcher
                 continue;
             }
 
-            $values = self::canonicalValues($candidate['rolls'], ModLineText::numbers(implode("\n", $ordered)), $quality);
+            $values = self::canonicalValues($candidate['rolls'], ModLineText::rolledNumbers(implode("\n", $ordered), $candidate['stats'] ?? [], count($candidate['rolls'])), $quality);
 
             if ($values !== null) {
                 $viable[] = [

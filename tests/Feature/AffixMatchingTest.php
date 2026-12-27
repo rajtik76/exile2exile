@@ -6,6 +6,7 @@ use App\Pob\ModCatalogue;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\Matching\AggregateSplitter;
 use App\Support\Planner\Matching\MatchContext;
+use App\Support\Planner\Matching\ModLineText;
 
 /**
  * The affix matcher and the aggregate splitter are exercised directly against small
@@ -233,6 +234,15 @@ describe('AffixMatcher', function () {
 
         expect(array_column($result['stats'], 'modId'))->toBe(['ReducedCharges1'])
             ->and($result['dropped'])->toBe(['+8% to Fire Resistance']);
+    });
+
+    it('reads the roll of a line whose wording has a number of its own', function () {
+        $stats = ['(26-30)% chance to gain Onslaught for 4 seconds on Hit'];
+
+        expect(ModLineText::rolledNumbers('28% chance to gain Onslaught for 4 seconds on Hit', $stats, 1))->toBe([28])
+            // Two rolls, one of them fixed: both numbers are rolls.
+            ->and(ModLineText::rolledNumbers('28% chance to gain Onslaught for 4 seconds on Hit', $stats, 2))->toBe([28, 4])
+            ->and(ModLineText::rolledNumbers('Adds 5 to 12 Damage', ['Adds (4-6) to (10-13) Damage'], 1))->toBe([5, 12]);
     });
 
     it('drops a second line of an already-claimed mutual-exclusion family', function () {

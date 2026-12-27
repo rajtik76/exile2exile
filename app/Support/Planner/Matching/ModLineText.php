@@ -41,6 +41,27 @@ final class ModLineText
         );
     }
 
+    /**
+     * The numbers of a mod's shown lines that stand for its rolls: without those its wording
+     * has itself ("for 4 seconds"), where it is plain which they are, every number that is no
+     * range.
+     *
+     * @param  list<string>  $stats  the mod's own lines, in the order of the shown ones
+     * @return list<int|float>
+     */
+    public static function rolledNumbers(string $shown, array $stats, int $rolls): array
+    {
+        $numbers = self::numbers($shown);
+        preg_match_all('/\((-?\d+(?:\.\d+)?)--?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?/', implode("\n", $stats), $tokens);
+        $worded = array_filter($tokens[0], static fn (string $token): bool => ! str_starts_with($token, '('));
+
+        if (count($numbers) <= $rolls || count($tokens[0]) !== count($numbers) || count($numbers) - count($worded) !== $rolls) {
+            return $numbers;
+        }
+
+        return array_values(array_diff_key($numbers, $worded));
+    }
+
     /** A float that is a whole number as int (15.0 becomes 15), anything else unchanged. */
     public static function asWhole(int|float $value): int|float
     {
