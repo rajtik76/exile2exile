@@ -33,28 +33,6 @@ function LivePing() {
     );
 }
 
-/** Whether the site's data is on the latest patch; nothing while unknown. */
-function DataFreshness({ status }: { status: PatchStatus }) {
-    if (!status.dataVersion) {
-        return null;
-    }
-
-    const tag =
-        'inline-flex h-5 items-center rounded-[2px] border px-2 font-ui text-xs font-semibold';
-
-    return status.isDataCurrent ? (
-        <span className={`${tag} border-verdigris/50 text-verdigris`}>
-            current
-        </span>
-    ) : (
-        <span
-            className={`${tag} border-ember-700 bg-ember-500/10 text-ember-300`}
-        >
-            behind
-        </span>
-    );
-}
-
 const DATA_TITLE = "The patch the app's bundled game data is built from";
 
 /** How the site's data stands against the game: unknown until both are known. */
@@ -68,71 +46,66 @@ function syncOf(status: PatchStatus | null): Sync {
     return status.isDataCurrent ? 'current' : 'behind';
 }
 
-/** One recessed tablet: a small-caps label over a version and a short note. */
-function VersionTablet({
+/** One reading: a small-caps label over its value and, where it has one, a short note. */
+function Reading({
     label,
-    version,
-    versionTitle,
+    value,
+    title,
     note,
     noteTitle,
     behind = false,
 }: {
-    label: string;
-    version: string;
-    versionTitle?: string;
-    note: string;
+    label: React.ReactNode;
+    value: string;
+    title?: string;
+    note?: string;
     noteTitle?: string;
     behind?: boolean;
 }) {
     return (
-        <div
-            className={`flex w-32 shrink-0 flex-col gap-0.5 border bg-void px-3 py-2.5 shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)] ${behind ? 'border-ember-700' : 'border-pewter-900'}`}
-        >
-            <span className="font-label text-[15px] tracking-[0.06em] text-pewter-300">
+        <div className="flex min-w-0 flex-col">
+            <span className="flex items-center gap-2 font-label text-[15px] tracking-[0.06em] text-pewter-300">
                 {label}
             </span>
             <span
-                className={`font-display text-xl leading-[1.2] tabular-nums ${behind ? 'text-ember-300' : 'text-paper'}`}
-                title={versionTitle}
+                className={`font-display text-[22px] leading-[1.25] tabular-nums ${behind ? 'text-ember-300' : 'text-paper'}`}
+                title={title}
             >
-                {version}
+                {value}
             </span>
-            <span
-                className="font-ui text-[13px] text-mist tabular-nums"
-                title={noteTitle}
-            >
-                {note}
-            </span>
+            {note && (
+                <span
+                    className="font-display text-base text-mist tabular-nums"
+                    title={noteTitle}
+                >
+                    {note}
+                </span>
+            )}
         </div>
     );
 }
 
-const LINK_LINE: Record<Sync, string> = {
-    unknown: 'border-line-strong',
-    current: 'border-verdigris',
-    behind: 'border-dashed border-ember-700',
-};
-
-const LINK_MARK: Record<Sync, string> = {
-    unknown: 'size-[7px] bg-pewter-500',
-    current: 'size-[9px] bg-verdigris shadow-[0_0_8px_var(--color-verdigris)]',
-    behind: 'size-[7px] border border-ember-400 bg-stone-900',
-};
-
-/** The joint between the two tablets: whole when in step, broken when not. */
-function VersionLink({ sync }: { sync: Sync }) {
+/** The mark that opens a line of state, in that line's colour. */
+function StateMark({ pulsing = false }: { pulsing?: boolean }) {
     return (
-        <div
-            className="relative flex w-12 shrink-0 items-center justify-center"
+        <span
             aria-hidden="true"
-        >
-            <span
-                className={`absolute inset-x-0 top-1/2 border-t ${LINK_LINE[sync]}`}
-            />
-            <span className={`relative rotate-45 ${LINK_MARK[sync]}`} />
-        </div>
+            className={`size-[7px] shrink-0 rotate-45 bg-current ${pulsing ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+        />
     );
 }
+
+const SYNC_TONE: Record<Sync, string> = {
+    unknown: 'text-pewter-500',
+    current: 'text-verdigris',
+    behind: 'text-ember-300',
+};
+
+const SYNC_LABEL: Record<Sync, string | null> = {
+    unknown: null,
+    current: 'In step',
+    behind: 'Behind the game',
+};
 
 const PROGRESS_TONE: Record<DataProgress['phase'], string> = {
     queued: 'text-pewter-300',
@@ -150,12 +123,9 @@ function DataProgressLine({ progress }: { progress: DataProgress }) {
     return (
         <div
             role="status"
-            className={`flex items-center gap-2 border-t border-line px-4 py-2 font-ui text-[13px] font-medium tabular-nums ${PROGRESS_TONE[phase]}`}
+            className={`flex items-center gap-2 font-display text-base tabular-nums ${PROGRESS_TONE[phase]}`}
         >
-            <span
-                aria-hidden="true"
-                className={`size-[7px] shrink-0 rotate-45 bg-current ${isWorking ? 'animate-pulse motion-reduce:animate-none' : ''}`}
-            />
+            <StateMark pulsing={isWorking} />
             <span>{label}</span>
             {note && <span className="text-mist">· {note}</span>}
         </div>
@@ -163,13 +133,13 @@ function DataProgressLine({ progress }: { progress: DataProgress }) {
 }
 
 /**
- * The compact read-out in the footer: the latest PoE2 patch and the patch the
- * site's own data is built from, as two tablets joined by a link that shows
- * whether they match. Release age and last-checked time stay fresh through
- * the hook's poll; the data version is request-only. While the site's data is being
- * refreshed, and for a while after, a line says how far that is.
+ * The compact read-out in the footer: the latest PoE2 patch beside the patch the
+ * site's own data is built from, over a line that says whether they match. Release
+ * age and last-checked time stay fresh through the hook's poll; the data version is
+ * request-only. While the site's data is being refreshed, and for a while after,
+ * another line says how far that is.
  *
- * Before the first patch poll the game tablet holds a dash and the link stays
+ * Before the first patch poll the game's version is a dash and the state stays
  * neutral - there is no latest patch to compare the data with yet.
  */
 export function PatchStatusWidget() {
@@ -180,87 +150,60 @@ export function PatchStatusWidget() {
     const localTime = useLocalTime();
 
     return (
-        <div className="panel w-fit">
-            <div className="flex items-center p-4">
-                <VersionTablet
-                    label="Wraeclast"
-                    version={status?.version ?? '-'}
-                    note={
-                        status
-                            ? `released ${status.releasedAgo}`
-                            : 'not checked yet'
-                    }
-                    noteTitle={
-                        status ? localTime(status.releasedAt) : undefined
-                    }
-                />
-                <VersionLink sync={sync} />
-                <VersionTablet
-                    label="This site"
-                    version={dataVersion ?? '-'}
-                    versionTitle={DATA_TITLE}
-                    note="game data"
-                    behind={sync === 'behind'}
-                />
+        <div className="w-fit max-w-full">
+            <div className="flex divide-x divide-pewter-700 pb-3">
+                <div className="pr-6">
+                    <Reading
+                        label="Wraeclast"
+                        value={status?.version ?? '-'}
+                        note={
+                            status
+                                ? `released ${status.releasedAgo}`
+                                : 'not checked yet'
+                        }
+                        noteTitle={
+                            status ? localTime(status.releasedAt) : undefined
+                        }
+                    />
+                </div>
+                <div className="pl-6">
+                    <Reading
+                        label="This site"
+                        value={dataVersion ?? '-'}
+                        title={DATA_TITLE}
+                        note="game data"
+                        behind={sync === 'behind'}
+                    />
+                </div>
             </div>
 
-            {progress && <DataProgressLine progress={progress} />}
+            <div className="flex flex-col gap-1 border-t border-pewter-900 pt-2.5">
+                {progress && <DataProgressLine progress={progress} />}
 
-            <div className="flex items-center gap-1.5 border-t border-line px-4 py-2 font-ui text-[13px] font-medium text-mist tabular-nums">
-                {sync === 'current' && (
-                    <>
-                        <span className="text-verdigris">In step</span>·
-                    </>
-                )}
-                {sync === 'behind' && (
-                    <>
-                        <span className="text-ember-300">Behind the game</span>·
-                    </>
-                )}
-                {status ? (
-                    <span title={localTime(status.checkedAt)}>
-                        checked {status.checkedAgo}
+                <div className="flex items-center gap-2 font-display text-base text-mist tabular-nums">
+                    <span
+                        className={`flex items-center gap-2 ${SYNC_TONE[sync]}`}
+                    >
+                        <StateMark />
+                        {SYNC_LABEL[sync] && <span>{SYNC_LABEL[sync]}</span>}
                     </span>
-                ) : (
-                    <span>Waiting for the patch server</span>
-                )}
-            </div>
-        </div>
-    );
-}
-
-/** One cell of the status strip: a small-caps label over a value. */
-function StatusCell({
-    label,
-    value,
-    title,
-    badge,
-}: {
-    label: React.ReactNode;
-    value: string;
-    title?: string;
-    badge?: React.ReactNode;
-}) {
-    return (
-        <div className="bg-stone-900 p-4">
-            <div className="flex items-center gap-2 font-label text-[15px] tracking-[0.06em] text-pewter-300">
-                {label}
-            </div>
-            <div
-                className="mt-1 flex items-center gap-2 font-ui text-[15px] text-paper tabular-nums"
-                title={title}
-            >
-                <span>{value}</span>
-                {badge}
+                    {SYNC_LABEL[sync] && '·'}
+                    {status ? (
+                        <span title={localTime(status.checkedAt)}>
+                            checked {status.checkedAgo}
+                        </span>
+                    ) : (
+                        <span>Waiting for the patch server</span>
+                    )}
+                </div>
             </div>
         </div>
     );
 }
 
 /**
- * The same read-out as a four-cell strip, for the patch-webhook page. Latest
- * version and the two relative times poll every 60s; the data version is
- * request-only.
+ * The same readings in a row of four, for the patch alerts page. Latest version
+ * and the two relative times poll every 60s; the data version is request-only.
  */
 export function PatchStatusPanel() {
     const status = usePatchStatus();
@@ -270,32 +213,35 @@ export function PatchStatusPanel() {
         return null;
     }
 
+    const sync = syncOf(status);
+
     return (
-        <div className="panel grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
-            <StatusCell
+        <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-pewter-900 py-4 sm:grid-cols-4">
+            <Reading
                 label={
                     <>
                         <LivePing />
                         Latest
                     </>
                 }
-                value={`PoE2 ${status.version}`}
+                value={status.version}
             />
-            <StatusCell
+            <Reading
                 label="Released"
                 value={status.releasedAgo}
                 title={localTime(status.releasedAt)}
             />
-            <StatusCell
+            <Reading
                 label="Checked"
                 value={status.checkedAgo}
                 title={localTime(status.checkedAt)}
             />
-            <StatusCell
+            <Reading
                 label="App data"
                 value={status.dataVersion ?? '-'}
                 title={DATA_TITLE}
-                badge={<DataFreshness status={status} />}
+                note={SYNC_LABEL[sync] ?? undefined}
+                behind={sync === 'behind'}
             />
         </div>
     );
