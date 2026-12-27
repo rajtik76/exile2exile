@@ -1,5 +1,4 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { equipmentOptions } from '@poe2-toolkit/tree-core';
 import { useMemo, useState } from 'react';
 import {
     useLiveGameVersion,
@@ -32,6 +31,8 @@ import {
     useClassCatalog,
 } from '@/lib/classCatalog';
 import type { ModMap } from '@/lib/modLines';
+import { phaseEquipment } from '@/lib/phaseEquipment';
+import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
 import {
     activeSectionKey,
     emptyAllocation,
@@ -55,7 +56,6 @@ import type {
     PlanMode,
     SectionKey,
 } from '@/types/planner';
-import type { TreeAllocation } from '@/types/tree';
 
 /**
  * The read-only build guide, resolved by public slug. It mirrors the editor's layout
@@ -75,6 +75,7 @@ export default function PlannerShow({
     title,
     plan,
     ascendancyName,
+    phaseEquipment: phaseEquipments = {},
     meta,
     references,
     mods,
@@ -93,6 +94,8 @@ export default function PlannerShow({
      * art could render, which is exactly what keeps the tree's payload deferred below.
      */
     ascendancyName: string | null;
+    /** What each phase's gear may use, resolved server-side for the same reason. */
+    phaseEquipment?: StoredPhaseEquipment;
     meta: { title: string; description: string };
     references: ReferenceMap;
     mods: ModMap;
@@ -290,9 +293,11 @@ export default function PlannerShow({
                                                             section.items
                                                                 .slots ?? {}
                                                         }
-                                                        allocation={
-                                                            section.tree
-                                                                .allocation
+                                                        tree={section.tree}
+                                                        stored={
+                                                            phaseEquipments[
+                                                                sectionKey
+                                                            ]
                                                         }
                                                     />
                                                 ) : key === 'gems' &&
@@ -346,31 +351,28 @@ export default function PlannerShow({
  * Old-era guides get no loot filter: its item tiers belong to the live game.
  */
 /**
- * The phase's read-only paper doll, its off hand rules (Giant's Blood) from the phase's
- * tree (tree-core's `equipmentOptions`) once the tree section has loaded it: reading it
- * here must not start the download.
+ * The phase's read-only paper doll, its charm slots and off hand rules (Giant's Blood) from the
+ * phase's tree (`phaseEquipment`) once the tree section has loaded it, until then the
+ * server's (`stored`): reading the tree here must not start the download.
  */
 function ReadEquipment({
     slots,
-    allocation,
+    tree,
+    stored,
 }: {
     slots: Record<string, ItemPlan>;
-    allocation: TreeAllocation | null | undefined;
+    tree: PlanGroup;
+    stored: StoredPhaseEquipment[string] | undefined;
 }) {
     const treeData = useSettledTreeData();
+    const options = treeData !== null ? phaseEquipment(treeData, tree) : stored;
 
     return (
         <PlannerEquipment
             editable={false}
             slots={slots}
-            offHandRules={
-                treeData !== null
-                    ? equipmentOptions(treeData, {
-                          allocated: allocation?.allocated ?? [],
-                          variantChoices: allocation?.variantChoices,
-                      }).offHandRules
-                    : []
-            }
+            charmSlots={options?.charmSlots}
+            offHandRules={options?.offHandRules}
         />
     );
 }

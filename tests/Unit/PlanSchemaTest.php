@@ -657,3 +657,24 @@ test('normalize gives a v5 plan no character level', function () {
         ->characterLevel->toBeNull()
         ->groups->toHaveCount(1);
 });
+
+test('a v6 jewel with an affix only corruption gives becomes corrupted', function (int $prefixes, int $suffixes, array $more, bool $corrupted) {
+    $stats = [
+        ...array_fill(0, $prefixes, ['modId' => null, 'text' => 'A prefix', 'type' => 'prefix']),
+        ...array_fill(0, $suffixes, ['modId' => null, 'text' => 'A suffix', 'type' => 'suffix']),
+        ...$more,
+    ];
+    $jewel = ['base' => ['type' => 'base', 'id' => 'Ruby'], 'rarity' => 'rare', 'stats' => $stats];
+    $plan = ['sections' => [PlanSchema::SINGLE_KEY => ['items' => ['slots' => ['gloves' => ['base' => ['type' => 'base', 'id' => 'Mitts'], 'jewels' => [null, $jewel]]]]]]];
+
+    $jewels = PlanSchema::normalize($plan, 6)['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['gloves']['jewels'];
+
+    expect($jewels[0])->toBeNull()
+        ->and($jewels[1]['corrupted'] ?? false)->toBe($corrupted)
+        // One saved since says itself whether it is.
+        ->and(PlanSchema::normalize($plan, 7)['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['gloves']['jewels'][1])->not->toHaveKey('corrupted');
+})->with([
+    'two of each' => [2, 2, [], false],
+    'a third prefix' => [3, 2, [], true],
+    'a third prefix a mod allows' => [3, 0, [['modId' => null, 'text' => '+1 Prefix Modifier allowed', 'type' => 'suffix']], false],
+]);

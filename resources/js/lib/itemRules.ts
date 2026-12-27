@@ -5,7 +5,7 @@ import {
     uniqueData,
     uniqueInstance,
 } from '@/lib/uniqueItems';
-import { MAX_ITEM_NAME_LENGTH, MODS_PER_RARITY } from '@/types/planner';
+import { MAX_ITEM_NAME_LENGTH } from '@/types/planner';
 import type { ItemMod, ItemPlan, ItemRarity } from '@/types/planner';
 
 /**
@@ -20,7 +20,7 @@ import type { ItemMod, ItemPlan, ItemRarity } from '@/types/planner';
  * Shape rules: quality, sockets and rarity stay within the item's limits (item-core's, its
  * slot's while its base is unknown: see {@link ItemLimits}), and a unique carries no
  * author modifiers. Affix rules (from each stat's own frozen snapshot -
- * see {@link ItemMod}): per-rarity prefix/suffix counts (normal 0, magic 1+1, rare 3+3), one
+ * see {@link ItemMod}): prefix/suffix counts by the item's limits (normal 0, magic 1+1, rare 3+3, a rare jewel 2+2), one
  * mod per mutual-exclusion family, and every value inside its tier's range. A stat with no
  * `modId` (unmatched plain text) carries none of that metadata, so it is skipped entirely -
  * exactly the leniency the server's `ModCatalogue::modErrors` gives it.
@@ -75,7 +75,7 @@ export function itemErrors(
         );
     }
 
-    return [...errors, ...modErrors(item.rarity, item.stats)];
+    return [...errors, ...modErrors(item.rarity, item.stats, limits)];
 }
 
 /** The messages of the item's quality, sockets and rarity past its limits. */
@@ -156,7 +156,11 @@ function valuesInRange(rolls: ItemMod['rolls'], values: number[]): boolean {
  * plain-text line the author's mod couldn't be matched to a known affix - it carries no
  * type/family/rolls to check, so it is skipped entirely rather than rejected.
  */
-function modErrors(rarity: ItemRarity, stats: ItemMod[]): string[] {
+function modErrors(
+    rarity: ItemRarity,
+    stats: ItemMod[],
+    limits: ItemLimits,
+): string[] {
     if (stats.length === 0) {
         return [];
     }
@@ -164,7 +168,7 @@ function modErrors(rarity: ItemRarity, stats: ItemMod[]): string[] {
     const errors: string[] = [];
     const counts = { prefix: 0, suffix: 0 };
     const families: string[] = [];
-    const maxPerType = MODS_PER_RARITY[rarity];
+    const caps = rarity === 'rare' ? limits.affixes : limits.magicAffixes;
 
     for (const stat of stats) {
         // An unmatched mod can't be classified client-side; the server still stores it as-is.
@@ -190,6 +194,9 @@ function modErrors(rarity: ItemRarity, stats: ItemMod[]): string[] {
         }
     } else {
         for (const type of ['prefix', 'suffix'] as const) {
+            const maxPerType =
+                type === 'prefix' ? caps.prefixes : caps.suffixes;
+
             if (counts[type] > maxPerType) {
                 const noun = `${type} modifier${maxPerType === 1 ? '' : 's'}`;
                 const label = rarity[0].toUpperCase() + rarity.slice(1);
@@ -198,6 +205,10 @@ function modErrors(rarity: ItemRarity, stats: ItemMod[]): string[] {
                 );
             }
         }
+    }
+
+    if (counts.prefix + counts.suffix > (caps.total ?? Infinity)) {
+        errors.push(`This item carries at most ${caps.total} modifiers.`);
     }
 
     if (new Set(families).size !== families.length) {

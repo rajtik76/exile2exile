@@ -29,7 +29,7 @@ final readonly class AllocatedGrants
     }
 
     /** The effect a variant node counts as: its pick, else its first effect. */
-    private function pickOf(int $id, TreeAllocation $allocation): ?int
+    public function pickOf(int $id, TreeAllocation $allocation): ?int
     {
         return $allocation->variantChoices[$id]
             ?? array_key_first($this->tree->nodes()[$id]['variants'] ?? []);

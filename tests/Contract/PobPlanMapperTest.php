@@ -5,8 +5,13 @@ declare(strict_types=1);
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\PobImport;
+use App\Services\ArchivedCatalogues;
+use App\Support\Planner\Matching\AffixMatcher;
+use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
+use App\Tree\ClassCatalog;
+use App\Tree\TreeIndex;
 use Illuminate\Support\Facades\Storage;
 
 function mapFixture(string $file): array
@@ -557,4 +562,53 @@ it('keeps two lines of one wording apart when a hybrid explains one of them', fu
 
     expect($read)->toHaveKey('LocalIncreasedEnergyShieldAndBase5')->not->toHaveKey('')
         ->and($read['LocalIncreasedEnergyShieldPercent5'] ?? null)->toBe(['76% increased Energy Shield']);
+});
+
+test("a jewel's affixes are matched within what the jewel takes", function (array $lines, bool $corrupted, int $matched) {
+    $catalogue = new ModCatalogue;
+    $icons = new IconResolver;
+    $result = new AffixMatcher($catalogue)->match(
+        $lines,
+        $icons->itemModDomain('Ruby'),
+        $icons->itemTags('Ruby'),
+        'Jewel',
+        $catalogue->affixLimits('rare', [], [], 'Jewel', $corrupted),
+        catalyst: false,
+        rarity: 'rare',
+        base: 'Ruby',
+    );
+
+    expect($result['stats'])->toHaveCount($matched)
+        ->and($catalogue->modErrors('rare', $result['stats'], $icons->itemModDomain('Ruby'), $icons->itemTags('Ruby'), 'Jewel', corrupted: $corrupted, base: 'Ruby'))->toBe([]);
+})->with(function (): array {
+    $prefixes = ['5% increased Area of Effect', 'Break 10% increased Armour', '10% increased Attack Damage'];
+    $suffixes = ['15% increased Armour Break Duration', 'Banner Skills have 20% increased Duration', '15% increased Critical Damage Bonus'];
+
+    return [
+        'three prefixes' => [$prefixes, false, 2],
+        'three prefixes, one more allowed' => [[...$prefixes, '+1 Prefix Modifier allowed'], false, 4],
+        'five on a corrupted one' => [[...$prefixes, ...array_slice($suffixes, 0, 2)], true, 5],
+        'never six on a corrupted one' => [[...$prefixes, ...$suffixes], true, 5],
+    ];
+});
+
+test('converting a build keeps the prefix a later mod of the jewel allows, in its place', function () {
+    [$icons, $catalogue] = [new IconResolver, new ModCatalogue];
+    $stats = [
+        $catalogue->modSnapshot('JewelAreaofEffect', [5], ''),
+        $catalogue->modSnapshot('JewelArmourBreak', [10], ''),
+        $catalogue->modSnapshot('JewelAttackDamage', [10], ''),
+        $catalogue->modSnapshot('CraftedJewelAdditionalPrefixAllowed', [1, 0], ''),
+    ];
+    $data = PlanSchema::blank();
+    $data['sections']['act-1']['items']['slots']['weapon1'] = [
+        'base' => ['type' => 'base', 'id' => 'Twilight Longsword'],
+        'jewels' => [['base' => ['type' => 'base', 'id' => 'Ruby'], 'rarity' => 'rare', 'stats' => $stats]],
+    ];
+    $from = new ArchivedCatalogues('0.5', null, '4.5.0.0', 'old', $icons, $catalogue, app(ClassCatalog::class), app(TreeIndex::class));
+
+    $converted = new PlanConversion($from, $icons, $catalogue)->convert(PlanSchema::canonicalize($data));
+
+    expect(array_column($converted['data']['sections']['act-1']['items']['slots']['weapon1']['jewels'][0]['stats'], 'modId'))->toBe(array_column($stats, 'modId'))
+        ->and($converted['report']['removed'])->toBe([]);
 });

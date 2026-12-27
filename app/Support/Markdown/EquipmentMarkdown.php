@@ -222,14 +222,14 @@ final readonly class EquipmentMarkdown
     }
 
     /**
-     * @param  list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>  $jewels
+     * @param  list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>  $jewels
      * @return list<string>
      */
     private function jewels(array $jewels): array
     {
         return array_map(
             fn (array $jewel): string => implode(': ', array_filter([
-                "Socketed jewel {$this->references->name($jewel['base'])} ({$jewel['rarity']})",
+                "Socketed jewel {$this->references->name($jewel['base'])} ({$jewel['rarity']}".(isset($jewel['corrupted']) ? ', corrupted' : '').')',
                 implode('; ', array_column($jewel['stats'], 'text')),
             ])),
             array_values(array_filter($jewels)),

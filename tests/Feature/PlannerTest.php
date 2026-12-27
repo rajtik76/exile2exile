@@ -1633,6 +1633,9 @@ test('a Bejewelled base holds its one jewel, no more', function () {
 
     $this->post(route('planner.store'), $payload([$jewel]))->assertValid();
     $this->post(route('planner.store'), $payload([$jewel, $jewel]))->assertInvalid(['sections.act-1.items.slots.weapon1']);
+
+    $this->post(route('planner.store'), $payload([[...$jewel, 'corrupted' => true]]))->assertValid();
+    expect(BuildPlan::query()->latest('id')->first()->data['sections']['act-1']['items']['slots']['weapon1']['jewels'][0]['corrupted'])->toBeTrue();
 });
 
 test("an item names a row of its base's name, never one only a unique is on", function (string $row, bool $valid) {

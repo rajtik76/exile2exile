@@ -75,6 +75,8 @@ export interface ItemMod {
 export interface JewelPlan {
     base: { type: 'base'; id: string };
     rarity: ItemRarity;
+    /** Absent for one that is not. */
+    corrupted?: boolean;
     stats: ItemMod[];
 }
 
@@ -86,17 +88,6 @@ export interface UniqueModValue {
     id: string;
     values: number[];
 }
-
-/**
- * Most prefixes and most suffixes an item of each rarity may carry (a game rule, mirrored
- * on the server in ModCatalogue). Normal carries none; magic one of each; rare three.
- */
-export const MODS_PER_RARITY: Record<ItemRarity, number> = {
-    normal: 0,
-    magic: 1,
-    rare: 3,
-    unique: 0,
-};
 
 /**
  * A planned equipment item, PoB-style: a rarity, the GGPK base/unique it's built on

@@ -1,5 +1,4 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { equipmentOptions } from '@poe2-toolkit/tree-core';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -47,6 +46,8 @@ import { xsrfToken } from '@/lib/csrf';
 import { useLoadedGameData } from '@/lib/gameEra';
 import { enchantRefs } from '@/lib/itemTooltip';
 import type { ModInfo, ModMap } from '@/lib/modLines';
+import { phaseEquipment } from '@/lib/phaseEquipment';
+import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
     activeSectionKey,
@@ -207,6 +208,8 @@ interface PlannerEditProps {
     thirdWeaponSets?: string[];
     /** Likewise the phases whose saved tree grants a third ring slot. */
     thirdRings?: string[];
+    /** What the stored trees and quest rewards let each phase's gear use, resolved likewise. */
+    phaseEquipment?: StoredPhaseEquipment;
     conversion?: PlanConversion | null;
 }
 
@@ -269,6 +272,7 @@ function PlannerEdit({
     ascendancyName,
     thirdWeaponSets = [],
     thirdRings = [],
+    phaseEquipment: phaseEquipments = {},
     draftKeyOverride,
     notice = null,
 }: PlannerEditProps & { draftKeyOverride?: string; notice?: ReactNode }) {
@@ -533,9 +537,9 @@ function PlannerEdit({
     const tabs = data.tabs as PlanTab[];
     const sectionKey = activeSectionKey(mode, activeTabId);
     const currentSection = sectionFor(data as PlanData, sectionKey);
-    // What the phase's tree lets its gear use (tree-core's `equipmentOptions`): a third
-    // weapon set (Manifold Master), a third ring (Unfurled Finger), an off hand beside a
-    // two-handed weapon (Giant's Blood). From the tree once it is loaded (it follows every
+    // What the phase's tree lets its gear use (`phaseEquipment`): a third
+    // weapon set (Manifold Master), a third ring (Unfurled Finger), more charm slots, an off
+    // hand beside a two-handed weapon (Giant's Blood). From the tree once it is loaded (it follows every
     // tree edit). Until then the server's answer on the third set and ring holds only
     // while the phase's tree is still the saved one - a restored draft or an import may
     // have changed it, and gear already planned shows either way.
@@ -545,18 +549,16 @@ function PlannerEdit({
     );
     const equipment =
         treeData !== null
-            ? equipmentOptions(treeData, {
-                  allocated: currentSection.tree.allocation?.allocated ?? [],
-                  variantChoices:
-                      currentSection.tree.allocation?.variantChoices,
-              })
+            ? phaseEquipment(treeData, currentSection.tree)
             : {
                   weaponSets:
                       thirdWeaponSets.includes(sectionKey) && savedTree
                           ? (3 as const)
                           : (2 as const),
                   thirdRing: thirdRings.includes(sectionKey) && savedTree,
+                  charmSlots: 0,
                   offHandRules: [],
+                  ...(savedTree && phaseEquipments[sectionKey]),
               };
 
     // The chosen class/ascendancy drives the gallery gate, the header label and the
@@ -1160,6 +1162,9 @@ function PlannerEdit({
                                                     ) : key === 'items' ? (
                                                         <PlannerEquipment
                                                             editable
+                                                            charmSlots={
+                                                                equipment.charmSlots
+                                                            }
                                                             offHandRules={
                                                                 equipment.offHandRules
                                                             }

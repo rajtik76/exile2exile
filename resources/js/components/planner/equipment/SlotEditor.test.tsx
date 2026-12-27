@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { jewelAsItem } from '@/components/planner/equipment/itemEdits';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
 import { ModsProvider } from '@/components/planner/ModsContext';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
-import { EQUIPMENT_SLOTS } from '@/types/planner';
+import { EQUIPMENT_SLOTS, JEWEL_SLOT } from '@/types/planner';
 import type { ItemPlan } from '@/types/planner';
 
 /** A corruption's mod that goes on the items of a tag. */
@@ -664,5 +665,41 @@ test('an emptied quality field, on the way to another number, keeps the catalyst
 
     expect(onChange).toHaveBeenLastCalledWith(
         expect.objectContaining({ qualityType: 'JewelleryQualityMana' }),
+    );
+});
+
+test('a jewel in a socket can be corrupted', () => {
+    const onChange = vi.fn();
+    const ruby = {
+        base: { type: 'base' as const, id: 'Ruby' },
+        rarity: 'normal' as const,
+        stats: [],
+    };
+
+    render(
+        <ReferencesProvider
+            map={{
+                [refKey('base', 'Ruby')]: {
+                    type: 'base',
+                    id: 'Ruby',
+                    name: 'Ruby',
+                },
+            }}
+        >
+            <ModsProvider map={{}}>
+                <SlotEditor
+                    slot={JEWEL_SLOT}
+                    item={jewelAsItem(ruby)}
+                    onChange={onChange}
+                    onClear={() => {}}
+                    onClose={() => {}}
+                />
+            </ModsProvider>
+        </ReferencesProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Corrupted' }));
+
+    expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ corrupted: true }),
     );
 });

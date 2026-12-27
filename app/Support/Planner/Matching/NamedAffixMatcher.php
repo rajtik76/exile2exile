@@ -30,7 +30,7 @@ final readonly class NamedAffixMatcher
      * @param  list<string>  $lines
      * @param  list<array{id: string, positions: list<float>}>  $affixes
      * @param  list<string>  $allowed  the ids of the affixes that go on the item
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes it takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes it takes
      * @return array{MatchContext, list<string>} the item with its named affixes on, and the lines left
      */
     public function place(array $lines, array $affixes, array $allowed, array $limits): array
@@ -44,7 +44,7 @@ final readonly class NamedAffixMatcher
             // An affix the planner's own rules refuse stays a line of text.
             if ($mod === null
                 || $mod['stats'] === []
-                || $context->counts[$mod['type']] >= $limits[$mod['type']]
+                || ! $context->takes($mod['type'], $limits)
                 || array_intersect($mod['families'], $context->families) !== []) {
                 continue;
             }

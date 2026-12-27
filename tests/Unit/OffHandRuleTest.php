@@ -10,7 +10,7 @@ function hand(string $class, string $slot = 'Weapon', bool $twoHanded = false): 
     return ['itemClass' => $class, 'inventoryType' => $slot, 'twoHanded' => $twoHanded];
 }
 
-test('an off hand beside a main hand follows Path of Building', function (?array $main, ?array $off, bool $unique, array $rules, ?string $problem) {
+test('an off hand beside a main hand follows the game', function (?array $main, ?array $off, bool $unique, array $rules, ?string $problem) {
     expect(OffHandRule::problem($main, $off, $unique, $rules))->toBe($problem);
 })->with([
     'a quiver beside a bow' => [hand('Bow', twoHanded: true), hand('Quiver', 'Offhand'), false, [], null],
@@ -23,7 +23,17 @@ test('an off hand beside a main hand follows Path of Building', function (?array
     'a wand beside a bow with Arcane Archery' => [hand('Bow', twoHanded: true), hand('Wand'), false, ['arcaneArchery'], null],
     'a quiver beside a sword' => [hand('One Hand Sword'), hand('Quiver', 'Offhand'), false, [], 'A quiver goes only beside a bow.'],
     'a quiver with an empty main hand' => [null, hand('Quiver', 'Offhand'), false, [], 'A quiver goes only beside a bow.'],
-    'a sword beside a wand' => [hand('Wand'), hand('One Hand Sword'), false, [], 'A weapon cannot be used in the off-hand beside a wand or a sceptre.'],
+    'a sword beside a wand' => [hand('Wand'), hand('One Hand Sword'), false, [], 'A wand, a spear or a flail goes beside no other weapon but a sceptre.'],
+    'a wand beside a sword' => [hand('One Hand Sword'), hand('Wand'), false, [], 'A wand, a spear or a flail goes beside no other weapon but a sceptre.'],
+    'a wand with an empty main hand' => [null, hand('Wand'), false, [], null],
+    'a spear beside a sceptre' => [hand('Sceptre'), hand('Spear'), false, [], null],
+    'a sword beside a sceptre' => [hand('Sceptre'), hand('One Hand Sword'), false, [], null],
+    'a flail beside a flail' => [hand('Flail'), hand('Flail'), false, [], 'A wand, a spear or a flail goes beside no other weapon but a sceptre.'],
+    'a shield beside a spear' => [hand('Spear'), hand('Shield', 'Offhand'), false, [], null],
+    'a claw beside a claw' => [hand('Claw'), hand('Claw'), false, [], null],
+    'a dagger beside a claw' => [hand('Claw'), hand('Dagger'), false, [], 'A claw goes only with another claw.'],
+    'a shield beside a claw' => [hand('Claw'), hand('Shield', 'Offhand'), false, [], 'A claw goes only with another claw.'],
+    "a wand beside a two-handed mace with Giant's Blood" => [hand('Two Hand Mace', twoHanded: true), hand('Wand'), false, ['giantsBlood'], 'An off-hand cannot be used with a two-handed weapon.'],
     'a sceptre beside a wand' => [hand('Wand'), hand('Sceptre'), false, [], null],
     'a sceptre beside a sceptre' => [hand('Sceptre'), hand('Sceptre'), false, [], 'Two sceptres cannot be used together.'],
     'a shield beside a sword' => [hand('One Hand Sword'), hand('Shield', 'Offhand'), false, [], null],

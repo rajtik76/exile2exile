@@ -57,6 +57,14 @@ interface TreeIndex
     public function ringSlotGrants(): array;
 
     /**
+     * The charm slots a node or a quest reward adds ("+1 Charm Slot"), by its id: their
+     * number, or for a 1.0 variant node the number by effect id.
+     *
+     * @return array<int, int|array<int, int>>
+     */
+    public function charmSlotGrants(): array;
+
+    /**
      * The nodes that let an off hand beside a two-handed weapon, by tree-core's rule name
      * (`giantsBlood`, `lordOfTheWilds`, `instrumentsOfPower`, `arcaneArchery`), each in the
      * shape of {@see weaponSetGrants}: read by the stat the game gives them with.

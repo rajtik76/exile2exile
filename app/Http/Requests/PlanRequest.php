@@ -132,6 +132,7 @@ abstract class PlanRequest extends FormRequest
             'sections.*.items.slots.*.jewels' => ['nullable', 'array', 'max:6'],
             'sections.*.items.slots.*.jewels.*.base.type' => ['nullable', 'string', 'in:base'],
             'sections.*.items.slots.*.jewels.*.base.id' => ['nullable', 'string', 'max:120'],
+            'sections.*.items.slots.*.jewels.*.corrupted' => ['nullable', 'boolean'],
             'sections.*.items.slots.*.jewels.*.stats' => ['nullable', 'array', 'max:8'],
             'sections.*.items.slots.*.jewels.*.stats.*.modId' => ['nullable', 'string', 'max:120'],
             'sections.*.items.slots.*.jewels.*.stats.*.text' => ['required', 'string', 'max:200'],
@@ -651,7 +652,7 @@ abstract class PlanRequest extends FormRequest
             $stats = is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [];
             $rarity = PlanItemSchema::rarityOf(['type' => 'base', 'id' => $id], $stats, $jewel['rarity'] ?? null);
 
-            array_push($errors, ...$catalogue->modErrors($rarity, $stats, $icons->itemModDomain($id), $icons->itemTags($id), 'Jewel', implicitRolls: $icons->itemImplicitRolls($id), base: $id));
+            array_push($errors, ...$catalogue->modErrors($rarity, $stats, $icons->itemModDomain($id), $icons->itemTags($id), 'Jewel', corrupted: ($jewel['corrupted'] ?? false) === true, implicitRolls: $icons->itemImplicitRolls($id), base: $id));
         }
 
         return $errors;

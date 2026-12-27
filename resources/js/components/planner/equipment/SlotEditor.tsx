@@ -684,7 +684,19 @@ export default function SlotEditor({
                                 />
                             )}
 
-                            {/* A jewel in a jewel socket keeps its base and affixes alone. */}
+                            {/* A jewel in a jewel socket keeps its base, affixes and corruption alone. */}
+                            {slot.basesOnly &&
+                                item.base &&
+                                (canBeCorrupted || item.corrupted) && (
+                                    <div className="flex">
+                                        <FlagToggle
+                                            label="Corrupted"
+                                            color={CORRUPTED_COLOR}
+                                            active={item.corrupted}
+                                            onToggle={setCorrupted}
+                                        />
+                                    </div>
+                                )}
                             {!slot.basesOnly && (
                                 <div className="flex flex-wrap items-end gap-x-3 gap-y-2 sm:flex-nowrap">
                                     <label className="min-w-0 flex-1">
@@ -1157,7 +1169,7 @@ export default function SlotEditor({
                                     <div className="h-px rule-pewter" />
                                     <EditorSection
                                         label="Modifiers"
-                                        meta={`${modCounts.prefix}/${affixCaps.prefixes} prefix · ${modCounts.suffix}/${affixCaps.suffixes} suffix`}
+                                        meta={`${modCounts.prefix}/${affixCaps.prefixes} prefix · ${modCounts.suffix}/${affixCaps.suffixes} suffix${affixCaps.total === undefined ? '' : ` · ${affixCaps.total} at most`}`}
                                     >
                                         <div className="flex flex-col gap-1.5">
                                             {item.stats.map((stat, index) => {

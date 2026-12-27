@@ -305,6 +305,7 @@ final class PobPlanMapper
             $slots[$slotKey]['jewels'][$index] = [
                 'base' => $base,
                 'rarity' => $rarity,
+                'corrupted' => $item->corrupted,
                 'stats' => [...$this->matchMods($item, $rarity, $slotKey, []), ...$this->plainTextStats($item->enchants)],
             ];
         }
@@ -436,7 +437,7 @@ final class PobPlanMapper
             $this->icons->itemClass($item->baseType),
             // Its rarity's prefixes and suffixes, its base's implicits' (a Dusk Amulet's) and
             // its runes' (Serle's Triumph's).
-            $this->mods->affixLimits($rarity, [], $this->icons->itemImplicitRolls($item->baseType, $runes)),
+            $this->mods->affixLimits($rarity, [], $this->icons->itemImplicitRolls($item->baseType, $runes), $this->icons->itemClass($item->baseType), $item->corrupted),
             in_array($slotKey, self::CATALYST_SLOTS, true),
             $this->icons->augmentTags($item->baseType, $runes),
             $rarity,

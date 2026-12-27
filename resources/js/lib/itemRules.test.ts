@@ -337,3 +337,24 @@ test('a clean unique is legal', () => {
         ),
     ).toEqual([]);
 });
+
+test('affixes are held to the limits of the item, not of its rarity alone', () => {
+    const affixes = (prefixes: number, suffixes: number) =>
+        [
+            ...Array.from({ length: prefixes }, () => 'prefix' as const),
+            ...Array.from({ length: suffixes }, () => 'suffix' as const),
+        ].map((type, index) => stat({ type, family: `Family${index}` }));
+    const jewel = { ...BODY_ARMOUR, affixes: { prefixes: 2, suffixes: 2 } };
+    const corrupted = {
+        ...BODY_ARMOUR,
+        affixes: { prefixes: 3, suffixes: 3, total: 5 },
+    };
+
+    expect(errorsOf(item({ stats: affixes(3, 2) }), jewel)).toEqual([
+        'Rare items carry at most 2 prefix modifiers.',
+    ]);
+    expect(errorsOf(item({ stats: affixes(3, 2) }), corrupted)).toEqual([]);
+    expect(errorsOf(item({ stats: affixes(3, 3) }), corrupted)).toEqual([
+        'This item carries at most 5 modifiers.',
+    ]);
+});

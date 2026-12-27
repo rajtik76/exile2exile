@@ -37,6 +37,9 @@ final class ModCatalogue
     /** Most prefixes and most suffixes an item of each rarity may carry (mod-extractor's `AFFIX_LIMITS`). */
     private const array MODS_PER_TYPE = ['normal' => 0, 'magic' => 1, 'rare' => 3];
 
+    /** Most prefixes and most suffixes of a rare jewel (item-core's `RARE_JEWEL`). */
+    private const int MODS_PER_TYPE_ON_RARE_JEWEL = 2;
+
     /** The stats of the mods that change how many prefixes and suffixes an item takes ("+1 Prefix Modifier allowed"). */
     private const array AFFIX_LIMIT_STATS = [
         'prefix' => 'local_maximum_prefixes_allowed_+',
@@ -258,15 +261,17 @@ final class ModCatalogue
      * `affixLimits`): {@see MODS_PER_TYPE}, plus each "+N Prefix Modifier allowed" and
      * "+N Suffix Modifier allowed" of its base's implicits and of its own mods, at their
      * values. A rare Dusk Amulet (+1 prefix, -1 suffix) takes 4 prefixes and 2 suffixes.
-     * Never below 0; a normal item takes none.
+     * Never below 0; a normal item takes none. A rare jewel takes 2 and 2, a corrupted one
+     * a mod more of either kind, not of both: `total` caps the two together.
      *
      * @param  list<mixed>  $stats  the item's author modifiers (untrusted shape)
      * @param  list<array{stat: string, min: int|float, max: int|float}>  $implicitRolls  its base's implicits' rolls, fixed at their minimum
-     * @return array{prefix: int, suffix: int}
+     * @return array{prefix: int, suffix: int, total?: int}
      */
-    public function affixLimits(string $rarity, array $stats, array $implicitRolls = []): array
+    public function affixLimits(string $rarity, array $stats, array $implicitRolls = [], ?string $itemClass = null, bool $corrupted = false): array
     {
-        $base = self::MODS_PER_TYPE[$rarity] ?? 0;
+        $rareJewel = $rarity === 'rare' && $itemClass === 'Jewel';
+        $base = $rareJewel ? self::MODS_PER_TYPE_ON_RARE_JEWEL : (self::MODS_PER_TYPE[$rarity] ?? 0);
 
         if ($base === 0) {
             return ['prefix' => 0, 'suffix' => 0];
@@ -291,7 +296,25 @@ final class ModCatalogue
         }
 
         /** @var array{prefix: int, suffix: int} $limits */
-        return $limits;
+        return $rareJewel && $corrupted
+            ? ['prefix' => $limits['prefix'] + 1, 'suffix' => $limits['suffix'] + 1, 'total' => $limits['prefix'] + $limits['suffix'] + 1]
+            : $limits;
+    }
+
+    /**
+     * How many more prefixes and suffixes an item takes with the mod on it ("+1 Prefix
+     * Modifier allowed"), at the least it rolls.
+     *
+     * @return array{prefix: int, suffix: int}
+     */
+    public function limitRaise(string $modId): array
+    {
+        $rolls = array_column($this->index()[$modId]['rolls'] ?? [], 'min', 'stat');
+
+        return [
+            'prefix' => (int) ($rolls[self::AFFIX_LIMIT_STATS['prefix']] ?? 0),
+            'suffix' => (int) ($rolls[self::AFFIX_LIMIT_STATS['suffix']] ?? 0),
+        ];
     }
 
     /**
@@ -307,7 +330,7 @@ final class ModCatalogue
     /**
      * Validate an item's author modifiers against the game's rules, returning one message
      * per broken rule (empty when legal). Enforced: per-rarity prefix/suffix counts
-     * (normal 0, magic 1+1, rare 3+3), one modifier per mutual-exclusion family, each
+     * (normal 0, magic 1+1, rare 3+3, a rare jewel 2+2), one modifier per mutual-exclusion family, each
      * modifier known and its values inside the tier's range, and - when the base is known
      * - that the modifier can actually roll on it. Uniques are handled by the shape rules
      * (they carry no author mods) and are skipped here.
@@ -338,7 +361,7 @@ final class ModCatalogue
         $counts = ['prefix' => 0, 'suffix' => 0];
         $families = [];
         $desecrated = 0;
-        $limits = $this->affixLimits($rarity, $stats, $implicitRolls);
+        $limits = $this->affixLimits($rarity, $stats, $implicitRolls, $itemClass, $corrupted);
 
         foreach ($stats as $stat) {
             $modId = is_array($stat) && is_string($stat['modId'] ?? null) ? $stat['modId'] : '';
@@ -383,6 +406,10 @@ final class ModCatalogue
                 if ($counts[$type] > $limits[$type]) {
                     $errors[] = "This item carries at most {$limits[$type]} {$type} modifier".($limits[$type] === 1 ? '' : 's').'.';
                 }
+            }
+
+            if (isset($limits['total']) && $limits['total'] < $counts['prefix'] + $counts['suffix']) {
+                $errors[] = "This item carries at most {$limits['total']} modifiers.";
             }
         }
 

@@ -27,7 +27,7 @@ final class AggregateSplitter
      * @param  list<string>  $unmatched
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      * @param  bool  $withinLevel  whether only parts the item level lets on may explain a line
      * @return list<string> the lines still unmatched after decomposition
      */
@@ -132,7 +132,7 @@ final class AggregateSplitter
      *
      * @param  list<int|float>  $values
      * @param  list<AffixCandidate>  $candidates
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      */
     private function splitPurePair(string $template, array $values, array $candidates, array $limits, MatchContext $context): ?bool
     {
@@ -184,7 +184,7 @@ final class AggregateSplitter
      * @param  list<int|float>  $firstValues
      * @param  array{id: string, type: string, families: list<string>, statTemplates: list<string>}  $second
      * @param  list<int|float>  $secondValues
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      */
     private function applyPurePair(array $first, array $firstValues, array $second, array $secondValues, array $limits, MatchContext $context): bool
     {
@@ -192,7 +192,7 @@ final class AggregateSplitter
         $counts[$first['type']] = ($counts[$first['type']] ?? 0) + 1;
         $counts[$second['type']] = ($counts[$second['type']] ?? 0) + 1;
 
-        if (($counts['prefix'] ?? 0) > $limits['prefix'] || ($counts['suffix'] ?? 0) > $limits['suffix']) {
+        if (! MatchContext::fits($counts, $limits)) {
             return false;
         }
 
@@ -244,7 +244,7 @@ final class AggregateSplitter
      * @param  array<string, list<int|float>>  $aggregates
      * @param  list<AffixCandidate>  $pool  the affixes the parts are picked among
      * @param  list<AffixCandidate>  $candidates  every affix of the base, which the mods matched so far are of
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      * @param  array{string, int|float}|null  $consumedCompanion  the companion line the hybrid explains whole
      *
      * @param-out array{string, int|float}|null $consumedCompanion
@@ -346,7 +346,7 @@ final class AggregateSplitter
      *
      * @param  list<array{modId: string, values: list<int|float>, type: string, families: list<string>, text: string}>  $additions
      * @param  list<AffixCandidate>  $candidates
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      */
     private function applySplit(string $companionTemplate, int|float $companionTotal, array $additions, array $limits, array $candidates, MatchContext $context): bool
     {
@@ -372,7 +372,7 @@ final class AggregateSplitter
             $families = [...$families, ...$addition['families']];
         }
 
-        if ($counts['prefix'] > $limits['prefix'] || $counts['suffix'] > $limits['suffix']) {
+        if (! MatchContext::fits($counts, $limits)) {
             return false;
         }
 

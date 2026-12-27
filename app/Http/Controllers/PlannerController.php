@@ -27,8 +27,10 @@ use App\Support\Planner\PlanReferences;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
 use App\Tree\ClassCatalog;
+use App\Tree\PhaseEquipment;
 use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
+use App\Tree\TreeIndex;
 use App\Tree\WeaponSets;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -206,7 +208,7 @@ class PlannerController extends Controller
      * The read-only guide, resolved by its public slug. An unknown slug 404s. A guide of
      * an older era is resolved against that era's archived catalogues, never the live ones.
      */
-    public function show(BuildPlan $plan, IconResolver $icons, ModCatalogue $catalogue, NeversinkFilterRepository $filters, ClassCatalog $classes, ArchivedBuild $archived, ArchivedGameData $archives): Response|HttpResponse
+    public function show(BuildPlan $plan, IconResolver $icons, ModCatalogue $catalogue, NeversinkFilterRepository $filters, ClassCatalog $classes, ArchivedBuild $archived, ArchivedGameData $archives, TreeIndex $tree): Response|HttpResponse
     {
         // Record the visit so a future cleanup can prune guides nobody opens, without
         // touching `updated_at` or firing model events.
@@ -233,6 +235,7 @@ class PlannerController extends Controller
             'plan' => $data,
             'references' => (object) PlanReferences::resolveMap($data, $icons),
             'mods' => (object) PlanReferences::resolveModMap($data, $catalogue),
+            'phaseEquipment' => $this->phaseEquipment($data, new PhaseEquipment($archive->tree ?? $tree)),
             // Resolved here, not in the browser: the class/ascendancy label and its
             // backdrop art are above the fold, and the frontend's own lookup would
             // have to download the whole passive tree first (~450 kB gzipped) just to
@@ -296,7 +299,7 @@ class PlannerController extends Controller
      * link is honoured once - it unlocks the session and redirects to the clean URL, so
      * the token never lingers in the address bar, history or server logs.
      */
-    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes, WeaponSets $weaponSets, RingSlots $ringSlots, LegacyUniqueMods $legacy): Response|RedirectResponse
+    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes, WeaponSets $weaponSets, RingSlots $ringSlots, LegacyUniqueMods $legacy, TreeIndex $tree): Response|RedirectResponse
     {
         // A plan from an older game era is read-only: it has no editor at all.
         if (! $plan->isFromCurrentEra()) {
@@ -343,7 +346,25 @@ class PlannerController extends Controller
             'thirdWeaponSets' => $this->sectionsWhereTree($data, $weaponSets->hasThirdSet(...)),
             // Likewise the phases whose stored tree grants a third ring slot.
             'thirdRings' => $this->sectionsWhereTree($data, $ringSlots->hasThirdRing(...)),
+            'phaseEquipment' => $this->phaseEquipment($data, new PhaseEquipment($tree)),
         ]);
+    }
+
+    /**
+     * What each phase's stored tree and quest rewards let its gear use, by section key, for
+     * the gear to draw before the (lazily loaded) tree arrives.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function phaseEquipment(array $data, PhaseEquipment $equipment): object
+    {
+        return (object) array_map(
+            static fn (array $section): array => $equipment->of(
+                TreeAllocation::fromArray($section['tree']['allocation'] ?? []),
+                $section['tree']['questRewards'] ?? [],
+            ),
+            $data['sections'],
+        );
     }
 
     /**

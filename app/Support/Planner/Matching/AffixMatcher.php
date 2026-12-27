@@ -50,7 +50,7 @@ final readonly class AffixMatcher
      * @param  list<string>  $lines
      * @param  list<string>  $tags
      * @param  list<string>  $augmentTags  the tags the item's runes give it
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      * @param  ?int  $itemLevel  the item's level, by which a summed line is told from a tier above it
      * @param  list<array{id: string, positions: list<float>}>  $affixes  the affixes the item names itself, placed first
      * @param  ?string  $base  the item's base by name
@@ -63,6 +63,7 @@ final readonly class AffixMatcher
         }
 
         $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity, $base);
+        $limits = $this->raisedLimits($limits, $lines, $candidates);
         [$placed, $lines] = $this->named->place($lines, $affixes, array_column($candidates, 'id'), $limits);
 
         // Desecrated, essence and genesis-tree affixes reach a base only through
@@ -132,6 +133,32 @@ final readonly class AffixMatcher
     }
 
     /**
+     * The limits with what the item's own lines add: a Liquid Emotion's "+1 Prefix Modifier
+     * allowed" on a jewel.
+     *
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits
+     * @param  list<string>  $lines
+     * @param  list<AffixCandidate>  $candidates
+     * @return array{prefix: int, suffix: int, total?: int}
+     */
+    private function raisedLimits(array $limits, array $lines, array $candidates): array
+    {
+        foreach (array_filter($lines, static fn (string $line): bool => str_contains($line, 'Modifier allowed')) as $line) {
+            $raising = array_find($candidates, fn (array $candidate): bool => ($this->mods->resolve($candidate['id'])['stats'] ?? null) === [$line]);
+            $raise = $raising === null ? ['prefix' => 0, 'suffix' => 0] : $this->mods->limitRaise($raising['id']);
+
+            $limits['prefix'] += $raise['prefix'];
+            $limits['suffix'] += $raise['suffix'];
+
+            if (isset($limits['total'])) {
+                $limits['total'] += array_sum($raise);
+            }
+        }
+
+        return $limits;
+    }
+
+    /**
      * Every placed affix as a full snapshot, taken while the catalogue lookup is still
      * cheap and certain - nothing downstream ever resolves a modId again.
      *
@@ -154,7 +181,7 @@ final readonly class AffixMatcher
      * @param  list<string>  $unmatched
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      * @return array{MatchContext, list<string>}
      */
     private function place(array $pending, array $unmatched, array $lines, array $candidates, array $limits, ?int $itemLevel, bool $splitAboveLevel, MatchContext $placed): array
@@ -201,12 +228,12 @@ final readonly class AffixMatcher
      * line was placed.
      *
      * @param  array<string, array{id: string, values: list<int|float>, families: list<string>, text: string}>  $options
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      */
     private function assignOptions(array $options, array $limits, MatchContext $context): bool
     {
         foreach ($options as $type => $option) {
-            if (($context->counts[$type] ?? 0) < ($limits[$type] ?? 0)
+            if ($context->takes($type, $limits)
                 && array_intersect($option['families'], $context->families) === []) {
                 $context->counts[$type]++;
                 $context->families = [...$context->families, ...$option['families']];
@@ -224,7 +251,7 @@ final readonly class AffixMatcher
      * ceiling, stored clamped) and assign it into the context. Returns whether it landed.
      *
      * @param  list<AffixCandidate>  $candidates
-     * @param  array{prefix: int, suffix: int}  $limits  the most prefixes and suffixes the item takes
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      */
     private function assignQualityInflated(string $line, array $candidates, array $limits, MatchContext $context): bool
     {

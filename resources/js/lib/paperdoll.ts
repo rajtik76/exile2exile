@@ -17,6 +17,7 @@ import type {
     UniqueDefinition,
 } from '@poe2-toolkit/item-core';
 import { AFFIX_LIMITS } from '@poe2-toolkit/mod-extractor/rolls';
+import type { AffixLimits } from '@poe2-toolkit/mod-extractor/rolls';
 import type {
     DollItem,
     DollMod,
@@ -429,13 +430,13 @@ export function itemEnchantLimits(
     );
 }
 
-/** A jewel as an item: the jewel's base with its affixes, nothing else. */
+/** A jewel as an item: the jewel's base with its affixes and corruption, nothing else. */
 export function jewelItem(jewel: JewelPlan | null): ItemPlan {
     return {
         rarity: jewel?.rarity ?? 'normal',
         base: jewel?.base ?? null,
         name: '',
-        corrupted: false,
+        corrupted: jewel?.corrupted ?? false,
         itemLevel: null,
         props: { quality: 0, armour: 0, evasion: 0, energyShield: 0, block: 0 },
         stats: jewel?.stats ?? [],
@@ -507,8 +508,8 @@ export interface ItemLimits {
     jewels: number;
     quality: number;
     rarities: readonly ItemRarity[] | null;
-    affixes: { prefixes: number; suffixes: number };
-    magicAffixes: { prefixes: number; suffixes: number };
+    affixes: AffixLimits;
+    magicAffixes: AffixLimits;
 }
 
 /** Most rune sockets any item carries: a unique's own (Atziri's Splendour has six). Mirrors PlanItemSchema. */

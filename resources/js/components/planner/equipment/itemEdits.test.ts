@@ -233,6 +233,10 @@ test('reports the generation types at their cap, freeing the row being swapped',
     expect(fullTypesInUse(stats, { prefixes: 4, suffixes: 2 })).toEqual([
         'suffix',
     ]);
+    // A corrupted jewel's most of both together closes both, but for the row being changed.
+    const corrupted = { prefixes: 3, suffixes: 3, total: 3 };
+    expect(fullTypesInUse(stats, corrupted)).toEqual(['prefix', 'suffix']);
+    expect(fullTypesInUse(stats, corrupted, 0)).toEqual([]);
 });
 
 test('picking another option keeps only the values of the mods it still brings', () => {
@@ -308,6 +312,10 @@ test('an edited jewel is the jewel on its base; a unique is none', () => {
     };
 
     expect(itemAsJewel(jewelAsItem(ruby))).toEqual(ruby);
+    expect(itemAsJewel(jewelAsItem({ ...ruby, corrupted: true }))).toEqual({
+        ...ruby,
+        corrupted: true,
+    });
     expect(
         itemAsJewel(item({ base: { type: 'unique', id: 'Megalomaniac' } })),
     ).toBeNull();

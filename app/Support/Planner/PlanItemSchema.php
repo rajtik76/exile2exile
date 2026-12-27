@@ -115,7 +115,7 @@ final class PlanItemSchema
      * slots are dropped.
      *
      * @param  array<int|string, mixed>  $slots
-     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>, priority: int|null}>
+     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>, priority: int|null}>
      */
     public static function canonicalSlots(array $slots): array
     {
@@ -244,7 +244,7 @@ final class PlanItemSchema
      * no mod lines and no runes).
      *
      * @param  array<string, mixed>  $entry
-     * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
+     * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
      */
     private static function canonicalItem(array $entry): ?array
     {
@@ -472,7 +472,7 @@ final class PlanItemSchema
      * its rarity derived from them as an item's is. A jewel without a base is an empty socket.
      *
      * @param  array<array-key, mixed>  $jewels
-     * @return list<array{base: array{type: string, id: string}, rarity: string, stats: list<array<string, mixed>>}|null>
+     * @return list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>
      */
     private static function canonicalJewels(array $jewels): array
     {
@@ -498,7 +498,12 @@ final class PlanItemSchema
                 }
             }
 
-            $canonical[] = ['base' => $base, 'rarity' => self::rarityOf($base, $stats, $jewel['rarity'] ?? null), 'stats' => $stats];
+            $canonical[] = [
+                'base' => $base,
+                'rarity' => self::rarityOf($base, $stats, $jewel['rarity'] ?? null),
+                ...(($jewel['corrupted'] ?? false) === true ? ['corrupted' => true] : []),
+                'stats' => $stats,
+            ];
         }
 
         while ($canonical !== [] && end($canonical) === null) {
@@ -506,6 +511,24 @@ final class PlanItemSchema
         }
 
         return $canonical;
+    }
+
+    /**
+     * Whether a stored jewel has more prefixes or suffixes than an uncorrupted rare one
+     * takes: 2 of each, and one more of the kind a "+1 Prefix Modifier allowed" names. Read
+     * off the stored affixes alone, as an upgrade of an old row knows no catalogue.
+     *
+     * @param  array<string, mixed>  $jewel
+     */
+    public static function isJewelOverPlainLimits(array $jewel): bool
+    {
+        $stats = array_filter(is_array($jewel['stats'] ?? null) ? $jewel['stats'] : [], is_array(...));
+        $texts = array_column($stats, 'text');
+
+        return array_any(
+            ['prefix' => '+1 Prefix Modifier allowed', 'suffix' => '+1 Suffix Modifier allowed'],
+            static fn (string $raise, string $type): bool => count(array_keys(array_column($stats, 'type'), $type, true)) > 2 + (in_array($raise, $texts, true) ? 1 : 0),
+        );
     }
 
     /**

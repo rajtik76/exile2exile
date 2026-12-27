@@ -303,25 +303,37 @@ final class PlanConversion
             return null;
         }
 
+        $converted = array_filter(array_map(
+            fn (mixed $stat): ?array => is_array($stat) ? $this->convertMod($stat, $phase)['stat'] ?? null : null,
+            is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [],
+        ));
+        // A mod that lets the jewel take one more goes on before those it makes room for.
+        uasort($converted, fn (array $a, array $b): int => $this->raises($b) <=> $this->raises($a));
         $stats = [];
 
-        foreach (is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [] as $stat) {
-            $converted = is_array($stat) ? $this->convertMod($stat, $phase) : null;
+        foreach ($converted as $index => $stat) {
+            $with = [...array_values($stats), $stat];
 
-            if ($converted === null) {
-                continue;
+            if ($this->fits($base['id'], PlanItemSchema::rarityOf($base, $with, $jewel['rarity'] ?? null), $with, corrupted: ($jewel['corrupted'] ?? false) === true)) {
+                $stats[$index] = $stat;
+            } else {
+                $this->drop('mod', is_string($jewel['stats'][$index]['text'] ?? null) ? $jewel['stats'][$index]['text'] : '', $phase);
             }
-
-            if (! $this->fits($base['id'], PlanItemSchema::rarityOf($base, [...$stats, $converted['stat']], $jewel['rarity'] ?? null), [...$stats, $converted['stat']])) {
-                $this->drop('mod', is_string($stat['text'] ?? null) ? $stat['text'] : '', $phase);
-
-                continue;
-            }
-
-            $stats[] = $converted['stat'];
         }
 
-        return ['base' => $base, 'stats' => $stats];
+        ksort($stats);
+
+        return [...$jewel, 'stats' => array_values($stats)];
+    }
+
+    /**
+     * Whether the mod lets its item take another ("+1 Prefix Modifier allowed").
+     *
+     * @param  array<string, mixed>  $stat
+     */
+    private function raises(array $stat): bool
+    {
+        return array_sum($this->mods->limitRaise((string) ($stat['modId'] ?? ''))) > 0;
     }
 
     /**
@@ -498,7 +510,7 @@ final class PlanConversion
             return;
         }
 
-        $key = "{$kind}:{$before}:{$after}";
+        $key = "{$kind}:{$name}:{$before}:{$after}";
         $this->changed[$key] ??= ['kind' => $kind, 'name' => $name, 'before' => $before, 'after' => $after, 'phases' => []];
 
         if (! in_array($phase, $this->changed[$key]['phases'], true)) {

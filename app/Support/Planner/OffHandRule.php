@@ -6,12 +6,11 @@ namespace App\Support\Planner;
 
 /**
  * Whether an off hand may hold an item beside its set's main hand: the server-side mirror
- * of paperdoll-core's rule, which follows Path of Building (`IsItemValidForSlot`,
- * `CalcSetup`). Beside a two-handed weapon nothing, but a quiver beside a bow and what a
- * passive or a worn item lets in (Giant's Blood, Lord of the Wilds, Instruments of Power,
- * Arcane Archery); beside a one-hand weapon or none, no quiver, and no one-hand weapon
- * beside a wand or a sceptre, but a sceptre beside any other than a sceptre, as the game
- * says. An item whose kind is not known is let through.
+ * of paperdoll-core's `wornEquipment`. Beside a two-handed weapon nothing, but a quiver
+ * beside a bow and what a passive or a worn item lets in (Giant's Blood, Lord of the
+ * Wilds, Instruments of Power, Arcane Archery); alone, anything but a quiver; beside a
+ * one-hand weapon what {@see pairProblem} says. An item whose kind is not known is let
+ * through.
  *
  * @phpstan-type HandKind array{itemClass: ?string, inventoryType: ?string, twoHanded: bool}
  */
@@ -20,8 +19,8 @@ final class OffHandRule
     /** The two-handed classes Giant's Blood wields in one hand. */
     private const array GIANTS_BLOOD_CLASSES = ['Two Hand Sword', 'Two Hand Axe', 'Two Hand Mace'];
 
-    /** The main hands beside which no one-hand weapon goes in the off hand. */
-    private const array NO_WEAPON_BESIDE = ['Wand', 'Sceptre'];
+    /** The one-hand weapons that cannot be dual wielded: beside another weapon they go only with a sceptre. */
+    private const array NOT_DUAL_WIELDED = ['Wand', 'Spear', 'Flail'];
 
     /** The stats of an item's mods that let an off hand in as a passive does (Treefingers, The Bringer of Rain). */
     private const array ITEM_RULES = [
@@ -54,7 +53,7 @@ final class OffHandRule
         }
 
         if ($main !== null && $main['twoHanded']) {
-            return self::allowedBesideTwoHanded((string) $main['itemClass'], (string) $off['itemClass'], $offIsUnique, $rules)
+            return self::allowedBesideTwoHanded($main, $off, $offIsUnique, $rules)
                 ? null
                 : 'An off-hand cannot be used with a two-handed weapon.';
         }
@@ -63,26 +62,52 @@ final class OffHandRule
             return 'A quiver goes only beside a bow.';
         }
 
-        if ($off['itemClass'] === 'Sceptre') {
-            return ($main['itemClass'] ?? null) === 'Sceptre' ? 'Two sceptres cannot be used together.' : null;
-        }
-
-        if ($off['inventoryType'] === 'Weapon' && in_array($main['itemClass'] ?? null, self::NO_WEAPON_BESIDE, true)) {
-            return 'A weapon cannot be used in the off-hand beside a wand or a sceptre.';
-        }
-
-        return null;
+        return $main === null ? null : self::pairProblem($main, $off);
     }
 
     /**
+     * Why the two do not go together (paperdoll-core's `goTogether`): a claw goes with a
+     * claw only, a sceptre with any other weapon, two other weapons when both can be dual
+     * wielded, a shield or a focus with any weapon but a claw.
+     *
+     * @param  HandKind  $main
+     * @param  HandKind  $off
+     */
+    private static function pairProblem(array $main, array $off): ?string
+    {
+        $classes = [$main['itemClass'], $off['itemClass']];
+
+        if (in_array('Claw', $classes, true)) {
+            return $classes === ['Claw', 'Claw'] ? null : 'A claw goes only with another claw.';
+        }
+
+        if ($off['inventoryType'] !== 'Weapon') {
+            return $off['itemClass'] === 'Quiver' ? 'A quiver goes only beside a bow.' : null;
+        }
+
+        if (in_array('Sceptre', $classes, true)) {
+            return $classes === ['Sceptre', 'Sceptre'] ? 'Two sceptres cannot be used together.' : null;
+        }
+
+        return array_intersect($classes, self::NOT_DUAL_WIELDED) === []
+            ? null
+            : 'A wand, a spear or a flail goes beside no other weapon but a sceptre.';
+    }
+
+    /**
+     * @param  HandKind  $main
+     * @param  HandKind  $off
      * @param  list<string>  $rules
      */
-    private static function allowedBesideTwoHanded(string $main, string $off, bool $offIsUnique, array $rules): bool
+    private static function allowedBesideTwoHanded(array $main, array $off, bool $offIsUnique, array $rules): bool
     {
-        return ($main === 'Bow' && $off === 'Quiver')
-            || (in_array('giantsBlood', $rules, true) && in_array($main, self::GIANTS_BLOOD_CLASSES, true) && $off !== 'Quiver')
-            || (in_array('lordOfTheWilds', $rules, true) && $main === 'Talisman' && $off === 'Sceptre' && ! $offIsUnique)
-            || (in_array('instrumentsOfPower', $rules, true) && $main === 'Staff' && $off === 'Focus')
-            || (in_array('arcaneArchery', $rules, true) && $main === 'Bow' && $off === 'Wand');
+        $kind = $main['itemClass'];
+        $other = $off['itemClass'];
+
+        return ($kind === 'Bow' && $other === 'Quiver')
+            || (in_array('giantsBlood', $rules, true) && in_array($kind, self::GIANTS_BLOOD_CLASSES, true) && self::pairProblem($main, $off) === null)
+            || (in_array('lordOfTheWilds', $rules, true) && $kind === 'Talisman' && $other === 'Sceptre' && ! $offIsUnique)
+            || (in_array('instrumentsOfPower', $rules, true) && $kind === 'Staff' && $other === 'Focus')
+            || (in_array('arcaneArchery', $rules, true) && $kind === 'Bow' && $other === 'Wand');
     }
 }

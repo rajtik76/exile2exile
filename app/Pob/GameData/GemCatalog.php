@@ -45,7 +45,7 @@ final class GemCatalog
         'icon' => true, 'itemArt' => true, 'lineage' => true, 'families' => true,
         'weaponRequirement' => true, 'tier' => true, 'flavourText' => true,
         'skillTypes' => true, 'supportRule' => true, 'supportRequirement' => true,
-        'type' => true, 'origins' => true, 'maxSupportSockets' => true, 'socketArt' => true,
+        'type' => true, 'origins' => true, 'maxSupportSockets' => true, 'minLevel' => true, 'maxLevel' => true, 'maxQuality' => true, 'socketArt' => true,
         'ascendancies' => true,
     ];
 

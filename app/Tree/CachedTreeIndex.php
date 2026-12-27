@@ -36,6 +36,9 @@ final class CachedTreeIndex implements TreeIndex
     /** PoB's `AdditionalRingSlot` stat line. */
     private const string ADDITIONAL_RING_SLOT = '/^\+1 ring slot$/i';
 
+    /** tree-core's `CHARM_SLOTS` stat line. */
+    private const string CHARM_SLOTS = '/^\+(\d+) charm slots?$/i';
+
     /**
      * Each passive that lets an off hand beside a two-handed weapon by the stat the game
      * gives it with: tree-core's `EQUIPMENT_RULES`.
@@ -60,6 +63,9 @@ final class CachedTreeIndex implements TreeIndex
 
     /** @var array<int, true|list<int>>|null */
     private ?array $ringSlotGrants = null;
+
+    /** @var array<int, int|array<int, int>>|null */
+    private ?array $charmSlotGrants = null;
 
     /** @var array<string, array<int, true|list<int>>>|null */
     private ?array $offHandRuleGrants = null;
@@ -108,12 +114,66 @@ final class CachedTreeIndex implements TreeIndex
     }
 
     #[\Override]
+    public function charmSlotGrants(): array
+    {
+        return $this->charmSlotGrants ??= $this->cache->rememberForever(
+            "ggg.tree.charm-slot-grants:{$this->dataVersion}:".self::CACHE_SCHEMA,
+            fn (): array => $this->buildCharmSlotGrants(),
+        );
+    }
+
+    #[\Override]
     public function offHandRuleGrants(): array
     {
         return $this->offHandRuleGrants ??= $this->cache->rememberForever(
             "ggg.tree.off-hand-rule-grants:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => array_map($this->buildStatGrants(...), self::OFF_HAND_RULE_STATS),
         );
+    }
+
+    /**
+     * @return array<int, int|array<int, int>>
+     */
+    private function buildCharmSlotGrants(): array
+    {
+        $tree = $this->readJson($this->treeDataPath);
+        $grants = [];
+
+        foreach ($tree['nodes'] ?? [] as $id => $node) {
+            if (! is_numeric($id) || ! is_array($node)) {
+                continue;
+            }
+
+            $variants = ($node['isMultipleChoiceVariant'] ?? false) === true ? $node['variantEffects'] ?? [] : null;
+            $grants[(int) $id] = $variants === null
+                ? $this->charmSlotsOf($node)
+                : array_filter(array_combine(
+                    array_map(static fn (array $variant): int => (int) ($variant['effect'] ?? 0), $variants),
+                    array_map($this->charmSlotsOf(...), $variants),
+                ));
+        }
+
+        foreach ($tree['questRewards'] ?? [] as $reward) {
+            $grants[(int) ($reward['skill'] ?? 0)] = $this->charmSlotsOf($reward);
+        }
+
+        return array_filter($grants);
+    }
+
+    /**
+     * @param  array<mixed>  $source  a node, a variant's effect or a quest reward
+     */
+    private function charmSlotsOf(array $source): int
+    {
+        $slots = 0;
+
+        foreach ($source['stats'] ?? [] as $stat) {
+            foreach (explode("\n", (string) $stat) as $line) {
+                $slots += preg_match(self::CHARM_SLOTS, trim($line), $match) === 1 ? (int) $match[1] : 0;
+            }
+        }
+
+        return $slots;
     }
 
     /**

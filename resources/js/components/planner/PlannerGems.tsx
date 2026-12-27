@@ -710,6 +710,7 @@ function withOrigin(
         level: {
             label: { text: `From ${origin}`, at: under, align: 'left' },
             value: { text: '', at: under, align: 'left' },
+            changed: false,
         },
     };
 }

@@ -69,7 +69,7 @@ const SLOT_BY_KEY: Readonly<Record<string, SlotDef>> = Object.fromEntries(
 const HIDDEN_REASON: Record<string, string> = {
     blocked: 'the main hand holds a two-handed weapon',
     mainHand: "it does not go beside the main hand's weapon",
-    locked: 'the belt does not open this charm slot',
+    locked: 'nothing equipped or allocated opens this charm slot',
     slot: 'this slot does not take it',
     unknown: 'its base is not known yet',
     'not-unlocked': 'the passive tree does not give this slot',
@@ -112,6 +112,7 @@ export default function PlannerEquipment({
     onChange,
     thirdWeaponSet = false,
     thirdRing = false,
+    charmSlots = 0,
     offHandRules = [],
 }: {
     slots: Record<string, ItemPlan>;
@@ -121,6 +122,8 @@ export default function PlannerEquipment({
     thirdWeaponSet?: boolean;
     /** Whether the phase's tree grants a third ring slot (Unfurled Finger), as PoB offers it. */
     thirdRing?: boolean;
+    /** The charm slots the phase's tree adds; the belt's and the other items' are read off them. */
+    charmSlots?: number;
     /** The phase's passives that let an off hand beside a two-handed weapon (Giant's Blood). */
     offHandRules?: readonly OffHandRule[];
 }) {
@@ -170,6 +173,7 @@ export default function PlannerEquipment({
     const options: SceneOptions = {
         weaponSets: sets.length === 3 ? 3 : 2,
         thirdRing: showThirdRing,
+        charmSlots,
         offHandRules,
     };
     const scene = data ? buildScene(data, equipment, activeSet, options) : null;

@@ -29,7 +29,7 @@ final class PlanSchema
      * Current JSON schema version. Bump this (and add an upgrade step below) on any
      * change to the stored shape.
      */
-    public const int CURRENT_VERSION = 6;
+    public const int CURRENT_VERSION = 7;
 
     /** The version from which a unique's mods are stored by its definition (see the v4 -> v5 step). */
     public const int UNIQUE_DEFINITIONS_VERSION = 5;
@@ -279,6 +279,25 @@ final class PlanSchema
             // v5 -> v6: added the gems group's optional `characterLevel`. Purely additive:
             // canonicalize() defaults the missing key to null.
             5 => fn (array $data): array => $data,
+            // v6 -> v7: added a socketed jewel's `corrupted`. A rare jewel with an affix
+            // only corruption gives is corrupted.
+            6 => function (array $data): array {
+                $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+
+                foreach ($sections as $sectionKey => $section) {
+                    foreach (is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [] as $slotKey => $slot) {
+                        foreach (is_array($slot['jewels'] ?? null) ? $slot['jewels'] : [] as $index => $jewel) {
+                            if (is_array($jewel) && PlanItemSchema::isJewelOverPlainLimits($jewel)) {
+                                $sections[$sectionKey]['items']['slots'][$slotKey]['jewels'][$index]['corrupted'] = true;
+                            }
+                        }
+                    }
+                }
+
+                $data['sections'] = $sections;
+
+                return $data;
+            },
         ];
     }
 

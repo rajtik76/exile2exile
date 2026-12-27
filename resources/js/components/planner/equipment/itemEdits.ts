@@ -1,4 +1,5 @@
 import { uniqueLines } from '@poe2-toolkit/item-core';
+import type { AffixLimits } from '@poe2-toolkit/mod-extractor/rolls';
 import { itemRarity } from '@/lib/itemRarity';
 import type { MagicCaps } from '@/lib/itemRarity';
 import { jewelItem } from '@/lib/paperdoll';
@@ -133,6 +134,7 @@ export function itemAsJewel(item: ItemPlan): JewelPlan | null {
     return {
         base: { type: 'base', id: item.base.id },
         rarity: item.rarity,
+        ...(item.corrupted && { corrupted: true }),
         stats: item.stats,
     };
 }
@@ -206,19 +208,22 @@ export function countModTypes(
 }
 
 /**
- * Generation types already at their cap (e.g. 3 prefixes, a Dusk Amulet's 4) - the
+ * Generation types already at their cap (e.g. 3 prefixes, a Dusk Amulet's 4), both once
+ * the item's `total` is reached (a corrupted jewel's 5) - the
  * picker hides them so an over-cap mod can't be added. `exceptIndex` is the row being
  * changed, whose own type is freed for the swap.
  */
 export function fullTypesInUse(
     stats: ItemMod[],
-    caps: { prefixes: number; suffixes: number },
+    caps: AffixLimits,
     exceptIndex?: number,
 ): Array<'prefix' | 'suffix'> {
     const counts = countModTypes(stats, exceptIndex);
+    const isFull = counts.prefix + counts.suffix >= (caps.total ?? Infinity);
 
     return (['prefix', 'suffix'] as const).filter(
         (kind) =>
+            isFull ||
             counts[kind] >= (kind === 'prefix' ? caps.prefixes : caps.suffixes),
     );
 }

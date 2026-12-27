@@ -441,6 +441,27 @@ test('an item takes the prefixes and suffixes its rarity and its mods allow', fu
         ->toContain('This item carries at most 2 suffix modifiers.');
 });
 
+test('a rare jewel takes 2 prefixes and 2 suffixes, a corrupted one a mod more of either kind', function () {
+    $prefixes = [
+        ['modId' => 'IncreasedLife1', 'values' => [10]],
+        ['modId' => 'IncreasedSpirit1', 'values' => [30]],
+        ['modId' => 'GenesisSpellDamage1', 'values' => [28]],
+    ];
+    $suffixes = [
+        ['modId' => 'FireResist1', 'values' => [8]],
+        ['modId' => 'ColdResist1', 'values' => [8]],
+        ['modId' => 'LightningResist1', 'values' => [8]],
+    ];
+
+    expect($this->catalogue->affixLimits('rare', [], [], 'Jewel'))->toBe(['prefix' => 2, 'suffix' => 2])
+        ->and($this->catalogue->affixLimits('magic', [], [], 'Jewel', true))->toBe(['prefix' => 1, 'suffix' => 1])
+        ->and($this->catalogue->modErrors('rare', $prefixes, itemClass: 'Jewel'))
+        ->toBe(['This item carries at most 2 prefix modifiers.'])
+        ->and($this->catalogue->modErrors('rare', [...$prefixes, ...array_slice($suffixes, 0, 2)], itemClass: 'Jewel', corrupted: true))->toBe([])
+        ->and($this->catalogue->modErrors('rare', [...$prefixes, ...$suffixes], itemClass: 'Jewel', corrupted: true))
+        ->toBe(['This item carries at most 5 modifiers.']);
+});
+
 test('resolve carries the keyword-linked lines and raw rolls the item tooltip reads, null for data from before them', function () {
     expect($this->catalogue->resolve('LifeLeech1'))->toMatchArray([
         'statsMarkup' => ['[Leech] (7-8)% of Physical Attack Damage as Life'],

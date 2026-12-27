@@ -175,13 +175,22 @@ test('a blocked off-hand slot opens no editor', () => {
     expect(screen.queryByRole('heading', { name: 'Off-hand' })).toBeNull();
 });
 
-test('a charm the belt does not open is listed as not shown', () => {
+test('a charm no slot is open for is listed as not shown', () => {
     doll({ slots: { charm1: item('Test Charm', { rarity: 'magic' }) } });
 
     expect(screen.queryByRole('button', { name: 'Test Charm' })).toBeNull();
     expect(
-        screen.getByText(/the belt does not open this charm slot/),
+        screen.getByText(/nothing equipped or allocated opens this charm slot/),
     ).toBeTruthy();
+});
+
+test("the tree's charm slot takes a charm without a belt", () => {
+    doll({
+        slots: { charm1: item('Test Charm', { rarity: 'magic' }) },
+        charmSlots: 1,
+    });
+
+    expect(screen.getByRole('button', { name: 'Test Charm' })).toBeTruthy();
 });
 
 test('a weapon set tab shows that set in the weapon slots', () => {

@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\BuildPlan;
+use App\Support\Planner\PlanSchema;
+use App\Tree\PhaseEquipment;
+use App\Tree\TreeAllocation;
+use App\Tree\TreeIndex;
+use Inertia\Testing\AssertableInertia;
+
+/** The page draws a charm slot of the tree or of a quest reward before the lazily loaded tree arrives. */
+beforeEach(function () {
+    fakeGameData([
+        'public/tree/current/data.json' => [
+            'nodes' => [
+                '10' => ['name' => 'Talisman', 'stats' => ['+1 Charm Slot']],
+                '20' => ['name' => 'Pick one', 'isMultipleChoiceVariant' => true, 'variantEffects' => [
+                    ['effect' => 1, 'stats' => ['+5 to Strength']],
+                    ['effect' => 2, 'stats' => ['+2 Charm Slots']],
+                ]],
+                '30' => ['name' => "Giant's Blood", 'stats' => [], 'statIds' => ['keystone_giants_blood']],
+            ],
+            'questRewards' => [['skill' => 40, 'name' => 'Relic', 'stats' => ['+1 Charm Slot']]],
+            'skillOverrides' => [],
+            'classes' => [],
+        ],
+    ]);
+});
+
+test('charm slots add up over the nodes, the picks and the quest rewards', function (array $allocated, array $picks, array $rewards, int $slots) {
+    $allocation = new TreeAllocation(allocated: $allocated, variantChoices: $picks);
+
+    expect(new PhaseEquipment(app(TreeIndex::class))->of($allocation, $rewards)['charmSlots'])->toBe($slots);
+})->with([
+    'none' => [[30], [], [], 0],
+    'a node' => [[10], [], [], 1],
+    'a pick without one' => [[20], [], [], 0],
+    'a pick with two' => [[20], [20 => 2], [], 2],
+    'a node and a reward' => [[10], [], [40], 2],
+]);
+
+test('the guide and the editor learn what each phase lets its gear use', function () {
+    $data = PlanSchema::blank();
+    $data['sections']['act-1']['tree'] = ['allocation' => ['allocated' => [10, 30]], 'questRewards' => [40]];
+    $plan = BuildPlan::create(['slug' => 'charmPlan01', 'edit_token' => str_repeat('a', 64), 'title' => 'Charms', 'schema_version' => PlanSchema::CURRENT_VERSION, 'data' => $data]);
+    $expected = ['charmSlots' => 2, 'offHandRules' => ['giantsBlood']];
+
+    $this->get(route('planner.show', $plan))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('phaseEquipment.act-1', $expected));
+    $this->withSession([$plan->unlockSessionKey() => $plan->edit_token])
+        ->get(route('planner.edit', $plan))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('phaseEquipment.act-1', $expected));
+});
