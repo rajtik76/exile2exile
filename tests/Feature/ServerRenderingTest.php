@@ -3,12 +3,15 @@
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Vite;
 use Inertia\Ssr\SsrErrorType;
 use Inertia\Ssr\SsrRenderFailed;
 
 beforeEach(function () {
     config()->set('inertia.ssr.enabled', true);
     config()->set('inertia.ssr.ensure_bundle_exists', false);
+    // A running dev server renders pages itself, under its own address.
+    Vite::useHotFile(storage_path('framework/testing/no-dev-server'));
 });
 
 test('a page carries the content the render server returns', function () {
