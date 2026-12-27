@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { emptyItem } from '@/components/planner/equipment/displayItem';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
-import { treeJewel } from '@/lib/treeJewels';
+import { loadingErrors, treeJewel } from '@/lib/treeJewels';
 import type { ItemPlan } from '@/types/planner';
 
 const base = {
@@ -108,4 +108,60 @@ test('a unique jewel shows the lines of its option picked and has its radius', (
 
 test('an item on no base is no jewel', () => {
     expect(treeJewel(emptyItem(), map, {})).toBeNull();
+});
+
+test('a unique jewel is on the base its option puts it on', () => {
+    const grandSpectrum = {
+        [refKey('unique', 'Grand Spectrum')]: {
+            type: 'unique',
+            id: 'Grand Spectrum',
+            name: 'Grand Spectrum',
+            baseType: 'Ruby',
+            baseItems: { Ruby: base, Emerald: base },
+            definition: {
+                unique: 'Grand Spectrum',
+                base: 'Ruby',
+                explicits: [{ text: 'A line' }],
+                choices: [
+                    {
+                        id: 'base',
+                        label: 'Base',
+                        options: [
+                            { id: 'Ruby', label: 'Ruby', base: 'Ruby' },
+                            {
+                                id: 'Emerald',
+                                label: 'Emerald',
+                                base: 'Emerald',
+                            },
+                        ],
+                    },
+                ],
+            },
+        } as unknown as PlanReference,
+    } as ReferenceMap;
+
+    expect(
+        treeJewel(
+            {
+                ...emptyItem(),
+                rarity: 'unique',
+                base: { type: 'unique', id: 'Grand Spectrum' },
+                picks: { base: 'Emerald' },
+            },
+            grandSpectrum,
+            {},
+        )?.baseType,
+    ).toBe('Emerald');
+});
+
+test('an item whose data has not loaded is not made a jewel', () => {
+    const item: ItemPlan = {
+        ...emptyItem(),
+        rarity: 'unique',
+        base: { type: 'unique', id: 'Heroic Tragedy' },
+    };
+
+    expect(treeJewel(item, {}, {})).toBeNull();
+    expect(loadingErrors(item, {})).toHaveLength(1);
+    expect(loadingErrors(item, map)).toEqual([]);
 });

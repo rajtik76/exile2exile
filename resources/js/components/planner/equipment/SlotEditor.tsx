@@ -154,6 +154,7 @@ export default function SlotEditor({
     extraErrors = [],
     onChange,
     onClear,
+    onAbandon = onClear,
     onClose,
 }: {
     slot: SlotDef;
@@ -162,6 +163,8 @@ export default function SlotEditor({
     extraErrors?: string[];
     onChange: (item: ItemPlan) => void;
     onClear: () => void;
+    /** Closed on a pick begun in an empty slot and left with an invalid value; clears the slot without it. */
+    onAbandon?: () => void;
     onClose: () => void;
 }) {
     const { map, addReference } = useReferences();
@@ -365,7 +368,7 @@ export default function SlotEditor({
     // clears instead of leaving a unique with no rolled values sitting in the slot.
     function requestClose(): void {
         if (hasInvalidInput && openedEmpty) {
-            onClear();
+            onAbandon();
 
             return;
         }

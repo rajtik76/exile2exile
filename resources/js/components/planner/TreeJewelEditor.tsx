@@ -4,7 +4,7 @@ import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
-import { jewelLimitErrors, treeJewel } from '@/lib/treeJewels';
+import { jewelLimitErrors, loadingErrors, treeJewel } from '@/lib/treeJewels';
 import type { ItemPlan } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
 
@@ -42,12 +42,17 @@ export default function TreeJewelEditor({
         <SlotEditor
             slot={slot}
             item={item}
-            extraErrors={jewelLimitErrors(item, map, others)}
+            extraErrors={[
+                ...loadingErrors(item, map),
+                ...jewelLimitErrors(item, map, others),
+            ]}
             onChange={setItem}
             onClear={() => {
                 onSave(null);
                 onClose();
             }}
+            // The socket keeps what it held, which may be a jewel known by its text alone.
+            onAbandon={onClose}
             onClose={() => {
                 const made =
                     item === opened ? null : treeJewel(item, map, mods);

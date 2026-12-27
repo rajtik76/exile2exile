@@ -1,8 +1,14 @@
 import { toDisplayItem } from '@/components/planner/equipment/displayItem';
 import type { ModMap } from '@/lib/modLines';
+import { itemReferences } from '@/lib/planItems';
 import { refKey } from '@/lib/planReferences';
-import type { ReferenceMap } from '@/lib/planReferences';
-import { enchantRows, uniqueRows } from '@/lib/uniqueItems';
+import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
+import {
+    enchantRows,
+    uniqueData,
+    uniqueInstance,
+    uniqueRows,
+} from '@/lib/uniqueItems';
 import type { UniqueRow } from '@/lib/uniqueItems';
 import { uniqueModTokens } from '@/lib/uniqueModLines';
 import { TREE_JEWEL_SLOT } from '@/types/planner';
@@ -20,17 +26,41 @@ function rowText({ line, shown }: UniqueRow): string {
         .join('');
 }
 
+/** Whether everything the item names is in the map, which a page fills by requests. */
+const isLoaded = (item: ItemPlan, map: ReferenceMap): boolean =>
+    itemReferences(item).every(({ type, id }) => map[refKey(type, id)]);
+
+/** Why an item cannot go in the tree yet: its data is still on the way. */
+export function loadingErrors(item: ItemPlan, map: ReferenceMap): string[] {
+    return isLoaded(item, map) ? [] : ["The jewel's data has not loaded yet."];
+}
+
+/** The base a jewel is on: a unique's the one its options pick (Grand Spectrum's three). */
+function jewelBase(
+    item: ItemPlan,
+    reference: PlanReference | undefined,
+): string | undefined {
+    const data = item.base?.type === 'unique' ? uniqueData(reference) : null;
+
+    return (
+        (data && uniqueInstance(item, data)?.base) ??
+        reference?.baseType ??
+        reference?.name
+    );
+}
+
 /**
  * An item made in the jewel editor as the tree holds it: what the tree shows (tree-core's
  * `JewelInfo`: the name, the base, the mod lines its radius is read from) and the item
- * itself, to edit it again. Null for an item on no base.
+ * itself, to edit it again. Null for an item on no base, or whose data has not loaded: it
+ * would be stored without the lines and the radius that data gives.
  */
 export function treeJewel(
     item: ItemPlan,
     map: ReferenceMap,
     mods: ModMap,
 ): TreeJewel | null {
-    if (!item.base) {
+    if (!item.base || !isLoaded(item, map)) {
         return null;
     }
 
@@ -44,7 +74,7 @@ export function treeJewel(
     return {
         name: item.name || (reference?.name ?? item.base.id),
         rarity: item.rarity.toUpperCase(),
-        baseType: reference?.baseType ?? reference?.name ?? item.base.id,
+        baseType: jewelBase(item, reference) ?? item.base.id,
         mods: [
             ...enchantRows(item, map).map(rowText),
             ...own,
