@@ -167,3 +167,10 @@ test('markup in an item text is kept as the text it is', function () {
     expect(importedJewels(jewelText('RARE', '<script>alert(1)</script>', ['<img src=x onerror=alert(1)>']))[700])
         ->toMatchArray(['name' => '<script>alert(1)</script>', 'mods' => ['<img src=x onerror=alert(1)>']]);
 });
+
+test('a jewel with one notable twice stays as text', function () {
+    $jewel = importedJewels(jewelText('UNIQUE', 'Megalomaniac', ['{enchant}Allocates Beef', '{enchant}Allocates Beef'], 'Diamond', 2))[700];
+
+    expect($jewel)->not->toHaveKey('item')
+        ->and($jewel['mods'])->toBe(['Allocates Beef', 'Allocates Beef']);
+});

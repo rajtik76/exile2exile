@@ -62,7 +62,7 @@ final readonly class VariableJewels
             ARRAY_FILTER_USE_BOTH,
         );
 
-        return self::definition('Against the Darkness', 'Time-Lost Diamond', self::modPools($bonuses, 2, 'Bonus'), 'Small');
+        return self::definition('Against the Darkness', 'Time-Lost Diamond', self::modPools($bonuses, 2, 'Bonus'), 'Small', isDistinct: true);
     }
 
     /**
@@ -92,7 +92,7 @@ final readonly class VariableJewels
     /** @return array<string, mixed>|null */
     private function heartOfTheWell(): ?array
     {
-        return self::definition('Heart of the Well', 'Diamond', self::modPools($this->modsNamed('UniqueHeart'), 4, 'Modifier'));
+        return self::definition('Heart of the Well', 'Diamond', self::modPools($this->modsNamed('UniqueHeart'), 4, 'Modifier'), isDistinct: true);
     }
 
     /**
@@ -114,7 +114,7 @@ final readonly class VariableJewels
             $pools[] = self::textPool("notable{$number}", "Notable {$number}", $number === 3 && $entries !== [] ? [['None', null], ...$entries] : $entries);
         }
 
-        return self::definition('Megalomaniac', 'Diamond', $pools);
+        return self::definition('Megalomaniac', 'Diamond', $pools, isDistinct: true);
     }
 
     /**
@@ -160,7 +160,7 @@ final readonly class VariableJewels
      * @param  list<array{choice: array<string, mixed>, lines: list<array<string, mixed>>}>  $pools
      * @return array<string, mixed>|null
      */
-    private static function definition(string $name, string $base, array $pools, ?string $radius = null): ?array
+    private static function definition(string $name, string $base, array $pools, ?string $radius = null, bool $isDistinct = false): ?array
     {
         if ($pools === [] || array_any($pools, static fn (array $pool): bool => $pool['lines'] === [])) {
             return null;
@@ -170,6 +170,8 @@ final readonly class VariableJewels
             'unique' => $name,
             'base' => $base,
             ...($radius === null ? [] : ['radius' => $radius]),
+            // Its choices share one pool, and a jewel does not have a modifier twice.
+            ...($isDistinct ? ['distinct' => true] : []),
             'explicits' => array_merge(...array_column($pools, 'lines')),
             'choices' => array_column($pools, 'choice'),
         ];

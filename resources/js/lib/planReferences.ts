@@ -64,6 +64,8 @@ export interface PlanReference {
         | (UniqueDefinition & {
               /** A jewel's "Radius:" line, where it has one. */
               radius?: string;
+              /** Its choices share one pool, each option picked once. */
+              distinct?: boolean;
           })
         | null;
     /** How many of a unique jewel a passive tree may hold; `group` counts towards it together. */

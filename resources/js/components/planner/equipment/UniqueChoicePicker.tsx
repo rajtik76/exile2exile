@@ -15,21 +15,22 @@ export default function UniqueChoicePicker({
     picks,
     onChange,
 }: {
-    definition: UniqueDefinition;
+    definition: UniqueDefinition & { distinct?: boolean };
     picks: ItemPlan['picks'];
     onChange: (picks: Record<string, string>) => void;
 }) {
     const current = validPicks(definition, picks);
+    const choices = definition.choices ?? [];
+    const pickOf = (choice: (typeof choices)[number]): string =>
+        current[choice.id] ?? choice.options[0]?.id ?? '';
 
     return (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {(definition.choices ?? []).map((choice) => (
+            {choices.map((choice) => (
                 <label key={choice.id} className="flex min-w-0 flex-col">
                     <span className={SECTION_LABEL}>{choice.label}</span>
                     <SelectInput
-                        value={
-                            current[choice.id] ?? choice.options[0]?.id ?? ''
-                        }
+                        value={pickOf(choice)}
                         onChange={(event) =>
                             onChange({
                                 ...current,
@@ -38,7 +39,18 @@ export default function UniqueChoicePicker({
                         }
                     >
                         {choice.options.map((option) => (
-                            <option key={option.id} value={option.id}>
+                            <option
+                                key={option.id}
+                                value={option.id}
+                                disabled={
+                                    definition.distinct &&
+                                    choices.some(
+                                        (other) =>
+                                            other !== choice &&
+                                            pickOf(other) === option.id,
+                                    )
+                                }
+                            >
                                 {option.label}
                             </option>
                         ))}

@@ -65,6 +65,24 @@ final class UniquePicks
     }
 
     /**
+     * Whether a unique whose choices share one pool (`distinct`) has an option picked twice,
+     * a choice without a pick counting as its first option.
+     *
+     * @param  array<array-key, mixed>  $picks
+     * @param  array<string, mixed>  $definition
+     */
+    public static function repeats(array $picks, array $definition): bool
+    {
+        if (($definition['distinct'] ?? false) !== true) {
+            return false;
+        }
+
+        $picked = array_map(static fn (array $choice): mixed => $picks[$choice['id']] ?? $choice['options'][0]['id'] ?? null, $definition['choices'] ?? []);
+
+        return count($picked) !== count(array_unique($picked));
+    }
+
+    /**
      * A plan's stored PoB variant pick (schema v4's `variant`) as picks, the definition not
      * known: every choice it could stand for.
      *

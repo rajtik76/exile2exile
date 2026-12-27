@@ -342,6 +342,10 @@ final readonly class PlanItemRules
             return ['A unique item picks an option it does not offer.'];
         }
 
+        if (UniquePicks::repeats($picks, $definition)) {
+            return ['A unique item has one of its modifiers twice.'];
+        }
+
         $records = $this->icons->uniqueModRecords($definition);
         $lines = [];
 

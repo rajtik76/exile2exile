@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Pob\IconResolver;
+use App\Pob\Uniques\UniquePicks;
 
 /**
  * The unique jewels drawn from a whole pool of the game's modifiers: their definitions are
@@ -87,3 +88,14 @@ test('a jewel whose pool the data lacks has no definition', function () {
     expect(app(IconResolver::class)->uniqueDefinition('Against the Darkness'))->toBeNull()
         ->and(app(IconResolver::class)->uniqueDefinition('Megalomaniac'))->toBeNull();
 });
+
+test('a jewel has no modifier of its pool twice, a choice left open counting as its first', function (array $picks, bool $repeats) {
+    $definition = app(IconResolver::class)->uniqueDefinition('Megalomaniac');
+
+    expect(UniquePicks::repeats($picks, $definition))->toBe($repeats);
+})->with([
+    'nothing picked' => [[], false],
+    'two notables' => [['notable1' => 'Raw Power', 'notable2' => 'Beef'], false],
+    'the same twice' => [['notable1' => 'Beef', 'notable2' => 'Beef'], true],
+    'the other choice\'s first option' => [['notable1' => 'Raw Power'], true],
+]);
