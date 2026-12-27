@@ -118,3 +118,17 @@ test('jewel sockets alone, no mods', function () {
     expect(parseExport(["Tabula Rasa\nGarment\nSockets: J J J J J J"])['Tabula Rasa'])
         ->toBe(['unique' => 'Tabula Rasa', 'base' => 'Garment', 'baseImplicits' => true, 'jewelSockets' => 6, 'explicits' => []]);
 });
+
+test('a jewel keeps the size of its radius', function () {
+    $jewel = parseExport([<<<'LUA'
+        Heroic Tragedy
+        Timeless Jewel
+        Limited to: 1 Historic
+        Radius: Very Large
+        Passives in radius are Conquered by the Kalguur
+        Historic
+        LUA])['Heroic Tragedy'];
+
+    expect($jewel['radius'])->toBe('Very Large')
+        ->and($jewel['explicits'][0])->toBe(['text' => 'Passives in radius are Conquered by the Kalguur']);
+});

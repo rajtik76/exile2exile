@@ -8,6 +8,7 @@ use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\GameDataStore;
 use App\Pob\GameData\GemCatalog;
 use App\Pob\GameData\ItemCatalog;
+use App\Pob\GameData\JewelLimits;
 use App\Pob\GameData\NotableCatalog;
 use App\Pob\GameData\ReferenceResolver;
 use App\Pob\GameData\RolledStatLines;
@@ -15,6 +16,7 @@ use App\Pob\GameData\RuneCatalog;
 use App\Pob\GameData\StatLineFormats;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\GameData\UniqueModCatalog;
+use App\Pob\GameData\VariableJewels;
 use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Pob\Uniques\UniqueModLine;
@@ -33,6 +35,7 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  *
  * @phpstan-import-type ReferenceEntry from ReferenceResolver
  * @phpstan-import-type GemScaling from GemCatalog
+ * @phpstan-import-type JewelLimit from JewelLimits
  */
 final readonly class IconResolver
 {
@@ -53,6 +56,8 @@ final readonly class IconResolver
     private NotableCatalog $notables;
 
     private EnchantCatalog $enchants;
+
+    private JewelLimits $jewelLimits;
 
     private ReferenceResolver $references;
 
@@ -83,9 +88,10 @@ final readonly class IconResolver
         $this->items = new ItemCatalog($store);
         $this->runes = new RuneCatalog($store);
         $this->uniqueMods = new UniqueModCatalog($store);
-        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems);
         $this->notables = new NotableCatalog($store);
+        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems, new VariableJewels($store, $this->notables, $this->gems));
         $this->enchants = new EnchantCatalog($store, $this->uniqueMods);
+        $this->jewelLimits = new JewelLimits($store);
         $this->rolledStatLines = new RolledStatLines($store);
         $this->statLineFormats = new StatLineFormats($store);
         $this->references = new ReferenceResolver(
@@ -96,6 +102,7 @@ final readonly class IconResolver
             $this->notables,
             $this->uniqueMods,
             $this->enchants,
+            $this->jewelLimits,
         );
     }
 
@@ -624,6 +631,16 @@ final readonly class IconResolver
     public function uniqueBaseType(?string $key): ?string
     {
         return $this->uniques->baseType($key);
+    }
+
+    /**
+     * How many of a unique jewel a passive tree may hold (see {@see JewelLimits::of}).
+     *
+     * @return JewelLimit|null
+     */
+    public function uniqueJewelLimit(string $unique, ?string $base): ?array
+    {
+        return $this->jewelLimits->of($unique, $base);
     }
 
     /**

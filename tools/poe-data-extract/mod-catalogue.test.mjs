@@ -133,4 +133,17 @@ describe('buildUniqueMods', () => {
 
         expect(Object.keys(mods)).toEqual(['UniqueIncreasedMana9', 'UniqueFlask1', 'CorruptionLife1', 'UnveiledLife1']);
     });
+
+    it('says which passives in a radius a mod is for', () => {
+        const mod = { domain: 'Atlas', domainId: 11, generationType: 'Unique', stats: [], rolls: [] };
+        const mods = buildUniqueMods({ Small: mod, Notable: mod, Own: mod }, [
+            { Id: 'Small', RadiusJewelType: 1 },
+            { Id: 'Notable', RadiusJewelType: 2 },
+            { Id: 'Own', RadiusJewelType: 3 },
+        ]);
+
+        expect(mods.Small.radiusPassives).toBe('small');
+        expect(mods.Notable.radiusPassives).toBe('notable');
+        expect(mods.Own).not.toHaveProperty('radiusPassives');
+    });
 });

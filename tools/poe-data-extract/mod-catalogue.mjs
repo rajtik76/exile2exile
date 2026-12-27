@@ -495,6 +495,9 @@ const UNIQUE_GENERATION_TYPES = new Set(['Unique', 'Corrupted']);
  */
 const ITEM_DOMAINS = new Set([1, 2, 10, 11, 13, 28]);
 
+/** `Mods.RadiusJewelType` by its value; 3, on every other mod, is none. */
+const RADIUS_PASSIVES = { 1: 'small', 2: 'notable' };
+
 /**
  * The mods a unique can carry, whole, as mod-extractor writes them: the game's data does not
  * say which unique has which, so a unique's definition (Path of Building's mod ids) picks
@@ -502,13 +505,19 @@ const ITEM_DOMAINS = new Set([1, 2, 10, 11, 13, 28]);
  * tooltip draws their lines. Every unique or corruption mod of an item domain, and every
  * desecrated (unveiled) mod.
  *
+ * A mod a jewel gives to the passives in its radius says to which (`radiusPassives`,
+ * `Mods.RadiusJewelType`): mod-extractor 5.4 does not, a later one does under the same name.
+ *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
+ * @param {ReadonlyArray<{Id: string, RadiusJewelType?: number}>} modRows the `Mods` table
  * @returns {Record<string, import('@poe2-toolkit/mod-extractor').Mod>}
  */
-export function buildUniqueMods(modData) {
+export function buildUniqueMods(modData, modRows = []) {
+    const passives = new Map(modRows.flatMap(({ Id, RadiusJewelType }) => (RADIUS_PASSIVES[RadiusJewelType] ? [[Id, RADIUS_PASSIVES[RadiusJewelType]]] : [])));
+
     return Object.fromEntries(
-        Object.entries(modData).filter(
-            ([, mod]) => ITEM_DOMAINS.has(mod.domainId) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || isDesecrated(mod)),
-        ),
+        Object.entries(modData)
+            .filter(([, mod]) => ITEM_DOMAINS.has(mod.domainId) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || isDesecrated(mod)))
+            .map(([id, mod]) => [id, passives.has(id) ? { ...mod, radiusPassives: passives.get(id) } : mod]),
     );
 }

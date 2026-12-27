@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Pob\IconResolver;
+
+/**
+ * The unique jewels drawn from a whole pool of the game's modifiers: their definitions are
+ * built from the data's own pools.
+ */
+beforeEach(function () {
+    fakePobUniquesRoot();
+
+    $mod = fn (string $line, ?string $passives = null): array => array_filter([
+        'domain' => 'Atlas', 'generationType' => 'Unique', 'level' => 1, 'stats' => [$line], 'statsMarkup' => [$line], 'rolls' => [], 'radiusPassives' => $passives,
+    ]);
+
+    fakeGameData([
+        'public/tree/current/data.json' => ['nodes' => [
+            '1' => ['skill' => 1, 'name' => 'Iron Reflexes', 'isKeystone' => true],
+            '2' => ['skill' => 2, 'name' => 'Acrobatics', 'isKeystone' => true],
+            '3' => ['skill' => 3, 'name' => 'Beef', 'isNotable' => true, 'recipe' => ['Ire', 'Fear', 'Guilt']],
+            '4' => ['skill' => 4, 'name' => 'Raw Power', 'isNotable' => true, 'recipe' => ['Ire', 'Ire', 'Guilt']],
+            '5' => ['skill' => 5, 'name' => 'No Oil', 'isNotable' => true],
+        ]],
+        'resources/poe2/ggpk/gems.json' => [
+            'SkillGemSpark' => ['name' => 'Spark', 'type' => 'active', 'origins' => ['uncut']],
+            'SupportGemPierce' => ['name' => 'Pierce', 'type' => 'support', 'origins' => ['uncut']],
+        ],
+        'resources/poe2/ggpk/unique_mods.json' => [
+            'UniqueJewelRadiusLife' => $mod('1% increased maximum Life', 'small'),
+            'UniqueJewelRadiusIncreasedLife' => $mod('+8 to maximum Life', 'small'),
+            'UniqueJewelRadiusSpirit' => $mod('+(6-8) to Spirit', 'notable'),
+            'UniqueJewelRadiusGrantStats' => $mod('Grants all bonuses'),
+            'UniqueVivisectionPriceLife1' => $mod('(10-20)% less maximum Life'),
+            'UniqueHeartPrefixArmour' => $mod('(1-2)% increased Armour'),
+            'UniqueHeartSuffixSpeed' => $mod('(1-2)% increased Movement Speed'),
+        ],
+    ]);
+});
+
+/** The labels of a definition's choices, by choice. */
+function choiceLabels(string $unique): array
+{
+    return array_map(
+        fn (array $choice): array => array_column($choice['options'], 'label'),
+        array_column(app(IconResolver::class)->uniqueDefinition($unique)['choices'], null, 'id'),
+    );
+}
+
+test('Against the Darkness offers the bonuses it can roll now, each for its passives', function () {
+    $small = 'Small Passive Skills in Radius also grant +8 to maximum Life';
+    $notable = 'Notable Passive Skills in Radius also grant +(6-8) to Spirit';
+
+    // The second choice starts on another bonus than the first.
+    expect(choiceLabels('Against the Darkness'))->toBe(['bonus1' => [$notable, $small], 'bonus2' => [$small, $notable]])
+        ->and(app(IconResolver::class)->uniqueDefinition('Against the Darkness')['radius'])->toBe('Small')
+        ->and(app(IconResolver::class)->resolveReference('unique', 'Against the Darkness')['uniqueMods']['UniqueJewelRadiusSpirit']['stats'])->toBe([$notable]);
+});
+
+test('a keystone jewel offers the keystones a jewel can give', function () {
+    expect(choiceLabels('From Nothing'))->toBe(['keystone' => ['Iron Reflexes']])
+        ->and(choiceLabels('Flesh Crucible'))->toBe(['keystone' => ['Iron Reflexes'], 'price' => ['(10-20)% less maximum Life']])
+        ->and(app(IconResolver::class)->uniqueDefinition('Flesh Crucible')['explicits'][0])->toBe(['text' => 'Iron Reflexes', 'when' => ['keystone' => ['Iron Reflexes']]]);
+});
+
+test('Megalomaniac offers the notables an amulet can be anointed with, the third or none', function () {
+    expect(choiceLabels('Megalomaniac'))->toBe([
+        'notable1' => ['Beef', 'Raw Power'],
+        'notable2' => ['Raw Power', 'Beef'],
+        'notable3' => ['None', 'Beef', 'Raw Power'],
+    ]);
+});
+
+test('Prism of Belief offers one to three levels of a skill, no support', function () {
+    expect(choiceLabels('Prism of Belief'))->toBe(['skill' => ['Spark'], 'level' => ['3', '2', '1']])
+        ->and(app(IconResolver::class)->uniqueDefinition('Prism of Belief')['explicits'][0]['text'])->toBe('+3 to Level of all Spark Skills');
+});
+
+test('Heart of the Well takes four of its modifiers', function () {
+    expect(choiceLabels('Heart of the Well'))->toHaveCount(4);
+});
+
+test('a jewel whose pool the data lacks has no definition', function () {
+    fakeGameData();
+
+    expect(app(IconResolver::class)->uniqueDefinition('Against the Darkness'))->toBeNull()
+        ->and(app(IconResolver::class)->uniqueDefinition('Megalomaniac'))->toBeNull();
+});

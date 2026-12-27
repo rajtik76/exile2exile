@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
  * unique's base or mods, so they come from Path of Building - the one documented exception
  * to the project's GGPK-only sourcing ({@see PobUniqueStore}, {@see PobUniqueDefinitionParser})
  * - and the hand-kept list ({@see ManualUniqueStore}) fills in the uniques PoB lacks: PoB's
- * definition wins under the same key.
+ * definition wins under the same key. The jewels drawn from a whole pool of modifiers come
+ * from the game's data itself ({@see VariableJewels}).
  *
  * Both name a unique as they please, some by the name the game shows and some by its
  * internal one (PoB's Kingsguard is the game's The Biting Gale). A definition is keyed by
@@ -27,6 +28,9 @@ final class UniqueCatalog
     /** @var array<string, array<string, mixed>>|null */
     private ?array $definitions = null;
 
+    /** @var array<string, array<string, mixed>|null> the definitions {@see VariableJewels} built, by name */
+    private array $variable = [];
+
     /** @var array<string, string>|null internal or shown name => shown name */
     private ?array $shownNames = null;
 
@@ -37,10 +41,12 @@ final class UniqueCatalog
         private readonly ?ItemCatalog $items = null,
         private readonly ?UniqueModCatalog $mods = null,
         private readonly ?GemCatalog $gems = null,
+        private readonly ?VariableJewels $variableJewels = null,
     ) {}
 
     /**
-     * Every definition, keyed by the unique's shown name. Read straight from the stores
+     * Every definition but those of {@see VariableJewels}, which {@see find()} alone gives,
+     * keyed by the unique's shown name. Read straight from the stores
      * rather than through {@see GameDataStore::remembered()}: the PoB sync moves on its own
      * daily cadence, unrelated to the GGPK data version that cache is keyed by.
      *
@@ -77,17 +83,17 @@ final class UniqueCatalog
     /** Whether a definition of the unique is known. */
     public function knows(string $key): bool
     {
-        return isset($this->definitions()[$key]);
+        return $this->find($key) !== null;
     }
 
     /**
-     * The unique's definition, or null when neither list has it.
+     * The unique's definition, or null when neither list has it and it is no variable jewel.
      *
      * @return array<string, mixed>|null
      */
     public function find(string $key): ?array
     {
-        return $this->definitions()[$key] ?? null;
+        return $this->definitions()[$key] ?? $this->variable[$key] ??= $this->variableJewels?->find($key);
     }
 
     /**
@@ -100,7 +106,7 @@ final class UniqueCatalog
             return null;
         }
 
-        $base = $this->definitions()[$key]['base'] ?? null;
+        $base = $this->find($key)['base'] ?? null;
 
         return is_string($base) && $base !== '' ? $base : null;
     }

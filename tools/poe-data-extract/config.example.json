@@ -30,7 +30,8 @@
         "Stat4Value",
         "Stat5Value",
         "Stat6Value",
-        "CraftingItemClassRestrictions"
+        "CraftingItemClassRestrictions",
+        "RadiusJewelType"
       ]
     },
     {
@@ -54,6 +55,13 @@
         "Id",
         "Display",
         "TargetItemClasses"
+      ]
+    },
+    {
+      "name": "UniqueJewelLimits",
+      "columns": [
+        "JewelName",
+        "Limit"
       ]
     }
   ]
