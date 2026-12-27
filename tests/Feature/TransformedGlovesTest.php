@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\EquippedItem;
 use App\Pob\IconResolver;
+use App\Pob\ModCatalogue;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Support\Planner\PlanItemRules;
 use App\Support\Planner\PlanItemSchema;
@@ -20,7 +21,8 @@ beforeEach(function () {
         'name' => null, 'domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => [$text],
         'rolls' => [['stat' => $stat, 'min' => $min, 'max' => $max, 'displayMin' => $min, 'displayMax' => $max]], ...$more,
     ];
-    $gloves = ['rarity' => 'normal', 'itemClass' => 'Gloves', 'gearCategory' => 'Gloves', 'inventoryType' => 'Gloves', 'rarities' => ['normal', 'magic', 'rare', 'unique'], 'maxSockets' => 1, 'socketCap' => 3, 'canBeCorrupted' => true];
+    $affix = ['name' => 'of the Abyss', 'group' => null, 'type' => 'suffix', 'tier' => 1, 'level' => 1, 'rolls' => [['stat' => 'x', 'min' => 5, 'max' => 10]]];
+    $gloves = ['tags' => ['gloves', 'default'], 'modDomain' => 'Item', 'modDomainId' => 1, 'rarity' => 'normal', 'itemClass' => 'Gloves', 'gearCategory' => 'Gloves', 'inventoryType' => 'Gloves', 'rarities' => ['normal', 'magic', 'rare', 'unique'], 'maxSockets' => 1, 'socketCap' => 3, 'canBeCorrupted' => true];
 
     fakeGameData(files: [
         'resources/poe2/ggpk/items.json' => [
@@ -39,6 +41,12 @@ beforeEach(function () {
             'CorruptionLife1' => $mod('life', '+(20-30) to maximum Life', 20, 30),
         ],
         'resources/poe2/ggpk/corruptions.json' => ['CorruptionLife1'],
+        'resources/poe2/ggpk/mods.json' => [
+            ...array_merge(...array_map(fn (string $kind): array => [
+                [...$affix, 'id' => "Abyss{$kind}", 'domain' => 'Unveiled', 'domainId' => 28, 'families' => [$kind], 'stats' => ["+(5-10)% to {$kind}"], 'spawnWeights' => [['tag' => 'gloves', 'weight' => 1]]],
+                [...$affix, 'id' => "HandWraps{$kind}", 'domain' => 'Item', 'domainId' => 1, 'families' => [$kind], 'stats' => ["+(11-20)% more {$kind}"], 'rolls' => [['stat' => 'x', 'min' => 11, 'max' => 20]], 'transformedFrom' => "Abyss{$kind}", 'spawnWeights' => [], 'sources' => [['itemClasses' => ['Gloves'], 'bases' => ['Fists of Stone'], 'source' => 'way of the stonefist']]],
+            ], ['Poison', 'Bleed'])),
+        ],
     ]);
     fakePobUniquesRoot();
 
@@ -127,6 +135,34 @@ test('a corruption\'s enchantment tells that transformed gloves are corrupted', 
     expect(importedGloves('Fists of Stone', [], $enchant)['corrupted'])->toBeTrue()
         // The export of any other item says so itself.
         ->and(importedGloves('Stitched Gloves', [], $enchant)['corrupted'])->toBeFalse();
+});
+
+test('a mod of Fists of Stone is a desecrated one where the mod it was on the gloves is', function () {
+    $errors = fn (array $ids, string $rarity = 'rare', bool $corrupted = false): array => app(PlanItemRules::class)->errors('gloves', [
+        'rarity' => $rarity,
+        'base' => ['type' => 'base', 'id' => 'Fists of Stone'],
+        'corrupted' => $corrupted,
+        'stats' => array_map(fn (string $id): array => ['modId' => $id, 'type' => 'suffix', 'values' => [15]], $ids),
+    ]);
+    $tiers = fn (bool $taken, string $rarity = 'rare'): array => collect(app(ModCatalogue::class)->search(1, ['gloves', 'default'], '', itemClass: 'Gloves', rarity: $rarity, desecratedTaken: $taken, base: 'Fists of Stone'))->pluck('tiers')->flatten(1)->pluck('desecrated', 'id')->all();
+
+    expect($errors(['HandWrapsPoison']))->toBe([])
+        ->and($errors(['HandWrapsPoison'], 'magic'))->toBe(['A modifier cannot roll on this base type.'])
+        ->and($errors(['HandWrapsPoison', 'HandWrapsBleed']))->toBe(['Only a corrupted item carries more than one desecrated modifier.'])
+        ->and($errors(['HandWrapsPoison', 'HandWrapsBleed'], corrupted: true))->toBe([])
+        ->and($tiers(false))->toMatchArray(['HandWrapsPoison' => true, 'HandWrapsBleed' => true])
+        ->and($tiers(true))->toBe([])
+        ->and($tiers(false, 'magic'))->toBe([])
+        ->and(app(ModCatalogue::class)->resolve('HandWrapsPoison')['transformedFrom'])->toBe(['id' => 'AbyssPoison', 'domain' => 'Unveiled', 'domainId' => 28]);
+});
+
+test('two desecrated mods tell that transformed gloves are corrupted', function () {
+    $poison = '+15% more Poison';
+    $bleed = '+15% more Bleed';
+
+    expect(importedGloves('Fists of Stone', [$poison, $bleed], rarity: 'RARE'))->toMatchArray(['corrupted' => true])
+        ->and(importedGloves('Fists of Stone', [$poison], rarity: 'RARE'))->toMatchArray(['corrupted' => false])
+        ->and(importedGloves('Stitched Gloves', ['+7% to Poison', '+7% to Bleed'], rarity: 'RARE'))->toMatchArray(['corrupted' => false]);
 });
 
 test('a stored item keeps the base it is worn as only where it is a unique', function () {

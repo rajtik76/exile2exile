@@ -431,6 +431,15 @@ final class PobPlanMapper
         // What the data does not know of them stays on the item as text too.
         $enchants = $this->enchantMatcher->match($item->enchants, $this->icons->itemTags($item->baseType));
         $marks = $item->marks;
+        $stats = [
+            ...array_map(
+                static function (array $stat) use (&$marks): array {
+                    return [...$stat, ...ModMarks::takeOfLines($marks, explode("\n", $stat['text']))];
+                },
+                $isUnique ? $this->plainTextStats($uniqueMods['unmatched']) : $this->matchMods($item, $rarity, $slotKey, $sockets),
+            ),
+            ...$this->plainTextStats($enchants['unmatched']),
+        ];
 
         return [
             'rarity' => $rarity,
@@ -444,8 +453,7 @@ final class PobPlanMapper
             // canonical unique name), so it never duplicates as a redundant subtitle;
             // canonicalize() trims/caps this before storage.
             'name' => $item->name,
-            // The export of transformed gloves leaves "Corrupted" out, a corruption's enchantment not.
-            'corrupted' => $item->corrupted || ($isTransformed && array_intersect_key($this->icons->enchants()->corruptions(), array_column($enchants['enchants'], null, 'id')) !== []),
+            'corrupted' => $item->corrupted || ($isTransformed && $this->showsCorruption($enchants['enchants'], [...$stats, ...$uniqueMods['mods']])),
             ...($wornAs === null ? [] : ['wornAs' => $wornAs]),
             'sanctified' => $item->sanctified,
             // The PoB export's "Item Level:" line; canonicalize() clamps it to 1..100.
@@ -460,15 +468,7 @@ final class PobPlanMapper
                 'energyShield' => $item->energyShield ?? 0,
                 'block' => $item->block ?? 0,
             ],
-            'stats' => [
-                ...array_map(
-                    static function (array $stat) use (&$marks): array {
-                        return [...$stat, ...ModMarks::takeOfLines($marks, explode("\n", $stat['text']))];
-                    },
-                    $isUnique ? $this->plainTextStats($uniqueMods['unmatched']) : $this->matchMods($item, $rarity, $slotKey, $sockets),
-                ),
-                ...$this->plainTextStats($enchants['unmatched']),
-            ],
+            'stats' => $stats,
             'enchants' => $enchants['enchants'],
             'mirrored' => $item->mirrored,
             'foil' => $item->foil,
@@ -477,6 +477,21 @@ final class PobPlanMapper
             'picks' => $picks,
             'sockets' => $sockets,
         ];
+    }
+
+    /**
+     * Whether an item has what only a corrupted one does: a corruption's enchantment, or more
+     * than one desecrated mod. The export of transformed gloves leaves "Corrupted" itself out.
+     *
+     * @param  list<array{id: string}>  $enchants
+     * @param  list<array{modId?: ?string, desecrated?: true}>  $mods
+     */
+    private function showsCorruption(array $enchants, array $mods): bool
+    {
+        $desecrated = array_filter($mods, fn (array $mod): bool => isset($mod['desecrated']) || $this->mods->hasDesecrated([$mod['modId'] ?? '']));
+
+        return count($desecrated) > 1
+            || array_intersect_key($this->icons->enchants()->corruptions(), array_column($enchants, null, 'id')) !== [];
     }
 
     /**

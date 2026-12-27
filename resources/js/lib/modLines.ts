@@ -56,6 +56,8 @@ export interface ModInfo {
     domain?: string;
     domainId?: number | null;
     spawnWeights?: { tag: string; weight: number }[];
+    /** Of Fists of Stone: the ordinary mod it was on the gloves, whose domain says whether it is a desecrated one. */
+    transformedFrom?: { id: string; domain: string; domainId: number | null };
     /** The ways it goes on items its spawn weights keep it off: mod-extractor's `ModSource`s, without the id. */
     sources?: Omit<ModSource, 'mod'>[];
 }

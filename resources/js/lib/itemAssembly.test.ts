@@ -149,6 +149,30 @@ test('a desecrated mod goes on a rare item, one unless it is corrupted', () => {
     ).toEqual([]);
 });
 
+test('a mod of Fists of Stone counts as desecrated where the one it was on the gloves is', () => {
+    const turned = (id: string, family: string, from: string): ModInfo => ({
+        ...prefix(id, family),
+        rawRolls: undefined,
+        transformedFrom: { id: from, domain: 'Unveiled', domainId: null },
+    });
+    const mods: ModMap = {
+        Turned1: turned('Turned1', 'Bone', 'Bone1'),
+        Turned2: turned('Turned2', 'Marrow', 'Bone2'),
+    };
+    const two = vest('rare', [stat('Turned1'), stat('Turned2')]);
+
+    expect(
+        itemProblems(vest('rare', [stat('Turned1')]), MAP, mods, null, BONES),
+    ).toEqual([]);
+    expect(itemProblems(two, MAP, mods, null, BONES)).toEqual([
+        expect.objectContaining({ id: 'Turned2', problem: 'limit' }),
+    ]);
+    expect(
+        itemProblems({ ...two, corrupted: true }, MAP, mods, null, BONES),
+    ).toEqual([]);
+    expect(itemProblems(two, MAP, mods, null, null)).toBeNull();
+});
+
 test('a mod joins its base by domain number where both have one, not by name', () => {
     // A domain dat-schema leaves unnamed has no name to join by: the base's is null.
     const map: ReferenceMap = {

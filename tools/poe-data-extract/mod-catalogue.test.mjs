@@ -90,6 +90,7 @@ describe('appModSources', () => {
         expect(mods.find(({ id }) => id === 'HandWrapsIncreasedLife1')).toMatchObject({
             type: 'prefix',
             families: ['Life'],
+            transformedFrom: 'IncreasedLife1',
             sources: [{ itemClasses: ['Gloves'], bases: ['Fists of Stone', 'Runeforged Fists of Stone'] }],
         });
     });

@@ -386,6 +386,8 @@ export function buildModCatalogue(modData, sources = []) {
             // The passives in a jewel's radius it gives its stats to; the tooltip writes their sentence.
             ...(mod.radiusPassives ? { radiusPassives: mod.radiusPassives } : {}),
             families: counted.families ?? [],
+            // Of Fists of Stone: the ordinary mod it was on the gloves, which says whether it is a desecrated one.
+            ...(typeof mod.transformedFrom === 'string' ? { transformedFrom: mod.transformedFrom } : {}),
             spawnWeights: mod.spawnWeights ?? [],
             // The ways it goes on items its spawn weights keep it off (mod-extractor's
             // `ModSource`s without the id they are listed under): an essence's, the app's.

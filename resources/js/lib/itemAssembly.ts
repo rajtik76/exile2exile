@@ -40,6 +40,22 @@ function assembleMod(mod: ModInfo): AssembleMod | null {
         spawnWeights: mod.spawnWeights,
         families: mod.families,
         rolls: mod.rawRolls ?? mod.rolls,
+        ...(mod.transformedFrom
+            ? { transformedFrom: mod.transformedFrom.id }
+            : {}),
+    };
+}
+
+/** The ordinary mod one of Fists of Stone was on the gloves, which item-core counts it as. */
+function ordinaryMod(
+    mod: AssembleMod,
+    from: NonNullable<ModInfo['transformedFrom']>,
+): AssembleMod {
+    return {
+        ...mod,
+        domain: from.domain,
+        domainId: from.domainId,
+        transformedFrom: undefined,
     };
 }
 
@@ -118,11 +134,19 @@ export function itemProblems(
     for (const id of ids) {
         const mod = mods[id] ? assembleMod(mods[id]) : null;
 
-        if (!mod || (!bones && isDesecrated(mod))) {
+        const from = mods[id]?.transformedFrom;
+        const ordinary = mod && from ? ordinaryMod(mod, from) : mod;
+
+        if (!mod || !ordinary || (!bones && isDesecrated(ordinary))) {
             return null;
         }
 
         data.mods[id] = { ...data.mods[id], ...mod };
+
+        if (from) {
+            data.mods[from.id] ??= ordinary;
+        }
+
         data.modSources.push(
             ...(mods[id].sources ?? []).map((source) => ({
                 mod: id,
