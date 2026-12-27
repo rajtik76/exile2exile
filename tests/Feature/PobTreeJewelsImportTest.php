@@ -223,3 +223,17 @@ test('a jewel with a line none of its options has stays as text, no option taken
     expect($jewel['mods'])->toBe(['Ancestral Bond', '15% less maximum Mana'])
         ->and($jewel)->not->toHaveKey('item');
 });
+
+test('a jewel known by its text alone is read into its item for the editor', function () {
+    $read = fn (array $jewel) => test()->postJson(route('tree.jewelItem'), ['jewel' => $jewel])->assertOk();
+
+    $rare = $read(['name' => 'Doom Heart', 'rarity' => 'RARE', 'baseType' => 'Ruby', 'mods' => ["7% increased Armour\n8% increased Damage", 'Wins every fight']]);
+
+    expect($rare->json('item.base'))->toBe(['type' => 'base', 'id' => 'Ruby'])
+        ->and(array_column($rare->json('item.stats'), 'text', 'modId'))->toBe(['JewelArmour1' => '7% increased Armour', 'JewelDamage1' => '8% increased Damage', '' => 'Wins every fight'])
+        ->and(array_keys($rare->json('references')))->toBe(['base:Ruby'])
+        ->and(array_keys($rare->json('mods')))->toBe(['JewelArmour1', 'JewelDamage1'])
+        ->and($read(['name' => 'Red Nightmare', 'rarity' => 'UNIQUE', 'baseType' => 'Ruby', 'mods' => ['7% increased Fire Damage']])->json('item.uniqueMods'))->toBe([['id' => 'UniqueRed1', 'values' => [7]]])
+        ->and($read(['name' => 'Invented', 'rarity' => 'RARE', 'baseType' => 'Nothing Known', 'mods' => ['A line']])->json('item'))->toBeNull()
+        ->and($read(['name' => ['odd'], 'mods' => 'A line'])->json('item'))->toBeNull();
+});

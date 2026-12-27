@@ -125,6 +125,10 @@ Route::get('tree', [TreeController::class, 'index'])->name('tree');
 // Decode a PoB code/pobb.in link into the renderer's allocation (class +
 // ascendancy + allocated node ids).
 Route::post('tree/allocation', [TreeController::class, 'allocation'])->name('tree.allocation');
+// The item of a tree jewel stored as text alone, for the jewel editor to open on.
+Route::post('tree/jewel-item', [TreeController::class, 'jewelItem'])
+    ->middleware('throttle:60,1')
+    ->name('tree.jewelItem');
 // Save the current passive-tree allocation under a public slug and mint its secret
 // edit token - same guest model as the build planner. Throttled per IP (guest
 // action, no auth) so the endpoint can't be hammered to fill the table.

@@ -19,6 +19,7 @@ use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeIndex;
 use App\Tree\TreeJewelRules;
+use App\Tree\TreeJewels;
 use Illuminate\Support\Str;
 
 /**
@@ -229,6 +230,43 @@ final class PobPlanMapper
         $this->jewelRules ??= new TreeJewelRules(new PlanItemRules($this->icons, $this->mods), $this->icons, app(TreeIndex::class));
 
         return $this->jewelRules->savable($jewels, $snapshot->passiveNodes);
+    }
+
+    /**
+     * The item a tree jewel known by its text alone describes, read as an import reads it;
+     * null for one that stays text.
+     *
+     * @param  array{name?: string, rarity?: string, baseType?: string, mods?: list<string>, ...}  $jewel  see {@see TreeJewels}
+     * @return array<string, mixed>|null
+     */
+    public function treeJewelItem(array $jewel): ?array
+    {
+        if (! isset($jewel['rarity'], $jewel['baseType'], $jewel['mods'])) {
+            return null;
+        }
+
+        $item = new EquippedItem(
+            slot: 'Jewel',
+            rarity: $jewel['rarity'],
+            name: $jewel['name'] ?? '',
+            baseType: $jewel['baseType'],
+            itemLevel: null,
+            implicitsCount: 0,
+            // A modifier of more lines is one text.
+            mods: explode("\n", implode("\n", $jewel['mods'])),
+        );
+
+        return $this->treeJewels(new BuildSnapshot(
+            level: 1,
+            class: '',
+            ascendancy: null,
+            classId: 0,
+            treeVersion: '',
+            passiveNodes: [],
+            skillGroups: [],
+            items: [],
+            jewelItems: [0 => $item],
+        ))[0]['item'] ?? null;
     }
 
     /**

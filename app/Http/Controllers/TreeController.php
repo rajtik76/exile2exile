@@ -3,13 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\SharedTree;
+use App\Pob\IconResolver;
+use App\Pob\ModCatalogue;
 use App\Pob\Source\BuildSourceRegistry;
 use App\Pob\Validation\BuildValidator;
 use App\Services\TreeSnapshots;
 use App\Support\GameEra;
+use App\Support\Planner\PlanReferences;
 use App\Support\Planner\PobPlanMapper;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeJewelRules;
+use App\Tree\TreeJewels;
 use App\Tree\TreeSnapshot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -120,6 +124,24 @@ class TreeController extends Controller
                 variantChoices: $build->variantChoices,
             ),
         ));
+    }
+
+    /**
+     * The item a jewel known by its text alone describes (one stored before the jewel
+     * editor, or in a draft from then), with what it names, for the editor to open on it.
+     * No item for a jewel the game data does not know.
+     */
+    public function jewelItem(Request $request, PobPlanMapper $mapper, IconResolver $icons, ModCatalogue $catalogue): JsonResponse
+    {
+        $validated = $request->validate(['jewel' => ['required', 'array']]);
+        $item = $mapper->treeJewelItem(TreeJewels::canonical([$validated['jewel']])[0] ?? []);
+        $named = ['sections' => [['items' => ['slots' => $item === null ? [] : [$item]]]]];
+
+        return response()->json([
+            'item' => $item,
+            'references' => (object) PlanReferences::resolveMap($named, $icons),
+            'mods' => (object) PlanReferences::resolveModMap($named, $catalogue),
+        ]);
     }
 
     /**

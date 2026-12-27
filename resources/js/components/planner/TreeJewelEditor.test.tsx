@@ -75,18 +75,67 @@ function renderEditor(jewel: TreeJewel | undefined, map: ReferenceMap) {
     return { onSave, onClose };
 }
 
-test('leaving a pick with an invalid value keeps the jewel the socket held', async () => {
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(() =>
-            Promise.resolve(new Response(JSON.stringify({ results: [RED] }))),
-        ),
+/** Every request of the test answered with the body, or none answered at all. */
+function answerWith(body: object | null) {
+    const fetch = vi.fn<
+        (url: string, options?: RequestInit) => Promise<Response>
+    >(() =>
+        body
+            ? Promise.resolve(new Response(JSON.stringify(body)))
+            : Promise.reject(new Error('offline')),
     );
+    vi.stubGlobal('fetch', fetch);
+
+    return fetch;
+}
+
+test('a jewel known by its text alone opens as the item the server reads', async () => {
+    const fetch = answerWith({
+        item: {
+            ...emptyItem(),
+            name: 'Old Heart',
+            rarity: 'rare',
+            base: { type: 'base', id: 'Ruby' },
+        },
+        references: { [refKey('base', 'Ruby')]: RUBY },
+        mods: {},
+    });
+    const { onSave, onClose } = renderEditor(TEXT_JEWEL, {
+        [refKey('base', 'Ruby')]: RUBY,
+    });
+
+    expect(await screen.findByDisplayValue('Old Heart')).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/base or unique/)).toBeNull();
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+        jewel: TEXT_JEWEL,
+    });
+
+    // Looked at alone, it stays as it was stored.
+    fireEvent.click(screen.getByTitle('Close editor'));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+});
+
+test('a jewel the server cannot be asked about opens empty and is kept', async () => {
+    answerWith(null);
+    const { onSave } = renderEditor(TEXT_JEWEL, {});
+
+    expect(await screen.findByPlaceholderText(/base or unique/)).toBeTruthy();
+    fireEvent.click(screen.getByTitle('Close editor'));
+
+    expect(onSave).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+});
+
+test('leaving a pick with an invalid value keeps the jewel the socket held', async () => {
+    answerWith({ item: null, references: {}, mods: {}, results: [RED] });
     const { onSave, onClose } = renderEditor(TEXT_JEWEL, {
         [refKey('unique', 'Red Nightmare')]: RED,
     });
 
-    fireEvent.change(screen.getByPlaceholderText(/base or unique/), {
+    fireEvent.change(await screen.findByPlaceholderText(/base or unique/), {
         target: { value: 'red' },
     });
     fireEvent.click(
