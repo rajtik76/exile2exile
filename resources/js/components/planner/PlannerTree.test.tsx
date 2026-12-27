@@ -248,6 +248,8 @@ async function renderEditor(
     );
     await scrollIntoView();
     act(() => latestPassiveTreeViewProps.jewelEditing?.onEdit(socket));
+    // The editor loads on its first use.
+    await screen.findByRole('button', { name: 'Done' });
 
     return onAllocationChange;
 }
@@ -319,5 +321,5 @@ test('only a normal socket offers unique jewels', async () => {
     fireEvent.click(screen.getByTitle('Close editor'));
 
     act(() => latestPassiveTreeViewProps.jewelEditing?.onEdit(700));
-    expect(screen.getByPlaceholderText(/base or unique/)).toBeTruthy();
+    expect(await screen.findByPlaceholderText(/base or unique/)).toBeTruthy();
 });

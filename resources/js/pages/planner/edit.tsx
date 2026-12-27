@@ -28,7 +28,6 @@ import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow } from '@/components/planner/ui/Text';
 import Button from '@/components/ui/button';
 import { TextInput } from '@/components/ui/field';
-import { useRequestOnce } from '@/hooks/use-request-once';
 import { track } from '@/lib/analytics';
 import {
     ascendancySkillIds,
@@ -42,13 +41,11 @@ import {
     findAscendancy,
     useClassCatalog,
 } from '@/lib/classCatalog';
-import { xsrfToken } from '@/lib/csrf';
 import { useLoadedGameData } from '@/lib/gameEra';
-import { enchantRefs } from '@/lib/itemTooltip';
-import type { ModInfo, ModMap } from '@/lib/modLines';
+import type { ModMap } from '@/lib/modLines';
 import { phaseEquipment } from '@/lib/phaseEquipment';
 import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
-import { phaseItems } from '@/lib/planItems';
+import { itemModIds, itemReferences, phaseItems } from '@/lib/planItems';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
     activeSectionKey,
@@ -70,20 +67,15 @@ import {
     SINGLE_KEY,
 } from '@/lib/planner';
 import type { PlanDraft } from '@/lib/planner';
-import { collectTokens, refKey } from '@/lib/planReferences';
-import type {
-    PlanReference,
-    ReferenceMap,
-    RefType,
-} from '@/lib/planReferences';
+import { collectTokens } from '@/lib/planReferences';
+import type { ReferenceMap } from '@/lib/planReferences';
 import { takePobCode } from '@/lib/pobCode';
 import { useAscendancySkills } from '@/lib/tooltipData';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
+import { useItemData } from '@/lib/useItemData';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
 import planner from '@/routes/planner';
-import { resolve as resolveMods } from '@/routes/planner/mods';
-import { resolve as resolveReferences } from '@/routes/planner/references';
 import type {
     PlanBuild,
     PlanData,
@@ -214,26 +206,6 @@ interface PlannerEditProps {
     conversion?: PlanConversion | null;
 }
 
-/** A JSON answer to a JSON request; rejects for any but a successful one. */
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-XSRF-TOKEN': xsrfToken(),
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-    }
-
-    return response.json() as Promise<T>;
-}
-
 interface PlanContent {
     title: string;
     description: string;
@@ -282,33 +254,17 @@ function PlannerEdit({
     const draftKey =
         draftKeyOverride ?? draftKeyFor(pageMode === 'edit' ? slug : null);
 
-    // The reference map (icon/tooltip/flavour for each token) is display-only data,
-    // never persisted: only the token id lives in the text. Seeded from the server's
-    // live resolution of saved tokens; tokens restored from a draft but not yet in
-    // the map are re-resolved live below, so references can never go stale.
-    const [refMap, setRefMap] = useState<ReferenceMap>(() => ({
-        ...references,
-    }));
-
-    const addReference = useCallback((reference: PlanReference): void => {
-        setRefMap((previous) => {
-            const key = refKey(reference.type, reference.id);
-
-            return previous[key] ? previous : { ...previous, [key]: reference };
-        });
-    }, []);
-
-    // The mod map (tier line, ranges, type for each stored affix id) is display-only,
-    // like the reference map: only the mod id and rolled values are persisted. Seeded
-    // from the server's resolution of saved ids; ids restored from a draft but not yet
-    // in the map are re-resolved live below. The picker adds a freshly picked mod itself.
-    const [modMap, setModMap] = useState<ModMap>(() => ({ ...mods }));
-
-    const addMod = useCallback((mod: ModInfo): void => {
-        setModMap((previous) =>
-            previous[mod.id] ? previous : { ...previous, [mod.id]: mod },
-        );
-    }, []);
+    // Display-only data by id: the server's live resolution of the saved plan, then what the
+    // pickers add and what a draft brings (resolved below).
+    const {
+        refMap,
+        modMap,
+        addReference,
+        addMod,
+        resolveReferences,
+        resolveMods,
+        reset: resetItemData,
+    } = useItemData(references, mods);
 
     // The editable plan lives in local state, NOT Inertia's useForm: useForm deep-clones
     // its whole data object on every setData call, which for a plan this size (six phases
@@ -361,10 +317,6 @@ function PlannerEdit({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const { request: requestReferences, forget: forgetReferences } =
-        useRequestOnce();
-    const { request: requestMods, forget: forgetMods } = useRequestOnce();
-
     // Create and edit both render this same 'planner/edit' component, so an Inertia
     // visit between them (e.g. a fresh plan created by PoB import redirecting into the
     // editor) reuses this mounted instance and only swaps props - it never remounts, so
@@ -385,10 +337,7 @@ function PlannerEdit({
 
         setPlanData(planContentFrom(fresh, plan, title));
         setActiveTabId(fresh?.activeTabId ?? plan.tabs[0]?.id ?? 'act-1');
-        setRefMap({ ...references });
-        setModMap({ ...mods });
-        forgetReferences();
-        forgetMods();
+        resetItemData(references, mods);
         // Only the slug change drives a re-seed; the guard above keeps a same-plan prop
         // update (e.g. after saving) from clobbering in-progress edits.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -449,35 +398,8 @@ function PlannerEdit({
         return () => window.clearTimeout(timer);
     }, [draftKey, data, activeTabId, resolvedAscName, gameEra]);
 
-    // Resolve any reference token present in the text but not yet in the map (e.g.
-    // tokens restored from a draft on a hard refresh, or pasted) to live catalogue
-    // data. Freshly picked tokens are already added by the picker.
-    const resolveMissing = useCallback(
-        (tokens: readonly { type: RefType; id: string }[]): void => {
-            const missing = new Map(
-                tokens
-                    .map(
-                        (token) =>
-                            [refKey(token.type, token.id), token] as const,
-                    )
-                    .filter(([key]) => !refMap[key]),
-            );
-
-            requestReferences([...missing.keys()], async (keys) => {
-                const { references: resolved } = await postJson<{
-                    references?: ReferenceMap;
-                }>(resolveReferences.url(), {
-                    refs: keys.map((key) => missing.get(key)),
-                });
-
-                if (resolved && Object.keys(resolved).length > 0) {
-                    setRefMap((previous) => ({ ...previous, ...resolved }));
-                }
-            });
-        },
-        [refMap, requestReferences],
-    );
-
+    // Resolve what the plan names and the maps lack yet (tokens restored from a draft on a
+    // hard refresh, or pasted). Freshly picked ones are already added by the pickers.
     useEffect(() => {
         const sections = data.sections as Record<string, PlanSection>;
         const texts = [
@@ -487,49 +409,18 @@ function PlannerEdit({
             ),
         ];
 
-        // References come from text tokens, items (base, runes, jewels, enchantments) and gems.
-        const itemRefs = Object.values(sections).flatMap((section) =>
-            phaseItems(section).flatMap((item) => [
-                ...(item.base ? [item.base] : []),
-                ...item.sockets.filter((socket) => socket !== null),
-                ...(item.jewels ?? []).flatMap((jewel) =>
-                    jewel ? [jewel.base] : [],
-                ),
-                ...enchantRefs(item),
-            ]),
-        );
+        const items = Object.values(sections).flatMap(phaseItems);
         const gemRefs = Object.values(sections).flatMap((section) =>
             (section.gems?.groups ?? []).flatMap((group) => group.gems),
         );
 
-        resolveMissing([...collectTokens(texts), ...itemRefs, ...gemRefs]);
-    }, [data, resolveMissing]);
-
-    // Resolve any stored affix id present on an item but not yet in the mod
-    // map (e.g. ids restored from a draft on refresh) to its live tier line. Freshly
-    // picked mods are already added by the picker.
-    useEffect(() => {
-        const sections = data.sections as Record<string, PlanSection>;
-        const missing = Object.values(sections)
-            .flatMap(phaseItems)
-            .flatMap((item) => [
-                ...item.stats,
-                ...(item.jewels ?? []).flatMap((jewel) => jewel?.stats ?? []),
-            ])
-            .map((stat) => stat.modId)
-            .filter((id): id is string => Boolean(id) && !modMap[id!]);
-
-        requestMods(missing, async (ids) => {
-            const { mods: resolved } = await postJson<{ mods?: ModMap }>(
-                resolveMods.url(),
-                { ids },
-            );
-
-            if (resolved && Object.keys(resolved).length > 0) {
-                setModMap((previous) => ({ ...previous, ...resolved }));
-            }
-        });
-    }, [data, modMap, requestMods]);
+        resolveReferences([
+            ...collectTokens(texts),
+            ...items.flatMap(itemReferences),
+            ...gemRefs,
+        ]);
+        resolveMods(items.flatMap(itemModIds));
+    }, [data, resolveReferences, resolveMods]);
 
     // The tree once its own section has loaded it: reading it here must not start
     // the download, or the section's lazy mount would be for nothing.
@@ -606,12 +497,12 @@ function PlannerEdit({
 
     useEffect(
         () =>
-            resolveMissing(
+            resolveReferences(
                 Object.values(phaseSkills)
                     .flat()
                     .map((id) => ({ type: 'gem' as const, id })),
             ),
-        [phaseSkills, resolveMissing],
+        [phaseSkills, resolveReferences],
     );
 
     const portraitClass = build.className ?? galleryClass;

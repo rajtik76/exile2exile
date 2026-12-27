@@ -1,23 +1,15 @@
-import type {
-    BuildAllocation,
-    TreeData,
-    TreeNode,
-} from '@poe2-toolkit/tree-core';
-import { memo, useMemo, useState } from 'react';
+import type { BuildAllocation, TreeData } from '@poe2-toolkit/tree-core';
+import { memo, useMemo } from 'react';
 import LazyMount from '@/components/LazyMount';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
-import TreeJewelEditor from '@/components/planner/TreeJewelEditor';
+import { useTreeJewels } from '@/components/planner/useTreeJewels';
 import { resolveAscendancyName, resolveClassId } from '@/lib/classCatalog';
 import { useTreeData } from '@/lib/useTreeData';
 import type { PlanBuild } from '@/types/planner';
-import type { TreeAllocation, TreeJewel } from '@/types/tree';
+import type { TreeAllocation } from '@/types/tree';
 
 /** Fixed frame height, shared by the canvas and the placeholder that stands in for it. */
 const FRAME = 'h-[560px]';
-
-/** Whether a jewel socket is a Sinister one: the extract's flag, which tree-core does not type. */
-const isSinisterSocket = (node: TreeNode | undefined): boolean =>
-    (node as { sinister?: boolean } | undefined)?.sinister === true;
 
 interface PlannerTreeProps {
     build: PlanBuild;
@@ -84,7 +76,13 @@ function PlannerTreeCanvas({
     onFullscreenChange,
 }: PlannerTreeProps) {
     const { data } = useTreeData();
-    const [jewelSocket, setJewelSocket] = useState<number | null>(null);
+    const { jewelEditing, jewelEditor } = useTreeJewels({
+        data,
+        allocated: allocation.allocated,
+        jewels: allocation.jewels,
+        onChange: (jewels) =>
+            data && onAllocationChange?.({ ...allocation, jewels }, data),
+    });
 
     const classId = useMemo(
         () =>
@@ -162,18 +160,6 @@ function PlannerTreeCanvas({
         );
     };
 
-    const setJewel = (socket: number, jewel: TreeJewel | null): void => {
-        const jewels = { ...allocation.jewels };
-
-        if (jewel) {
-            jewels[socket] = jewel;
-        } else {
-            delete jewels[socket];
-        }
-
-        onAllocationChange?.({ ...allocation, jewels }, treeData);
-    };
-
     return (
         <div
             className={`planner-tree-frame ${FRAME} overflow-hidden border border-pewter-900`}
@@ -186,27 +172,11 @@ function PlannerTreeCanvas({
                 showSearch
                 showPointsCounter
                 onAllocationChange={handleAllocationChange}
-                jewelEditing={{
-                    onEdit: setJewelSocket,
-                    onRemove: (socket) => setJewel(socket, null),
-                }}
+                jewelEditing={jewelEditing}
                 onFullscreenChange={onFullscreenChange}
                 className="h-full"
             />
-            {editable && jewelSocket !== null && (
-                <TreeJewelEditor
-                    key={jewelSocket}
-                    jewel={allocation.jewels[jewelSocket]}
-                    others={allocation.allocated.flatMap((node) =>
-                        node !== jewelSocket && allocation.jewels[node]
-                            ? [allocation.jewels[node]]
-                            : [],
-                    )}
-                    basesOnly={isSinisterSocket(data.nodes[jewelSocket])}
-                    onSave={(jewel) => setJewel(jewelSocket, jewel)}
-                    onClose={() => setJewelSocket(null)}
-                />
-            )}
+            {editable && jewelEditor}
         </div>
     );
 }

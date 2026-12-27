@@ -1,11 +1,41 @@
+import { enchantRefs } from '@/lib/itemTooltip';
+import type { RefType } from '@/lib/planReferences';
 import type { ItemPlan, PlanSection } from '@/types/planner';
+import type { TreeJewel } from '@/types/tree';
 
-/** Every item a phase holds: its equipment's, then the jewels made in its passive tree. */
+/** The items of the jewels made in a passive tree. */
+export function treeItems(
+    jewels: Record<number, TreeJewel> | undefined,
+): ItemPlan[] {
+    return Object.values(jewels ?? {}).flatMap((jewel) =>
+        jewel.item ? [jewel.item] : [],
+    );
+}
+
+/** Every item a phase holds: its equipment's, then its passive tree's jewels. */
 export function phaseItems(section: PlanSection): ItemPlan[] {
     return [
         ...Object.values(section.items?.slots ?? {}),
-        ...Object.values(section.tree?.allocation?.jewels ?? {}).flatMap(
-            (jewel) => (jewel.item ? [jewel.item] : []),
-        ),
+        ...treeItems(section.tree?.allocation?.jewels),
     ];
+}
+
+/** What an item names: its base, runes, jewels and enchantments. */
+export function itemReferences(
+    item: ItemPlan,
+): { type: RefType; id: string }[] {
+    return [
+        ...(item.base ? [item.base] : []),
+        ...item.sockets.filter((socket) => socket !== null),
+        ...(item.jewels ?? []).flatMap((jewel) => (jewel ? [jewel.base] : [])),
+        ...enchantRefs(item),
+    ];
+}
+
+/** The ids of an item's catalogue mods, its jewels' too. */
+export function itemModIds(item: ItemPlan): string[] {
+    return [
+        ...item.stats,
+        ...(item.jewels ?? []).flatMap((jewel) => jewel?.stats ?? []),
+    ].flatMap((stat) => (stat.modId ? [stat.modId] : []));
 }

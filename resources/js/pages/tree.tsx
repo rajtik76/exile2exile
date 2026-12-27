@@ -7,13 +7,18 @@ import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
 import { PlannerControls } from '@/components/passive-tree/PlannerControls';
 import { TreeConversionReport } from '@/components/passive-tree/TreeConversionReport';
 import type { ConversionSource } from '@/components/passive-tree/TreeConversionReport';
+import { ModsProvider } from '@/components/planner/ModsContext';
+import { ReferencesProvider } from '@/components/planner/ReferencesContext';
+import { useTreeJewels } from '@/components/planner/useTreeJewels';
+import { itemModIds, itemReferences, treeItems } from '@/lib/planItems';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { migrateTree } from '@/lib/treeMigration';
 import type { TreeMigration } from '@/lib/treeMigration';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
+import { useItemData } from '@/lib/useItemData';
 import { usePlannerState } from '@/lib/usePlannerState';
 import { useTreeData } from '@/lib/useTreeData';
-import type { TreeSnapshot } from '@/types/tree';
+import type { TreeAllocation, TreeSnapshot } from '@/types/tree';
 
 export interface TreeConversion extends ConversionSource, TreeSnapshotRef {
     slug: string;
@@ -158,6 +163,35 @@ function TreeEditor({
     });
     const [fullscreen, setFullscreen] = useState(false);
 
+    // The jewels made in the editor name bases and mods, which a saved tree or a draft holds
+    // by id alone.
+    const {
+        refMap,
+        modMap,
+        addReference,
+        addMod,
+        resolveReferences,
+        resolveMods,
+    } = useItemData();
+    const allocation = planner.allocation;
+    const jewels = allocation?.jewels as TreeAllocation['jewels'] | undefined;
+
+    useEffect(() => {
+        const items = treeItems(jewels);
+
+        resolveReferences(items.flatMap(itemReferences));
+        resolveMods(items.flatMap(itemModIds));
+    }, [jewels, resolveReferences, resolveMods]);
+
+    const { jewelEditing, jewelEditor } = useTreeJewels({
+        data,
+        allocated: allocation?.allocated ?? [],
+        jewels: jewels ?? {},
+        onChange: (next) =>
+            allocation &&
+            planner.applyAllocation({ ...allocation, jewels: next }),
+    });
+
     // The link panel opens by itself when the editor is entered - right after a
     // first save this is what surfaces the fresh public link and edit token.
     // Render-phase adjustment (not an effect): the panel must open exactly once
@@ -230,6 +264,7 @@ function TreeEditor({
                         showSearch
                         showPointsCounter
                         onAllocationChange={planner.applyAllocation}
+                        jewelEditing={jewelEditing}
                         onClearBuild={planner.clearBuild}
                         onFullscreenChange={setFullscreen}
                         frameToken={planner.frameToken}
@@ -237,6 +272,12 @@ function TreeEditor({
                     />
                 </LazyMount>
             </div>
+
+            <ReferencesProvider map={refMap} addReference={addReference}>
+                <ModsProvider map={modMap} addMod={addMod}>
+                    {jewelEditor}
+                </ModsProvider>
+            </ReferencesProvider>
         </>
     );
 }
