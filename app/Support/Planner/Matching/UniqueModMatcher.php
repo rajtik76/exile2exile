@@ -9,6 +9,7 @@ use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\UniqueModLine;
 use App\Support\Planner\ModMarks;
+use App\Support\Planner\PlanItemSchema;
 
 /**
  * Reads a unique's rolled mods off its text lines (a Path of Building item, a stored line):
@@ -365,6 +366,21 @@ final readonly class UniqueModMatcher
         }
 
         return $picks;
+    }
+
+    /**
+     * Whether a unique has a line by the first option of a choice none was picked for.
+     *
+     * @param  array<string, mixed>  $item  see {@see PlanItemSchema::canonicalItem()}
+     */
+    public function hasOpenOption(array $item): bool
+    {
+        $definition = ($item['base']['type'] ?? null) === 'unique' ? $this->icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null) : null;
+
+        return $definition !== null && array_any(
+            [...UniqueCatalog::activeLines($definition, 'implicits', $item['picks']), ...UniqueCatalog::activeLines($definition, 'explicits', $item['picks'])],
+            static fn (array $line): bool => array_diff_key($line['when'] ?? [], $item['picks']) !== [],
+        );
     }
 
     /**

@@ -220,7 +220,8 @@ final class PobPlanMapper
         foreach ($snapshot->jewelItems as $node => $jewel) {
             $item = PlanItemSchema::canonicalItem($this->item($this->withOwnEnchants($jewel), 'jewel'));
 
-            if ($item !== null) {
+            // An option no line of the jewel shows would be a modifier it does not have.
+            if ($item !== null && ! $this->uniqueMatcher->hasOpenOption($item)) {
                 $jewels[$node]['item'] = $item;
             }
         }

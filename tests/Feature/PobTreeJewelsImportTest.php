@@ -216,3 +216,10 @@ test('a unique keeps the mark of its own modifier', function () {
 
     expect($jewel['item']['uniqueMods'])->toBe([['id' => 'UniqueRed1', 'values' => [7], 'desecrated' => true]]);
 });
+
+test('a jewel with a line none of its options has stays as text, no option taken for it', function () {
+    $jewel = importedJewels(jewelText('UNIQUE', 'Flesh Crucible', ['Ancestral Bond', '15% less maximum Mana'], 'Diamond'))[700];
+
+    expect($jewel['mods'])->toBe(['Ancestral Bond', '15% less maximum Mana'])
+        ->and($jewel)->not->toHaveKey('item');
+});
