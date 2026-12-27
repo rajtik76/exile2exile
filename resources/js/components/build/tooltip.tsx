@@ -3,24 +3,18 @@ import { createPortal } from 'react-dom';
 import { withAssetVersion } from '@/lib/assetVersion';
 import type { ReferenceSprite } from '@/lib/planReferences';
 import { splitNumberedText } from './tooltipText';
-import type { TooltipAccent } from './tooltipText';
 
 // The pure palette/number helpers live in tooltipText.ts (unit-tested there);
 // re-exported so existing importers keep one tooltip entry point.
 export { rarityTone } from './tooltipText';
-export type { TooltipAccent } from './tooltipText';
 
 /**
- * The app's own tooltip blocks, for what tooltip-react does not draw: a reference
- * an era's data cannot build. Passive nodes, notables, gems, runes and items are
- * tooltip-react's.
+ * The app's own blocks around a tooltip: its placement by the pointer, the lines and icons
+ * the planner shows outside of one. The tooltips themselves are tooltip-react's.
  */
 
-/** Fontin SmallCaps - the game's own tooltip typeface, self-hosted (see app.css). */
-const FONTIN = { fontFamily: "'Fontin SmallCaps', serif" } as const;
-
 /** Muted grey shared across tooltip bodies: the dash inside a numeric range. */
-export const MUTED_TEXT_COLOR = '#7f7f7f';
+const MUTED_TEXT_COLOR = '#7f7f7f';
 /**
  * The game's own mod-line blue (same value as the magic-item name colour in
  * {@link rarityTone}, but named separately since its meaning here is "this is a
@@ -28,7 +22,7 @@ export const MUTED_TEXT_COLOR = '#7f7f7f';
  * mods and rune effects - anywhere a tooltip lists mechanical
  * effect text rather than flavour or a title.
  */
-export const MOD_TEXT_COLOR = '#8888ff';
+const MOD_TEXT_COLOR = '#8888ff';
 
 /** Centred stat list, one line per mod - matches the game's own tooltip layout. */
 export function BulletList({
@@ -114,113 +108,6 @@ export function SpriteIcon({
                 backgroundRepeat: 'no-repeat',
             }}
         />
-    );
-}
-
-/** Faint gold rule separating tooltip sections, as in the game. */
-export function TooltipRule({ color = '#c9a24a' }: { color?: string }) {
-    return (
-        <div
-            className="mx-auto my-2.5 h-px w-4/5"
-            style={{
-                background: `linear-gradient(90deg, transparent, ${color}73, transparent)`,
-            }}
-        />
-    );
-}
-
-/**
- * Shared tooltip card: a framed panel with an icon-led header and an optional body.
- */
-export function TooltipCard({
-    accent,
-    icon,
-    iconNode,
-    title,
-    subtitle,
-    subtitleColor,
-    children,
-}: {
-    accent: TooltipAccent;
-    icon?: string | null;
-    /** A pre-rendered icon (e.g. a cropped {@link SpriteIcon}); wins over `icon`. */
-    iconNode?: React.ReactNode;
-    title: string;
-    subtitle?: string;
-    /** Subtitle colour override; defaults to `accent.text` (same as the title). */
-    subtitleColor?: string;
-    children?: React.ReactNode;
-}) {
-    return (
-        <div
-            className="relative overflow-hidden shadow-2xl backdrop-blur-sm"
-            style={{
-                background: 'rgba(0,0,0,0.75)',
-                boxShadow: '0 12px 30px rgba(0,0,0,0.7)',
-            }}
-        >
-            <div
-                className="relative flex items-center justify-center gap-3 px-4 py-3"
-                style={{
-                    background: `linear-gradient(180deg, ${accent.glow}, transparent)`,
-                    borderTop: `2px solid ${accent.edge}`,
-                    borderBottom: `1px solid ${accent.edge}`,
-                }}
-            >
-                {iconNode
-                    ? iconNode
-                    : icon && (
-                          <img
-                              src={icon}
-                              alt=""
-                              aria-hidden
-                              loading="lazy"
-                              className="relative size-10 shrink-0 rounded-sm object-contain"
-                          />
-                      )}
-                <div className="relative min-w-0 text-center">
-                    {/* Header in Fontin SmallCaps (the game's own tooltip face); the
-                        second line smaller. The body below reads in the same face.
-                        Both sizes shrink one step below the card's own
-                        min-width breakpoint (sm) - the card itself is capped to 88vw
-                        there, so the desktop size would otherwise force
-                        wrapping/overflow on a narrow phone regardless of how short
-                        the title is. */}
-                    <p
-                        className="text-base leading-tight tracking-wide sm:text-xl"
-                        style={{
-                            ...FONTIN,
-                            color: accent.text,
-                            textShadow: '0 1px 2px rgba(0,0,0,0.9)',
-                        }}
-                    >
-                        {title}
-                    </p>
-                    {subtitle && (
-                        <p
-                            className="mt-0.5 text-sm leading-tight tracking-wide sm:text-base"
-                            style={{
-                                ...FONTIN,
-                                color: subtitleColor ?? accent.text,
-                                textShadow: '0 1px 2px rgba(0,0,0,0.9)',
-                                opacity: subtitleColor ? 1 : 0.85,
-                            }}
-                        >
-                            {subtitle}
-                        </p>
-                    )}
-                </div>
-            </div>
-
-            {children && (
-                <div
-                    className="relative px-5 py-3 text-center text-sm leading-tight sm:text-base"
-                    style={FONTIN}
-                >
-                    {children}
-                </div>
-            )}
-        </div>
     );
 }
 

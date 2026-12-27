@@ -147,7 +147,7 @@ test('draws a socketed rune as an item shows it: no stack size, no bonded effect
     expect(text).not.toContain('Bonded: Armour: +20 to maximum Life');
 });
 
-test('leaves items, runes and a reference without its toolkit data to the app', () => {
+test('builds none for a reference without its toolkit data', () => {
     expect(toolkitTooltip(reference({ type: 'rune' }), DATA)).toBeNull();
     expect(toolkitTooltip(reference({ type: 'gem' }), DATA)).toBeNull();
     expect(toolkitTooltip(reference({ type: 'notable' }), DATA)).toBeNull();
@@ -265,7 +265,8 @@ test('a second tap on the trigger closes the pinned tooltip', () => {
     expect(card()).toBeNull();
 });
 
-test("shows the app's card while the tooltip data is not in, and when the toolkit cannot build it", () => {
+test('shows nothing before the tooltip data is in, and one the toolkit cannot build in the same frame', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     tooltipData = null;
 
     const { rerender } = render(
@@ -279,8 +280,7 @@ test("shows the app's card while the tooltip data is not in, and when the toolki
         clientY: 10,
     });
 
-    expect(screen.getByText('Gathering Winds')).toBeTruthy();
-    expect(document.querySelector('.game-tooltip')).toBeNull();
+    expect(screen.queryByText('Gathering Winds')).toBeNull();
 
     // A gem whose data lacks what tooltip-core reads (an older era's) throws.
     tooltipData = DATA;
@@ -289,6 +289,7 @@ test("shows the app's card while the tooltip data is not in, and when the toolki
             reference={reference({
                 type: 'gem',
                 name: 'Old Gem',
+                tooltip: 'Strikes twice',
                 gem: { name: 'Old Gem' } as never,
             })}
         >
@@ -296,8 +297,12 @@ test("shows the app's card while the tooltip data is not in, and when the toolki
         </ReferenceTooltip>,
     );
 
-    expect(screen.getByText('Old Gem')).toBeTruthy();
-    expect(document.querySelector('.game-tooltip')).toBeNull();
+    const tooltip = document.querySelector('.game-tooltip');
+
+    expect(tooltip?.textContent).toContain('Old Gem');
+    expect(tooltip?.textContent).toContain('Strikes twice');
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
 });
 
 test('Alt holds only the tooltip that was open when it went down', () => {

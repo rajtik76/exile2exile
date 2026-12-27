@@ -7,22 +7,19 @@ import type {
 } from '@poe2-toolkit/tooltip-core';
 import { TooltipView, useTooltipPin } from '@poe2-toolkit/tooltip-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-    CursorTooltip,
-    MOD_TEXT_COLOR,
-    SpriteIcon,
-    TooltipBadge,
-    TooltipCard,
-    TooltipRule,
-} from '@/components/build/tooltip';
-import type { TooltipAccent } from '@/components/build/tooltip';
+import { CursorTooltip } from '@/components/build/tooltip';
 import { referenceToDisplayItem } from '@/components/planner/equipment/displayItem';
 import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import type { GemValues } from '@/lib/gemValues';
-import { baseImplicitSources, itemTooltipSource } from '@/lib/itemTooltip';
+import {
+    baseImplicitSources,
+    itemTooltipSource,
+    textSources,
+    UNKNOWN_ITEM,
+} from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import { supportBracketsFor, supportPanelFor } from '@/lib/supportSkills';
 import type { SocketedGem } from '@/lib/supportSkills';
@@ -137,9 +134,34 @@ export function toolkitTooltip(
 }
 
 /**
+ * A reference in the game's frame by its name and text alone: one whose data has not what its
+ * own tooltip is drawn from (an older era's), or that tooltip-core cannot draw.
+ */
+export function plainTooltip(
+    reference: PlanReference,
+    data: TooltipData,
+): Tooltip {
+    return buildTooltip(
+        {
+            kind: 'item',
+            ...itemTooltipSource({
+                name: reference.name,
+                item: UNKNOWN_ITEM,
+                rarity: reference.type === 'unique' ? 'unique' : 'normal',
+                flavourText: reference.flavour?.split('\n') ?? null,
+                implicits: [],
+                explicits: textSources(
+                    reference.tooltip ? [reference.tooltip] : [],
+                ),
+            }),
+        },
+        data,
+    );
+}
+
+/**
  * Wraps any trigger (an inline chip, an equipment slot icon…) with the reference's
- * tooltip on hover: tooltip-react's for a notable, keystone, gem or rune, the app's
- * own {@link TooltipCard} for items. Holding Alt (Option) keeps it still and
+ * tooltip on hover, drawn by tooltip-react. Holding Alt (Option) keeps it still and
  * lets the pointer onto it, its pin keeps it open (tooltip-react's hook, as on the
  * passive tree); on a touch screen a tap on the trigger pins it until a tap outside
  * it or on the trigger again, so its tabs and keyword links can be tapped.
@@ -244,13 +266,6 @@ export default function ReferenceTooltip({
     }, [tapPinned]);
 
     const type = reference?.type ?? 'gem';
-    const name = reference?.name ?? '';
-    const icon = reference?.icon ?? null;
-    const sprite = reference?.sprite ?? null;
-    const category = reference?.category ?? null;
-    const tags = reference?.tags ?? [];
-    const tooltip = reference?.tooltip ?? null;
-    const flavour = reference?.flavour ?? null;
     const isNotable = type === 'notable';
     const drawnByToolkit = Boolean(
         (isNotable && reference?.node) ||
@@ -259,47 +274,43 @@ export default function ReferenceTooltip({
         (type === 'base' && reference?.item) ||
         type === 'unique',
     );
+    const hasTooltip = Boolean(
+        reference && (drawnByToolkit || reference.tooltip || reference.flavour),
+    );
+
     // Alt shows an item's advanced view while it holds the tooltip.
     const advanced = pin.frozen && heldAt !== null;
     // Fetched the first time such a tooltip opens, not with the page.
-    const tooltipData = useTooltipData(drawnByToolkit && cursor !== null);
+    const tooltipData = useTooltipData(hasTooltip && cursor !== null);
     const gemTooltip = useGemTooltip(tooltipData);
-    // Until the tooltip data is in, or when it cannot build this reference (data
-    // it lacks), the app's own card shows the reference instead of nothing.
     const builtTooltip = useMemo(() => {
-        if (!tooltipData) {
+        if (!tooltipData || !reference) {
             return null;
         }
 
         try {
-            return toolkitTooltip(
-                reference,
-                tooltipData,
-                socketed,
-                null,
-                socketedSupports,
-                advanced,
+            return (
+                toolkitTooltip(
+                    reference,
+                    tooltipData,
+                    socketed,
+                    null,
+                    socketedSupports,
+                    advanced,
+                ) ?? plainTooltip(reference, tooltipData)
             );
-        } catch {
-            return null;
+        } catch (error) {
+            console.error(`No tooltip for ${reference.name}`, error);
+
+            return plainTooltip(reference, tooltipData);
         }
     }, [reference, tooltipData, socketed, socketedSupports, advanced]);
 
     const color = accentColor(type, reference?.color);
-    const accent: TooltipAccent = {
-        text: color,
-        edge: color,
-        glow: `${color}28`,
-    };
 
     /** Whether an event happened on the trigger, not on its portalled tooltip. */
     const onTrigger = (event: { target: EventTarget }): boolean =>
         triggerRef.current?.contains(event.target as Node) ?? false;
-
-    const hasTooltip = Boolean(
-        reference &&
-        (drawnByToolkit || tooltip || tags.length || category || flavour),
-    );
 
     return (
         <span
@@ -380,7 +391,7 @@ export default function ReferenceTooltip({
         >
             {children}
 
-            {cursor && hasTooltip && !disabled && (
+            {cursor && builtTooltip && tooltipData && !disabled && (
                 <CursorTooltip
                     x={(heldAt ?? cursor).x}
                     y={(heldAt ?? cursor).y}
@@ -388,70 +399,21 @@ export default function ReferenceTooltip({
                     rootRef={tooltipRef}
                 >
                     <>
-                        {builtTooltip && tooltipData ? (
-                            <TooltipView
-                                tooltip={builtTooltip}
-                                data={tooltipData}
-                                artUrl={tooltipArtUrl}
-                                className="game-tooltip"
-                                gemTooltip={gemTooltip}
-                                pin={
-                                    coarsePointer
-                                        ? undefined
-                                        : {
-                                              pinned: pin.pinned,
-                                              onToggle: pin.toggle,
-                                          }
-                                }
-                            />
-                        ) : (
-                            <TooltipCard
-                                accent={accent}
-                                icon={icon}
-                                iconNode={
-                                    sprite ? (
-                                        <SpriteIcon
-                                            sprite={sprite}
-                                            size="2.5rem"
-                                            className="shrink-0 rounded-sm"
-                                        />
-                                    ) : undefined
-                                }
-                                title={name}
-                                subtitle={category ?? undefined}
-                            >
-                                {tags.length > 0 && (
-                                    <div className="mb-2.5 flex flex-wrap gap-1.5">
-                                        {tags.map((tag, index) => (
-                                            <TooltipBadge key={index}>
-                                                {tag.charAt(0).toUpperCase() +
-                                                    tag.slice(1)}
-                                            </TooltipBadge>
-                                        ))}
-                                    </div>
-                                )}
-
-                                {tooltip && (
-                                    <>
-                                        {tags.length > 0 && <TooltipRule />}
-                                        <p
-                                            className="whitespace-pre-line"
-                                            style={{
-                                                color: MOD_TEXT_COLOR,
-                                            }}
-                                        >
-                                            {tooltip}
-                                        </p>
-                                    </>
-                                )}
-
-                                {flavour && (
-                                    <p className="text-[15px] leading-snug whitespace-pre-line text-[#a08fd0] italic">
-                                        {flavour}
-                                    </p>
-                                )}
-                            </TooltipCard>
-                        )}
+                        <TooltipView
+                            tooltip={builtTooltip}
+                            data={tooltipData}
+                            artUrl={tooltipArtUrl}
+                            className="game-tooltip"
+                            gemTooltip={gemTooltip}
+                            pin={
+                                coarsePointer
+                                    ? undefined
+                                    : {
+                                          pinned: pin.pinned,
+                                          onToggle: pin.toggle,
+                                      }
+                            }
+                        />
 
                         {/* A second panel below the card: a wireframe mini-map of the
                         tree with this notable highlighted, so the reader sees where
