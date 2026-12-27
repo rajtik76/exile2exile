@@ -14,16 +14,14 @@ namespace App\Pob;
 final class TextSearch
 {
     /**
-     * Split a query into lowercase search terms (whitespace-separated, empties dropped).
+     * Split a query into lowercase search terms, as {@see matches()} splits the text: a
+     * "time-lost" is two words in both.
      *
      * @return list<string>
      */
     public static function terms(string $query): array
     {
-        return array_values(array_filter(
-            preg_split('/\s+/', mb_strtolower(trim($query))) ?: [],
-            static fn (string $term): bool => $term !== '',
-        ));
+        return self::words($query);
     }
 
     /**
@@ -37,8 +35,14 @@ final class TextSearch
             return false;
         }
 
-        $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $words = self::words($text);
 
         return array_all($terms, fn ($term) => array_any($words, fn ($word) => str_starts_with((string) $word, (string) $term)));
+    }
+
+    /** @return list<string> */
+    private static function words(string $text): array
+    {
+        return preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
     }
 }
