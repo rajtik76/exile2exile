@@ -14,6 +14,7 @@ use App\Support\Planner\PlanItemRules;
 use App\Support\Planner\PlanSchema;
 use App\Tree\OffHandRules;
 use App\Tree\TreeAllocation;
+use App\Tree\TreeJewelRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -59,14 +60,20 @@ abstract class PlanRequest extends FormRequest
         }
 
         $itemRules = app(PlanItemRules::class);
+        $jewelRules = app(TreeJewelRules::class);
 
         foreach ($sections as $sectionKey => $section) {
             $slots = is_array($section) ? ($section['items']['slots'] ?? null) : null;
+            $jewels = is_array($section) ? ($section['tree']['allocation']['jewels'] ?? null) : null;
 
             foreach (is_array($slots) ? $slots : [] as $slotKey => $item) {
                 if (is_array($item)) {
                     $sections[$sectionKey]['items']['slots'][$slotKey] = $itemRules->fitted($item);
                 }
+            }
+
+            if (is_array($jewels)) {
+                $sections[$sectionKey]['tree']['allocation']['jewels'] = $jewelRules->fitted($jewels);
             }
         }
 
@@ -121,7 +128,7 @@ abstract class PlanRequest extends FormRequest
             'sections.*.tree.allocation.attributeChoices' => ['nullable', 'array', 'max:600'],
             'sections.*.tree.allocation.weaponSets' => ['nullable', 'array', 'max:600'],
             'sections.*.tree.allocation.variantChoices' => ['nullable', 'array', 'max:600'],
-            'sections.*.tree.allocation.jewels' => ['nullable', 'array', 'max:600'],
+            ...TreeJewelRules::shape('sections.*.tree.allocation.jewels'),
 
             'tabs' => ['required', 'array', 'max:'.(count(PlanSchema::BASE_TABS) + PlanSchema::MAX_CUSTOM_TABS)],
             'tabs.*.id' => ['required', 'string', 'max:60'],
@@ -159,6 +166,7 @@ abstract class PlanRequest extends FormRequest
                 }
 
                 $this->validateItems($validation);
+                $this->validateTreeJewels($validation);
                 $this->validateGems($validation);
             },
         ];
@@ -181,6 +189,21 @@ abstract class PlanRequest extends FormRequest
                         $name = $icons->resolveReference('gem', $gem['id'])['name'] ?? $gem['id'];
                         $validation->errors()->add("sections.{$sectionKey}.gems.groups", "{$name}: {$problem}.");
                     }
+                }
+            }
+        }
+    }
+
+    /** Hold the jewels of every phase's tree to {@see TreeJewelRules}. */
+    private function validateTreeJewels(Validator $validation): void
+    {
+        $sections = $this->input('sections');
+        $rules = app(TreeJewelRules::class);
+
+        foreach (is_array($sections) ? $sections : [] as $sectionKey => $section) {
+            foreach ($rules->errors($section['tree']['allocation']['jewels'] ?? null) as $socket => $messages) {
+                foreach ($messages as $message) {
+                    $validation->errors()->add("sections.{$sectionKey}.tree.allocation.jewels.{$socket}", $message);
                 }
             }
         }

@@ -7,6 +7,8 @@ namespace App\Http\Requests;
 use App\Pob\Reference\BuildReference;
 use App\Rules\LiveGameEra;
 use App\Tree\TreeAllocation;
+use App\Tree\TreeJewelRules;
+use App\Tree\TreeJewels;
 use App\Tree\TreeSnapshot;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -34,6 +36,16 @@ class ShareTreeRequest extends FormRequest
         return true;
     }
 
+    /** Fit the jewels' values into their mods' live ranges, see {@see TreeJewelRules::fitted}. */
+    protected function prepareForValidation(): void
+    {
+        $jewels = $this->input('jewels');
+
+        if (is_array($jewels)) {
+            $this->merge(['jewels' => app(TreeJewelRules::class)->fitted($jewels)]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -58,10 +70,8 @@ class ShareTreeRequest extends FormRequest
             // Variant node id -> picked effect skill id.
             'variantChoices' => ['nullable', 'array', 'max:'.self::MAX_NODES],
             'variantChoices.*' => ['integer', 'min:1'],
-            // Socketed tree jewels, keyed by socket node id. Display-only blob, count-capped
-            // so a junk request can't persist an unbounded payload (shared rows are never
-            // deleted and are re-embedded in every render).
-            'jewels' => ['nullable', 'array', 'max:'.self::MAX_NODES],
+            // Socketed tree jewels, keyed by socket node id.
+            ...TreeJewelRules::shape('jewels'),
         ];
     }
 
@@ -85,6 +95,12 @@ class ShareTreeRequest extends FormRequest
                         return;
                     }
                 }
+
+                foreach (app(TreeJewelRules::class)->errors($this->input('jewels')) as $socket => $messages) {
+                    foreach ($messages as $message) {
+                        $validation->errors()->add("jewels.{$socket}", $message);
+                    }
+                }
             },
         ];
     }
@@ -102,7 +118,7 @@ class ShareTreeRequest extends FormRequest
                 allocated: $this->integerArray('allocated'),
                 attributeChoices: $this->attributeChoices(),
                 weaponSets: $this->allocatedOnly('weaponSets'),
-                jewels: is_array($this->input('jewels')) ? $this->input('jewels') : [],
+                jewels: TreeJewels::canonical($this->input('jewels')),
                 treeVersion: $this->stringOrNull('treeVersion'),
                 variantChoices: $this->allocatedOnly('variantChoices'),
             ),

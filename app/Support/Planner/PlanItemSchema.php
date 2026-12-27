@@ -246,7 +246,7 @@ final class PlanItemSchema
      * @param  array<string, mixed>  $entry
      * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, uniqueMods: list<array{id: string, values: list<int|float>}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
      */
-    private static function canonicalItem(array $entry): ?array
+    public static function canonicalItem(array $entry): ?array
     {
         $base = null;
         $rawBase = $entry['base'] ?? null;

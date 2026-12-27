@@ -42,7 +42,7 @@ final readonly class TreeAllocation
      * @param  list<int>  $allocated
      * @param  array<int, string>  $attributeChoices  node id -> chosen attribute
      * @param  array<int, int>  $weaponSets  node id -> weapon set (1, 2 or 3)
-     * @param  array<int|string, mixed>  $jewels  socketed jewels keyed by socket node id (display-only blob)
+     * @param  array<int|string, mixed>  $jewels  socketed jewels keyed by socket node id, see {@see TreeJewels}
      * @param  array<int, int>  $variantChoices  variant node id -> picked effect skill id; an allocated variant node without one shows its first option
      */
     public function __construct(
@@ -102,7 +102,7 @@ final readonly class TreeAllocation
             allocated: $allocated,
             attributeChoices: $attributeChoices,
             weaponSets: $weaponSets,
-            jewels: is_array($data['jewels'] ?? null) ? $data['jewels'] : [],
+            jewels: TreeJewels::canonical($data['jewels'] ?? null),
             treeVersion: is_string($data['treeVersion'] ?? null) && $data['treeVersion'] !== '' ? $data['treeVersion'] : null,
             variantChoices: $variantChoices,
         );
