@@ -32,8 +32,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
 - **Items from the game** - copy an item in the game with Ctrl+C and paste it
   into a slot. It goes in only if every line was read and the game allows such
   an item; otherwise the planner says what does not fit.
-- **Skills** - skill gems with their supports, next to the skills granted by
-  items and the ascendancy.
+- **Skills** - skill gems with their supports, level, quality and corruption,
+  next to the skills granted by items and the ascendancy.
 - **Priorities** - mark which gear to get first and which notables to take first.
 - **Notes** - Markdown with gem, rune and unique references that show the game's
   tooltip.

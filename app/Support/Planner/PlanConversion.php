@@ -95,14 +95,38 @@ final class PlanConversion
         if (is_array($section['gems']['groups'] ?? null)) {
             foreach ($section['gems']['groups'] as $index => $group) {
                 $gems = is_array($group['gems'] ?? null) ? $group['gems'] : [];
-                $section['gems']['groups'][$index]['gems'] = array_values(array_filter(
+                $section['gems']['groups'][$index]['gems'] = array_map(fn (mixed $gem): mixed => $this->withinLimits($gem, $phase), array_values(array_filter(
                     $gems,
                     fn (mixed $gem): bool => ! is_array($gem) || $this->keepReference($gem, 'gem', $phase),
-                ));
+                )));
             }
         }
 
         return $section;
+    }
+
+    /**
+     * The gem without a level or quality the live game's gem does not reach, which would
+     * block saving the copy; the report says what it lost.
+     */
+    private function withinLimits(mixed $gem, ?string $phase): mixed
+    {
+        if (! is_array($gem) || ! is_string($gem['id'] ?? null)) {
+            return $gem;
+        }
+
+        $values = GemValues::canonical($gem);
+
+        $problems = GemValues::problems($values, $this->icons->gemLimits($gem['id'], isset($values['corrupted'])));
+
+        if ($problems === []) {
+            return $gem;
+        }
+
+        $kept = GemValues::canonical(array_diff_key($values, $problems));
+        $this->change('gem', $this->icons->resolveReference('gem', $gem['id'])['name'] ?? $gem['id'], GemValues::text($values), GemValues::text($kept) ?: 'no level or quality', $phase);
+
+        return ['type' => 'gem', 'id' => $gem['id'], ...$kept];
     }
 
     /**

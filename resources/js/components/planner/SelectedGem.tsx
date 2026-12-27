@@ -18,6 +18,7 @@ export interface GemDestination {
 export default function SelectedGem({
     name,
     details,
+    values,
     destinations,
     removeLabel,
     fixedBy,
@@ -28,6 +29,8 @@ export default function SelectedGem({
 }: {
     name: string;
     details?: React.ReactNode;
+    /** The fields of its level and quality, where it has any. */
+    values?: React.ReactNode;
     destinations: GemDestination[];
     removeLabel: string;
     /** What gives the gem, which then is neither changed nor removed. */
@@ -72,6 +75,7 @@ export default function SelectedGem({
 
     const actions = (
         <>
+            {values}
             <div className={isBar ? 'flex gap-2' : 'flex basis-full gap-2'}>
                 <SelectInput
                     aria-label="Move to"
@@ -146,7 +150,7 @@ export default function SelectedGem({
             aria-label={`Selected gem: ${name}`}
             className="sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-2 border border-pewter-700 bg-ink p-2"
         >
-            <span className="pl-text-lg min-w-0 flex-1 truncate px-1 text-[var(--pl-text-strong)]">
+            <span className="pl-text-lg min-w-48 flex-1 truncate px-1 text-[var(--pl-text-strong)]">
                 {name}
             </span>
             {actions}

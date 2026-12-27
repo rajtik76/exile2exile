@@ -10,6 +10,7 @@ import type {
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import GemValueFields from '@/components/planner/GemValueFields';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
@@ -29,6 +30,8 @@ import {
     withGemRemoved,
     withGemSet,
 } from '@/lib/gemGroups';
+import { gemValues } from '@/lib/gemValues';
+import type { GemValues } from '@/lib/gemValues';
 import { NOTICE_TOAST } from '@/lib/noticeToast';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
@@ -76,9 +79,9 @@ const NO_ITEM_SKILLS: ReadonlySet<string> = new Set();
  * (`@poe2-toolkit/skillpanel-react`), a row a group, its supports in their sockets,
  * dragged between them as in the game. A click on an empty socket or slot opens the gem
  * picker; one on a gem picks it for {@link SelectedGem}, which changes, removes and moves
- * it without dragging, on a touch screen with the gem's description. Only the {type, id} references are stored: no
- * gem level and no attributes, so the window shows neither a level nor the support gem
- * capacity. The phase's character level, where given, only marks what is over its limits.
+ * it without dragging, on a touch screen with the gem's description. The plan stores each gem's reference and,
+ * where the author gave them, its level, quality and corruption; it stores no attributes,
+ * so the window does not show the support gem capacity. The phase's character level, where given, only marks what is over its limits.
  */
 export default function PlannerGems({
     groups,
@@ -384,28 +387,38 @@ export default function PlannerGems({
         setCollapsed(new Set(allCollapsed ? [] : groups.map(({ id }) => id)));
     }
 
-    function tooltipOf(key: string | null | undefined) {
-        if (!key || !tooltipData) {
+    function tooltipOf(gem: ItemSlot | undefined) {
+        if (!gem || !tooltipData) {
             return null;
         }
 
-        try {
-            return toolkitTooltip(
-                map[refKey('gem', key)],
+        const build = (values?: GemValues) =>
+            toolkitTooltip(
+                map[refKey('gem', gem.id)],
                 tooltipData,
                 false,
                 skills,
                 socketed,
+                false,
+                values,
             );
+
+        try {
+            return build(gemValues(gem));
         } catch (error) {
             console.error(error);
+        }
 
+        // A level the gem's data does not have: its whole range instead.
+        try {
+            return build();
+        } catch {
             return null;
         }
     }
 
-    function details(key: string): React.ReactNode {
-        const tooltip = tooltipOf(key);
+    function details(gem: ItemSlot): React.ReactNode {
+        const tooltip = tooltipOf(gem);
 
         return (
             tooltip &&
@@ -517,9 +530,11 @@ export default function PlannerGems({
                                       artUrl: tooltipArtUrl,
                                       tooltip: (target) =>
                                           tooltipOf(
-                                              target.kind === 'support'
-                                                  ? target.socket.support
-                                                  : target.row.skill?.gem,
+                                              groups[target.row.index]?.gems[
+                                                  target.kind === 'support'
+                                                      ? target.socket.index + 1
+                                                      : 0
+                                              ],
                                           ),
                                       className: 'game-tooltip',
                                   }
@@ -548,7 +563,24 @@ export default function PlannerGems({
                 <SelectedGem
                     key={`${selected.group}:${selected.gem}`}
                     name={nameOf(selectedGem.id)}
-                    details={isSheet ? details(selectedGem.id) : undefined}
+                    details={isSheet ? details(selectedGem) : undefined}
+                    values={
+                        <GemValueFields
+                            slot={selectedGem}
+                            reference={map[refKey('gem', selectedGem.id)]}
+                            // The gem stays picked while its values are typed.
+                            onChange={(slot) =>
+                                onChange?.(
+                                    withGemSet(
+                                        groups,
+                                        selected.group,
+                                        selected.gem,
+                                        slot,
+                                    ),
+                                )
+                            }
+                        />
+                    }
                     destinations={destinations(selected)}
                     removeLabel={selected.gem === 0 ? 'Remove skill' : 'Remove'}
                     fixedBy={
@@ -694,9 +726,9 @@ export default function PlannerGems({
 /** How far the name and what gives the skill sit from the middle of the row's head, in reference pixels. */
 const ORIGIN_OFFSET = 14;
 
-/** An expanded row's name with what gives the skill under it, in the place of its level. */
+/** An expanded row's name with what gives the skill under it, its level in the same line. */
 function withOrigin(
-    { name }: SceneRow,
+    { name, level }: SceneRow,
     origin: string,
 ): Partial<Pick<SceneRow, 'name' | 'level'>> {
     if (name === null) {
@@ -708,7 +740,13 @@ function withOrigin(
     return {
         name: { ...name, at: { ...name.at, y: name.at.y - ORIGIN_OFFSET } },
         level: {
-            label: { text: `From ${origin}`, at: under, align: 'left' },
+            label: {
+                text: level
+                    ? `Level ${level.value.text}, from ${origin}`
+                    : `From ${origin}`,
+                at: under,
+                align: 'left',
+            },
             value: { text: '', at: under, align: 'left' },
             changed: false,
         },

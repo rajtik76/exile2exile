@@ -74,7 +74,7 @@ function markdownPlan(array $overrides = []): BuildPlan
                 'body' => ['base' => ['type' => 'unique', 'id' => 'Thornguard'], 'uniqueMods' => [['id' => 'UniqueLife', 'values' => [75]], ['id' => 'UniqueRegen', 'values' => [4510]], ['id' => 'UniqueSpeed', 'values' => [-6, 1]]]],
             ],
         ],
-        'gems' => ['groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]], ['id' => 'm', 'gems' => [['type' => 'gem', 'id' => 'SkillGemEcho'], ['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]]]],
+        'gems' => ['groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemIceNova', 'level' => 20, 'quality' => 23, 'corrupted' => true, 'levelFromCorruption' => 1], ['type' => 'gem', 'id' => 'SupportGemChill']]], ['id' => 'm', 'gems' => [['type' => 'gem', 'id' => 'SkillGemEcho'], ['type' => 'gem', 'id' => 'SkillGemIceNova'], ['type' => 'gem', 'id' => 'SupportGemChill']]]]],
         'tree' => ['notes' => 'Rush {{notable:Deadly Force|Deadly Force}}.', 'allocation' => ['allocated' => [10, 11, 12, 13, 14, 15, 16], 'attributeChoices' => [13 => 'int'], 'weaponSets' => [12 => 2]], 'notablePriority' => [12]],
     ];
     $data['sections']['act-2']['tree']['notes'] = 'Respec here.';
@@ -145,7 +145,7 @@ test('a build guide is served whole as markdown, under real names', function () 
             '## Act I',
             '#### Helmet: Doom Crown, Gilded Circlet (rare)', '- +7 to maximum Life', '- Sockets: Iron Rune',
             'Look for Gone Rune.',
-            '- Ice Nova - supports: Deep Chill',
+            '- Ice Nova (level 21 with +1 from corruption, 23% quality, corrupted) - supports: Deep Chill',
             '- Echo Totem - socketed skills: Ice Nova - supports: Deep Chill',
             '- Passive points allocated: 4', '- Ascendancy points allocated: 1',
             'Attribute passives: Intelligence 1',
@@ -225,7 +225,7 @@ test('builds of an older era are named by its archived data', function () {
 
     $this->get(route('planner.markdown', markdownPlan(['game_patch' => '4.4.3.1'])))
         ->assertOk()
-        ->assertSeeInOrder(['0.4 Old Days', 'Ascendancy: Blood Mage', '- Ice Nova - supports: Deep Chill', '- Deadly Force'], false);
+        ->assertSeeInOrder(['0.4 Old Days', 'Ascendancy: Blood Mage', '- Ice Nova (level 21 with +1 from corruption, 23% quality, corrupted) - supports: Deep Chill', '- Deadly Force'], false);
 
     $this->get(route('shared.markdown', markdownSharedTree(['game_patch' => '4.4.3.1'])))
         ->assertOk()

@@ -42,7 +42,7 @@ beforeEach(function () {
                 'classes' => [],
             ],
             'resources/poe2/ggpk/gems.json' => [
-                'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.png', 'color' => 'b', 'kind' => 'active'],
+                'SkillGemIceNova' => ['name' => 'Ice Nova', 'icon' => 'gems/ice-nova.png', 'color' => 'b', 'kind' => 'active', 'type' => 'active', 'maxLevel' => 20, 'maxQuality' => 20],
             ],
             // Two affixes the item-modifier validation tests reference, each with a tier
             // range wide enough to accept the values those tests roll.
@@ -229,6 +229,27 @@ test('a stored plan keeps gem groups and drops empty ones', function () {
     expect($groups)->toHaveCount(1)
         ->and($groups[0]['gems'][0]['id'])->toBe('SkillGemIceNova');
 });
+
+test('a stored gem keeps its level, quality and corruption, one without them stays without', function () {
+    $gems = [
+        ['type' => 'gem', 'id' => 'SkillGemIceNova', 'level' => 20, 'quality' => 23, 'corrupted' => true, 'levelFromCorruption' => 1],
+        ['type' => 'gem', 'id' => 'SkillGemIceNova', 'quality' => 0],
+        ['type' => 'gem', 'id' => 'SkillGemIceNova'],
+    ];
+
+    $this->post(route('planner.store'), planPayload(['sections' => ['act-1' => ['gems' => ['groups' => [['id' => 'g', 'gems' => $gems]]]]]]))
+        ->assertSessionHasNoErrors();
+
+    expect(BuildPlan::sole()->data['sections']['act-1']['gems']['groups'][0]['gems'])->toBe($gems);
+});
+
+test('a gem past what it can have is refused', function (array $values, string $message) {
+    $this->post(route('planner.store'), planPayload(['sections' => ['act-1' => ['gems' => ['groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemIceNova', ...$values]]]]]]]]))
+        ->assertSessionHasErrors(['sections.act-1.gems.groups' => $message]);
+})->with([
+    'level' => [['level' => 21], 'Ice Nova: level 21 is over its highest, 20.'],
+    'quality' => [['quality' => 23], 'Ice Nova: quality 23% is over its highest, 20%.'],
+]);
 
 test('a stored plan keeps equipment items and the viewer resolves their base refs', function () {
     $this->post(route('planner.store'), planPayload([

@@ -22,10 +22,11 @@ import type {
 import type { Gem } from '@poe2-toolkit/gem-extractor';
 import type { PanelGem } from '@poe2-toolkit/skillpanel-scene';
 import { gemGroupId } from '@/lib/gemGroups';
+import { gemValues } from '@/lib/gemValues';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import { MAX_GEM_GROUPS, MAX_GEMS_PER_GROUP } from '@/types/planner';
-import type { GemGroup } from '@/types/planner';
+import type { GemGroup, ItemSlot } from '@/types/planner';
 
 /**
  * A phase's gem groups as gem-core's skills, and what gem-core's rules say of them: why
@@ -260,7 +261,7 @@ function sourceOf(gem: PanelGem | undefined): SkillSource | undefined {
 
 /**
  * Each group as gem-core's skill, its free sockets with it; a group without gems is an
- * empty slot. A plan stores no gem level, so none is given.
+ * empty slot. Its level, quality and corruption are given where the plan has them.
  */
 export function skillSlots(
     groups: readonly GemGroup[],
@@ -286,6 +287,7 @@ export function skillSlots(
         );
         const instance: SkillInstance = {
             gem: skill.id,
+            ...gemValues(skill),
             ...(source && { source }),
             supports: Array.from(
                 { length: sockets },
@@ -443,6 +445,24 @@ export function withSocketedSkillSwapped(
         socket,
         slot,
     );
+    // gem-core moves the gems by their keys: each takes its level and quality along, the
+    // two changed over by their places, as they may be the same skill.
+    const intoSlot = groups[socket.skill]?.gems[socket.index + 1];
+    const intoSocket = groups[slot]?.gems[0];
+    const others = [socket.skill, slot].flatMap((index) =>
+        (groups[index]?.gems ?? []).filter(
+            (gem) => gem !== intoSlot && gem !== intoSocket,
+        ),
+    );
+    const take = (id: string, first: ItemSlot | undefined): ItemSlot => {
+        if (first?.id === id) {
+            return first;
+        }
+
+        const index = others.findIndex((gem) => gem.id === id);
+
+        return index === -1 ? { type: 'gem', id } : others.splice(index, 1)[0];
+    };
 
     return {
         groups: skills.flatMap((skill, index) => {
@@ -454,8 +474,20 @@ export function withSocketedSkillSwapped(
             return skill
                 ? {
                       id: groups[index]?.id ?? gemGroupId(),
-                      gems: [skill.gem, ...skill.supports].flatMap((id) =>
-                          id === null ? [] : { type: 'gem' as const, id },
+                      gems: [skill.gem, ...skill.supports].flatMap(
+                          (id, place) =>
+                              id === null
+                                  ? []
+                                  : take(
+                                        id,
+                                        index === slot
+                                            ? place === 0
+                                                ? intoSlot
+                                                : undefined
+                                            : place === socket.index + 1
+                                              ? intoSocket
+                                              : undefined,
+                                    ),
                       ),
                   }
                 : [];

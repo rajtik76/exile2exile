@@ -21,6 +21,7 @@ import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useGemTooltip } from '@/lib/gemTooltip';
+import type { GemValues } from '@/lib/gemValues';
 import { baseImplicitSources, itemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import { supportBracketsFor, supportPanelFor } from '@/lib/supportSkills';
@@ -57,7 +58,8 @@ export function accentColor(type: string, color?: string | null): string {
  * `socketed` in an item reads as the game shows it there; anywhere else it lists its
  * bonded effects too. A support gem given the phase's `skills` ends in the boxes of
  * the ones it does and does not support; given the phase's `socketedSupports`, its
- * support requirements carry their brackets.
+ * support requirements carry their brackets. A gem given its `values` reads at that
+ * level and quality instead of their range.
  */
 export function toolkitTooltip(
     reference: PlanReference | undefined,
@@ -66,6 +68,7 @@ export function toolkitTooltip(
     skills: readonly PanelSkill[] | null = null,
     socketedSupports: readonly SocketedGem[] | null = null,
     advanced = false,
+    values: GemValues = {},
 ): Tooltip | null {
     if (reference?.type === 'notable' && reference.node) {
         return buildTooltip({ kind: 'node', node: reference.node }, data);
@@ -78,6 +81,7 @@ export function toolkitTooltip(
                 gem: reference.gem,
                 scaling: reference.scaling ?? undefined,
                 requirement: reference.requirement ?? undefined,
+                ...values,
                 supportPanel: supportPanelFor(reference, skills) ?? undefined,
                 supportBrackets: supportBracketsFor(
                     reference,

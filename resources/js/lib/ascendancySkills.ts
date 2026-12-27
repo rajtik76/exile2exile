@@ -2,6 +2,7 @@ import type { SkillTypes } from '@poe2-toolkit/gem-extractor';
 import { buildAscendancySkills } from '@poe2-toolkit/tree-core';
 import type { AscendancySkill } from '@poe2-toolkit/tree-core';
 import { gemGroupId } from '@/lib/gemGroups';
+import { gemValues } from '@/lib/gemValues';
 import { emptySection } from '@/lib/planner';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
@@ -85,7 +86,7 @@ export function withAscendancySkills(
           ];
 }
 
-/** The groups without the skills given before and not after, but for those with supports; the same array where none goes. */
+/** The groups without the skills given before and not after, but for those with supports or a level, quality or corruption; the same array where none goes. */
 export function withoutLostSkills(
     groups: GemGroup[],
     before: readonly string[],
@@ -94,6 +95,7 @@ export function withoutLostSkills(
     const kept = groups.filter(
         ({ gems }) =>
             gems.length !== 1 ||
+            Object.keys(gemValues(gems[0])).length > 0 ||
             !before.includes(gems[0].id) ||
             after.includes(gems[0].id),
     );

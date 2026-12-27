@@ -6,6 +6,7 @@ namespace App\Support\Planner;
 
 use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\EquippedItem;
+use App\Pob\Data\Gem;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
@@ -40,6 +41,9 @@ use Illuminate\Support\Str;
  */
 final class PobPlanMapper
 {
+    /** What the import reports of the gems is under, beside the slots. */
+    private const string GEMS = 'Gems';
+
     /** PoB's slot for the ring a tree node grants ("+1 Ring Slot"). */
     private const string THIRD_RING = 'Ring 3';
 
@@ -205,7 +209,7 @@ final class PobPlanMapper
      * source order (the active skill first, then its supports), keeping only gems whose
      * id resolves to a known GGPK gem.
      *
-     * @return list<array{id: string, gems: list<array{type: string, id: string}>}>
+     * @return list<array{id: string, gems: list<array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}>}>
      */
     private function gemGroups(BuildSnapshot $snapshot): array
     {
@@ -216,7 +220,7 @@ final class PobPlanMapper
 
             foreach ($group->gems as $gem) {
                 if ($gem->gemId !== null && $this->icons->resolveReference('gem', $gem->gemId) !== null) {
-                    $gems[] = ['type' => 'gem', 'id' => $gem->gemId];
+                    $gems[] = ['type' => 'gem', 'id' => $gem->gemId, ...$this->gemValues($gem, $gem->gemId)];
                 }
             }
 
@@ -226,6 +230,35 @@ final class PobPlanMapper
         }
 
         return $groups;
+    }
+
+    /**
+     * The gem's level, quality and corruption, which older exports leave unsaid
+     * ({@see GemValues::withImpliedCorruption}). A value past what the gem can have is
+     * reported, not kept: the plan could not be saved with it. A support is always level 1
+     * without quality, so it has none to keep.
+     *
+     * @return array{level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}
+     */
+    private function gemValues(Gem $gem, string $gemId): array
+    {
+        $values = GemValues::withImpliedCorruption(
+            GemValues::canonical([
+                'level' => $gem->level,
+                'quality' => $gem->quality,
+                'corrupted' => $gem->corrupted,
+                'levelFromCorruption' => $gem->levelFromCorruption,
+            ]),
+            $this->icons->gemLimits($gemId),
+            $this->icons->gemLimits($gemId, true),
+        );
+        $problems = GemValues::problems($values, $this->icons->gemLimits($gemId, isset($values['corrupted'])));
+
+        foreach ($problems as $problem) {
+            $this->droppedMods[self::GEMS][] = "{$gem->name}: {$problem}";
+        }
+
+        return $gem->isSupport ? [] : GemValues::canonical(array_diff_key($values, $problems));
     }
 
     /**

@@ -181,3 +181,14 @@ test('a skill no longer given goes, one with supports stays', () => {
     // Never the ascendancy's: the author's own.
     expect(withoutLostSkills(groups, [], [])).toBe(groups);
 });
+
+test("a lost skill stays while it holds the author's level or quality", () => {
+    const bare = group('a', 'Remnants');
+    const own: GemGroup = {
+        id: 'b',
+        gems: [{ type: 'gem', id: 'Remnants', level: 18 }],
+    };
+
+    expect(withoutLostSkills([bare], ['Remnants'], [])).toEqual([]);
+    expect(withoutLostSkills([own], ['Remnants'], [])).toEqual([own]);
+});

@@ -10,6 +10,7 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
 use App\Rules\LiveGameEra;
+use App\Support\Planner\GemValues;
 use App\Support\Planner\OffHandRule;
 use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanSchema;
@@ -108,6 +109,11 @@ abstract class PlanRequest extends FormRequest
             'sections.*.gems.groups.*.gems' => ['nullable', 'array', 'max:12'],
             'sections.*.gems.groups.*.gems.*.type' => ['required', 'string', 'in:gem'],
             'sections.*.gems.groups.*.gems.*.id' => ['required', 'string', 'max:120'],
+            // Each only where the author gave it; how far it goes is validateGems()'.
+            'sections.*.gems.groups.*.gems.*.level' => ['nullable', 'integer', 'min:1'],
+            'sections.*.gems.groups.*.gems.*.quality' => ['nullable', 'integer', 'min:0'],
+            'sections.*.gems.groups.*.gems.*.corrupted' => ['nullable', 'boolean'],
+            'sections.*.gems.groups.*.gems.*.levelFromCorruption' => ['nullable', 'integer', 'in:-1,0,1'],
 
             // Per-phase equipment slots: each is a full item (only the items group).
             'sections.*.items.slots' => ['nullable', 'array'],
@@ -224,8 +230,31 @@ abstract class PlanRequest extends FormRequest
                 }
 
                 $this->validateItems($validation);
+                $this->validateGems($validation);
             },
         ];
+    }
+
+    /**
+     * Hold every gem's level, quality and corruption to what the gem can have.
+     */
+    private function validateGems(Validator $validation): void
+    {
+        $sections = $this->input('sections');
+        $icons = app(IconResolver::class);
+
+        foreach (is_array($sections) ? $sections : [] as $sectionKey => $section) {
+            foreach ($section['gems']['groups'] ?? [] as $group) {
+                foreach ($group['gems'] ?? [] as $gem) {
+                    $values = GemValues::canonical($gem);
+
+                    foreach (GemValues::problems($values, $icons->gemLimits($gem['id'], isset($values['corrupted']))) as $problem) {
+                        $name = $icons->resolveReference('gem', $gem['id'])['name'] ?? $gem['id'];
+                        $validation->errors()->add("sections.{$sectionKey}.gems.groups", "{$name}: {$problem}.");
+                    }
+                }
+            }
+        }
     }
 
     /**

@@ -564,6 +564,40 @@ it('keeps two lines of one wording apart when a hybrid explains one of them', fu
         ->and($read['LocalIncreasedEnergyShieldPercent5'] ?? null)->toBe(['76% increased Energy Shield']);
 });
 
+test('an imported gem keeps its level, quality and corruption, and what it cannot have is reported', function () {
+    $gem = static fn (string $id, string $values): string => "<Skill enabled=\"true\"><Gem gemId=\"Metadata/Items/Gems/{$id}\" nameSpec=\"{$id}\" enabled=\"true\" {$values} /></Skill>";
+    $xml = '<PathOfBuilding2><Build level="90" className="Witch" ascendClassName="None" /><Tree activeSpec="1"><Spec classId="1" nodes="" /></Tree><Skills activeSkillSet="1"><SkillSet id="1">'
+        .$gem('SkillGemArc', 'level="20" quality="23" corrupted="true" corruptLevel="1"')
+        .$gem('SkillGemIceNova', 'level="18" quality="0" corrupted="nil" corruptLevel="0"')
+        .$gem('SkillGemLeapSlam', '')
+        .$gem('SkillGemFrostBomb', 'level="25" quality="20" corrupted="false" corruptLevel="0"')
+        .$gem('SupportGemMartialTempo', 'level="1" quality="0" corrupted="nil" corruptLevel="nil"')
+        .$gem('SkillGemPinnacleOfPower', 'level="20" quality="0" corrupted="false" corruptLevel="0"')
+        .$gem('SkillGemPinnacleOfPower', 'level="21" quality="0" corrupted="false" corruptLevel="0"')
+        .'</SkillSet></Skills><Items /></PathOfBuilding2>';
+    $mapper = new PobPlanMapper(new IconResolver, new ModCatalogue);
+    $groups = PlanSchema::canonicalize($mapper->map((new PobImport)->fromXml($xml)))['sections'][PlanSchema::SINGLE_KEY]['gems']['groups'];
+
+    expect(array_map(static fn (array $group): array => array_diff_key($group['gems'][0], ['type' => 1, 'id' => 1]), $groups))->toBe([
+        ['level' => 20, 'quality' => 23, 'corrupted' => true, 'levelFromCorruption' => 1],
+        ['level' => 18, 'quality' => 0],
+        [],
+        ['quality' => 20],
+        [],
+        ['level' => 20, 'quality' => 0],
+        ['quality' => 0],
+    ])->and($mapper->droppedMods())->toBe(['Gems' => ['SkillGemFrostBomb: level 25 is over its highest, 20', 'SkillGemPinnacleOfPower: level 21 is over its highest, 20']]);
+});
+
+test('the gem limits are those of gem-core', function () {
+    $icons = new IconResolver;
+
+    expect($icons->gemLimits('SkillGemArc'))->toBe(['minLevel' => 1, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 0, 'quality' => 20])
+        ->and($icons->gemLimits('SkillGemArc', true))->toBe(['minLevel' => 1, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 1, 'quality' => 23])
+        ->and($icons->gemLimits('SupportGemMartialTempo', true))->toBe(['minLevel' => 1, 'level' => 1, 'corruptible' => false, 'levelFromCorruption' => 0, 'quality' => 0])
+        ->and($icons->gemLimits('SkillGemPinnacleOfPower', true))->toBe(['minLevel' => 20, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 0, 'quality' => 23]);
+});
+
 test("a jewel's affixes are matched within what the jewel takes", function (array $lines, bool $corrupted, int $matched) {
     $catalogue = new ModCatalogue;
     $icons = new IconResolver;

@@ -186,6 +186,16 @@ final readonly class IconResolver
     }
 
     /**
+     * How far the gem's level and quality go (see {@see GemCatalog::limits}).
+     *
+     * @return array{minLevel: int, level: int, corruptible: bool, levelFromCorruption: int, quality: int}|null
+     */
+    public function gemLimits(?string $gemId, bool $corrupted = false): ?array
+    {
+        return $this->gems->limits($gemId, $corrupted);
+    }
+
+    /**
      * Per-level tooltip scaling for a gem (see {@see GemCatalog::scaling}).
      *
      * @return GemScaling|null

@@ -134,7 +134,15 @@ export default function PlanConversionReport({
                         </ListTitle>
                         <ul className="space-y-2">
                             {gear.changed.map((entry) => (
-                                <li key={`${entry.before}:${entry.after}`}>
+                                <li
+                                    key={`${entry.kind}:${entry.name}:${entry.before}:${entry.after}`}
+                                >
+                                    {/* A modifier says itself what it is, a gem's level does not. */}
+                                    {entry.kind === 'gem' && (
+                                        <p className="text-[var(--pl-text-strong)]">
+                                            {entry.name}
+                                        </p>
+                                    )}
                                     <p className="text-[var(--pl-muted)] line-through">
                                         {entry.before}
                                     </p>

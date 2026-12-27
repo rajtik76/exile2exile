@@ -72,6 +72,11 @@ final class GemCatalog
      */
     private ?array $skillGemIndex = null;
 
+    /** The levels a corruption adds or takes, and the quality it adds past the gem's maximum (gem-core's `gemLimits`). */
+    private const int CORRUPTED_LEVELS = 1;
+
+    private const int CORRUPTED_QUALITY = 3;
+
     public function __construct(
         private readonly GameDataStore $store,
         private readonly GemRequirements $gemRequirements = new GemRequirements,
@@ -192,6 +197,36 @@ final class GemCatalog
         }
 
         return $this->gems()[$gemId]['tooltip'] ?? null;
+    }
+
+    /**
+     * The highest level and quality the gem reaches, and the levels corruption adds or
+     * takes at most: the server-side mirror of gem-core's `gemLimits`. `minLevel` is the
+     * least, above 1 only where the gem has one level alone (Pinnacle of Power's 20),
+     * which corruption does not change. A support is not `corruptible`. Null for an unknown
+     * gem and for data that does not say.
+     *
+     * @return array{minLevel: int, level: int, corruptible: bool, levelFromCorruption: int, quality: int}|null
+     */
+    public function limits(?string $gemId, bool $corrupted = false): ?array
+    {
+        $gem = $this->tooltipGem($gemId);
+
+        if (! is_int($gem['maxLevel'] ?? null) || ! is_int($gem['maxQuality'] ?? null)) {
+            return null;
+        }
+
+        $minLevel = is_int($gem['minLevel'] ?? null) ? $gem['minLevel'] : 1;
+        $corruptible = ($gem['type'] ?? null) !== 'support';
+        $changed = $corrupted && $corruptible;
+
+        return [
+            'minLevel' => $minLevel,
+            'level' => $gem['maxLevel'],
+            'corruptible' => $corruptible,
+            'levelFromCorruption' => $changed && $minLevel !== $gem['maxLevel'] ? self::CORRUPTED_LEVELS : 0,
+            'quality' => $gem['maxQuality'] + ($changed ? self::CORRUPTED_QUALITY : 0),
+        ];
     }
 
     /**

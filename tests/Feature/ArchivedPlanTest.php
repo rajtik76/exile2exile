@@ -68,7 +68,7 @@ function archivedEraPlan(): BuildPlan
 
     fakeGameData(files: [
         'resources/poe2/ggpk/items.json' => ['Gilded Circlet' => $circlet, 'Thornguard' => $thornguard],
-        'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => $alpha],
+        'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => [...$alpha, 'type' => 'active', 'maxLevel' => 10, 'maxQuality' => 20]],
         'resources/poe2/ggpk/mods.json' => archivedPlanMods(10, 20, false, 'body_armour', 'IncreasedLife'),
         'resources/poe2/ggpk/unique_mods.json' => thornguardLifeMod(60, 90),
         ClassCatalog::PATH => [catalogClass(0, 'Witch', ['Witch2' => 'Blood Mage'])],
@@ -193,6 +193,19 @@ test('converting a guide maps it onto the live data and drops what no longer fit
         );
 
     expect(BuildPlan::count())->toBe(1);
+});
+
+test('converting a guide reports a gem level the live gem does not reach', function () {
+    $plan = archivedEraPlan();
+    $data = $plan->data;
+    $data['sections']['act-1']['gems']['groups'] = [['id' => 'g-1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemAlpha', 'level' => 20, 'quality' => 5]]]];
+    $plan->update(['data' => $data]);
+
+    $this->get(route('planner.convert', $plan))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('plan.sections.act-1.gems.groups.0.gems', [['type' => 'gem', 'id' => 'SkillGemAlpha', 'quality' => 5]])
+            ->where('conversion.gear.changed.1', ['kind' => 'gem', 'name' => 'Alpha', 'before' => 'level 20, 5% quality', 'after' => '5% quality', 'phases' => ['Act I']])
+        );
 });
 
 test('a live guide has nothing to convert', function () {

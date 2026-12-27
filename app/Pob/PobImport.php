@@ -371,14 +371,16 @@ final class PobImport implements BuildDecoder
                     name: $name,
                     skillId: $skillId !== '' ? $skillId : null,
                     gemId: $normalizedGemId,
-                    level: (int) ($gem['level'] ?? 1),
-                    quality: (int) ($gem['quality'] ?? 0),
+                    level: self::gemNumber($gem['level']),
+                    quality: self::gemNumber($gem['quality']),
                     isSupport: $this->isSupportGem($gemId, $skillId),
                     icon: $this->icons()->gemIcon($normalizedGemId),
                     color: $this->icons()->gemColor($normalizedGemId),
                     category: $this->icons()->gemCategory($normalizedGemId),
                     description: $this->icons()->gemDescription($normalizedGemId),
                     tags: $this->icons()->gemTags($normalizedGemId),
+                    corrupted: (string) $gem['corrupted'] === 'true',
+                    levelFromCorruption: self::gemNumber($gem['corruptLevel']) ?? 0,
                 );
             }
 
@@ -394,6 +396,12 @@ final class PobImport implements BuildDecoder
         }
 
         return $groups;
+    }
+
+    /** A gem's number, null where the export has none (PoB writes a missing one as "nil"). */
+    private static function gemNumber(?SimpleXMLElement $attribute): ?int
+    {
+        return is_numeric((string) $attribute) ? (int) (string) $attribute : null;
     }
 
     /**

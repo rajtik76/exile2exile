@@ -10,6 +10,8 @@ namespace App\Pob\Data;
 final readonly class Gem
 {
     /**
+     * @param  ?int  $level  The gem's own level, what corruption changes apart; null when the export has none.
+     * @param  ?int  $quality  In percent; null when the export has none.
      * @param  ?string  $icon  Web path to the gem icon, or null when art is unavailable.
      * @param  ?string  $color  Socket colour letter: b, g, r or w.
      * @param  ?string  $category  Human label for the gem kind (e.g. "Support Gem").
@@ -20,14 +22,16 @@ final readonly class Gem
         public string $name,
         public ?string $skillId,
         public ?string $gemId,
-        public int $level,
-        public int $quality,
+        public ?int $level,
+        public ?int $quality,
         public bool $isSupport,
         public ?string $icon = null,
         public ?string $color = null,
         public ?string $category = null,
         public ?string $description = null,
         public array $tags = [],
+        public bool $corrupted = false,
+        public int $levelFromCorruption = 0,
     ) {}
 
     /**
@@ -35,14 +39,16 @@ final readonly class Gem
      *     name: string,
      *     skillId: ?string,
      *     gemId: ?string,
-     *     level: int,
-     *     quality: int,
+     *     level: ?int,
+     *     quality: ?int,
      *     isSupport: bool,
      *     icon: ?string,
      *     color: ?string,
      *     category: ?string,
      *     description: ?string,
      *     tags: list<string>,
+     *     corrupted: bool,
+     *     levelFromCorruption: int,
      * }
      */
     public function toArray(): array
@@ -59,6 +65,8 @@ final readonly class Gem
             'category' => $this->category,
             'description' => $this->description,
             'tags' => $this->tags,
+            'corrupted' => $this->corrupted,
+            'levelFromCorruption' => $this->levelFromCorruption,
         ];
     }
 }

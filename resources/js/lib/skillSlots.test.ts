@@ -351,6 +351,46 @@ test('a skill goes into a meta gem with its supports, those without room named',
     ]);
 });
 
+test('a gem moved into a meta gem or out of one keeps its level and quality', () => {
+    const nova = { ...slot('Nova'), level: 18, quality: 20 };
+    const curse = { ...slot('Curse'), level: 7 };
+    const groups = [
+        { id: 'a', gems: [nova] },
+        { id: 'b', gems: [slot('Blasphemy'), curse] },
+    ];
+    const { data, slots } = read(groups);
+
+    expect(slots[0]).toMatchObject({ gem: 'Nova', level: 18, quality: 20 });
+    expect(
+        withSocketedSkillSwapped(groups, data, { skill: 1, index: 0 }, 0)
+            .groups,
+    ).toEqual([
+        { id: 'a', gems: [curse] },
+        { id: 'b', gems: [slot('Blasphemy'), nova] },
+    ]);
+});
+
+test('the same skill in the slot and in the meta gem changes over by its place', () => {
+    const inside = { ...slot('Curse'), level: 7 };
+    const outside = { ...slot('Curse'), level: 20 };
+    const groups = [
+        { id: 'a', gems: [slot('Blasphemy'), inside] },
+        { id: 'b', gems: [outside] },
+    ];
+
+    expect(
+        withSocketedSkillSwapped(
+            groups,
+            read(groups).data,
+            { skill: 0, index: 0 },
+            1,
+        ).groups,
+    ).toEqual([
+        { id: 'a', gems: [slot('Blasphemy'), outside] },
+        { id: 'b', gems: [inside] },
+    ]);
+});
+
 test('a skill comes out of a meta gem alone, to a free slot or in place of another', () => {
     const groups = [
         group('a', 'Blasphemy', 'Curse', 'Echo'),

@@ -279,8 +279,9 @@ final class PlanSchema
             // v5 -> v6: added the gems group's optional `characterLevel`. Purely additive:
             // canonicalize() defaults the missing key to null.
             5 => fn (array $data): array => $data,
-            // v6 -> v7: added a socketed jewel's `corrupted`. A rare jewel with an affix
-            // only corruption gives is corrupted.
+            // v6 -> v7: added a gem's optional level, quality and corruption (see
+            // GemValues) and a socketed jewel's `corrupted`. A gem without them stays
+            // without; a rare jewel with an affix only corruption gives is corrupted.
             6 => function (array $data): array {
                 $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
 
@@ -355,7 +356,7 @@ final class PlanSchema
      * gems and empty groups are dropped.
      *
      * @param  array<int|string, mixed>  $groups
-     * @return list<array{id: string, gems: list<array{type: string, id: string}>}>
+     * @return list<array{id: string, gems: list<array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}>}>
      */
     private static function canonicalGemGroups(array $groups): array
     {
@@ -371,7 +372,7 @@ final class PlanSchema
 
             foreach (array_slice(array_values($rawGems), 0, self::MAX_GEMS_PER_GROUP) as $gem) {
                 if (is_array($gem) && ($gem['type'] ?? null) === 'gem' && is_string($gem['id'] ?? null) && $gem['id'] !== '') {
-                    $gems[] = ['type' => 'gem', 'id' => $gem['id']];
+                    $gems[] = ['type' => 'gem', 'id' => $gem['id'], ...GemValues::canonical($gem)];
                 }
             }
 

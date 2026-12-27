@@ -16,6 +16,13 @@ export type ReferenceType = 'gem' | 'rune' | 'unique' | 'base';
 export interface ItemSlot {
     type: 'gem';
     id: string;
+    /** The gem's own level, what corruption changes left out. Absent where the author gave none, as the rest. */
+    level?: number;
+    /** In percent. */
+    quality?: number;
+    corrupted?: boolean;
+    /** The levels corruption added or took: 1 or -1. */
+    levelFromCorruption?: number;
 }
 
 export type ItemRarity = 'normal' | 'magic' | 'rare' | 'unique';

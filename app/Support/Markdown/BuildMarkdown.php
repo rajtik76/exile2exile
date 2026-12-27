@@ -9,6 +9,7 @@ use App\Models\SharedTree;
 use App\Pob\IconResolver;
 use App\Services\ArchivedGameData;
 use App\Support\GameEra;
+use App\Support\Planner\GemValues;
 use App\Support\Planner\PlanSchema;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeAllocation;
@@ -170,7 +171,7 @@ final readonly class BuildMarkdown
      * Each group's first gem is the skill, the rest its supports; a meta gem holds other
      * skills beside them.
      *
-     * @param  array<string, mixed>  $section
+     * @param  array{characterLevel: ?int, groups: list<array{id: string, gems: non-empty-list<array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}>}>}  $section
      */
     private static function gems(array $section, ReferenceText $references): string
     {
@@ -178,19 +179,32 @@ final readonly class BuildMarkdown
 
         foreach ($section['groups'] as $group) {
             $socketed = array_slice($group['gems'], 1);
-            $line = $references->name($group['gems'][0]);
+            $line = self::gem($group['gems'][0], $references);
 
             foreach ([
                 'socketed skills' => array_filter($socketed, $references->isSkill(...)),
                 'supports' => array_filter($socketed, static fn (array $gem): bool => ! $references->isSkill(['type' => $gem['type'], 'id' => $gem['id']])),
             ] as $label => $gems) {
-                $line .= $gems === [] ? '' : " - {$label}: ".implode(', ', array_map($references->name(...), $gems));
+                $line .= $gems === [] ? '' : " - {$label}: ".implode(', ', array_map(static fn (array $gem): string => self::gem($gem, $references), $gems));
             }
 
             $lines[] = $line;
         }
 
         return implode("\n", EquipmentMarkdown::bullets($lines));
+    }
+
+    /**
+     * A gem by its name, with the level it works at, its quality and corruption where the
+     * author gave them.
+     *
+     * @param  array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}  $gem
+     */
+    private static function gem(array $gem, ReferenceText $references): string
+    {
+        $values = GemValues::text(GemValues::canonical($gem));
+
+        return $references->name($gem).($values === '' ? '' : " ({$values})");
     }
 
     private static function unarchived(): string
