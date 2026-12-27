@@ -2,6 +2,8 @@ import type { TreeData, TreeNode } from '@poe2-toolkit/tree-core';
 import { lazy, Suspense, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { JewelEditing } from '@/components/passive-tree/PassiveTreeView';
+import type { SlotDef } from '@/components/planner/equipment/displayItem';
+import { BASIC_JEWEL_SLOT, JEWEL_SLOT, TREE_JEWEL_SLOT } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
 
 // The item editor is large, and a tree page needs it only once a jewel is opened.
@@ -9,9 +11,19 @@ const TreeJewelEditor = lazy(
     () => import('@/components/planner/TreeJewelEditor'),
 );
 
-/** Whether a jewel socket is a Sinister one: the extract's flag, which tree-core does not type. */
-const isSinisterSocket = (node: TreeNode | undefined): boolean =>
-    (node as { sinister?: boolean } | undefined)?.sinister === true;
+/**
+ * The editor's slot of a socket: a Sinister one takes no unique jewel (the extract's flag,
+ * which tree-core does not type), a passive that holds one a basic jewel alone.
+ */
+function socketSlot(
+    node: (TreeNode & { sinister?: boolean }) | undefined,
+): SlotDef {
+    if (node?.containJewelSocket) {
+        return BASIC_JEWEL_SLOT;
+    }
+
+    return node?.sinister ? JEWEL_SLOT : TREE_JEWEL_SLOT;
+}
 
 /**
  * Editing the jewels of a passive tree: what the canvas offers on a socket
@@ -59,7 +71,7 @@ export function useTreeJewels({
                                 ? [jewels[node]]
                                 : [],
                         )}
-                        basesOnly={isSinisterSocket(data?.nodes[socket])}
+                        slot={socketSlot(data?.nodes[socket])}
                         onSave={(jewel) => setJewel(socket, jewel)}
                         onClose={() => setSocket(null)}
                     />

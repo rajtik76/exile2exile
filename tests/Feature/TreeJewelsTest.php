@@ -26,6 +26,7 @@ beforeEach(function () {
                 '700' => ['name' => 'Jewel Socket', 'isJewelSocket' => true],
                 '701' => ['name' => 'Jewel Socket', 'isJewelSocket' => true],
                 '702' => ['name' => 'Sinister Jewel Socket', 'isJewelSocket' => true, 'sinister' => true],
+                '703' => ['name' => 'Crystalline Phylactery', 'isNotable' => true, 'containJewelSocket' => true],
                 '800' => ['name' => 'Plain'],
             ],
             'skillOverrides' => [],
@@ -33,6 +34,7 @@ beforeEach(function () {
         ],
         'resources/poe2/ggpk/items.json' => [
             'Ruby' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['magic', 'rare', 'unique']],
+            'Time-Lost Ruby' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['radius_jewel', 'jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['magic', 'rare', 'unique']],
             'Timeless Jewel' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['unique']],
             'Iron Ring' => ['rarity' => 'normal', 'itemClass' => 'Ring', 'gearCategory' => 'Ring', 'modDomain' => 'Item', 'tags' => ['ring', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1],
         ],
@@ -201,4 +203,12 @@ test('imported jewels alone never block a save, over a limit or not', function (
     $imported = ['name' => 'Red Nightmare', 'rarity' => 'UNIQUE', 'baseType' => 'Ruby', 'mods' => []];
 
     expect(app(TreeJewelRules::class)->errors([700 => $imported, 701 => $imported], [700, 701]))->toBe([]);
+});
+
+test('a passive that holds a jewel takes a basic one only', function () {
+    $rules = app(TreeJewelRules::class);
+
+    expect($rules->errors([703 => madeJewel()], [703]))->toBe([])
+        ->and($rules->errors([703 => madeUnique('Red Nightmare')], [703]))->toHaveKey(703)
+        ->and($rules->errors([703 => madeJewel(['base' => ['type' => 'base', 'id' => 'Time-Lost Ruby']])], [703]))->toHaveKey(703);
 });

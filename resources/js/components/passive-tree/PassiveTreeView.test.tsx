@@ -49,6 +49,20 @@ const FIXTURE_DATA = {
             connections: [],
             isJewelSocket: true,
         },
+        103: {
+            skill: 103,
+            group: 1,
+            name: 'Crystalline Phylactery',
+            icon: 'Art/test.dds',
+            stats: [],
+            x: 20,
+            y: 0,
+            out: [],
+            in: [],
+            connections: [],
+            isNotable: true,
+            containJewelSocket: true,
+        },
     },
     classes: [
         {
@@ -668,7 +682,7 @@ function renderSocket(jewels: Record<number, typeof JEWEL>) {
             ascendancy={null}
             showSearch={false}
             showPointsCounter={false}
-            allocation={{ allocated: [102], jewels }}
+            allocation={{ allocated: [102, 103], jewels }}
             onAllocationChange={vi.fn()}
             jewelEditing={jewelEditing}
         />,
@@ -726,4 +740,15 @@ test('an Escape a dialog over the tree took does not leave fullscreen', () => {
     expect(
         screen.getByTestId('tree-view-stub').closest('.fixed.inset-0'),
     ).not.toBeNull();
+});
+
+test('a passive that holds a jewel offers one as a socket does', () => {
+    const { onEdit } = renderSocket({});
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(103, { x: 0, y: 0 });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a jewel' }));
+
+    expect(onEdit).toHaveBeenCalledWith(103);
 });

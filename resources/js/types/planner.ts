@@ -265,6 +265,8 @@ export const EQUIPMENT_SLOTS: Array<{
     trinket?: boolean;
     /** Takes a base only, no unique: a jewel in a jewel socket. */
     basesOnly?: boolean;
+    /** The bases it takes, where not every one of its categories. */
+    baseIds?: string[];
     /** Takes no item pasted from the game: a jewel of the passive tree. */
     noPaste?: boolean;
 }> = [
@@ -429,6 +431,12 @@ export const TREE_JEWEL_SLOT: EquipmentSlot = {
     ...JEWEL_SLOT,
     basesOnly: false,
     noPaste: true,
+};
+
+/** The slot of a passive that holds a jewel (Crystalline Phylactery): the game's "non-Unique Basic Jewel". */
+export const BASIC_JEWEL_SLOT: EquipmentSlot = {
+    ...JEWEL_SLOT,
+    baseIds: ['Ruby', 'Emerald', 'Sapphire', 'Diamond'],
 };
 
 /** A weapon pair on the doll's `weapon1`/`weapon2` cells under another set's keys and labels. */

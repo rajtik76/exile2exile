@@ -81,6 +81,10 @@ const NO_USAGE: PointUsage = {
 /** Stable empty map, so a build with no weapon sets keeps one reference. */
 const EMPTY_WEAPON_SETS: Record<number, WeaponSet> = {};
 
+/** A jewel socket, or a passive that holds one (the Lich's Crystalline Phylactery). */
+const takesJewel = (node: TreeNode | undefined): boolean =>
+    Boolean(node?.isJewelSocket || node?.containJewelSocket);
+
 /** The entries of a node-id-keyed map whose node is still allocated. */
 function onlyAllocated<T>(
     record: Record<number, T> | undefined,
@@ -207,7 +211,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         Boolean(
             node?.isAttribute ||
             node?.isMultipleChoiceVariant ||
-            (jewelEditing && node?.isJewelSocket),
+            (jewelEditing && takesJewel(node)),
         );
 
     // The only consumer that blits the GGG sprite sheets, so the only one that asks for
@@ -720,7 +724,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const jewelPick = (skill: number): NodePick | undefined => {
         if (
             !jewelEditing ||
-            !data?.nodes[skill]?.isJewelSocket ||
+            !takesJewel(data?.nodes[skill]) ||
             !allocation?.allocated.includes(skill)
         ) {
             return undefined;

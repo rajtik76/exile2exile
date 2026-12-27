@@ -12,19 +12,28 @@ namespace App\Tree;
  */
 interface TreeIndex
 {
+    /** A jewel socket of the tree. */
+    public const string ANY_JEWEL = 'any';
+
+    /** A Sinister Jewel Socket. */
+    public const string NON_UNIQUE_JEWELS = 'nonUnique';
+
+    /** A passive that holds one (the Lich's Crystalline Phylactery): "a non-Unique Basic Jewel". */
+    public const string BASIC_JEWELS = 'basic';
+
     /**
      * Every passive node keyed by id, as
-     * `{name, kind, ascendancy, costsPoint, sinister, variants}`. `kind` is one of
+     * `{name, kind, ascendancy, costsPoint, jewelSocket, variants}`. `kind` is one of
      * `keystone`, `notable`, `mastery`, `jewel`, `attribute`, `start` (an ascendancy's) or
      * `small`. `variants`
      * names a 1.0 variant node's effects by effect id in game order (the first is
      * what an allocated node without a pick counts as); empty for any other node.
      * `ascendancy` says whether the node sits on an ascendancy's own tree,
      * `costsPoint` whether taking it spends a point (tree-core's `pointUsage`): a start, a
-     * free node and an option of a multiple choice do not. `sinister` marks the jewel sockets
-     * that take no unique jewel.
+     * free node and an option of a multiple choice do not. `jewelSocket` says which
+     * jewels it takes: one of the constants above, null for a node that takes none.
      *
-     * @return array<int, array{name: string, kind: string, ascendancy: bool, costsPoint: bool, sinister: bool, variants: array<int, string>}>
+     * @return array<int, array{name: string, kind: string, ascendancy: bool, costsPoint: bool, jewelSocket: ?string, variants: array<int, string>}>
      */
     public function nodes(): array;
 

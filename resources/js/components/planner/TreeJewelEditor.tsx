@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { emptyItem } from '@/components/planner/equipment/displayItem';
+import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { jewelLimitErrors, treeJewel } from '@/lib/treeJewels';
-import { JEWEL_SLOT, TREE_JEWEL_SLOT } from '@/types/planner';
 import type { ItemPlan } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
 
@@ -17,15 +17,15 @@ import type { TreeJewel } from '@/types/tree';
 export default function TreeJewelEditor({
     jewel,
     others,
-    basesOnly = false,
+    slot,
     onSave,
     onClose,
 }: {
     jewel: TreeJewel | undefined;
     /** The jewels in the tree's other allocated sockets, which its limits count. */
     others: TreeJewel[];
-    /** A Sinister socket, which takes no unique jewel. */
-    basesOnly?: boolean;
+    /** Which jewels the socket takes. */
+    slot: SlotDef;
     /** The socket's new jewel, or null to empty it. */
     onSave: (jewel: TreeJewel | null) => void;
     onClose: () => void;
@@ -40,7 +40,7 @@ export default function TreeJewelEditor({
 
     return (
         <SlotEditor
-            slot={basesOnly ? JEWEL_SLOT : TREE_JEWEL_SLOT}
+            slot={slot}
             item={item}
             extraErrors={jewelLimitErrors(item, map, others)}
             onChange={setItem}

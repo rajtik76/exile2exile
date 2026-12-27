@@ -132,7 +132,7 @@ final readonly class TreeSummaryBuilder
      * the class remaps it, otherwise the base node's own name.
      *
      * @param  array<int, int>  $overrides
-     * @param  array<int, array{name: string, kind: string, ascendancy: bool, costsPoint: bool, sinister: bool, variants: array<int, string>}>  $nodes
+     * @param  array<int, array{name: string, kind: string, ascendancy: bool, costsPoint: bool, jewelSocket: ?string, variants: array<int, string>}>  $nodes
      */
     private function resolveName(int $id, string $baseName, array $overrides, array $nodes): string
     {

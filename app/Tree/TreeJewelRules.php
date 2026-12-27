@@ -7,6 +7,7 @@ namespace App\Tree;
 use App\Pob\GameData\JewelLimits;
 use App\Pob\IconResolver;
 use App\Support\Planner\PlanItemRules;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * What the jewels of a passive tree must be to be saved. One that carries its item is held
@@ -18,6 +19,9 @@ use App\Support\Planner\PlanItemRules;
  */
 final readonly class TreeJewelRules
 {
+    /** The game's "Basic Jewels": those that affect no passives in a radius. */
+    private const array BASIC_JEWELS = ['Ruby', 'Emerald', 'Sapphire', 'Diamond'];
+
     public function __construct(
         private PlanItemRules $items,
         private IconResolver $icons,
@@ -85,9 +89,8 @@ final readonly class TreeJewelRules
             }
 
             $messages = [
-                ...$this->isJewelSocket((int) $socket) ? [] : ['A jewel goes in a jewel socket only.'],
                 ...$this->isJewel($item) ? $this->items->errors('jewel', $item) : ['A jewel socket holds a jewel only.'],
-                ...$this->isUnique($item) && $this->isSinister((int) $socket) ? ['A Sinister Jewel Socket takes no unique jewel.'] : [],
+                ...array_filter([$this->socketError((int) $socket, $item)]),
             ];
             $limit = $this->limitOf($jewel);
             $count = $counts[$limit['group'] ?? ''] ?? 0;
@@ -102,6 +105,30 @@ final readonly class TreeJewelRules
         }
 
         return $errors;
+    }
+
+    /**
+     * Jewels from outside the editor, made fit to be saved: Path of Building takes any text
+     * for an item, so an item the rules refuse, or that is past what a request may carry,
+     * goes and its jewel stays as text.
+     *
+     * @param  array<array-key, mixed>  $jewels
+     * @param  list<int>  $allocated
+     * @return array<int, array<string, mixed>>
+     */
+    public function savable(array $jewels, array $allocated): array
+    {
+        $jewels = TreeJewels::canonical($jewels);
+        $misshapen = array_map(
+            static fn (string $key): int => (int) explode('.', $key)[1],
+            Validator::make(['jewels' => $jewels], self::shape('jewels'))->errors()->keys(),
+        );
+
+        foreach ([...array_keys($this->errors($jewels, $allocated)), ...$misshapen] as $socket) {
+            unset($jewels[$socket]['item']);
+        }
+
+        return $jewels;
     }
 
     /**
@@ -152,15 +179,28 @@ final readonly class TreeJewelRules
         return ($item['base']['type'] ?? null) === 'unique';
     }
 
-    private function isSinister(int $node): bool
+    /**
+     * Why a node does not take the jewel, or null. One the tree has no more is let be: the
+     * editor drops it with its jewel.
+     *
+     * @param  array<array-key, mixed>  $item
+     */
+    private function socketError(int $node, array $item): ?string
     {
-        return $this->tree->nodes()[$node]['sinister'] ?? false;
-    }
+        $nodes = $this->tree->nodes();
 
-    /** A node the tree has no more is let be: the editor drops it with its jewel. */
-    private function isJewelSocket(int $node): bool
-    {
-        return ($this->tree->nodes()[$node]['kind'] ?? 'jewel') === 'jewel';
+        if (! isset($nodes[$node])) {
+            return null;
+        }
+
+        return match ($nodes[$node]['jewelSocket']) {
+            null => 'A jewel goes in a jewel socket only.',
+            TreeIndex::NON_UNIQUE_JEWELS => $this->isUnique($item) ? 'A Sinister Jewel Socket takes no unique jewel.' : null,
+            TreeIndex::BASIC_JEWELS => $this->isUnique($item) || ! in_array($item['base']['id'] ?? null, self::BASIC_JEWELS, true)
+                ? "{$nodes[$node]['name']} takes a basic jewel only: a Ruby, an Emerald, a Sapphire or a Diamond."
+                : null,
+            default => null,
+        };
     }
 
     /**

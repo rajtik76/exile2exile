@@ -642,6 +642,11 @@ export default function SlotEditor({
                                             slot.basesOnly ? 'base' : 'item'
                                         }
                                         categories={slot.categories}
+                                        refusal={({ id }) =>
+                                            slot.baseIds?.includes(id) === false
+                                                ? 'Does not fit this socket'
+                                                : null
+                                        }
                                         placeholder={
                                             slot.basesOnly
                                                 ? `Find a ${slot.label.toLowerCase()}…`
