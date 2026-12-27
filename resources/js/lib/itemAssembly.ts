@@ -232,7 +232,8 @@ function partName(problem: ItemProblem, mods: ModLines): string {
     switch (problem.part) {
         case 'explicit':
         case 'implicit':
-            return `Modifier "${text ?? problem.id}"`;
+            // One that names a passive has no line of its own.
+            return `Modifier "${text || problem.id}"`;
         case 'enchant':
             return `Enchantment "${text || problem.id}"`;
         case 'qualityType':

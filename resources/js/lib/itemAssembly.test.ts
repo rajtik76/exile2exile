@@ -235,3 +235,19 @@ test('an item with a socket more than its base rolls is an Exceptional one', () 
     expect(problems(2)).toEqual([]);
     expect(problems(3)).toMatchObject([{ part: 'socket', problem: 'limit' }]);
 });
+
+test('a modifier without a line of its own is named by its id', () => {
+    expect(
+        problemMessages(
+            [
+                {
+                    part: 'explicit',
+                    index: 0,
+                    id: 'NotableOverride1',
+                    problem: 'not-rare',
+                },
+            ],
+            { NotableOverride1: { stats: [] } },
+        ),
+    ).toEqual(['Modifier "NotableOverride1" needs a rare item.']);
+});
