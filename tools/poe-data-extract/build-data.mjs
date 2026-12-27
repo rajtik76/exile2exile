@@ -31,9 +31,8 @@ import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
 import { extractSkillPanel } from '@poe2-toolkit/skillpanel-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
-import { uniqueJewelLimits } from './jewel-limits.mjs';
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
-import { buildModCatalogue, buildImplicitMods, buildUniqueMods, modSources } from './mod-catalogue.mjs';
+import { buildModCatalogue, buildImplicitMods, buildUniqueMods, modSources, withRadiusLines } from './mod-catalogue.mjs';
 import { GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
 import { restampData } from './tree/stamp.mjs';
 
@@ -89,7 +88,7 @@ const [tooltips, paperdoll, skillPanel, items, gems, runes, modExtract] = await 
     runExtractor('runes'),
     runExtractor('mods'),
 ]);
-const modData = modExtract.data;
+const modData = withRadiusLines(modExtract.data, tooltips.data.strings);
 
 // The ways mods go on items their spawn weights keep them off: a source naming a mod the
 // data lacks, or no affix, is a stale overlay entry and fails the run.
@@ -117,7 +116,7 @@ const { mods: implicitMods, unresolved: unresolvedImplicits } = buildImplicitMod
 );
 
 // The mods a unique can carry; its definition (Path of Building's mod ids) picks among them.
-const uniqueMods = buildUniqueMods(modData, await source.table('Mods'));
+const uniqueMods = buildUniqueMods(modData);
 
 // The stat descriptions the item tooltip writes rolled mods and socketed augments
 // through (tooltip-core's `[mods, runes]`): the mods only those an item can carry (the
@@ -151,8 +150,6 @@ const corruptions = Object.fromEntries(Object.entries(uniqueMods).filter(([id, m
 writeJson('corruptions', Object.keys(corruptions));
 // Every unique by the name the game shows, with its internal name: what unique data from elsewhere maps to.
 writeJson('uniques', uniqueList(items.data));
-// How many of a unique jewel a passive tree may hold.
-writeJson('jewel_limits', uniqueJewelLimits(await source.table('UniqueJewelLimits'), await source.table('Words')));
 
 // The browser draws the tree's tooltips, so their data ships beside the tree's own
 // JSON; the re-stamp at the end folds it into the cache-busting hash.

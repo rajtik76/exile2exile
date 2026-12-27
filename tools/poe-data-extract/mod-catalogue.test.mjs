@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { appModSources, buildModCatalogue, buildUniqueMods, modSources, toDisplayRolls } from './mod-catalogue.mjs';
+import { appModSources, buildModCatalogue, buildUniqueMods, modSources, toDisplayRolls, withRadiusLines } from './mod-catalogue.mjs';
 
 describe('toDisplayRolls', () => {
     it('takes the range the line shows and keeps the raw value of a roll no line shows', () => {
@@ -134,16 +134,49 @@ describe('buildUniqueMods', () => {
         expect(Object.keys(mods)).toEqual(['UniqueIncreasedMana9', 'UniqueFlask1', 'CorruptionLife1', 'UnveiledLife1']);
     });
 
-    it('says which passives in a radius a mod is for', () => {
-        const mod = { domain: 'Atlas', domainId: 11, generationType: 'Unique', stats: [], rolls: [] };
-        const mods = buildUniqueMods({ Small: mod, Notable: mod, Own: mod }, [
-            { Id: 'Small', RadiusJewelType: 1 },
-            { Id: 'Notable', RadiusJewelType: 2 },
-            { Id: 'Own', RadiusJewelType: 3 },
-        ]);
+});
 
-        expect(mods.Small.radiusPassives).toBe('small');
-        expect(mods.Notable.radiusPassives).toBe('notable');
-        expect(mods.Own).not.toHaveProperty('radiusPassives');
+describe('withRadiusLines', () => {
+    const strings = {
+        ModStatJewelAddToSmall: '[SmallPassive|Small Passive] Skills in Radius also grant {0}',
+        ModStatJewelAddToNotable: 'Notable Passive Skills in Radius also grant {0}',
+    };
+    const mod = (radiusPassives) => ({
+        domain: 'Atlas',
+        domainId: 11,
+        generationType: 'Prefix',
+        stats: ['(2-3)% increased Damage'],
+        statsMarkup: ['(2-3)% increased [Damage]'],
+        rolls: [{ stat: 'damage_+%', min: 2, max: 3 }],
+        ...(radiusPassives ? { radiusPassives } : {}),
+    });
+
+    it('writes the lines of a radius mod as the item shows them, their markup left to the tooltip', () => {
+        const { mods } = buildModCatalogue(withRadiusLines({ Small: mod('small'), Notable: mod('notable'), Own: mod() }, strings));
+        const byId = Object.fromEntries(mods.map((entry) => [entry.id, entry]));
+
+        expect(byId.Small).toMatchObject({
+            stats: ['Small Passive Skills in Radius also grant (2-3)% increased Damage'],
+            statsMarkup: ['(2-3)% increased [Damage]'],
+            radiusPassives: 'small',
+        });
+        expect(byId.Notable.stats).toEqual(['Notable Passive Skills in Radius also grant (2-3)% increased Damage']);
+        expect(byId.Own.stats).toEqual(['(2-3)% increased Damage']);
+        expect(byId.Own).not.toHaveProperty('radiusPassives');
+    });
+
+    it('fails on tooltip data without the sentence', () => {
+        expect(() => withRadiusLines({ Small: mod('small') }, {})).toThrow('no sentence');
+    });
+});
+
+describe('raw rolls', () => {
+    it('say what tooltip-core and item-core read of a roll beside its range', () => {
+        const roll = (extra) => ({ stat: 'a', min: 1, max: 1, displayMin: null, displayMax: null, ...extra });
+        const { mods } = buildModCatalogue({
+            Hidden: { domainId: 11, generationType: 'Prefix', stats: ['Upgrades Radius to Large'], rolls: [roll({ described: false })] },
+        });
+
+        expect(mods[0].rawRolls).toEqual([{ stat: 'a', min: 1, max: 1, described: false }]);
     });
 });

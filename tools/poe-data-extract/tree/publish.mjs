@@ -56,6 +56,12 @@ writeFileSync(
   JSON.stringify(instillableNodes(tree).map(({ skill, name, stats }) => ({ skill, name, stats }))),
 );
 
+// The notables a jewel's mod puts in place of the tree's (Undying Hate), which are not on the tree.
+writeFileSync(
+  fileURLToPath(new URL('jewel-passives.json', PUBLIC)),
+  JSON.stringify(Object.values(tree.jewelPassives ?? {}).map(({ skill, name, stats }) => ({ skill, name, stats }))),
+);
+
 // 2) the node atlases and the jewels' circles: PNG -> webp, + their frame-map JSON. Quality per atlas:
 // the mastery glows are soft (q62), the live icons stay sharp (q72), the thin frame
 // keeps detail (q80). Unallocated nodes reuse the sharp icons dimmed at render time,

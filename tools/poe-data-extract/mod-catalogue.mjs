@@ -9,6 +9,7 @@
 // numeric ranges, prefix/suffix generation type, mutual-exclusion families and the
 // spawn-weight gate the app joins to a base's tags.
 
+import { stripBbcode } from '@poe2-toolkit/gem-extractor';
 import { essenceSources, genesisTreeSources, isDesecrated, liquidEmotionSources } from '@poe2-toolkit/mod-extractor/rolls';
 
 /**
@@ -332,10 +333,54 @@ export function toDisplayRolls(rolls) {
     );
 }
 
-/** A mod's rolls on the raw stat scale, with `scalable` where it is false: a value no quality raises. */
+/**
+ * A mod's rolls on the raw stat scale, with what else tooltip-core and item-core read of one: `scalable` where it is false
+ * (a value no quality raises), `described` where it is false (a stat with no line), `passive` where the value is a
+ * passive's skill id.
+ */
 function rawRollsOf(mod) {
-    return (mod.rolls ?? []).map(({ stat, min, max, scalable }) => ({ stat, min, max, ...(scalable === false ? { scalable } : {}) }));
+    return (mod.rolls ?? []).map(({ stat, min, max, scalable, described, passive }) => ({
+        stat,
+        min,
+        max,
+        ...(scalable === false ? { scalable } : {}),
+        ...(described === false ? { described } : {}),
+        ...(passive === true ? { passive } : {}),
+    }));
 }
+
+/** The game's sentences (`ClientStrings`) for a mod that gives its stats to the passives in a jewel's radius. */
+const RADIUS_SENTENCES = { small: 'ModStatJewelAddToSmall', notable: 'ModStatJewelAddToNotable' };
+
+/**
+ * The mod data with the lines of a radius mod (`radiusPassives`) as the item shows them, "Small Passive Skills in Radius
+ * also grant ...": what the editor shows and an imported line is matched by. `statsMarkup` stays the stat's own line, as
+ * tooltip-core, which reads it first, writes the sentence itself.
+ *
+ * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
+ * @param {Readonly<Record<string, string>>} strings tooltip-extractor's `strings`
+ * @returns {Record<string, import('@poe2-toolkit/mod-extractor').Mod>}
+ */
+export function withRadiusLines(modData, strings) {
+    return Object.fromEntries(
+        Object.entries(modData).map(([id, mod]) => {
+            if (!mod.radiusPassives) {
+                return [id, mod];
+            }
+
+            const sentence = strings[RADIUS_SENTENCES[mod.radiusPassives]];
+
+            if (!sentence) {
+                throw new Error(`no sentence for a mod of the ${mod.radiusPassives} passives in a radius`);
+            }
+
+            return [id, { ...mod, stats: mod.stats.map((line) => stripBbcode(sentence).replace('{0}', () => line)) }];
+        }),
+    );
+}
+
+/** Whether a raw roll says no more than its range. */
+const isPlainRoll = (roll) => Object.keys(roll).length === 3;
 
 /** Whether two roll lists hold the same ranges. */
 function sameRolls(a, b) {
@@ -412,11 +457,13 @@ export function buildModCatalogue(modData, sources = []) {
             rolls: displayRolls,
             // The extractor's own rolls where the display scale differs from them: the
             // item tooltip (tooltip-core) reads values on the raw scale.
-            ...(sameRolls(displayRolls, rawRolls) && rawRolls.every((roll) => roll.scalable !== false) ? {} : { rawRolls }),
+            ...(sameRolls(displayRolls, rawRolls) && rawRolls.every(isPlainRoll) ? {} : { rawRolls }),
             // Its tags by id: what a Catalyst's quality raises it by.
             tagIds: mod.tagIds ?? [],
             // The same lines with the game's keyword links, for the item tooltip.
             statsMarkup: mod.statsMarkup ?? stats,
+            // The passives in a jewel's radius it gives its stats to; the tooltip writes their sentence.
+            ...(mod.radiusPassives ? { radiusPassives: mod.radiusPassives } : {}),
             families: mod.families ?? [],
             spawnWeights: mod.spawnWeights ?? [],
             // The ways it goes on items its spawn weights keep it off (mod-extractor's
@@ -495,9 +542,6 @@ const UNIQUE_GENERATION_TYPES = new Set(['Unique', 'Corrupted']);
  */
 const ITEM_DOMAINS = new Set([1, 2, 10, 11, 13, 28]);
 
-/** `Mods.RadiusJewelType` by its value; 3, on every other mod, is none. */
-const RADIUS_PASSIVES = { 1: 'small', 2: 'notable' };
-
 /**
  * The mods a unique can carry, whole, as mod-extractor writes them: the game's data does not
  * say which unique has which, so a unique's definition (Path of Building's mod ids) picks
@@ -505,19 +549,11 @@ const RADIUS_PASSIVES = { 1: 'small', 2: 'notable' };
  * tooltip draws their lines. Every unique or corruption mod of an item domain, and every
  * desecrated (unveiled) mod.
  *
- * A mod a jewel gives to the passives in its radius says to which (`radiusPassives`,
- * `Mods.RadiusJewelType`): mod-extractor 5.4 does not, a later one does under the same name.
- *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
- * @param {ReadonlyArray<{Id: string, RadiusJewelType?: number}>} modRows the `Mods` table
  * @returns {Record<string, import('@poe2-toolkit/mod-extractor').Mod>}
  */
-export function buildUniqueMods(modData, modRows = []) {
-    const passives = new Map(modRows.flatMap(({ Id, RadiusJewelType }) => (RADIUS_PASSIVES[RadiusJewelType] ? [[Id, RADIUS_PASSIVES[RadiusJewelType]]] : [])));
-
+export function buildUniqueMods(modData) {
     return Object.fromEntries(
-        Object.entries(modData)
-            .filter(([, mod]) => ITEM_DOMAINS.has(mod.domainId) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || isDesecrated(mod)))
-            .map(([id, mod]) => [id, passives.has(id) ? { ...mod, radiusPassives: passives.get(id) } : mod]),
+        Object.entries(modData).filter(([, mod]) => ITEM_DOMAINS.has(mod.domainId) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || isDesecrated(mod))),
     );
 }
