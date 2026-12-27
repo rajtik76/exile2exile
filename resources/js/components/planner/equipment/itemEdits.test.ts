@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { emptyItem } from '@/components/planner/equipment/displayItem';
 import type { PlanReference } from '@/lib/planReferences';
 import type { ItemMod, ItemPlan } from '@/types/planner';
 import {
@@ -328,4 +329,17 @@ test('an item that is no longer rare loses Sanctified, a rare one keeps it', () 
     expect(normalizeItem({ ...sanctified, rarity: 'magic' }).sanctified).toBe(
         false,
     );
+});
+
+test('another base takes the name of the old one away, the first pick keeps a typed one', () => {
+    const imported = {
+        ...emptyItem(),
+        name: 'Megalomaniac',
+        base: { type: 'unique' as const, id: 'Megalomaniac' },
+    };
+
+    expect(withBasePicked(imported, reference()).name).toBe('');
+    expect(
+        withBasePicked({ ...emptyItem(), name: 'My Vest' }, reference()).name,
+    ).toBe('My Vest');
 });

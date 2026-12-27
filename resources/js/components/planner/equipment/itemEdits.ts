@@ -52,9 +52,15 @@ export function withBasePicked(
     item: ItemPlan,
     picked: PlanReference,
 ): ItemPlan {
+    const isSwap =
+        item.base !== null &&
+        (item.base.type !== picked.type || item.base.id !== picked.id);
+
     return {
         ...item,
         base: { type: picked.type as 'base' | 'unique', id: picked.id },
+        // The name was the old one's: an import gives a unique its own as one.
+        name: isSwap ? '' : item.name,
         // A new base starts on its first row, its implicits unrolled.
         baseVariant: null,
         implicits: [],
