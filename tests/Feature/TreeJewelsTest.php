@@ -40,6 +40,7 @@ beforeEach(function () {
         ],
     ]);
 
+    fakePobUniquesRoot();
     $unique = fn (string $name, string $base): array => ['unique' => $name, 'base' => $base, 'explicits' => [['text' => 'A line of its own']]];
     app(PobUniqueStore::class)->write([$unique('Red Nightmare', 'Ruby'), $unique('Plain Band', 'Iron Ring')], 'test');
 });
