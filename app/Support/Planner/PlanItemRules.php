@@ -49,6 +49,7 @@ final readonly class PlanItemRules
             "{$item}.enchants.*.values" => ['nullable', 'array', 'max:8'],
             "{$item}.enchants.*.values.*" => ['numeric', 'between:'.self::MOD_VALUE_BOUNDS],
             "{$item}.baseVariant" => ['nullable', 'string', 'max:80'],
+            "{$item}.wornAs" => ['nullable', 'string', 'max:80'],
             // The jewels in an item's jewel sockets: each empty, or a jewel base with its
             // affixes, the same frozen snapshots as an item's `stats`.
             "{$item}.jewels" => ['nullable', 'array', 'max:6'],
@@ -343,12 +344,17 @@ final readonly class PlanItemRules
             return [];
         }
 
-        $definition = $this->icons->uniqueDefinition($base['id']);
+        $wornAs = is_string($item['wornAs'] ?? null) && $item['wornAs'] !== '' ? $item['wornAs'] : null;
+        $definition = $this->icons->uniqueDefinition($base['id'], $wornAs);
         $uniqueMods = is_array($item['uniqueMods'] ?? null) ? array_values($item['uniqueMods']) : [];
         $picks = is_array($item['picks'] ?? null) ? $item['picks'] : [];
 
         if ($definition === null) {
             return $uniqueMods === [] ? [] : ['A unique item with no known mods carries modifiers.'];
+        }
+
+        if ($wornAs !== null && $definition['base'] !== $wornAs) {
+            return ["This item does not turn into {$wornAs}."];
         }
 
         if (UniquePicks::valid($picks, $definition) != $picks) {

@@ -6,7 +6,11 @@
  * raw, as item-core does.
  */
 
-import { newUnique, uniqueLines } from '@poe2-toolkit/item-core';
+import {
+    itemDefinition,
+    newUnique,
+    uniqueLines,
+} from '@poe2-toolkit/item-core';
 import type {
     CoreAugment,
     CoreBase,
@@ -121,6 +125,35 @@ export function pickedLine(
 }
 
 /**
+ * The definition an item of the unique is read by: its own, or on Fists of Stone the one its
+ * gloves have there (item-core's `itemDefinition`).
+ */
+export function wornDefinition(
+    { wornAs }: Pick<ItemPlan, 'wornAs'>,
+    data: UniqueData,
+): UniqueDefinition {
+    const [definition] = data.uniques;
+
+    return (
+        (wornAs &&
+            itemDefinition(data, {
+                unique: definition.unique,
+                base: wornAs,
+            })) ||
+        definition
+    );
+}
+
+/** The bases the unique turns into on a Martial Artist, by name; none for one that is no gloves. */
+export function transformedBases(
+    reference: PlanReference | undefined,
+): string[] {
+    return Object.entries(reference?.baseItems ?? {}).flatMap(
+        ([name, { unmodifiable }]) => (unmodifiable ? [name] : []),
+    );
+}
+
+/**
  * The planned unique as item-core holds it: its definition at its options picked, each
  * mod at the values the plan stores for it (the top of its range where it stores none,
  * or values of another count of rolls), its quality, corruption and the augments in its
@@ -131,12 +164,12 @@ export function uniqueInstance(
     data: UniqueData,
     sockets: (string | null)[] = [],
 ): ItemInstance | null {
-    const [definition] = data.uniques;
+    const definition = wornDefinition(item, data);
     let instance: ItemInstance;
 
     try {
         instance = newUnique(
-            data,
+            { ...data, uniques: [definition] },
             definition.unique,
             validPicks(definition, item.picks),
         );
@@ -420,7 +453,7 @@ export function uniqueRows(
         return [];
     }
 
-    const [definition] = data.uniques;
+    const definition = wornDefinition(item, data);
     const lines = uniqueLines(definition, validPicks(definition, item.picks));
     const all = [...lines.implicits, ...lines.explicits];
     const modRows = instanceUniqueMods(instance).flatMap(

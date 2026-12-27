@@ -106,6 +106,12 @@ export interface ItemPlan {
     rarity: ItemRarity;
     base: ItemRef | null;
     /**
+     * The base a unique pair of gloves turned into on a Martial Artist (Way of the Stonefist):
+     * Fists of Stone or its Runeforged one, its mods the transformed ones. Absent for an item
+     * as it dropped.
+     */
+    wornAs?: string;
+    /**
      * The row of its base's name it is (item-extractor's `baseVariants`: a Two-Stone Ring of
      * its own resistances, a Shrine Sceptre of Purity of Ice), by the row's id; absent or null
      * for the base itself. A unique's row is its definition's.

@@ -19,6 +19,9 @@ final class UniqueModCatalog
      */
     private ?array $all = null;
 
+    /** @var array<string, string>|null */
+    private ?array $transformed = null;
+
     public function __construct(private readonly GameDataStore $store) {}
 
     /**
@@ -43,6 +46,20 @@ final class UniqueModCatalog
         }
 
         return $mods;
+    }
+
+    /**
+     * The mods of Fists of Stone by the id of the ordinary one each takes the place of
+     * (mod-extractor's `transformedFrom`).
+     *
+     * @return array<string, string>
+     */
+    public function transformed(): array
+    {
+        return $this->transformed ??= $this->store->remembered('transformed_mods', fn (): array => array_flip(array_filter(
+            array_map(static fn (array $mod): ?string => $mod['transformedFrom'] ?? null, $this->store->load('ggpk/unique_mods.json')),
+            is_string(...),
+        )));
     }
 
     /**

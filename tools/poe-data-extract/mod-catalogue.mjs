@@ -10,7 +10,7 @@
 // spawn-weight gate the app joins to a base's tags.
 
 import { stripBbcode } from '@poe2-toolkit/gem-extractor';
-import { essenceSources, genesisTreeSources, isDesecrated, liquidEmotionSources } from '@poe2-toolkit/mod-extractor/rolls';
+import { countedMod, essenceSources, genesisTreeSources, isDesecrated, liquidEmotionSources, stonefistSources } from '@poe2-toolkit/mod-extractor/rolls';
 
 /**
  * The mod domains (`Mod.domainId`, `Mods.Domain`) the planner offers as explicit affixes:
@@ -23,73 +23,6 @@ import { essenceSources, genesisTreeSources, isDesecrated, liquidEmotionSources 
  * optional.
  */
 const AFFIX_DOMAINS = new Set([1, 2, 11]);
-
-/**
- * The `HandWraps*` mod family (elemental "gained as extra" damage, onslaught chance,
- * crit chance, resistances, attributes, life/mana, local defenses, leech, rarity) is
- * GGG's affix pool for Runeforged gloves - confirmed against a real Runeforged Fists
- * of Stone item (PoB headless import, all 9 disputed lines `recognised=true`) and
- * against PoB's own ModItem.lua, which matches this exact family by text. Every tier
- * carries `SpawnWeight_Tags: [0], SpawnWeight_Values: [0]` in the GGPK export - GGG
- * ships the pool with zero natural weight everywhere, the same data PoB itself sees
- * (its `weightVal = {0}`), and PoB never applies the weight gate on import (it parses
- * item text against the full ModItem.lua dictionary regardless of weight). Nothing in
- * the extracted tables (SpawnWeight_Tags/Values, GenerationWeights, EssenceMods,
- * Expedition2*, .it metadata) ties the family to a base by any other route.
- *
- * This is a curated, hand-verified exception to "mod values are GGPK-only": only the
- * pool -> base ASSOCIATION is manual here (GGPK carries none), every roll range and
- * rendered line still comes straight from GGPK. It ships as a mod-extractor `ModSource`
- * (see {@link appModSources}): class `Gloves` AND the `runeforged` tag. The tag alone
- * is not enough: `runeforged` is shared across every equipment class (Runeforged Rusted
- * Cuirass, a body armour, carries it too - see Expedition2VerisiumCrafts, which converts
- * ordinary bases of any class to their Runeforged counterpart via Verisium).
- *
- * Excluded from this pool (each is its own mechanism, not a runeforged-gloves affix):
- * `HandWrapsAbyssMod*` (Abyss jewel socket mods), `HandWrapsDecayInfluence*` (Decay
- * influence), `HandWrapsMarksmanInfluence*` (Marksman ascendancy influence),
- * `HandWrapsUnique*`/other `Unique`-generation entries (unique-item-only or base
- * implicits, never craftable affixes), and `HandWrapsEssence*` (a separate craft-only
- * bucket, an essence's source: `essenceSources`).
- */
-const RUNEFORGED_TAG = 'runeforged';
-const RUNEFORGED_HANDWRAPS_EXCLUDE_PREFIX = [
-    'HandWrapsAbyssMod',
-    'HandWrapsDecayInfluence',
-    'HandWrapsMarksmanInfluence',
-    'HandWrapsUnique',
-];
-const RUNEFORGED_HANDWRAPS_EXCLUDE_ID = new Set([
-    'HandWrapsAddedLightningDamageWhileUnarmedUniqueGloves_1',
-    'HandWrapsBaseUnarmedCriticalStrikeChanceUnique__2',
-    'HandWrapsDemigodIncreasedSkillSpeed1',
-    'HandWrapsImplicitLocalBaseEvasionAndEnergyShieldPerLevel',
-    'HandWrapsImplicitLocalBaseEvasionEnergyShieldAndWardPerLevel',
-    'HandWrapsImplicitLocalCopyPlayerLevelValue',
-    'HandWrapsThunderfistUnique__1',
-    'HandWrapsEssenceGoldDropped1',
-    'HandWrapsEssenceLightningRecoupLife1',
-    'HandWrapsEssenceLocalRuneAndSoulCoreEffect1',
-]);
-
-/**
- * True for a `HandWraps*` mod id that belongs to the curated runeforged-gloves pool
- * (see {@link RUNEFORGED_TAG} above).
- *
- * @param {string} id
- * @returns {boolean}
- */
-function isRuneforgedHandWrapsMod(id) {
-    if (!id.startsWith('HandWraps')) {
-        return false;
-    }
-
-    if (RUNEFORGED_HANDWRAPS_EXCLUDE_PREFIX.some((prefix) => id.startsWith(prefix))) {
-        return false;
-    }
-
-    return !RUNEFORGED_HANDWRAPS_EXCLUDE_ID.has(id);
-}
 
 /**
  * The `Alloy*` mod family turned out to need no overlay at all: it is a
@@ -172,18 +105,12 @@ const ALLOY_VERIFIED_ITEM_CLASSES = {
  *   (`HandWrapsMarksmanInfluenceCriticalHitChance1..3`) -> Shield (specifically the
  *   `str_dex_shield`-tagged "Targe" shield bases), confirmed on a live listing -
  *   matches the `str_dex_shield` tag a stat-FK co-occurrence guess had suggested.
- *   Despite the `HandWraps...MarksmanInfluence` id prefix (normally the excluded
- *   Marksman-ascendancy-influence mechanism, see {@link RUNEFORGED_HANDWRAPS_EXCLUDE_PREFIX}),
- *   this family's own donors (`ReducedExtraDamageFromCrits1..5`) are unrelated,
- *   unambiguous, real-weight Shield mods - the shared id prefix is coincidental
- *   naming, not evidence of the Marksman mechanism.
+ *   A `HandWraps*` mod is one of Fists of Stone (`stonefistSources`): the shield has it too,
+ *   by that listing alone.
  * - "Leech #% of Physical Attack Damage as Life" (`HandWrapsDecayInfluenceLeechAmount1`)
- *   -> Gloves AND Ring, both confirmed on live listings with an explicit tier-tagged
- *   mod line (not just header stats) - Belt and Boots were checked and ruled out
- *   (0 results), Amulet too. Despite the `HandWraps...DecayInfluence` id prefix
- *   (normally the excluded Decay-influence mechanism, see
- *   {@link RUNEFORGED_HANDWRAPS_EXCLUDE_PREFIX}), same reasoning as the Marksman
- *   case above - the shared prefix is coincidental naming.
+ *   -> Ring, confirmed on a live listing with an explicit tier-tagged mod line (not just
+ *   header stats) - Belt, Boots and Amulet were checked and ruled out (0 results). The
+ *   gloves seen with it are Fists of Stone.
  */
 const TRADE_VERIFIED_SOURCE = {
     LifeLeechPermyriadLocalEssence1: [['Warstaff', 'warstaff']],
@@ -266,27 +193,19 @@ const TRADE_VERIFIED_SOURCE = {
     HandWrapsMarksmanInfluenceCriticalHitChance1: [['Shield', 'str_dex_shield']],
     HandWrapsMarksmanInfluenceCriticalHitChance2: [['Shield', 'str_dex_shield']],
     HandWrapsMarksmanInfluenceCriticalHitChance3: [['Shield', 'str_dex_shield']],
-    HandWrapsDecayInfluenceLeechAmount1: [['Gloves', 'gloves'], ['Ring', 'ring']],
+    HandWrapsDecayInfluenceLeechAmount1: [['Ring', 'ring']],
 };
 /**
  * The ways the app knows mods go on items their spawn weights keep them off, as
- * mod-extractor's `ModSource`s (`addableMods`' and item-core's `data.modSources`): the
- * runeforged-gloves pool, the Alloy patches and the trade-verified mods above. The
- * essences', the genesis tree's and the Liquid Emotions' come from the data.
+ * mod-extractor's `ModSource`s (`addableMods`' and item-core's `data.modSources`): the Alloy
+ * patches and the trade-verified mods above. The essences', the genesis tree's, the Liquid
+ * Emotions' and Fists of Stone's (a Martial Artist's gloves) come from the data.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @returns {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]}
  */
 export function appModSources(modData) {
     const sources = [];
-
-    // The pool is found by its ids, so only its affixes: a `HandWraps*` mod of another
-    // generation type (an unarmed skill's own) is no affix any item takes.
-    for (const [id, mod] of Object.entries(modData)) {
-        if (isRuneforgedHandWrapsMod(id) && (mod.generationType === 'Prefix' || mod.generationType === 'Suffix')) {
-            sources.push({ mod: id, itemClasses: ['Gloves'], tags: [RUNEFORGED_TAG], source: 'Path of Building (Runeforged gloves)' });
-        }
-    }
 
     for (const [id, sibling] of Object.entries(ALLOY_TIER_SIBLING_ITEM_CLASSES)) {
         sources.push({ mod: id, itemClasses: modData[sibling]?.essenceItemClasses ?? [], source: `tier sibling of ${sibling}` });
@@ -306,13 +225,13 @@ export function appModSources(modData) {
 }
 
 /**
- * Every source of the mods the catalogue carries: the data's (the essences', the genesis tree's, the Liquid Emotions') and the app's.
+ * Every source of the mods the catalogue carries: the data's (the essences', the genesis tree's, the Liquid Emotions', Fists of Stone's) and the app's.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @returns {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]}
  */
 export function modSources(modData) {
-    return [...essenceSources(modData), ...genesisTreeSources(modData), ...liquidEmotionSources(modData), ...appModSources(modData)];
+    return [...essenceSources(modData), ...genesisTreeSources(modData), ...liquidEmotionSources(modData), ...stonefistSources(modData), ...appModSources(modData)];
 }
 
 /**
@@ -422,6 +341,8 @@ export function buildModCatalogue(modData, sources = []) {
 
         const rawRolls = rawRollsOf(mod);
         const stats = mod.stats ?? [];
+        // A mod of Fists of Stone counts among an item's affixes as the ordinary one it takes the place of.
+        const counted = countedMod(modData, mod);
 
         // A mod the stat-description renderer produced no line for is unusable: the
         // picker would show an empty row and the import could never match its text.
@@ -441,7 +362,7 @@ export function buildModCatalogue(modData, sources = []) {
             domain: mod.domain,
             domainId: mod.domainId ?? null,
             group: mod.group ?? null,
-            type: mod.generationType === 'Prefix' ? 'prefix' : 'suffix',
+            type: counted.generationType === 'Prefix' ? 'prefix' : 'suffix',
             tier: mod.tier ?? null,
             level: mod.level ?? 0,
             // The lowest item level it goes on at, which its level need not be (an abyss mod's is 1).
@@ -464,7 +385,7 @@ export function buildModCatalogue(modData, sources = []) {
             statsMarkup: mod.statsMarkup ?? stats,
             // The passives in a jewel's radius it gives its stats to; the tooltip writes their sentence.
             ...(mod.radiusPassives ? { radiusPassives: mod.radiusPassives } : {}),
-            families: mod.families ?? [],
+            families: counted.families ?? [],
             spawnWeights: mod.spawnWeights ?? [],
             // The ways it goes on items its spawn weights keep it off (mod-extractor's
             // `ModSource`s without the id they are listed under): an essence's, the app's.
@@ -526,6 +447,8 @@ export function buildImplicitMods(items, modData) {
                 statsMarkup: mod.statsMarkup ?? mod.stats ?? [],
                 rolls: rawRollsOf(mod),
                 tagIds: mod.tagIds ?? [],
+                // What tells Fists of Stone from any other base (item-core's `isTransformed`).
+                ...(mod.transformedFrom !== undefined ? { transformedFrom: mod.transformedFrom } : {}),
             };
         }
     }

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { emptyItem } from '@/components/planner/equipment/displayItem';
+import { CARESS } from '@/components/planner/transformedGloves.fixture';
 import type { PlanReference } from '@/lib/planReferences';
 import type { ItemMod, ItemPlan } from '@/types/planner';
 import {
@@ -16,6 +17,7 @@ import {
     jewelAsItem,
     withJewel,
     withPicks,
+    withWornAs,
 } from './itemEdits';
 
 function item(overrides: Partial<ItemPlan> = {}): ItemPlan {
@@ -293,6 +295,26 @@ test('picking a new base starts on its first options', () => {
     );
 
     expect(picked.picks).toEqual({});
+});
+
+test('gloves turned into Fists of Stone and back start on the mods they have there', () => {
+    const own = item({
+        rarity: 'unique',
+        base: { type: 'unique', id: 'Caress' },
+        uniqueMods: [{ id: 'Speed', values: [12] }],
+    });
+    const worn = withWornAs(own, 'Fists of Stone', CARESS);
+
+    expect(worn).toMatchObject({ wornAs: 'Fists of Stone', uniqueMods: [] });
+    expect(
+        withWornAs(
+            { ...worn, uniqueMods: [{ id: 'HandWrapsSpeed', values: [7] }] },
+            undefined,
+            CARESS,
+        ),
+    ).toMatchObject({ wornAs: undefined, uniqueMods: [] });
+    // Another item is worn as it is.
+    expect(withBasePicked(worn, reference()).wornAs).toBeUndefined();
 });
 
 test('a jewel goes in its socket by index, and taking out the last drops the trailing empty sockets', () => {

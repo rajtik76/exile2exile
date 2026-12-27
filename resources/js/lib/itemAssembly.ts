@@ -46,9 +46,11 @@ function assembleMod(mod: ModInfo): AssembleMod | null {
 /** An item as item-core holds it, as the parts it is put together from. */
 export function itemParts(instance: ItemInstance): ItemParts {
     return {
+        // A unique's base too: gloves on Fists of Stone are read by their transformed mods.
+        base: instance.base,
         ...(instance.unique !== undefined
             ? { unique: instance.unique, picks: instance.picks }
-            : { base: instance.base, rarity: instance.rarity }),
+            : { rarity: instance.rarity }),
         ...(instance.itemLevel !== undefined
             ? { itemLevel: instance.itemLevel }
             : {}),

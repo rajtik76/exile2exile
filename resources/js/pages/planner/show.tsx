@@ -4,6 +4,7 @@ import {
     useLiveGameVersion,
     versionedEyebrow,
 } from '@/components/build/GameVersion';
+import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
 import FilterPanel from '@/components/planner/FilterPanel';
 import type {
     FilterCategoryPayload,
@@ -259,72 +260,81 @@ export default function PlannerShow({
                                 />
                             )}
 
-                            <SocketedSupportsProvider
-                                groups={section.gems.groups ?? []}
+                            <CharacterLevelProvider
+                                value={section.gems.characterLevel ?? null}
                             >
-                                <div className="flex flex-col gap-6">
-                                    {SECTION_KEYS.map((key) => (
-                                        <ReadSection
-                                            key={`${sectionKey}:${key}`}
-                                            sectionKey={key}
-                                            build={build}
-                                            group={section[key]}
-                                            visual={
-                                                // Paper-doll and the passive tree always draw -
-                                                // an empty build reads as an unfilled slot grid /
-                                                // unallocated tree, never a hidden section. Gems
-                                                // only appear once a group exists.
-                                                key === 'tree' ? (
-                                                    <PlannerTree
-                                                        editable={false}
-                                                        build={build}
-                                                        allocation={
-                                                            section.tree
-                                                                .allocation ??
-                                                            emptyAllocation()
-                                                        }
-                                                        onFullscreenChange={
-                                                            setTreeFullscreen
-                                                        }
-                                                    />
-                                                ) : key === 'items' ? (
-                                                    <ReadEquipment
-                                                        slots={
-                                                            section.items
-                                                                .slots ?? {}
-                                                        }
-                                                        tree={section.tree}
-                                                        stored={
-                                                            phaseEquipments[
-                                                                sectionKey
-                                                            ]
-                                                        }
-                                                    />
-                                                ) : key === 'gems' &&
-                                                  (section.gems.groups
-                                                      ?.length ?? 0) > 0 ? (
-                                                    <PlannerGems
-                                                        editable={false}
-                                                        ascendancy={ascendancy}
-                                                        ascendancySkills={
-                                                            ascendancySkills
-                                                        }
-                                                        itemSkills={itemSkills}
-                                                        characterLevel={
-                                                            section.gems
-                                                                .characterLevel
-                                                        }
-                                                        groups={
-                                                            section.gems
-                                                                .groups ?? []
-                                                        }
-                                                    />
-                                                ) : undefined
-                                            }
-                                        />
-                                    ))}
-                                </div>
-                            </SocketedSupportsProvider>
+                                <SocketedSupportsProvider
+                                    groups={section.gems.groups ?? []}
+                                >
+                                    <div className="flex flex-col gap-6">
+                                        {SECTION_KEYS.map((key) => (
+                                            <ReadSection
+                                                key={`${sectionKey}:${key}`}
+                                                sectionKey={key}
+                                                build={build}
+                                                group={section[key]}
+                                                visual={
+                                                    // Paper-doll and the passive tree always draw -
+                                                    // an empty build reads as an unfilled slot grid /
+                                                    // unallocated tree, never a hidden section. Gems
+                                                    // only appear once a group exists.
+                                                    key === 'tree' ? (
+                                                        <PlannerTree
+                                                            editable={false}
+                                                            build={build}
+                                                            allocation={
+                                                                section.tree
+                                                                    .allocation ??
+                                                                emptyAllocation()
+                                                            }
+                                                            onFullscreenChange={
+                                                                setTreeFullscreen
+                                                            }
+                                                        />
+                                                    ) : key === 'items' ? (
+                                                        <ReadEquipment
+                                                            slots={
+                                                                section.items
+                                                                    .slots ?? {}
+                                                            }
+                                                            tree={section.tree}
+                                                            stored={
+                                                                phaseEquipments[
+                                                                    sectionKey
+                                                                ]
+                                                            }
+                                                        />
+                                                    ) : key === 'gems' &&
+                                                      (section.gems.groups
+                                                          ?.length ?? 0) > 0 ? (
+                                                        <PlannerGems
+                                                            editable={false}
+                                                            ascendancy={
+                                                                ascendancy
+                                                            }
+                                                            ascendancySkills={
+                                                                ascendancySkills
+                                                            }
+                                                            itemSkills={
+                                                                itemSkills
+                                                            }
+                                                            characterLevel={
+                                                                section.gems
+                                                                    .characterLevel
+                                                            }
+                                                            groups={
+                                                                section.gems
+                                                                    .groups ??
+                                                                []
+                                                            }
+                                                        />
+                                                    ) : undefined
+                                                }
+                                            />
+                                        ))}
+                                    </div>
+                                </SocketedSupportsProvider>
+                            </CharacterLevelProvider>
 
                             <div className="mt-12 flex flex-wrap items-center gap-4 border-t border-[var(--pl-divider)] pt-6">
                                 <p className="pl-text-sm text-[var(--pl-muted)]">

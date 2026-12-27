@@ -2,9 +2,10 @@ import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { AugmentSocket } from '@poe2-toolkit/tooltip-core';
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCharacterLevel } from '@/components/planner/CharacterLevelContext';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { useGemTooltip } from '@/lib/gemTooltip';
-import { withQualityType, withRawValues } from '@/lib/itemTooltip';
+import { wearerOf, withQualityType, withRawValues } from '@/lib/itemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
@@ -368,6 +369,7 @@ export function ItemCard({
     /** The game's pin button (`useTooltipPin()`'s `pinned` and `toggle`); none without it. */
     pin?: { pinned: boolean; onToggle: () => void };
 }) {
+    const characterLevel = useCharacterLevel();
     const tooltipData = useTooltipData();
     const descriptions = useStatDescriptions();
     const qualityTypes = useQualityTypes(item.tooltip.qualityKey !== undefined);
@@ -389,6 +391,7 @@ export function ItemCard({
                         descriptions,
                     ),
                     descriptions,
+                    ...wearerOf(item.tooltip, characterLevel),
                     advanced,
                     modLadders: modLadders ?? undefined,
                     bones: bones ?? undefined,
@@ -402,6 +405,7 @@ export function ItemCard({
         }
     }, [
         item.tooltip,
+        characterLevel,
         tooltipData,
         descriptions,
         qualityTypes,

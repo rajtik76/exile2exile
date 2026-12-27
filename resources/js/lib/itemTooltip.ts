@@ -375,6 +375,19 @@ export function itemEnchants(
     return { enchants, mods, passives };
 }
 
+/**
+ * The character who wears an item whose defences go by their level, Fists of Stone; nothing
+ * for any other item. The plan has no attributes, and such an item requires none.
+ */
+export function wearerOf(
+    { item }: Pick<ItemTooltipInput, 'item'>,
+    level: number | null,
+): Pick<ItemTooltipInput, 'character'> {
+    return item.unmodifiable && level !== null
+        ? { character: { level, str: 0, dex: 0, int: 0 } }
+        : {};
+}
+
 /** The tooltip-core input with the kind of its quality, plain quality until its data is there. */
 export function withQualityType(
     { qualityKey, ...source }: ItemTooltipSource,

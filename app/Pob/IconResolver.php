@@ -15,6 +15,7 @@ use App\Pob\GameData\ReferenceResolver;
 use App\Pob\GameData\RolledStatLines;
 use App\Pob\GameData\RuneCatalog;
 use App\Pob\GameData\StatLineFormats;
+use App\Pob\GameData\TransformedGloves;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\GameData\VariableJewels;
@@ -60,6 +61,8 @@ final readonly class IconResolver
 
     private JewelLimits $jewelLimits;
 
+    private TransformedGloves $transformedGloves;
+
     private ReferenceResolver $references;
 
     private RolledStatLines $rolledStatLines;
@@ -93,6 +96,7 @@ final readonly class IconResolver
         $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems, new VariableJewels($store, $this->notables, $this->gems, $this->uniqueMods), new PickedRollLines($this->uniqueMods));
         $this->enchants = new EnchantCatalog($store, $this->uniqueMods);
         $this->jewelLimits = new JewelLimits($this->items);
+        $this->transformedGloves = new TransformedGloves($this->items, $this->uniqueMods);
         $this->rolledStatLines = new RolledStatLines($store);
         $this->statLineFormats = new StatLineFormats($store);
         $this->references = new ReferenceResolver(
@@ -104,6 +108,7 @@ final readonly class IconResolver
             $this->uniqueMods,
             $this->enchants,
             $this->jewelLimits,
+            $this->transformedGloves,
         );
     }
 
@@ -520,13 +525,24 @@ final readonly class IconResolver
     }
 
     /**
-     * A unique's definition (see {@see UniqueCatalog::find}), null when neither list has it.
+     * A unique's definition (see {@see UniqueCatalog::find}), null when neither list has it; of
+     * gloves worn as Fists of Stone (`$wornAs`) the one they have there ({@see TransformedGloves}).
      *
      * @return array<string, mixed>|null
      */
-    public function uniqueDefinition(string $key): ?array
+    public function uniqueDefinition(string $key, ?string $wornAs = null): ?array
     {
-        return $this->uniques->find($key);
+        $definition = $this->uniques->find($key);
+
+        return $definition !== null && $wornAs !== null && $this->transformedGloves->fits($definition, $wornAs)
+            ? $this->transformedGloves->definition($definition, $wornAs)
+            : $definition;
+    }
+
+    /** Whether a base is Fists of Stone or its Runeforged one (see {@see TransformedGloves}). */
+    public function isTransformedBase(?string $baseType): bool
+    {
+        return $this->items->isTransformed($baseType);
     }
 
     /**

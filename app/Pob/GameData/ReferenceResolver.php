@@ -30,6 +30,7 @@ final readonly class ReferenceResolver
         private UniqueModCatalog $uniqueMods,
         private EnchantCatalog $enchants,
         private JewelLimits $jewelLimits,
+        private TransformedGloves $transformedGloves,
     ) {}
 
     /**
@@ -351,6 +352,8 @@ final readonly class ReferenceResolver
         $category = $this->items->category($art);
         $definition = $this->uniques->find($key);
         $mods = $definition !== null ? $this->uniqueMods->mods(UniqueModCatalog::idsOf($definition)) : [];
+        // Gloves, as a Martial Artist wears them.
+        $worn = $this->transformedGloves->of($definition);
         $base = $this->uniques->baseType($key);
         $gems = $this->skillGems($definition);
         $explicits = UniqueLines::text($definition, $mods, $gems, 'explicits');
@@ -370,7 +373,7 @@ final readonly class ReferenceResolver
             'twoHanded' => $this->items->isTwoHanded($art),
             'implicits' => UniqueLines::text($definition, $mods, $gems, 'implicits'),
             'definition' => $definition,
-            'uniqueMods' => $mods,
+            'uniqueMods' => $worn['mods'] === [] ? $mods : [...$mods, ...$this->uniqueMods->mods($worn['mods'])],
             // The passives its lines name by id (From Nothing's keystones): tooltip-core's `data.passives`.
             'passives' => self::namedPassives($definition, $mods),
             // The gems its definition's skill lines name (tooltip-core's `data.gems`).
@@ -389,7 +392,7 @@ final readonly class ReferenceResolver
             'implicitMods' => $this->items->implicitMods($base),
             // What poe2-toolkit builds the unique from: the bases its options put it on
             // (its definition's first), and its own entry (its flavour and art).
-            'baseItems' => $this->baseItems($definition),
+            'baseItems' => [...$this->baseItems($definition), ...array_filter(array_combine($worn['bases'], array_map($this->items->tooltipItem(...), $worn['bases'])))],
             'uniqueItem' => $this->items->tooltipItem($key),
             // How many of a unique jewel a passive tree may hold.
             'jewelLimit' => $this->jewelLimits->of($key, $base),

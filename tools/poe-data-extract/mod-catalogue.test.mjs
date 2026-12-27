@@ -79,10 +79,19 @@ describe('buildModCatalogue', () => {
 describe('appModSources', () => {
     const mod = { domain: 'Item', domainId: 1, generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }] };
 
-    it('puts the runeforged-gloves pool on gloves that carry the runeforged tag', () => {
-        expect(appModSources({ HandWrapsAddedColdDamage9: mod, HandWrapsAbyssMod1: mod }).filter((source) => source.mod.startsWith('HandWraps') && source.tags?.includes('runeforged'))).toEqual([
-            { mod: 'HandWrapsAddedColdDamage9', itemClasses: ['Gloves'], tags: ['runeforged'], source: 'Path of Building (Runeforged gloves)' },
-        ]);
+    it('puts a mod of Fists of Stone on them alone, counted as the ordinary one', () => {
+        const affix = (generationType, family, more = {}) => ({ ...mod, generationType, families: [family], stats: ['A line'], rolls: [], ...more });
+        const data = {
+            IncreasedLife1: affix('Prefix', 'Life'),
+            HandWrapsIncreasedLife1: affix('Suffix', 'Other', { transformedFrom: 'IncreasedLife1' }),
+        };
+        const { mods } = buildModCatalogue(data, modSources(data).filter((source) => source.mod in data));
+
+        expect(mods.find(({ id }) => id === 'HandWrapsIncreasedLife1')).toMatchObject({
+            type: 'prefix',
+            families: ['Life'],
+            sources: [{ itemClasses: ['Gloves'], bases: ['Fists of Stone', 'Runeforged Fists of Stone'] }],
+        });
     });
 
     it('puts a mod the genesis tree crafts on the jewellery its weights name', () => {

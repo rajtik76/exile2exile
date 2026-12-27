@@ -35,12 +35,13 @@ final readonly class UniqueModMatcher
      * @param  list<string>  $rawLines
      * @param  bool  $clamp  whether a value outside its roll is kept within it (a stored line of
      *                       an older version) or kept as shown (a real item's)
+     * @param  ?string  $wornAs  the base a Martial Artist's gloves turned into, null for an item on its own
      * @param  array<string, list<list<string>>>  $marks  the marks the item's text gives its lines (see {@see ModMarks})
      * @return array{mods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, unmatched: list<string>}
      */
-    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = []): array
+    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = [], ?string $wornAs = null): array
     {
-        $definition = $this->icons->uniqueDefinition($unique);
+        $definition = $this->icons->uniqueDefinition($unique, $wornAs);
 
         if ($definition === null) {
             return ['mods' => [], 'unmatched' => []];
@@ -305,9 +306,9 @@ final readonly class UniqueModMatcher
      * @param  list<string>  $rawLines
      * @return array<string, string>
      */
-    public function inferPicks(string $unique, array $picks, array $rawLines): array
+    public function inferPicks(string $unique, array $picks, array $rawLines, ?string $wornAs = null): array
     {
-        $definition = $this->icons->uniqueDefinition($unique);
+        $definition = $this->icons->uniqueDefinition($unique, $wornAs);
 
         if ($definition === null) {
             return $picks;

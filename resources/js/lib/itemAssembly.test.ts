@@ -1,6 +1,7 @@
 import type { Bone } from '@poe2-toolkit/mod-extractor/rolls';
 import { expect, test } from 'vitest';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
+import { CARESS } from '@/components/planner/transformedGloves.fixture';
 import { itemProblems, problemMessages } from '@/lib/itemAssembly';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import { refKey } from '@/lib/planReferences';
@@ -250,4 +251,23 @@ test('a modifier without a line of its own is named by its id', () => {
             { NotableOverride1: { stats: [] } },
         ),
     ).toEqual(['Modifier "NotableOverride1" needs a rare item.']);
+});
+
+test('gloves on Fists of Stone are checked by their transformed mods', () => {
+    const gloves = (mod: string, wornAs?: string) =>
+        itemProblems(
+            {
+                ...vest('unique', []),
+                base: { type: 'unique', id: 'Caress' },
+                uniqueMods: [{ id: mod, values: [7] }],
+                wornAs,
+            },
+            { [refKey('unique', 'Caress')]: CARESS },
+            {},
+            null,
+            null,
+        );
+
+    expect(gloves('HandWrapsSpeed', 'Fists of Stone')).toEqual([]);
+    expect(gloves('Speed')).toEqual([]);
 });

@@ -1,7 +1,14 @@
 import { expect, test } from 'vitest';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
+import { CARESS } from '@/components/planner/transformedGloves.fixture';
 import type { PlanReference } from '@/lib/planReferences';
-import { uniqueData, uniqueInstance, uniqueRows } from '@/lib/uniqueItems';
+import {
+    transformedBases,
+    uniqueData,
+    uniqueInstance,
+    uniqueRows,
+    wornDefinition,
+} from '@/lib/uniqueItems';
 import type { ItemPlan } from '@/types/planner';
 
 const VEST = baseReference('Strider Vest', {
@@ -95,4 +102,35 @@ test('a modifier that takes away shows its lowest roll as the highest number', (
     expect(row.shown).toEqual([19]);
     expect(row.raw([12])).toEqual([-12]);
     expect(row.line.rolls).toEqual([{ min: 10, max: 20 }]);
+});
+
+test('gloves worn as Fists of Stone have their transformed mods', () => {
+    const data = uniqueData(CARESS)!;
+    const worn = {
+        ...fixedVest([]),
+        base: { type: 'unique' as const, id: 'Caress' },
+        wornAs: 'Fists of Stone',
+        uniqueMods: [{ id: 'HandWrapsSpeed', values: [7] }],
+    };
+
+    expect(transformedBases(CARESS)).toEqual(['Fists of Stone']);
+    expect(transformedBases(FIXED)).toEqual([]);
+    expect(wornDefinition(worn, data)).toMatchObject({
+        base: 'Fists of Stone',
+        explicits: [{ id: 'HandWrapsSpeed' }],
+    });
+    expect(uniqueInstance(worn, data)).toMatchObject({
+        unique: 'Caress',
+        base: 'Fists of Stone',
+        explicits: [{ id: 'HandWrapsSpeed', values: [7] }],
+    });
+    expect(uniqueRows(worn, CARESS)).toContainEqual(
+        expect.objectContaining({ id: 'HandWrapsSpeed', shown: [7] }),
+    );
+});
+
+test('gloves not worn as Fists of Stone keep their own definition', () => {
+    const data = uniqueData(CARESS)!;
+
+    expect(wornDefinition({}, data)).toBe(data.uniques[0]);
 });

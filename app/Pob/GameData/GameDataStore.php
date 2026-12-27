@@ -44,7 +44,7 @@ final readonly class GameDataStore
      * tooltip gem entry carries `type`, `origins`, `maxSupportSockets` and `socketArt`. v35: and
      * `ascendancies`. v38: and `minLevel`, `maxLevel` and `maxQuality`; the tooltip item carries `canBeTwiceCorrupted`. v39: and
      * `canBeFractured`, `limit` and `origin`; notables carry `passive`; implicits' mods `tagIds` and
-     * their rolls' flags.
+     * their rolls' flags, items `unmodifiable`.
      */
     public const string CACHE_SCHEMA = 'v39';
 

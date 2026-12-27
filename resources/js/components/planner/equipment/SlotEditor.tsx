@@ -26,6 +26,7 @@ import {
     withModReplaced,
     withPicks,
     withUniqueModValues,
+    withWornAs,
 } from '@/components/planner/equipment/itemEdits';
 import ModRow from '@/components/planner/equipment/ModRow';
 import Socket from '@/components/planner/equipment/Socket';
@@ -70,7 +71,7 @@ import {
     useStatDescriptions,
     useTooltipData,
 } from '@/lib/tooltipData';
-import { enchantRows, uniqueRows } from '@/lib/uniqueItems';
+import { enchantRows, transformedBases, uniqueRows } from '@/lib/uniqueItems';
 import {
     JEWEL_SLOT,
     MAX_ITEM_LEVEL,
@@ -271,6 +272,8 @@ export default function SlotEditor({
         type.itemClasses.includes(reference?.item?.itemClass ?? ''),
     );
     const uniqueModRows = isUnique ? uniqueRows(item, reference) : [];
+    // What a Martial Artist's gloves turn into.
+    const wornBases = isUnique ? transformedBases(reference) : [];
     const displayed = toDisplayItem(slot, item, map, mods).tooltip;
     // A unique's "Grants Skill" lines, as its tooltip draws them.
     const tooltipData = useTooltipData(isUnique);
@@ -789,6 +792,36 @@ export default function SlotEditor({
                                         })}
                                     </div>
                                 </div>
+                            )}
+
+                            {isUnique && wornBases.length > 0 && (
+                                <label className="flex min-w-0 flex-col">
+                                    <span className={SECTION_LABEL}>
+                                        Way of the Stonefist
+                                    </span>
+                                    <SelectInput
+                                        value={item.wornAs ?? ''}
+                                        onChange={(event) =>
+                                            commit(
+                                                withWornAs(
+                                                    item,
+                                                    event.target.value ||
+                                                        undefined,
+                                                    reference,
+                                                ),
+                                            )
+                                        }
+                                    >
+                                        <option value="">
+                                            {reference?.baseType ?? 'Own base'}
+                                        </option>
+                                        {wornBases.map((base) => (
+                                            <option key={base} value={base}>
+                                                {base}
+                                            </option>
+                                        ))}
+                                    </SelectInput>
+                                </label>
                             )}
 
                             {!isUnique && baseRows.length > 1 && (

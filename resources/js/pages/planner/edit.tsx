@@ -7,6 +7,7 @@ import {
     versionedEyebrow,
 } from '@/components/build/GameVersion';
 import BuildClassGallery from '@/components/planner/BuildClassGallery';
+import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
 import DroppedModsNotice from '@/components/planner/DroppedModsNotice';
 import MarkdownField from '@/components/planner/MarkdownField';
 import { ModsProvider } from '@/components/planner/ModsContext';
@@ -1018,122 +1019,134 @@ function PlannerEdit({
                                     </div>
                                 </div>
 
-                                <SocketedSupportsProvider
-                                    groups={currentSection.gems.groups ?? []}
+                                <CharacterLevelProvider
+                                    value={
+                                        currentSection.gems.characterLevel ??
+                                        null
+                                    }
                                 >
-                                    <div className="flex flex-col gap-6">
-                                        {SECTION_KEYS.map((key) => (
-                                            <SectionEditor
-                                                key={`${sectionKey}:${key}`}
-                                                sectionKey={key}
-                                                build={build}
-                                                group={currentSection[key]}
-                                                onChange={(group) =>
-                                                    setGroup(key, group)
-                                                }
-                                                visual={
-                                                    key === 'tree' ? (
-                                                        <PlannerTree
-                                                            editable
-                                                            build={
-                                                                data.build as PlanBuild
-                                                            }
-                                                            allocation={
-                                                                currentSection
-                                                                    .tree
-                                                                    .allocation ??
-                                                                emptyAllocation()
-                                                            }
-                                                            onAllocationChange={
-                                                                handleTreeAllocationChange
-                                                            }
-                                                            onFullscreenChange={
-                                                                setTreeFullscreen
-                                                            }
-                                                        />
-                                                    ) : key === 'items' ? (
-                                                        <PlannerEquipment
-                                                            editable
-                                                            charmSlots={
-                                                                equipment.charmSlots
-                                                            }
-                                                            offHandRules={
-                                                                equipment.offHandRules
-                                                            }
-                                                            thirdWeaponSet={
-                                                                equipment.weaponSets ===
-                                                                3
-                                                            }
-                                                            thirdRing={
-                                                                equipment.thirdRing
-                                                            }
-                                                            slots={
-                                                                currentSection
-                                                                    .items
-                                                                    .slots ?? {}
-                                                            }
-                                                            onChange={(slots) =>
-                                                                setGroup(
-                                                                    'items',
-                                                                    {
-                                                                        ...currentSection.items,
-                                                                        slots,
-                                                                    },
-                                                                )
-                                                            }
-                                                        />
-                                                    ) : key === 'gems' ? (
-                                                        <PlannerGems
-                                                            editable
-                                                            groups={
-                                                                currentSection
-                                                                    .gems
-                                                                    .groups ??
-                                                                []
-                                                            }
-                                                            ascendancy={
-                                                                ascendancy
-                                                            }
-                                                            ascendancySkills={
-                                                                ascendancySkills
-                                                            }
-                                                            itemSkills={
-                                                                itemSkills
-                                                            }
-                                                            characterLevel={
-                                                                currentSection
-                                                                    .gems
-                                                                    .characterLevel
-                                                            }
-                                                            onCharacterLevelChange={(
-                                                                characterLevel,
-                                                            ) =>
-                                                                setGroup(
-                                                                    'gems',
-                                                                    {
-                                                                        ...currentSection.gems,
-                                                                        characterLevel,
-                                                                    },
-                                                                )
-                                                            }
-                                                            onChange={(
-                                                                groups,
-                                                            ) =>
-                                                                setGroup(
-                                                                    'gems',
-                                                                    {
-                                                                        ...currentSection.gems,
-                                                                        groups,
-                                                                    },
-                                                                )
-                                                            }
-                                                        />
-                                                    ) : undefined
-                                                }
-                                            />
-                                        ))}
-                                    </div>
-                                </SocketedSupportsProvider>
+                                    <SocketedSupportsProvider
+                                        groups={
+                                            currentSection.gems.groups ?? []
+                                        }
+                                    >
+                                        <div className="flex flex-col gap-6">
+                                            {SECTION_KEYS.map((key) => (
+                                                <SectionEditor
+                                                    key={`${sectionKey}:${key}`}
+                                                    sectionKey={key}
+                                                    build={build}
+                                                    group={currentSection[key]}
+                                                    onChange={(group) =>
+                                                        setGroup(key, group)
+                                                    }
+                                                    visual={
+                                                        key === 'tree' ? (
+                                                            <PlannerTree
+                                                                editable
+                                                                build={
+                                                                    data.build as PlanBuild
+                                                                }
+                                                                allocation={
+                                                                    currentSection
+                                                                        .tree
+                                                                        .allocation ??
+                                                                    emptyAllocation()
+                                                                }
+                                                                onAllocationChange={
+                                                                    handleTreeAllocationChange
+                                                                }
+                                                                onFullscreenChange={
+                                                                    setTreeFullscreen
+                                                                }
+                                                            />
+                                                        ) : key === 'items' ? (
+                                                            <PlannerEquipment
+                                                                editable
+                                                                charmSlots={
+                                                                    equipment.charmSlots
+                                                                }
+                                                                offHandRules={
+                                                                    equipment.offHandRules
+                                                                }
+                                                                thirdWeaponSet={
+                                                                    equipment.weaponSets ===
+                                                                    3
+                                                                }
+                                                                thirdRing={
+                                                                    equipment.thirdRing
+                                                                }
+                                                                slots={
+                                                                    currentSection
+                                                                        .items
+                                                                        .slots ??
+                                                                    {}
+                                                                }
+                                                                onChange={(
+                                                                    slots,
+                                                                ) =>
+                                                                    setGroup(
+                                                                        'items',
+                                                                        {
+                                                                            ...currentSection.items,
+                                                                            slots,
+                                                                        },
+                                                                    )
+                                                                }
+                                                            />
+                                                        ) : key === 'gems' ? (
+                                                            <PlannerGems
+                                                                editable
+                                                                groups={
+                                                                    currentSection
+                                                                        .gems
+                                                                        .groups ??
+                                                                    []
+                                                                }
+                                                                ascendancy={
+                                                                    ascendancy
+                                                                }
+                                                                ascendancySkills={
+                                                                    ascendancySkills
+                                                                }
+                                                                itemSkills={
+                                                                    itemSkills
+                                                                }
+                                                                characterLevel={
+                                                                    currentSection
+                                                                        .gems
+                                                                        .characterLevel
+                                                                }
+                                                                onCharacterLevelChange={(
+                                                                    characterLevel,
+                                                                ) =>
+                                                                    setGroup(
+                                                                        'gems',
+                                                                        {
+                                                                            ...currentSection.gems,
+                                                                            characterLevel,
+                                                                        },
+                                                                    )
+                                                                }
+                                                                onChange={(
+                                                                    groups,
+                                                                ) =>
+                                                                    setGroup(
+                                                                        'gems',
+                                                                        {
+                                                                            ...currentSection.gems,
+                                                                            groups,
+                                                                        },
+                                                                    )
+                                                                }
+                                                            />
+                                                        ) : undefined
+                                                    }
+                                                />
+                                            ))}
+                                        </div>
+                                    </SocketedSupportsProvider>
+                                </CharacterLevelProvider>
                             </>
                         )}
 

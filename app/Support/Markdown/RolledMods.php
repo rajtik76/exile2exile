@@ -67,7 +67,7 @@ final readonly class RolledMods
         }
 
         $unique = $icons->resolveReference('unique', $item['base']['id']);
-        $definition = $unique['definition'] ?? [];
+        $definition = $icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null) ?? [];
 
         return [
             [...UniqueCatalog::activeLines($definition, 'implicits', $item['picks']), ...UniqueCatalog::activeLines($definition, 'explicits', $item['picks'])],

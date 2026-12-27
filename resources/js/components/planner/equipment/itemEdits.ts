@@ -6,7 +6,7 @@ import type { MagicCaps } from '@/lib/itemRarity';
 import { marksOf } from '@/lib/modMarks';
 import { jewelItem } from '@/lib/paperdoll';
 import type { PlanReference } from '@/lib/planReferences';
-import { validPicks } from '@/lib/uniqueItems';
+import { uniqueData, validPicks, wornDefinition } from '@/lib/uniqueItems';
 import type { ItemMod, ItemPlan, ItemProps, JewelPlan } from '@/types/planner';
 
 /**
@@ -63,6 +63,7 @@ export function withBasePicked(
         base: { type: picked.type as 'base' | 'unique', id: picked.id },
         // The name was the old one's: an import gives a unique its own as one.
         name: isSwap ? '' : item.name,
+        wornAs: undefined,
         // A new base starts on its first row, its implicits unrolled.
         baseVariant: null,
         implicits: [],
@@ -164,8 +165,33 @@ export function withPicks(
         return { ...item, picks };
     }
 
-    const valid = validPicks(definition, picks);
-    const lines = uniqueLines(definition, valid);
+    return withOwnMods(
+        { ...item, picks: validPicks(definition, picks) },
+        reference,
+    );
+}
+
+/** The unique on the base it turns into on a Martial Artist, or on its own (`undefined`). */
+export function withWornAs(
+    item: ItemPlan,
+    wornAs: string | undefined,
+    reference: PlanReference | undefined,
+): ItemPlan {
+    return withOwnMods({ ...item, wornAs }, reference);
+}
+
+/** The unique with the values of the mods it has alone: not those it had at other options, or on another base. */
+function withOwnMods(
+    item: ItemPlan,
+    reference: PlanReference | undefined,
+): ItemPlan {
+    if (!reference?.definition) {
+        return item;
+    }
+
+    const data = uniqueData(reference);
+    const definition = data ? wornDefinition(item, data) : reference.definition;
+    const lines = uniqueLines(definition, validPicks(definition, item.picks));
     const kept = new Set(
         [...lines.implicits, ...lines.explicits].flatMap((line) =>
             line.id ? [line.id] : [],
@@ -174,7 +200,6 @@ export function withPicks(
 
     return {
         ...item,
-        picks: valid,
         uniqueMods: item.uniqueMods.filter((mod) => kept.has(mod.id)),
     };
 }

@@ -70,7 +70,7 @@ final readonly class EquipmentMarkdown
         $isUnique = $item['rarity'] === 'unique';
 
         $title = match (true) {
-            $isUnique => implode(', ', array_filter([$baseName, $item['picks']['base'] ?? $resolved['baseType'] ?? null])),
+            $isUnique => implode(', ', array_filter([$baseName, $item['wornAs'] ?? $item['picks']['base'] ?? $resolved['baseType'] ?? null])),
             default => implode(', ', array_filter([Str::squish($item['name']), $baseName])),
         };
 
@@ -171,7 +171,8 @@ final readonly class EquipmentMarkdown
     private function uniqueLines(array $item, ?array $resolved): array
     {
         $modLines = fn (array $line, array $mod): array => $this->rolledMods->lines($line, $mod, $item);
-        [$definition, $mods, $gems] = [$resolved['definition'] ?? null, $resolved['uniqueMods'] ?? [], $resolved['gems'] ?? []];
+        $definition = $resolved === null ? null : $this->icons->uniqueDefinition($resolved['id'], $item['wornAs'] ?? null);
+        [$mods, $gems] = [$resolved['uniqueMods'] ?? [], $resolved['gems'] ?? []];
 
         return [
             ...self::picked($definition, $item['picks']),

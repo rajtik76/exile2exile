@@ -9,9 +9,9 @@ namespace App\Pob\GameData;
  * name: icons, equipment categories, mod-matching tags, implicits, requirements,
  * defensive stats and the item tooltip-core draws, for every base type and unique.
  *
- * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float, scalable?: false, described?: false}>, tagIds?: list<string>}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, canBeCorrupted?: ?bool, canBeTwiceCorrupted?: ?bool, canBeFractured?: ?bool, limit?: ?int, origin?: array{id: string, format: string}|null, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
- * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, canBeCorrupted: ?bool, canBeTwiceCorrupted: ?bool, canBeFractured: ?bool, limit: ?int, origin: array{id: string, format: string}|null, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
+ * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float, scalable?: false, described?: false}>, tagIds?: list<string>, transformedFrom?: ?string}
+ * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, canBeCorrupted?: ?bool, canBeTwiceCorrupted?: ?bool, canBeFractured?: ?bool, unmodifiable?: ?bool, limit?: ?int, origin?: array{id: string, format: string}|null, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
+ * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, canBeCorrupted: ?bool, canBeTwiceCorrupted: ?bool, canBeFractured: ?bool, unmodifiable: ?bool, limit: ?int, origin: array{id: string, format: string}|null, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
  * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, core: CoreFields}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>, variants: list<?string>}
  */
@@ -354,6 +354,30 @@ final class ItemCatalog
         $ids = [...$tooltip['implicits'], ...array_merge([], ...array_column($tooltip['baseVariants'] ?? [], 'implicits'))];
 
         return array_intersect_key($this->implicitModIndex ?? [], array_flip($ids));
+    }
+
+    /**
+     * Whether a base is one gloves turn into while a Martial Artist wears them, Fists of
+     * Stone or its Runeforged one (item-core's `isTransformed`).
+     */
+    public function isTransformed(?string $baseType): bool
+    {
+        return array_any($this->implicitMods($baseType), static fn (array $mod): bool => array_key_exists('transformedFrom', $mod));
+    }
+
+    /**
+     * The bases an item of a class turns into, by name.
+     *
+     * @return list<string>
+     */
+    public function transformedBases(?string $itemClass): array
+    {
+        $this->items();
+
+        return $itemClass === null ? [] : array_values(array_filter(
+            array_map(strval(...), array_keys($this->coreIndex ?? [])),
+            fn (string $base): bool => ($this->coreIndex[$base]['itemClass'] ?? null) === $itemClass && ($this->coreIndex[$base]['unmodifiable'] ?? false) === true && $this->isTransformed($base),
+        ));
     }
 
     /** How many of a unique jewel a passive tree counts (item-extractor's `limit`), null for one without a limit. */
@@ -1086,6 +1110,7 @@ final class ItemCatalog
             'canBeCorrupted' => is_bool($value['canBeCorrupted'] ?? null) ? $value['canBeCorrupted'] : null,
             'canBeTwiceCorrupted' => is_bool($value['canBeTwiceCorrupted'] ?? null) ? $value['canBeTwiceCorrupted'] : null,
             'canBeFractured' => is_bool($value['canBeFractured'] ?? null) ? $value['canBeFractured'] : null,
+            'unmodifiable' => is_bool($value['unmodifiable'] ?? null) ? $value['unmodifiable'] : null,
             // Of a unique alone: how many of the jewel a passive tree counts, who made it.
             'limit' => $int('limit'),
             'origin' => is_string($value['origin']['id'] ?? null) && is_string($value['origin']['format'] ?? null)
@@ -1137,6 +1162,8 @@ final class ItemCatalog
                 'statsMarkup' => $markup,
                 'rolls' => $rolls,
                 'tagIds' => is_array($mod['tagIds'] ?? null) ? array_values(array_filter($mod['tagIds'], is_string(...))) : [],
+                // On an implicit of Fists of Stone: what tells that base from any other.
+                ...(array_key_exists('transformedFrom', $mod) ? ['transformedFrom' => $mod['transformedFrom']] : []),
             ];
         }
 

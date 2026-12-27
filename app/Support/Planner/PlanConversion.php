@@ -380,7 +380,8 @@ final class PlanConversion
      */
     private function convertUniqueMods(string $key, array $item, ?string $phase): array
     {
-        $definition = $this->icons->uniqueDefinition($key);
+        $wornAs = is_string($item['wornAs'] ?? null) ? $item['wornAs'] : null;
+        $definition = $this->icons->uniqueDefinition($key, $wornAs);
 
         if ($definition === null) {
             return [[], []];
@@ -388,7 +389,7 @@ final class PlanConversion
 
         $picks = UniquePicks::valid(is_array($item['picks'] ?? null) ? $item['picks'] : [], $definition);
         $live = self::uniqueRolls($this->icons, $definition, $picks);
-        $previous = self::uniqueRolls($this->from->icons, $this->from->icons->uniqueDefinition($key) ?? [], $picks);
+        $previous = self::uniqueRolls($this->from->icons, $this->from->icons->uniqueDefinition($key, $wornAs) ?? [], $picks);
 
         $kept = [];
 

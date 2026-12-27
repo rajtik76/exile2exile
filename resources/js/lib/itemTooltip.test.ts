@@ -11,6 +11,7 @@ import {
     skillLines,
     textSources,
     UNKNOWN_ITEM,
+    wearerOf,
     withQualityType,
     withRawValues,
 } from '@/lib/itemTooltip';
@@ -265,4 +266,14 @@ test('a mark goes with its modifier, matched or known as text', () => {
         rawInput([{ ...marked, text: '+99 to maximum Life', values: [99] }])
             .explicits,
     ).toEqual([{ id: 'text:+99 to maximum Life', fractured: true }]);
+});
+
+test('only Fists of Stone go by the level of who wears them', () => {
+    const fists = { item: { ...UNKNOWN_ITEM, unmodifiable: true } };
+
+    expect(wearerOf(fists, 90)).toEqual({
+        character: { level: 90, str: 0, dex: 0, int: 0 },
+    });
+    expect(wearerOf(fists, null)).toEqual({});
+    expect(wearerOf({ item: UNKNOWN_ITEM }, 90)).toEqual({});
 });

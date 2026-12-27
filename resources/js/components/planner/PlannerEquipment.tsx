@@ -15,6 +15,7 @@ import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useMemo, useState } from 'react';
 import { dismissPinnedTooltip } from '@/components/build/ItemDisplay';
+import { useCharacterLevel } from '@/components/planner/CharacterLevelContext';
 import {
     emptyItem,
     isEmptyItem,
@@ -31,7 +32,7 @@ import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
 import { useWidth } from '@/hooks/use-width';
 import { useGemTooltip } from '@/lib/gemTooltip';
-import { withQualityType, withRawValues } from '@/lib/itemTooltip';
+import { wearerOf, withQualityType, withRawValues } from '@/lib/itemTooltip';
 import {
     dollBase,
     equipmentData,
@@ -129,6 +130,7 @@ export default function PlannerEquipment({
 }) {
     const { map } = useReferences();
     const { map: mods } = useMods();
+    const characterLevel = useCharacterLevel();
     const { data: layout, failed: layoutFailed } = usePaperdollLayout();
     // The tooltips' data loads the first time the pointer or the focus reaches the doll:
     // a page whose doll is never touched does not download it up front.
@@ -271,6 +273,7 @@ export default function PlannerEquipment({
                         descriptions,
                     ),
                     descriptions,
+                    ...wearerOf(source.tooltip, characterLevel),
                     // Alt shows the game's advanced view, each mod apart with its range
                     // and tier; a tooltip pinned by its pin is held but not advanced.
                     advanced: alt,

@@ -402,7 +402,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -410,11 +410,14 @@ final class PobPlanMapper
         $isUnique = $rarity === 'unique';
         $sockets = $this->sockets($item, $slotKey);
         $base = $this->baseReference($item, $isUnique);
-        $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id']) : null;
+        $isTransformed = $this->icons->isTransformedBase($item->baseType);
+        // A unique pair of gloves on the base a Martial Artist's gloves turn into.
+        $wornAs = $isUnique && $isTransformed ? $item->baseType : null;
+        $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id'], $wornAs) : null;
         // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant) as its
         // definition's options, so the planner shows the lines the build has.
         $picks = $definition !== null
-            ? $this->uniqueMatcher->inferPicks($base['id'], UniquePicks::fromSelection($item->variantSelection, $item->baseType, $definition), $item->mods)
+            ? $this->uniqueMatcher->inferPicks($base['id'], UniquePicks::fromSelection($item->variantSelection, $item->baseType, $definition), $item->mods, $wornAs)
             : [];
         $onBase = $base !== null && $base['type'] === 'base';
         $baseVariant = $onBase ? $this->icons->baseRowShown($base['id'], $item->implicitMods()) : null;
@@ -423,7 +426,7 @@ final class PobPlanMapper
         // A line no mod of its definition shows (a corrupted roll, a unique with no
         // definition) stays on the item as text.
         $uniqueMods = $definition !== null
-            ? $this->uniqueMatcher->match($base['id'], $picks, $item->mods, clamp: false, marks: $item->marks)
+            ? $this->uniqueMatcher->match($base['id'], $picks, $item->mods, clamp: false, marks: $item->marks, wornAs: $wornAs)
             : ['mods' => [], 'unmatched' => $item->mods];
         // What the data does not know of them stays on the item as text too.
         $enchants = $this->enchantMatcher->match($item->enchants, $this->icons->itemTags($item->baseType));
@@ -441,7 +444,9 @@ final class PobPlanMapper
             // canonical unique name), so it never duplicates as a redundant subtitle;
             // canonicalize() trims/caps this before storage.
             'name' => $item->name,
-            'corrupted' => $item->corrupted,
+            // The export of transformed gloves leaves "Corrupted" out, a corruption's enchantment not.
+            'corrupted' => $item->corrupted || ($isTransformed && array_intersect_key($this->icons->enchants()->corruptions(), array_column($enchants['enchants'], null, 'id')) !== []),
+            ...($wornAs === null ? [] : ['wornAs' => $wornAs]),
             'sanctified' => $item->sanctified,
             // The PoB export's "Item Level:" line; canonicalize() clamps it to 1..100.
             'itemLevel' => $item->itemLevel,
