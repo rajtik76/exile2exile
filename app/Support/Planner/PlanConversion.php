@@ -97,9 +97,8 @@ final class PlanConversion
 
         $allocation = $section['tree']['allocation'] ?? null;
 
-        // A jewel the live data no longer allows stays on the tree as text.
         if (is_array($allocation) && is_array($allocation['jewels'] ?? null)) {
-            $section['tree']['allocation']['jewels'] = $this->jewelRules->savable($allocation['jewels'], TreeAllocation::fromArray($allocation)->allocated);
+            $section['tree']['allocation']['jewels'] = $this->convertTreeJewels($allocation['jewels'], TreeAllocation::fromArray($allocation)->allocated, $phase);
         }
 
         if (is_array($section['gems']['groups'] ?? null)) {
@@ -113,6 +112,50 @@ final class PlanConversion
         }
 
         return $section;
+    }
+
+    /**
+     * The jewels of a tree on the live data: their items converted as any other, the lines
+     * they show with them. One the live data no longer allows stays on the tree as text.
+     *
+     * @param  array<array-key, mixed>  $jewels
+     * @param  list<int>  $allocated
+     * @return array<int, array<string, mixed>>
+     */
+    private function convertTreeJewels(array $jewels, array $allocated, ?string $phase): array
+    {
+        $edited = array_filter($jewels, static fn (mixed $jewel): bool => is_array($jewel) && is_array($jewel['item'] ?? null));
+
+        foreach ($edited as $socket => $jewel) {
+            $item = $this->convertItem($jewel['item'], $phase);
+
+            if ($item === null) {
+                unset($jewels[$socket]['item']);
+
+                continue;
+            }
+
+            $jewels[$socket]['item'] = $item;
+
+            if (is_array($jewel['mods'] ?? null)) {
+                $jewels[$socket]['mods'] = TreeJewelText::updated(
+                    array_values(array_filter($jewel['mods'], is_string(...))),
+                    TreeJewelText::lines($jewel['item'], $this->from->icons),
+                    TreeJewelText::lines($item, $this->icons),
+                );
+            }
+        }
+
+        $savable = $this->jewelRules->savable($jewels, $allocated);
+
+        foreach ($edited as $socket => $jewel) {
+            if (! isset($savable[$socket]['item'])) {
+                $name = is_string($jewel['name'] ?? null) && $jewel['name'] !== '' ? $jewel['name'] : 'Jewel';
+                $this->change('item', $name, $name, "{$name}, as text only", $phase);
+            }
+        }
+
+        return $savable;
     }
 
     /**

@@ -5,7 +5,9 @@ use App\Services\GameDataReleases;
 use App\Services\TreeSnapshots;
 use App\Support\Planner\PlanSchema;
 use App\Tree\ClassCatalog;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 
@@ -354,20 +356,92 @@ test('converting a guide keeps the enchantments the live data has, within their 
         );
 });
 
-test('converting a guide keeps a tree jewel the live data no longer allows as text', function () {
+/**
+ * The converted jewel of a tree, and the report of the conversion.
+ *
+ * @param  array<string, mixed>  $jewel
+ * @param  Closure(string): void|null  $data  what else the two eras know, given the archive's root
+ * @return array{array<string, mixed>, array<string, mixed>}
+ */
+function convertedTreeJewel(array $jewel, ?Closure $data = null): array
+{
     $plan = archivedEraPlan();
-    $data = $plan->data;
-    $jewel = fn (string $modId): array => [
+    $content = $plan->data;
+    $content['sections']['act-1']['items']['slots'] = [];
+    $content['sections']['act-2']['items']['slots'] = [];
+    $content['sections']['act-1']['gems']['groups'] = [];
+    $content['sections']['act-1']['tree']['allocation'] = ['allocated' => [700], 'jewels' => [700 => $jewel]];
+    $plan->update(['data' => PlanSchema::canonicalize($content)]);
+    $data?->__invoke(config()->string('poe.data.releases_root').'/archive/4.4.3.1/resources/poe2/ggpk');
+
+    $props = test()->get(route('planner.convert', $plan))->assertOk()->viewData('page')['props'];
+
+    return [$props['plan']['sections']['act-1']['tree']['allocation']['jewels'][700], $props['conversion']['gear']];
+}
+
+/** Both eras know the jewel base and a unique on it, whose mod rolls lower now. */
+function jewelsOfBothEras(string $archive): void
+{
+    $jewel = ['itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['helmet', 'body_armour', 'default'], 'rarities' => ['magic', 'rare', 'unique']];
+    $disk = Storage::disk('game-data');
+    $live = 'resources/poe2/ggpk';
+
+    $disk->put("{$live}/items.json", (string) json_encode([...$disk->json("{$live}/items.json"), 'Ruby' => $jewel]));
+    File::put("{$archive}/items.json", (string) json_encode([...File::json("{$archive}/items.json"), 'Ruby' => $jewel]));
+
+    $disk->put('public/tree/current/stat-descriptions.json', '[]');
+    File::put(dirname($archive, 3).'/public/tree/current/stat-descriptions.json', '[]');
+    Process::fake(fn (PendingProcess $process) => Process::result((string) json_encode(array_map(
+        fn (array $mod): array => ["+{$mod['rolls'][0][0]} to maximum Life"],
+        json_decode((string) $process->input, true),
+    ))));
+
+    // The jewel of the test's unique: the one both eras define, on the jewel base.
+    $unique = ['syncedAt' => '2026-01-01T00:00:00Z', 'sourceRef' => 'test', 'uniques' => ['Thornguard' => ['unique' => 'Thornguard', 'base' => 'Ruby', 'explicits' => [['id' => 'UniqueIncreasedLife1']]]]];
+    File::put(config()->string('poe.pob_uniques.storage_path').'/current.json', (string) json_encode($unique));
+    File::put(dirname($archive, 3).'/pob-uniques/current.json', (string) json_encode($unique));
+}
+
+test('converting a guide keeps a tree jewel the live data no longer allows as text, and says so', function () {
+    [$jewel, $report] = convertedTreeJewel([
         'name' => 'Old Jewel',
         'mods' => ['+3 to Old Stat'],
-        'item' => ['rarity' => 'magic', 'base' => ['type' => 'base', 'id' => 'Old Jewel Base'], 'stats' => [['modId' => $modId, 'text' => '+3 to Old Stat', 'values' => [3]]]],
-    ];
-    $data['sections']['act-1']['tree']['allocation'] = ['allocated' => [700], 'jewels' => [700 => $jewel('OldMod1')]];
-    $plan->update(['data' => PlanSchema::canonicalize($data)]);
+        'item' => ['rarity' => 'magic', 'base' => ['type' => 'base', 'id' => 'Old Jewel Base'], 'stats' => [['modId' => 'OldMod1', 'text' => '+3 to Old Stat', 'values' => [3]]]],
+    ]);
 
-    $this->get(route('planner.convert', $plan))->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('plan.sections.act-1.tree.allocation.jewels.700.name', 'Old Jewel')
-        ->where('plan.sections.act-1.tree.allocation.jewels.700.mods', ['+3 to Old Stat'])
-        ->missing('plan.sections.act-1.tree.allocation.jewels.700.item')
-    );
+    expect($jewel)->toMatchArray(['name' => 'Old Jewel', 'mods' => ['+3 to Old Stat']])
+        ->not->toHaveKey('item')
+        ->and(array_column($report['removed'], 'name'))->toBe(['Old Jewel Base'])
+        ->and($report['changed'])->toHaveCount(1)
+        ->and($report['changed'][0])->toMatchArray(['kind' => 'item', 'before' => 'Old Jewel', 'after' => 'Old Jewel, as text only']);
+});
+
+test('converting a guide takes off a tree jewel only the modifiers that no longer fit it', function () {
+    [$jewel, $report] = convertedTreeJewel([
+        'name' => 'Doom Heart',
+        'mods' => ['+7 to maximum Life', '+3 to Old Stat', 'Wins every fight'],
+        'item' => ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Ruby'], 'stats' => [
+            ['modId' => 'IncreasedLife1', 'text' => '+7 to maximum Life', 'values' => [7]],
+            ['modId' => 'OldMod1', 'text' => '+3 to Old Stat', 'values' => [3]],
+            ['modId' => null, 'text' => 'Wins every fight', 'values' => []],
+        ]],
+    ], jewelsOfBothEras(...));
+
+    expect(array_column($jewel['item']['stats'], 'text'))->toBe(['+10 to maximum Life', 'Wins every fight'])
+        ->and($jewel['mods'])->toBe(['+10 to maximum Life', 'Wins every fight'])
+        ->and(array_column($report['removed'], 'name'))->toBe(['+3 to Old Stat'])
+        ->and(array_column($report['changed'], 'after', 'before'))->toBe(['+7 to maximum Life' => '+10 to maximum Life']);
+});
+
+test('converting a guide keeps a unique tree jewel within its live rolls, its text with it', function () {
+    [$jewel, $report] = convertedTreeJewel([
+        'name' => 'Thornguard',
+        'rarity' => 'UNIQUE',
+        'mods' => ['+110 to maximum Life', 'A line of its own'],
+        'item' => ['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => 'Thornguard'], 'uniqueMods' => [['id' => 'UniqueIncreasedLife1', 'values' => [110]]]],
+    ], jewelsOfBothEras(...));
+
+    expect($jewel['item']['uniqueMods'])->toBe([['id' => 'UniqueIncreasedLife1', 'values' => [90]]])
+        ->and($jewel['mods'])->toBe(['+90 to maximum Life', 'A line of its own'])
+        ->and($report['changed'])->toHaveCount(1);
 });
