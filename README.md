@@ -42,6 +42,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
 
 - The full interactive tree with every class and ascendancy, weapon set points,
   jewel radii and point budgets.
+- Jewels in the tree's sockets: pick a base or a unique jewel and its modifiers,
+  as the game allows them, and see its radius on the tree.
 - Search by node name or stat, regular expressions included.
 - Works on its own page, no build plan needed, or as a part of every phase of a
   build.
@@ -50,7 +52,7 @@ The whole build in one guide: gear, skills, passive tree and notes.
 
 Paste a Path of Building 2 export code or a [pobb.in](https://pobb.in) link. The
 build planner takes over the gear, gems, tree and quest rewards and lists the
-modifiers it could not match. The tree page takes just the tree.
+modifiers it could not match. The tree page takes just the tree and its jewels.
 
 ### Loot filter
 
