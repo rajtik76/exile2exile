@@ -11,19 +11,16 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-gem-extractor-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/ggpk": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-ggpk-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/item-core": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-item-core-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/item-extractor": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-item-extractor-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/mod-extractor": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-mod-extractor-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/paperdoll-extractor": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-paperdoll-extractor-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/patch-version": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-patch-version-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/rune-extractor": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-rune-extractor-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/skillpanel-extractor": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-skillpanel-extractor-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/tooltip-core": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-tooltip-core-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/tooltip-extractor": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-tooltip-extractor-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/tree-core": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-tree-core-5.5.0-rc.4.tgz",
-    "@poe2-toolkit/tree-extractor": "file:../../../poe2-toolkit-packs/jewels-114-123-125-129-rc4/poe2-toolkit-tree-extractor-5.5.0-rc.4.tgz",
+    "@poe2-toolkit/gem-extractor": "^5.5.0",
+    "@poe2-toolkit/ggpk": "^5.5.0",
+    "@poe2-toolkit/item-extractor": "^5.5.0",
+    "@poe2-toolkit/mod-extractor": "^5.5.0",
+    "@poe2-toolkit/paperdoll-extractor": "^5.5.0",
+    "@poe2-toolkit/rune-extractor": "^5.5.0",
+    "@poe2-toolkit/skillpanel-extractor": "^5.5.0",
+    "@poe2-toolkit/tooltip-extractor": "^5.5.0",
+    "@poe2-toolkit/tree-core": "^5.5.0",
+    "@poe2-toolkit/tree-extractor": "^5.5.0",
     "sharp": "^0.35.6"
   }
 }
