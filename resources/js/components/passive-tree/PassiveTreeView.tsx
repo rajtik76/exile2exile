@@ -54,6 +54,7 @@ import {
     NodeTooltip,
     variantPickOptions,
 } from './nodeTooltip';
+import type { NodePick } from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
 import { exceededCap } from './treeBudgets';
 import {
@@ -79,10 +80,6 @@ const NO_USAGE: PointUsage = {
 
 /** Stable empty map, so a build with no weapon sets keeps one reference. */
 const EMPTY_WEAPON_SETS: Record<number, WeaponSet> = {};
-
-/** Nodes whose click opens a chooser once allocated: generic +attribute and 1.0 variant nodes. */
-const hasPicker = (node: TreeNode | undefined): boolean =>
-    Boolean(node?.isAttribute || node?.isMultipleChoiceVariant);
 
 /** The entries of a node-id-keyed map whose node is still allocated. */
 function onlyAllocated<T>(
@@ -156,6 +153,12 @@ interface SharedTreeProps {
     className?: string;
 }
 
+/** What an allocated jewel socket's tooltip offers, by the socket's node id. */
+export interface JewelEditing {
+    onEdit: (socket: number) => void;
+    onRemove: (socket: number) => void;
+}
+
 /** Draw one allocation, and - when `editable` - edit it. The default mode. */
 interface PlanTreeProps extends SharedTreeProps {
     mode?: 'plan';
@@ -164,6 +167,8 @@ interface PlanTreeProps extends SharedTreeProps {
     allocation?: BuildAllocation | null;
     /** Editable only: a node edit produced this next allocation. */
     onAllocationChange?: (next: BuildAllocation) => void;
+    /** Editable only: change what an allocated jewel socket holds; its click then offers it. */
+    jewelEditing?: JewelEditing;
     /** Editable only: wipe the whole build (every basic, weapon-set and ascendancy node). */
     onClearBuild?: () => void;
 }
@@ -195,6 +200,15 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const editable = props.editable;
     const onAllocationChange = props.onAllocationChange;
     const onClearBuild = props.onClearBuild;
+    const jewelEditing = editable ? props.jewelEditing : undefined;
+
+    /** Nodes whose click opens a chooser once allocated: generic +attribute, 1.0 variant and jewel nodes. */
+    const hasPicker = (node: TreeNode | undefined): boolean =>
+        Boolean(
+            node?.isAttribute ||
+            node?.isMultipleChoiceVariant ||
+            (jewelEditing && node?.isJewelSocket),
+        );
 
     // The only consumer that blits the GGG sprite sheets, so the only one that asks for
     // them - see {@link useTreeData} on why the atlases are opt-in.
@@ -702,6 +716,33 @@ export default function PassiveTreeView(props: PlanTreeProps) {
               ? 'Change'
               : 'Remove';
 
+    /** The jewel choices of an allocated jewel socket, or undefined for any other node. */
+    const jewelPick = (skill: number): NodePick | undefined => {
+        if (
+            !jewelEditing ||
+            !data?.nodes[skill]?.isJewelSocket ||
+            !allocation?.allocated.includes(skill)
+        ) {
+            return undefined;
+        }
+
+        const closing = (action: (socket: number) => void) => () => {
+            armedRef.current = null;
+            setHovered(null);
+            setTapDetail(null);
+            setPicker(null);
+            action(skill);
+        };
+
+        return {
+            kind: 'jewel',
+            filled: allocation.jewels?.[skill] !== undefined,
+            onEdit: closing(jewelEditing.onEdit),
+            onRemove: closing(jewelEditing.onRemove),
+            onClear: closing(toggleNode),
+        };
+    };
+
     const handleNodeClick = (
         skill: number,
         screen: { x: number; y: number },
@@ -925,8 +966,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            // A pinned tooltip closes first (tooltip-react's hook unpins it).
-            if (event.key !== 'Escape' || pin.pinned) {
+            // A pinned tooltip closes first (tooltip-react's hook unpins it), and so does
+            // a dialog over the tree (the jewel editor).
+            if (
+                event.key !== 'Escape' ||
+                event.defaultPrevented ||
+                pin.pinned
+            ) {
                 return;
             }
 
@@ -1219,8 +1265,9 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                             anchor={tapDetail.screen}
                             jewel={allocation?.jewels?.[tapDetail.skill]}
                             tapped
+                            pick={jewelPick(tapDetail.skill)}
                             action={
-                                editable
+                                editable && !jewelPick(tapDetail.skill)
                                     ? {
                                           label: tapActionLabel(
                                               tapDetail.skill,
@@ -1247,8 +1294,10 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                             false
                         }
                         anchor={picker.screen}
+                        jewel={allocation?.jewels?.[picker.skill]}
                         pick={
-                            pickerBase?.isMultipleChoiceVariant
+                            jewelPick(picker.skill) ??
+                            (pickerBase?.isMultipleChoiceVariant
                                 ? {
                                       kind: 'variant',
                                       options: variantPickOptions(
@@ -1286,7 +1335,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                           toggleNode(picker.skill);
                                           setPicker(null);
                                       },
-                                  }
+                                  })
                         }
                     />
                 )}

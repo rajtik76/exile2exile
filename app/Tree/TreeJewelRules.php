@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tree;
 
+use App\Pob\GameData\JewelLimits;
 use App\Pob\IconResolver;
 use App\Support\Planner\PlanItemRules;
 
@@ -12,6 +13,8 @@ use App\Support\Planner\PlanItemRules;
  * to the rules of any other item ({@see PlanItemRules}), on a jewel base or a unique jewel
  * and in a jewel socket; one that is text alone (imported, or saved before the editor
  * existed) only to its shape, so its tree stays savable.
+ *
+ * @phpstan-import-type JewelLimit from JewelLimits
  */
 final readonly class TreeJewelRules
 {
@@ -64,12 +67,15 @@ final readonly class TreeJewelRules
 
     /**
      * What is wrong with the jewels, by socket node id; empty when they are all legal.
+     * Only the sockets among the `$allocated` nodes count towards a jewel's limit.
      *
+     * @param  list<int>  $allocated
      * @return array<array-key, list<string>>
      */
-    public function errors(mixed $jewels): array
+    public function errors(mixed $jewels, array $allocated): array
     {
         $errors = [];
+        $counts = $this->limitedCounts(is_array($jewels) ? array_intersect_key($jewels, array_flip($allocated)) : []);
 
         foreach (is_array($jewels) ? $jewels : [] as $socket => $jewel) {
             $item = is_array($jewel) ? ($jewel['item'] ?? null) : null;
@@ -81,7 +87,14 @@ final readonly class TreeJewelRules
             $messages = [
                 ...$this->isJewelSocket((int) $socket) ? [] : ['A jewel goes in a jewel socket only.'],
                 ...$this->isJewel($item) ? $this->items->errors('jewel', $item) : ['A jewel socket holds a jewel only.'],
+                ...$this->isUnique($item) && $this->isSinister((int) $socket) ? ['A Sinister Jewel Socket takes no unique jewel.'] : [],
             ];
+            $limit = $this->limitOf($jewel);
+            $count = $counts[$limit['group'] ?? ''] ?? 0;
+
+            if ($limit !== null && $count > $limit['count']) {
+                $messages[] = "Limited to {$limit['count']}: the tree has {$count} {$limit['group']} jewels.";
+            }
 
             if ($messages !== []) {
                 $errors[$socket] = $messages;
@@ -89,6 +102,59 @@ final readonly class TreeJewelRules
         }
 
         return $errors;
+    }
+
+    /**
+     * How many jewels count towards each limit, by its group: the text ones too.
+     *
+     * @param  array<array-key, mixed>  $jewels
+     * @return array<string, int>
+     */
+    private function limitedCounts(array $jewels): array
+    {
+        $groups = [];
+
+        foreach ($jewels as $jewel) {
+            $limit = is_array($jewel) ? $this->limitOf($jewel) : null;
+
+            if ($limit !== null) {
+                $groups[] = $limit['group'];
+            }
+        }
+
+        return array_count_values($groups);
+    }
+
+    /**
+     * The limit of a unique jewel, by its item's unique or by the name it shows.
+     *
+     * @param  array<array-key, mixed>  $jewel
+     * @return JewelLimit|null
+     */
+    private function limitOf(array $jewel): ?array
+    {
+        $item = is_array($jewel['item'] ?? null) ? $jewel['item'] : null;
+
+        if ($item !== null) {
+            $id = $this->isUnique($item) ? ($item['base']['id'] ?? null) : null;
+
+            return is_string($id) ? $this->icons->uniqueJewelLimit($id, $this->icons->uniqueBaseType($id)) : null;
+        }
+
+        return ($jewel['rarity'] ?? null) === 'UNIQUE' && is_string($jewel['name'] ?? null)
+            ? $this->icons->uniqueJewelLimit($this->icons->uniqueKey($jewel['name']), is_string($jewel['baseType'] ?? null) ? $jewel['baseType'] : null)
+            : null;
+    }
+
+    /** @param  array<array-key, mixed>  $item */
+    private function isUnique(array $item): bool
+    {
+        return ($item['base']['type'] ?? null) === 'unique';
+    }
+
+    private function isSinister(int $node): bool
+    {
+        return $this->tree->nodes()[$node]['sinister'] ?? false;
     }
 
     /** A node the tree has no more is let be: the editor drops it with its jewel. */

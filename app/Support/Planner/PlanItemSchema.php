@@ -48,12 +48,12 @@ final class PlanItemSchema
     private const int MAX_JEWEL_STATS = 8;
 
     /**
-     * Slots whose items take no rune socket (jewellery, belts, flasks, charms): what an
+     * Slots whose items take no rune socket (jewellery, belts, flasks, charms, jewels): what an
      * item whose base is not known is held to.
      *
      * @var list<string>
      */
-    private const array SOCKETLESS_SLOTS = ['amulet', 'ring1', 'ring2', 'ring3', 'belt', 'flask1', 'flask2', 'charm1', 'charm2', 'charm3'];
+    private const array SOCKETLESS_SLOTS = ['amulet', 'ring1', 'ring2', 'ring3', 'belt', 'flask1', 'flask2', 'charm1', 'charm2', 'charm3', 'jewel'];
 
     /**
      * Slots whose items have no rare tier (flasks, charms): what an item whose base is

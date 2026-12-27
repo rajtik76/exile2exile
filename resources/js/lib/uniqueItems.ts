@@ -382,25 +382,32 @@ export function uniqueRows(
     const [definition] = data.uniques;
     const lines = uniqueLines(definition, validPicks(definition, item.picks));
     const all = [...lines.implicits, ...lines.explicits];
-    const modRows = instanceUniqueMods(instance).flatMap((mod): UniqueRow[] => {
-        const record = data.mods[mod.id] as UniqueModRecord | undefined;
+    const modRows = instanceUniqueMods(instance).flatMap(
+        (mod, index, mods): UniqueRow[] => {
+            const record = data.mods[mod.id] as UniqueModRecord | undefined;
 
-        if (!record || record.stats.length === 0) {
-            return [];
-        }
+            if (!record || record.stats.length === 0) {
+                return [];
+            }
 
-        const lineRolls = all.find((line) => line.id === mod.id)?.rolls;
+            const lineRolls = all.find((line) => line.id === mod.id)?.rolls;
 
-        return [
-            {
-                key: mod.id,
-                id: mod.id,
-                line: plannedLine(record, mod.values, lineRolls),
-                shown: shownValues(record, mod.values, lineRolls),
-                raw: (shown) => rawValues(record, mod.values, shown, lineRolls),
-            },
-        ];
-    });
+            return [
+                {
+                    // Two choices may pick the same mod.
+                    key:
+                        mods.findIndex(({ id }) => id === mod.id) === index
+                            ? mod.id
+                            : `${mod.id}:${index}`,
+                    id: mod.id,
+                    line: plannedLine(record, mod.values, lineRolls),
+                    shown: shownValues(record, mod.values, lineRolls),
+                    raw: (shown) =>
+                        rawValues(record, mod.values, shown, lineRolls),
+                },
+            ];
+        },
+    );
     const textRows = all.flatMap((line): UniqueRow[] => {
         const text = line.text;
 

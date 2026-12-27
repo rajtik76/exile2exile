@@ -30,6 +30,8 @@ function useModalShell(onClose: () => void): void {
     useEffect(() => {
         function onKeyDown(event: KeyboardEvent): void {
             if (event.key === 'Escape') {
+                // Tells a fullscreen tree under the layer that this Escape is taken.
+                event.preventDefault();
                 onClose();
             }
         }

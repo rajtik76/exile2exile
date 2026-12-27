@@ -201,7 +201,10 @@ abstract class PlanRequest extends FormRequest
         $rules = app(TreeJewelRules::class);
 
         foreach (is_array($sections) ? $sections : [] as $sectionKey => $section) {
-            foreach ($rules->errors($section['tree']['allocation']['jewels'] ?? null) as $socket => $messages) {
+            $allocation = is_array($section['tree']['allocation'] ?? null) ? $section['tree']['allocation'] : [];
+            $allocated = TreeAllocation::fromArray(['allocated' => $allocation['allocated'] ?? []])->allocated;
+
+            foreach ($rules->errors($allocation['jewels'] ?? null, $allocated) as $socket => $messages) {
                 foreach ($messages as $message) {
                     $validation->errors()->add("sections.{$sectionKey}.tree.allocation.jewels.{$socket}", $message);
                 }

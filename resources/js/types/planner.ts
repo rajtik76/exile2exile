@@ -265,6 +265,8 @@ export const EQUIPMENT_SLOTS: Array<{
     trinket?: boolean;
     /** Takes a base only, no unique: a jewel in a jewel socket. */
     basesOnly?: boolean;
+    /** Takes no item pasted from the game: a jewel of the passive tree. */
+    noPaste?: boolean;
 }> = [
     {
         key: 'weapon1',
@@ -411,7 +413,7 @@ export type WeaponSetNumber = 1 | 2 | 3;
 
 type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
 
-/** A jewel socket's editor slot: a jewel base, no unique (a jewel socket takes none). */
+/** An item's jewel socket's editor slot: a jewel base, no unique (it takes none). */
 export const JEWEL_SLOT: EquipmentSlot = {
     key: 'jewel',
     label: 'Jewel',
@@ -420,6 +422,13 @@ export const JEWEL_SLOT: EquipmentSlot = {
     categories: ['Jewel'],
     cells: [1, 1],
     basesOnly: true,
+};
+
+/** The editor slot of a jewel socket in the passive tree, which takes a unique jewel too. */
+export const TREE_JEWEL_SLOT: EquipmentSlot = {
+    ...JEWEL_SLOT,
+    basesOnly: false,
+    noPaste: true,
 };
 
 /** A weapon pair on the doll's `weapon1`/`weapon2` cells under another set's keys and labels. */

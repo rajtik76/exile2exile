@@ -134,3 +134,12 @@ test('the token pattern ignores malformed tokens', function () {
 
     expect(PlanReferences::collect($data))->toBe([]);
 });
+
+test('collect gathers what the jewels made in a phase\'s tree are made of', function () {
+    $data = ['sections' => ['act-1' => ['tree' => ['allocation' => ['jewels' => [
+        700 => ['name' => 'Ruby', 'item' => ['base' => ['type' => 'base', 'id' => 'Ruby'], 'stats' => []]],
+        701 => ['name' => 'An imported one'],
+    ]]]]]];
+
+    expect(PlanReferences::collect($data))->toBe([['type' => 'base', 'id' => 'Ruby']]);
+});

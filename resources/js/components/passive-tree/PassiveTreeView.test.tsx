@@ -36,6 +36,19 @@ const FIXTURE_DATA = {
             connections: [],
             isNotable: true,
         },
+        102: {
+            skill: 102,
+            group: 1,
+            name: 'Jewel Socket',
+            icon: 'Art/test.dds',
+            stats: [],
+            x: 10,
+            y: 0,
+            out: [],
+            in: [],
+            connections: [],
+            isJewelSocket: true,
+        },
     },
     classes: [
         {
@@ -640,4 +653,77 @@ test('an edit that comes back from the page is not migrated again', async () => 
         expect.anything(),
         expect.anything(),
     );
+});
+
+const JEWEL = { name: 'Ruby', rarity: 'MAGIC', baseType: 'Ruby', mods: [] };
+
+/** An editable tree with its jewel socket allocated. */
+function renderSocket(jewels: Record<number, typeof JEWEL>) {
+    const jewelEditing = { onEdit: vi.fn(), onRemove: vi.fn() };
+
+    render(
+        <PassiveTreeView
+            editable
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ allocated: [102], jewels }}
+            onAllocationChange={vi.fn()}
+            jewelEditing={jewelEditing}
+        />,
+    );
+
+    return jewelEditing;
+}
+
+test('a click on an allocated jewel socket offers a jewel', () => {
+    vi.useFakeTimers();
+    coarsePointer = false;
+    const { onEdit } = renderSocket({});
+
+    act(() => {
+        latestTreeViewProps.onNodeClick?.(102, { x: 0, y: 0 });
+        vi.runAllTimers();
+    });
+    vi.useRealTimers();
+
+    expect(screen.queryByRole('button', { name: 'Remove jewel' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a jewel' }));
+
+    expect(onEdit).toHaveBeenCalledWith(102);
+    expect(screen.queryByRole('button', { name: 'Add a jewel' })).toBeNull();
+});
+
+test('a tap on a filled jewel socket offers to change and remove its jewel at once', () => {
+    const { onEdit, onRemove } = renderSocket({ 102: JEWEL });
+    const tap = () =>
+        act(() => {
+            latestTreeViewProps.onNodeClick?.(102, { x: 0, y: 0 });
+        });
+
+    tap();
+    expect(screen.getByRole('button', { name: 'Clear path' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove jewel' }));
+    tap();
+    fireEvent.click(screen.getByRole('button', { name: 'Change jewel' }));
+
+    expect(onRemove).toHaveBeenCalledWith(102);
+    expect(onEdit).toHaveBeenCalledWith(102);
+});
+
+test('an Escape a dialog over the tree took does not leave fullscreen', () => {
+    renderSocket({});
+    fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
+
+    const taken = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        cancelable: true,
+    });
+    taken.preventDefault();
+    fireEvent(window, taken);
+
+    expect(
+        screen.getByTestId('tree-view-stub').closest('.fixed.inset-0'),
+    ).not.toBeNull();
 });

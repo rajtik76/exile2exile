@@ -60,7 +60,14 @@ export interface PlanReference {
      * GGPK mod id, choices), Path of Building's or the hand-kept list's. Null for a unique
      * neither has; absent for anything that isn't a unique.
      */
-    definition?: UniqueDefinition | null;
+    definition?:
+        | (UniqueDefinition & {
+              /** A jewel's "Radius:" line, where it has one. */
+              radius?: string;
+          })
+        | null;
+    /** How many of a unique jewel a passive tree may hold; `group` counts towards it together. */
+    jewelLimit?: { group: string; count: number } | null;
     /** The mods a unique's definition names, as mod-extractor writes them. */
     uniqueMods?: Record<string, UniqueModRecord>;
     /** An enchantment's mod, as mod-extractor writes it. */

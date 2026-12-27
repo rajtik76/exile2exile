@@ -530,6 +530,7 @@ const SOCKETLESS_SLOTS = new Set([
     'charm1',
     'charm2',
     'charm3',
+    'jewel',
 ]);
 
 /** Planner slots whose items have no rare tier: flasks and charms. */

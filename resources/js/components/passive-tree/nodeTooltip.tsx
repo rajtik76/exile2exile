@@ -37,7 +37,7 @@ export interface VariantPickOption {
     icon?: ReferenceSprite;
 }
 
-/** The chooser under an allocated node's tooltip: an attribute or a variant effect. */
+/** The chooser under an allocated node's tooltip: an attribute, a variant effect or a socket's jewel. */
 export type NodePick =
     | {
           kind: 'attribute';
@@ -52,6 +52,14 @@ export type NodePick =
           /** The effect the node counts as (its first option until one is picked). */
           value?: number;
           onPick: (effect: number) => void;
+          onClear: () => void;
+      }
+    | {
+          kind: 'jewel';
+          /** Whether the socket holds a jewel. */
+          filled: boolean;
+          onEdit: () => void;
+          onRemove: () => void;
           onClear: () => void;
       };
 
@@ -285,6 +293,25 @@ export function NodeTooltip({
                                 />
                             ))}
                         </div>
+                    ) : pick.kind === 'jewel' ? (
+                        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+                            <button
+                                type="button"
+                                onClick={pick.onEdit}
+                                className={`hover:text-ember-300 ${TOOLTIP_BUTTON}`}
+                            >
+                                {pick.filled ? 'Change jewel' : 'Add a jewel'}
+                            </button>
+                            {pick.filled && (
+                                <button
+                                    type="button"
+                                    onClick={pick.onRemove}
+                                    className={`hover:text-ember-300 ${TOOLTIP_BUTTON}`}
+                                >
+                                    Remove jewel
+                                </button>
+                            )}
+                        </div>
                     ) : (
                         <div className="flex flex-wrap justify-center gap-0.5">
                             {pick.options.map((option) => (
@@ -350,6 +377,9 @@ export function NodeTooltip({
     );
 }
 
+const TOOLTIP_BUTTON =
+    'flex items-center gap-1.5 rounded-[2px] px-2 py-0.5 font-ui text-[13px] font-semibold text-slate transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400';
+
 /**
  * A planner action inside a node tooltip, under a hairline rule: the picker's
  * "Clear path", the tap tooltip's allocate / remove / change.
@@ -367,7 +397,7 @@ function TooltipButton({
             <button
                 type="button"
                 onClick={onClick}
-                className="mx-auto flex items-center gap-1.5 rounded-[2px] px-2 py-0.5 font-ui text-[13px] font-semibold text-slate transition-colors duration-[120ms] hover:text-blood-lit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+                className={`mx-auto hover:text-blood-lit ${TOOLTIP_BUTTON}`}
             >
                 {children}
             </button>

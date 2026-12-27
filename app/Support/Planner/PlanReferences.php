@@ -98,7 +98,31 @@ final class PlanReferences
     }
 
     /**
-     * Every item reference sitting in an equipment slot across the plan's phases.
+     * Every item of the plan's phases: the equipment slots', and the jewels made in a
+     * passive tree.
+     *
+     * @param  array<string, mixed>  $planData
+     * @return list<array<array-key, mixed>>
+     */
+    private static function items(array $planData): array
+    {
+        $items = [];
+
+        foreach (is_array($planData['sections'] ?? null) ? $planData['sections'] : [] as $section) {
+            $jewels = $section['tree']['allocation']['jewels'] ?? null;
+
+            array_push(
+                $items,
+                ...array_values(is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : []),
+                ...array_column(is_array($jewels) ? $jewels : [], 'item'),
+            );
+        }
+
+        return array_values(array_filter($items, is_array(...)));
+    }
+
+    /**
+     * Every item reference sitting in an equipment slot or a tree's jewel socket across the plan's phases.
      *
      * @param  array<string, mixed>  $planData
      * @return list<array{type: string, id: string}>
@@ -106,42 +130,37 @@ final class PlanReferences
     private static function slotReferences(array $planData): array
     {
         $refs = [];
-        $sections = is_array($planData['sections'] ?? null) ? $planData['sections'] : [];
 
-        foreach ($sections as $section) {
-            $slots = is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [];
+        foreach (self::items($planData) as $slot) {
+            // Each slot holds an item whose base/unique ref drives the icon.
+            $base = is_array($slot['base'] ?? null) ? $slot['base'] : null;
 
-            foreach ($slots as $slot) {
-                // Each slot holds an item whose base/unique ref drives the icon.
-                $base = is_array($slot['base'] ?? null) ? $slot['base'] : null;
+            if ($base !== null && is_string($base['type'] ?? null) && is_string($base['id'] ?? null)) {
+                $refs[] = ['type' => $base['type'], 'id' => $base['id']];
+            }
 
-                if ($base !== null && is_string($base['type'] ?? null) && is_string($base['id'] ?? null)) {
-                    $refs[] = ['type' => $base['type'], 'id' => $base['id']];
+            // Jewel sockets hold jewels, each on a jewel base.
+            foreach (is_array($slot['jewels'] ?? null) ? $slot['jewels'] : [] as $jewel) {
+                if (is_array($jewel) && is_string($jewel['base']['id'] ?? null)) {
+                    $refs[] = ['type' => 'base', 'id' => $jewel['base']['id']];
                 }
+            }
 
-                // Jewel sockets hold jewels, each on a jewel base.
-                foreach (is_array($slot['jewels'] ?? null) ? $slot['jewels'] : [] as $jewel) {
-                    if (is_array($jewel) && is_string($jewel['base']['id'] ?? null)) {
-                        $refs[] = ['type' => 'base', 'id' => $jewel['base']['id']];
+            // An enchantment names its mod, an instilled notable's the passive too.
+            foreach (is_array($slot['enchants'] ?? null) ? $slot['enchants'] : [] as $enchant) {
+                if (is_array($enchant) && is_string($enchant['id'] ?? null)) {
+                    $refs[] = ['type' => 'enchant', 'id' => $enchant['id']];
+
+                    if (in_array($enchant['id'], EnchantCatalog::INSTILLED, true) && is_int($enchant['values'][0] ?? null)) {
+                        $refs[] = ['type' => 'passive', 'id' => (string) $enchant['values'][0]];
                     }
                 }
+            }
 
-                // An enchantment names its mod, an instilled notable's the passive too.
-                foreach (is_array($slot['enchants'] ?? null) ? $slot['enchants'] : [] as $enchant) {
-                    if (is_array($enchant) && is_string($enchant['id'] ?? null)) {
-                        $refs[] = ['type' => 'enchant', 'id' => $enchant['id']];
-
-                        if (in_array($enchant['id'], EnchantCatalog::INSTILLED, true) && is_int($enchant['values'][0] ?? null)) {
-                            $refs[] = ['type' => 'passive', 'id' => (string) $enchant['values'][0]];
-                        }
-                    }
-                }
-
-                // Rune sockets hold rune references.
-                foreach (is_array($slot['sockets'] ?? null) ? $slot['sockets'] : [] as $socket) {
-                    if (is_array($socket) && is_string($socket['type'] ?? null) && is_string($socket['id'] ?? null)) {
-                        $refs[] = ['type' => $socket['type'], 'id' => $socket['id']];
-                    }
+            // Rune sockets hold rune references.
+            foreach (is_array($slot['sockets'] ?? null) ? $slot['sockets'] : [] as $socket) {
+                if (is_array($socket) && is_string($socket['type'] ?? null) && is_string($socket['id'] ?? null)) {
+                    $refs[] = ['type' => $socket['type'], 'id' => $socket['id']];
                 }
             }
         }
@@ -196,7 +215,7 @@ final class PlanReferences
     }
 
     /**
-     * The distinct modifier ids (`Mods.Id`) sitting in a plan's equipment slots, their jewels' too.
+     * The distinct modifier ids (`Mods.Id`) of a plan's items, their jewels' too.
      *
      * @param  array<string, mixed>  $planData
      * @return list<string>
@@ -204,22 +223,17 @@ final class PlanReferences
     private static function modIds(array $planData): array
     {
         $seen = [];
-        $sections = is_array($planData['sections'] ?? null) ? $planData['sections'] : [];
 
-        foreach ($sections as $section) {
-            $slots = is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [];
+        foreach (self::items($planData) as $slot) {
+            $jewels = is_array($slot['jewels'] ?? null) ? array_filter($slot['jewels'], is_array(...)) : [];
+            $stats = [
+                ...(is_array($slot['stats'] ?? null) ? $slot['stats'] : []),
+                ...array_merge([], ...array_map(static fn (array $jewel): array => is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [], array_values($jewels))),
+            ];
 
-            foreach ($slots as $slot) {
-                $jewels = is_array($slot['jewels'] ?? null) ? array_filter($slot['jewels'], is_array(...)) : [];
-                $stats = [
-                    ...(is_array($slot['stats'] ?? null) ? $slot['stats'] : []),
-                    ...array_merge([], ...array_map(static fn (array $jewel): array => is_array($jewel['stats'] ?? null) ? array_values($jewel['stats']) : [], array_values($jewels))),
-                ];
-
-                foreach ($stats as $stat) {
-                    if (is_array($stat) && is_string($stat['modId'] ?? null) && $stat['modId'] !== '') {
-                        $seen[$stat['modId']] = true;
-                    }
+            foreach ($stats as $stat) {
+                if (is_array($stat) && is_string($stat['modId'] ?? null) && $stat['modId'] !== '') {
+                    $seen[$stat['modId']] = true;
                 }
             }
         }

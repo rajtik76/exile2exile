@@ -3,6 +3,14 @@ import type {
     JewelInfo,
     WeaponSet,
 } from '@poe2-toolkit/tree-core';
+import type { ItemPlan } from '@/types/planner';
+
+/**
+ * A jewel in the tree: what the tree shows and, for one made in the jewel editor, the item
+ * it was made as. An imported one, or one saved before the editor, has the text alone.
+ * Mirrors the backend's App\Tree\TreeJewels.
+ */
+export type TreeJewel = JewelInfo & { item?: ItemPlan };
 
 /**
  * The passive-tree selection every surface shares: the allocated node ids plus
@@ -16,7 +24,7 @@ export interface TreeAllocation {
     allocated: number[];
     attributeChoices: Record<number, AttributeChoice>;
     weaponSets: Record<number, WeaponSet>;
-    jewels: Record<number, JewelInfo>;
+    jewels: Record<number, TreeJewel>;
     treeVersion: string | null;
     /** Variant node id -> picked effect skill id; absent for builds saved before 1.0. */
     variantChoices?: Record<number, number>;

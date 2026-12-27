@@ -24,6 +24,8 @@ beforeEach(function () {
         'public/tree/current/data.json' => [
             'nodes' => [
                 '700' => ['name' => 'Jewel Socket', 'isJewelSocket' => true],
+                '701' => ['name' => 'Jewel Socket', 'isJewelSocket' => true],
+                '702' => ['name' => 'Sinister Jewel Socket', 'isJewelSocket' => true, 'sinister' => true],
                 '800' => ['name' => 'Plain'],
             ],
             'skillOverrides' => [],
@@ -31,8 +33,10 @@ beforeEach(function () {
         ],
         'resources/poe2/ggpk/items.json' => [
             'Ruby' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['magic', 'rare', 'unique']],
+            'Timeless Jewel' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['unique']],
             'Iron Ring' => ['rarity' => 'normal', 'itemClass' => 'Ring', 'gearCategory' => 'Ring', 'modDomain' => 'Item', 'tags' => ['ring', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1],
         ],
+        'resources/poe2/ggpk/jewel_limits.json' => ['Red Nightmare' => 1],
         'resources/poe2/ggpk/mods.json' => [
             $affix('JewelArmour1', 'prefix', 'Armour'),
             $affix('JewelDamage1', 'prefix', 'Damage'),
@@ -42,7 +46,7 @@ beforeEach(function () {
 
     fakePobUniquesRoot();
     $unique = fn (string $name, string $base): array => ['unique' => $name, 'base' => $base, 'explicits' => [['text' => 'A line of its own']]];
-    app(PobUniqueStore::class)->write([$unique('Red Nightmare', 'Ruby'), $unique('Plain Band', 'Iron Ring')], 'test');
+    app(PobUniqueStore::class)->write([$unique('Red Nightmare', 'Ruby'), $unique('Plain Band', 'Iron Ring'), $unique('Heroic Tragedy', 'Timeless Jewel'), $unique('Undying Hate', 'Timeless Jewel')], 'test');
 });
 
 /** A jewel of the tree made in the editor: its text and its item. */
@@ -129,7 +133,7 @@ test('a value stored on an older scale of its roll is fitted, not refused', func
 });
 
 test('an item the game allows as a tree jewel has no errors', function (array $item) {
-    expect(app(TreeJewelRules::class)->errors([700 => madeJewel($item)]))->toBe([]);
+    expect(app(TreeJewelRules::class)->errors([700 => madeJewel($item)], [700, 800]))->toBe([]);
 })->with([
     'a magic jewel' => [[]],
     'a rare jewel at its two prefixes' => [['rarity' => 'rare', 'stats' => [jewelAffix('JewelArmour1'), jewelAffix('JewelDamage1')]]],
@@ -138,7 +142,7 @@ test('an item the game allows as a tree jewel has no errors', function (array $i
 ]);
 
 test('an item the game does not allow as a tree jewel is refused', function (array $item) {
-    expect(app(TreeJewelRules::class)->errors([700 => madeJewel($item)]))->toHaveKey(700);
+    expect(app(TreeJewelRules::class)->errors([700 => madeJewel($item)], [700, 800]))->toHaveKey(700);
 })->with([
     'no base' => [['base' => null]],
     'an unknown base' => [['base' => ['type' => 'base', 'id' => 'Gone Base']]],
@@ -150,9 +154,9 @@ test('an item the game does not allow as a tree jewel is refused', function (arr
 ]);
 
 test('a made jewel goes in a jewel socket only', function () {
-    expect(app(TreeJewelRules::class)->errors([800 => madeJewel()]))->toBe([800 => ['A jewel goes in a jewel socket only.']])
+    expect(app(TreeJewelRules::class)->errors([800 => madeJewel()], [700, 800]))->toBe([800 => ['A jewel goes in a jewel socket only.']])
         // A node the tree lost since the save is no reason to refuse the plan.
-        ->and(app(TreeJewelRules::class)->errors([999 => madeJewel()]))->toBe([]);
+        ->and(app(TreeJewelRules::class)->errors([999 => madeJewel()], [700, 800]))->toBe([]);
 });
 
 test('an icon of another host, unknown keys and entries that are no jewel are not kept', function (string $icon) {
@@ -162,3 +166,39 @@ test('an icon of another host, unknown keys and entries that are no jewel are no
         702 => [],
     ]))->toBe([700 => ['name' => 'Ruby', 'mods' => ['A line']]]);
 })->with(['https://evil.example/a.png', '//evil.example/a.png', '/\\evil.example/a.png']);
+
+/** A unique jewel of the tree made in the editor. */
+function madeUnique(string $unique): array
+{
+    return madeJewel(['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => $unique], 'stats' => []]);
+}
+
+test('a Sinister socket takes a jewel but no unique one', function () {
+    $rules = app(TreeJewelRules::class);
+
+    expect($rules->errors([702 => madeJewel()], [702]))->toBe([])
+        ->and($rules->errors([702 => madeUnique('Red Nightmare')], [702]))->toBe([702 => ['A Sinister Jewel Socket takes no unique jewel.']]);
+});
+
+test('a tree holds no more of a unique jewel than its limit', function (array $first, array $second) {
+    $errors = app(TreeJewelRules::class)->errors([700 => $first, 701 => $second], [700, 701]);
+
+    expect($errors)->toHaveKey(701)
+        ->and($errors[701][0])->toStartWith('Limited to 1: ');
+})->with([
+    'two made ones' => fn () => [madeUnique('Red Nightmare'), madeUnique('Red Nightmare')],
+    'an imported one, known by its name' => fn () => [['name' => 'Red Nightmare', 'rarity' => 'UNIQUE', 'baseType' => 'Ruby', 'mods' => []], madeUnique('Red Nightmare')],
+    'the Historic jewels together' => fn () => [madeUnique('Heroic Tragedy'), madeUnique('Undying Hate')],
+]);
+
+test('a jewel in a socket that is not allocated does not count towards a limit', function () {
+    $jewels = [700 => madeUnique('Red Nightmare'), 701 => madeUnique('Red Nightmare')];
+
+    expect(app(TreeJewelRules::class)->errors($jewels, [700]))->toBe([]);
+});
+
+test('imported jewels alone never block a save, over a limit or not', function () {
+    $imported = ['name' => 'Red Nightmare', 'rarity' => 'UNIQUE', 'baseType' => 'Ruby', 'mods' => []];
+
+    expect(app(TreeJewelRules::class)->errors([700 => $imported, 701 => $imported], [700, 701]))->toBe([]);
+});

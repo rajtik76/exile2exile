@@ -96,7 +96,7 @@ class ShareTreeRequest extends FormRequest
                     }
                 }
 
-                foreach (app(TreeJewelRules::class)->errors($this->input('jewels')) as $socket => $messages) {
+                foreach (app(TreeJewelRules::class)->errors($this->input('jewels'), $this->integerArray('allocated')) as $socket => $messages) {
                     foreach ($messages as $message) {
                         $validation->errors()->add("jewels.{$socket}", $message);
                     }

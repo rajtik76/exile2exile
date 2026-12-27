@@ -48,6 +48,7 @@ import { enchantRefs } from '@/lib/itemTooltip';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import { phaseEquipment } from '@/lib/phaseEquipment';
 import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
+import { phaseItems } from '@/lib/planItems';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
     activeSectionKey,
@@ -486,9 +487,9 @@ function PlannerEdit({
             ),
         ];
 
-        // References come from text tokens, equipment slots (base, runes, jewels, enchantments) and gems.
-        const slotRefs = Object.values(sections).flatMap((section) =>
-            Object.values(section.items?.slots ?? {}).flatMap((item) => [
+        // References come from text tokens, items (base, runes, jewels, enchantments) and gems.
+        const itemRefs = Object.values(sections).flatMap((section) =>
+            phaseItems(section).flatMap((item) => [
                 ...(item.base ? [item.base] : []),
                 ...item.sockets.filter((socket) => socket !== null),
                 ...(item.jewels ?? []).flatMap((jewel) =>
@@ -501,16 +502,16 @@ function PlannerEdit({
             (section.gems?.groups ?? []).flatMap((group) => group.gems),
         );
 
-        resolveMissing([...collectTokens(texts), ...slotRefs, ...gemRefs]);
+        resolveMissing([...collectTokens(texts), ...itemRefs, ...gemRefs]);
     }, [data, resolveMissing]);
 
-    // Resolve any stored affix id present in an equipment slot but not yet in the mod
+    // Resolve any stored affix id present on an item but not yet in the mod
     // map (e.g. ids restored from a draft on refresh) to its live tier line. Freshly
     // picked mods are already added by the picker.
     useEffect(() => {
         const sections = data.sections as Record<string, PlanSection>;
         const missing = Object.values(sections)
-            .flatMap((section) => Object.values(section.items?.slots ?? {}))
+            .flatMap(phaseItems)
             .flatMap((item) => [
                 ...item.stats,
                 ...(item.jewels ?? []).flatMap((jewel) => jewel?.stats ?? []),

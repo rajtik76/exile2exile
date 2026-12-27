@@ -1,6 +1,13 @@
 import type { TreeData } from '@poe2-toolkit/tree-core';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { JewelEditing } from '@/components/passive-tree/PassiveTreeView';
+import { emptyItem } from '@/components/planner/equipment/displayItem';
+import { ModsProvider } from '@/components/planner/ModsContext';
+import { baseReference } from '@/components/planner/paperdollLayout.fixture';
+import { ReferencesProvider } from '@/components/planner/ReferencesContext';
+import { refKey } from '@/lib/planReferences';
+import type { ReferenceMap } from '@/lib/planReferences';
 import type { PlanBuild } from '@/types/planner';
 import type { TreeAllocation } from '@/types/tree';
 
@@ -41,7 +48,17 @@ vi.mock('@/lib/tree-scene', () => ({
     loadTreeResources: () => mocks.loadTreeResources(),
 }));
 
+// The jewel editor's data files, which it works without until they load.
+vi.mock('@/lib/tooltipData', () => ({
+    tooltipArtUrl: (reference: string) => reference,
+    useTooltipData: () => null,
+    useStatDescriptions: () => null,
+    useBones: () => null,
+    useQualityTypes: () => null,
+}));
+
 let latestPassiveTreeViewProps: {
+    jewelEditing?: JewelEditing;
     onFullscreenChange?: (fullscreen: boolean) => void;
 } = {};
 
@@ -58,6 +75,11 @@ vi.mock('@/components/passive-tree/PassiveTreeView', () => ({
 const { default: PlannerTree } = await import('./PlannerTree');
 
 const TREE = {
+    nodes: {
+        700: { skill: 700, isJewelSocket: true },
+        701: { skill: 701, isJewelSocket: true },
+        702: { skill: 702, isJewelSocket: true, sinister: true },
+    },
     classes: [
         {
             id: 3,
@@ -173,4 +195,129 @@ test('forwards onFullscreenChange to the underlying PassiveTreeView', async () =
     expect(latestPassiveTreeViewProps.onFullscreenChange).toBe(
         onFullscreenChange,
     );
+});
+
+const jewelReferences: ReferenceMap = {
+    [refKey('base', 'Ruby')]: baseReference('Ruby', {
+        itemClass: 'Jewel',
+        inventoryType: 'passivejewels',
+        modDomain: 'Atlas',
+    }),
+    [refKey('unique', 'Red Nightmare')]: {
+        type: 'unique',
+        id: 'Red Nightmare',
+        name: 'Red Nightmare',
+        baseType: 'Ruby',
+        jewelLimit: { group: 'Red Nightmare', count: 1 },
+    },
+};
+
+const madeRuby = {
+    name: 'Ruby',
+    rarity: 'MAGIC',
+    baseType: 'Ruby',
+    mods: [],
+    item: {
+        ...emptyItem(),
+        rarity: 'magic' as const,
+        base: { type: 'base' as const, id: 'Ruby' },
+    },
+};
+
+async function renderEditor(
+    jewels: TreeAllocation['jewels'],
+    socket: number,
+): Promise<ReturnType<typeof vi.fn>> {
+    const onAllocationChange = vi.fn();
+
+    render(
+        <ReferencesProvider map={jewelReferences}>
+            <ModsProvider map={{}}>
+                <PlannerTree
+                    editable
+                    build={build}
+                    allocation={{
+                        ...allocation,
+                        allocated: [700, 701, 702],
+                        jewels,
+                    }}
+                    onAllocationChange={onAllocationChange}
+                />
+            </ModsProvider>
+        </ReferencesProvider>,
+    );
+    await scrollIntoView();
+    act(() => latestPassiveTreeViewProps.jewelEditing?.onEdit(socket));
+
+    return onAllocationChange;
+}
+
+test('an edited jewel reaches the tree once, when its editor closes', async () => {
+    const onAllocationChange = await renderEditor({ 700: madeRuby }, 700);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Corrupted' }));
+    expect(onAllocationChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(onAllocationChange).toHaveBeenCalledTimes(1);
+    expect(onAllocationChange.mock.calls[0][0].jewels[700]).toMatchObject({
+        name: 'Ruby',
+        item: { corrupted: true },
+    });
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+});
+
+test('an imported jewel stays as it is when its editor closes without a pick', async () => {
+    const onAllocationChange = await renderEditor(
+        { 700: { ...madeRuby, item: undefined } },
+        700,
+    );
+
+    fireEvent.click(screen.getByTitle('Close editor'));
+
+    expect(onAllocationChange).not.toHaveBeenCalled();
+});
+
+test('removing a jewel empties its socket and leaves the others', async () => {
+    const onAllocationChange = await renderEditor(
+        { 700: madeRuby, 701: madeRuby },
+        700,
+    );
+
+    act(() => latestPassiveTreeViewProps.jewelEditing?.onRemove(701));
+
+    expect(Object.keys(onAllocationChange.mock.calls[0][0].jewels)).toEqual([
+        '700',
+    ]);
+});
+
+test('a unique jewel over its limit cannot be confirmed', async () => {
+    const unique = {
+        ...madeRuby,
+        name: 'Red Nightmare',
+        rarity: 'UNIQUE',
+        item: {
+            ...emptyItem(),
+            rarity: 'unique' as const,
+            base: { type: 'unique' as const, id: 'Red Nightmare' },
+        },
+    };
+
+    await renderEditor({ 700: unique, 701: unique }, 700);
+
+    expect(screen.getByRole('alert').textContent).toContain('Limited to 1');
+    expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Done' })
+            .disabled,
+    ).toBe(true);
+});
+
+test('only a normal socket offers unique jewels', async () => {
+    await renderEditor({}, 702);
+    expect(screen.queryByPlaceholderText(/base or unique/)).toBeNull();
+    fireEvent.click(screen.getByTitle('Close editor'));
+
+    act(() => latestPassiveTreeViewProps.jewelEditing?.onEdit(700));
+    expect(screen.getByPlaceholderText(/base or unique/)).toBeTruthy();
 });

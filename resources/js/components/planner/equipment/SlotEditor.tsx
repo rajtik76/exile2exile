@@ -151,12 +151,15 @@ function FlagToggle({
 export default function SlotEditor({
     slot,
     item,
+    extraErrors = [],
     onChange,
     onClear,
     onClose,
 }: {
     slot: SlotDef;
     item: ItemPlan;
+    /** What is wrong with the item where it goes, beside its own errors. */
+    extraErrors?: string[];
     onChange: (item: ItemPlan) => void;
     onClear: () => void;
     onClose: () => void;
@@ -327,6 +330,7 @@ export default function SlotEditor({
         qualityTypes,
     );
     const errors = [
+        ...extraErrors,
         ...itemErrors(
             item,
             limits,
@@ -671,7 +675,7 @@ export default function SlotEditor({
                                 )}
                             </div>
 
-                            {!slot.basesOnly && (
+                            {!slot.basesOnly && !slot.noPaste && (
                                 <GameItemPaste
                                     slotKey={slot.key}
                                     onPasted={(pasted) => {

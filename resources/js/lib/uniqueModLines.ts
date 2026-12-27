@@ -25,6 +25,14 @@ export function uniqueModTokens(line: UniqueModLine): ModToken[] {
     let rollIndex = 0;
 
     while ((match = regex.exec(line.template)) !== null) {
+        const roll = line.rolls[rollIndex];
+
+        // A line known only as text ("Remembrancing (100-8000) songworthy deeds") has no
+        // roll to take: its range is text too.
+        if (!roll) {
+            break;
+        }
+
         if (match.index > last) {
             tokens.push({
                 kind: 'text',
@@ -32,7 +40,6 @@ export function uniqueModTokens(line: UniqueModLine): ModToken[] {
             });
         }
 
-        const roll = line.rolls[rollIndex];
         tokens.push({
             kind: 'value',
             rollIndex: rollIndex++,
