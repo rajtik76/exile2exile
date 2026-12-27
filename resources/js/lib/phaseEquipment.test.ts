@@ -25,3 +25,31 @@ test("a phase's charm slots are its passives' and its quest rewards'", () => {
     expect(phaseEquipment(treeData, { questRewards: [21] }).charmSlots).toBe(1);
     expect(phaseEquipment(treeData, { questRewards: [20] }).charmSlots).toBe(0);
 });
+
+test('a keystone a jewel gives counts only from an allocated socket', () => {
+    const tree = {
+        nodes: {
+            5: { skill: 5, name: 'Socket', stats: [] },
+            6: {
+                skill: 6,
+                name: "Giant's Blood",
+                stats: [],
+                statIds: ['keystone_giants_blood'],
+                isKeystone: true,
+            },
+        },
+    } as unknown as TreeData;
+    const rules = (allocated: number[]) =>
+        phaseEquipment(tree, {
+            allocation: {
+                ...emptyAllocation(),
+                allocated,
+                jewels: {
+                    5: { mods: ['20% less Damage', "Giant's Blood"] } as never,
+                },
+            },
+        }).offHandRules;
+
+    expect(rules([5])).toEqual(['giantsBlood']);
+    expect(rules([])).toEqual([]);
+});

@@ -29,3 +29,12 @@ test('the off hand rules follow the allocated passives that grant them', functio
     'both passives' => [[800, 32349, 55208], ['giantsBlood', 'arcaneArchery']],
     'none' => [[800], []],
 ]);
+
+test('a jewel in an allocated socket gives the rule of the passive it names', function (array $allocated, array $rules) {
+    $jewels = [900 => ['name' => 'Flesh Crucible', 'mods' => ['20% less Damage', "Giant's Blood"]]];
+
+    expect(app(OffHandRules::class)->of(new TreeAllocation(allocated: $allocated, jewels: $jewels)))->toBe($rules);
+})->with([
+    'an allocated socket' => [[900], ['giantsBlood']],
+    'a socket not allocated' => [[800], []],
+]);
