@@ -188,9 +188,12 @@ function EditorActions({
     );
 }
 
-/** The shape of a class or ascendancy picker: its portrait and name in the display face. */
+/**
+ * The shape of a class or ascendancy picker: its portrait and name in the display
+ * face. A long ascendancy name is cut short on a phone; the open list has it whole.
+ */
 const SEGMENT_SHAPE =
-    'flex h-9 items-center gap-2.5 text-left font-display text-lg whitespace-nowrap sm:text-xl';
+    'flex h-9 max-w-full min-w-0 items-center gap-2 text-left font-display text-[17px] whitespace-nowrap sm:gap-2.5 sm:text-xl';
 
 /** An interactive picker segment. */
 const SEGMENT = `group text-paper transition-colors duration-[120ms] hover:text-ember-300 ${SEGMENT_SHAPE}`;
@@ -313,8 +316,8 @@ function PlannerPanel({
     const showAscendancy = ascendancies.length > 0 && activeClass;
 
     return (
-        <div className="shrink-0">
-            <div className="flex items-center gap-3 sm:gap-5">
+        <div className="max-w-full min-w-0 sm:shrink-0">
+            <div className="relative flex items-center gap-2.5 sm:gap-5">
                 {classes.length > 0 && (
                     <ClassDropdown
                         classes={classes}
@@ -359,11 +362,11 @@ function ClassDropdown({
     if (locked) {
         return (
             <span
-                className={SEGMENT_LOCKED}
+                className={`shrink-0 ${SEGMENT_LOCKED}`}
                 title="Locked by the imported build"
             >
-                <Medallion className={active?.name ?? '?'} size={32} />
-                <span>{name}</span>
+                <Medallion className={active?.name ?? '?'} size={28} />
+                <span className="truncate">{name}</span>
                 <LockGlyph />
             </span>
         );
@@ -374,8 +377,8 @@ function ClassDropdown({
             label="Class"
             trigger={
                 <span className={SEGMENT}>
-                    <Medallion className={active?.name ?? '?'} size={32} />
-                    <span>{name}</span>
+                    <Medallion className={active?.name ?? '?'} size={28} />
+                    <span className="truncate">{name}</span>
                     <Chevron />
                 </span>
             }
@@ -425,10 +428,12 @@ function AscendancyDropdown({
                     <Medallion
                         className={className}
                         ascendancy={current.name}
-                        size={32}
+                        size={28}
                     />
                 )}
-                <span>{current?.name ?? 'No ascendancy'}</span>
+                <span className="truncate">
+                    {current?.name ?? 'No ascendancy'}
+                </span>
                 <LockGlyph />
             </span>
         );
@@ -443,10 +448,12 @@ function AscendancyDropdown({
                         <Medallion
                             className={className}
                             ascendancy={current.name}
-                            size={32}
+                            size={28}
                         />
                     )}
-                    <span>{current?.name ?? 'No ascendancy'}</span>
+                    <span className="truncate">
+                        {current?.name ?? 'No ascendancy'}
+                    </span>
                     <Chevron />
                 </span>
             }
@@ -530,14 +537,19 @@ function Dropdown({
     }, [open]);
 
     return (
-        <div ref={ref} className="relative h-full">
+        // On a phone the list hangs off the whole row, so it starts at its left edge
+        // and stays on the screen.
+        <div
+            ref={ref}
+            className={`h-full sm:relative ${label === 'Class' ? 'shrink-0' : 'min-w-0'}`}
+        >
             <button
                 type="button"
                 onClick={() => setOpen((on) => !on)}
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-label={label}
-                className={`block h-full ${FOCUS_RING}`}
+                className={`block h-full max-w-full ${FOCUS_RING}`}
             >
                 {trigger}
             </button>
@@ -545,7 +557,7 @@ function Dropdown({
             {open && (
                 <div
                     role="listbox"
-                    className="absolute top-full left-0 z-30 mt-1.5 max-h-96 min-w-[13rem] scroll-quiet overflow-auto rounded-[2px] border border-pewter-700 bg-ink py-1 shadow-xl shadow-black/60"
+                    className="absolute top-full left-0 z-30 mt-1.5 max-h-96 max-w-[88vw] min-w-[13rem] scroll-quiet overflow-auto rounded-[2px] border border-pewter-700 bg-ink py-1 shadow-xl shadow-black/60"
                 >
                     {children(() => setOpen(false))}
                 </div>
@@ -585,7 +597,7 @@ function Chevron() {
         <ChevronDown
             size={14}
             strokeWidth={ICON_STROKE}
-            className="text-mist transition-colors duration-[120ms] group-hover:text-paper"
+            className="shrink-0 text-mist transition-colors duration-[120ms] group-hover:text-paper"
             aria-hidden="true"
         />
     );
@@ -597,7 +609,7 @@ function LockGlyph() {
         <Lock
             size={13}
             strokeWidth={ICON_STROKE}
-            className="ml-0.5 text-mist"
+            className="ml-0.5 shrink-0 text-mist"
             aria-hidden="true"
         />
     );
