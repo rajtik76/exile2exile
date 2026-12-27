@@ -5,7 +5,7 @@ export default function Credits() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Credits & Licenses" updated="2026-12-26">
+        <LegalPage backdrop title="Credits & Licenses" updated="2026-12-27">
             <LegalSection heading="Thanks">
                 <p>
                     {appName} stands on the work of the Path of Exile community.
@@ -112,6 +112,11 @@ export default function Credits() {
                     License; the item data they contain - names, base types, mod
                     text - is Grinding Gear Games' own game content, same as
                     everything else on this page, not Path of Building's.
+                </p>
+                <p>
+                    The exceptions are a few jewels that draw from a whole pool
+                    of modifiers, such as Megalomaniac: their options come from
+                    the game files.
                 </p>
                 <p>
                     Copyright &copy; 2016 David Gowor / Path of Building
