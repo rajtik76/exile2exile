@@ -215,7 +215,7 @@ export function JsonCopyButton({ url }: { url: string }) {
             {feedback !== null && (
                 <span
                     role="status"
-                    className={`notice absolute top-full right-0 z-30 mt-2 w-max px-3 py-2 font-ui text-[13px] text-paper shadow-lg shadow-black/45 ${feedback === 'copied' ? 'notice-ok' : 'notice-bad'}`}
+                    className={`notice absolute top-full right-0 z-30 mt-2 w-max px-3 py-2 text-base text-paper shadow-lg shadow-black/45 ${feedback === 'copied' ? 'notice-ok' : 'notice-bad'}`}
                 >
                     {feedback === 'copied' ? 'JSON copied' : 'Copy failed'}
                 </span>
@@ -233,9 +233,9 @@ function ArchiveNotice({
 }) {
     return (
         <div
-            className={`notice relative z-10 flex flex-wrap items-center gap-3 border-t-0 border-r-0 py-3 font-ui ${BAR_GUTTER}`}
+            className={`notice relative z-10 flex flex-wrap items-center gap-3 py-3 ${BAR_GUTTER}`}
         >
-            <p className="min-w-0 flex-1 text-sm">
+            <p className="min-w-0 flex-1 text-[17px]">
                 Made on{' '}
                 {gameVersionLabel({
                     era: archive.gameEra,

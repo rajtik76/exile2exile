@@ -74,19 +74,16 @@ export default function PlanConversionReport({
                         </Button>
                     )}
                     <Button
-                        variant="ghost"
+                        icon
                         onClick={() => setDismissed(true)}
                         aria-label="Dismiss the conversion report"
                     >
-                        ×
+                        ✕
                     </Button>
                 </div>
             }
         >
-            <div
-                className="pl-text-sm space-y-1 text-[var(--pl-text)]"
-                role="status"
-            >
+            <div className="space-y-1 text-[17px] text-bone" role="status">
                 {tree.classMissing ? (
                     <p className="text-[var(--pl-danger-lit)]">
                         The class is not in the current game, so the passive
@@ -114,7 +111,7 @@ export default function PlanConversionReport({
             </div>
 
             {open && (
-                <div className="pl-text-sm mt-4 grid gap-5 sm:grid-cols-2">
+                <div className="mt-4 grid gap-5 sm:grid-cols-2">
                     <section>
                         <ListTitle>
                             Gear removed ({gear.removed.length})
@@ -206,7 +203,7 @@ export default function PlanConversionReport({
 
 function ListTitle({ children }: { children: React.ReactNode }) {
     return (
-        <h3 className="mb-1.5 font-label text-[15px] tracking-[0.06em] text-pewter-300">
+        <h3 className="mb-1.5 font-label text-lg tracking-[0.06em] text-paper">
             {children}
         </h3>
     );

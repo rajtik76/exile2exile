@@ -108,7 +108,7 @@ function ConvertedTree({
     if (error !== null) {
         return (
             <div className="mx-auto max-w-lg px-4 pt-16">
-                <p className="notice notice-bad px-3.5 py-3 font-ui text-sm text-blood-lit">
+                <p className="notice notice-bad px-3.5 py-3 text-[17px] text-blood-lit">
                     The tree could not be converted: {error}. Reload the page to
                     try again.
                 </p>

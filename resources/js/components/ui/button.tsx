@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 type Variant = 'primary' | 'ghost' | 'danger' | 'destroy' | 'done';
-type Size = 'sm' | 'md';
+type Size = 'sm' | 'md' | 'lg';
 
 /**
  * Copper is the one main action of a screen; every other button is only its
@@ -30,6 +30,7 @@ export function buttonClass({
         'btn btn-display',
         VARIANTS[variant],
         size === 'sm' && 'btn-sm',
+        size === 'lg' && 'btn-lg',
         className,
     );
 }
@@ -61,7 +62,15 @@ export default function Button({
         <button
             type={type}
             aria-pressed={active || undefined}
-            className={buttonClass({ variant, size, className: cn(active && 'btn-on', icon && 'size-7 p-0', className) })}
+            className={buttonClass({
+                variant,
+                size,
+                className: cn(
+                    active && 'btn-on',
+                    icon && 'size-7 p-0',
+                    className,
+                ),
+            })}
             {...props}
         >
             {leadingPlus && (

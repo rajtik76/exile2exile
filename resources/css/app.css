@@ -365,8 +365,8 @@
     }
 }
 
-/* Buttons of the working tier. Copper is the one main action per screen, iron
-   the ordinary one, ghost the quiet one, danger the destructive one. */
+/* Buttons. Copper is the one main action per screen, plain the ordinary one,
+   danger the destructive one. */
 @layer components {
     .btn {
         display: inline-flex;
@@ -435,6 +435,10 @@
         font-size: 16px;
     }
 
+    .btn-lg.btn-display {
+        font-size: 20px;
+    }
+
     .btn-plain.btn-danger {
         border-color: transparent;
         color: var(--color-blood-lit);
@@ -469,26 +473,6 @@
     .btn-copper:focus-visible {
         outline: 0;
         box-shadow: inset 0 0 0 2px var(--color-ember-300);
-    }
-
-    .btn-iron {
-        border-color: var(--color-pewter-700);
-        background: var(--color-stone-800);
-        color: var(--color-paper);
-    }
-
-    .btn-iron:hover:not(:disabled) {
-        border-color: var(--color-ember-400);
-        color: var(--color-ember-300);
-    }
-
-    .btn-ghost {
-        color: var(--color-slate);
-    }
-
-    .btn-ghost:hover:not(:disabled) {
-        background: var(--color-stone-800);
-        color: var(--color-paper);
     }
 
     .btn-danger {
@@ -673,18 +657,25 @@
     /* A message with a coloured left edge: ember by default, blood for a
        problem, verdigris for done. */
     .notice {
-        border: 1px solid var(--color-line);
-        border-left: 3px solid var(--color-ember-500);
-        background: var(--color-stone-800);
+        --notice-tone: var(--color-ember-500);
+        border-left: 2px solid var(--notice-tone);
+        background:
+            linear-gradient(
+                90deg,
+                color-mix(in srgb, var(--notice-tone) 14%, transparent),
+                transparent 60%
+            ),
+            var(--color-ink);
         color: var(--color-bone);
+        font-family: var(--font-display);
     }
 
     .notice-bad {
-        border-left-color: var(--color-blood);
+        --notice-tone: var(--color-blood);
     }
 
     .notice-ok {
-        border-left-color: var(--color-verdigris);
+        --notice-tone: var(--color-verdigris);
     }
 
     /* A switch between a few states: words parted by hairlines, the active one

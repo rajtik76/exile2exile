@@ -379,7 +379,7 @@ function ArchiveNotice({ slug }: { slug: string }) {
     return (
         <Panel className="mb-4">
             <div className="flex flex-wrap items-center gap-3">
-                <p className="pl-text-sm min-w-0 flex-1 text-[var(--pl-muted)]">
+                <p className="min-w-0 flex-1 text-[17px] text-bone">
                     This guide was made on an older version of the game and is
                     shown with the items, gems and passive tree of that version.
                     It is read-only.

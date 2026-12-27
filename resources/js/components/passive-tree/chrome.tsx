@@ -17,12 +17,6 @@ export const ICON_STROKE = 1.6;
 export const FOCUS_RING =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400';
 
-/** Colour treatment of a quiet control inside a plaque or a field. */
-const SEGMENT_TONE = `text-slate transition-colors duration-[120ms] hover:bg-stone-700 hover:text-paper ${FOCUS_RING}`;
-
-/** A square icon button on a panel or notice. */
-export const ICON_SEGMENT = `grid size-8 place-items-center rounded-[2px] ${SEGMENT_TONE}`;
-
 /** A small icon button sitting inside a text field (clear, hint). */
 export const FIELD_ICON_BUTTON = `grid size-6 shrink-0 place-items-center rounded-[2px] text-mist transition-colors duration-[120ms] hover:text-paper ${FOCUS_RING}`;
 
@@ -34,7 +28,7 @@ export const BAR_GUTTER = 'px-[min(3.4%,76px)] max-[820px]:px-[6%]';
 
 /** A small message pinned under a control: what went wrong with it. */
 export const FIELD_ERROR =
-    'notice notice-bad absolute top-full z-30 mt-1.5 px-3 py-1.5 text-[13px] text-blood-lit shadow-lg shadow-black/45';
+    'notice notice-bad absolute top-full z-30 mt-1.5 px-3 py-1.5 text-base text-blood-lit shadow-lg shadow-black/45';
 
 /** Section label in the face's own small caps. */
 export const LABEL = 'font-label text-[15px] tracking-[0.06em] text-pewter-300';

@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { LABEL } from '@/components/passive-tree/chrome';
+import StandaloneCard from '@/components/StandaloneCard';
 import Button from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 
@@ -37,53 +37,45 @@ export default function UnlockGate({
     }
 
     return (
-        <div className="mx-auto max-w-xl px-4 pt-[clamp(3rem,14vh,9rem)] pb-28 font-display">
-            <div className="dialog bg-ink px-5 py-6 sm:px-8 sm:py-8">
-                <header className="flex items-center gap-4">
-                    {emblem}
-                    <div className="min-w-0">
-                        <p className={LABEL}>{eyebrow}</p>
-                        <h1 className="mt-0.5 text-[34px] leading-[1.15] text-paper">
-                            Unlock to edit
-                        </h1>
-                    </div>
-                </header>
+        <StandaloneCard
+            emblem={emblem}
+            eyebrow={eyebrow}
+            title="Unlock to edit"
+        >
+            <p className="mt-4 text-lg text-bone">{children}</p>
 
-                <p className="mt-4 text-lg text-bone">{children}</p>
+            <form onSubmit={submit} className="mt-5">
+                <TextField
+                    autoFocus
+                    type="password"
+                    name="token"
+                    autoComplete="off"
+                    value={form.data.token}
+                    onChange={(event) =>
+                        form.setData('token', event.target.value)
+                    }
+                    placeholder="Paste your edit token…"
+                    aria-label="Edit token"
+                    invalid={Boolean(error)}
+                />
 
-                <form onSubmit={submit} className="mt-5">
-                    <TextField
-                        autoFocus
-                        type="password"
-                        name="token"
-                        autoComplete="off"
-                        value={form.data.token}
-                        onChange={(event) =>
-                            form.setData('token', event.target.value)
+                {error && (
+                    <p className="mt-2 text-base text-blood-lit">{error}</p>
+                )}
+
+                <div className="mt-6 flex items-center gap-5">
+                    <Button
+                        variant="primary"
+                        type="submit"
+                        disabled={
+                            form.processing || form.data.token.trim() === ''
                         }
-                        placeholder="Paste your edit token…"
-                        aria-label="Edit token"
-                        invalid={Boolean(error)}
-                    />
-
-                    {error && (
-                        <p className="mt-2 text-base text-blood-lit">{error}</p>
-                    )}
-
-                    <div className="mt-6 flex items-center gap-5">
-                        <Button
-                            variant="primary"
-                            type="submit"
-                            disabled={
-                                form.processing || form.data.token.trim() === ''
-                            }
-                        >
-                            {form.processing ? 'Unlocking…' : 'Unlock'}
-                        </Button>
-                        {backLink}
-                    </div>
-                </form>
-            </div>
-        </div>
+                    >
+                        {form.processing ? 'Unlocking…' : 'Unlock'}
+                    </Button>
+                    {backLink}
+                </div>
+            </form>
+        </StandaloneCard>
     );
 }

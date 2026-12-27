@@ -3,7 +3,6 @@ import { gameVersionLabel } from '@/components/build/GameVersion';
 import {
     BAR_GUTTER,
     ClearGlyph,
-    ICON_SEGMENT,
     LABEL,
 } from '@/components/passive-tree/chrome';
 import Button from '@/components/ui/button';
@@ -43,11 +42,11 @@ export function TreeConversionReport({
 
     return (
         <div
-            className={`notice relative z-10 border-t-0 border-r-0 py-3 font-ui ${BAR_GUTTER}`}
+            className={`notice relative z-10 py-3 ${BAR_GUTTER}`}
             role="status"
         >
             <div className="flex flex-wrap items-start gap-3">
-                <div className="min-w-0 flex-1 text-sm">
+                <div className="min-w-0 flex-1 text-[17px]">
                     <p className={LABEL}>Converted from {version}</p>
                     {report.classMissing ? (
                         <p className="mt-1 text-blood-lit">
@@ -81,19 +80,18 @@ export function TreeConversionReport({
                             {open ? 'Hide details' : 'Details'}
                         </Button>
                     ) : null}
-                    <button
-                        type="button"
+                    <Button
+                        icon
                         onClick={() => setDismissed(true)}
                         aria-label="Dismiss the conversion report"
-                        className={ICON_SEGMENT}
                     >
                         <ClearGlyph />
-                    </button>
+                    </Button>
                 </div>
             </div>
 
             {open ? (
-                <div className="mt-3 grid max-h-[40vh] gap-4 overflow-y-auto pr-1 text-sm sm:grid-cols-3">
+                <div className="mt-3 grid max-h-[40vh] scroll-quiet gap-4 overflow-y-auto pr-1 text-base sm:grid-cols-3">
                     <ChangedList nodes={report.changed} />
                     <DroppedList
                         title="No longer exist"
@@ -145,7 +143,7 @@ function StatLines({
     className: string;
 }) {
     return lines.map((line, index) => (
-        <p key={index} className={`text-[13px] ${className}`}>
+        <p key={index} className={`text-[15px] ${className}`}>
             {line}
         </p>
     ));

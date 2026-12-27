@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Eyebrow } from '@/components/brand';
+import { buttonClass } from '@/components/ui/button';
 // Bundled by Vite (hashed asset): a lone exile at the broken end of a bridge.
 import errorArt from '../../images/error/dead-end.webp';
 
@@ -105,15 +106,21 @@ export default function ErrorPage({ status }: { status: number }) {
                     {copy.flavor}
                 </p>
 
-                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                    <Link href="/" className="btn btn-copper btn-lg">
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+                    <Link
+                        href="/"
+                        className={buttonClass({
+                            variant: 'primary',
+                            size: 'lg',
+                        })}
+                    >
                         Back to the start
                     </Link>
                     {WAYS_BACK.map((way) => (
                         <Link
                             key={way.href}
                             href={way.href}
-                            className="btn btn-iron btn-lg"
+                            className={buttonClass({ size: 'lg' })}
                         >
                             {way.name}
                         </Link>

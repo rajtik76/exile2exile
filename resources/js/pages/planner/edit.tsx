@@ -1086,13 +1086,13 @@ function PlannerEdit({
                                         {/* The game data moved to a new era since the editor
                                         opened: the save is refused until a reload. */}
                                         {formErrors.gamePatch && (
-                                            <p className="notice notice-bad pl-text-sm mb-4 px-3 py-2 text-[var(--pl-danger-lit)]">
+                                            <p className="notice notice-bad mb-4 px-4 py-2.5 text-[17px] text-[var(--pl-danger-lit)]">
                                                 {formErrors.gamePatch}
                                             </p>
                                         )}
 
                                         {formErrors.tabs && (
-                                            <p className="notice notice-bad pl-text-sm mb-4 px-3 py-2 text-[var(--pl-danger-lit)]">
+                                            <p className="notice notice-bad mb-4 px-4 py-2.5 text-[17px] text-[var(--pl-danger-lit)]">
                                                 {formErrors.tabs}
                                             </p>
                                         )}
