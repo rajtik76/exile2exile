@@ -353,3 +353,21 @@ test('converting a guide keeps the enchantments the live data has, within their 
             ->where('plan.sections.act-1.items.slots.helmet.enchants', [['id' => 'CorruptionMana', 'values' => [15]]])
         );
 });
+
+test('converting a guide keeps a tree jewel the live data no longer allows as text', function () {
+    $plan = archivedEraPlan();
+    $data = $plan->data;
+    $jewel = fn (string $modId): array => [
+        'name' => 'Old Jewel',
+        'mods' => ['+3 to Old Stat'],
+        'item' => ['rarity' => 'magic', 'base' => ['type' => 'base', 'id' => 'Old Jewel Base'], 'stats' => [['modId' => $modId, 'text' => '+3 to Old Stat', 'values' => [3]]]],
+    ];
+    $data['sections']['act-1']['tree']['allocation'] = ['allocated' => [700], 'jewels' => [700 => $jewel('OldMod1')]];
+    $plan->update(['data' => PlanSchema::canonicalize($data)]);
+
+    $this->get(route('planner.convert', $plan))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('plan.sections.act-1.tree.allocation.jewels.700.name', 'Old Jewel')
+        ->where('plan.sections.act-1.tree.allocation.jewels.700.mods', ['+3 to Old Stat'])
+        ->missing('plan.sections.act-1.tree.allocation.jewels.700.item')
+    );
+});

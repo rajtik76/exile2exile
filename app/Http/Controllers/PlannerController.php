@@ -31,6 +31,7 @@ use App\Tree\PhaseEquipment;
 use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeIndex;
+use App\Tree\TreeJewelRules;
 use App\Tree\WeaponSets;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -276,7 +277,7 @@ class PlannerController extends Controller
 
         abort_if($archive === null, 404);
 
-        ['data' => $data, 'report' => $report] = new PlanConversion($archive, $icons, $catalogue)
+        ['data' => $data, 'report' => $report] = new PlanConversion($archive, $icons, $catalogue, app(TreeJewelRules::class))
             ->convert(PlanSchema::normalize($plan->data, $plan->schema_version));
 
         return Inertia::render('planner/edit', [

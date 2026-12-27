@@ -493,6 +493,19 @@ test('a from slug of a tree from an older game era opens it for conversion on it
         );
 });
 
+test('a jewel the live data no longer allows is converted as text', function () {
+    fakeGameDataRoot();
+    $shared = makeSharedTree(['slug' => 'oldEraSeed02', 'game_patch' => olderEraPatch(), 'build' => shareableBuild(['jewels' => [
+        4 => ['name' => 'Old Jewel', 'mods' => ['A line'], 'item' => ['rarity' => 'magic', 'base' => ['type' => 'base', 'id' => 'Gone Base']]],
+    ]])]);
+    fakeTreeSnapshot('4.4.3.1');
+
+    $this->get(route('tree', ['from' => $shared->slug]))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('initialBuild.jewels.4.name', 'Old Jewel')
+        ->missing('initialBuild.jewels.4.item')
+    );
+});
+
 test('a from slug of a tree from an older game era with no snapshot opens the planner empty', function () {
     // Its nodes belong to a tree that is no longer on disk, so nothing can map them.
     fakeGameDataRoot();

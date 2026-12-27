@@ -10,6 +10,8 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
 use App\Services\ArchivedCatalogues;
+use App\Tree\TreeAllocation;
+use App\Tree\TreeJewelRules;
 
 /**
  * Maps the gear of a plan from a finished game era onto the live catalogues and reports what changed.
@@ -30,6 +32,7 @@ final class PlanConversion
         private readonly ArchivedCatalogues $from,
         private readonly IconResolver $icons,
         private readonly ModCatalogue $mods,
+        private readonly TreeJewelRules $jewelRules,
     ) {}
 
     /**
@@ -90,6 +93,13 @@ final class PlanConversion
             }
 
             $section['items']['slots'] = array_filter($section['items']['slots'], static fn (mixed $item): bool => $item !== null);
+        }
+
+        $allocation = $section['tree']['allocation'] ?? null;
+
+        // A jewel the live data no longer allows stays on the tree as text.
+        if (is_array($allocation) && is_array($allocation['jewels'] ?? null)) {
+            $section['tree']['allocation']['jewels'] = $this->jewelRules->savable($allocation['jewels'], TreeAllocation::fromArray($allocation)->allocated);
         }
 
         if (is_array($section['gems']['groups'] ?? null)) {

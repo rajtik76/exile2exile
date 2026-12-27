@@ -9,6 +9,7 @@ use App\Services\TreeSnapshots;
 use App\Support\GameEra;
 use App\Support\Planner\PobPlanMapper;
 use App\Tree\TreeAllocation;
+use App\Tree\TreeJewelRules;
 use App\Tree\TreeSnapshot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class TreeController extends Controller
      * belong to, and the browser maps it onto the live tree before it can be saved
      * as a new tree. Without a snapshot it cannot be mapped and opens nothing.
      */
-    public function index(Request $request, TreeSnapshots $trees, GameEra $eras): Response
+    public function index(Request $request, TreeSnapshots $trees, GameEra $eras, TreeJewelRules $jewelRules): Response
     {
         $from = $request->query('from');
 
@@ -49,6 +50,12 @@ class TreeController extends Controller
         }
 
         $initialBuild = $seed !== null && ($seed->isFromCurrentEra() || $conversion !== null) ? $seed->build : null;
+
+        // A jewel the live data no longer allows stays as text, or the copy could not be saved.
+        if ($initialBuild !== null && $conversion !== null) {
+            $allocation = $initialBuild->allocation;
+            $initialBuild = TreeSnapshot::fromArray([...$initialBuild->toArray(), 'jewels' => $jewelRules->savable($allocation->jewels, $allocation->allocated)]);
+        }
 
         return Inertia::render('tree', [
             'mode' => 'create',

@@ -118,7 +118,7 @@ final readonly class TreeJewelRules
      */
     public function savable(array $jewels, array $allocated): array
     {
-        $jewels = TreeJewels::canonical($jewels);
+        $jewels = TreeJewels::canonical($this->fitted($jewels));
         $misshapen = array_map(
             static fn (string $key): int => (int) explode('.', $key)[1],
             Validator::make(['jewels' => $jewels], self::shape('jewels'))->errors()->keys(),

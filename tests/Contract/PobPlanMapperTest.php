@@ -12,6 +12,7 @@ use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeIndex;
+use App\Tree\TreeJewelRules;
 use Illuminate\Support\Facades\Storage;
 
 function mapFixture(string $file): array
@@ -641,7 +642,7 @@ test('converting a build keeps the prefix a later mod of the jewel allows, in it
     ];
     $from = new ArchivedCatalogues('0.5', null, '4.5.0.0', 'old', $icons, $catalogue, app(ClassCatalog::class), app(TreeIndex::class));
 
-    $converted = new PlanConversion($from, $icons, $catalogue)->convert(PlanSchema::canonicalize($data));
+    $converted = new PlanConversion($from, $icons, $catalogue, app(TreeJewelRules::class))->convert(PlanSchema::canonicalize($data));
 
     expect(array_column($converted['data']['sections']['act-1']['items']['slots']['weapon1']['jewels'][0]['stats'], 'modId'))->toBe(array_column($stats, 'modId'))
         ->and($converted['report']['removed'])->toBe([]);
