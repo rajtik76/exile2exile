@@ -125,19 +125,46 @@ function socketedSlots(runes: Rune[]): string[] | undefined {
     return [...slots];
 }
 
-/**
- * A unique's mods without values: each shows its range, as no planned item rolled them. One
- * its option picks a roll of keeps its values, or its line would name another option.
- */
+/** A unique's mods without values: each shows its range, as no planned item rolled them. */
 function shownRanges(
     mods: readonly TooltipItemMod[] | undefined,
-    lines: ReturnType<typeof uniqueLines>,
 ): TooltipItemMod[] | undefined {
     return mods?.map((mod): TooltipItemMod =>
-        typeof mod === 'object' && 'id' in mod && !pickedLine(lines, mod.id)
-            ? mod.id
-            : mod,
+        typeof mod === 'object' && 'id' in mod ? mod.id : mod,
     );
+}
+
+/**
+ * A unique's tooltip as no item rolled it: each mod its range, one its option picks a roll
+ * of worded by that option, as the mod's own line names one option only.
+ */
+function unrolled(
+    source: ItemTooltipSource,
+    lines: ReturnType<typeof uniqueLines>,
+): ItemTooltipSource {
+    const worded = Object.entries(source.mods).flatMap(([id, mod]) => {
+        const picked = pickedLine(lines, id);
+
+        return picked
+            ? [
+                  [
+                      id,
+                      {
+                          ...mod,
+                          stats: picked.shown.split('\n'),
+                          statsMarkup: undefined,
+                      },
+                  ],
+              ]
+            : [];
+    });
+
+    return {
+        ...source,
+        mods: { ...source.mods, ...Object.fromEntries(worded) },
+        implicits: shownRanges(source.implicits),
+        explicits: shownRanges(source.explicits),
+    };
 }
 
 /**
@@ -225,15 +252,10 @@ function uniqueTooltip(
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { kind, descriptions, ...built } = input;
         const source = withTextLines(withTextSkills(built), textLines);
-        const lines = uniqueLines(data.uniques[0], instance.picks);
 
         return item
             ? source
-            : {
-                  ...source,
-                  implicits: shownRanges(source.implicits, lines),
-                  explicits: shownRanges(source.explicits, lines),
-              };
+            : unrolled(source, uniqueLines(data.uniques[0], instance.picks));
     }
 
     const name = reference?.name ?? fallbackName;

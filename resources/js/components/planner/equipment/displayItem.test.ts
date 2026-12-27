@@ -1,5 +1,7 @@
+import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import { expect, test } from 'vitest';
 import type { Item } from '@/components/build/ItemDisplay';
+import { ITEM_TOOLTIP_DATA } from '@/components/build/itemTooltipData.fixture';
 import {
     emptyItem,
     referenceToDisplayItem,
@@ -619,4 +621,55 @@ test('an item shows its enchantments, its catalyst and how it was made', () => {
         passives: { 7: { name: 'Beef' } },
     });
     expect(source.mods.CorruptionMana).toBeDefined();
+});
+
+test('a unique whose option picks a roll reads by that option where nothing rolled it', () => {
+    const reference = uniqueRef({
+        uniqueMods: {
+            Seeded: {
+                name: null,
+                generationType: 'Unique',
+                level: 1,
+                stats: ['8000 deeds of Olroth'],
+                rolls: [
+                    { stat: 'seed', min: 100, max: 8000 },
+                    { stat: 'conqueror', min: 1, max: 3 },
+                ],
+            },
+        },
+        definition: {
+            unique: 'Constricting Command',
+            base: 'Viper Cap',
+            explicits: [
+                {
+                    id: 'Seeded',
+                    rolls: [
+                        [100, 8000],
+                        [1, 1],
+                    ],
+                    shown: '(100-8000) deeds of Vorana',
+                    when: { variant: ['1'] },
+                } as never,
+            ],
+            choices: [
+                {
+                    id: 'variant',
+                    label: 'Variant',
+                    options: [{ id: '1', label: 'Vorana' }],
+                },
+            ],
+        },
+    });
+
+    // An inline reference has no stat descriptions to write a rolled value by.
+    const tooltip = buildTooltip(
+        { kind: 'item', ...referenceToDisplayItem(reference).tooltip },
+        ITEM_TOOLTIP_DATA,
+    );
+
+    expect(
+        tooltip.sections.flatMap((section) =>
+            section.map((line) => line.map((span) => span.text).join('')),
+        ),
+    ).toContain('(100-8000) deeds of Vorana');
 });
