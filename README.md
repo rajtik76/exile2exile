@@ -28,7 +28,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
   off and plan a single setup.
 - **Gear** - every equipment slot including flasks, charms and weapon sets. Pick
   a base or a unique, then its modifiers and rolls, runes, jewels, quality,
-  catalysts, corruptions and instilled passives.
+  catalysts, corruptions, instilled passives, and which modifiers are fractured,
+  crafted or desecrated.
 - **Items from the game** - copy an item in the game with Ctrl+C and paste it
   into a slot. It goes in only if every line was read and the game allows such
   an item; otherwise the planner says what does not fit.

@@ -218,6 +218,8 @@ const PROBLEMS: Record<string, string> = {
     'not-unique': 'needs a unique item',
     'not-corrupted': 'needs a corrupted item',
     'not-enchant': 'is no enchantment',
+    'not-fracturable': 'cannot be fractured',
+    'not-explicit': 'cannot be marked',
 };
 
 /** The lines of the mods a problem can name: the catalogue's, a unique's own. */

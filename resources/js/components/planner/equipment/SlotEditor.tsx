@@ -9,6 +9,7 @@ import {
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import EditorSection from '@/components/planner/equipment/EditorSection';
 import EnchantPicker from '@/components/planner/equipment/EnchantPicker';
+import FlagToggle from '@/components/planner/equipment/FlagToggle';
 import GameItemPaste from '@/components/planner/equipment/GameItemPaste';
 import {
     clampedProp,
@@ -21,6 +22,8 @@ import {
     jewelAsItem,
     withBasePicked,
     withJewel,
+    withModMark,
+    withModReplaced,
     withPicks,
     withUniqueModValues,
 } from '@/components/planner/equipment/itemEdits';
@@ -106,47 +109,6 @@ const NO_ENCHANTS: UniqueModValue[] = [];
 
 /** The quality Catalysts bring an item to by ordinary means. */
 const CATALYST_QUALITY = 20;
-
-/** A toggle for the item's Corrupted flag, tinted the tooltip's own Corrupted
- * red so it reads the same way in both places. */
-function FlagToggle({
-    label,
-    color,
-    active,
-    disabled = false,
-    title,
-    onToggle,
-}: {
-    label: string;
-    color: string;
-    active: boolean;
-    disabled?: boolean;
-    title?: string;
-    onToggle: (active: boolean) => void;
-}) {
-    return (
-        <button
-            type="button"
-            disabled={disabled}
-            title={title}
-            onClick={() => onToggle(!active)}
-            aria-pressed={active}
-            className="px-1.5 py-0.5 font-display text-base transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-50"
-            style={
-                active
-                    ? {
-                          color,
-                          boxShadow: `inset 0 -2px 0 ${color}`,
-                      }
-                    : {
-                          color: 'var(--pl-muted)',
-                      }
-            }
-        >
-            {label}
-        </button>
-    );
-}
 
 export default function SlotEditor({
     slot,
@@ -482,12 +444,7 @@ export default function SlotEditor({
     }
 
     function replaceModifier(index: number, mod: ItemMod): void {
-        commit({
-            ...item,
-            stats: item.stats.map((stat, position) =>
-                position === index ? mod : stat,
-            ),
-        });
+        commit(withModReplaced(item, index, mod));
     }
 
     // Mutual-exclusion families already on the item - two mods sharing one can't both be
@@ -515,6 +472,9 @@ export default function SlotEditor({
             ),
             mods: item.stats.flatMap((stat, index) =>
                 stat.modId && index !== exceptIndex ? [stat.modId] : [],
+            ),
+            desecrated: item.stats.some(
+                (stat, index) => stat.desecrated && index !== exceptIndex,
             ),
             corrupted: item.corrupted,
             itemLevel: item.itemLevel,
@@ -1254,6 +1214,19 @@ export default function SlotEditor({
                                                                 replaceModifier(
                                                                     index,
                                                                     next,
+                                                                )
+                                                            }
+                                                            onMark={(
+                                                                kind,
+                                                                isSet,
+                                                            ) =>
+                                                                commit(
+                                                                    withModMark(
+                                                                        item,
+                                                                        index,
+                                                                        kind,
+                                                                        isSet,
+                                                                    ),
                                                                 )
                                                             }
                                                             onRemove={() =>

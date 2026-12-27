@@ -1,6 +1,6 @@
 import { statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
-import type { CoreQualityType } from '@poe2-toolkit/item-core';
+import type { CoreQualityType, ModMarks } from '@poe2-toolkit/item-core';
 import { rawModValues } from '@poe2-toolkit/mod-extractor/values';
 import { itemProperties, itemSkillLines } from '@poe2-toolkit/tooltip-core';
 import type {
@@ -20,6 +20,7 @@ import type {
     TooltipRarity,
 } from '@poe2-toolkit/tooltip-core';
 import type { ModInfo, ModMap } from '@/lib/modLines';
+import { marksOf } from '@/lib/modMarks';
 import { refKey } from '@/lib/planReferences';
 import type {
     PlanReference,
@@ -68,10 +69,11 @@ export const UNKNOWN_ITEM: TooltipItem = {
  * {@link withRawValues}), or a line known only as text (a unique's Path of Building
  * line, an imported mod the catalogue does not match).
  */
-export type ItemModSource =
+export type ItemModSource = (
     | { id: string; mod: TooltipMod; values?: number[] }
     | { id: string; mod: TooltipMod; shown: number[]; text: string }
-    | { text: string };
+    | { text: string }
+) & { marks?: ModMarks };
 
 /** The tooltip mod of a line known only as text: nothing to roll, it shows as written. */
 function textMod(text: string): TooltipMod {
@@ -108,6 +110,8 @@ export function planModSources(
 ): ItemModSource[] {
     return stats.flatMap((stat): ItemModSource[] => {
         const mod = stat.modId ? mods[stat.modId] : undefined;
+        const own = marksOf(stat);
+        const marked = Object.keys(own).length > 0 ? { marks: own } : {};
 
         if (mod && mod.rawRolls !== null && stat.values.length > 0) {
             return [
@@ -116,15 +120,16 @@ export function planModSources(
                     mod: tooltipMod(mod),
                     shown: stat.values,
                     text: stat.text,
+                    ...marked,
                 },
             ];
         }
 
         if (stat.text) {
-            return [{ text: stat.text }];
+            return [{ text: stat.text, ...marked }];
         }
 
-        return mod ? [{ id: mod.id, mod: tooltipMod(mod) }] : [];
+        return mod ? [{ id: mod.id, mod: tooltipMod(mod), ...marked }] : [];
     });
 }
 
@@ -176,6 +181,9 @@ export function textSources(lines: string[]): ItemModSource[] {
     return lines.map((text) => ({ text }));
 }
 
+/** A mod among an item's tooltip input, as against a line of text. */
+type ModEntry = Exclude<TooltipItemMod, { text: string }>;
+
 /** What an item's tooltip is made of, its mods as {@link ItemModSource}s. */
 export interface ItemTooltipParts {
     name: string;
@@ -218,29 +226,34 @@ export function itemTooltipSource({
     const mods: Record<string, TooltipMod> = {};
     const shownValues: Record<string, ShownValues> = {};
 
+    const keyed = (source: ItemModSource): Exclude<ModEntry, string> => {
+        if (!('id' in source)) {
+            const key = `text:${source.text}`;
+            mods[key] = textMod(source.text);
+
+            return { id: key };
+        }
+
+        mods[source.id] = source.mod;
+
+        if ('shown' in source) {
+            shownValues[source.id] = {
+                values: source.shown,
+                text: source.text,
+            };
+
+            return { id: source.id };
+        }
+
+        return source.values
+            ? { id: source.id, values: source.values }
+            : { id: source.id };
+    };
     const named = (sources: ItemModSource[]): TooltipItemMod[] =>
         sources.map((source) => {
-            if (!('id' in source)) {
-                const key = `text:${source.text}`;
-                mods[key] = textMod(source.text);
+            const entry = { ...keyed(source), ...source.marks };
 
-                return key;
-            }
-
-            mods[source.id] = source.mod;
-
-            if ('shown' in source) {
-                shownValues[source.id] = {
-                    values: source.shown,
-                    text: source.text,
-                };
-
-                return source.id;
-            }
-
-            return source.values
-                ? { id: source.id, values: source.values }
-                : source.id;
+            return Object.keys(entry).length === 1 ? entry.id : entry;
         });
 
     return {
@@ -443,16 +456,20 @@ export function withRawValues(
 
     const mods = { ...input.mods };
     const explicits = (input.explicits ?? []).map((entry): TooltipItemMod => {
-        const shown = typeof entry === 'string' ? shownValues[entry] : null;
+        const known: ModEntry | null =
+            typeof entry === 'string' || 'id' in entry ? entry : null;
+        const id = typeof known === 'string' ? known : known?.id;
+        const shown = id === undefined ? undefined : shownValues[id];
 
-        if (!shown || typeof entry !== 'string') {
+        if (id === undefined || !shown) {
             return entry;
         }
 
-        const values = plannedRawValues(mods[entry], shown, descriptions);
+        const marks = typeof known === 'string' ? {} : marksOf(known ?? {});
+        const values = plannedRawValues(mods[id], shown, descriptions);
 
         if (values) {
-            return { id: entry, values };
+            return { ...marks, id, values };
         }
 
         if (!shown.text) {
@@ -462,7 +479,7 @@ export function withRawValues(
         const key = `text:${shown.text}`;
         mods[key] = textMod(shown.text);
 
-        return key;
+        return Object.keys(marks).length > 0 ? { ...marks, id: key } : key;
     });
 
     return { ...input, mods, explicits };

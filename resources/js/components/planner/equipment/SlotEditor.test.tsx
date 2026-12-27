@@ -703,3 +703,34 @@ test('a jewel in a socket can be corrupted', () => {
         expect.objectContaining({ corrupted: true }),
     );
 });
+
+test('a modifier can be marked as fractured', () => {
+    const onChange = vi.fn();
+    renderEditor(
+        itemWith({
+            rarity: 'rare',
+            base: { type: 'base', id: 'Strider Vest' },
+            uniqueMods: [],
+            stats: [
+                {
+                    modId: null,
+                    text: 'A line',
+                    name: null,
+                    type: null,
+                    family: null,
+                    tier: null,
+                    rolls: null,
+                    values: [],
+                },
+            ],
+        }),
+        { onChange },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fractured' }));
+
+    expect(onChange.mock.calls[0][0].stats[0]).toMatchObject({
+        text: 'A line',
+        fractured: true,
+    });
+});

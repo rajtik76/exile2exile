@@ -21,6 +21,7 @@ final readonly class EquippedItem
      * @param  list<string>  $enchants  Lines added to the item over its own mods: an anointment, a corruption's implicit.
      * @param  bool  $foil  Whether it is a unique in its foil version.
      * @param  ?string  $qualityKind  The Catalyst that gave its quality ("Neural"), or how the game's text names it ("Quality (Mana Modifiers)").
+     * @param  array<string, list<list<string>>>  $marks  The marks its text gives its explicit lines ("fractured", "crafted", "desecrated"), by the line, one list for each time it has it.
      * @param  ?int  $socketCount  How many rune sockets it has where its runes are not named (the game's text), null where they are.
      */
     public function __construct(
@@ -53,6 +54,7 @@ final readonly class EquippedItem
         public bool $mirrored = false,
         public bool $foil = false,
         public ?string $qualityKind = null,
+        public array $marks = [],
     ) {}
 
     /**

@@ -244,3 +244,25 @@ test("a catalyst's quality raises the mods of its tags, a line known only as tex
         mods: { 'text:Odd line': { tagIds: [] } },
     });
 });
+
+test('a mark goes with its modifier, matched or known as text', () => {
+    const marked = {
+        ...planned(life, '+15 to maximum Life', [15]),
+        fractured: true,
+    };
+    const text = {
+        ...planned(life, 'A line of its own', []),
+        modId: null as unknown as string,
+        crafted: true,
+    };
+
+    expect(rawInput([marked, text]).explicits).toEqual([
+        { id: 'Life1', values: [15], fractured: true },
+        { id: 'text:A line of its own', crafted: true },
+    ]);
+    // One past its range reads as its line, its mark kept.
+    expect(
+        rawInput([{ ...marked, text: '+99 to maximum Life', values: [99] }])
+            .explicits,
+    ).toEqual([{ id: 'text:+99 to maximum Life', fractured: true }]);
+});

@@ -10,6 +10,7 @@ import { newUnique, uniqueLines } from '@poe2-toolkit/item-core';
 import type {
     CoreAugment,
     CoreBase,
+    ExplicitMod,
     ItemInstance,
     ItemMod,
     UniqueDefinition,
@@ -21,6 +22,7 @@ import type {
     TooltipItem,
 } from '@poe2-toolkit/tooltip-core';
 import { itemEnchants } from '@/lib/itemTooltip';
+import { marksOf } from '@/lib/modMarks';
 import type {
     PlanReference,
     ReferenceMap,
@@ -142,13 +144,13 @@ export function uniqueInstance(
         return null;
     }
 
-    const stored = new Map(item.uniqueMods.map((mod) => [mod.id, mod.values]));
+    const stored = new Map(item.uniqueMods.map((mod) => [mod.id, mod]));
     const lines = uniqueLines(definition, instance.picks);
-    const rolled = (mods: readonly ItemMod[] | undefined): ItemMod[] =>
+    const rolled = (mods: readonly ItemMod[] | undefined): ExplicitMod[] =>
         (mods ?? []).map((mod) => {
-            const values = stored.get(mod.id);
+            const own = stored.get(mod.id);
 
-            if (values?.length !== mod.values.length) {
+            if (own?.values.length !== mod.values.length) {
                 return mod;
             }
 
@@ -156,7 +158,8 @@ export function uniqueInstance(
 
             return {
                 id: mod.id,
-                values: values.map((value, index) =>
+                ...marksOf(own),
+                values: own.values.map((value, index) =>
                     picked?.[index] && picked[index][0] === picked[index][1]
                         ? picked[index][0]
                         : value,

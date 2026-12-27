@@ -209,3 +209,15 @@ it('reads where each mod of an advanced copy comes from off its header', functio
         ->and($response->json('enchantLines'))->toBe(['+24 to maximum Mana'])
         ->and($response->json('dropped'))->toBe([]);
 });
+
+it('reads the marks of a modifier off its header and off its line', function () {
+    $paste = fn (string ...$mods): array => pasteItem(implode("\n", ['Item Class: Helmets', 'Rarity: Rare', 'Dread Crown', 'Gold Circlet', '--------', 'Item Level: 80', '--------', ...$mods]), 'helmet')->assertOk()->json('item.stats');
+
+    $advanced = $paste('{ Fractured Prefix Modifier "Hale" (Tier: 1) — Life }', '+15(10-19) to maximum Life', '{ Suffix Modifier "of the Thunder" (Tier: 1) }', '+20(16-20)% to Lightning Resistance');
+    $plain = $paste('+15 to maximum Life (fractured)', '+20% to Lightning Resistance (desecrated)');
+
+    expect(array_column($advanced, 'fractured'))->toBe([true])
+        ->and($advanced[0]['fractured'] ?? false)->toBeTrue()
+        ->and($plain[0]['fractured'] ?? false)->toBeTrue()
+        ->and($plain[1]['desecrated'] ?? false)->toBeTrue();
+});

@@ -70,7 +70,7 @@ function markdownPlan(array $overrides = []): BuildPlan
         'items' => [
             'notes' => 'Look for {{rune:Gone Rune|Gone Rune}}.',
             'slots' => [
-                'helmet' => ['rarity' => 'rare', 'name' => 'Doom Crown', 'base' => ['type' => 'base', 'id' => 'Gilded Circlet'], 'stats' => [['text' => '+7 to maximum Life']], 'sockets' => [['type' => 'rune', 'id' => 'Iron Rune']]],
+                'helmet' => ['rarity' => 'rare', 'name' => 'Doom Crown', 'base' => ['type' => 'base', 'id' => 'Gilded Circlet'], 'stats' => [['text' => '+7 to maximum Life', 'fractured' => true, 'crafted' => false]], 'sockets' => [['type' => 'rune', 'id' => 'Iron Rune']]],
                 'body' => ['base' => ['type' => 'unique', 'id' => 'Thornguard'], 'uniqueMods' => [['id' => 'UniqueLife', 'values' => [75]], ['id' => 'UniqueRegen', 'values' => [4510]], ['id' => 'UniqueSpeed', 'values' => [-6, 1]]]],
             ],
         ],
@@ -143,7 +143,7 @@ test('a build guide is served whole as markdown, under real names', function () 
             '# Frozen Witch', 'Class: Witch', 'Ascendancy: Blood Mage',
             '## Description', 'Freeze with Ice Nova.', 'The end.',
             '## Act I',
-            '#### Helmet: Doom Crown, Gilded Circlet (rare)', '- +7 to maximum Life', '- Sockets: Iron Rune',
+            '#### Helmet: Doom Crown, Gilded Circlet (rare)', '- +7 to maximum Life (fractured)', '- Sockets: Iron Rune',
             'Look for Gone Rune.',
             '- Ice Nova (level 21 with +1 from corruption, 23% quality, corrupted) - supports: Deep Chill',
             '- Echo Totem - socketed skills: Ice Nova - supports: Deep Chill',

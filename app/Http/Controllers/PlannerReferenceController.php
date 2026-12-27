@@ -69,6 +69,8 @@ class PlannerReferenceController extends Controller
             'rarity' => ['nullable', 'string', 'in:normal,magic,rare'],
             'runes' => ['nullable', 'string', 'max:600'],
             'mods' => ['nullable', 'string', 'max:1200'],
+            // Whether one of its mods is marked desecrated, which its id does not tell.
+            'desecrated' => ['nullable', 'boolean'],
             'corrupted' => ['nullable', 'boolean'],
             'itemLevel' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -93,7 +95,7 @@ class PlannerReferenceController extends Controller
         // desecrates an item with no desecrated mod yet unless corruption lets more on.
         $augmentTags = $hasBase ? $icons->augmentTags($validated['base'], $this->commaList($validated['runes'] ?? null)) : [];
         $desecratedTaken = ! ($validated['corrupted'] ?? false)
-            && $catalogue->hasDesecrated($this->commaList($validated['mods'] ?? null));
+            && (($validated['desecrated'] ?? false) || $catalogue->hasDesecrated($this->commaList($validated['mods'] ?? null)));
 
         return response()->json([
             'results' => $catalogue->search(

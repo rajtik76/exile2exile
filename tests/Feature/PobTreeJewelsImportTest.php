@@ -190,3 +190,29 @@ test('a modifier that takes away keeps the number its line shows', function () {
     // The raw roll is -20 to -10, shown as 20 to 10.
     expect($jewel['item']['uniqueMods'])->toBe([['id' => 'UniqueVivisectionPriceDamage1', 'values' => [-19]]]);
 });
+
+test('a modifier keeps the marks its line has', function () {
+    $jewel = importedJewels(jewelText('RARE', 'Dread Shine', [
+        '{prefix}{fractured}7% increased Armour',
+        '{tags:life}{crafted}{custom}Something of its own',
+        '8% increased Life',
+    ]))[700];
+
+    expect(array_map(fn (array $stat): array => array_intersect_key($stat, ['text' => 1, 'fractured' => 1, 'crafted' => 1, 'desecrated' => 1]), $jewel['item']['stats']))->toBe([
+        ['text' => '7% increased Armour', 'fractured' => true],
+        ['text' => '8% increased Life'],
+        ['text' => 'Something of its own', 'crafted' => true],
+    ]);
+});
+
+test('of two lines worded alike the marked one alone is marked', function () {
+    $stats = importedJewels(jewelText('RARE', 'Dread Shine', ['A line', '{crafted}A line']))[700]['item']['stats'];
+
+    expect(array_column($stats, 'crafted'))->toBe([true]);
+});
+
+test('a unique keeps the mark of its own modifier', function () {
+    $jewel = importedJewels(jewelText('UNIQUE', 'Red Nightmare', ['{desecrated}7% increased Fire Damage']))[700];
+
+    expect($jewel['item']['uniqueMods'])->toBe([['id' => 'UniqueRed1', 'values' => [7], 'desecrated' => true]]);
+});

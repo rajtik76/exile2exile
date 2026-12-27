@@ -7,6 +7,7 @@ namespace App\Support\Markdown;
 use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\UniqueLines;
 use App\Pob\IconResolver;
+use App\Support\Planner\ModMarks;
 use App\Support\Planner\PlanItemSchema;
 use Illuminate\Support\Str;
 
@@ -79,7 +80,7 @@ final readonly class EquipmentMarkdown
             ...($isUnique ? $this->uniqueLines($item, $resolved) : [
                 ...array_map(static fn (string $line): string => "{$line} (implicit)", $this->baseImplicits($item, $resolved)),
             ]),
-            ...array_column($item['stats'], 'text'),
+            ...array_map(self::stat(...), $item['stats']),
             ...$this->runes($item['sockets']),
             ...$this->jewels($item['jewels']),
         ];
@@ -230,14 +231,26 @@ final readonly class EquipmentMarkdown
         return array_map(
             fn (array $jewel): string => implode(': ', array_filter([
                 "Socketed jewel {$this->references->name($jewel['base'])} ({$jewel['rarity']}".(isset($jewel['corrupted']) ? ', corrupted' : '').')',
-                implode('; ', array_column($jewel['stats'], 'text')),
+                implode('; ', array_map(self::stat(...), $jewel['stats'])),
             ])),
             array_values(array_filter($jewels)),
         );
     }
 
     /**
-     * @param  list<string>  $lines
+     * A modifier's line, its marks after it ("(fractured)").
+     *
+     * @param  array<string, mixed>  $stat
+     */
+    private static function stat(array $stat): string
+    {
+        $marks = array_keys(ModMarks::of($stat));
+
+        return $stat['text'].($marks === [] ? '' : ' ('.implode(', ', $marks).')');
+    }
+
+    /**
+     * @param  array<array-key, string>  $lines
      * @return list<string>
      */
     public static function bullets(array $lines): array

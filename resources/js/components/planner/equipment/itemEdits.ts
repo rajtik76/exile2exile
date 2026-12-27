@@ -1,7 +1,9 @@
 import { uniqueLines } from '@poe2-toolkit/item-core';
+import type { ModMarks } from '@poe2-toolkit/item-core';
 import type { AffixLimits } from '@poe2-toolkit/mod-extractor/rolls';
 import { itemRarity } from '@/lib/itemRarity';
 import type { MagicCaps } from '@/lib/itemRarity';
+import { marksOf } from '@/lib/modMarks';
 import { jewelItem } from '@/lib/paperdoll';
 import type { PlanReference } from '@/lib/planReferences';
 import { validPicks } from '@/lib/uniqueItems';
@@ -93,9 +95,58 @@ export function withUniqueModValues(
     id: string,
     values: number[],
 ): ItemPlan {
+    const own = item.uniqueMods.find((mod) => mod.id === id);
     const rest = item.uniqueMods.filter((mod) => mod.id !== id);
 
-    return { ...item, uniqueMods: [...rest, { id, values }] };
+    return { ...item, uniqueMods: [...rest, { ...own, id, values }] };
+}
+
+/**
+ * The item with one of its modifiers replaced by another. Another tier of the same one keeps
+ * the marks of the old: it is still the modifier the author marked.
+ */
+export function withModReplaced(
+    item: ItemPlan,
+    index: number,
+    mod: ItemMod,
+): ItemPlan {
+    return {
+        ...item,
+        stats: item.stats.map((stat, position) => {
+            if (position !== index) {
+                return stat;
+            }
+
+            return stat.family !== null && stat.family === mod.family
+                ? { ...marksOf(stat), ...mod }
+                : mod;
+        }),
+    };
+}
+
+/** The item with a mark set on one of its modifiers, or taken off it. */
+export function withModMark(
+    item: ItemPlan,
+    index: number,
+    kind: keyof ModMarks,
+    isSet: boolean,
+): ItemPlan {
+    return {
+        ...item,
+        stats: item.stats.map((stat, position) => {
+            if (position !== index) {
+                return stat;
+            }
+
+            const marked = { ...stat, [kind]: true };
+
+            if (!isSet) {
+                delete marked[kind];
+            }
+
+            return marked;
+        }),
+    };
 }
 
 /**

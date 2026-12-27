@@ -11,6 +11,7 @@ use App\Pob\Data\GemGroup;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\Uniques\PobItemVariants;
 use App\Pob\Uniques\TaggedLine;
+use App\Support\Planner\ModMarks;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeAllocation;
 use InvalidArgumentException;
@@ -537,6 +538,7 @@ final class PobImport implements BuildDecoder
         $droppedInImplicitRange = 0;
         $rawModLines = [];
         $enchants = [];
+        $marks = [];
         $rolled = new RangedModLine($this->icons()->statLineFormats());
 
         foreach ($modLines as $i => $line) {
@@ -568,6 +570,10 @@ final class PobImport implements BuildDecoder
             }
 
             $rawModLines[] = $text;
+
+            if ($i >= $implicitsCount) {
+                $marks[$text][] = array_values(array_filter(ModMarks::KINDS, fn (string $kind): bool => $this->hasTag($line, $kind)));
+            }
         }
 
         $implicitsCount -= $droppedInImplicitRange;
@@ -613,6 +619,7 @@ final class PobImport implements BuildDecoder
             mirrored: in_array('Mirrored', $rawModLines, true),
             foil: $foil,
             qualityKind: $catalyst,
+            marks: $marks,
         );
     }
 

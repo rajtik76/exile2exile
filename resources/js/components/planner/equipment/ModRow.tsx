@@ -1,4 +1,6 @@
+import type { ModMarks } from '@poe2-toolkit/item-core';
 import { useState } from 'react';
+import FlagToggle from '@/components/planner/equipment/FlagToggle';
 import {
     EDITOR_ROW,
     MOD_COLOR,
@@ -7,6 +9,7 @@ import {
 import ModPicker from '@/components/planner/ModPicker';
 import type { ModPickerItem } from '@/components/planner/ModPicker';
 import Button from '@/components/ui/button';
+import { MOD_MARKS } from '@/lib/modMarks';
 import type { ItemMod } from '@/types/planner';
 
 /** A muted colour for a stat the catalogue couldn't match - a plain-text line, not a
@@ -27,6 +30,7 @@ export default function ModRow({
     excludeFamilies,
     fullTypes,
     onChange,
+    onMark,
     onRemove,
 }: {
     stat: ItemMod;
@@ -41,6 +45,7 @@ export default function ModRow({
     /** Generation types at their cap (this row excluded) - hidden in the picker. */
     fullTypes: Array<'prefix' | 'suffix'>;
     onChange: (stat: ItemMod) => void;
+    onMark: (kind: keyof ModMarks, isSet: boolean) => void;
     onRemove: () => void;
 }) {
     const [changing, setChanging] = useState(false);
@@ -78,6 +83,18 @@ export default function ModRow({
                             {line}
                         </p>
                     ))}
+                    <div className="-ml-1 flex flex-wrap gap-x-1">
+                        {MOD_MARKS.map(({ kind, label, color }) => (
+                            <FlagToggle
+                                key={kind}
+                                size="small"
+                                label={label}
+                                color={color}
+                                active={stat[kind] === true}
+                                onToggle={(isSet) => onMark(kind, isSet)}
+                            />
+                        ))}
+                    </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">

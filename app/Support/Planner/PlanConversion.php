@@ -292,7 +292,7 @@ final class PlanConversion
             ? [implode(' / ', $previous['stats']), implode(' / ', $live['stats'])]
             : [$text, $snapshot['text']];
 
-        return ['stat' => $snapshot, 'change' => ['name' => $live['name'] ?: $modId, 'before' => $before, 'after' => $after]];
+        return ['stat' => [...$snapshot, ...ModMarks::of($stat)], 'change' => ['name' => $live['name'] ?: $modId, 'before' => $before, 'after' => $after]];
     }
 
     /**
@@ -376,7 +376,7 @@ final class PlanConversion
      * put outside its roll is clamped.
      *
      * @param  array<string, mixed>  $item
-     * @return array{0: array<string, string>, 1: list<array{id: string, values: list<int|float>}>}
+     * @return array{0: array<string, string>, 1: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>}
      */
     private function convertUniqueMods(string $key, array $item, ?string $phase): array
     {
@@ -414,7 +414,7 @@ final class PlanConversion
                 $this->change('uniqueMod', $id, implode(' / ', $values), implode(' / ', $clamped), $phase);
             }
 
-            $kept[] = ['id' => $id, 'values' => $clamped];
+            $kept[] = ['id' => $id, 'values' => $clamped, ...ModMarks::of($mod)];
         }
 
         return [$picks, $kept];

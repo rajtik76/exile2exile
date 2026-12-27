@@ -64,6 +64,9 @@ final readonly class PlanItemRules
             // plain-text line nothing could be matched to); everything else is metadata
             // kept from the match, used only while `modId` still resolves.
             "{$item}.stats" => ['nullable', 'array', 'max:20'],
+            ...self::markShape("{$item}.stats.*"),
+            ...self::markShape("{$item}.jewels.*.stats.*"),
+            ...self::markShape("{$item}.uniqueMods.*"),
             "{$item}.stats.*.modId" => ['nullable', 'string', 'max:120'],
             "{$item}.stats.*.text" => ['required', 'string', 'max:200'],
             "{$item}.stats.*.name" => ['nullable', 'string', 'max:120'],
@@ -96,6 +99,16 @@ final readonly class PlanItemRules
             "{$item}.sockets.*.id" => ['nullable', 'string', 'max:120'],
             "{$item}.priority" => ['nullable', 'integer', 'min:1', 'max:'.PlanSchema::MAX_PRIORITY],
         ];
+    }
+
+    /**
+     * The field rules of a modifier's marks (see {@see ModMarks}).
+     *
+     * @return array<string, list<string>>
+     */
+    private static function markShape(string $mod): array
+    {
+        return array_fill_keys(array_map(static fn (string $kind): string => "{$mod}.{$kind}", ModMarks::KINDS), ['nullable', 'boolean']);
     }
 
     /**

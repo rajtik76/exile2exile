@@ -4,6 +4,7 @@
  * the stored shape is a new schema version there and an update here.
  */
 
+import type { ModMarks } from '@poe2-toolkit/item-core';
 import type { TreeAllocation } from '@/types/tree';
 
 export type PlanMode = 'phases' | 'single';
@@ -62,7 +63,7 @@ export interface ItemProps {
  * author typed (or pasted from PoB) that couldn't be matched to a known affix - it is
  * still stored and shown, just carries no tier/family/rolls to validate.
  */
-export interface ItemMod {
+export interface ItemMod extends ModMarks {
     /** Debug/reference only - never relied on to resolve; null when unmatched. */
     modId: string | null;
     /** The rendered line(s) (joined by "\n" for a multi-stat mod) - always present. */
@@ -91,7 +92,7 @@ export interface JewelPlan {
  * One of a unique item's own mods: its GGPK mod id (a line of the unique's definition) and
  * one raw value per roll, as poe2-toolkit's `ItemMod` holds them.
  */
-export interface UniqueModValue {
+export interface UniqueModValue extends ModMarks {
     id: string;
     values: number[];
 }

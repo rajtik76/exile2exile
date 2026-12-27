@@ -11,7 +11,7 @@ import type {
     CoreAugment,
     EnchantLimits,
     ItemInstance,
-    ItemMod,
+    ExplicitMod,
     ItemRarity,
     SocketData,
     UniqueDefinition,
@@ -33,6 +33,7 @@ import type {
 } from '@poe2-toolkit/tooltip-core';
 import { itemEnchants, plannedRawValues, tooltipMod } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
+import { marksOf } from '@/lib/modMarks';
 import { refKey } from '@/lib/planReferences';
 import type {
     PlanReference,
@@ -333,7 +334,7 @@ function ownInstance(
             : null;
     }
 
-    const explicits: ItemMod[] = [];
+    const explicits: ExplicitMod[] = [];
 
     for (const stat of item.stats) {
         const mod = stat.modId ? mods[stat.modId] : undefined;
@@ -354,6 +355,7 @@ function ownInstance(
         explicits.push({
             id: mod.id,
             values: values ?? rolls.rolls.map((roll) => roll.max),
+            ...marksOf(stat),
         });
     }
 

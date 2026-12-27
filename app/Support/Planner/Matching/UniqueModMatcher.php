@@ -8,6 +8,7 @@ use App\Pob\GameData\PickedRollLines;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\UniqueModLine;
+use App\Support\Planner\ModMarks;
 
 /**
  * Reads a unique's rolled mods off its text lines (a Path of Building item, a stored line):
@@ -23,7 +24,7 @@ use App\Pob\Uniques\UniqueModLine;
  * minute).
  *
  * @phpstan-type ModRoll array{min: int|float, max: int|float, displayMin: int|float|null, displayMax: int|float|null}
- * @phpstan-type MatchedMod array{id: string, record: array<string, mixed>, rolls: list<ModRoll>, values: list<int|float>, shown: list<int>}
+ * @phpstan-type MatchedMod array{id: string, record: array<string, mixed>, rolls: list<ModRoll>, values: list<int|float>, shown: list<int>, lines: list<string>}
  */
 final readonly class UniqueModMatcher
 {
@@ -34,9 +35,10 @@ final readonly class UniqueModMatcher
      * @param  list<string>  $rawLines
      * @param  bool  $clamp  whether a value outside its roll is kept within it (a stored line of
      *                       an older version) or kept as shown (a real item's)
-     * @return array{mods: list<array{id: string, values: list<int|float>}>, unmatched: list<string>}
+     * @param  array<string, list<list<string>>>  $marks  the marks the item's text gives its lines (see {@see ModMarks})
+     * @return array{mods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, unmatched: list<string>}
      */
-    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true): array
+    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = []): array
     {
         $definition = $this->icons->uniqueDefinition($unique);
 
@@ -55,7 +57,9 @@ final readonly class UniqueModMatcher
         );
 
         return [
-            'mods' => array_map(static fn (array $mod): array => ['id' => $mod['id'], 'values' => $mod['values']], $result['mods']),
+            'mods' => array_map(static function (array $mod) use (&$marks): array {
+                return ['id' => $mod['id'], 'values' => $mod['values'], ...ModMarks::takeOfLines($marks, $mod['lines'])];
+            }, $result['mods']),
             'unmatched' => $result['unmatched'],
         ];
     }
@@ -113,7 +117,7 @@ final readonly class UniqueModMatcher
      * @param  list<array<string, mixed>>  $modLines  a definition's lines, each a mod's id or a text
      * @param  array<string, array<string, mixed>>  $records
      * @param  array<int, string>  $lines
-     * @return array{mods: list<array{id: string, values: list<int|float>, shown: bool}>, unmatched: list<string>}
+     * @return array{mods: list<array{id: string, values: list<int|float>, shown: bool, lines: list<string>}>, unmatched: list<string>}
      */
     private function matchLines(array $modLines, array $records, array $lines, bool $clamp): array
     {
@@ -143,6 +147,7 @@ final readonly class UniqueModMatcher
                 'rolls' => $rolls,
                 'values' => array_map(static fn (array $roll): int|float => $roll['max'], $rolls),
                 'shown' => [],
+                'lines' => [],
             ];
         }
 
@@ -157,13 +162,17 @@ final readonly class UniqueModMatcher
         $matched = [];
 
         foreach ($mods as $mod) {
+            $shown = $mod['lines'];
+
             if ($mod['shown'] === []) {
+                $before = $lines;
                 [$values, $lines] = self::valuesPastRange($mod['record'], $mod['rolls'], $lines, $clamp);
+                $shown = array_values(array_diff_key($before, $lines));
             } else {
                 $values = $mod['values'];
             }
 
-            $matched[] = ['id' => $mod['id'], 'values' => $values ?? $mod['values'], 'shown' => $values !== null];
+            $matched[] = ['id' => $mod['id'], 'values' => $values ?? $mod['values'], 'shown' => $values !== null, 'lines' => $shown];
         }
 
         return ['mods' => $matched, 'unmatched' => array_values($lines)];
@@ -219,6 +228,7 @@ final readonly class UniqueModMatcher
                 }, $mod['values'], array_keys($mod['values']));
 
                 $mod['shown'][] = $stat;
+                $mod['lines'][] = $text;
                 unset($lines[$index]);
 
                 break;

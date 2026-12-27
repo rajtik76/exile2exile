@@ -334,6 +334,8 @@ test('the mod search lets in the mods a socketed rune tags the item for, and des
         ->and($desecrated($search(['rarity' => 'rare'])))->toBeTrue()
         ->and($desecrated($search(['rarity' => 'magic'])))->toBeFalse()
         ->and($desecrated($search(['rarity' => 'rare', 'mods' => $desecratedId])))->toBeFalse()
+        // A usual mod a desecration revealed: its id does not tell, its mark does.
+        ->and($desecrated($search(['rarity' => 'rare', 'desecrated' => 1])))->toBeFalse()
         ->and($desecrated($search(['rarity' => 'rare', 'mods' => $desecratedId, 'corrupted' => 1])))->toBeTrue();
 });
 

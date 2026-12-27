@@ -9,6 +9,8 @@ import {
     fullTypesInUse,
     normalizeItem,
     withBasePicked,
+    withModMark,
+    withModReplaced,
     withUniqueModValues,
     itemAsJewel,
     jewelAsItem,
@@ -342,4 +344,37 @@ test('another base takes the name of the old one away, the first pick keeps a ty
     expect(
         withBasePicked({ ...emptyItem(), name: 'My Vest' }, reference()).name,
     ).toBe('My Vest');
+});
+
+test('a mark is set on one modifier and taken off it', () => {
+    const life = item({
+        stats: [stat('Life', 'prefix'), stat('Mana', 'prefix')],
+    });
+    const marked = withModMark(life, 1, 'fractured', true);
+
+    expect(marked.stats.map((mod) => mod.fractured)).toEqual([undefined, true]);
+    expect(withModMark(marked, 1, 'fractured', false)).toEqual(life);
+});
+
+test('another tier of a modifier keeps its marks, another modifier does not', () => {
+    const marked = item({
+        stats: [{ ...stat('Life1', 'prefix', 'Life'), fractured: true }],
+    });
+
+    expect(
+        withModReplaced(marked, 0, stat('Life2', 'prefix', 'Life')).stats[0],
+    ).toMatchObject({ modId: 'Life2', fractured: true });
+    expect(
+        withModReplaced(marked, 0, stat('Mana', 'prefix')).stats[0],
+    ).not.toHaveProperty('fractured');
+});
+
+test("a unique's modifier keeps its mark with a new value", () => {
+    const unique = item({
+        uniqueMods: [{ id: 'Heart', values: [1], desecrated: true }],
+    });
+
+    expect(withUniqueModValues(unique, 'Heart', [2]).uniqueMods).toEqual([
+        { id: 'Heart', values: [2], desecrated: true },
+    ]);
 });

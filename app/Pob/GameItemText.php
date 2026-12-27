@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Pob;
 
 use App\Pob\Data\EquippedItem;
+use App\Support\Planner\ModMarks;
 use InvalidArgumentException;
 
 /**
@@ -32,8 +33,8 @@ final readonly class GameItemText
     /** Lines among the mods that say something of the item and are no mod: a trade note, a jewel's limits. */
     private const array META_PREFIXES = ['Note:', 'Limited to:', 'Radius:', 'Requires:'];
 
-    /** The sources a mod line names after it that are the item's own mods. */
-    private const array OWN_SOURCES = ['desecrated', 'fractured', 'crafted'];
+    /** Where the item's own mods come from by the advanced form's header. */
+    private const string EXPLICIT = 'explicit';
 
     public function __construct(private IconResolver $icons) {}
 
@@ -68,6 +69,7 @@ final readonly class GameItemText
         $implicits = [];
         $enchants = [];
         $explicits = null;
+        $marks = [];
         $afterItemLevel = false;
 
         foreach ($sections as $section) {
@@ -83,9 +85,14 @@ final readonly class GameItemText
 
             $own = [];
             $headed = null;
+            $headerMarks = [];
 
             foreach (self::withoutReminders($section) as $line) {
-                $headed = self::headerSource($line) ?? $headed;
+                if (str_starts_with($line, '{')) {
+                    $headed = self::headerSource($line);
+                    $headerMarks = array_values(array_filter(ModMarks::KINDS, static fn (string $kind): bool => str_contains($line, ucfirst($kind).' ')));
+                }
+
                 $mod = self::modLine($line);
 
                 if ($mod === null) {
@@ -99,8 +106,9 @@ final readonly class GameItemText
                     $implicits[] = $text;
                 } elseif ($source === 'enchant') {
                     $enchants[] = $text;
-                } elseif ($source === null || in_array($source, self::OWN_SOURCES, true)) {
+                } elseif ($source === null || $source === self::EXPLICIT || in_array($source, ModMarks::KINDS, true)) {
                     $own[] = $text;
+                    $marks[$text][] = array_values(array_intersect(ModMarks::KINDS, [$source, ...$headerMarks]));
                 }
             }
 
@@ -134,6 +142,7 @@ final readonly class GameItemText
             enchants: $enchants,
             mirrored: in_array('Mirrored', $lines, true),
             qualityKind: ($quality[1] ?? 'Quality') === 'Quality' ? null : $quality[1],
+            marks: $marks,
         );
     }
 
@@ -190,16 +199,15 @@ final readonly class GameItemText
     }
 
     /**
-     * Where the mods under an advanced form's header come from, or null for a line that is none.
+     * Where the mods under an advanced form's header come from.
      */
-    private static function headerSource(string $line): ?string
+    private static function headerSource(string $line): string
     {
         return match (true) {
-            ! str_starts_with($line, '{') => null,
             str_contains($line, 'Implicit Modifier') => 'implicit',
             str_contains($line, 'Enhancement') => 'enchant',
             // A prefix, a suffix or a unique's own, crafted, fractured or desecrated ones too.
-            default => 'crafted',
+            default => self::EXPLICIT,
         };
     }
 

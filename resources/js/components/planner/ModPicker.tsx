@@ -48,6 +48,8 @@ export interface ModPickerItem {
     runes: string[];
     /** The ids of the mods it has (the row being changed left out). */
     mods: string[];
+    /** Whether one of them is marked desecrated, which its id does not tell. */
+    desecrated: boolean;
     corrupted: boolean;
     itemLevel: number | null;
 }
@@ -168,6 +170,7 @@ export default function ModPicker({
                 rarity: item.rarity === 'unique' ? undefined : item.rarity,
                 runes: item.runes.length > 0 ? item.runes.join(',') : undefined,
                 mods: item.mods.length > 0 ? item.mods.join(',') : undefined,
+                desecrated: item.desecrated ? 1 : undefined,
                 corrupted: item.corrupted ? 1 : undefined,
                 itemLevel: item.itemLevel ?? undefined,
             },
@@ -255,6 +258,7 @@ export default function ModPicker({
                 item.rarity,
                 item.runes.join(','),
                 item.mods.join(','),
+                item.desecrated,
                 item.corrupted,
                 type,
                 excludeFamilies.join(','),
