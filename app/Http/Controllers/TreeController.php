@@ -7,6 +7,7 @@ use App\Pob\Source\BuildSourceRegistry;
 use App\Pob\Validation\BuildValidator;
 use App\Services\TreeSnapshots;
 use App\Support\GameEra;
+use App\Support\Planner\PobPlanMapper;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeSnapshot;
 use Illuminate\Http\JsonResponse;
@@ -69,7 +70,7 @@ class TreeController extends Controller
      *
      * @throws ValidationException when the code cannot be resolved or is invalid
      */
-    public function allocation(Request $request, BuildSourceRegistry $sources, BuildValidator $validator): JsonResponse
+    public function allocation(Request $request, BuildSourceRegistry $sources, BuildValidator $validator, PobPlanMapper $mapper): JsonResponse
     {
         $input = trim((string) $request->input('code', ''));
 
@@ -107,7 +108,7 @@ class TreeController extends Controller
                 allocated: $build->passiveNodes,
                 attributeChoices: $this->attributeChoices($build->attributeNodes),
                 weaponSets: $build->weaponSets,
-                jewels: $build->jewels,
+                jewels: $mapper->treeJewels($build),
                 treeVersion: $build->treeVersion,
                 variantChoices: $build->variantChoices,
             ),

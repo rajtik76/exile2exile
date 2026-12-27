@@ -711,6 +711,7 @@ final class PlanItemSchema
             }
         }
 
-        return $values;
+        // A number too long for a float is infinite, which JSON cannot hold.
+        return array_values(array_filter($values, static fn (int|float $value): bool => is_finite((float) $value)));
     }
 }

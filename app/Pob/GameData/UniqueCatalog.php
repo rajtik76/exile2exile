@@ -25,6 +25,8 @@ use Illuminate\Support\Str;
  */
 final class UniqueCatalog
 {
+    private const string AFFINITY_MOD = '/^UniqueConquerorJewel\w+Affinity\d+$/';
+
     /** @var array<string, array<string, mixed>>|null */
     private ?array $definitions = null;
 
@@ -381,7 +383,7 @@ final class UniqueCatalog
         $unique['sockets'] ??= self::writtenSockets($explicits);
         $granted = $this->modSkills([...$implicits, ...$explicits]);
         $implicits = $this->skillLines($implicits, $granted);
-        $unique['explicits'] = $this->skillLines($explicits, $granted);
+        $unique['explicits'] = self::affinityLines($this->skillLines($explicits, $granted), $unique['choices'] ?? []);
         $unique = $this->withArtVariants($key, $unique);
 
         return array_filter(
@@ -389,6 +391,32 @@ final class UniqueCatalog
             static fn (mixed $value, string $field): bool => $field === 'explicits' || ($value !== null && $value !== []),
             ARRAY_FILTER_USE_BOTH,
         );
+    }
+
+    /**
+     * The lines of a mod whose roll picks an affinity (Pale Sovereign's Demand) as the game
+     * writes them, by the affinity's name: the mod's own line has its number ("Grants 17"),
+     * the option that brings it has the name.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  list<array{id: string, options: list<array{id: string, label: string}>}>  $choices
+     * @return list<array<string, mixed>>
+     */
+    private static function affinityLines(array $lines, array $choices): array
+    {
+        $labels = array_map(
+            static fn (array $choice): array => array_column($choice['options'], 'label', 'id'),
+            array_column($choices, null, 'id'),
+        );
+
+        return array_map(static function (array $line) use ($labels): array {
+            $choice = array_key_first($line['when'] ?? []);
+            $label = $labels[$choice][$line['when'][$choice][0] ?? ''] ?? null;
+
+            return $label !== null && preg_match(self::AFFINITY_MOD, (string) ($line['id'] ?? '')) === 1
+                ? ['text' => "Grants {$label}", 'when' => $line['when']]
+                : $line;
+        }, $lines);
     }
 
     /**

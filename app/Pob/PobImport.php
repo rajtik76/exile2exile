@@ -113,6 +113,7 @@ final class PobImport implements BuildDecoder
         }
 
         $class = $this->characterClass((string) ($build['className'] ?? ''));
+        $jewelItems = $this->parseSocketedJewels($root, $spec);
 
         return new BuildSnapshot(
             level: (int) ($build['level'] ?? 0),
@@ -125,7 +126,8 @@ final class PobImport implements BuildDecoder
             items: $this->parseItems($root),
             attributes: $this->parsePlayerAttributes($build),
             attributeNodes: $this->parseAttributeOverrides($spec),
-            jewels: $this->parseSocketedJewels($root, $spec),
+            jewels: array_map(self::jewelText(...), $jewelItems),
+            jewelItems: array_map(static fn (array $jewel): EquippedItem => $jewel['item'], $jewelItems),
             weaponSets: $this->parseWeaponSets($spec),
             variantChoices: $this->parseVariantOverrides($spec),
         );
@@ -280,9 +282,10 @@ final class PobImport implements BuildDecoder
 
     /**
      * Jewels socketed into the passive tree, keyed by the socket's tree node id,
-     * from <Spec><Sockets><Socket nodeId itemId> referencing the build's items.
+     * from <Spec><Sockets><Socket nodeId itemId> referencing the build's items. `radius` is
+     * the size of the circle the jewel draws on the tree, null without one.
      *
-     * @return array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}>
+     * @return array<int, array{item: EquippedItem, radius: ?string}>
      */
     private function parseSocketedJewels(SimpleXMLElement $root, SimpleXMLElement $spec): array
     {
@@ -308,23 +311,34 @@ final class PobImport implements BuildDecoder
                 continue;
             }
 
-            $jewel = $this->parseItemText('Jewel', $itemsById[$itemId]);
-
             $jewels[$nodeId] = [
-                'name' => $jewel->name,
-                'rarity' => $jewel->rarity,
-                'baseType' => $jewel->baseType,
-                'mods' => $jewel->mods,
-                'icon' => $jewel->icon,
+                'item' => $this->parseItemText('Jewel', $itemsById[$itemId]),
+                'radius' => preg_match('/^\s*Radius:\s*(\S.*?)\s*$/m', $itemsById[$itemId], $radius) === 1 ? $radius[1] : null,
             ];
-
-            // The size of the circle it draws on the tree; a unique's is nowhere else.
-            if (preg_match('/^\s*Radius:\s*(\S.*?)\s*$/m', $itemsById[$itemId], $radius) === 1) {
-                $jewels[$nodeId]['radius'] = $radius[1];
-            }
         }
 
         return $jewels;
+    }
+
+    /**
+     * A socketed jewel as the tree shows it. What was put on it over its own mods comes
+     * first, as on any item: PoB has Megalomaniac's notables there.
+     *
+     * @param  array{item: EquippedItem, radius: ?string}  $jewel
+     * @return array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}
+     */
+    private static function jewelText(array $jewel): array
+    {
+        ['item' => $item, 'radius' => $radius] = $jewel;
+
+        return [
+            'name' => $item->name,
+            'rarity' => $item->rarity,
+            'baseType' => $item->baseType,
+            'mods' => [...$item->enchants, ...$item->mods],
+            'icon' => $item->icon,
+            ...($radius === null ? [] : ['radius' => $radius]),
+        ];
     }
 
     /**
@@ -533,7 +547,8 @@ final class PobImport implements BuildDecoder
             $inactiveVariant = $variants !== null
                 && ! $variants->isActive(TaggedLine::parse($line), $variantSelection);
 
-            if ($this->hasRuneTag($line) || $inactiveVariant) {
+            // A line its author switched off stays in the text, but is no part of the item.
+            if ($this->hasTag($line, 'rune') || $this->hasTag($line, 'disabled') || $inactiveVariant) {
                 if ($i < $implicitsCount) {
                     $droppedInImplicitRange++;
                 }
@@ -624,16 +639,16 @@ final class PobImport implements BuildDecoder
     }
 
     /**
-     * Whether a mod line's leading tag group carries {rune}, marking it as a stat a
-     * socketed rune/soul core grants rather than a mod belonging to the item itself.
+     * Whether a mod line's leading tag group carries a flag: {rune} marks a stat a socketed
+     * rune/soul core grants rather than a mod belonging to the item itself.
      */
-    private function hasRuneTag(string $mod): bool
+    private function hasTag(string $mod, string $tag): bool
     {
         if (! preg_match('/^((?:\{[^}]*\}\s*)+)/', $mod, $match)) {
             return false;
         }
 
-        return str_contains($match[1], '{rune}');
+        return str_contains($match[1], "{{$tag}}");
     }
 
     /**
@@ -651,7 +666,7 @@ final class PobImport implements BuildDecoder
                 break;
             }
 
-            if (preg_match('/^(?:Prefix|Suffix): ((?:\{[^}]*\})*)(\w+)$/', $line, $match) !== 1 || $match[2] === 'None') {
+            if (preg_match('/^(?:Prefix|Suffix): ((?:\{[^}]*\})*)(\w+)$/', $line, $match) !== 1 || $match[2] === 'None' || str_contains($match[1], '{disabled}')) {
                 continue;
             }
 

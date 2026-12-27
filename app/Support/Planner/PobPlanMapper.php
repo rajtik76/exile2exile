@@ -17,6 +17,8 @@ use App\Support\Planner\Matching\UniqueModMatcher;
 use App\Tree\ClassCatalog;
 use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
+use App\Tree\TreeIndex;
+use App\Tree\TreeJewelRules;
 use Illuminate\Support\Str;
 
 /**
@@ -105,6 +107,7 @@ final class PobPlanMapper
         private readonly ModCatalogue $mods,
         private ?RingSlots $ringSlots = null,
         private ?ClassCatalog $classes = null,
+        private ?TreeJewelRules $jewelRules = null,
     ) {
         $this->affixMatcher = new AffixMatcher($mods);
         $this->uniqueMatcher = new UniqueModMatcher($icons);
@@ -198,10 +201,49 @@ final class PobPlanMapper
             'allocated' => $snapshot->passiveNodes,
             'attributeChoices' => $attributeChoices,
             'weaponSets' => $snapshot->weaponSets,
-            'jewels' => $snapshot->jewels,
+            'jewels' => $this->treeJewels($snapshot),
             'treeVersion' => $snapshot->treeVersion,
             'variantChoices' => $snapshot->variantChoices,
         ];
+    }
+
+    /**
+     * The jewels in the build's passive tree, each with the item it is where the editor can
+     * take it ({@see TreeJewelRules::savable}).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function treeJewels(BuildSnapshot $snapshot): array
+    {
+        $jewels = $snapshot->jewels;
+
+        foreach ($snapshot->jewelItems as $node => $jewel) {
+            $item = PlanItemSchema::canonicalItem($this->item($this->withOwnEnchants($jewel), 'jewel'));
+
+            if ($item !== null) {
+                $jewels[$node]['item'] = $item;
+            }
+        }
+
+        $this->jewelRules ??= new TreeJewelRules(new PlanItemRules($this->icons, $this->mods), $this->icons, app(TreeIndex::class));
+
+        return $this->jewelRules->savable($jewels, $snapshot->passiveNodes);
+    }
+
+    /**
+     * A unique jewel with the lines PoB exports as enchantments, but its definition has as
+     * its own (Megalomaniac's notables), among its mods.
+     */
+    private function withOwnEnchants(EquippedItem $jewel): EquippedItem
+    {
+        $definition = $jewel->rarity === 'UNIQUE' ? $this->icons->uniqueDefinition($this->icons->uniqueKey($jewel->name)) : null;
+        $own = array_values(array_intersect($jewel->enchants, array_column($definition['explicits'] ?? [], 'text')));
+
+        return $own === [] ? $jewel : new EquippedItem(...[
+            ...get_object_vars($jewel),
+            'mods' => [...$jewel->mods, ...$own],
+            'enchants' => array_values(array_diff($jewel->enchants, $own)),
+        ]);
     }
 
     /**
@@ -350,7 +392,7 @@ final class PobPlanMapper
     {
         $this->ringSlots ??= app(RingSlots::class);
 
-        return $this->ringSlots->hasThirdRing(TreeAllocation::fromArray($this->allocation($snapshot)));
+        return $this->ringSlots->hasThirdRing(new TreeAllocation(allocated: $snapshot->passiveNodes, variantChoices: $snapshot->variantChoices));
     }
 
     /**

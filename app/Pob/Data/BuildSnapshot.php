@@ -20,7 +20,7 @@ final readonly class BuildSnapshot
      * {@see CachingBuildDecoder}) is invalidated and stale,
      * differently-shaped entries are never read back.
      */
-    public const int SCHEMA_VERSION = 12;
+    public const int SCHEMA_VERSION = 13;
 
     /**
      * @param  string  $class  The class name, as the {@see ClassCatalog} spells it.
@@ -33,6 +33,7 @@ final readonly class BuildSnapshot
      * @param  array<int, array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}>  $jewels  Socketed tree jewels, keyed by socket node id.
      * @param  array<int, int>  $weaponSets  Weapon set (1, 2 or 3) per set-specific passive node id.
      * @param  array<int, int>  $variantChoices  Picked effect skill id per variant passive node id.
+     * @param  array<int, EquippedItem>  $jewelItems  The same tree jewels as the items they are, by socket node id.
      * @param  list<int>  $questRewards  The passives quests granted, each the option picked where it offers some.
      */
     public function __construct(
@@ -50,6 +51,7 @@ final readonly class BuildSnapshot
         public array $weaponSets = [],
         public array $variantChoices = [],
         public array $questRewards = [],
+        public array $jewelItems = [],
     ) {}
 
     /**

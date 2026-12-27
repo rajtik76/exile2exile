@@ -123,7 +123,9 @@ final readonly class UniqueModMatcher
         foreach ($modLines as $line) {
             // A text line no mod has: its own line is the unique's, nothing to keep of it.
             if (isset($line['text'])) {
-                $lines = self::withoutLine($lines, UniqueModLine::parse((string) $line['text']));
+                foreach (self::templates($line, $records) as $template) {
+                    $lines = self::withoutLine($lines, $template);
+                }
 
                 continue;
             }
@@ -286,7 +288,8 @@ final readonly class UniqueModMatcher
      * The options a unique's lines show, for the choices `$picks` leaves open (a PoB item
      * exported without its variant pick): each choice the option whose lines match the most
      * lines no choice before it took (Mageblood's legacies, one per choice), the choice left
-     * to its default where no option's line shows.
+     * to its default where no option's line shows. A line two choices bring together (Prism
+     * of Belief's skill and its levels) tells both.
      *
      * @param  array<string, string>  $picks
      * @param  list<string>  $rawLines
@@ -302,6 +305,7 @@ final readonly class UniqueModMatcher
 
         $records = $this->icons->uniqueModRecords($definition);
         $definitionLines = [...$definition['implicits'] ?? [], ...$definition['explicits']];
+        /** @var array<int, string> $taken the choice that took each line */
         $taken = [];
 
         foreach ($definition['choices'] ?? [] as $choice) {
@@ -310,18 +314,27 @@ final readonly class UniqueModMatcher
             }
 
             $best = null;
+            $linesOf = [];
+
+            foreach ($definitionLines as $line) {
+                if (! self::fitsPicks($line, $picks)) {
+                    continue;
+                }
+
+                foreach ($line['when'][$choice['id']] ?? [] as $option) {
+                    $linesOf[$option][] = $line;
+                }
+            }
 
             foreach ($choice['options'] as $option) {
                 $shown = [];
 
-                foreach ($definitionLines as $line) {
-                    if (! in_array($option['id'], $line['when'][$choice['id']] ?? [], true)) {
-                        continue;
-                    }
-
+                foreach ($linesOf[$option['id']] ?? [] as $line) {
                     foreach (self::templates($line, $records) as $template) {
                         foreach ($rawLines as $index => $text) {
-                            if (! isset($taken[$index]) && ! isset($shown[$index]) && $template->matchConcrete($text) !== null) {
+                            $isFree = ! isset($taken[$index]) || isset($line['when'][$taken[$index]]);
+
+                            if ($isFree && ! isset($shown[$index]) && $template->matchConcrete($text) !== null) {
                                 $shown[$index] = true;
                                 break;
                             }
@@ -336,11 +349,22 @@ final readonly class UniqueModMatcher
 
             if ($best !== null) {
                 $picks[$choice['id']] = $best['option'];
-                $taken += $best['shown'];
+                $taken += array_fill_keys(array_keys($best['shown']), $choice['id']);
             }
         }
 
         return $picks;
+    }
+
+    /**
+     * Whether a definition line can come with the options picked so far.
+     *
+     * @param  array<string, mixed>  $line
+     * @param  array<string, string>  $picks
+     */
+    private static function fitsPicks(array $line, array $picks): bool
+    {
+        return array_all($line['when'] ?? [], static fn (array $options, string $choice): bool => ! isset($picks[$choice]) || in_array($picks[$choice], $options, true));
     }
 
     /**
@@ -353,7 +377,7 @@ final readonly class UniqueModMatcher
     private static function templates(array $line, array $records): array
     {
         if (isset($line['text'])) {
-            return [UniqueModLine::parse((string) $line['text'])];
+            return array_map(UniqueModLine::parse(...), explode("\n", (string) $line['text']));
         }
 
         return array_map(UniqueModLine::parse(...), self::statLines($records[$line['id'] ?? ''] ?? []));
