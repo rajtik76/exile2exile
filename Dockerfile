@@ -73,9 +73,7 @@ RUN rm -f bootstrap/cache/*.php \
 
 EXPOSE 8080
 
-# The entrypoint backs up and migrates the database before anything answers. A container
-# that is ready sooner counts as healthy at once.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/up >/dev/null 2>&1 || exit 1
 
 ENTRYPOINT ["entrypoint"]
