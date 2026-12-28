@@ -17,8 +17,8 @@ use Illuminate\Http\Request;
  */
 class PlannerReferenceController extends Controller
 {
-    /** Most ids resolved at once: a build of 16 phases with nothing in common names some 400 mods and 500 references. */
-    private const int MAX_RESOLVED = 600;
+    /** Most ids resolved at once; the editor asks for one phase at a time, some 50 mods. */
+    private const int MAX_RESOLVED = 400;
 
     /**
      * Search gems, runes and unique items by name for the reference picker.

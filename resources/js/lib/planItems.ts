@@ -1,6 +1,8 @@
 import { attempt } from '@/lib/brokenParts';
 import { enchantRefs } from '@/lib/itemTooltip';
+import { collectTokens } from '@/lib/planReferences';
 import type { RefType } from '@/lib/planReferences';
+import { SECTION_KEYS } from '@/types/planner';
 import type { ItemPlan, PlanSection } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
 
@@ -51,5 +53,28 @@ export function namedByItems(items: readonly ItemPlan[]): {
             attempt(() => itemReferences(item), []),
         ),
         modIds: items.flatMap((item) => attempt(() => itemModIds(item), [])),
+    };
+}
+
+/** What one phase shows by id: its items, gems and notes, beside the build's description. */
+export function namedByPhase(
+    description: string,
+    section: PlanSection,
+): {
+    references: { type: RefType; id: string }[];
+    modIds: string[];
+} {
+    const { references, modIds } = namedByItems(phaseItems(section));
+
+    return {
+        references: [
+            ...collectTokens([
+                description,
+                ...SECTION_KEYS.map((key) => section[key]?.notes ?? ''),
+            ]),
+            ...references,
+            ...(section.gems?.groups ?? []).flatMap((group) => group.gems),
+        ],
+        modIds,
     };
 }

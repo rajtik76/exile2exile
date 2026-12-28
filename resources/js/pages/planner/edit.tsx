@@ -51,7 +51,7 @@ import type { SavedPage } from '@/lib/localDraft';
 import type { ModMap } from '@/lib/modLines';
 import { usePhaseEquipment } from '@/lib/phaseEquipment';
 import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
-import { namedByItems, phaseItems } from '@/lib/planItems';
+import { namedByPhase } from '@/lib/planItems';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
     activeSectionKey,
@@ -70,7 +70,6 @@ import {
     SECTION_KEYS,
     SINGLE_KEY,
 } from '@/lib/planner';
-import { collectTokens } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import { takePobCode } from '@/lib/pobCode';
 import type { GivenSkills } from '@/lib/samePlan';
@@ -380,30 +379,6 @@ function PlannerEdit({
     // portrait can back the page while the author browses.
     const [galleryClass, setGalleryClass] = useState<string | null>(null);
 
-    // Resolve what the plan names and the maps lack yet (tokens restored from a draft on a
-    // hard refresh, or pasted). Freshly picked ones are already added by the pickers.
-    useEffect(() => {
-        const sections = data.sections as Record<string, PlanSection>;
-        const texts = [
-            data.description,
-            ...Object.values(sections).flatMap((section) =>
-                SECTION_KEYS.map((key) => section[key]?.notes ?? ''),
-            ),
-        ];
-
-        const named = namedByItems(Object.values(sections).flatMap(phaseItems));
-        const gemRefs = Object.values(sections).flatMap((section) =>
-            (section.gems?.groups ?? []).flatMap((group) => group.gems),
-        );
-
-        resolveReferences([
-            ...collectTokens(texts),
-            ...named.references,
-            ...gemRefs,
-        ]);
-        resolveMods(named.modIds);
-    }, [data, resolveReferences, resolveMods]);
-
     // The tree once its own section has loaded it: reading it here must not start
     // the download, or the section's lazy mount would be for nothing.
     const treeData = useSettledTreeData();
@@ -411,6 +386,17 @@ function PlannerEdit({
     const tabs = data.tabs as PlanTab[];
     const sectionKey = activeSectionKey(mode, activeTabId);
     const currentSection = sectionFor(data as PlanData, sectionKey);
+
+    // Resolve what the open phase names and the maps lack yet (an import, tokens restored
+    // from a draft on a hard refresh, or pasted); another phase once it is opened. Freshly
+    // picked ones are already added by the pickers.
+    useEffect(() => {
+        const named = namedByPhase(data.description, currentSection);
+
+        resolveReferences(named.references);
+        resolveMods(named.modIds);
+    }, [data.description, currentSection, resolveReferences, resolveMods]);
+
     // What the phase's tree lets its gear use (`phaseEquipment`): a third
     // weapon set (Manifold Master), a third ring (Unfurled Finger), more charm slots, an off
     // hand beside a two-handed weapon (Giant's Blood). From the tree once it is loaded (it follows every
