@@ -8,8 +8,8 @@ import { useTreeData } from '@/lib/useTreeData';
  * A wireframe mini-map of the passive tree, drawn as plain SVG from the same GGPK
  * data the full canvas uses - no sprites, node art, class/ascendancy centres or
  * mastery graphics, just the shape of the tree (connections + node dots) with one
- * notable highlighted. Used inside the reference tooltip to show a notable's place
- * on the tree at a glance.
+ * notable or jewel socket highlighted. Used inside the reference tooltip to show its
+ * place on the tree at a glance.
  */
 
 /** Accent for the highlighted node: keystones gold, notables teal (matching the tooltip titles). */
@@ -23,7 +23,7 @@ const WIRE = '#8a93a8';
 const MAP_WIDTH = 380;
 const MAP_HEIGHT = 240;
 
-/** Node kinds drawn on the main tree - the structural ones. Centres, masteries and jewels are dropped. */
+/** Node kinds drawn on the main tree - the structural ones. Centres, masteries and jewel sockets are dropped. */
 const DRAWN_KINDS = new Set(['normal', 'notable', 'keystone', 'attribute']);
 
 /**
@@ -71,7 +71,8 @@ export function findNotableSkill(data: TreeData, name: string): number | null {
 
 /**
  * Build the mini-map geometry from a scene: keep the structural main-tree nodes and
- * the edges between them, and locate the highlighted notable. Pure so it can be
+ * the edges between them, and locate the highlighted node. A highlighted jewel socket
+ * is drawn with its edges too, or it would float beside the tree. Pure so it can be
  * tested without a live scene.
  */
 export function notableMapModel(
@@ -81,7 +82,10 @@ export function notableMapModel(
     const drawn = new Set<number>();
 
     for (const node of scene.nodes) {
-        if (node.ascendancy || !DRAWN_KINDS.has(node.kind)) {
+        if (
+            node.ascendancy ||
+            (!DRAWN_KINDS.has(node.kind) && node.skill !== targetSkill)
+        ) {
             continue;
         }
 

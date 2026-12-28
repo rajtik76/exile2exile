@@ -172,6 +172,8 @@ export default function ReferenceTooltip({
     className,
     disabled = false,
     socketed = false,
+    details,
+    tabStop = true,
 }: {
     reference?: PlanReference;
     children: React.ReactNode;
@@ -180,6 +182,10 @@ export default function ReferenceTooltip({
     disabled?: boolean;
     /** A rune socketed in an item, with the item's slots or `true` for all of them: drawn as the game shows it there. */
     socketed?: boolean | AugmentSocket;
+    /** Drawn in the tooltip under its own lines: the jewel of a socket. */
+    details?: React.ReactNode;
+    /** False where the trigger holds a button, which takes the focus itself. */
+    tabStop?: boolean;
 }) {
     const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
     const triggerRef = useRef<HTMLSpanElement>(null);
@@ -322,7 +328,7 @@ export default function ReferenceTooltip({
             // since this tooltip follows the cursor rather than the trigger).
             // Only a real tab stop when there's something to show - an
             // unresolved reference has no popover, so it shouldn't eat a stop.
-            tabIndex={disabled || !hasTooltip ? -1 : 0}
+            tabIndex={!tabStop ? undefined : disabled || !hasTooltip ? -1 : 0}
             onMouseEnter={(event) => {
                 setHovering(true);
                 setCursor({ x: event.clientX, y: event.clientY });
@@ -414,12 +420,14 @@ export default function ReferenceTooltip({
                                           onToggle: pin.toggle,
                                       }
                             }
-                        />
+                        >
+                            {details}
+                        </TooltipView>
 
                         {/* A second panel below the card: a wireframe mini-map of the
-                        tree with this notable highlighted, so the reader sees where
+                        tree with this node highlighted, so the reader sees where
                         it sits at a glance. */}
-                        {type === 'notable' && reference?.id && (
+                        {isNotable && reference?.id && !reference.offTree && (
                             <div className="mt-2 overflow-hidden border border-pewter-700 bg-ink/95 shadow-2xl backdrop-blur-sm">
                                 <div
                                     className="border-b border-pewter-900 px-4 py-2 font-label text-[15px] tracking-[0.06em]"

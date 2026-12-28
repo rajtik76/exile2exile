@@ -45,7 +45,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
 - The full interactive tree with every class and ascendancy, weapon set points,
   jewel radii and point budgets.
 - Jewels in the tree's sockets: pick a base or a unique jewel and its modifiers,
-  as the game allows them, and see its radius on the tree.
+  as the game allows them, and see its radius on the tree. A build plan lists
+  them under the tree, each with its place on it.
 - Search by node name or stat, regular expressions included.
 - Works on its own page, no build plan needed, or as a part of every phase of a
   build.

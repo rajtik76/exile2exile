@@ -97,7 +97,9 @@ export interface PlanReference {
     sprite?: ReferenceSprite | null;
     /** The tree node a notable sits on, where known: a class's replacement notable has no place of its own. */
     skill?: number;
-    /** A notable or keystone as tooltip-core draws its tooltip. Absent for anything else. */
+    /** A node the tree has no place for (a hidden Sinister Jewel Socket), so its tooltip shows no map. */
+    offTree?: boolean;
+    /** A notable, a keystone or a jewel socket as tooltip-core draws its tooltip. Absent for anything else. */
     node?: TooltipNode;
     /**
      * What tooltip-core draws a gem's tooltip from: the gem-extractor's own entries, the

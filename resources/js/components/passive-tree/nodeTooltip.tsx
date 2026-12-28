@@ -123,6 +123,11 @@ const RARITY_TEXT: Record<string, string> = {
     UNIQUE: '#cf7a3a',
 };
 
+/** The colour of a jewel's name, by its rarity. */
+export function jewelColor(jewel: JewelInfo): string {
+    return RARITY_TEXT[jewel.rarity] ?? '#d6d6d6';
+}
+
 /** What the tap tooltip's button does to its node: allocate the path, remove it, change a pick. */
 export interface NodeTooltipAction {
     label: string;
@@ -242,39 +247,7 @@ export function NodeTooltip({
 
     const plannerParts = (
         <>
-            {jewel && (
-                <div className="mt-1.5 text-center">
-                    {jewel.icon && (
-                        <img
-                            src={jewel.icon}
-                            alt=""
-                            className="mx-auto mb-1.5 h-10 w-10 object-contain"
-                            onError={(event) => {
-                                event.currentTarget.style.display = 'none';
-                            }}
-                        />
-                    )}
-                    <div
-                        style={{
-                            color: RARITY_TEXT[jewel.rarity] ?? '#d6d6d6',
-                        }}
-                    >
-                        {jewel.name || jewel.baseType}
-                    </div>
-                    {jewel.name &&
-                        jewel.baseType &&
-                        jewel.name !== jewel.baseType && (
-                            <div className="text-[#9a8b6e]">
-                                {jewel.baseType}
-                            </div>
-                        )}
-                    {jewel.mods.length > 0 && (
-                        <div className="mt-1.5">
-                            <ModLines lines={jewel.mods} />
-                        </div>
-                    )}
-                </div>
-            )}
+            {jewel && <JewelDetails jewel={jewel} />}
 
             {pick ? (
                 <div className="mt-3 text-center">
@@ -295,21 +268,13 @@ export function NodeTooltip({
                         </div>
                     ) : pick.kind === 'jewel' ? (
                         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
-                            <button
-                                type="button"
-                                onClick={pick.onEdit}
-                                className={`hover:text-ember-300 ${TOOLTIP_BUTTON}`}
-                            >
+                            <JewelButton onClick={pick.onEdit}>
                                 {pick.filled ? 'Change jewel' : 'Add a jewel'}
-                            </button>
+                            </JewelButton>
                             {pick.filled && (
-                                <button
-                                    type="button"
-                                    onClick={pick.onRemove}
-                                    className={`hover:text-ember-300 ${TOOLTIP_BUTTON}`}
-                                >
+                                <JewelButton onClick={pick.onRemove}>
                                     Remove jewel
-                                </button>
+                                </JewelButton>
                             )}
                         </div>
                     ) : (
@@ -377,8 +342,56 @@ export function NodeTooltip({
     );
 }
 
+/** The jewel a socket holds, under the socket's own lines: its art, name, base and modifiers. */
+export function JewelDetails({ jewel }: { jewel: JewelInfo }) {
+    return (
+        <div className="mt-1.5 text-center">
+            {jewel.icon && (
+                <img
+                    src={jewel.icon}
+                    alt=""
+                    className="mx-auto mb-1.5 h-10 w-10 object-contain"
+                    onError={(event) => {
+                        event.currentTarget.style.display = 'none';
+                    }}
+                />
+            )}
+            <div style={{ color: jewelColor(jewel) }}>
+                {jewel.name || jewel.baseType}
+            </div>
+            {jewel.name && jewel.baseType && jewel.name !== jewel.baseType && (
+                <div className="text-[#9a8b6e]">{jewel.baseType}</div>
+            )}
+            {jewel.mods.length > 0 && (
+                <div className="mt-1.5">
+                    <ModLines lines={jewel.mods} />
+                </div>
+            )}
+        </div>
+    );
+}
+
 const TOOLTIP_BUTTON =
     'flex items-center gap-1.5 rounded-[2px] px-2 py-0.5 font-ui text-[13px] font-semibold text-slate transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400';
+
+/** What a socket's tooltip offers to do with its jewel. */
+export function JewelButton({
+    onClick,
+    children,
+}: {
+    onClick: () => void;
+    children: ReactNode;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className={`hover:text-ember-300 ${TOOLTIP_BUTTON}`}
+        >
+            {children}
+        </button>
+    );
+}
 
 /**
  * A planner action inside a node tooltip, under a hairline rule: the picker's

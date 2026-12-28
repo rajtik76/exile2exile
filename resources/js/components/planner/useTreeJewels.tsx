@@ -15,9 +15,8 @@ const TreeJewelEditor = lazy(
 );
 
 /** The editor's slot of a socket, by the jewels tree-core's `jewelSocketProblem` lets in it. */
-function socketSlot(data: TreeData | null, socket: number): SlotDef {
+function socketSlot(data: TreeData, socket: number): SlotDef {
     const takes = (rarity: string, baseType: string): boolean =>
-        data === null ||
         jewelSocketProblem(data, socket, { rarity, baseType }) === null;
 
     if (!takes('MAGIC', 'Time-Lost Ruby')) {
@@ -29,8 +28,9 @@ function socketSlot(data: TreeData | null, socket: number): SlotDef {
 
 /**
  * Editing the jewels of a passive tree: what the canvas offers on a socket
- * (`jewelEditing`) and the editor to draw beside it, null while closed. The editor reads
- * the page's references and mods, so it goes inside their providers.
+ * (`jewelEditing`) and the editor to draw beside it, null while closed or while the tree
+ * data, which says what a socket takes, is missing. The editor reads the page's references
+ * and mods, so it goes inside their providers.
  */
 export function useTreeJewels({
     data,
@@ -63,7 +63,7 @@ export function useTreeJewels({
             onRemove: (node) => setJewel(node, null),
         },
         jewelEditor:
-            socket !== null ? (
+            socket !== null && data !== null ? (
                 <PartBoundary
                     part="jewel editor"
                     resetKey={socket}

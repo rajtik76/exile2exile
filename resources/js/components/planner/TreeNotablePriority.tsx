@@ -1,12 +1,11 @@
-import type { BuildAllocation } from '@poe2-toolkit/tree-core';
 import { useMemo } from 'react';
 import { SpriteIcon } from '@/components/build/tooltip';
 import LazyMount from '@/components/LazyMount';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
-import { resolveAscendancyName, resolveClassId } from '@/lib/classCatalog';
 import { moveById } from '@/lib/reorder';
 import { notableReference, reconcileNotablePriority } from '@/lib/treeNotables';
 import { useDragReorder } from '@/lib/useDragReorder';
+import { useShownAllocation } from '@/lib/useShownAllocation';
 import { useTreeData } from '@/lib/useTreeData';
 import type { PlanBuild } from '@/types/planner';
 
@@ -62,24 +61,11 @@ function NotablePriorityList({
     const { data, resources } = useTreeData({ resources: 'icons' });
 
     // Notables read as the build's class and ascendancy show them on the tree.
-    const className = build?.className ?? null;
-    const ascendId = build?.ascendId ?? null;
-    const classId = useMemo(
-        () => (data && className ? resolveClassId(data, className) : null),
-        [data, className],
-    );
-    const ascendancy = useMemo(
-        () => (data ? resolveAscendancyName(data, className, ascendId) : null),
-        [data, className, ascendId],
-    );
-    const allocation = useMemo<BuildAllocation>(
-        () => ({
-            classId: classId ?? undefined,
-            ascendId: ascendancy ?? undefined,
-            allocated,
-            variantChoices,
-        }),
-        [classId, ascendancy, allocated, variantChoices],
+    const allocation = useShownAllocation(
+        data,
+        build,
+        allocated,
+        variantChoices,
     );
 
     // Always display the allocation reconciled against the stored order, so newly

@@ -76,6 +76,33 @@ describe('notableMapModel', () => {
         expect(model.edges).toHaveLength(2);
     });
 
+    it('draws the lines of a highlighted jewel socket, and of no other', () => {
+        const sockets = {
+            ...scene,
+            nodes: [
+                ...scene.nodes,
+                { skill: 6, x: 0, y: 10, kind: 'jewel' },
+                { skill: 7, x: 0, y: 20, kind: 'jewel' },
+            ],
+            connections: [
+                ...scene.connections,
+                { from: 1, to: 6, a: { x: 0, y: 0 }, b: { x: 0, y: 10 } },
+                { from: 1, to: 7, a: { x: 0, y: 0 }, b: { x: 0, y: 20 } },
+            ],
+        } as unknown as Scene;
+
+        expect(notableMapModel(sockets, 1).edges).toHaveLength(2);
+
+        const model = notableMapModel(sockets, 6);
+
+        expect(model.edges).toHaveLength(3);
+        expect(model.edges).toContainEqual({
+            a: { x: 0, y: 0 },
+            b: { x: 0, y: 10 },
+        });
+        expect(model.target).toEqual({ x: 0, y: 10, keystone: false });
+    });
+
     it('locates the target and reads its keystone flag', () => {
         expect(notableMapModel(scene, 3).target).toEqual({
             x: 20,

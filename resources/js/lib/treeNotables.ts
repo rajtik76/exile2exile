@@ -106,3 +106,26 @@ export function notableReference(
         node,
     };
 }
+
+/**
+ * The tooltip reference of a jewel socket: the node as the tree's own tooltip draws it,
+ * with its place for the mini-map. Null for a node the tree data does not know.
+ */
+export function socketReference(
+    data: TreeData,
+    skill: number,
+    allocation?: BuildAllocation,
+): PlanReference | null {
+    const node = shownNode(data, skill, allocation);
+
+    return node
+        ? {
+              type: 'notable',
+              id: node.name,
+              name: node.name,
+              skill,
+              node,
+              offTree: node.noRadius === true,
+          }
+        : null;
+}

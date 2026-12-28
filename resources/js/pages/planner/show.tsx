@@ -22,6 +22,7 @@ import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
 import ScrollToTop from '@/components/planner/ScrollToTop';
 import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
+import TreeJewelList from '@/components/planner/TreeJewelList';
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
@@ -470,6 +471,14 @@ function ReadSection({
                             build={build}
                         />
                     </PartBoundary>
+                    {group.allocation && (
+                        <PartBoundary part="list of jewels">
+                            <TreeJewelList
+                                build={build}
+                                allocation={group.allocation}
+                            />
+                        </PartBoundary>
+                    )}
                     <PartBoundary part="list of quest rewards">
                         <QuestRewards ids={group.questRewards ?? []} />
                     </PartBoundary>

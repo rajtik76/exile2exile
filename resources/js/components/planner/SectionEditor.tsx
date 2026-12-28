@@ -1,8 +1,10 @@
 import { PartBoundary } from '@/components/ErrorBoundary';
 import MarkdownField from '@/components/planner/MarkdownField';
 import QuestRewards from '@/components/planner/QuestRewards';
+import TreeJewelList from '@/components/planner/TreeJewelList';
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
+import { emptyAllocation } from '@/lib/planner';
 import { SECTION_META } from '@/types/planner';
 import type { PlanBuild, PlanGroup, SectionKey } from '@/types/planner';
 
@@ -29,6 +31,7 @@ export default function SectionEditor({
 }) {
     const meta = SECTION_META[sectionKey];
     const isTree = sectionKey === 'tree';
+    const allocation = group.allocation ?? emptyAllocation();
 
     return (
         <Panel title={meta.label} collapsible overflowVisible>
@@ -63,6 +66,21 @@ export default function SectionEditor({
                             variantChoices={group.allocation?.variantChoices}
                             onChange={(notablePriority) =>
                                 onChange({ ...group, notablePriority })
+                            }
+                        />
+                    </PartBoundary>
+                    <PartBoundary
+                        part="list of jewels"
+                        resetKey={group.allocation}
+                    >
+                        <TreeJewelList
+                            build={build}
+                            allocation={allocation}
+                            onChange={(jewels) =>
+                                onChange({
+                                    ...group,
+                                    allocation: { ...allocation, jewels },
+                                })
                             }
                         />
                     </PartBoundary>
