@@ -30,8 +30,8 @@ return [
     | never derived. Every saved tree and plan stores the raw patch it was last
     | saved on and its era is derived through this map, so correcting an entry
     | re-files every build at once. A release whose patch matches no prefix
-    | here is neither extracted nor activated. Activating a release of a new
-    | era freezes the outgoing one under releases_root/archive/<patch> (one
+    | here is neither extracted nor served. The first container with a release of
+    | a new era freezes the outgoing one under releases_root/archive/<patch> (one
     | archive per era), so older builds keep the data of their own era. The
     | longest matching prefix wins; the last
     | entry is the newest era. An entry is the bare era label, or
@@ -48,25 +48,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Game-data releases (staged extraction + validated activation)
+    | Game-data releases (staged extraction + validated deploys)
     |--------------------------------------------------------------------------
     |
-    | A new patch is extracted into releases/<version>-<time> under this root while the
-    | app keeps serving the live release through the `current` symlink. CI
-    | downloads the staged release as a tarball, runs the Contract suite on it,
-    | and on green calls the activation endpoint (bearer-token protected), which
-    | swaps `current` atomically. Red tests mean no swap - the app stays on the
-    | last validated release.
+    | Data is extracted into releases/<version>-<time> under this root. CI downloads
+    | the staged release as a tarball, runs the Contract suite of a commit on it, and
+    | reports the verdict (bearer-token protected). A container of the web app starts
+    | with the newest release approved for its commit and keeps it; red tests mean no
+    | deploy.
     |
     */
 
     'data' => [
         'releases_root' => env('POE_DATA_RELEASES_ROOT') ?: storage_path('game-data'),
 
-        // Shared secret for POST /api/data/activate; empty disables the endpoint.
+        // Shared secret for CI's verdicts (POST /api/data/approve and reject); empty disables both.
         'activate_token' => env('POE_DATA_ACTIVATE_TOKEN', ''),
 
-        // Rollback targets kept alongside the live release when pruning.
+        // Commits deployed last whose releases and caches stay for a rollback. No fewer
+        // than the images Coolify keeps.
+        'keep_deployments' => 5,
+
+        // The newest releases kept on top of those in use when pruning.
         'keep_releases' => (int) env('POE_DATA_KEEP_RELEASES', 2),
 
         // Patches whose raw GGG files stay backed up, about 1.6 GB each. The last patch
@@ -152,7 +155,7 @@ return [
     | them at runtime. PoB's community-maintained Data/Uniques/*.lua files are the
     | one approved non-GGPK source. Synced on its own
     | daily cadence, independent of the GGPK patch/release cycle, into a directory
-    | outside the release symlink swap so a new patch never wipes it.
+    | outside the releases so a new patch never wipes it.
     |
     */
 
@@ -164,8 +167,8 @@ return [
         // PathOfBuildingCommunity/PathOfBuilding-PoE2's default branch is "dev", not "main".
         'ref' => env('POB_UNIQUES_REF', 'dev'),
 
-        // Outside storage/game-data/releases and its `current` symlink on purpose:
-        // a patch release swap must never touch this. Same persistent volume, own
+        // Outside storage/game-data/releases on purpose: a new release must never touch
+        // this. Same persistent volume, own
         // directory, own atomic write (see PobUniqueStore).
         'storage_path' => env('POB_UNIQUES_STORAGE_PATH') ?: storage_path('game-data/pob-uniques'),
 

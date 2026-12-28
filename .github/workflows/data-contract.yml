@@ -1,84 +1,59 @@
 name: data-contract
 
-# Guards the app <-> game-data contract. CI never extracts from the GGPK: the data
-# comes from the app's own server, so the suite tests exactly the bytes production
-# serves - or is about to serve.
+# Validates one commit together with one game-data release, and has the pair deployed
+# when it passes. CI never extracts from the GGPK: the data comes from the app's own
+# server, so the suite tests exactly the bytes production is about to serve.
 #
-# Two ways in:
-#   push to main         - download the CURRENT release (what production serves
-#                          right now) and run the Contract suite against it. When
-#                          the push changes the extractor, the live data still comes
-#                          from the old one, so a failure only warns: the extraction
-#                          service re-extracts by itself and dispatches this workflow for the
-#                          new release.
-#   dispatch w/ release  - sent by the app for a freshly staged release (a new
-#                          patch or a re-extraction): download it, verify its checksum,
-#                          run the suite, and on green call the activation
-#                          endpoint so production swaps to it atomically.
+# Started by the extraction service, for every push to main (once the tests workflow has
+# moved the extraction branch) and for every new game patch:
+#   green  - the server is told that the two belong together, and the production branch
+#            moves to the commit. Coolify deploys that branch. When the site runs the
+#            commit already (a new patch), the server restarts it with the new data.
+#   red    - the server is told, and nothing is deployed.
+#   broken - when anything but the suite fails (a registry, the download), nobody is told:
+#            the pair stays unanswered, and the service asks again in hours.
 #
 # Repo settings this needs:
 #   vars.DATA_BASE_URL           - the app's base URL, e.g. https://exile2exile.example
-#   secrets.DATA_ACTIVATE_TOKEN  - shared secret for POST /api/data/activate
+#   secrets.DATA_ACTIVATE_TOKEN  - shared secret for POST /api/data/approve and reject
+#   the production branch
+
+run-name: ${{ inputs.release }} with ${{ inputs.commit }}
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'app/**'
-      - 'config/**'
-      - 'database/**'
-      - 'routes/**'
-      - 'tests/Contract/**'
-      - 'tools/poe-data-extract/**'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'phpunit.xml'
   workflow_dispatch:
     inputs:
+      commit:
+        description: 'Full hash of the commit to validate'
+        required: true
       release:
-        description: 'Staged release to validate and (on green) activate, e.g. 4.5.5.0-20261218103000'
-        required: false
-        default: ''
+        description: 'Staged release to validate it with, e.g. 4.5.5.0-20261218103000'
+        required: true
       sha256:
         description: 'Expected sha256 of the release tarball'
-        required: false
-        default: ''
+        required: true
 
 permissions:
   contents: read
 
-# One run per staged release (a re-dispatch supersedes the last), one per ref
-# for code pushes.
+# A re-dispatch of the same pair supersedes the last.
 concurrency:
-  group: data-contract-${{ inputs.release || github.ref }}
+  group: data-contract-${{ inputs.commit }}-${{ inputs.release }}
   cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      contract: ${{ steps.contract.outcome }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
-
-      # Only a push can be ahead of the data. Data that names no extractor, or a server
-      # that does not answer, counts as up to date.
-      - name: Compare the extractor with the live data's
-        id: extractor
-        if: github.event_name == 'push'
-        env:
-          BASE_URL: ${{ vars.DATA_BASE_URL }}
-        run: |
-          OWN=$(node tools/poe-data-extract/fingerprint.mjs)
-          LIVE=$(curl -fsSL --retry 3 "$BASE_URL/tree/current/version.json" | jq -r '.extractor // empty' || true)
-          if [ -n "$LIVE" ] && [ "$LIVE" != "$OWN" ]; then
-            echo "outdated=true" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Waiting for new data::The live data comes from another extractor ($LIVE, this commit has $OWN). The extraction service re-extracts it, and the Contract suite runs on the result before it goes live."
-          fi
 
       - name: Setup PHP
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2.41.0
@@ -118,62 +93,27 @@ jobs:
       - name: Build Assets
         run: npm run build
 
-      # A dispatch names the staged release to validate; a code push validates
-      # against whatever production serves right now.
-      - name: Resolve release
-        id: release
-        env:
-          BASE_URL: ${{ vars.DATA_BASE_URL }}
-          INPUT_RELEASE: ${{ inputs.release }}
-          INPUT_SHA256: ${{ inputs.sha256 }}
-        run: |
-          if [ -z "$BASE_URL" ]; then
-            echo "::error::vars.DATA_BASE_URL is not configured."
-            exit 1
-          fi
-          if [ -n "$INPUT_RELEASE" ]; then
-            RELEASE="$INPUT_RELEASE"
-            CACHE_SUFFIX="$INPUT_SHA256"
-          else
-            STAMP=$(curl -fsSL --retry 3 "$BASE_URL/tree/current/version.json")
-            # A server from before release names had one release per patch, named by it.
-            RELEASE=$(curl -fsSL --retry 3 "$BASE_URL/api/data/current" \
-              || echo "$STAMP" | jq -r '.patch // empty')
-            # Key the tarball cache on the tarball's own checksum. The fallback is the
-            # version.json `data` fingerprint of everything extracted; only data
-            # stamped before it existed falls back to `v`, which moves with the tree
-            # alone and so misses a same-patch re-extraction that changed items.
-            CACHE_SUFFIX=$(curl -fsSL --retry 3 "$BASE_URL/api/data/releases/$RELEASE.tar.gz.sha256" \
-              || echo "$STAMP" | jq -r '.data // .v // empty')
-          fi
-          if [ -z "$RELEASE" ]; then
-            echo "::error::Could not resolve a release (no input, no live release)."
-            exit 1
-          fi
-          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
-          echo "cache-key=game-data-$RELEASE-$CACHE_SUFFIX" >> "$GITHUB_OUTPUT"
-          echo "Validating release $RELEASE"
-
-      # Repeat runs against the same release hit the Actions cache instead of
-      # re-downloading the tarball from the app.
+      # A re-run for the same release hits the Actions cache instead of downloading the
+      # tarball from the app again.
       - name: Cache release tarball
         id: tarball-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: data.tar.gz
-          key: ${{ steps.release.outputs.cache-key }}
+          key: game-data-${{ inputs.release }}-${{ inputs.sha256 }}
 
       - name: Download release tarball
         if: steps.tarball-cache.outputs.cache-hit != 'true'
         env:
           BASE_URL: ${{ vars.DATA_BASE_URL }}
-        run: curl -fsSL --retry 3 -o data.tar.gz "$BASE_URL/api/data/releases/${{ steps.release.outputs.release }}.tar.gz"
+          RELEASE: ${{ inputs.release }}
+        run: curl -fsSL --retry 3 -o data.tar.gz "$BASE_URL/api/data/releases/$RELEASE.tar.gz"
 
-      # Proves CI got exactly the artifact the watcher staged - even if another
-      # patch landed in between.
+      # Proves CI got exactly the artifact the extraction service staged.
       - name: Verify tarball checksum
-        if: inputs.sha256 != ''
-        run: echo "${{ inputs.sha256 }}  data.tar.gz" | sha256sum -c
+        env:
+          SHA256: ${{ inputs.sha256 }}
+        run: echo "$SHA256  data.tar.gz" | sha256sum -c
 
       - name: Unpack release into the checkout
         run: tar -xzf data.tar.gz
@@ -194,45 +134,65 @@ jobs:
           GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: php artisan poe2:sync-pob-uniques --complete
 
-      # On data of another extractor a failure only warns: the data is about to be
-      # replaced, but until then production runs this code on it.
       - name: Contract tests (real data)
-        env:
-          OUTDATED: ${{ steps.extractor.outputs.outdated }}
-        run: |
-          if php artisan test --parallel --testsuite=Contract; then
-            exit 0
-          fi
-          if [ "$OUTDATED" != "true" ]; then
-            exit 1
-          fi
-          MESSAGE="The Contract suite fails on the live data, which another extractor built. Pages may be broken until the re-extracted data goes live."
-          echo "::warning title=Contract suite fails on the old data::$MESSAGE"
-          echo "$MESSAGE" >> "$GITHUB_STEP_SUMMARY"
+        id: contract
+        run: php artisan test --parallel --testsuite=Contract
 
-      # The swap on the server is atomic and idempotent; production never serves
-      # a release that did not pass the suite above.
-      - name: Activate the validated release
-        if: inputs.release != ''
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    env:
+      COMMIT: ${{ inputs.commit }}
+      RELEASE: ${{ inputs.release }}
+
+    steps:
+      # First, as the new container looks for the release approved for its commit.
+      - name: Record the validated pair
         env:
           BASE_URL: ${{ vars.DATA_BASE_URL }}
-        run: |
-          curl -fsS --retry 3 -X POST "$BASE_URL/api/data/activate" \
-            -H "Authorization: Bearer ${{ secrets.DATA_ACTIVATE_TOKEN }}" \
-            -H "Content-Type: application/json" \
-            -H "Accept: application/json" \
-            -d '{"release":"${{ steps.release.outputs.release }}"}'
-
-      # The site shows that the data is being checked: tell it that it did not pass. The
-      # verdict is this run's own, so a server that does not answer changes nothing.
-      - name: Report the rejected release
-        if: failure() && inputs.release != ''
-        env:
-          BASE_URL: ${{ vars.DATA_BASE_URL }}
-          RELEASE: ${{ inputs.release }}
           TOKEN: ${{ secrets.DATA_ACTIVATE_TOKEN }}
         run: |
-          jq -n --arg release "$RELEASE" '{release: $release}' \
+          jq -n --arg commit "$COMMIT" --arg release "$RELEASE" '{commit: $commit, release: $release}' \
+            | curl -fsS --retry 3 -X POST "$BASE_URL/api/data/approve" \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Content-Type: application/json" \
+              -H "Accept: application/json" \
+              -d @-
+
+      # Forward only: a validation that finishes late cannot bring back an older commit,
+      # nor can a new patch undo a newer deploy.
+      - name: Move the production branch to the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          STATUS=$(gh api "repos/$REPO/compare/production...$COMMIT" --jq .status)
+          if [ "$STATUS" != "ahead" ]; then
+            echo "::notice title=Nothing to deploy::$COMMIT is $STATUS to the production branch."
+            exit 0
+          fi
+          gh api -X PATCH "repos/$REPO/git/refs/heads/production" -f sha="$COMMIT" -F force=false
+
+  # The extraction service then tries the live data, or goes back to the commit the site
+  # runs. A server that does not answer changes nothing: the service asks again in hours.
+  reject:
+    needs: validate
+    if: failure() && needs.validate.outputs.contract == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report the rejected pair
+        env:
+          BASE_URL: ${{ vars.DATA_BASE_URL }}
+          TOKEN: ${{ secrets.DATA_ACTIVATE_TOKEN }}
+          COMMIT: ${{ inputs.commit }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          jq -n --arg commit "$COMMIT" --arg release "$RELEASE" '{commit: $commit, release: $release}' \
             | curl -fsS --retry 3 -X POST "$BASE_URL/api/data/reject" \
               -H "Authorization: Bearer $TOKEN" \
               -H "Content-Type: application/json" \

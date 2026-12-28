@@ -18,7 +18,7 @@ use Throwable;
  * services.github.token when set (raises the otherwise-shared 60 req/hour rate limit). The
  * token is never sent to the raw-content download - that host (raw.githubusercontent.com)
  * needs no auth for a public repo, and the token is shared with unrelated write-scoped
- * calls elsewhere (TriggerContractRun's repository_dispatch), so it must not leak to a
+ * calls elsewhere (GithubWorkflows), so it must not leak to a
  * different host than the GitHub API it was issued for.
  */
 final class PobUniquesGithubSource

@@ -17,7 +17,10 @@ use App\Pob\Source\PobbinSource;
 use App\Pob\Source\RawPobCodeSource;
 use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueStore;
+use App\Services\Deployments;
 use App\Services\GameDataReleases;
+use App\Services\ReleaseValidations;
+use App\Support\Deployment;
 use App\Support\GameDataCachePruner;
 use App\Support\TreeDataVersion;
 use App\Tree\CachedTreeIndex;
@@ -103,6 +106,10 @@ class AppServiceProvider extends ServiceProvider
             $app->make(Cache::class),
             TreeDataVersion::cacheStamp(),
             $app->make(GameDataReleases::class)->releaseStamps(),
+            array_values([
+                ...array_map(fn (Deployment $deployment): array => $deployment->schemas, $app->make(Deployments::class)->kept()),
+                ...$app->make(ReleaseValidations::class)->schemas(),
+            ]),
         ));
 
         // Ordered: a pobb.in link is recognised before the raw-code fallback,

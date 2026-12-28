@@ -1,12 +1,8 @@
 <?php
 
 use App\Jobs\StageGameData;
-use App\Jobs\TriggerContractRun;
-use App\Jobs\WarmGameDataCache;
 use App\Support\GameDataProgress;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Inertia\Testing\AssertableInertia;
 
@@ -18,7 +14,6 @@ use Inertia\Testing\AssertableInertia;
 beforeEach(function () {
     $this->freezeSecond();
     Cache::flush();
-    config()->set('poe.data.activate_token', 'secret-token');
 });
 
 function progress(): ?array
@@ -52,6 +47,7 @@ test('a phase that overruns counts as failed, with the next try of the watcher',
     'queued' => [fn () => null, 14],
     'extracting' => [fn (GameDataProgress $progress) => $progress->extracting(), 39],
     'checking' => [fn (GameDataProgress $progress) => $progress->checking('1.0.0.1-20260101000000'), 29],
+    'deploying' => [fn (GameDataProgress $progress) => $progress->deploying('1.0.0.1-20260101000000'), 29],
 ]);
 
 test('an outcome is shown for a while only', function () {
@@ -75,55 +71,4 @@ test('a failed extraction says when it is tried again', function () {
 
     expect(fn () => app()->call([new StageGameData('4.5.5.0'), 'handle']))->toThrow(Exception::class);
     expect(progress())->toMatchArray(['phase' => 'failed', 'nextAt' => now()->addMinutes(15)->toIso8601String()]);
-});
-
-test('the refresh waits for CI once CI was asked, and not where it is not configured', function () {
-    Http::fake();
-    config()->set('services.github.token', 'token');
-    app()->call([new TriggerContractRun('4.5.5.0', 'cafe'), 'handle']);
-    expect(progress()['phase'])->toBe('checking');
-
-    config()->set('services.github.token', '');
-    app()->call([new TriggerContractRun('4.5.5.0', 'cafe'), 'handle']);
-    expect(progress())->toBeNull();
-});
-
-test('a release that never gets to CI is a failed refresh', function () {
-    app(GameDataProgress::class)->extracting();
-    new WarmGameDataCache()->failed();
-    expect(progress()['phase'])->toBe('extracting');
-
-    new WarmGameDataCache('/some/release')->failed();
-    expect(progress()['phase'])->toBe('failed');
-});
-
-test('activation ends the refresh', function () {
-    Bus::fake([WarmGameDataCache::class]);
-    fakeGameDataRoot();
-    fakeGameDataRelease('4.5.5.0');
-    app(GameDataProgress::class)->checking('4.5.5.0');
-
-    $this->withToken('secret-token')->postJson('/api/data/activate', ['release' => '4.5.5.0'])->assertOk();
-
-    expect(progress()['phase'])->toBe('updated');
-});
-
-test('CI rejects the release it was asked to check, no other', function () {
-    app(GameDataProgress::class)->checking('4.5.5.0-20260101000000');
-
-    $this->withToken('secret-token')->postJson('/api/data/reject', ['release' => '4.5.4.0'])
-        ->assertOk()->assertJson(['status' => 'ignored']);
-    expect(progress()['phase'])->toBe('checking');
-
-    $this->withToken('secret-token')->postJson('/api/data/reject', ['release' => '4.5.5.0-20260101000000'])
-        ->assertOk()->assertJson(['status' => 'rejected']);
-    expect(progress()['phase'])->toBe('failed');
-});
-
-test('a rejection needs the token', function () {
-    app(GameDataProgress::class)->checking('4.5.5.0');
-
-    $this->withToken('wrong')->postJson('/api/data/reject', ['release' => '4.5.5.0'])->assertUnauthorized();
-
-    expect(progress()['phase'])->toBe('checking');
 });

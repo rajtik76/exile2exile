@@ -1,7 +1,7 @@
 # Architecture
 
 A high-level map of the codebase. For the game-data release pipeline (patch
-detection, staging, CI validation, atomic activation) see the "Game data"
+detection, staging, CI validation, deploy) see the "Game data"
 section of the [README](../README.md); this document covers the application
 itself.
 
@@ -14,7 +14,7 @@ page. There is no user authentication: planning, importing and sharing builds
 are guest actions, keyed by slugs and edit tokens instead of accounts.
 
 All PoE2 game data the app serves (passive tree, items, gems, runes, icons) is
-read from an extracted GGPK release behind the `current` symlink; nothing is
+read from an extracted GGPK release attached when the container starts; nothing is
 committed to the repository. The extraction itself lives in
 [poe2-toolkit](https://github.com/rajtik76/poe2-toolkit) and is driven from
 `tools/poe-data-extract`.
@@ -28,7 +28,7 @@ committed to the repository. The extraction itself lives in
 | `Tree/` | Passive-tree indexing and the shared build document assembled for the tree viewer |
 | `Filter/` | Loot-filter generation: a typed grammar of conditions, actions and blocks, NeverSink base filters, economy- and build-driven builders |
 | `Economy/` | Market prices from poe2scout: client, price book, priced items |
-| `Services/`, `Jobs/`, `Console/` | Game-data release store (staging, atomic swap, pruning), the patch watcher, staging and CI-trigger jobs (run by the extraction service), database backups, deploy commands |
+| `Services/`, `Jobs/`, `Console/` | Game-data release store (staging, CI verdicts, running deployments, pruning), the patch watcher, staging and CI-trigger jobs (run by the extraction service), database backups, deploy commands |
 | `Http/` | Controllers, form requests and middleware; form requests carry domain validation (an import request resolves and validates the PoB code, then stashes the snapshot for the controller) |
 | `Models/` | Eloquent models: build plans, shared builds, patch releases and subscribers, economy prices |
 | `Support/` | Small shared value objects and helpers (versions, hashes, patch status) |
@@ -42,9 +42,9 @@ Conventions worth knowing:
 - Validation lives in form requests, not controllers. Requests that resolve
   external input (a PoB code) do the resolution during validation and hand the
   controller a ready snapshot.
-- Everything that reads game data goes through the `current` release symlink
-  paths (`public/tree/current`, `public/icons/poe2`, `resources/poe2/ggpk`),
-  wired by `php artisan poe2:link-game-data`.
+- Everything that reads game data goes through three paths (`public/tree/current`,
+  `public/icons/poe2`, `resources/poe2/ggpk`). In production they are symlinks into the
+  release the container serves, set by `php artisan poe2:attach-game-data`.
 
 ## Frontend (`resources/js/`)
 

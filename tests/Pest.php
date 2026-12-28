@@ -128,7 +128,7 @@ function fakePobUniquesRoot(): string
 
 /**
  * Drop a minimal staged release (just its version.json stamp) into the fake
- * releases root, so GameDataReleases::has() and activation see it.
+ * releases root, so GameDataReleases::has() sees it.
  */
 function fakeGameDataRelease(string $release, ?string $patch = null, ?string $extractor = null): void
 {
@@ -138,6 +138,26 @@ function fakeGameDataRelease(string $release, ?string $patch = null, ?string $ex
         'v' => substr(hash('sha256', $release), 0, 12),
         'patch' => $patch ?? GameDataReleases::versionOf($release),
         'extractor' => $extractor,
+    ]));
+}
+
+/** A full commit hash made of one repeated character. */
+function commitOf(string $character): string
+{
+    return str_repeat($character, 40);
+}
+
+/** Record a container of the web app: by default one that serves the site right now. */
+function fakeDeployment(string $release, ?string $commit = null, string $container = 'web', ?DateTimeInterface $startedAt = null, DateTimeInterface|false|null $seenAt = null, array $schemas = []): void
+{
+    $dir = config()->string('poe.data.releases_root').'/deployments';
+    File::ensureDirectoryExists($dir);
+    File::put("{$dir}/{$container}.json", (string) json_encode([
+        'commit' => $commit ?? commitOf('a'),
+        'release' => $release,
+        'startedAt' => ($startedAt ?? now()->subDay())->format(DATE_ATOM),
+        'seenAt' => $seenAt === false ? null : ($seenAt ?? now())->format(DATE_ATOM),
+        'schemas' => $schemas,
     ]));
 }
 

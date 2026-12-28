@@ -43,18 +43,27 @@ return [
     ],
 
     /*
-     * GitHub Actions dispatch for the data-contract workflow. When the watcher
-     * stages a new patch it asks CI to validate the staged release; a green run
-     * calls back to activate it. Token: a fine-grained PAT scoped to this repo
-     * with Actions read/write only. Leave the token empty to disable (e.g.
-     * locally - the staged release can still be validated and activated by
-     * dispatching the workflow by hand).
+     * GitHub Actions workflows the extraction service starts: one validates its commit
+     * with a staged release, the other sends the service back to the commit the site
+     * runs. Token: a fine-grained PAT scoped to this repo with Actions read/write
+     * only. Leave the token empty to disable (e.g. locally).
      */
     'github' => [
         'token' => env('GITHUB_DISPATCH_TOKEN', ''),
         'repository' => env('GITHUB_REPOSITORY', ''),
         'workflow' => env('GITHUB_DATA_WORKFLOW', 'data-contract.yml'),
+        'return_workflow' => 'return-extraction.yml',
         'ref' => env('GITHUB_DISPATCH_REF', 'main'),
+    ],
+
+    /*
+     * Coolify's API, which the web app asks to restart it with new game data. Token: one
+     * limited to this application and to deploying. Leave it empty to disable.
+     */
+    'coolify' => [
+        'url' => env('COOLIFY_API_URL', 'http://coolify:8080'),
+        'token' => env('COOLIFY_DEPLOY_TOKEN', ''),
+        'application' => env('COOLIFY_APPLICATION_UUID', ''),
     ],
 
 ];

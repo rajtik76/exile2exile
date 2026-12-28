@@ -54,6 +54,19 @@ test('the pruner command spares the data versions of every release on disk', fun
     expect(app(GameDataCachePruner::class)->isStale('mods.all:'.$staged.':'.ModCatalogue::CACHE_SCHEMA))->toBeFalse();
 });
 
+test('the caches of another commit are kept while its deployment may come or come back', function () {
+    fakeGameDataRoot();
+    fakeGameDataRelease('1.0.0.2-20261218103000');
+    $stamp = TreeDataVersion::stamp(app(GameDataReleases::class)->releasePath('1.0.0.2-20261218103000').'/public/tree/current/version.json');
+    fakeDeployment('1.0.0.2-20261218103000', schemas: ['icons.' => 'v-previous', 'tree.summary:' => '1']);
+    $pruner = app(GameDataCachePruner::class);
+
+    expect($pruner->isStale("icons.gems:{$stamp}:v-previous"))->toBeFalse()
+        ->and($pruner->isStale("tree.summary:v1:{$stamp}:slug"))->toBeFalse()
+        ->and($pruner->isStale("icons.gems:{$stamp}:".GameDataStore::CACHE_SCHEMA))->toBeFalse()
+        ->and($pruner->isStale("icons.gems:{$stamp}:v-older"))->toBeTrue();
+});
+
 test('pruning deletes only the stale entries from Redis', function (string $client) {
     config(['database.redis.client' => $client]);
     app()->forgetInstance('redis');

@@ -234,12 +234,10 @@ test('icons that cannot be published do not keep a new era from going live', fun
     fakeGameDataRelease('5.0.0.1');
     File::put("{$root}/era-icons", 'not a directory');
     $releases = app(GameDataReleases::class);
-    $releases->activate('4.5.5.0');
 
-    $releases->activate('5.0.0.1');
+    $releases->prepareToServe('5.0.0.1', '4.5.5.0');
 
-    expect($releases->currentVersion())->toBe('5.0.0.1')
-        ->and($releases->archivedVersions())->toBe(['4.5.5.0']);
+    expect($releases->archivedVersions())->toBe(['4.5.5.0']);
 });
 
 test('converting a guide names its uniques as the live data does', function () {

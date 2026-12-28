@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Http\Controllers\SharedTreeController;
-use App\Pob\GameData\GameDataStore;
-use App\Pob\ModCatalogue;
-use App\Pob\Reference\LeagueReference;
-use App\Tree\CachedTreeIndex;
 use Illuminate\Cache\RedisStore;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Redis\Connections\PhpRedisConnection;
@@ -19,8 +14,9 @@ use Redis;
 /**
  * Deletes the forever-cached game-data entries of every data version and cache schema
  * other than the live ones, which nothing reads once a release or a schema bump has
- * moved the keys on. The data versions of staged releases count as live too: their
- * caches are warmed before CI validates them, and must still be there once they go live.
+ * moved the keys on. The data versions of staged releases and the schemas of other
+ * commits count as live too: a deployment being prepared has its caches warm before it
+ * starts, and a rollback goes back to its own.
  */
 final readonly class GameDataCachePruner
 {
@@ -28,11 +24,13 @@ final readonly class GameDataCachePruner
 
     /**
      * @param  list<string>  $stagedVersions  data versions of releases staged but not live
+     * @param  list<array<string, string>>  $otherSchemas  schemas of the other commits still needed ({@see GameDataCacheSchemas})
      */
     public function __construct(
         private Cache $cache,
         private string $dataVersion,
         private array $stagedVersions = [],
+        private array $otherSchemas = [],
     ) {}
 
     /**
@@ -117,12 +115,14 @@ final readonly class GameDataCachePruner
     {
         $markers = [];
 
-        foreach (array_unique([$this->dataVersion, ...$this->stagedVersions]) as $stamp) {
-            $markers['icons.'][] = ":{$stamp}:".GameDataStore::CACHE_SCHEMA;
-            $markers['mods.'][] = ":{$stamp}:".ModCatalogue::CACHE_SCHEMA;
-            $markers['ggg.tree.'][] = ":{$stamp}:".CachedTreeIndex::CACHE_SCHEMA;
-            $markers['ggg.ref.'][] = ":{$stamp}:".LeagueReference::CACHE_SCHEMA;
-            $markers['tree.summary:'][] = 'tree.summary:v'.SharedTreeController::SUMMARY_VERSION.":{$stamp}";
+        foreach ([GameDataCacheSchemas::current(), ...$this->otherSchemas] as $schemas) {
+            foreach ($schemas as $namespace => $schema) {
+                foreach (array_unique([$this->dataVersion, ...$this->stagedVersions]) as $stamp) {
+                    $markers[$namespace][] = $namespace === 'tree.summary:'
+                        ? "tree.summary:v{$schema}:{$stamp}"
+                        : ":{$stamp}:{$schema}";
+                }
+            }
         }
 
         return $markers;

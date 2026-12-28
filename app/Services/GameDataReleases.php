@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Pob\Uniques\PobUniqueStore;
-use App\Support\AtomicSymlink;
 use App\Support\GameEra;
 use App\Support\TreeDataVersion;
 use Illuminate\Support\Facades\File;
@@ -13,7 +12,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The on-disk store of extracted game-data releases and the "current" pointer.
+ * The on-disk store of extracted game-data releases.
  *
  * Layout (under the configured root, storage/game-data by default):
  *
@@ -22,10 +21,12 @@ use Throwable;
  *                                   public/icons/poe2, resources/poe2/ggpk)
  *   releases/<release>.tar.gz       the same release packed for CI to download
  *   releases/<version>.staging/     an extraction in progress
- *   current -> releases/<release>   the live release, swapped atomically
- *   archive/<version>/              the last live release of a finished game era,
- *                                   frozen (with the PoB unique mods) when a
- *                                   release of the next era is activated. Named
+ *   validations/                    see ReleaseValidations
+ *   deployments/                    see Deployments
+ *   current -> releases/<release>   what the app served before v1.20, only read since
+ *   archive/<version>/              the last release a finished game era was served
+ *                                   on, frozen (with the PoB unique mods) when a
+ *                                   container starts with the next era. Named
  *                                   by patch, so its era is derived like a
  *                                   build's; one archive per era, never pruned
  *   trees/<patch>/                  see TreeSnapshots
@@ -36,9 +37,9 @@ use Throwable;
  * already live stages a new release next to it, never over it, and goes live the same
  * way a new patch does. A bare `<version>` is a release staged before that naming.
  *
- * The app's own public/tree/current, public/icons/poe2 and resources/poe2/ggpk
- * are static symlinks through `current`, so one rename() flips all three at
- * once and every request sees a fully old or fully new release, never a mix.
+ * Which release a container serves is its own matter ({@see Deployments}): its
+ * public/tree/current, public/icons/poe2 and resources/poe2/ggpk link straight into the
+ * release from its first start on, so no request ever sees a mix of two.
  */
 class GameDataReleases
 {
@@ -72,6 +73,12 @@ class GameDataReleases
     public static function versionOf(string $release): string
     {
         return explode('-', $release, 2)[0];
+    }
+
+    /** When a release was extracted, as a string that sorts by time; '' when its name does not tell. */
+    public static function extractedAt(string $release): string
+    {
+        return explode('-', $release, 2)[1] ?? '';
     }
 
     /** A fresh release name for an extraction of the version finishing now. */
@@ -158,30 +165,18 @@ class GameDataReleases
         return $this->tarballPath($release).'.sha256';
     }
 
-    /** The version the live `current` release is stamped with, or null when nothing is live. */
-    public function currentVersion(): ?string
-    {
-        return $this->stampedPatch($this->currentLink());
-    }
-
-    /** The fingerprint of the extractor that built the live release, or null when unknown. */
-    public function currentExtractor(): ?string
-    {
-        return $this->stamp($this->currentLink())['extractor'] ?? null;
-    }
-
     /** The fingerprint of the extractor that built a staged release, or null when unknown. */
     public function extractorOf(string $release): ?string
     {
         return $this->stamp($this->releasePath($release))['extractor'] ?? null;
     }
 
-    /** The live release, or null when nothing is live. */
-    public function currentRelease(): ?string
+    /** The release the app served through the `current` link before v1.20, or null. */
+    public function linkedRelease(): ?string
     {
-        $target = @readlink($this->currentLink());
+        $release = basename((string) @readlink($this->root().'/current'));
 
-        return $target !== false && self::isValidRelease(basename($target)) ? basename($target) : null;
+        return $this->has($release) ? $release : null;
     }
 
     /** True when the release is fully staged: dir present and stamped with its version. */
@@ -189,19 +184,6 @@ class GameDataReleases
     {
         return self::isValidRelease($release)
             && $this->stampedPatch($this->releasePath($release)) === self::versionOf($release);
-    }
-
-    /**
-     * Whether the release is an older extraction of the live patch than the live one: a
-     * re-extraction whose CI run finished after a newer one's went live.
-     */
-    public function isSuperseded(string $release): bool
-    {
-        $current = $this->currentRelease();
-
-        return $current !== null
-            && self::versionOf($current) === self::versionOf($release)
-            && strnatcmp($release, $current) < 0;
     }
 
     /** The newest fully staged release of a version, or null when none is. */
@@ -218,17 +200,15 @@ class GameDataReleases
     }
 
     /**
-     * Atomically point `current` at the given release.
-     *
-     * Symlink-then-rename: the new link is created under a temporary name and
-     * rename(2) replaces the old one in a single step, so there is never a
-     * moment without a valid `current`.
+     * What has to happen before a container serves the release.
      *
      * A release must belong to a configured game era (see `poe.eras`), since every
      * build saved on it is stamped with that era. When it starts a new era, the
      * outgoing release is frozen first, so the builds of the ending era keep their data.
+     *
+     * @param  ?string  $outgoing  the release the site serves until then
      */
-    public function activate(string $release): void
+    public function prepareToServe(string $release, ?string $outgoing): void
     {
         if (! $this->has($release)) {
             throw new RuntimeException("release {$release} is not staged");
@@ -240,10 +220,11 @@ class GameDataReleases
             throw new RuntimeException("release {$release} belongs to no configured game era");
         }
 
-        $this->freezeOutgoingEra($era);
-        $this->captureTree($release);
+        if ($outgoing !== null && $this->has($outgoing)) {
+            $this->freezeOutgoingEra($outgoing, $era);
+        }
 
-        AtomicSymlink::point($this->currentLink(), "releases/{$release}");
+        $this->captureTree($release);
     }
 
     /**
@@ -285,28 +266,24 @@ class GameDataReleases
     }
 
     /**
-     * Delete stale releases, keeping the live one plus the $keep newest others
-     * as rollback targets. A release's tarball and checksum go with it; the
-     * live release's artifacts are never touched.
+     * Delete stale releases, keeping the ones in use plus the $keep newest others.
+     * A release's tarball and checksum go with it.
      *
      * Two kinds of leftover are swept alongside them, because neither is
      * reachable by version name and nothing else would ever remove them: the
      * staging dir of an extraction that died before its rename, and a tarball
      * whose release directory is already gone.
      *
+     * @param  list<string>  $inUse  releases a deployment serves, waits for or may go back to
      * @return array{releases: list<string>, staging: list<string>, artifacts: list<string>}
      */
-    public function prune(?int $keep = null): array
+    public function prune(array $inUse, ?int $keep = null): array
     {
         $keep ??= config()->integer('poe.data.keep_releases');
-        $current = $this->currentRelease();
-
         $candidates = [];
 
-        foreach ($this->releases() as $release) {
-            if ($release !== $current) {
-                $candidates[$release] = filemtime($this->releasePath($release)) ?: 0;
-            }
+        foreach (array_diff($this->releases(), $inUse, [$this->linkedRelease()]) as $release) {
+            $candidates[$release] = filemtime($this->releasePath($release)) ?: 0;
         }
 
         arsort($candidates);
@@ -374,8 +351,8 @@ class GameDataReleases
     }
 
     /**
-     * Freeze the live release under archive/<version> when the release about to go
-     * live belongs to a different era. The copy is hard-linked, so it costs next to
+     * Freeze the outgoing release under archive/<version> when the release about to
+     * be served belongs to a different era. The copy is hard-linked, so it costs next to
      * no disk while the release itself is still kept, and it survives the release
      * being pruned later. The PoB unique mods ride along, since they sit outside
      * releases.
@@ -385,21 +362,20 @@ class GameDataReleases
      * an era always keeps the last release that was live in it - even after a
      * rollback across eras.
      */
-    private function freezeOutgoingEra(string $incomingEra): void
+    private function freezeOutgoingEra(string $outgoing, string $incomingEra): void
     {
-        $current = $this->currentVersion();
-        $currentRelease = $this->currentRelease();
-        $outgoingEra = $this->eras->forPatch($current);
+        $patch = self::versionOf($outgoing);
+        $outgoingEra = $this->eras->forPatch($patch);
 
-        if ($current === null || $currentRelease === null || $outgoingEra === null || $outgoingEra === $incomingEra) {
+        if ($outgoingEra === null || $outgoingEra === $incomingEra) {
             return;
         }
 
-        $target = $this->archivePath($current);
+        $target = $this->archivePath($patch);
         $staging = $target.'.staging';
 
         File::deleteDirectory($staging);
-        $this->directories->mirror($this->releasePath($currentRelease), $staging);
+        $this->directories->mirror($this->releasePath($outgoing), $staging);
 
         if (is_file($this->uniques->path())) {
             File::ensureDirectoryExists($staging.'/pob-uniques');
@@ -409,11 +385,11 @@ class GameDataReleases
         File::deleteDirectory($target);
 
         if (! @rename($staging, $target)) {
-            throw new RuntimeException("could not freeze release {$current} of era {$outgoingEra}");
+            throw new RuntimeException("could not freeze release {$outgoing} of era {$outgoingEra}");
         }
 
         foreach ($this->archivedVersions() as $version) {
-            if ($version !== $current && $this->eras->forPatch($version) === $outgoingEra) {
+            if ($version !== $patch && $this->eras->forPatch($version) === $outgoingEra) {
                 File::deleteDirectory($this->archivePath($version));
             }
         }
@@ -422,7 +398,7 @@ class GameDataReleases
         try {
             $this->linkEraIcons();
         } catch (Throwable $e) {
-            Log::error("Icons of archived release {$current} were not published: {$e->getMessage()}");
+            Log::error("Icons of archived release {$outgoing} were not published: {$e->getMessage()}");
         }
     }
 
@@ -464,11 +440,6 @@ class GameDataReleases
         );
 
         return array_values(array_unique(array_diff($stamps, [TreeDataVersion::UNVERSIONED])));
-    }
-
-    private function currentLink(): string
-    {
-        return $this->root().'/current';
     }
 
     private function stampedPatch(string $releasePath): ?string

@@ -91,7 +91,7 @@ jobs:
       # No game-data extract here: the Unit/Feature suites mock the `game-data` disk, so
       # this workflow never touches real data. The app <-> data contract is guarded by
       # the Contract suite in data-contract.yml, which runs against the release the
-      # server serves (or a freshly staged one on a new patch).
+      # commit is about to be deployed with.
 
       - name: Copy Environment File
         run: cp .env.example .env
@@ -133,3 +133,25 @@ jobs:
 
       - name: Tests
         run: php artisan test --parallel --testsuite=Unit,Feature
+
+  # The way to production starts here: Coolify deploys the extraction service from this
+  # branch, and the service has the commit validated with its data (data-contract.yml).
+  # Forced, as the branch may stand at a commit that failed, or that the service went back to.
+  extract:
+    needs: ci
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Move the extraction branch to the commit
+        run: |
+          if [ "$(gh api "repos/$REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::notice::main has moved on, its newer commit takes over."
+            exit 0
+          fi
+          gh api -X PATCH "repos/$REPO/git/refs/heads/extraction" -f sha="$GITHUB_SHA" -F force=true

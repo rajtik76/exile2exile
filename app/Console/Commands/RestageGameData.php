@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Jobs\StageGameData;
+use App\Services\Deployments;
 use App\Services\GameDataReleases;
 use App\Support\GameDataProgress;
 use Illuminate\Console\Attributes\Description;
@@ -15,14 +16,13 @@ class RestageGameData extends Command
 {
     /**
      * The watcher asks for a new patch and the extraction service re-extracts after an
-     * extractor change on its own; this is for doing it by hand, without waiting. It dispatches the same
-     * StageGameData + TriggerContractRun pipeline by hand, for the currently
-     * pinned patch or one given explicitly, going through the usual CI gate
-     * before anything is activated.
+     * extractor change on its own; this is for doing it by hand, without waiting. It
+     * goes the same way, for the patch the site is on or one given explicitly, with
+     * nothing going live before CI passes it.
      */
-    public function handle(GameDataReleases $releases, GameDataProgress $progress): int
+    public function handle(Deployments $deployments, GameDataProgress $progress): int
     {
-        $version = (string) ($this->argument('version') ?: $releases->currentVersion());
+        $version = (string) ($this->argument('version') ?: $deployments->servingVersion());
 
         if ($version === '') {
             $this->error('No version given and no current release to default to.');

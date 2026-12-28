@@ -11,8 +11,9 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 
 /**
  * The refresh of the site's game data as the footer shows it. Every step of the release
- * pipeline records itself here (the watcher, StageGameData, TriggerContractRun and the
- * endpoints CI calls); the Inertia middleware reads it on every request. One refresh at a
+ * pipeline records itself here (the watcher, StageGameData, TriggerContractRun, the
+ * endpoints CI calls and the container that starts with new data); the Inertia middleware
+ * reads it on every request. One refresh at a
  * time: a newer one takes the place of the last.
  *
  * Public, so it says what happens and when, never why something failed.
@@ -42,6 +43,12 @@ class GameDataProgress
     public function checking(string $release): void
     {
         $this->put(GameDataPhase::Checking, retryAt: $this->retryAt(), release: $release);
+    }
+
+    /** CI passed the release, and the site is about to start with it. */
+    public function deploying(string $release): void
+    {
+        $this->put(GameDataPhase::Deploying, retryAt: $this->retryAt(), release: $release);
     }
 
     public function updated(): void

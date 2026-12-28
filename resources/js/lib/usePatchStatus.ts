@@ -32,7 +32,13 @@ export interface PatchStatus {
 
 /** The refresh of the site's game data, while one runs or has just ended (see GameDataProgress). */
 export type DataProgressProp = {
-    phase: 'queued' | 'extracting' | 'checking' | 'updated' | 'failed';
+    phase:
+        | 'queued'
+        | 'extracting'
+        | 'checking'
+        | 'deploying'
+        | 'updated'
+        | 'failed';
     since: string;
     /** When the extraction or the next try is due, where that is known. */
     nextAt: string | null;
@@ -117,6 +123,12 @@ export function dataProgress(
             return {
                 phase,
                 label: 'Checking new data',
+                note: duration(elapsed),
+            };
+        case 'deploying':
+            return {
+                phase,
+                label: 'Putting new data live',
                 note: duration(elapsed),
             };
         case 'updated':

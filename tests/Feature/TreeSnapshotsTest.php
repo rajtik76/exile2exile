@@ -75,24 +75,23 @@ test('a saved patch is drawn on its own snapshot, else on the newest one of its 
         ->and($trees->forPatch('9.9.0.1'))->toBeNull();
 });
 
-test('activating a release captures its passive tree', function () {
+test('serving a release captures its passive tree', function () {
     $root = fakeGameDataRoot();
     fakePublishedTree("{$root}/releases/4.5.5.0/public/tree/current", '4.5.5.0');
 
-    app(GameDataReleases::class)->activate('4.5.5.0');
+    app(GameDataReleases::class)->prepareToServe('4.5.5.0', null);
 
     expect(app(TreeSnapshots::class)->patches())->toBe(['4.5.5.0']);
 });
 
-test('a snapshot that cannot be written does not keep a release from going live', function () {
+test('a snapshot that cannot be written does not keep a release from being served', function () {
     $root = fakeGameDataRoot();
     fakePublishedTree("{$root}/releases/4.5.5.0/public/tree/current", '4.5.5.0');
     File::put("{$root}/trees", 'not a directory');
-    $releases = app(GameDataReleases::class);
 
-    $releases->activate('4.5.5.0');
+    app(GameDataReleases::class)->prepareToServe('4.5.5.0', null);
 
-    expect($releases->currentVersion())->toBe('4.5.5.0');
+    expect(app(TreeSnapshots::class)->patches())->toBe([]);
 });
 
 test('the snapshot command backfills every archived era', function () {

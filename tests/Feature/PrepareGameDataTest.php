@@ -1,9 +1,11 @@
 <?php
 
+use App\Jobs\ReturnExtractionService;
 use App\Jobs\StageGameData;
 use App\Models\PatchRelease;
 use App\Services\ExtractorFingerprint;
 use App\Services\Poe2PatchServer;
+use App\Services\ReleaseValidations;
 use App\Support\GameDataProgress;
 use App\Support\Poe2PatchStatus;
 use Illuminate\Support\Facades\Cache;
@@ -11,20 +13,23 @@ use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 
 /*
- * poe2:prepare-game-data: the extraction service asks for new data when its extractor is not
- * the one the live data comes from.
+ * poe2:prepare-game-data: what the extraction service does next for its commit. The site
+ * runs commit a..., the service commit b... unless a test says otherwise.
  */
 
 beforeEach(function () {
+    $this->freezeSecond();
     Cache::flush();
     Queue::fake();
     fakeGameDataRoot();
+    fakeExtractor('aaaaaaaaaaaa');
+    config()->set('app.commit', commitOf('b'));
 });
 
-function fakeLiveRelease(string $release, ?string $extractor): void
+function fakeLiveRelease(string $release, ?string $extractor = 'aaaaaaaaaaaa'): void
 {
     fakeGameDataRelease($release, extractor: $extractor);
-    symlink("releases/{$release}", config()->string('poe.data.releases_root').'/current');
+    fakeDeployment($release);
 }
 
 function newestPatch(string $version): void
@@ -33,75 +38,160 @@ function newestPatch(string $version): void
     app(Poe2PatchStatus::class)->record($version);
 }
 
-test('live data of the shipped extractor is left alone', function () {
-    fakeExtractor('aaaaaaaaaaaa');
-    fakeLiveRelease('4.5.3.1.7', 'aaaaaaaaaaaa');
+function stagedPatches(): array
+{
+    return Queue::pushed(StageGameData::class)->pluck('version')->all();
+}
 
-    $this->artisan('poe2:prepare-game-data')->assertSuccessful();
+test('a new commit asks for a check with the live data, quietly when its extractor built it', function (string $extractor, ?string $phase) {
+    fakeExtractor($extractor);
+    fakeLiveRelease('4.5.3.1.7');
 
-    Queue::assertNothingPushed();
-});
-
-test('live data of another extractor is extracted anew, once per interval and extractor', function (?string $stamped) {
-    fakeLiveRelease('4.5.3.1.7', $stamped);
-    newestPatch('4.5.3.1.7');
-
-    fakeExtractor('bbbbbbbbbbbb');
     $this->artisan('poe2:prepare-game-data')->assertSuccessful();
     $this->artisan('poe2:prepare-game-data')->assertSuccessful();
 
-    Queue::assertPushed(StageGameData::class, 1);
-    expect(app(GameDataProgress::class)->current()['phase'])->toBe('queued');
+    expect(stagedPatches())->toBe(['4.5.3.1.7'])
+        ->and(app(GameDataProgress::class)->current()['phase'] ?? null)->toBe($phase);
+})->with([
+    'the same extractor' => ['aaaaaaaaaaaa', null],
+    'another extractor' => ['bbbbbbbbbbbb', 'queued'],
+]);
 
-    fakeExtractor('cccccccccccc');
-    $this->artisan('poe2:prepare-game-data')->assertSuccessful();
+test('each commit has a try of its own, and another one once the interval is over', function () {
+    fakeLiveRelease('4.5.3.1.7');
+    $this->artisan('poe2:prepare-game-data');
 
-    Queue::assertPushed(StageGameData::class, 2);
+    config()->set('app.commit', commitOf('c'));
+    $this->artisan('poe2:prepare-game-data');
+    expect(stagedPatches())->toHaveCount(2);
 
     $this->travel(361)->minutes();
-    $this->artisan('poe2:prepare-game-data')->assertSuccessful();
+    $this->artisan('poe2:prepare-game-data');
+    expect(stagedPatches())->toHaveCount(3);
+});
 
-    Queue::assertPushed(StageGameData::class, 3);
-})->with(['another extractor' => 'aaaaaaaaaaaa', 'no stamp' => null]);
-
-test('a web app deployed first does not use up the try of the new extractor', function () {
-    fakeExtractor('bbbbbbbbbbbb');
-    fakeLiveRelease('4.5.3.1.7', 'aaaaaaaaaaaa');
+test('a web app asking for the patch does not use up the try of the service', function () {
+    fakeLiveRelease('4.5.3.1.7');
     newestPatch('4.5.3.2.0');
     $this->mock(Poe2PatchServer::class)->shouldReceive('currentVersion')->andReturn('4.5.3.2.0');
 
     $this->artisan('poe2:watch-patch')->assertSuccessful();
     $this->artisan('poe2:prepare-game-data')->assertSuccessful();
 
-    expect(Queue::pushed(StageGameData::class)->pluck('version')->all())->toBe(['4.5.3.2.0', '4.5.3.2.0']);
+    expect(stagedPatches())->toBe(['4.5.3.2.0', '4.5.3.2.0']);
 });
 
-test('the newest patch is extracted instead of the live one, unless it is on hold', function (string $newest, string $staged) {
-    fakeExtractor('bbbbbbbbbbbb');
-    fakeLiveRelease('4.5.3.1.7', 'aaaaaaaaaaaa');
+test('a new commit is checked with the newest patch, unless that is on hold', function (string $newest, string $staged) {
+    fakeLiveRelease('4.5.3.1.7');
     newestPatch($newest);
 
     $this->artisan('poe2:prepare-game-data')->assertSuccessful();
 
-    expect(Queue::pushed(StageGameData::class)->pluck('version')->all())->toBe([$staged]);
+    expect(stagedPatches())->toBe([$staged]);
 })->with([
     'about to go live' => ['4.5.3.2.0', '4.5.3.2.0'],
     'on hold, its era unmapped' => ['5.0.0.1', '4.5.3.1.7'],
 ]);
 
-test('nothing is asked for when the shipped extractor cannot be told', function () {
-    app()->offsetUnset(ExtractorFingerprint::class);
-    Process::fake(fn () => Process::result(errorOutput: 'node: not found', exitCode: 127));
-    fakeLiveRelease('4.5.3.1.7', 'aaaaaaaaaaaa');
+test('a commit that fails with the newest patch is tried with the live one, then gives way', function () {
+    fakeLiveRelease('4.5.3.1.7');
+    newestPatch('4.5.3.2.0');
+    $validations = app(ReleaseValidations::class);
+
+    $validations->reject(commitOf('b'), '4.5.3.2.0');
+    $this->artisan('poe2:prepare-game-data');
+    expect(stagedPatches())->toBe(['4.5.3.1.7']);
+    Queue::assertNotPushed(ReturnExtractionService::class);
+
+    $validations->reject(commitOf('b'), '4.5.3.1.7');
+    $this->artisan('poe2:prepare-game-data');
+    $this->artisan('poe2:prepare-game-data');
+
+    expect(stagedPatches())->toHaveCount(1);
+    Queue::assertPushed(ReturnExtractionService::class, 1);
+    Queue::assertPushed(fn (ReturnExtractionService $job): bool => $job->from === commitOf('b') && $job->to === commitOf('a'));
+});
+
+test('an approved commit waits for its deploy, and gives way when the site runs another one after all', function () {
+    fakeLiveRelease('4.5.3.1.7');
+    app(ReleaseValidations::class)->approve(commitOf('b'), '4.5.3.1.7');
+
+    $this->artisan('poe2:prepare-game-data');
+    Queue::assertNothingPushed();
+
+    $this->travel(61)->minutes();
+    $this->artisan('poe2:prepare-game-data');
+    Queue::assertPushed(ReturnExtractionService::class, 1);
+});
+
+test('the newest patch can be asked for again once the commit of the site is back, not before', function () {
+    fakeLiveRelease('4.5.3.1.7');
+    newestPatch('4.5.3.2.0');
+    $this->mock(Poe2PatchServer::class)->shouldReceive('currentVersion')->andReturn('4.5.3.2.0');
+    $this->artisan('poe2:watch-patch');
+    app(ReleaseValidations::class)->reject(commitOf('b'), '4.5.3.2.0');
+    app(ReleaseValidations::class)->reject(commitOf('b'), '4.5.3.1.7');
+
+    $this->artisan('poe2:prepare-game-data');
+    $this->artisan('poe2:watch-patch');
+    expect(stagedPatches())->toHaveCount(1);
+
+    config()->set('app.commit', commitOf('a'));
+    $this->artisan('poe2:prepare-game-data');
+    $this->artisan('poe2:watch-patch');
+    expect(stagedPatches())->toHaveCount(2);
+
+    $this->artisan('poe2:prepare-game-data');
+    $this->artisan('poe2:watch-patch');
+    expect(stagedPatches())->toHaveCount(2);
+});
+
+test('the commit the site runs has nothing to prepare', function (bool $newPatch) {
+    config()->set('app.commit', commitOf('a'));
+    fakeLiveRelease('4.5.3.1.7');
+
+    if ($newPatch) {
+        newestPatch('4.5.3.2.0');
+    }
+
+    $this->artisan('poe2:prepare-game-data')->assertSuccessful();
+
+    Queue::assertNothingPushed();
+})->with(['on the newest patch' => false, 'a new patch the watcher asks for' => true]);
+
+test('the commit the site runs catches up', function (string $liveExtractor, bool $staged, string $asked) {
+    config()->set('app.commit', commitOf('a'));
+    fakeLiveRelease('4.5.3.1.7', $liveExtractor);
+
+    if ($staged) {
+        newestPatch('4.5.3.2.0');
+        fakeGameDataRelease('4.5.3.2.0', extractor: 'aaaaaaaaaaaa');
+    }
+
+    $this->artisan('poe2:prepare-game-data')->assertSuccessful();
+
+    expect(stagedPatches())->toBe([$asked]);
+})->with([
+    'on data of another extractor' => ['bbbbbbbbbbbb', false, '4.5.3.1.7'],
+    'on a patch extracted while it was being deployed' => ['aaaaaaaaaaaa', true, '4.5.3.2.0'],
+]);
+
+test('nothing is asked for without a known extractor and commit', function (Closure $break) {
+    fakeLiveRelease('4.5.3.1.7');
+    $break();
 
     $this->artisan('poe2:prepare-game-data')->assertFailed();
 
     Queue::assertNothingPushed();
-});
+})->with([
+    'extractor' => [function (): void {
+        app()->offsetUnset(ExtractorFingerprint::class);
+        Process::fake(fn () => Process::result(errorOutput: 'node: not found', exitCode: 127));
+    }],
+    'commit' => [fn () => config()->set('app.commit', 'unknown')],
+]);
 
 test('a server without any live data waits for the patch watcher', function () {
-    fakeExtractor('aaaaaaaaaaaa');
-
     $this->artisan('poe2:prepare-game-data')->assertSuccessful();
 
     Queue::assertNothingPushed();

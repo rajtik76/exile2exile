@@ -125,72 +125,88 @@ game composes a unique's rolls at runtime rather than shipping them in the
 patch. The `poe2:sync-pob-uniques` command refreshes them daily from
 [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)'s
 community-maintained data (MIT, see [`resources/pob-uniques`](resources/pob-uniques))
-into `storage/game-data/pob-uniques`, outside the GGPK release symlink so a
+into `storage/game-data/pob-uniques`, outside the GGPK releases so a
 patch swap never touches it - unique mods update on their own cadence, not the
 patch cycle. The few jewels that draw from a whole pool of modifiers, and the
 modifiers a Martial Artist's gloves turn into, do come from the GGPK. Full credits on the app's Credits & Licenses page.
 
 ### From patch to production
 
-Game data is not committed to this repository. It ships through a
-build-once-promote pipeline: the release that goes live is byte for byte the
-one that passed CI.
+Game data is not committed to this repository. The web app is deployed last, once its
+data is ready: a commit goes live only together with a data release that passed CI with
+it, byte for byte. There is one way to production, for a push and for a new game patch
+alike.
 
 ```mermaid
 sequenceDiagram
-    participant GGG as GGG patch server
-    participant App as Production app
+    participant Git as GitHub
     participant Ext as Extraction service
-    participant CI as GitHub Actions
+    participant CI as data-contract.yml
+    participant Web as Web app
 
-    App->>GGG: poll current version (every 5 min)
-    Note over App: new patch detected -> Discord + webhooks
-    opt patch belongs to no game era in poe.eras
-        Note over Ext: on hold - nothing extracted, one Discord notice
+    alt push to main
+        Git->>Git: tests.yml green -> branch extraction moves to the commit
+        Git->>Ext: Coolify deploys the commit
+    else new game patch
+        Web->>Web: poll GGG's patch server (every 5 min), Discord + webhooks
+        Web->>Ext: queue the extraction
     end
-    App->>Ext: queue the extraction
-    Ext->>Ext: extract into releases/version (live data untouched)
-    Ext->>Ext: pack tarball + sha256
-    Ext->>CI: dispatch data-contract.yml (version, sha256)
-    CI->>App: download the release tarball
-    CI->>CI: verify checksum, run the Contract suite on it
-    alt tests green
-        CI->>App: POST /api/data/activate
-        App->>App: atomic symlink swap - release is live
-    else tests red
-        Note over App: no swap - app stays on the last validated release
+    opt no release of this extractor for the patch yet
+        Ext->>Ext: extract into a new release, pack tarball + sha256
+    end
+    Ext->>Ext: warm the caches with the commit's code
+    Ext->>CI: validate (commit, release, sha256)
+    CI->>Web: download the release tarball
+    CI->>CI: verify checksum, run the commit's Contract suite on it
+    alt green
+        CI->>Web: POST /api/data/approve (commit, release)
+        CI->>Git: branch production moves to the commit
+        Git->>Web: Coolify deploys the commit
+        Note over Web: the site runs the commit already (new patch):<br/>it has Coolify restart it, without a build
+    else red
+        CI->>Web: POST /api/data/reject - nothing is deployed
     end
 ```
 
 How it holds together:
 
-- The app serves data through a single `current` symlink
-  (`storage/game-data/current -> releases/<version>-<time>`). Activation is one
-  atomic `rename`, so a request never sees a half-switched release. Every
-  extraction is a release of its own, so re-extracting the live patch goes live
-  the same way a new patch does. The last few releases stay on disk, so
-  `POST /api/data/activate` can swap back to an older patch without
-  re-extracting. An older extraction of the live patch itself is refused (409).
-- The Contract suite ([`tests/Contract`](tests/Contract)) guards the app <->
-  data contract against the real extract: tree structure, icons on disk, PoB
-  import, seeded plans. Ordinary pushes to `main` run it too, against the
-  release production currently serves (downloaded from the app, never
-  re-extracted), so a code change that breaks the contract cannot land green.
-  While the live data still comes from another extractor than the pushed one, a
-  failure only warns: the suite decides on the re-extracted data (see below).
-- CI never touches the GGPK: it validates the exact artifact the server staged.
-- Every failure mode ends in "no swap": red tests, a missing tarball or an
-  unreachable server leave production on the last validated release. The
-  watcher re-dispatches a stalled validation at most once per six hours.
+- A web container attaches the newest release approved for its commit when it first starts
+  (`poe2:attach-game-data`) and serves it for its whole life. Without one it does not
+  start, and the previous container keeps serving. So does a failed backup, migration or
+  cache warm-up.
+- Every extraction is a release of its own (`<version>-<time>`), so re-extracting the live
+  patch goes live the same way a new patch does.
+- The Contract suite ([`tests/Contract`](tests/Contract)) guards the app <-> data contract
+  against the real extract: tree structure, icons on disk, PoB import, seeded plans. CI
+  never touches the GGPK, it validates the exact artifact the server staged.
+- The `production` branch only moves forward, and a restart is skipped when a newer commit
+  is on its way. So a validation that finishes late changes nothing.
+- A release approved while a container was starting goes live by a restart about ten minutes
+  after that start, once Coolify counts its deploy as finished.
+- Only a red Contract suite rejects a commit with a release. A run that breaks before it, say
+  on a registry that is down, leaves the pair unanswered, and it is asked about again. A pair
+  that passed once stays approved.
+- A new commit is validated with the newest patch. When that fails, it is tried with the
+  patch the site is on, so a patch nothing can handle yet does not hold every deploy up.
+- The verdicts (`validations/<commit>/<release>.json`) and the running containers
+  (`deployments/<container>.json`, with a sign of life every minute) are recorded next to
+  the releases. Pruning keeps the releases and caches of whatever is being prepared or
+  serves, and the last release of each of the last five deployed commits
+  (`poe.data.keep_deployments`).
 - Data carries the fingerprint of the extractor that built it (`extractor` in
-  `version.json`: the scripts in `tools/poe-data-extract` plus its locked
-  packages). When a deploy ships another extractor, e.g. after a
-  `@poe2-toolkit/*` bump, the extraction service re-extracts the live patch by
-  itself, and the result goes through the same CI gate. Until it is live, the new
-  code runs on the old data, so it has to cope with fields that are not there yet.
-- `php artisan poe2:restage-data [version] [--force]` does the same by hand:
-  without `--force` it only re-triggers CI when this extractor already staged
-  the version, with `--force` it always re-runs the GGPK extraction.
+  `version.json`: the scripts in `tools/poe-data-extract` plus its locked packages). A
+  commit with another extractor, e.g. after a `@poe2-toolkit/*` bump, gets the patch
+  extracted anew before it is deployed.
+- A patch whose validation got lost is asked for again, at most once per six hours.
+- `php artisan poe2:restage-data [version] [--force]` does the same by hand: without
+  `--force` it only asks CI again when this extractor already staged the version, with
+  `--force` it always re-runs the GGPK extraction.
+
+**Rollback** is the one in Coolify: the previous commit starts with its own release. The
+next patch restarts that commit, so it does not bring the broken one back, and the
+extraction service returns to it by itself. The branches stay ahead; the next push moves
+them on. The database is a separate decision, see
+[Migrations and database backups](#migrations-and-database-backups).
 
 ### Extraction service
 
@@ -199,18 +215,22 @@ die with its deploys. It is the same image as the web app, started with
 `CONTAINER_ROLE=extraction`: one queue worker for the `extraction` and `raw-backups`
 queues, with no web server, no scheduler and no migrations.
 
-- Before it takes a job, `poe2:prepare-game-data` compares its extractor with the one the
-  live data comes from, and asks for new data when they differ. The worker restarts after
-  every job and at least hourly, and checks again. An extractor whose fingerprint cannot be
-  read stages nothing.
+- Before it takes a job, `poe2:prepare-game-data` decides what its commit still needs: data
+  to be validated with, or nothing. The worker restarts after every job and at least hourly,
+  and decides again. An extractor whose fingerprint cannot be read stages nothing.
+- When its commit fails, or the site runs another one an hour after the approval, the
+  service goes back to the commit of the site (`return-extraction.yml`), so that a patch
+  released meanwhile is extracted with the code that will serve it.
 - One extraction runs at a time. During a deploy two containers of the service run side by
   side, so the worker holds a lock on the shared volume, and the new one waits until the
   old one has finished and exited ([`docker/extraction-worker.sh`](docker/extraction-worker.sh)).
 - An extraction that hangs is given up after 25 minutes and tried again. The restarted
   worker first kills whatever is left of it, as that would hold the lock.
 
-In Coolify it is a second application on the same repository and branch, with:
+In Coolify it is a second application on the same repository, with:
 
+- the branch `extraction`, while the web app is deployed from `production`. Both branches
+  have to exist, and only the workflows move them;
 - the web app's environment variables plus `CONTAINER_ROLE=extraction`. Without that one it
   would start as a second web app. `APP_NAME`, `REDIS_PREFIX` and `CACHE_PREFIX` have to
   match, as the two share the queue and the cache;
@@ -275,9 +295,9 @@ from that patch.
   every build at once.
 - A patch that matches no prefix is put on hold before anything is downloaded.
   Nothing is extracted or sent to CI, the site stays on its current data, and
-  one Discord notice asks for the prefix to be mapped. The activation endpoint
-  refuses such a release too (409), and the Contract suite fails on it.
-- Activating the first release of a new era freezes the outgoing one under
+  one Discord notice asks for the prefix to be mapped. The Contract suite fails on
+  such a release, and no container starts with it.
+- The first container with a release of a new era freezes the outgoing one under
   `storage/game-data/archive/<patch>` (hard links, plus the PoB unique mods).
   Each era keeps a single archive, the last release that was live in it;
   pruning never reaches the archive.
@@ -294,24 +314,29 @@ from that patch.
 - A build whose patch no longer maps to any era shows an error page asking the
   visitor to get in touch, and is logged.
 - The editors send the patch they loaded with, which the server only compares, so
-  a tab opened before a swap to a new era cannot save an old allocation.
+  a tab opened before a move to a new era cannot save an old allocation.
 
 To start a new era: adapt the extractor if the data format changed, add the
-new prefix to `poe.eras` and deploy. The watcher's next nudge (or
-`poe2:restage-data`) then extracts and validates it like any other patch.
+new prefix to `poe.eras` and push. The commit is validated and deployed with the new
+patch like with any other.
 
 The moving parts: the `poe2:watch-patch` command (detection + notifications), the
-`poe2:prepare-game-data` command (extractor changes), the `StageGameData`,
-`BackUpRawPatch` and `TriggerContractRun` jobs, the `GameDataReleases` service (release
-store, atomic swap, pruning, era archives), the `RawPatchBackups` service (raw GGG
+`poe2:prepare-game-data` command (what the commit of the extraction service needs), the
+`StageGameData`, `BackUpRawPatch`, `TriggerContractRun`, `ReturnExtractionService` and
+`RestartWebApp` jobs, the `GameDataReleases` service (release store, pruning, era
+archives), the `ReleaseValidations` and `Deployments` services (which commit passed with
+which release, and which container serves what), the `RawPatchBackups` service (raw GGG
 files), the `GameEra` support class (the `poe.eras` map), the token-gated
-`POST /api/data/activate` endpoint, and the `poe2:link-game-data` /
-`poe2:pack-release` / `poe2:restage-data` commands for deploy wiring, tarball
-repair and manual re-staging. Deployment
-needs `GITHUB_DISPATCH_TOKEN`, `GITHUB_REPOSITORY` and `POE_DATA_ACTIVATE_TOKEN`
-in the app environment, plus the `DATA_BASE_URL` variable and
-`DATA_ACTIVATE_TOKEN` secret on the GitHub side (see
-[`.env.example`](.env.example)).
+`POST /api/data/approve` and `reject` endpoints, and the `poe2:attach-game-data` /
+`poe2:pack-release` / `poe2:restage-data` commands. Deployment needs these settings:
+
+- in the environment of both services `GITHUB_DISPATCH_TOKEN`, `GITHUB_REPOSITORY` and
+  `POE_DATA_ACTIVATE_TOKEN`, and in the web app's also `COOLIFY_DEPLOY_TOKEN` and
+  `COOLIFY_APPLICATION_UUID` (see [`.env.example`](.env.example)). The Coolify token never
+  leaves the server: limit it to the web app and to deploying;
+- on GitHub the `DATA_BASE_URL` variable and the `DATA_ACTIVATE_TOKEN` secret;
+- in Coolify the commit in `SOURCE_COMMIT`, which it sets by itself, and rolling updates
+  with a health check on the web app.
 
 ## Migrations and database backups
 

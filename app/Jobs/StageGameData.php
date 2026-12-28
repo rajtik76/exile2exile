@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Concerns\CountsAgainstItsCommit;
+use App\Services\Deployments;
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\RawPatchBackups;
@@ -9,7 +11,6 @@ use App\Support\GameDataProgress;
 use App\Support\GameEra;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -27,19 +28,17 @@ use Throwable;
  * already downloaded or backed up ({@see RawPatchBackups}), and a job of its own
  * backs them up once the queue has nothing more urgent. On success the staging dir becomes a new
  * release (releases/<version>-<time>) and is packed into a tarball for CI to
- * download. A chain then warms its caches, so no web request meets them cold, and
- * only after that dispatches the data-contract workflow with the release and the
- * tarball's checksum: a failed warm-up retries on its own, never the extraction,
- * and keeps the release from going live. The swap to the new release happens only
- * when that workflow goes green and calls the activation endpoint. Source of
- * truth: GGPK only.
+ * download. {@see TriggerContractRun} then warms its caches, so no web request meets
+ * them cold, and has CI validate it: a job of its own, so a failure there never
+ * repeats the extraction. The site gets the release by a deploy, only once CI passed
+ * it. Source of truth: GGPK only.
  *
  * Re-dispatching for a version already staged by this deploy's extractor skips the
  * extraction and only re-triggers the CI validation of its newest release, so the
  * watcher can safely nudge a release that never went live (a lost dispatch, a failed
  * run fixed later). A release of another extractor is never reused, and force re-runs
  * the extraction in any case. Even for the live patch that stages a release of its
- * own, which goes live through the same CI gate and swap as a new patch.
+ * own, which goes live the same way as a new patch.
  *
  * A patch that belongs to no configured game era (`poe.eras`) is put on hold
  * before anything is downloaded: an era change is a human call, and a new era
@@ -50,6 +49,7 @@ use Throwable;
  */
 class StageGameData implements ShouldQueue
 {
+    use CountsAgainstItsCommit;
     use Queueable;
 
     /** Of the extraction service (docker/extraction-worker.sh), which runs one job at a time. */
@@ -68,6 +68,7 @@ class StageGameData implements ShouldQueue
 
     public function __construct(public string $version, public bool $force = false)
     {
+        $this->commit = config()->string('app.commit');
         $this->onQueue(self::QUEUE);
     }
 
@@ -88,6 +89,12 @@ class StageGameData implements ShouldQueue
 
     public function handle(GameDataReleases $releases, ExtractorFingerprint $extractor, GameDataProgress $progress, RawPatchBackups $backups): void
     {
+        if ($this->isInherited()) {
+            $this->startOver();
+
+            return;
+        }
+
         try {
             $this->stage($releases, $extractor, $progress, $backups);
         } catch (Throwable $e) {
@@ -132,10 +139,24 @@ class StageGameData implements ShouldQueue
 
         $checksum = $releases->checksum($release) ?? $releases->pack($release);
 
-        Bus::chain([
-            new WarmGameDataCache($releases->releasePath($release)),
-            new TriggerContractRun($release, $checksum),
-        ])->onQueue(self::QUEUE)->dispatch();
+        TriggerContractRun::dispatch($release, $checksum)->onQueue(self::QUEUE);
+    }
+
+    /** Out of tries: this commit cannot get data of the patch. */
+    public function failed(): void
+    {
+        if ($this->isInherited()) {
+            $this->startOver();
+
+            return;
+        }
+
+        app(Deployments::class)->giveUp($this->version);
+    }
+
+    private function startOver(): void
+    {
+        self::dispatch($this->version, $this->force);
     }
 
     /**

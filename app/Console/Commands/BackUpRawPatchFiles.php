@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Jobs\BackUpRawPatch;
+use App\Services\Deployments;
 use App\Services\GameDataReleases;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -19,9 +20,9 @@ use Illuminate\Console\Command;
 #[Description('Back up the raw GGG files of an extracted patch')]
 class BackUpRawPatchFiles extends Command
 {
-    public function handle(GameDataReleases $releases): int
+    public function handle(Deployments $deployments): int
     {
-        $version = (string) ($this->argument('version') ?: $releases->currentVersion());
+        $version = (string) ($this->argument('version') ?: $deployments->servingVersion());
 
         if (! GameDataReleases::isValidVersion($version)) {
             $this->error($version === '' ? 'No version given and no live release to default to.' : "Invalid version: {$version}");

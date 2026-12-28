@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Deployments;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,6 +16,12 @@ Schedule::command('poe2:watch-patch')
     ->withoutOverlapping()
     ->onOneServer();
 
+// The sign of life that tells which container serves the site. Every container gives its
+// own, so this one must not run on one server only.
+Schedule::call(fn (Deployments $deployments) => $deployments->beat())
+    ->everyMinute()
+    ->name('deployment-beat');
+
 // Drop subscribers that never verified their endpoint within the grace window.
 Schedule::command('poe2:prune-patch-subscribers')
     ->daily()
@@ -22,13 +29,11 @@ Schedule::command('poe2:prune-patch-subscribers')
 
 // Sweep the game-data release store: releases past the rollback window, staging
 // dirs from an extraction that died, tarballs whose release is already gone.
-// Activation prunes as well, but only on the days a patch actually ships.
 Schedule::command('poe2:prune-game-data')
     ->daily()
     ->onOneServer();
 
-// Drop the cached game-data indices that a release or a cache-schema bump left
-// behind. Daily, so the previous deploy's container is long gone by then.
+// Drop the cached game-data indices that a release or a cache-schema bump left behind.
 Schedule::command('poe2:prune-game-data-cache')
     ->daily()
     ->onOneServer();

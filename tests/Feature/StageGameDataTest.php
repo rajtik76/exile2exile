@@ -1,12 +1,13 @@
 <?php
 
+use App\Enums\ValidationVerdict;
 use App\Jobs\BackUpRawPatch;
 use App\Jobs\SendDiscordUnmappedEraNotification;
 use App\Jobs\StageGameData;
 use App\Jobs\TriggerContractRun;
-use App\Jobs\WarmGameDataCache;
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
+use App\Services\ReleaseValidations;
 use Illuminate\Process\Exceptions\ProcessFailedException;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
@@ -59,7 +60,7 @@ test('staging a new version extracts, packs and dispatches CI validation', funct
 test('an extraction works from the persistent raw files and has them backed up on the queue of the least urgent jobs', function () {
     $root = fakeGameDataRoot();
     fakeRefreshData();
-    Queue::fake([BackUpRawPatch::class, WarmGameDataCache::class]);
+    Queue::fake([BackUpRawPatch::class, TriggerContractRun::class]);
 
     app()->call([new StageGameData('4.5.5.0'), 'handle']);
 
@@ -85,7 +86,7 @@ test('a release staged by a run that died is still backed up', function () {
     fakeGameDataRelease('4.5.5.0', extractor: 'aaaaaaaaaaaa');
     File::put(app(GameDataReleases::class)->checksumPath('4.5.5.0'), "old-checksum\n");
     Process::fake();
-    Queue::fake([BackUpRawPatch::class, WarmGameDataCache::class]);
+    Queue::fake([BackUpRawPatch::class, TriggerContractRun::class]);
 
     app()->call([new StageGameData('4.5.5.0'), 'handle']);
 
@@ -130,22 +131,6 @@ test('the unmapped-era discord notice names the patch and what to do', function 
         && str_contains($request['embeds'][0]['description'], 'poe.eras'));
 });
 
-test('the new release is warmed into the cache before CI is asked to validate it', function () {
-    fakeGameDataRoot();
-    fakeRefreshData();
-    Bus::fake();
-    $releases = app(GameDataReleases::class);
-
-    app()->call([new StageGameData('4.5.5.0'), 'handle']);
-
-    $release = $releases->latestRelease('4.5.5.0');
-
-    Bus::assertChained([
-        fn (WarmGameDataCache $job): bool => $job->root === $releases->releasePath($release),
-        fn (TriggerContractRun $job): bool => $job->release === $release,
-    ]);
-});
-
 test('staging an already-staged version without force skips extraction and reuses the checksum', function () {
     fakeGameDataRoot();
     fakeGameDataRelease('4.5.5.0', extractor: 'aaaaaaaaaaaa');
@@ -164,7 +149,6 @@ test('force re-extracts the live version into a release of its own, leaving the 
     fakeGameDataRoot();
     fakeGameDataRelease('4.5.5.0');
     $releases = app(GameDataReleases::class);
-    $releases->activate('4.5.5.0');
     File::put($releases->checksumPath('4.5.5.0'), "old-checksum\n");
     fakeRefreshData();
     Bus::fake([TriggerContractRun::class]);
@@ -174,7 +158,7 @@ test('force re-extracts the live version into a release of its own, leaving the 
     $release = $releases->latestRelease('4.5.5.0');
 
     expect($release)->toStartWith('4.5.5.0-')
-        ->and($releases->currentRelease())->toBe('4.5.5.0')
+        ->and($releases->has('4.5.5.0'))->toBeTrue()
         ->and($releases->checksum('4.5.5.0'))->toBe('old-checksum')
         ->and($releases->checksum($release))->toBe(hash('sha256', 'tarball-bytes'));
 
@@ -190,7 +174,7 @@ test('nothing of an extraction goes to the queues of the web app', function () {
     app()->call([new StageGameData('4.5.5.0'), 'handle']);
 
     Queue::assertPushedOn('extraction', StageGameData::class);
-    Queue::assertPushedOn('extraction', WarmGameDataCache::class, fn (WarmGameDataCache $job): bool => $job->chainQueue === 'extraction');
+    Queue::assertPushedOn('extraction', TriggerContractRun::class);
     Queue::assertPushedOn('raw-backups', BackUpRawPatch::class);
 });
 
@@ -219,3 +203,29 @@ test('an invalid version refuses to run', function () {
     Process::assertNothingRan();
     Bus::assertNotDispatched(TriggerContractRun::class);
 });
+
+test('an extraction out of tries counts against the commit that ran it', function () {
+    fakeGameDataRoot();
+    config()->set('app.commit', commitOf('b'));
+
+    new StageGameData('4.5.5.0')->failed();
+
+    expect(app(ReleaseValidations::class)->verdictOnPatch(commitOf('b'), '4.5.5.0'))->toBe(ValidationVerdict::Rejected);
+});
+
+test('a job of another commit starts over, with all of its tries', function (string $method) {
+    fakeGameDataRoot();
+    Process::fake();
+    config()->set('app.commit', commitOf('a'));
+    $job = new StageGameData('4.5.5.0', force: true);
+    config()->set('app.commit', commitOf('b'));
+    Queue::fake();
+
+    app()->call($job->{$method}(...));
+
+    Process::assertNothingRan();
+    Queue::assertPushedOn('extraction', StageGameData::class, fn (StageGameData $next): bool => $next->version === '4.5.5.0'
+        && $next->force
+        && $next->commit === commitOf('b'));
+    expect(app(ReleaseValidations::class)->verdictOnPatch(commitOf('b'), '4.5.5.0'))->toBeNull();
+})->with(['handle', 'failed']);

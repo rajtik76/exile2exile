@@ -9,6 +9,7 @@ vi.mock('@inertiajs/react', () => ({
 }));
 
 import { dataProgress, usePatchStatus } from '@/lib/usePatchStatus';
+import type { DataProgressProp } from '@/lib/usePatchStatus';
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -86,7 +87,7 @@ describe('usePatchStatus', () => {
 it('words each step of a data refresh', () => {
     const now = Date.parse('2026-12-23T12:00:00Z');
     const words = (
-        phase: 'queued' | 'extracting' | 'checking' | 'updated' | 'failed',
+        phase: NonNullable<DataProgressProp>['phase'],
         since: string,
         nextAt: string | null = null,
     ) => {
@@ -107,6 +108,9 @@ it('words each step of a data refresh', () => {
     );
     expect(words('checking', '2026-12-23T11:59:50Z')).toBe(
         'Checking new data / 1m',
+    );
+    expect(words('deploying', '2026-12-23T11:58:00Z')).toBe(
+        'Putting new data live / 2m',
     );
     expect(words('updated', '2026-12-23T11:55:00Z')).toBe(
         'Data updated / 5m ago',

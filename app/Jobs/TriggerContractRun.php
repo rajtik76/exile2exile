@@ -2,31 +2,47 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Concerns\CountsAgainstItsCommit;
+use App\Services\Deployments;
+use App\Services\ExtractorFingerprint;
+use App\Services\GameDataReleases;
+use App\Services\GithubWorkflows;
+use App\Services\ReleaseValidations;
 use App\Support\GameDataProgress;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
+
+use function Illuminate\Support\php_binary;
 
 /**
- * Asks GitHub Actions to validate a staged game-data release.
+ * Asks GitHub Actions to validate a staged game-data release together with the commit this
+ * service runs, once the commit's own code has built the release's caches.
  *
- * Dispatches the data-contract workflow with the staged release and its
- * tarball checksum; the workflow downloads the tarball from this app, verifies
- * the checksum, runs the Contract suite against it, and on green calls the
- * activation endpoint to swap the release live. No-ops when no dispatch token
- * is configured (e.g. locally).
+ * The data-contract workflow downloads the tarball from the web app, verifies the
+ * checksum, runs the commit's Contract suite against it, and on green has the pair
+ * deployed. No-ops when no dispatch token is configured (e.g. locally).
  */
 class TriggerContractRun implements ShouldQueue
 {
+    use CountsAgainstItsCommit;
     use Queueable;
 
+    /** How long the caches of a release may take to build. */
+    private const int WARM_TIMEOUT_SECONDS = 600;
+
     public int $tries = 5;
+
+    /** Over the warm-up, with room to call GitHub. */
+    public int $timeout = 660;
 
     public function __construct(
         public string $release,
         public string $checksum,
-    ) {}
+    ) {
+        $this->commit = config()->string('app.commit');
+    }
 
     /**
      * Seconds to wait between retries.
@@ -38,42 +54,88 @@ class TriggerContractRun implements ShouldQueue
         return [10, 60, 300, 900];
     }
 
-    public function handle(GameDataProgress $progress): void
-    {
-        $token = config()->string('services.github.token', '');
+    public function handle(
+        GameDataProgress $progress,
+        GithubWorkflows $github,
+        GameDataReleases $releases,
+        ExtractorFingerprint $extractor,
+        Deployments $deployments,
+        ReleaseValidations $validations,
+    ): void {
+        // Queued by the container of another commit: this one asks for data of its own. Before
+        // the warm-up, as this commit's code need not be able to read the other one's data.
+        if ($extractor->isOutdated($releases->extractorOf($this->release))) {
+            Log::info("Release {$this->release} comes from another extractor, CI is not asked to validate it.");
 
-        if ($token === '') {
+            return;
+        }
+
+        if ($this->isInherited()) {
+            $this->startOver();
+
+            return;
+        }
+
+        $this->warm($releases->releasePath($this->release));
+
+        if (! $github->isConfigured()) {
             $progress->clear();
             Log::info('Skipping contract-run dispatch: no GitHub dispatch token configured.');
 
             return;
         }
 
-        $repository = config()->string('services.github.repository');
-        $workflow = config()->string('services.github.workflow');
+        $commit = $deployments->commit();
+        $serving = $deployments->serving();
 
-        Http::withToken($token)
-            ->withHeaders([
-                'Accept' => 'application/vnd.github+json',
-                'X-GitHub-Api-Version' => '2022-11-28',
-            ])
-            ->connectTimeout(5)
-            ->timeout(15)
-            ->post("https://api.github.com/repos/{$repository}/actions/workflows/{$workflow}/dispatches", [
-                'ref' => config()->string('services.github.ref'),
-                'inputs' => [
-                    'release' => $this->release,
-                    'sha256' => $this->checksum,
-                ],
-            ])
-            ->throw();
+        if ($serving?->commit === $commit && $serving->release === $this->release) {
+            $progress->clear();
 
-        $progress->checking($this->release);
+            return;
+        }
+
+        $github->dispatch(config()->string('services.github.workflow'), [
+            'commit' => $commit,
+            'release' => $this->release,
+            'sha256' => $this->checksum,
+        ]);
+
+        $validations->ask($commit, $this->release);
+
+        // A deploy that reuses the data the site has is no refresh of it.
+        if ($serving?->release !== $this->release) {
+            $progress->checking($this->release);
+        }
     }
 
     /** Out of tries: CI will never hear of the release. */
     public function failed(): void
     {
-        app(GameDataProgress::class)->failed();
+        if ($this->isInherited()) {
+            $this->startOver();
+
+            return;
+        }
+
+        $deployments = app(Deployments::class);
+        $deployments->giveUp($this->release);
+
+        if ($deployments->serving()?->release !== $this->release) {
+            app(GameDataProgress::class)->failed();
+        }
+    }
+
+    private function startOver(): void
+    {
+        self::dispatch($this->release, $this->checksum)->onQueue($this->queue);
+    }
+
+    /** In a process of its own: decoding the data takes more memory than a worker has. */
+    private function warm(string $root): void
+    {
+        Process::path(base_path())
+            ->timeout(self::WARM_TIMEOUT_SECONDS)
+            ->run([php_binary(), 'artisan', 'poe2:warm-game-data', "--root={$root}"])
+            ->throw();
     }
 }

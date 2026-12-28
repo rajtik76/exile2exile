@@ -6,8 +6,8 @@ use App\Jobs\SendDiscordPatchNotification;
 use App\Jobs\SendPatchWebhook;
 use App\Models\PatchRelease;
 use App\Models\PatchSubscriber;
+use App\Services\Deployments;
 use App\Services\ExtractionRequests;
-use App\Services\GameDataReleases;
 use App\Services\Poe2PatchServer;
 use App\Support\Poe2PatchStatus;
 use Illuminate\Console\Attributes\Description;
@@ -28,7 +28,7 @@ class WatchPoe2Patch extends Command
      */
     private const int FIRST_STAGE_DELAY_MINUTES = 10;
 
-    public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, GameDataReleases $releases, ExtractionRequests $requests): int
+    public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, Deployments $deployments, ExtractionRequests $requests): int
     {
         // A transient GGG patch-server outage (timeout, refused, unparseable reply)
         // must not fail the scheduled run: skip this tick and try again next time.
@@ -52,7 +52,7 @@ class WatchPoe2Patch extends Command
         if (! $release->wasRecentlyCreated) {
             // It never went live: the staging job may have died, the CI dispatch may have been
             // lost, or a red run was fixed after the fact.
-            if ($releases->currentVersion() !== $version && $requests->retry($version)) {
+            if ($deployments->servingVersion() !== $version && $requests->retry($version)) {
                 $this->warn("Patch {$version} is not live - re-dispatching staging + validation.");
             }
 
@@ -64,8 +64,8 @@ class WatchPoe2Patch extends Command
         $this->info("New patch detected: {$version}");
 
         // The extraction service stages the new data next to the live release and asks CI to
-        // validate it; the swap happens only after the Contract suite goes green (the
-        // workflow calls the activation endpoint). Delayed: see FIRST_STAGE_DELAY_MINUTES.
+        // validate it; only then is the site restarted with it. Delayed: see
+        // FIRST_STAGE_DELAY_MINUTES.
         $requests->request($version, now()->addMinutes(self::FIRST_STAGE_DELAY_MINUTES));
 
         // Announce the patch on Discord immediately - subscribers want to know a

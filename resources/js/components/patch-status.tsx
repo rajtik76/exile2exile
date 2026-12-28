@@ -111,6 +111,7 @@ const PROGRESS_TONE: Record<DataProgress['phase'], string> = {
     queued: 'text-pewter-300',
     extracting: 'text-paper',
     checking: 'text-paper',
+    deploying: 'text-paper',
     updated: 'text-verdigris',
     failed: 'text-ember-300',
 };
@@ -118,7 +119,8 @@ const PROGRESS_TONE: Record<DataProgress['phase'], string> = {
 /** What happens to the site's game data right now, its mark pulsing while work is under way. */
 function DataProgressLine({ progress }: { progress: DataProgress }) {
     const { phase, label, note } = progress;
-    const isWorking = phase === 'extracting' || phase === 'checking';
+    const isWorking =
+        phase === 'extracting' || phase === 'checking' || phase === 'deploying';
 
     return (
         <div

@@ -2,13 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Jobs\WarmGameDataCache;
 use App\Pob\IconResolver;
 use App\Support\TreeDataVersion;
 use Illuminate\Contracts\Cache\Repository;
-use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 
 test('the warm-up command builds the gem indices into the cache', function () {
@@ -65,20 +62,4 @@ test('the warm-up command never builds a release directory under the data versio
 
 test('the warm-up command refuses a missing release directory', function () {
     $this->artisan('poe2:warm-game-data', ['--root' => '/nonexistent/release'])->assertFailed();
-});
-
-test('the warm-up job runs the command in its own process', function () {
-    Process::fake();
-
-    (new WarmGameDataCache)->handle();
-
-    Process::assertRan(fn (PendingProcess $process): bool => in_array('poe2:warm-game-data', (array) $process->command, true));
-});
-
-test('the warm-up job passes a release directory on to the command', function () {
-    Process::fake();
-
-    new WarmGameDataCache('/releases/4.5.5.0.staging')->handle();
-
-    Process::assertRan(fn (PendingProcess $process): bool => in_array('--root=/releases/4.5.5.0.staging', (array) $process->command, true));
 });

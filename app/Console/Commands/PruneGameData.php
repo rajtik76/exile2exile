@@ -2,25 +2,32 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Deployments;
 use App\Services\GameDataReleases;
+use App\Services\ReleaseValidations;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Sweeps the game-data release store on a schedule. Activation prunes as it
- * swaps the current symlink, but that only fires when a patch actually ships:
- * a quiet month, or a run of extractions that never reach a green Contract
- * suite, leaves superseded releases and dead staging dirs sitting on the
- * server's disk with nothing to clear them.
+ * Sweeps the game-data release store on a schedule: releases no deployment serves, waits
+ * for or may go back to, the records of old deployments and verdicts, and what dead
+ * extractions left behind.
  */
 #[Signature('poe2:prune-game-data')]
 #[Description('Remove superseded game-data releases and the leftovers a release cycle drops')]
 class PruneGameData extends Command
 {
-    public function handle(GameDataReleases $releases): int
+    public function handle(GameDataReleases $releases, Deployments $deployments, ReleaseValidations $validations): int
     {
-        ['releases' => $removed, 'staging' => $staging, 'artifacts' => $artifacts] = $releases->prune();
+        $deployments->prune();
+        $kept = $deployments->kept();
+        $validations->prune(array_values(array_filter(array_column($kept, 'commit'))));
+
+        ['releases' => $removed, 'staging' => $staging, 'artifacts' => $artifacts] = $releases->prune([
+            ...array_column($kept, 'release'),
+            ...$validations->preparedReleases(),
+        ]);
 
         foreach ([...$removed, ...$staging, ...$artifacts] as $name) {
             $this->line("removed {$name}");

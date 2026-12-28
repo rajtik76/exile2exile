@@ -9,7 +9,6 @@ use App\Models\PatchSubscriber;
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\Poe2PatchServer;
-use App\Support\GameDataProgress;
 use App\Support\Http\PublicUrlGuard;
 use Illuminate\Process\Exceptions\ProcessFailedException;
 use Illuminate\Support\Facades\File;
@@ -48,7 +47,7 @@ test('the watcher does nothing when the known patch is already live, whatever ex
     PatchRelease::create(['version' => '4.5.3.1.7']);
     fakeGameDataRoot();
     fakeGameDataRelease('4.5.3.1.7', extractor: 'bbbbbbbbbbbb');
-    symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
+    fakeDeployment('4.5.3.1.7');
 
     $this->artisan('poe2:watch-patch')->assertSuccessful();
 
@@ -293,33 +292,6 @@ test('staging refuses a version that is not a dotted patch number', function () 
         ->toThrow(RuntimeException::class);
 
     Process::assertNothingRan();
-});
-
-test('the contract-run dispatch posts the staged release and checksum to GitHub', function () {
-    config()->set('services.github', [
-        'token' => 'gh-token',
-        'repository' => 'owner/repo',
-        'workflow' => 'data-contract.yml',
-        'ref' => 'main',
-    ]);
-    Http::fake();
-
-    new TriggerContractRun('4.5.3.2.0-20261218103000', 'cafe123')->handle(app(GameDataProgress::class));
-
-    Http::assertSent(fn ($request) => $request->url() === 'https://api.github.com/repos/owner/repo/actions/workflows/data-contract.yml/dispatches'
-        && $request->hasHeader('Authorization', 'Bearer gh-token')
-        && $request['ref'] === 'main'
-        && $request['inputs']['release'] === '4.5.3.2.0-20261218103000'
-        && $request['inputs']['sha256'] === 'cafe123');
-});
-
-test('the contract-run dispatch is skipped when no GitHub token is configured', function () {
-    config()->set('services.github.token', '');
-    Http::preventStrayRequests();
-
-    new TriggerContractRun('4.5.3.2.0', 'cafe123')->handle(app(GameDataProgress::class));
-
-    Http::assertNothingSent();
 });
 
 test('pruning removes unverified subscribers past the grace window only', function () {

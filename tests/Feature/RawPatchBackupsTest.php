@@ -1,7 +1,6 @@
 <?php
 
 use App\Jobs\BackUpRawPatch;
-use App\Services\GameDataReleases;
 use App\Services\RawPatchBackups;
 use Illuminate\Process\Exceptions\ProcessFailedException;
 use Illuminate\Support\Facades\File;
@@ -94,8 +93,7 @@ test('an unfinished backup neither counts nor goes until it is a day old', funct
 });
 
 test('the command leaves the backup of the live patch to the queue worker', function () {
-    fakeGameDataRelease('1.0.0.2');
-    app(GameDataReleases::class)->activate('1.0.0.2');
+    fakeDeployment('1.0.0.2');
     Process::fake();
     Queue::fake();
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Jobs\WarmGameDataCache;
+use App\Jobs\TriggerContractRun;
 use App\Pob\GameData\GameDataStore;
 use App\Pob\GemRequirements;
 use App\Pob\IconResolver;
@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
  * Builds every derived game-data index into the cache, so no web request ever builds
  * one: splitting the gem scaling index per gem decodes the whole multi-MB file once,
  * too close to the web workers' memory limit. Run at container start for the live
- * data, and with --root for a release before it goes live ({@see WarmGameDataCache});
+ * data, and with --root for a release before it goes live ({@see TriggerContractRun});
  * a no-op once the cache is warm.
  */
 #[Signature('poe2:warm-game-data {--root= : Release directory to build from, under the stamp its data will carry once live}')]

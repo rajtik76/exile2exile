@@ -6,13 +6,14 @@ namespace App\Enums;
 
 /**
  * Where the refresh of the site's game data stands: waiting for its extraction,
- * extracting, waiting for CI's verdict, live, or failed.
+ * extracting, waiting for CI's verdict, about to go live, live, or failed.
  */
 enum GameDataPhase: string
 {
     case Queued = 'queued';
     case Extracting = 'extracting';
     case Checking = 'checking';
+    case Deploying = 'deploying';
     case Updated = 'updated';
     case Failed = 'failed';
 
@@ -26,6 +27,8 @@ enum GameDataPhase: string
             self::Extracting => 40,
             // Over the data-contract job's timeout, with room for a runner to come free.
             self::Checking => 30,
+            // Over a build of the image and the start of a container.
+            self::Deploying => 30,
             self::Updated, self::Failed => null,
         };
     }

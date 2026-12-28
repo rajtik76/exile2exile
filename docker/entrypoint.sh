@@ -3,6 +3,7 @@ set -e
 
 # One image, two services: the web app, and the extraction service that builds its data.
 CONTAINER_ROLE="${CONTAINER_ROLE:-web}"
+DATA_ROOT="${POE_DATA_RELEASES_ROOT:-storage/game-data}"
 
 case "$CONTAINER_ROLE" in
     web | extraction) ;;
@@ -12,9 +13,20 @@ case "$CONTAINER_ROLE" in
         ;;
 esac
 
-# The container filesystem is fresh on every deploy, so the game-data paths
-# have to be pointed at the persistent release store again.
-php artisan poe2:link-game-data --force
+# Both services write here, whichever of them started first.
+install -d -o www-data -g www-data "$DATA_ROOT/validations" "$DATA_ROOT/deployments"
+
+if [ "$CONTAINER_ROLE" = web ]; then
+    # Attaches the game data validated with this commit, which the container then serves for
+    # its whole life. Without any the boot stops here, and the previous container keeps serving.
+    php artisan poe2:attach-game-data --force
+
+    # While a deploy replaces the container, both answer requests. Files asked for under the
+    # version of the other one's tree must not be cached for a year.
+    TREE_VERSION=$(sed -n 's/.*"v": *"\([0-9a-f]*\)".*/\1/p' public/tree/current/version.json 2>/dev/null || true)
+    printf 'map $arg_v $tree_expires {\n    default epoch;\n    "" 365d;\n    "%s" 365d;\n}\n' "${TREE_VERSION:-none}" \
+        > /etc/nginx/http.d/tree-version.conf
+fi
 
 # The environment only exists at run time, so the caches are built here rather
 # than during the image build.
@@ -27,15 +39,18 @@ if [ "$CONTAINER_ROLE" = web ]; then
     # Before the container can become healthy and take over the traffic: a failed backup or
     # migration stops the boot here, and the previous container keeps serving. The backup is
     # made as www-data, so that the previous container can restore it and the scheduler delete it.
-    install -d -o www-data -g www-data -m 700 "${POE_DATA_RELEASES_ROOT:-storage/game-data}/database"
+    install -d -o www-data -g www-data -m 700 "$DATA_ROOT/database"
     su -s /bin/sh www-data -c 'php artisan poe2:back-up-database --pending'
     php artisan migrate --force
 
-    # Build the derived game-data indices so no web request has to. A failure here
-    # must never block the boot.
-    php artisan poe2:warm-game-data || true
+    # The derived game-data indices, so that no web request has to build them. The extraction
+    # service warmed them before the validation: this fills in what is gone since, and code
+    # that cannot read its data never goes live.
+    if [ -e public/tree/current/version.json ]; then
+        php artisan poe2:warm-game-data
+    fi
 
-    # Backfills the per-patch passive trees that went live before activation captured them.
+    # Backfills the passive trees of the archived eras.
     php artisan poe2:snapshot-trees || true
 fi
 

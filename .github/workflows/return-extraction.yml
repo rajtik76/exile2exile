@@ -1,0 +1,39 @@
+name: return-extraction
+
+# Sends the extraction service back to the commit the site runs, after its own commit
+# failed or was rolled back. Started by the service itself (ReturnExtractionService);
+# Coolify deploys it from the extraction branch.
+
+run-name: ${{ inputs.from }} back to ${{ inputs.to }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'Full hash of the commit the service runs'
+        required: true
+      to:
+        description: 'Full hash of the commit the site runs'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  return:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      FROM: ${{ inputs.from }}
+      TO: ${{ inputs.to }}
+    steps:
+      # A commit pushed meanwhile has moved the branch already, and stays.
+      - name: Move the extraction branch back
+        run: |
+          if [ "$(gh api "repos/$REPO/git/ref/heads/extraction" --jq .object.sha)" != "$FROM" ]; then
+            echo "::notice::The extraction branch has moved on from $FROM."
+            exit 0
+          fi
+          gh api -X PATCH "repos/$REPO/git/refs/heads/extraction" -f sha="$TO" -F force=true
