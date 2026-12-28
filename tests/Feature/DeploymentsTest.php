@@ -207,6 +207,24 @@ test('pruning spares what serves, starts, waits for its deploy or may come back'
         ->and(File::exists("{$this->root}/deployments/rollback.json"))->toBeTrue();
 });
 
+test('deploys that never got healthy do not push out what a rollback needs', function () {
+    config()->set('poe.data.keep_releases', 0);
+    config()->set('poe.data.keep_deployments', 2);
+
+    foreach (['4.5.0.0', '4.5.1.0', '4.5.2.0', '4.5.3.0'] as $release) {
+        fakeGameDataRelease($release);
+    }
+
+    fakeDeployment('4.5.0.0', commitOf('0'), 'rollback', now()->subDays(20), now()->subDays(10));
+    fakeDeployment('4.5.1.0', commitOf('1'), 'serving', now()->subDays(10));
+    fakeDeployment('4.5.2.0', commitOf('2'), 'broken', now()->subDays(3), seenAt: false);
+    fakeDeployment('4.5.3.0', commitOf('0'), 'broken-too', now()->subDays(2), seenAt: false);
+
+    $this->artisan('poe2:prune-game-data')->assertSuccessful();
+
+    expect(app(GameDataReleases::class)->releases())->toBe(['4.5.0.0', '4.5.1.0']);
+});
+
 test('old verdicts go, except those of the commits deployed last', function () {
     approve('4.5.5.0', commit: 'a');
     approve('4.5.5.0', commit: 'b');

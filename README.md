@@ -202,7 +202,7 @@ How it holds together:
 - The verdicts (`validations/<commit>/<release>.json`) and the running containers
   (`deployments/<container>.json`, with a sign of life every minute) are recorded next to
   the releases. Pruning keeps the releases and caches of whatever is being prepared or
-  serves, and the last release of each of the last five deployed commits
+  serves, and the last release of each of the last five commits that served the site
   (`poe.data.keep_deployments`).
 - Data carries the fingerprint of the extractor that built it (`extractor` in
   `version.json`: the scripts in `tools/poe-data-extract` plus its locked packages). A

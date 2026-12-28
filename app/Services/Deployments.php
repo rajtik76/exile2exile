@@ -198,6 +198,7 @@ class Deployments
     /**
      * The deployments whose release and caches have to stay: starting, serving, going away
      * or the last one of a commit recent enough for a rollback (`poe.data.keep_deployments`).
+     * One that never got healthy is nothing to go back to, so it takes no place of those.
      *
      * @return array<string, Deployment> by record path
      */
@@ -208,8 +209,11 @@ class Deployments
         $serving = $this->serving();
 
         foreach ($this->all() as $path => $deployment) {
-            $isLastOfCommit = ! isset($commits[$deployment->commit]);
-            $commits[$deployment->commit] = true;
+            $isLastOfCommit = $deployment->seenAt !== null && ! isset($commits[$deployment->commit]);
+
+            if ($isLastOfCommit) {
+                $commits[$deployment->commit] = true;
+            }
 
             if (($isLastOfCommit && count($commits) <= max(1, config()->integer('poe.data.keep_deployments')))
                 || $this->isAlive($deployment)
