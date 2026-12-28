@@ -8,8 +8,11 @@ use App\Jobs\ReturnExtractionService;
 use App\Jobs\TriggerContractRun;
 use App\Services\ReleaseValidations;
 use App\Support\GameDataProgress;
+use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Foundation\Console\QueuedCommand;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Process\Exceptions\ProcessFailedException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -130,7 +133,7 @@ test('a check another commit queued starts over, with all of its tries', functio
     $job = new TriggerContractRun('4.5.5.0', 'cafe')->onQueue('extraction');
     config()->set('app.commit', commitOf('b'));
 
-    app()->call($job->{$method}(...));
+    app()->call($job->{$method}(...), ['exception' => null]);
 
     Process::assertNothingRan();
     Queue::assertPushedOn('extraction', TriggerContractRun::class, fn (TriggerContractRun $next): bool => $next->release === '4.5.5.0'
@@ -139,12 +142,18 @@ test('a check another commit queued starts over, with all of its tries', functio
     expect(verdictOn(commitOf('b'), '4.5.5.0'))->toBeNull();
 })->with(['handle', 'failed']);
 
-test('a release CI never heard of counts as failed', function () {
-    new TriggerContractRun('4.5.5.0', 'cafe')->failed();
+test('running out of tries rejects the release, unless GitHub was out of reach', function (Throwable $exception, ValidationVerdict $verdict) {
+    app(ReleaseValidations::class)->ask(commitOf('a'), '4.5.5.0');
 
-    expect(verdictOn(commitOf('a'), '4.5.5.0'))->toBe(ValidationVerdict::Rejected)
+    new TriggerContractRun('4.5.5.0', 'cafe')->failed($exception);
+
+    expect(verdictOn(commitOf('a'), '4.5.5.0'))->toBe($verdict)
         ->and(phase())->toBe('failed');
-});
+})->with([
+    'the caches cannot be built' => [fn () => new RuntimeException('warm-up failed'), ValidationVerdict::Rejected],
+    'GitHub does not answer' => [fn () => new ConnectionException('timed out'), ValidationVerdict::Pending],
+    'GitHub answers with an error' => [fn () => new RequestException(new Response(new Psr7Response(502))), ValidationVerdict::Pending],
+]);
 
 test('asking again does not take back an approval', function () {
     $validations = app(ReleaseValidations::class);

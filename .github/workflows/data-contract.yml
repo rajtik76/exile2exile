@@ -141,7 +141,7 @@ jobs:
   deploy:
     needs: validate
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: write
 
@@ -164,18 +164,35 @@ jobs:
               -d @-
 
       # Forward only: a validation that finishes late cannot bring back an older commit,
-      # nor can a new patch undo a newer deploy.
+      # nor can a new patch undo a newer deploy. Tried for some minutes, as the pair is
+      # approved by now and nothing asks for the move again.
       - name: Move the production branch to the commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          STATUS=$(gh api "repos/$REPO/compare/production...$COMMIT" --jq .status)
-          if [ "$STATUS" != "ahead" ]; then
-            echo "::notice title=Nothing to deploy::$COMMIT is $STATUS to the production branch."
-            exit 0
+          move() {
+            local status
+            status=$(gh api "repos/$REPO/compare/production...$COMMIT" --jq .status) || return 1
+            if [ "$status" != "ahead" ]; then
+              echo "::notice title=Nothing to deploy::$COMMIT is $status to the production branch."
+              return 0
+            fi
+            gh api -X PATCH "repos/$REPO/git/refs/heads/production" -f sha="$COMMIT" -F force=false
+          }
+
+          for WAIT in 10 30 60 120 240; do
+            if move; then
+              exit 0
+            fi
+            echo "The branch did not move, trying again in $WAIT s."
+            sleep "$WAIT"
+          done
+
+          if ! move; then
+            echo "::error title=Not deployed::$COMMIT is approved but the production branch did not move. Re-run this job."
+            exit 1
           fi
-          gh api -X PATCH "repos/$REPO/git/refs/heads/production" -f sha="$COMMIT" -F force=false
 
   # The extraction service then tries the live data, or goes back to the commit the site
   # runs. A server that does not answer changes nothing: the service asks again in hours.

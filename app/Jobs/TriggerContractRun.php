@@ -11,8 +11,10 @@ use App\Services\ReleaseValidations;
 use App\Support\GameDataProgress;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Throwable;
 
 use function Illuminate\Support\php_binary;
 
@@ -108,8 +110,11 @@ class TriggerContractRun implements ShouldQueue
         }
     }
 
-    /** Out of tries: CI will never hear of the release. */
-    public function failed(): void
+    /**
+     * Out of tries. Only a failed warm-up counts against the commit: with GitHub out of reach
+     * the pair stays unanswered, and the service asks again in hours.
+     */
+    public function failed(?Throwable $exception): void
     {
         if ($this->isInherited()) {
             $this->startOver();
@@ -118,7 +123,10 @@ class TriggerContractRun implements ShouldQueue
         }
 
         $deployments = app(Deployments::class);
-        $deployments->giveUp($this->release);
+
+        if (! $exception instanceof HttpClientException) {
+            $deployments->giveUp($this->release);
+        }
 
         if ($deployments->serving()?->release !== $this->release) {
             app(GameDataProgress::class)->failed();

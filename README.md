@@ -193,9 +193,10 @@ How it holds together:
   hour may still be on its way, and is dropped when that one goes live.
 - A release approved while a container was starting goes live by a restart about ten minutes
   after that start, once Coolify counts its deploy as finished.
-- Only a red Contract suite rejects a commit with a release. A run that breaks before it, say
-  on a registry that is down, leaves the pair unanswered, and it is asked about again. A pair
-  that passed once stays approved.
+- A commit is rejected with a release only when its Contract suite is red, or when it cannot
+  extract the data or build their caches. A run that breaks before the suite, say on a
+  registry that is down, or a GitHub that does not answer leaves the pair unanswered, and it
+  is asked about again. A pair that passed once stays approved.
 - A new commit is validated with the newest patch. When that fails, it is tried with the
   patch the site is on, so a patch nothing can handle yet does not hold every deploy up.
 - The verdicts (`validations/<commit>/<release>.json`) and the running containers
