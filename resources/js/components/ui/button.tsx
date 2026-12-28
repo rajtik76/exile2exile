@@ -1,16 +1,24 @@
 import { cn } from '@/lib/utils';
 
-type Variant = 'primary' | 'ghost' | 'danger' | 'destroy' | 'done';
+type Variant =
+    | 'primary'
+    | 'ghost'
+    | 'discard'
+    | 'danger'
+    | 'destroy'
+    | 'done';
 type Size = 'sm' | 'md' | 'lg';
 
 /**
  * Copper is the one main action of a screen; every other button is only its
- * words, red for the destructive ones. `destroy` frames the final, irreversible
- * step. `done` confirms a finished action (copied).
+ * words, red for the destructive ones. `discard` is the stone twin of the copper
+ * one, to start over beside it. `destroy` frames the final, irreversible step.
+ * `done` confirms a finished action (copied).
  */
 const VARIANTS: Record<Variant, string> = {
     primary: 'btn-copper',
     ghost: 'btn-plain',
+    discard: 'btn-stone',
     danger: 'btn-plain btn-danger',
     destroy: 'btn-danger',
     done: 'btn-plain text-verdigris',

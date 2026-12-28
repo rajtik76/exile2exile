@@ -475,6 +475,41 @@
         box-shadow: inset 0 0 0 2px var(--color-ember-300);
     }
 
+    /* Stone in a pewter rim, cut like the copper one it stands beside. The rim is the
+       button showing around its inner plate: a border would lose its corners. Red only
+       under the pointer, for it throws work away. */
+    .btn-stone {
+        position: relative;
+        isolation: isolate;
+        border: 0;
+        clip-path: var(--chamfer);
+        background: var(--color-pewter-500);
+        color: var(--color-bone);
+    }
+
+    .btn-stone::before {
+        content: '';
+        position: absolute;
+        inset: 1px;
+        z-index: -1;
+        clip-path: var(--chamfer);
+        background: var(--color-stone-800);
+    }
+
+    .btn-stone:hover:not(:disabled) {
+        background: var(--color-blood);
+        color: var(--color-blood-lit);
+    }
+
+    .btn-stone:focus-visible {
+        outline: 0;
+        background: var(--color-ember-300);
+    }
+
+    .btn-stone:focus-visible::before {
+        inset: 2px;
+    }
+
     .btn-danger {
         border-color: #7a2a25;
         color: var(--color-blood-lit);
