@@ -58,10 +58,10 @@ export default function Credits() {
                 <p>
                     The painted artwork on this site (the landing scene, the
                     league picture, the tool icons, the candlelit book, the
-                    scriptorium, the broken bridge, and the Witch and her
-                    ascendancies at the top of a build) was made for {appName}{' '}
-                    with AI image tools, then cut and composed for the site. It
-                    is not Grinding Gear Games art.
+                    scriptorium, the broken bridge, and the characters at the
+                    top of a build) was made for {appName} with AI image tools,
+                    then cut and composed for the site. It is not Grinding Gear
+                    Games art.
                 </p>
             </LegalSection>
 

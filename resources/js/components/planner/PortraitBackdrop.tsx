@@ -21,15 +21,16 @@ export default function PortraitBackdrop({
     if (art) {
         return (
             <>
+                {/* A long trail behind the figure is cut short where the name is close. */}
                 <picture
                     aria-hidden
-                    className="pointer-events-none absolute inset-x-0 top-0 z-0 block overflow-hidden select-none"
+                    className="pointer-events-none absolute inset-x-0 top-0 z-0 block overflow-hidden select-none sm:max-lg:left-auto sm:max-lg:w-[490px] sm:max-lg:[mask-image:linear-gradient(to_right,transparent,black_30px)]"
                 >
                     <source media="(min-width: 640px)" srcSet={art.wide} />
                     <img
                         alt=""
                         src={art.narrow}
-                        className="relative left-[calc(50%-204px)] w-[386px] max-w-none sm:left-0 sm:ml-auto sm:w-[460px]"
+                        className="relative left-[calc(50%-204px)] w-[386px] max-w-none sm:left-0 sm:ml-auto sm:h-[164.3px] sm:w-auto"
                     />
                 </picture>
                 {/* On a phone the texts start under the picture. */}
