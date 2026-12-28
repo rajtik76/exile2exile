@@ -1,11 +1,9 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
-import {
-    useLiveGameVersion,
-    versionedEyebrow,
-} from '@/components/build/GameVersion';
+import { gameVersionLabel } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
+import ClassBadge from '@/components/planner/ClassBadge';
 import FilterPanel from '@/components/planner/FilterPanel';
 import type {
     FilterCategoryPayload,
@@ -26,7 +24,7 @@ import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsC
 import TreeJewelList from '@/components/planner/TreeJewelList';
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
-import { Eyebrow, Heading } from '@/components/planner/ui/Text';
+import { Heading } from '@/components/planner/ui/Text';
 import { buttonClass } from '@/components/ui/button';
 import { ascendancySkillIds, itemSkillIds } from '@/lib/ascendancySkills';
 import { attempt } from '@/lib/brokenParts';
@@ -164,10 +162,9 @@ export default function PlannerShow({
             ),
         [section.items.slots, references],
     );
-    const liveVersion = useLiveGameVersion();
-    const version = archive
-        ? { era: archive.gameEra, name: archive.eraName }
-        : liveVersion;
+    const archiveVersion =
+        archive &&
+        gameVersionLabel({ era: archive.gameEra, name: archive.eraName });
 
     return (
         <TreeSourceProvider snapshot={archive}>
@@ -196,28 +193,14 @@ export default function PlannerShow({
                         />
 
                         <div className="planner-reading relative z-10">
-                            <header className="mb-6 pt-4">
-                                <Eyebrow>
-                                    {versionedEyebrow('Build guide', version)}
-                                </Eyebrow>
+                            <header className="mb-6 pt-5 sm:pt-12">
                                 {build.className && (
-                                    <p className="pl-text-lg mt-1">
-                                        <span className="text-[var(--pl-text-strong)]">
-                                            {build.className}
-                                        </span>
-                                        {ascendancyName && (
-                                            <>
-                                                <span className="px-1.5 text-[var(--pl-faint)]">
-                                                    ·
-                                                </span>
-                                                <span className="text-[var(--pl-muted)]">
-                                                    {ascendancyName}
-                                                </span>
-                                            </>
-                                        )}
-                                    </p>
+                                    <ClassBadge
+                                        className={build.className}
+                                        ascendancyName={ascendancyName}
+                                    />
                                 )}
-                                <Heading level={1} className="mt-6">
+                                <Heading level={1} className="mt-4 sm:mt-5">
                                     {title || 'Untitled build'}
                                 </Heading>
                             </header>
@@ -237,7 +220,10 @@ export default function PlannerShow({
                             )}
 
                             {archive ? (
-                                <ArchiveNotice slug={slug} />
+                                <ArchiveNotice
+                                    slug={slug}
+                                    version={archiveVersion}
+                                />
                             ) : (
                                 <PartBoundary
                                     part="loot filter"
@@ -389,14 +375,20 @@ function ReadEquipment({
     );
 }
 
-function ArchiveNotice({ slug }: { slug: string }) {
+function ArchiveNotice({
+    slug,
+    version,
+}: {
+    slug: string;
+    version: string | null;
+}) {
     return (
         <Panel className="mb-4">
             <div className="flex flex-wrap items-center gap-3">
                 <p className="min-w-0 flex-1 text-[17px] text-bone">
-                    This guide was made on an older version of the game and is
-                    shown with the items, gems and passive tree of that version.
-                    It is read-only.
+                    This guide was made on an older version of the game
+                    {version && ` (${version})`} and is shown with the items,
+                    gems and passive tree of that version. It is read-only.
                 </p>
                 <Link
                     href={planner.convert.url(slug)}

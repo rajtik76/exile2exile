@@ -22,12 +22,6 @@ export function gameVersionLabel({ era, name }: GameVersion): string | null {
     return name ? `PoE2 ${era} · ${name}` : `PoE2 ${era}`;
 }
 
-export function versionedEyebrow(label: string, version: GameVersion): string {
-    const suffix = gameVersionLabel(version);
-
-    return suffix === null ? label : `${label} · ${suffix}`;
-}
-
 /** The game version a tree is made for; the live one unless `version` is given. */
 export function GameVersionBadge({
     version,

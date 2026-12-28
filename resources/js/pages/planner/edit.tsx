@@ -2,13 +2,10 @@ import { Head, router, useForm } from '@inertiajs/react';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-    useLiveGameVersion,
-    versionedEyebrow,
-} from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import BuildClassGallery from '@/components/planner/BuildClassGallery';
 import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
+import ClassBadge from '@/components/planner/ClassBadge';
 import DraftChoice from '@/components/planner/DraftChoice';
 import DroppedModsNotice from '@/components/planner/DroppedModsNotice';
 import MarkdownField from '@/components/planner/MarkdownField';
@@ -29,7 +26,6 @@ import SharePanel from '@/components/planner/SharePanel';
 import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
 import { Modal } from '@/components/planner/ui/Overlay';
 import { Panel } from '@/components/planner/ui/Panel';
-import { Eyebrow } from '@/components/planner/ui/Text';
 import Button from '@/components/ui/button';
 import { TextInput } from '@/components/ui/field';
 import { track } from '@/lib/analytics';
@@ -259,7 +255,6 @@ function PlannerEdit({
     notice = null,
 }: PlannerEditProps & { draftKeyOverride?: string; notice?: ReactNode }) {
     const { patch: gamePatch, era: gameEra } = useLoadedGameData();
-    const liveVersion = useLiveGameVersion();
     const draftKey =
         draftKeyOverride ?? draftKeyFor(pageMode === 'edit' ? slug : null);
 
@@ -866,34 +861,17 @@ function PlannerEdit({
                                     />
                                 )}
                                 {/* Name + description region. */}
-                                <div className="relative mb-4 overflow-hidden">
+                                <div className="relative mb-4">
                                     <div className="relative">
                                         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                                            <div className="flex-1 pt-4">
-                                                <Eyebrow>
-                                                    {versionedEyebrow(
-                                                        'Build planner',
-                                                        liveVersion,
-                                                    )}
-                                                </Eyebrow>
+                                            <div className="flex-1 pt-5 sm:pt-12">
                                                 {/* The locked class/ascendancy - change it via New build. */}
-                                                <p className="pl-text-lg mt-1">
-                                                    <span className="text-[var(--pl-text-strong)]">
-                                                        {build.className}
-                                                    </span>
-                                                    {selectedAscName && (
-                                                        <>
-                                                            <span className="px-1.5 text-[var(--pl-faint)]">
-                                                                ·
-                                                            </span>
-                                                            <span className="text-[var(--pl-muted)]">
-                                                                {
-                                                                    selectedAscName
-                                                                }
-                                                            </span>
-                                                        </>
-                                                    )}
-                                                </p>
+                                                <ClassBadge
+                                                    className={build.className}
+                                                    ascendancyName={
+                                                        selectedAscName
+                                                    }
+                                                />
                                                 <TextInput
                                                     ref={nameInputRef}
                                                     value={data.title}
@@ -909,7 +887,7 @@ function PlannerEdit({
                                                     }}
                                                     placeholder="Name your build…"
                                                     maxLength={120}
-                                                    className="pl-text-2xl mt-8 pb-2"
+                                                    className="pl-text-2xl mt-4 pb-2 sm:mt-5"
                                                 />
                                                 {formErrors.title && (
                                                     <p className="pl-text-sm mt-1 text-[var(--pl-danger-lit)]">
@@ -918,7 +896,7 @@ function PlannerEdit({
                                                 )}
                                             </div>
 
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex items-center justify-between gap-2">
                                                 <Button
                                                     variant="danger"
                                                     onClick={clearBuild}
