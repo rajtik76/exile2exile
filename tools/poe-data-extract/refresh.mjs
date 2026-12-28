@@ -35,6 +35,10 @@ if (process.env.DATA_OUT) {
 // Absolute for the same reason.
 process.env.GGPK_CACHE_DIR = CACHE_DIR;
 
+if (RAW_DIR !== null) {
+    process.env.GGPK_RAW_DIR = RAW_DIR;
+}
+
 /** Run a step from the extractor directory, inheriting stdio, failing loud on error.
  *  Every step inherits process.env, so the resolved PATCH reaches all of them without
  *  any of them needing to read a shared file (extract.mjs and build-data.mjs
