@@ -190,7 +190,10 @@ export default function PlannerShow({
                             />
                         )}
 
-                        {portrait && <PortraitBackdrop src={portrait} />}
+                        <PortraitBackdrop
+                            name={ascendancyName ?? build.className}
+                            portrait={portrait}
+                        />
 
                         <div className="planner-reading relative z-10">
                             <header className="mb-6 pt-4">

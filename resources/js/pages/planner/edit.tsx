@@ -798,12 +798,15 @@ function PlannerEdit({
                         />
                     )}
 
-                    {portrait && (
-                        <PortraitBackdrop
-                            src={portrait}
-                            faint={!build.className}
-                        />
-                    )}
+                    <PortraitBackdrop
+                        name={
+                            build.className
+                                ? (selectedAscName ?? build.className)
+                                : null
+                        }
+                        portrait={portrait}
+                        faint={!build.className}
+                    />
 
                     <div className="planner-reading relative z-10">
                         {notice}
