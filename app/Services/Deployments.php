@@ -93,6 +93,16 @@ class Deployments
         }
     }
 
+    /** Record that a patch could not be downloaded, so that the commit of this container is tried with it again. */
+    public function postpone(string $version): void
+    {
+        $commit = config()->string('app.commit');
+
+        if (ReleaseValidations::isValidCommit($commit)) {
+            $this->validations->postpone($commit, $version);
+        }
+    }
+
     /** This container, once it has attached a release. */
     public function own(): ?Deployment
     {

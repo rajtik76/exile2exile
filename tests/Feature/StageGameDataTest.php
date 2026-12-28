@@ -5,6 +5,7 @@ use App\Jobs\BackUpRawPatch;
 use App\Jobs\SendDiscordUnmappedEraNotification;
 use App\Jobs\StageGameData;
 use App\Jobs\TriggerContractRun;
+use App\Services\ExtractionRequests;
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\ReleaseValidations;
@@ -212,6 +213,41 @@ test('an extraction out of tries counts against the commit that ran it', functio
 
     expect(app(ReleaseValidations::class)->verdictOnPatch(commitOf('b'), '4.5.5.0'))->toBe(ValidationVerdict::Rejected);
 });
+
+test('an extraction that could not download its files does not count against the commit', function (string $output, ValidationVerdict $verdict) {
+    fakeGameDataRoot();
+    config()->set('app.commit', commitOf('b'));
+    Process::fake(['*' => Process::result(errorOutput: $output, exitCode: 1)]);
+    $job = new StageGameData('4.5.5.0');
+
+    try {
+        app()->call($job->handle(...));
+    } catch (ProcessFailedException $exception) {
+        $job->failed($exception);
+    }
+
+    expect(app(ReleaseValidations::class)->verdictOnPatch(commitOf('b'), '4.5.5.0'))->toBe($verdict);
+})->with([
+    'no connection' => ["[TypeError: fetch failed] {\n  [cause]: Error: getaddrinfo ENOTFOUND github.com", ValidationVerdict::Postponed],
+    'the CDN is down' => ['Error: CDN 503 _.index.bin', ValidationVerdict::Postponed],
+    'the CDN does not serve the file yet' => ['Error: CDN 403 Folders/art.bundle.bin', ValidationVerdict::Postponed],
+    'the CDN stalls' => ['Error: CDN timeout _.index.bin: no data for 30000 ms', ValidationVerdict::Postponed],
+    'the patch has no such file' => ['Error: CDN 404 Folders/art.bundle.bin', ValidationVerdict::Rejected],
+    'the extractor cannot read the data' => ['Error: mod sources that do not fit the data', ValidationVerdict::Rejected],
+]);
+
+test('a job of another commit is dropped when this one asked for the patch itself, unless it came by hand', function (bool $byHand, int $jobs) {
+    fakeGameDataRoot();
+    Queue::fake();
+    config()->set('app.commit', commitOf('a'));
+    $job = new StageGameData('4.5.5.0', byHand: $byHand);
+    config()->set('app.commit', commitOf('b'));
+    app(ExtractionRequests::class)->retry('4.5.5.0', commitOf('b'));
+
+    app()->call($job->handle(...));
+
+    Queue::assertPushed(StageGameData::class, $jobs);
+})->with(['the watcher' => [false, 1], 'by hand' => [true, 2]]);
 
 test('a job of another commit starts over, with all of its tries', function (string $method) {
     fakeGameDataRoot();

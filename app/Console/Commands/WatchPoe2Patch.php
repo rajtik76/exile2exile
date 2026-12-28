@@ -19,15 +19,6 @@ use Illuminate\Support\Facades\Log;
 #[Description('Detect a new Path of Exile 2 patch and notify webhook subscribers')]
 class WatchPoe2Patch extends Command
 {
-    /**
-     * Grace period before the first staging attempt for a freshly detected patch.
-     * GGG announces the version over the patch server before every art bundle has
-     * necessarily finished propagating across the CDN; this delay gives that a
-     * head start before the extractor's own fail-loud DDS check takes over via
-     * the job's retry backoff.
-     */
-    private const int FIRST_STAGE_DELAY_MINUTES = 10;
-
     public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, Deployments $deployments, ExtractionRequests $requests): int
     {
         // A transient GGG patch-server outage (timeout, refused, unparseable reply)
@@ -64,9 +55,8 @@ class WatchPoe2Patch extends Command
         $this->info("New patch detected: {$version}");
 
         // The extraction service stages the new data next to the live release and asks CI to
-        // validate it; only then is the site restarted with it. Delayed: see
-        // FIRST_STAGE_DELAY_MINUTES.
-        $requests->request($version, now()->addMinutes(self::FIRST_STAGE_DELAY_MINUTES));
+        // validate it; only then is the site restarted with it.
+        $requests->request($version);
 
         // Announce the patch on Discord immediately - subscribers want to know a
         // patch is out now, independent of when staging gets around to running.

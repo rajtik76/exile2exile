@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Jobs\Concerns\CountsAgainstItsCommit;
 use App\Services\Deployments;
+use App\Services\ExtractionRequests;
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\RawPatchBackups;
@@ -11,6 +12,7 @@ use App\Support\GameDataProgress;
 use App\Support\GameEra;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Process\Exceptions\ProcessFailedException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -66,8 +68,20 @@ class StageGameData implements ShouldQueue
      */
     private const int EXTRACTION_TIMEOUT_SECONDS = 1500;
 
-    public function __construct(public string $version, public bool $force = false)
+    /**
+     * What the extractor and its tools print when a server they download from does not answer
+     * or does not serve everything yet. Not a 404: the patch has no such file.
+     */
+    private const string OUTAGE = '/fetch failed|TypeError: terminated|TimeoutError'
+        .'|\bCDN (5\d\d|429|403|timeout)\b|table schema: HTTP (5\d\d|429|403)\b'
+        .'|\bE(CONNRESET|CONNREFUSED|TIMEDOUT|NOTFOUND|AI_AGAIN|HOSTUNREACH|NETUNREACH)\b/';
+
+    /** Asked for by the operator, not by {@see ExtractionRequests}. */
+    public bool $byHand = false;
+
+    public function __construct(public string $version, public bool $force = false, bool $byHand = false)
     {
+        $this->byHand = $byHand;
         $this->commit = config()->string('app.commit');
         $this->onQueue(self::QUEUE);
     }
@@ -145,8 +159,8 @@ class StageGameData implements ShouldQueue
         TriggerContractRun::dispatch($release, $checksum)->onQueue(self::QUEUE);
     }
 
-    /** Out of tries: this commit cannot get data of the patch. */
-    public function failed(): void
+    /** Out of tries: this commit cannot get data of the patch, at least not while a download fails. */
+    public function failed(?Throwable $exception = null): void
     {
         if ($this->isInherited()) {
             $this->startOver();
@@ -154,12 +168,31 @@ class StageGameData implements ShouldQueue
             return;
         }
 
-        app(Deployments::class)->giveUp($this->version);
+        $deployments = app(Deployments::class);
+
+        if ($this->isOutage($exception)) {
+            $deployments->postpone($this->version);
+        } else {
+            $deployments->giveUp($this->version);
+        }
     }
 
+    private function isOutage(?Throwable $exception): bool
+    {
+        return $exception instanceof ProcessFailedException
+            && preg_match(self::OUTAGE, $exception->result->errorOutput()) === 1;
+    }
+
+    /** Not when this commit has asked for the patch itself: CI would be asked about the pair twice. */
     private function startOver(): void
     {
-        self::dispatch($this->version, $this->force);
+        if (! $this->byHand && app(ExtractionRequests::class)->hasAsked($this->version, config()->string('app.commit'))) {
+            Log::info("Data of {$this->version} was already asked for by this commit, the request of another one is dropped.");
+
+            return;
+        }
+
+        self::dispatch($this->version, $this->force, $this->byHand);
     }
 
     /**

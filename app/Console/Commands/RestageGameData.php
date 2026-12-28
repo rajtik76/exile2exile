@@ -39,7 +39,7 @@ class RestageGameData extends Command
         $force = (bool) $this->option('force');
 
         $progress->queued(now());
-        StageGameData::dispatch($version, $force);
+        StageGameData::dispatch($version, $force, byHand: true);
 
         $this->info("Dispatched StageGameData for {$version}".($force ? ' (forced re-extraction)' : ' (extraction skipped if already staged)'));
 

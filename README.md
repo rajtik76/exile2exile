@@ -196,9 +196,11 @@ How it holds together:
 - A commit is rejected with a release only when its Contract suite is red, or when it cannot
   extract the data or build their caches. A run that breaks before the suite, say on a
   registry that is down, or a GitHub that does not answer leaves the pair unanswered, and it
-  is asked about again. A pair that passed once stays approved.
+  is asked about again. So does a download from GGG that keeps failing. A pair that passed once stays approved.
 - A new commit is validated with the newest patch. When that fails, it is tried with the
   patch the site is on, so a patch nothing can handle yet does not hold every deploy up.
+- The extraction of a new patch starts ten minutes after its release at the earliest, as
+  GGG's servers may not have all of its files before that.
 - The verdicts (`validations/<commit>/<release>.json`) and the running containers
   (`deployments/<container>.json`, with a sign of life every minute) are recorded next to
   the releases. Pruning keeps the releases and caches of whatever is being prepared or

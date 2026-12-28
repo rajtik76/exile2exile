@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Jobs\StageGameData;
 use App\Support\GameDataProgress;
-use DateTimeInterface;
+use App\Support\Poe2PatchStatus;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -15,18 +15,22 @@ use Illuminate\Support\Facades\Cache;
  *
  * Each has a limit of its own, so a patch that keeps failing is tried again hours later. The
  * service has one per commit: with a shared limit, one that failed could use up the try of
- * the one that fixes it.
+ * the one that fixes it. Whoever asks, a patch just released is left to spread first.
  */
 class ExtractionRequests
 {
     /** Minimum time between two requests under the same limit. */
     private const int RETRY_INTERVAL_HOURS = 6;
 
-    public function __construct(private readonly GameDataProgress $progress) {}
+    public function __construct(
+        private readonly GameDataProgress $progress,
+        private readonly Poe2PatchStatus $status,
+    ) {}
 
     /** Ask for a patch seen for the first time, whatever was asked before. */
-    public function request(string $version, DateTimeInterface $dueAt): void
+    public function request(string $version): void
     {
+        $dueAt = $this->status->downloadableAt($version);
         $retryAt = now()->addHours(self::RETRY_INTERVAL_HOURS);
 
         Cache::put($this->key($version), now()->toIso8601String(), $retryAt);
@@ -49,13 +53,21 @@ class ExtractionRequests
             return false;
         }
 
+        $dueAt = $this->status->downloadableAt($version);
+
         if ($announce) {
-            $this->progress->queued(now(), $retryAt);
+            $this->progress->queued($dueAt, $retryAt);
         }
 
-        StageGameData::dispatch($version);
+        StageGameData::dispatch($version)->delay($dueAt);
 
         return true;
+    }
+
+    /** Whether the commit of the extraction service asked for the patch itself within the interval. */
+    public function hasAsked(string $version, string $commit): bool
+    {
+        return Cache::has($this->key($version, $commit));
     }
 
     /** Let the web app ask for the patch again right away. */

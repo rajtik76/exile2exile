@@ -115,6 +115,36 @@ test('a commit that fails with the newest patch is tried with the live one, then
     Queue::assertPushed(fn (ReturnExtractionService $job): bool => $job->from === commitOf('b') && $job->to === commitOf('a'));
 });
 
+test('a commit whose data could not be downloaded stays, and is tried again hours later', function () {
+    fakeLiveRelease('4.5.3.1.7');
+    newestPatch('4.5.3.2.0');
+    $validations = app(ReleaseValidations::class);
+
+    $this->artisan('poe2:prepare-game-data');
+    $validations->postpone(commitOf('b'), '4.5.3.2.0');
+    $this->artisan('poe2:prepare-game-data');
+    expect(stagedPatches())->toBe(['4.5.3.2.0', '4.5.3.1.7']);
+
+    $validations->postpone(commitOf('b'), '4.5.3.1.7');
+    $this->artisan('poe2:prepare-game-data');
+    expect(stagedPatches())->toHaveCount(2);
+
+    $this->travel(361)->minutes();
+    $this->artisan('poe2:prepare-game-data');
+    expect(stagedPatches())->toBe(['4.5.3.2.0', '4.5.3.1.7', '4.5.3.2.0']);
+    Queue::assertNotPushed(ReturnExtractionService::class);
+});
+
+test('a patch just released is left to spread before it is extracted', function (int $age, int $wait) {
+    fakeLiveRelease('4.5.3.1.7');
+    newestPatch('4.5.3.2.0');
+    $this->travel($age)->minutes();
+
+    $this->artisan('poe2:prepare-game-data')->assertSuccessful();
+
+    Queue::assertPushed(fn (StageGameData $job): bool => $job->version === '4.5.3.2.0' && $job->delay->equalTo(now()->addMinutes($wait)));
+})->with(['released 3 minutes ago' => [3, 7], 'released an hour ago' => [60, 0]]);
+
 test('an approved commit waits for its deploy, and gives way when the site runs another one after all', function () {
     fakeLiveRelease('4.5.3.1.7');
     app(ReleaseValidations::class)->approve(commitOf('b'), '4.5.3.1.7');

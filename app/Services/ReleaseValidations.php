@@ -37,9 +37,7 @@ class ReleaseValidations
     /** CI was asked. An approved pair stays approved meanwhile, as a container may still start with it. */
     public function ask(string $commit, string $release): void
     {
-        if ($this->verdict($commit, $release) !== ValidationVerdict::Approved) {
-            $this->record($commit, $release, ValidationVerdict::Pending);
-        }
+        $this->recordUnlessApproved($commit, $release, ValidationVerdict::Pending);
     }
 
     public function approve(string $commit, string $release): void
@@ -50,9 +48,13 @@ class ReleaseValidations
     /** Not over an approval: the pair passed once, and the containers of the commit start with it. */
     public function reject(string $commit, string $release): void
     {
-        if ($this->verdict($commit, $release) !== ValidationVerdict::Approved) {
-            $this->record($commit, $release, ValidationVerdict::Rejected);
-        }
+        $this->recordUnlessApproved($commit, $release, ValidationVerdict::Rejected);
+    }
+
+    /** The data could not be downloaded, which says nothing about the commit. */
+    public function postpone(string $commit, string $release): void
+    {
+        $this->recordUnlessApproved($commit, $release, ValidationVerdict::Postponed);
     }
 
     public function verdict(string $commit, string $release): ?ValidationVerdict
@@ -174,6 +176,13 @@ class ReleaseValidations
             if ($times === [] || max($times)->addDays(self::KEEP_DAYS)->isPast()) {
                 File::deleteDirectory($this->path($commit));
             }
+        }
+    }
+
+    private function recordUnlessApproved(string $commit, string $release, ValidationVerdict $verdict): void
+    {
+        if ($this->verdict($commit, $release) !== ValidationVerdict::Approved) {
+            $this->record($commit, $release, $verdict);
         }
     }
 

@@ -28,7 +28,8 @@ use RuntimeException;
  * A commit the site does not run yet needs data approved together with it: of the newest
  * patch, or, when that fails, of the patch the site is on, so that a patch nothing can
  * handle yet does not hold every deploy up. A commit that got none, or that was approved
- * and still is not what the site runs, gives way to the one that is.
+ * and still is not what the site runs, gives way to the one that is. One whose data could
+ * not be downloaded stays and is tried again, as nothing is wrong with it.
  */
 #[Signature('poe2:prepare-game-data')]
 #[Description('Have the data of this commit extracted and validated, so that it can be deployed')]
@@ -111,20 +112,39 @@ class PrepareGameData extends Command
                 : $this->giveWay($commit, $serving);
         }
 
+        $postponed = [];
+
         foreach (array_unique(array_filter([$this->newestPatch(), GameDataReleases::versionOf($serving->release)])) as $version) {
-            if ($this->validations->verdictOnPatch($commit, $version) !== ValidationVerdict::Rejected) {
+            $verdict = $this->validations->verdictOnPatch($commit, $version);
+
+            if ($verdict === ValidationVerdict::Postponed) {
+                $postponed[] = $version;
+            } elseif ($verdict !== ValidationVerdict::Rejected) {
                 return $this->requestData($commit, $version);
             }
         }
 
-        return $this->giveWay($commit, $serving);
+        foreach ($postponed as $version) {
+            if ($this->request($commit, $version)) {
+                return "Asked again for data of {$version}, which could not be downloaded.";
+            }
+        }
+
+        return $postponed === []
+            ? $this->giveWay($commit, $serving)
+            : 'The data could not be downloaded, it is asked for again in some hours.';
     }
 
     private function requestData(string $commit, string $version): string
     {
-        return $this->requests->retry($version, $commit, announce: ! $this->isStaged($version))
+        return $this->request($commit, $version)
             ? "Asked for data of {$version}."
             : "Data of {$version} was asked for not long ago.";
+    }
+
+    private function request(string $commit, string $version): bool
+    {
+        return $this->requests->retry($version, $commit, announce: ! $this->isStaged($version));
     }
 
     private function giveWay(string $commit, Deployment $serving): string

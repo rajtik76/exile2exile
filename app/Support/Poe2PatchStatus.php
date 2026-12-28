@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Jobs\SendPatchWebhook;
 use App\Models\PatchRelease;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
 
 /**
@@ -24,6 +25,13 @@ class Poe2PatchStatus
 {
     private const string CACHE_KEY = 'poe2:patch:status';
 
+    /**
+     * GGG announces a version over the patch server before every art bundle has necessarily
+     * finished propagating across the CDN. This gives that a head start, before the
+     * extractor's own fail-loud checks and the retries of its job take over.
+     */
+    private const int PROPAGATION_MINUTES = 10;
+
     public function __construct(private readonly Cache $cache) {}
 
     /**
@@ -43,6 +51,17 @@ class Poe2PatchStatus
             'checked_at' => now()->toIso8601String(),
             'released_at' => $releasedAt->toIso8601String(),
         ]);
+    }
+
+    /** From when on an extraction of the patch may start: right away, unless it was only just released. */
+    public function downloadableAt(string $version): CarbonImmutable
+    {
+        $status = $this->current();
+        $now = CarbonImmutable::now();
+
+        return $status === null || $status['version'] !== $version
+            ? $now
+            : max($now, CarbonImmutable::parse($status['releasedAt'])->addMinutes(self::PROPAGATION_MINUTES));
     }
 
     /**
