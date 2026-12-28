@@ -128,58 +128,28 @@ final class PobImport implements BuildDecoder
             ascendancy: $this->ascendancy($class, (string) ($build['ascendClassName'] ?? '')),
         );
 
-        return $this->withLoadouts($active, $spec, new PobLoadouts($root, $spec, $itemSet, $skillSet), $root);
+        return $this->withLoadouts($active, new PobLoadouts($root, $spec, $itemSet, $skillSet), $root);
     }
 
     /**
-     * The build with every loadout of the export. One of another class or ascendancy is left
-     * out: a plan has one of each. The export names the ascendancy of the active tree alone,
-     * the others are known by GGG's id.
+     * The build with every loadout of the export, whose ascendancies it knows by GGG's id
+     * alone: the export names the active tree's.
      */
-    private function withLoadouts(BuildSnapshot $active, SimpleXMLElement $activeSpec, PobLoadouts $paired, SimpleXMLElement $root): BuildSnapshot
+    private function withLoadouts(BuildSnapshot $active, PobLoadouts $paired, SimpleXMLElement $root): BuildSnapshot
     {
-        $class = self::specClass($activeSpec);
-        $ascendancy = self::specAscendancy($activeSpec);
-        $loadouts = [];
-        $leftOut = $paired->leftOut();
+        $loadouts = array_map(fn (array $loadout): Loadout => new Loadout($loadout['name'], $loadout['active'], $this->snapshot(
+            $root,
+            $loadout['spec'],
+            $loadout['itemSet'],
+            $loadout['skillSet'],
+            level: $loadout['active'] ? $active->level : 0,
+            class: $active->class,
+            ascendancy: $loadout['active']
+                ? $active->ascendancy
+                : $this->classes()->ascendancyName($active->class, PobLoadouts::ascendancy($loadout['spec'])),
+        )), $paired->loadouts());
 
-        foreach ($paired->loadouts() as $loadout) {
-            $spec = $loadout['spec'];
-            $own = self::specAscendancy($spec);
-
-            if (self::specClass($spec) !== $class || ($own !== null && $ascendancy !== null && $own !== $ascendancy)) {
-                $leftOut[] = "Loadout \"{$loadout['name']}\": another class or ascendancy";
-
-                continue;
-            }
-
-            $ascendancy ??= $own;
-
-            $loadouts[] = new Loadout($loadout['name'], $loadout['active'], $this->snapshot(
-                $root,
-                $spec,
-                $loadout['itemSet'],
-                $loadout['skillSet'],
-                level: $loadout['active'] ? $active->level : 0,
-                class: $active->class,
-                ascendancy: $loadout['active'] ? $active->ascendancy : $this->classes()->ascendancyName($active->class, $own),
-            ));
-        }
-
-        return $active->withLoadouts($loadouts, $leftOut);
-    }
-
-    private static function specClass(SimpleXMLElement $spec): string
-    {
-        return (string) ($spec['classInternalId'] ?? $spec['classId'] ?? '');
-    }
-
-    /** GGG's id of the tree's ascendancy, or its number in an export too old to have it; null without one. */
-    private static function specAscendancy(SimpleXMLElement $spec): ?string
-    {
-        $id = (string) ($spec['ascendancyInternalId'] ?? $spec['ascendClassId'] ?? '');
-
-        return in_array($id, ['', '0', 'nil'], true) ? null : $id;
+        return $active->withLoadouts($loadouts, $paired->leftOut(), $paired->spareSets());
     }
 
     /**
@@ -211,6 +181,7 @@ final class PobImport implements BuildDecoder
             jewelItems: array_map(static fn (array $jewel): EquippedItem => $jewel['item'], $jewelItems),
             weaponSets: $this->parseWeaponSets($spec),
             variantChoices: $this->parseVariantOverrides($spec),
+            sets: PobLoadouts::sets($itemSet, $skillSet),
         );
     }
 

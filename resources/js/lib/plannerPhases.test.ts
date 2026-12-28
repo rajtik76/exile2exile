@@ -6,7 +6,7 @@ import {
     tabIdFromUrl,
     urlWithTab,
 } from '@/lib/planner';
-import { BASE_PHASES } from '@/types/planner';
+import { BASE_PHASES, MAX_CUSTOM_TABS } from '@/types/planner';
 import type { PlanTab } from '@/types/planner';
 
 function base(id: string, label: string): PlanTab {
@@ -30,10 +30,11 @@ describe('nextPhaseTab', () => {
     it('stops once the custom cap is reached', () => {
         const tabs: PlanTab[] = [
             ...BASE_PHASES.map((phase) => base(phase.id, phase.label)),
-            { id: 'c-1', label: 'A', kind: 'custom' },
-            { id: 'c-2', label: 'B', kind: 'custom' },
-            { id: 'c-3', label: 'C', kind: 'custom' },
-            { id: 'c-4', label: 'D', kind: 'custom' },
+            ...Array.from({ length: MAX_CUSTOM_TABS }, (_, index): PlanTab => ({
+                id: `c-${index}`,
+                label: `Custom ${index}`,
+                kind: 'custom',
+            })),
         ];
 
         expect(nextPhaseTab(tabs)).toBeNull();

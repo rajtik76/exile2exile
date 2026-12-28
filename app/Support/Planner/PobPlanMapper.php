@@ -137,7 +137,7 @@ final class PobPlanMapper
     public function map(BuildSnapshot $snapshot): array
     {
         $this->droppedByPhase = [];
-        $this->leftOut = $snapshot->leftOut;
+        $this->leftOut = $snapshot->notImported();
 
         if ($snapshot->loadouts !== []) {
             return $this->phases($snapshot);

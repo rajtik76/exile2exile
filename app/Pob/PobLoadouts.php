@@ -17,6 +17,9 @@ use SimpleXMLElement;
  * skill set, trees of one title are a loadout each (there the first stands for all), and
  * the title of an old league's tree does not carry its version.
  *
+ * Loadouts of another class or ascendancy than the active tree's are left out: a plan has
+ * one of each.
+ *
  * @phpstan-type PairedSets array{name: string, active: bool, spec: SimpleXMLElement, itemSet: ?SimpleXMLElement, skillSet: ?SimpleXMLElement}
  */
 final class PobLoadouts
@@ -35,6 +38,9 @@ final class PobLoadouts
     /** @var list<string> */
     private array $leftOut = [];
 
+    /** @var array<string, string> */
+    private array $spareSets;
+
     /** @var list<SimpleXMLElement> */
     private readonly array $itemSets;
 
@@ -50,10 +56,42 @@ final class PobLoadouts
         $this->itemSets = self::elements($root->Items->ItemSet ?? null);
         $this->skillSets = self::elements($root->Skills->SkillSet ?? null);
 
+        $this->spareSets = array_merge(
+            ...array_map(static fn (SimpleXMLElement $set): array => self::sets($set, null), $this->itemSets),
+            ...array_map(static fn (SimpleXMLElement $set): array => self::sets(null, $set), $this->skillSets),
+        );
+
         $this->pair();
+        $this->matchClass();
         $this->limit();
-        $this->reportUnusedSets('Item set', $this->itemSets, 'itemSet');
-        $this->reportUnusedSets('Skill set', $this->skillSets, 'skillSet');
+    }
+
+    /**
+     * The sets by what they are called in a report, keyed so that two of one title stay apart.
+     *
+     * @return array<string, string>
+     */
+    public static function sets(?SimpleXMLElement $itemSet, ?SimpleXMLElement $skillSet): array
+    {
+        $sets = [];
+
+        if ($itemSet !== null) {
+            $sets['item-'.$itemSet['id']] = sprintf('Item set "%s"', self::name(self::title($itemSet)));
+        }
+
+        if ($skillSet !== null) {
+            $sets['skill-'.$skillSet['id']] = sprintf('Skill set "%s"', self::name(self::title($skillSet)));
+        }
+
+        return $sets;
+    }
+
+    /** GGG's id of the tree's ascendancy, or its number in an export too old to have it; null without one. */
+    public static function ascendancy(SimpleXMLElement $spec): ?string
+    {
+        $id = (string) ($spec['ascendancyInternalId'] ?? $spec['ascendClassId'] ?? '');
+
+        return in_array($id, ['', '0', 'nil'], true) ? null : $id;
     }
 
     /**
@@ -67,13 +105,24 @@ final class PobLoadouts
     }
 
     /**
-     * What belongs to no loadout, each with the reason, for the author to read.
+     * The trees without a loadout and the loadouts left out, each with the reason, for the
+     * author to read.
      *
      * @return list<string>
      */
     public function leftOut(): array
     {
         return $this->leftOut;
+    }
+
+    /**
+     * The export's sets, but for those of a loadout already named as left out.
+     *
+     * @return array<string, string> see {@see sets}
+     */
+    public function spareSets(): array
+    {
+        return $this->spareSets;
     }
 
     private function pair(): void
@@ -161,38 +210,57 @@ final class PobLoadouts
         );
     }
 
+    /** Before {@see limit}, so that loadouts no plan can hold take no room. */
+    private function matchClass(): void
+    {
+        $class = self::classId($this->activeSpec);
+        $ascendancy = self::ascendancy($this->activeSpec);
+
+        $this->keep(static function (array $loadout) use ($class, $ascendancy): ?string {
+            $own = self::ascendancy($loadout['spec']);
+            $matches = self::classId($loadout['spec']) === $class
+                && ($own === null || $ascendancy === null || $own === $ascendancy);
+
+            return $matches ? null : 'another class or ascendancy';
+        });
+    }
+
+    private static function classId(SimpleXMLElement $spec): string
+    {
+        return (string) ($spec['classInternalId'] ?? $spec['classId'] ?? '');
+    }
+
     /** Keep the first {@see MAX_LOADOUTS}, the active one among them. */
     private function limit(): void
     {
         $room = self::MAX_LOADOUTS - 1;
-        $kept = [];
 
-        foreach ($this->loadouts as $loadout) {
-            if ($loadout['active'] || $room-- > 0) {
-                $kept[] = $loadout;
-            } else {
-                $this->leftOut[] = sprintf('Loadout "%s": over the limit of %d', $loadout['name'], self::MAX_LOADOUTS);
-            }
-        }
-
-        $this->loadouts = $kept;
+        $this->keep(static function (array $loadout) use (&$room): ?string {
+            return $loadout['active'] || $room-- > 0 ? null : sprintf('over the limit of %d', self::MAX_LOADOUTS);
+        });
     }
 
     /**
-     * @param  list<SimpleXMLElement>  $sets
-     * @param  'itemSet'|'skillSet'  $key
+     * @param  callable(PairedSets): ?string  $reasonAgainst  why a loadout is left out, null to keep it
      */
-    private function reportUnusedSets(string $kind, array $sets, string $key): void
+    private function keep(callable $reasonAgainst): void
     {
-        foreach ($sets as $set) {
-            foreach ($this->loadouts as $loadout) {
-                if ($loadout[$key] == $set) {
-                    continue 2;
-                }
+        $kept = [];
+
+        foreach ($this->loadouts as $loadout) {
+            $reason = $reasonAgainst($loadout);
+
+            if ($reason === null) {
+                $kept[] = $loadout;
+
+                continue;
             }
 
-            $this->leftOut[] = sprintf('%s "%s": no imported tree belongs to it', $kind, self::name(self::title($set)));
+            $this->leftOut[] = "Loadout \"{$loadout['name']}\": {$reason}";
+            $this->spareSets = array_diff_key($this->spareSets, self::sets($loadout['itemSet'], $loadout['skillSet']));
         }
+
+        $this->loadouts = $kept;
     }
 
     /**

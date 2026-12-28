@@ -17,6 +17,9 @@ use Illuminate\Http\Request;
  */
 class PlannerReferenceController extends Controller
 {
+    /** Most ids resolved at once: a build of 16 phases with nothing in common names some 400 mods and 500 references. */
+    private const int MAX_RESOLVED = 600;
+
     /**
      * Search gems, runes and unique items by name for the reference picker.
      */
@@ -120,7 +123,7 @@ class PlannerReferenceController extends Controller
     public function resolveMods(Request $request, ModCatalogue $catalogue): JsonResponse
     {
         $validated = $request->validate([
-            'ids' => ['array', 'max:400'],
+            'ids' => ['array', 'max:'.self::MAX_RESOLVED],
             'ids.*' => ['required', 'string', 'max:120'],
         ]);
 
@@ -159,7 +162,7 @@ class PlannerReferenceController extends Controller
     public function resolve(Request $request, IconResolver $icons): JsonResponse
     {
         $validated = $request->validate([
-            'refs' => ['array', 'max:400'],
+            'refs' => ['array', 'max:'.self::MAX_RESOLVED],
             'refs.*.type' => ['required', 'string', 'in:gem,rune,unique,base,notable,enchant,passive'],
             'refs.*.id' => ['required', 'string', 'max:120'],
         ]);

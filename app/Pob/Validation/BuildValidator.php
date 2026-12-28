@@ -47,22 +47,44 @@ final readonly class BuildValidator
             : BuildValidity::invalid($errors);
     }
 
+    /**
+     * The active loadout is never left out: where its own sets are not valid, the open ones
+     * are, as the build itself is made of them. The ascendancy the loadouts share is settled
+     * among the valid ones alone.
+     */
     private function withValidLoadouts(BuildSnapshot $snapshot): BuildSnapshot
     {
+        $ascendancy = $snapshot->ascendancy;
         $loadouts = [];
         $leftOut = $snapshot->leftOut;
+        $spareSets = $snapshot->spareSets;
 
         foreach ($snapshot->loadouts as $loadout) {
             $build = $loadout->build->withQuestRewards($this->reference->questRewardNodeIds());
+            $isValid = $this->errors($build) === [];
 
-            if ($this->errors($build) === []) {
-                $loadouts[] = new Loadout($loadout->name, $loadout->active, $build);
-            } else {
-                $leftOut[] = "Loadout \"{$loadout->name}\": has passives or gems that are not in the current league";
+            if ($loadout->active && ! $isValid) {
+                [$build, $isValid] = [$snapshot->withLoadouts([], [], []), true];
             }
+
+            $reason = match (true) {
+                ! $isValid => 'has passives or gems that are not in the current league',
+                $ascendancy !== null && $build->ascendancy !== null && $build->ascendancy !== $ascendancy => 'another class or ascendancy',
+                default => null,
+            };
+
+            if ($reason !== null) {
+                $leftOut[] = "Loadout \"{$loadout->name}\": {$reason}";
+                $spareSets = array_diff_key($spareSets, $build->sets);
+
+                continue;
+            }
+
+            $ascendancy ??= $build->ascendancy;
+            $loadouts[] = new Loadout($loadout->name, $loadout->active, $build);
         }
 
-        return $snapshot->withLoadouts($loadouts, $leftOut);
+        return $snapshot->withLoadouts($loadouts, $leftOut, $spareSets);
     }
 
     /**
