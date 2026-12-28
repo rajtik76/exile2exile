@@ -5,7 +5,7 @@ export default function Credits() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Credits & Licenses" updated="2026-12-27">
+        <LegalPage backdrop title="Credits & Licenses" updated="2026-12-28">
             <LegalSection heading="Thanks">
                 <p>
                     {appName} stands on the work of the Path of Exile community.
@@ -70,10 +70,11 @@ export default function Credits() {
                     and ascendancy portraits, the passive skill tree and its
                     nodes, and the art of the tooltips, equipment and skills
                     windows are © Grinding Gear Games, also where the landing
-                    page shows them. They are used here for a free,
-                    non-commercial community tool, in line with GGG's fan
-                    content terms. {appName} is not affiliated with, endorsed
-                    by, or sponsored by Grinding Gear Games.
+                    page and the What's new page show them, in pictures and
+                    videos. They are used here for a free, non-commercial
+                    community tool, in line with GGG's fan content terms.{' '}
+                    {appName} is not affiliated with, endorsed by, or sponsored
+                    by Grinding Gear Games.
                 </p>
             </LegalSection>
 

@@ -19,7 +19,7 @@ you will be credited if you want.
 
 ## Scope
 
-- This repository and the live site at https://poe.rajtik.com
+- This repository and the live site at https://poe2.rajtik.com (also https://poe.rajtik.com)
 - The patch-webhook delivery (HMAC-signed POSTs) and its subscription endpoints
 - The [poe2-toolkit](https://github.com/rajtik76/poe2-toolkit) packages, which
   power the passive tree
@@ -29,5 +29,6 @@ browser, and anything on Grinding Gear Games' own servers or services.
 
 ## Supported versions
 
-Only the latest code on `main` (which is what runs in production) receives
-security fixes.
+Only the latest code on `main` receives security fixes. The live site runs the
+`production` branch, which moves to a commit of `main` once it passed CI together
+with its game data.

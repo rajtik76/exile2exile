@@ -65,8 +65,8 @@ return [
         // Shared secret for CI's verdicts (POST /api/data/approve and reject); empty disables both.
         'activate_token' => env('POE_DATA_ACTIVATE_TOKEN', ''),
 
-        // Commits deployed last whose releases and caches stay for a rollback. No fewer
-        // than the images Coolify keeps.
+        // Commits that served the site last, whose releases and caches stay for a rollback.
+        // No fewer than the images Coolify keeps.
         'keep_deployments' => 5,
 
         // The newest releases kept on top of those in use when pruning.

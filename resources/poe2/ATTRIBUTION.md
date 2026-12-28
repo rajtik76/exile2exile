@@ -29,6 +29,8 @@ Landing art (`resources/images/landing/*`) is the author's own generated work, n
 art, except for what shows the game itself: the passive nodes in `nodes/`, the planner
 windows (`planner-gear.webp`, `planner-skills.webp`) and the tree in `toolkit-tree.webp`
 are © Grinding Gear Games, as is the loot filter's ground (`resources/images/filter`).
+The pictures and videos of the What's new page (`resources/images/news`) are recordings of
+the app, so the game art in them is © Grinding Gear Games too.
 The earlier press-kit backgrounds (ambient/class/PoE2 logo) were removed when the
 public pages moved to their own visual identity.
 
