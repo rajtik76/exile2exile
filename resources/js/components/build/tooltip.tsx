@@ -210,12 +210,15 @@ const LEADING_SIGN = /^[+-](?=[\d(])/;
 export function CursorTooltip({
     x,
     y,
+    resetKey,
     interactive = false,
     rootRef,
     children,
 }: {
     x: number;
     y: number;
+    /** What the card shows: a new value draws it again after one that failed. */
+    resetKey: unknown;
     /** Let the pointer onto the card (a held or pinned tooltip's links and tabs). */
     interactive?: boolean;
     /** The card's root, for a caller that must tell a tap on it from one outside it. */
@@ -287,6 +290,7 @@ export function CursorTooltip({
         >
             <ErrorBoundary
                 part="tooltip"
+                resetKey={resetKey}
                 fallback={() => (
                     <p className="notice notice-bad w-fit px-4 py-3 text-[17px]">
                         This tooltip could not be drawn.

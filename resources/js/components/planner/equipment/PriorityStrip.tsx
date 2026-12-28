@@ -120,7 +120,11 @@ export default function PriorityStrip({
 
             {/* Portalled cursor tooltip - same card as the paper-doll, never clipped. */}
             {active && activeEntry && (
-                <CursorTooltip x={active.x} y={active.y}>
+                <CursorTooltip
+                    x={active.x}
+                    y={active.y}
+                    resetKey={activeEntry.item}
+                >
                     <StripCard {...activeEntry} map={map} mods={mods} />
                 </CursorTooltip>
             )}

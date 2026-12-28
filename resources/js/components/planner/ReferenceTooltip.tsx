@@ -395,6 +395,7 @@ export default function ReferenceTooltip({
                 <CursorTooltip
                     x={(heldAt ?? cursor).x}
                     y={(heldAt ?? cursor).y}
+                    resetKey={builtTooltip}
                     interactive={interactive}
                     rootRef={tooltipRef}
                 >

@@ -1,6 +1,35 @@
-import { render, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
-import { BulletList, ModLines } from './tooltip';
+import { render, screen, within } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import { BulletList, CursorTooltip, ModLines } from './tooltip';
+
+vi.mock('@/lib/errorReport', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    reportError: vi.fn(),
+}));
+
+test('a tooltip that failed does not take the next one with it', () => {
+    // React logs every caught error.
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const Broken = (): never => {
+        throw new Error('no base');
+    };
+    const { rerender } = render(
+        <CursorTooltip x={0} y={0} resetKey="helmet">
+            <Broken />
+        </CursorTooltip>,
+    );
+
+    expect(screen.getByText(/could not be drawn/)).toBeTruthy();
+
+    rerender(
+        <CursorTooltip x={0} y={0} resetKey="gloves">
+            <p>Gloves</p>
+        </CursorTooltip>,
+    );
+
+    expect(screen.getByText('Gloves')).toBeTruthy();
+    log.mockRestore();
+});
 
 test('hanging signs move a leading +/- into the gutter and keep the line text', () => {
     const { container } = render(
