@@ -50,6 +50,14 @@ function triggerContractRun(string $release): void
     app()->call(new TriggerContractRun($release, 'cafe')->handle(...));
 }
 
+function restartWebApp(): RestartWebApp
+{
+    $job = new RestartWebApp()->withFakeQueueInteractions();
+    app()->call($job->handle(...));
+
+    return $job;
+}
+
 test('CI is asked for the commit of the service with the release, once its caches are warm', function () {
     Http::fake();
     fakeGameDataRelease('4.5.5.0-20261218103000', extractor: 'aaaaaaaaaaaa');
@@ -184,7 +192,6 @@ test('an approval that the workflow deploys, or that comes late, restarts nothin
     'another commit' => [fn () => null, commitOf('b'), '4.5.5.0-20261218113000'],
     'the release the site has' => [fn () => fakeDeployment('4.5.5.0-20261218113000', container: (string) gethostname()), commitOf('a'), '4.5.5.0-20261218113000'],
     'an older extraction' => [fn () => app(ReleaseValidations::class)->approve(commitOf('a'), '4.5.5.0-20261218113000'), commitOf('a'), '4.5.5.0-20261218103000'],
-    'a newer commit on its way' => [fn () => app(ReleaseValidations::class)->approve(commitOf('b'), '4.5.5.0-20261218103000'), commitOf('a'), '4.5.5.0-20261218113000'],
 ]);
 
 test('a new patch restarts the site, although the live one was extracted after it', function () {
@@ -277,6 +284,46 @@ test('the restart goes to Coolify, unless the site has the release already', fun
     Http::assertSent(fn ($request): bool => $request->method() === 'POST'
         && $request->url() === 'http://coolify:8080/api/v1/applications/app-uuid/restart'
         && $request->hasHeader('Authorization', 'Bearer deploy-token'));
+});
+
+test('a restart waits while the deploy of another commit may be on its way', function () {
+    config()->set('services.coolify', ['url' => 'http://coolify:8080', 'token' => 'deploy-token', 'application' => 'app-uuid']);
+    Http::fake();
+    fakeGameDataRelease('4.5.5.0');
+    fakeDeployment('4.5.4.0', container: (string) gethostname());
+    app(ReleaseValidations::class)->approve(commitOf('b'), '4.5.4.0');
+    $this->travel(20)->minutes();
+    app(GameDataProgress::class)->checking('4.5.5.0');
+
+    $this->withToken('secret-token')
+        ->postJson('/api/data/approve', ['commit' => commitOf('a'), 'release' => '4.5.5.0'])
+        ->assertJson(['status' => 'restarting']);
+    Queue::assertPushed(RestartWebApp::class, 1);
+
+    restartWebApp()->assertReleased(600);
+    $this->travel(35)->minutes();
+    restartWebApp()->assertReleased(300);
+    Http::assertNothingSent();
+    expect(phase())->toBe('deploying');
+
+    $this->travel(5)->minutes();
+    restartWebApp()->assertNotReleased();
+    Http::assertSentCount(1);
+});
+
+test('a restart queued by the previous container waits for the deploy of the one that runs it', function () {
+    config()->set('services.coolify', ['url' => 'http://coolify:8080', 'token' => 'deploy-token', 'application' => 'app-uuid']);
+    Http::fake();
+    fakeGameDataRelease('4.5.5.0');
+    fakeDeployment('4.5.4.0', container: (string) gethostname(), startedAt: now()->subMinutes(2));
+    app(ReleaseValidations::class)->approve(commitOf('a'), '4.5.5.0');
+
+    restartWebApp()->assertReleased(480);
+    Http::assertNothingSent();
+
+    $this->travel(8)->minutes();
+    restartWebApp()->assertNotReleased();
+    Http::assertSentCount(1);
 });
 
 test('a restart Coolify refuses is tried again', function () {

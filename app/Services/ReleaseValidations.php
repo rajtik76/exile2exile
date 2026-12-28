@@ -117,13 +117,12 @@ class ReleaseValidations
         return array_any($this->commits(), fn (string $commit): bool => $this->approved($commit) !== []);
     }
 
-    /** Whether another commit was approved since, so its deploy may be on its way. */
-    public function approvedOtherSince(string $commit, CarbonImmutable $since): bool
+    /** When any other commit was last approved, so that its deploy may be on its way. */
+    public function otherApprovedAt(string $commit): ?CarbonImmutable
     {
-        return array_any(
-            $this->commits(),
-            fn (string $other): bool => $other !== $commit && $this->approvedAt($other)?->greaterThan($since) === true,
-        );
+        $times = array_filter(array_map($this->approvedAt(...), array_diff($this->commits(), [$commit])));
+
+        return $times === [] ? null : max($times);
     }
 
     /**

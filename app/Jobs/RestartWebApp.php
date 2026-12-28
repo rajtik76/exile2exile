@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Services\Deployments;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -14,17 +15,25 @@ use Illuminate\Support\Facades\Log;
 /**
  * Has Coolify put a new container of the deployed commit in place of this one, so that it
  * starts with game data approved meanwhile. Coolify's restart reuses the image, and takes
- * the commit of the last successful deployment, a rolled back one included: so dispatch it
- * with a delay until {@see Deployments::settledAt()}, or it could bring the previous commit back.
+ * the commit of the last successful deployment, a rolled back one included: so the job waits
+ * until {@see Deployments::restartableAt()}, or it could bring the previous commit back. It
+ * asks when it runs, as that may be in the container of a newer deploy than the one that
+ * dispatched it.
  */
 class RestartWebApp implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 5;
+    /** Over every wait for a deploy, which counts as a try too. */
+    public int $tries = 30;
 
-    /** Over the delay and all the retries together. */
-    public int $uniqueFor = 3600;
+    public int $maxExceptions = 5;
+
+    /** Over the waits and all the retries together. */
+    public int $uniqueFor = 3 * 3600;
+
+    /** The longest wait before looking again: a deploy meanwhile may have changed what to wait for. */
+    private const int RECHECK_MINUTES = 10;
 
     /**
      * Seconds to wait between retries.
@@ -38,9 +47,17 @@ class RestartWebApp implements ShouldBeUnique, ShouldQueue
 
     public function handle(Deployments $deployments): void
     {
+        $restartableAt = $deployments->restartableAt();
+
+        if ($restartableAt->isFuture()) {
+            $this->release(min($restartableAt, CarbonImmutable::now()->addMinutes(self::RECHECK_MINUTES)));
+
+            return;
+        }
+
         $release = $deployments->waitingRelease();
 
-        // The container started with the newest data already, or a newer commit is on its way.
+        // The container started with the newest data already.
         if ($release === null) {
             return;
         }

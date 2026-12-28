@@ -27,7 +27,7 @@ enum GameDataPhase: string
             self::Extracting => 40,
             // Over the data-contract job's timeout, with room for a runner to come free.
             self::Checking => 30,
-            // Over a build of the image and the start of a container.
+            // Over a build of the image and the start of a container, past the time it is due.
             self::Deploying => 30,
             self::Updated, self::Failed => null,
         };

@@ -179,8 +179,9 @@ How it holds together:
 - The Contract suite ([`tests/Contract`](tests/Contract)) guards the app <-> data contract
   against the real extract: tree structure, icons on disk, PoB import, seeded plans. CI
   never touches the GGPK, it validates the exact artifact the server staged.
-- The `production` branch only moves forward, and a restart is skipped when a newer commit
-  is on its way. So a validation that finishes late changes nothing.
+- The `production` branch only moves forward, so a validation that finishes late does not
+  bring an older commit back. A restart waits while another commit approved within the last
+  hour may still be on its way, and is dropped when that one goes live.
 - A release approved while a container was starting goes live by a restart about ten minutes
   after that start, once Coolify counts its deploy as finished.
 - Only a red Contract suite rejects a commit with a release. A run that breaks before it, say

@@ -101,26 +101,47 @@ class Deployments
 
     /**
      * A release this container has to be restarted for: approved for its commit since it
-     * attached its own. None while another commit approved meanwhile may be on its way, as a
-     * restart could undo that deploy.
+     * attached its own.
      */
     public function waitingRelease(): ?string
     {
-        $commit = config()->string('app.commit');
-        $own = $this->own();
-        $release = $this->validations->approvedRelease($commit);
-        $rolloutStart = CarbonImmutable::now()->subMinutes(self::ROLLOUT_MINUTES);
+        $release = $this->validations->approvedRelease(config()->string('app.commit'));
 
-        return $release === $own?->release
-            || $this->validations->approvedOtherSince($commit, max($own->startedAt ?? $rolloutStart, $rolloutStart))
-            ? null
-            : $release;
+        return $release === $this->own()?->release ? null : $release;
+    }
+
+    /**
+     * From when on a restart cannot undo a deploy: once this container's own is over, and so
+     * is that of another commit approved since this container started.
+     */
+    public function restartableAt(): CarbonImmutable
+    {
+        $settledAt = $this->settledAt();
+        $startedAt = $this->own()?->startedAt;
+        $otherApprovedAt = $this->validations->otherApprovedAt(config()->string('app.commit'));
+
+        return $otherApprovedAt === null || ($startedAt !== null && $otherApprovedAt <= $startedAt)
+            ? $settledAt
+            : max($settledAt, $otherApprovedAt->addMinutes(self::ROLLOUT_MINUTES));
     }
 
     /** From when on Coolify counts this container's deploy as the last successful one. */
     public function settledAt(): CarbonImmutable
     {
         return $this->own()?->startedAt->addMinutes(self::SETTLED_MINUTES) ?? CarbonImmutable::now();
+    }
+
+    /**
+     * Record that CI is about to be asked about the commit of this container with a release, so
+     * that nothing asks a second time meanwhile.
+     */
+    public function awaitVerdict(string $release): void
+    {
+        $commit = config()->string('app.commit');
+
+        if (ReleaseValidations::isValidCommit($commit)) {
+            $this->validations->ask($commit, $release);
+        }
     }
 
     /** The sign of life of this container. */

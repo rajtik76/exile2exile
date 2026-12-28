@@ -50,6 +50,16 @@ test('a phase that overruns counts as failed, with the next try of the watcher',
     'deploying' => [fn (GameDataProgress $progress) => $progress->deploying('1.0.0.1-20260101000000'), 29],
 ]);
 
+test('a restart that has to wait overruns from the time it is due', function () {
+    app(GameDataProgress::class)->deploying('1.0.0.1-20260101000000', now()->addMinutes(40));
+
+    $this->travel(69)->minutes();
+    expect(progress()['phase'])->toBe('deploying');
+
+    $this->travel(2)->minutes();
+    expect(progress()['phase'])->toBe('failed');
+});
+
 test('an outcome is shown for a while only', function () {
     app(GameDataProgress::class)->updated();
     expect(progress()['phase'])->toBe('updated');

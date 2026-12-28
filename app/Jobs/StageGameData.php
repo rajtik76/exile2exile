@@ -134,6 +134,9 @@ class StageGameData implements ShouldQueue
             $release = $this->extract($releases, $backups);
         }
 
+        // Before the job ends: the worker then looks for staged patches nobody has asked CI about.
+        app(Deployments::class)->awaitVerdict($release);
+
         // For a reused release too: the run that extracted it may have died before this.
         BackUpRawPatch::dispatch($this->version);
 

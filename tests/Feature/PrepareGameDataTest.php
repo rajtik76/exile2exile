@@ -2,13 +2,16 @@
 
 use App\Jobs\ReturnExtractionService;
 use App\Jobs\StageGameData;
+use App\Jobs\TriggerContractRun;
 use App\Models\PatchRelease;
 use App\Services\ExtractorFingerprint;
+use App\Services\GameDataReleases;
 use App\Services\Poe2PatchServer;
 use App\Services\ReleaseValidations;
 use App\Support\GameDataProgress;
 use App\Support\Poe2PatchStatus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 
@@ -158,6 +161,20 @@ test('the commit the site runs has nothing to prepare', function (bool $newPatch
 
     Queue::assertNothingPushed();
 })->with(['on the newest patch' => false, 'a new patch the watcher asks for' => true]);
+
+test('a patch just staged is not asked for again while CI has yet to be asked', function () {
+    config()->set('app.commit', commitOf('a'));
+    fakeLiveRelease('4.5.3.1.7');
+    newestPatch('4.5.3.2.0');
+    fakeGameDataRelease('4.5.3.2.0', extractor: 'aaaaaaaaaaaa');
+    File::put(app(GameDataReleases::class)->checksumPath('4.5.3.2.0'), "cafe\n");
+
+    app()->call(new StageGameData('4.5.3.2.0')->handle(...));
+    $this->artisan('poe2:prepare-game-data')->assertSuccessful();
+
+    Queue::assertPushed(TriggerContractRun::class, 1);
+    Queue::assertNotPushed(StageGameData::class);
+});
 
 test('the commit the site runs catches up', function (string $liveExtractor, bool $staged, string $asked) {
     config()->set('app.commit', commitOf('a'));

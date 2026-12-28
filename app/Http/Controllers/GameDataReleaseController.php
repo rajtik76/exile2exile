@@ -47,11 +47,11 @@ class GameDataReleaseController extends Controller
 
         $validations->approve($commit, $release);
 
-        if ($progress->isChecking($release)) {
-            $progress->deploying($release);
-        }
-
         $restarts = $commit === config()->string('app.commit') && $deployments->waitingRelease() === $release;
+
+        if ($progress->isChecking($release)) {
+            $progress->deploying($release, $restarts ? $deployments->restartableAt() : null);
+        }
 
         if ($restarts) {
             RestartWebApp::dispatch()->delay($deployments->settledAt());

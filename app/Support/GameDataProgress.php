@@ -45,10 +45,14 @@ class GameDataProgress
         $this->put(GameDataPhase::Checking, retryAt: $this->retryAt(), release: $release);
     }
 
-    /** CI passed the release, and the site is about to start with it. */
-    public function deploying(string $release): void
+    /**
+     * CI passed the release, and the site is about to start with it.
+     *
+     * @param  ?DateTimeInterface  $dueAt  when the site restarts, where that has to wait
+     */
+    public function deploying(string $release, ?DateTimeInterface $dueAt = null): void
     {
-        $this->put(GameDataPhase::Deploying, retryAt: $this->retryAt(), release: $release);
+        $this->put(GameDataPhase::Deploying, $dueAt, $this->retryAt(), $release);
     }
 
     public function updated(): void
@@ -84,8 +88,8 @@ class GameDataProgress
 
     /**
      * What to show, or null when nothing happens: a phase that overran counts as failed,
-     * an outcome is shown for a while only. `nextAt` is when the extraction or the next
-     * try is due, null when that is not known.
+     * an outcome is shown for a while only. `nextAt` is when the extraction, the
+     * restart or the next try is due, null when that is not known.
      *
      * @return array{phase: string, since: string, nextAt: ?string}|null
      */
@@ -101,7 +105,7 @@ class GameDataProgress
         $limit = $phase->limitMinutes();
 
         if ($limit !== null) {
-            $overrunAt = ($phase === GameDataPhase::Queued && $nextAt !== null ? $nextAt : $since)->addMinutes($limit);
+            $overrunAt = ($nextAt ?? $since)->addMinutes($limit);
 
             if ($overrunAt->isPast()) {
                 [$phase, $since, $nextAt] = [GameDataPhase::Failed, $overrunAt, $state['retryAt']];
