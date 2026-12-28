@@ -210,6 +210,8 @@ later can only come from the original files. So the server keeps them, under
   of one.
 - Before each extraction the cache is checked against the backup. A missing or
   damaged file comes from there, and only what is damaged in both is downloaded.
+- `schema.json`, the table layout a patch was decoded with, is replaced by the latest
+  one when the toolkit can no longer decode the tables with it.
 - The three latest patches stay (`poe.data.keep_raw_patches`), plus the last one
   of every game era. The oldest goes only once a newer backup is complete.
 - The cache of an older patch goes with the next extraction, unless its backup is
