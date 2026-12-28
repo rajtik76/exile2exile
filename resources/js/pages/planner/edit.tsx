@@ -20,6 +20,7 @@ import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
 import PobImportPanel from '@/components/planner/PobImportPanel';
+import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import SaveProblems from '@/components/planner/SaveProblems';
 import ScrollToTop from '@/components/planner/ScrollToTop';
@@ -783,27 +784,11 @@ function PlannerEdit({
 
             <ReferencesProvider map={refMap} addReference={addReference}>
                 <ModsProvider map={modMap} addMod={addMod}>
-                    {/* Class/ascendancy centre art as a page backdrop, starting just
-                    under the top nav. The GGPK art is a round medallion (character
-                    centred, transparent corners), so we show the whole circle - every
-                    class stays visible - and fade its rim into the page. */}
                     {portrait && (
-                        <div
-                            aria-hidden
-                            className="pointer-events-none absolute inset-x-0 top-0 z-0 flex justify-center overflow-hidden"
-                        >
-                            <img
-                                alt=""
-                                src={portrait}
-                                className={`w-[620px] max-w-none select-none ${build.className ? 'opacity-45' : 'opacity-20'}`}
-                                style={{
-                                    maskImage:
-                                        'radial-gradient(circle at 50% 42%, black 44%, transparent 64%)',
-                                    WebkitMaskImage:
-                                        'radial-gradient(circle at 50% 42%, black 44%, transparent 64%)',
-                                }}
-                            />
-                        </div>
+                        <PortraitBackdrop
+                            src={portrait}
+                            faint={!build.className}
+                        />
                     )}
 
                     <div className="planner-reading relative z-10">

@@ -17,6 +17,7 @@ import PhaseTabs from '@/components/planner/PhaseTabs';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
+import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
 import QuestRewards from '@/components/planner/QuestRewards';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
@@ -179,26 +180,7 @@ export default function PlannerShow({
 
                 <ReferencesProvider map={references}>
                     <ModsProvider map={mods}>
-                        {/* Class/ascendancy centre art as a page backdrop, mirroring the
-                    editor: the round GGPK medallion faded into the page. */}
-                        {portrait && (
-                            <div
-                                aria-hidden
-                                className="pointer-events-none absolute inset-x-0 top-0 z-0 flex justify-center overflow-hidden"
-                            >
-                                <img
-                                    alt=""
-                                    src={portrait}
-                                    className="w-[620px] max-w-none opacity-45 select-none"
-                                    style={{
-                                        maskImage:
-                                            'radial-gradient(circle at 50% 42%, black 44%, transparent 64%)',
-                                        WebkitMaskImage:
-                                            'radial-gradient(circle at 50% 42%, black 44%, transparent 64%)',
-                                    }}
-                                />
-                            </div>
-                        )}
+                        {portrait && <PortraitBackdrop src={portrait} />}
 
                         <div className="planner-reading relative z-10">
                             {/* Phase switcher pinned above the guide, mirroring the editor.
