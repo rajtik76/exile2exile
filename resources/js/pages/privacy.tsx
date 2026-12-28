@@ -125,7 +125,9 @@ export default function Privacy() {
                 <p>
                     <strong>Backups.</strong> The database is backed up every
                     day and each backup is kept for up to 90 days, so something
-                    you delete can remain in a backup for that long.
+                    you delete can remain in a backup for that long. Before an
+                    update that changes the database, I also keep a copy of it
+                    on the server, for up to 30 days.
                 </p>
             </LegalSection>
 

@@ -286,6 +286,47 @@ in the app environment, plus the `DATA_BASE_URL` variable and
 `DATA_ACTIVATE_TOKEN` secret on the GitHub side (see
 [`.env.example`](.env.example)).
 
+## Migrations and database backups
+
+The container migrates the database while it starts
+([`docker/entrypoint.sh`](docker/entrypoint.sh)), before it can become healthy. When
+that fails, the new version never goes live and the previous one keeps serving.
+
+- Right before the migrations, and only when some wait, the whole database is backed
+  up to `storage/game-data/database/<time>-<commit>-<container>.dump` on the persistent
+  volume. No backup, no migration.
+- The last 10 backups stay, for 30 days at most (`poe.database_backups`). A daily job
+  deletes the rest.
+- The previous version still serves while the new one migrates, and has to work after
+  a rollback. So a migration never breaks it: a column is removed or renamed only in a
+  later release, once no code uses it.
+- A migration that rewrites saved data misses what the previous version saves until the
+  switch. So the rewrite is an Artisan command that is safe to run twice: the migration
+  calls it, and it is run once more by hand when the new version serves.
+- The new version has to answer within the time the health check in Coolify allows,
+  about three minutes. Before a migration that may take longer, raise its start period.
+- The PostgreSQL client in the [`Dockerfile`](Dockerfile) has to be of the server's major
+  version. Upgrade both together.
+
+A migration that fails halfway is rolled back by PostgreSQL. A backup is for one that
+finished and damaged the data. Going back to it is always a manual decision:
+
+1. Roll the app back to the previous version first. The new one would migrate again at
+   its next start.
+2. In its container, list the backups and restore one:
+
+   ```bash
+   docker exec -u www-data <container> php artisan poe2:restore-database
+   docker exec -it -u www-data <container> php artisan poe2:restore-database <backup>
+   ```
+
+Everything saved since the backup is lost, so the restore first backs up what it
+replaces, as `<time>-<commit>-<container>-before-restore`. The site answers 503
+meanwhile, so nobody saves a build that would be lost; if the restore gets killed, bring
+the site back with `php artisan up`. The restore either finishes whole or changes
+nothing. If a game patch came out after the backup, the watcher takes it for a new one
+and announces it again.
+
 ## Local development
 
 Requires PHP 8.4, Composer and Node 22.

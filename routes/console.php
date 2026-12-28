@@ -33,6 +33,11 @@ Schedule::command('poe2:prune-game-data-cache')
     ->daily()
     ->onOneServer();
 
+// Delete the database backups past their limit, which has to hold without a deploy too.
+Schedule::command('poe2:prune-database-backups')
+    ->daily()
+    ->onOneServer();
+
 // Refresh the cached poe2scout economy prices on their 6-hour publish cadence; the
 // loot-filter generator reads this snapshot instead of ever calling poe2scout live.
 // The command pings the heartbeat monitor itself, only once it has refreshed prices.

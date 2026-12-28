@@ -11,6 +11,13 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
+# Before the container can become healthy and take over the traffic: a failed backup or
+# migration stops the boot here, and the previous container keeps serving. The backup is
+# made as www-data, so that the previous container can restore it and the scheduler delete it.
+install -d -o www-data -g www-data -m 700 "${POE_DATA_RELEASES_ROOT:-storage/game-data}/database"
+su -s /bin/sh www-data -c 'php artisan poe2:back-up-database --pending'
+php artisan migrate --force
+
 # Build the derived game-data indices so no web request has to. A failure here
 # must never block the boot.
 php artisan poe2:warm-game-data || true

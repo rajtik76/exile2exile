@@ -28,6 +28,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Deployed Commit
+    |--------------------------------------------------------------------------
+    |
+    | The Git commit this copy of the application was deployed from. Coolify hands
+    | it to the container; it is unknown anywhere else.
+    |
+    */
+
+    'commit' => env('SOURCE_COMMIT') ?: 'unknown',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
     |

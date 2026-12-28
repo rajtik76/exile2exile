@@ -76,6 +76,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Database backups before migrations
+    |--------------------------------------------------------------------------
+    |
+    | A deploy that is about to migrate backs up the database first, next to the
+    | game-data releases. The last `keep` backups stay, for `keep_days` at most:
+    | the privacy policy names that limit, so change both together.
+    |
+    */
+
+    'database_backups' => [
+        'keep' => 10,
+        'keep_days' => 30,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Economy data (poe2scout)
     |--------------------------------------------------------------------------
     |

@@ -32,10 +32,11 @@ RUN --mount=type=cache,id=fontin,target=/app/resources/fonts/fontin \
 
 # Runtime. No composer and no app node_modules - but node and npm stay: the
 # GGPK extractor (tools/poe-data-extract) runs inside this container whenever
-# the StageGameData job picks up a new patch.
+# the StageGameData job picks up a new patch. The PostgreSQL client backs up the
+# database before migrations; its major version has to be the server's.
 FROM php:8.4.29-fpm-alpine AS run
 
-RUN apk add --no-cache nginx supervisor libpq nodejs npm \
+RUN apk add --no-cache nginx supervisor libpq postgresql18-client nodejs npm \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS libpq-dev \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql opcache pcntl \
     && apk del .build-deps
@@ -72,7 +73,9 @@ RUN rm -f bootstrap/cache/*.php \
 
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+# The entrypoint backs up and migrates the database before anything answers. A container
+# that is ready sooner counts as healthy at once.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/up >/dev/null 2>&1 || exit 1
 
 ENTRYPOINT ["entrypoint"]
