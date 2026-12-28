@@ -1,6 +1,6 @@
 # Exile to Exile
 
-> Free, fan-made Path of Exile 2 tools - one player to another. Plan a build across the campaign, lay out the passive skill tree, generate an economy-aware loot filter, and subscribe to a patch-release webhook. Every piece of game data is sourced from Grinding Gear Games' official GGPK / patch server, never third-party scrapes.
+> Free, fan-made Path of Exile 2 tools - one player to another. Plan a build across the campaign, lay out the passive skill tree, generate an economy-aware loot filter, and subscribe to a patch-release webhook. Game data comes straight from Grinding Gear Games' official GGPK / patch server, except for the modifiers of unique items, which the game files don't contain: those come from Path of Building's community data.
 
 Exile to Exile is an unofficial community project. It is not affiliated with, endorsed by, or sponsored by Grinding Gear Games. "Path of Exile 2" and all game content are trademarks of Grinding Gear Games, used here for identification only.
 
