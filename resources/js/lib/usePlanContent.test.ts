@@ -292,6 +292,7 @@ test("an old draft with nothing but the ascendancy's skills added is dropped wit
     settle();
 
     // Not told yet whose the skill is.
+    expect(result.current.isComparing).toBe(true);
     expect(result.current.decision).toBeNull();
     expect(draft()).not.toBeNull();
 
@@ -310,6 +311,7 @@ test("an old draft with nothing but the ascendancy's skills added is dropped wit
     );
     settle();
 
+    expect(result.current.isComparing).toBe(false);
     expect(result.current.decision).toBeNull();
     expect(draft()).toBeNull();
 });
@@ -318,6 +320,7 @@ test("an old draft with a skill of the author's own is asked about", () => {
     storeOldDraft('Arc');
     const { result, rerender } = open('saved', 'v1', KEY, null);
 
+    expect(result.current.isComparing).toBe(true);
     expect(result.current.decision).toBeNull();
 
     rerender({
@@ -329,6 +332,7 @@ test("an old draft with a skill of the author's own is asked about", () => {
         givenSkills: GIVEN,
     });
 
+    expect(result.current.isComparing).toBe(false);
     expect(result.current.decision).not.toBeNull();
 });
 

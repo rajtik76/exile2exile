@@ -67,6 +67,11 @@ export function usePlanContent({
      */
     ascendancyName: string | null;
     setAscendancyName: (name: string | null) => void;
+    /**
+     * Whether the author will have to choose is not known yet. Nothing may be edited
+     * meanwhile: the draft, once chosen, would replace it.
+     */
+    isComparing: boolean;
     /** Set while the author has to choose between the draft and the saved copy. */
     decision: DraftDecision | null;
 } {
@@ -200,6 +205,7 @@ export function usePlanContent({
         setActiveTabId,
         ascendancyName,
         setAscendancyName,
+        isComparing: isUndecidedSame === null,
         decision:
             undecided === null || isUndecidedSame !== false
                 ? null

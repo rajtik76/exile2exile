@@ -320,6 +320,7 @@ function PlannerEdit({
         setActiveTabId,
         ascendancyName: resolvedAscName,
         setAscendancyName: setResolvedAscName,
+        isComparing,
         decision,
     } = usePlanContent({
         plan,
@@ -779,6 +780,10 @@ function PlannerEdit({
     // The edit page URL carries no secret - it lands on the unlock form. The token is
     // shown separately so the author can save it and paste it there to edit later.
     const editUrl = slug ? planner.edit.url({ plan: slug }) : null;
+
+    if (isComparing) {
+        return <PlanSkeleton />;
+    }
 
     return (
         <form
