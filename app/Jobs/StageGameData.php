@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
+use App\Services\RawPatchBackups;
 use App\Support\GameDataProgress;
 use App\Support\GameEra;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,7 +22,9 @@ use Throwable;
  *
  * The extractor pipeline (`npm run refresh:data`) runs with the detected version
  * and DATA_OUT pointed at releases/<version>.staging, so the live release behind
- * the `current` symlink is never touched. On success the staging dir becomes a new
+ * the `current` symlink is never touched. It reuses the raw files of the patch
+ * already downloaded or backed up ({@see RawPatchBackups}), and a job of its own
+ * backs them up once the queue has nothing more urgent. On success the staging dir becomes a new
  * release (releases/<version>-<time>) and is packed into a tarball for CI to
  * download. A chain then warms its caches, so no web request meets them cold, and
  * only after that dispatches the data-contract workflow with the release and the
@@ -70,10 +73,10 @@ class StageGameData implements ShouldQueue
         return [900, 900, 900, 900];
     }
 
-    public function handle(GameDataReleases $releases, ExtractorFingerprint $extractor, GameDataProgress $progress): void
+    public function handle(GameDataReleases $releases, ExtractorFingerprint $extractor, GameDataProgress $progress, RawPatchBackups $backups): void
     {
         try {
-            $this->stage($releases, $extractor, $progress);
+            $this->stage($releases, $extractor, $progress, $backups);
         } catch (Throwable $e) {
             $wait = $this->attempts() < $this->tries ? ($this->backoff()[$this->attempts() - 1] ?? null) : null;
             $progress->failed($wait === null ? null : now()->addSeconds($wait));
@@ -82,7 +85,7 @@ class StageGameData implements ShouldQueue
         }
     }
 
-    private function stage(GameDataReleases $releases, ExtractorFingerprint $extractor, GameDataProgress $progress): void
+    private function stage(GameDataReleases $releases, ExtractorFingerprint $extractor, GameDataProgress $progress, RawPatchBackups $backups): void
     {
         if (! GameDataReleases::isValidVersion($this->version)) {
             throw new RuntimeException("refusing to stage an invalid version: {$this->version}");
@@ -103,8 +106,11 @@ class StageGameData implements ShouldQueue
 
         if ($release === null) {
             $progress->extracting();
-            $release = $this->extract($releases);
+            $release = $this->extract($releases, $backups);
         }
+
+        // For a reused release too: the run that extracted it may have died before this.
+        BackUpRawPatch::dispatch($this->version);
 
         $checksum = $releases->checksum($release) ?? $releases->pack($release);
 
@@ -131,7 +137,7 @@ class StageGameData implements ShouldQueue
     /**
      * Extract the version into a new release and return its name.
      */
-    private function extract(GameDataReleases $releases): string
+    private function extract(GameDataReleases $releases, RawPatchBackups $backups): string
     {
         $staging = $releases->stagingPath($this->version);
 
@@ -139,7 +145,7 @@ class StageGameData implements ShouldQueue
         File::ensureDirectoryExists($staging);
 
         Process::path(base_path())
-            ->env(['PATCH' => $this->version, 'DATA_OUT' => $staging])
+            ->env(['PATCH' => $this->version, 'DATA_OUT' => $staging, ...$backups->environment()])
             ->timeout($this->timeout)
             ->run(['npm', 'run', 'refresh:data'])
             ->throw();

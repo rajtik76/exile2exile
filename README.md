@@ -186,6 +186,39 @@ How it holds together:
   without `--force` it only re-triggers CI when this extractor already staged
   the version, with `--force` it always re-runs the GGPK extraction.
 
+### Raw GGG files
+
+GGG removes old patches from its servers, and what the toolkit learns to extract
+later can only come from the original files. So the server keeps them, under
+`storage/game-data` on the persistent volume:
+
+- `cache/<patch>` is the extractor's download cache. A deploy leaves it alone, so
+  re-extracting the same patch downloads nothing it already has.
+- `raw/<patch>` is the backup, about 1.5 GB: every file the extraction read, all
+  game tables (the ones nothing reads yet too) and a `manifest.json` with their
+  checksums. The `BackUpRawPatch` job writes it after a successful
+  extraction, once the queue has nothing more urgent, and a red Contract run does
+  not take it away. The files are hard links of the cache, so the two take the space
+  of one.
+- Before each extraction the cache is checked against the backup. A missing or
+  damaged file comes from there, and only what is damaged in both is downloaded.
+- The three latest patches stay (`poe.data.keep_raw_patches`), plus the last one
+  of every game era. The oldest goes only once a newer backup is complete.
+- The cache of an older patch goes with the next extraction, unless its backup is
+  still to be made. At most three such patches wait.
+- `php artisan poe2:back-up-raw-patch [version]` queues the backup by hand, while
+  the patch's cache is still there.
+- Art that nothing extracts yet is not in the backup. When a new screen needs some,
+  it has to be extracted while GGG still serves the patch.
+
+To extract an old patch from its backup, give it a cache and an output of its own,
+so that the live ones stay as they are:
+
+```bash
+PATCH=<patch> GGPK_RAW_DIR=storage/game-data/raw \
+  GGPK_CACHE_DIR=/tmp/ggpk-cache DATA_OUT=/tmp/ggpk-out npm run refresh:data
+```
+
 ### Game eras
 
 A saved tree or build guide only makes sense on the data it was made on. When
@@ -231,8 +264,9 @@ new prefix to `poe.eras` and deploy. The watcher's next nudge (or
 `poe2:restage-data`) then extracts and validates it like any other patch.
 
 The moving parts: the `poe2:watch-patch` command (detection + notifications),
-the `StageGameData` and `TriggerContractRun` jobs, the `GameDataReleases`
-service (release store, atomic swap, pruning, era archives), the `GameEra`
+the `StageGameData`, `BackUpRawPatch` and `TriggerContractRun` jobs, the
+`GameDataReleases` service (release store, atomic swap, pruning, era archives), the
+`RawPatchBackups` service (raw GGG files), the `GameEra`
 support class (the `poe.eras` map), the token-gated
 `POST /api/data/activate` endpoint, and the `poe2:link-game-data` /
 `poe2:pack-release` / `poe2:restage-data` commands for deploy wiring, tarball

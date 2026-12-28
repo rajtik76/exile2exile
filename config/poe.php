@@ -68,6 +68,10 @@ return [
 
         // Rollback targets kept alongside the live release when pruning.
         'keep_releases' => (int) env('POE_DATA_KEEP_RELEASES', 2),
+
+        // Patches whose raw GGG files stay backed up, about 1.6 GB each. The last patch
+        // of every game era stays on top of these.
+        'keep_raw_patches' => 3,
     ],
 
     /*

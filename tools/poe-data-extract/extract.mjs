@@ -1,14 +1,16 @@
 // Decodes the GGPK tables the pipeline reads into tables/English/<Name>.json through
 // @poe2-toolkit/ggpk's exportTables: every column each toolkit extractor reads (its
 // GGPK_COLUMNS) plus the tables this tool reads on its own (config.example.json:
-// build-data.mjs, mod-catalogue.mjs, pob-compare). Bundles come from the same .cache
+// build-data.mjs, mod-catalogue.mjs, pob-compare). Bundles come from the same cache
 // the extractors read later, so tables and files stay on one patch. A second run on the
-// same patch decodes nothing; bundles of every other patch are pruned afterwards.
+// same patch decodes nothing; bundles of every other patch are pruned afterwards, except
+// those still to be backed up (raw-backup.mjs).
 //
 // Usage: npm run extract   (runs resolvePatch.mjs first via the "preextract" npm hook,
 // which writes the config.json this reads its patch from - `node extract.mjs` directly
 // skips that and will fail without one)
 
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +24,9 @@ import { GGPK_COLUMNS as RUNE_COLUMNS } from '@poe2-toolkit/rune-extractor';
 import { GGPK_COLUMNS as TOOLTIP_COLUMNS } from '@poe2-toolkit/tooltip-extractor';
 import { GGPK_COLUMNS as TREE_COLUMNS } from '@poe2-toolkit/tree-extractor';
 
+import { CACHE_DIR, RAW_DIR } from './paths.mjs';
+import { patchesAwaitingBackup } from './raw-backup.mjs';
+
 const toolDir = fileURLToPath(new URL('./', import.meta.url));
 const config = JSON.parse(await readFile(join(toolDir, 'config.json'), 'utf-8'));
 
@@ -29,8 +34,6 @@ if (!config.patch) {
   console.error('config.json has no "patch" (run through `npm run extract`).');
   process.exit(1);
 }
-
-const cacheDir = join(toolDir, '.cache');
 
 const { decoded, removed } = await exportTables({
   patch: config.patch,
@@ -45,12 +48,15 @@ const { decoded, removed } = await exportTables({
     ...config.tables,
   ],
   tablesDir: join(toolDir, 'tables/English'),
-  cacheDir,
+  cacheDir: CACHE_DIR,
+  // Tables decoded earlier leave a new cache without the schema, which the backup needs.
+  refreshSchema: !existsSync(join(CACHE_DIR, config.patch, 'schema.json')),
 });
 
 console.log(`tables: ${decoded.length} decoded, ${removed.length} removed`);
 
-const pruned = await pruneCache({ cacheDir, keep: [config.patch] });
+const awaitingBackup = RAW_DIR === null ? [] : patchesAwaitingBackup({ cacheDir: CACHE_DIR, rawDir: RAW_DIR });
+const pruned = await pruneCache({ cacheDir: CACHE_DIR, keep: [config.patch, ...awaitingBackup] });
 
 if (pruned.length > 0) {
   console.log(`bundle cache pruned: ${pruned.join(', ')}`);

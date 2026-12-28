@@ -33,12 +33,11 @@ import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
 import { buildModCatalogue, buildImplicitMods, buildUniqueMods, modSources, withRadiusLines } from './mod-catalogue.mjs';
-import { GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
+import { CACHE_DIR, GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
 import { restampData } from './tree/stamp.mjs';
 
 const TOOLS = fileURLToPath(new URL('./', import.meta.url));
 const TABLES_DIR = join(TOOLS, 'tables/English');
-const CACHE_DIR = join(TOOLS, '.cache');
 
 // The patch is whatever `extract.mjs` decoded against; the CDN serves only that
 // version, which is also where the icons come from.

@@ -1,14 +1,17 @@
 <?php
 
+use App\Jobs\BackUpRawPatch;
 use App\Jobs\SendDiscordUnmappedEraNotification;
 use App\Jobs\StageGameData;
 use App\Jobs\TriggerContractRun;
 use App\Jobs\WarmGameDataCache;
 use App\Services\GameDataReleases;
+use Illuminate\Process\Exceptions\ProcessFailedException;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 
 /*
  * StageGameData: extract into releases/<version>.staging, publish it as the
@@ -48,6 +51,42 @@ test('staging a new version extracts, packs and dispatches CI validation', funct
         ->and($releases->checksum($release))->not->toBeNull();
 
     Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->release === $release);
+});
+
+test('an extraction works from the persistent raw files and has them backed up on the queue of the least urgent jobs', function () {
+    $root = fakeGameDataRoot();
+    fakeRefreshData();
+    Queue::fake([BackUpRawPatch::class, WarmGameDataCache::class]);
+
+    app()->call([new StageGameData('4.5.5.0'), 'handle']);
+
+    Process::assertRan(fn ($process) => $process->command[0] === 'npm'
+        && $process->environment['GGPK_CACHE_DIR'] === "{$root}/cache"
+        && $process->environment['GGPK_RAW_DIR'] === "{$root}/raw");
+    Queue::assertPushedOn('raw-backups', BackUpRawPatch::class, fn (BackUpRawPatch $job): bool => $job->version === '4.5.5.0');
+});
+
+test('a release staged by a run that died is still backed up', function () {
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.5.0');
+    File::put(app(GameDataReleases::class)->checksumPath('4.5.5.0'), "old-checksum\n");
+    Process::fake();
+    Queue::fake([BackUpRawPatch::class, WarmGameDataCache::class]);
+
+    app()->call([new StageGameData('4.5.5.0'), 'handle']);
+
+    Process::assertDidntRun(fn ($process) => $process->command[0] === 'npm');
+    Queue::assertPushed(BackUpRawPatch::class, 1);
+});
+
+test('a failed extraction asks for no backup of the raw files', function () {
+    fakeGameDataRoot();
+    Process::fake(['*' => Process::result(exitCode: 1)]);
+    Queue::fake([BackUpRawPatch::class]);
+
+    expect(fn () => app()->call([new StageGameData('4.5.5.0'), 'handle']))->toThrow(ProcessFailedException::class);
+
+    Queue::assertNotPushed(BackUpRawPatch::class);
 });
 
 test('a patch of no configured game era is held before anything is extracted, with one discord notice', function () {
