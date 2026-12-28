@@ -25,6 +25,7 @@ Every shared build has a Markdown version with its full content, readable withou
 
 ## About
 
+- [What's new]({{ route('news') }}): new features of the site, newest first.
 - [Credits and licenses]({{ route('credits') }})
 - [Privacy policy]({{ route('privacy') }})
 - [Terms of service]({{ route('terms') }})

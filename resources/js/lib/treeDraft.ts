@@ -1,11 +1,7 @@
 import type { BuildAllocation, TreeData } from '@poe2-toolkit/tree-core';
+import { readStored, removeStored, writeStored } from '@/lib/browserStorage';
 import { isNumberArray, isRecord } from '@/lib/guards';
-import {
-    isBasedOn,
-    readDraft,
-    removeDraft,
-    writeDraft,
-} from '@/lib/localDraft';
+import { isBasedOn } from '@/lib/localDraft';
 
 /**
  * The /tree planner's build in progress, autosaved to localStorage so a refresh
@@ -51,7 +47,7 @@ export function loadTreeDraft(
     gameEra: string | null,
     data: TreeData,
 ): TreeDraft | null {
-    const draft = readDraft(key);
+    const draft = readStored(key);
 
     if (!isTreeDraft(draft) || draft.gameEra !== gameEra) {
         return null;
@@ -65,9 +61,9 @@ export function loadTreeDraft(
 }
 
 export function saveTreeDraft(key: string, draft: TreeDraft): void {
-    writeDraft(key, draft);
+    writeStored(key, draft);
 }
 
 export function clearTreeDraft(key: string): void {
-    removeDraft(key);
+    removeStored(key);
 }

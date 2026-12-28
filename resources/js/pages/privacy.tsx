@@ -74,8 +74,10 @@ export default function Privacy() {
                     The planners also save your work in progress in your
                     browser's local storage, so a refresh doesn't lose it, and
                     the appearance setting is kept there too. The drafts stay on
-                    your device until you save the build or tree. Clearing the
-                    site's data in your browser removes all of it.
+                    your device until you save the build or tree. Once you close
+                    the notice about a new feature, that is remembered there as
+                    well, so the notice doesn't come back. Clearing the site's
+                    data in your browser removes all of it.
                 </p>
             </LegalSection>
 

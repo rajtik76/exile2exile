@@ -114,6 +114,7 @@
             linear-gradient(transparent 45%, #05080c80 72%, #05080c 100%);
     }
     .title {
+        position: relative;
         margin: auto;
         padding: 5vh 20px 2vh;
         text-align: center;
@@ -136,6 +137,53 @@
         font-size: clamp(20px, min(2vw, 3.6vh), 38px);
         text-shadow: 0 2px 6px #000;
         text-wrap: balance;
+    }
+    /* Hangs under the tagline, out of the flow: it comes after the page has loaded. */
+    .news-line {
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        translate: -50%;
+        display: flex;
+        align-items: center;
+        width: max-content;
+        padding-inline: 34px 26px;
+        background:
+            var(--rule-pewter) top / 100% 1px no-repeat,
+            var(--rule-pewter) bottom / 100% 1px no-repeat,
+            linear-gradient(90deg, transparent, #05080ccc 20% 80%, transparent);
+        font-size: clamp(18px, 1.4vw, 24px);
+        white-space: nowrap;
+        animation: news-in 0.5s ease-out;
+    }
+    .news-line a {
+        display: flex;
+        align-items: center;
+        gap: 0.6em;
+        padding-block: 5px;
+    }
+    .news-line a:hover {
+        color: #ffba86;
+    }
+    .news-line small {
+        font-family: 'Fontin SmallCaps';
+        font-size: 1em;
+        letter-spacing: 0.06em;
+        color: var(--ember-text);
+    }
+    .news-line span {
+        color: #ffba86;
+    }
+    .news-line button {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        margin-left: 6px;
+        color: var(--slate);
+    }
+    .news-line button:hover {
+        color: #ffba86;
     }
     .tools {
         display: grid;
@@ -645,6 +693,9 @@
         }
         .title {
             padding: 190px 16px 26px;
+        }
+        .news-line {
+            display: none;
         }
         .tools {
             width: 100%;

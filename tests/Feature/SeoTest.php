@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Inertia\Testing\AssertableInertia;
 
 test('robots.txt is served as plain text and carries the configured app url', function () {
     config()->set('app.url', 'https://exile.test');
@@ -51,6 +52,13 @@ test('a static page carries its own title, description and a canonical url on th
     $response->assertSee('<link rel="canonical" href="https://exile.test/tree">', false);
     $response->assertSee('<meta property="og:url" content="https://exile.test/tree">', false);
     $response->assertDontSee('noindex', false);
+});
+
+test("the what's new page is served with its own title", function () {
+    $this->get(route('news'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('news'))
+        ->assertSee('>'.e("What's new").' - Exile to Exile</title>', false);
 });
 
 test('editor pages are kept out of search results', function () {

@@ -536,6 +536,22 @@
         height: 2px;
     }
 
+    /* The notice of a new feature: stone between two pewter rules, no side borders. */
+    .news-card {
+        background:
+            var(--rule-pewter) top / 100% 2px no-repeat,
+            var(--rule-pewter) bottom / 100% 1px no-repeat,
+            linear-gradient(100deg, #0d1722, var(--color-ink));
+        box-shadow: 0 16px 40px -12px #000;
+        animation: news-in 0.5s ease-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .news-card {
+            animation: none;
+        }
+    }
+
     .panel-head {
         display: flex;
         align-items: center;
@@ -1172,4 +1188,10 @@
 .poe2-skillpanel button:focus-visible {
     outline: 3px solid var(--pl-focus);
     outline-offset: 2px;
+}
+
+@keyframes news-in {
+    from {
+        opacity: 0;
+    }
 }

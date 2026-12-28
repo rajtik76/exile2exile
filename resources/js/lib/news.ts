@@ -1,0 +1,90 @@
+import { tree } from '@/routes';
+import planner from '@/routes/planner';
+import gemLevelsNarrow from '../../images/news/gem-levels-narrow.webp';
+import gemLevels from '../../images/news/gem-levels.webp';
+import treeJewelsIcon from '../../images/news/tree-jewels-icon.webp';
+import treeJewelsNarrow from '../../images/news/tree-jewels-narrow.mp4';
+import treeJewelsNarrowStill from '../../images/news/tree-jewels-narrow.webp';
+import treeJewels from '../../images/news/tree-jewels.mp4';
+import treeJewelsStill from '../../images/news/tree-jewels.webp';
+
+/** One crop of a picture, or of a video with the still that stands in for it. */
+export interface NewsShot {
+    image: string;
+    width: number;
+    height: number;
+    video?: string;
+}
+
+export interface NewsEntry {
+    /** Its anchor on the page. Browsers remember it for a closed notice, so it never changes. */
+    id: string;
+    /** The day the feature came out, as YYYY-MM-DD. */
+    date: string;
+    title: string;
+    text: string;
+    media: {
+        alt: string;
+        wide: NewsShot;
+        /** Its own crop for phones, where the small text of the wide one is unreadable. */
+        narrow: NewsShot;
+    };
+    /** Where to try it, the main place first. */
+    links: { href: string; label: string }[];
+    /** What the notice on the landing page says. */
+    notice?: { summary: string; icon: string };
+}
+
+/**
+ * The features worth telling players about, newest first, written by hand. Bug fixes, small
+ * changes and game data updates get no entry.
+ */
+export const NEWS: NewsEntry[] = [
+    {
+        id: 'tree-jewels',
+        date: '2026-12-27',
+        title: 'Jewels in the passive tree',
+        text: 'You can now put a jewel into any jewel socket you have allocated, change it or take it out. Pick a base or a unique, choose its modifiers and their rolls, and the tree shows the jewel with its radius. It works in the tree planner and in the tree of every phase of a build.',
+        media: {
+            alt: 'A jewel in a socket of the passive tree, with its modifiers and the circle it affects',
+            wide: {
+                image: treeJewelsStill,
+                video: treeJewels,
+                width: 1728,
+                height: 1080,
+            },
+            narrow: {
+                image: treeJewelsNarrowStill,
+                video: treeJewelsNarrow,
+                width: 780,
+                height: 1040,
+            },
+        },
+        links: [
+            { href: tree.url(), label: 'Try it in the tree' },
+            { href: planner.create.url(), label: 'Open the build planner' },
+        ],
+        notice: {
+            summary:
+                'Add a jewel to a socket of your tree, change it or remove it.',
+            icon: treeJewelsIcon,
+        },
+    },
+    {
+        id: 'gem-levels',
+        date: '2026-12-27',
+        title: 'Gem level and quality',
+        text: 'Every gem in a build now has its level and quality, and can be corrupted. A Path of Building import fills them in, and you can change them in the skills window.',
+        media: {
+            alt: 'A gem selected in the skills window, with its level and quality under it',
+            wide: { image: gemLevels, width: 1664, height: 1040 },
+            narrow: { image: gemLevelsNarrow, width: 716, height: 1000 },
+        },
+        links: [
+            {
+                href: planner.create.url(),
+                label: 'Try it in the build planner',
+            },
+        ],
+    },
+];

@@ -3,24 +3,29 @@ import { DISPLAY, Eyebrow, Flourish } from '@/components/brand';
 import scriptorium from '../../images/legal/scriptorium.webp';
 
 /**
- * Shared chrome for the static document pages (privacy, terms, credits, the
- * patch-webhook dev docs) so they read as one set: same small-caps label,
+ * Shared chrome for the static document pages (privacy, terms, credits, what's new,
+ * the patch-webhook dev docs) so they read as one set: same small-caps label,
  * Fontin title, pewter flourish, and prose rhythm. `backdrop` lays a dark
  * painted scriptorium behind the text, kept still while the page scrolls on
  * desktop and fading out before the footer. `eyebrow` defaults to "Legal", null
  * leaves it out; `updated` is the day the text last changed, as YYYY-MM-DD (dev docs carry none).
+ * `intro` is a line under the title. `wide` gives pictures more room than prose needs.
  */
 export function LegalPage({
     title,
     eyebrow = 'Legal',
     updated,
+    intro,
     backdrop = false,
+    wide = false,
     children,
 }: {
     title: string;
     eyebrow?: string | null;
     updated?: string;
+    intro?: string;
     backdrop?: boolean;
+    wide?: boolean;
     children: React.ReactNode;
 }) {
     return (
@@ -39,7 +44,9 @@ export function LegalPage({
                 />
             )}
 
-            <section className="mx-auto max-w-2xl px-4 py-16 sm:py-24">
+            <section
+                className={`mx-auto px-4 py-16 sm:py-24 ${wide ? 'max-w-4xl' : 'max-w-2xl'}`}
+            >
                 <header className="text-center">
                     {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
                     <h1
@@ -51,6 +58,11 @@ export function LegalPage({
                     {updated && (
                         <p className="mt-3 font-ui text-[13px] font-medium text-mist">
                             Last updated {longDate(updated)}
+                        </p>
+                    )}
+                    {intro && (
+                        <p className="mt-3 text-[17px] text-balance text-bone">
+                            {intro}
                         </p>
                     )}
                     <Flourish className="mx-auto my-9 h-3 w-52 opacity-80" />
@@ -66,7 +78,7 @@ export function LegalPage({
  * A YYYY-MM-DD day written out, e.g. "November 25, 2026". Formatted in UTC so
  * the server render and the browser agree.
  */
-function longDate(day: string): string {
+export function longDate(day: string): string {
     return new Date(day).toLocaleDateString('en-US', {
         timeZone: 'UTC',
         month: 'long',

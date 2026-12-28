@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import TreeGraph from '@/components/landing/TreeGraph';
+import NewsLine from '@/components/news/NewsLine';
 import planner from '@/routes/planner';
 import heroSmall from '../../../images/landing/hero-small.webp';
 import hero from '../../../images/landing/hero.webp';
@@ -45,6 +46,7 @@ export default function Hero() {
                         Free Path of Exile 2 tools, made by a player.
                     </span>
                 </h1>
+                <NewsLine />
             </div>
             <nav
                 className="tools"

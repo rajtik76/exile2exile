@@ -4,6 +4,7 @@ import LeagueStrip from '@/components/landing/LeagueStrip';
 import LootDrops from '@/components/landing/LootDrops';
 import PobImportBar from '@/components/landing/PobImportBar';
 import LazyMount from '@/components/LazyMount';
+import NewsCard from '@/components/news/NewsCard';
 import planner from '@/routes/planner';
 import '../../css/landing.css';
 import ground from '../../images/filter/ground.jpg';
@@ -38,6 +39,7 @@ export default function Welcome() {
                 <Toolkit />
                 <About />
             </div>
+            <NewsCard />
         </>
     );
 }

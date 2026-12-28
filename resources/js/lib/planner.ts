@@ -1,10 +1,6 @@
+import { readStored, removeStored, writeStored } from '@/lib/browserStorage';
 import { isRecord } from '@/lib/guards';
-import {
-    isBasedOn,
-    readDraft,
-    removeDraft,
-    writeDraft,
-} from '@/lib/localDraft';
+import { isBasedOn } from '@/lib/localDraft';
 import {
     BASE_PHASES,
     MAX_CUSTOM_TABS,
@@ -322,7 +318,7 @@ export function loadDraft(
     key: string,
     gameEra: string | null,
 ): PlanDraft | null {
-    const parsed = readDraft(key);
+    const parsed = readStored(key);
 
     if (!isPlanDraft(parsed)) {
         return null;
@@ -332,11 +328,11 @@ export function loadDraft(
 }
 
 export function saveDraft(key: string, draft: PlanDraft): void {
-    writeDraft(key, draft);
+    writeStored(key, draft);
 }
 
 export function clearDraft(key: string): void {
-    removeDraft(key);
+    removeStored(key);
 }
 
 /**

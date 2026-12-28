@@ -24,6 +24,7 @@ Route::get('sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 Route::inertia('privacy', 'privacy')->name('privacy');
 Route::inertia('terms', 'terms')->name('terms');
 Route::inertia('credits', 'credits')->name('credits');
+Route::inertia('news', 'news')->name('news');
 
 // Download a generated in-game loot filter (public; built from local data, never a live
 // API call). `economy` is the value-only layer; `build` adds a build's own overlay on top,

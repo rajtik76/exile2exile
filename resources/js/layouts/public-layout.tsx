@@ -6,7 +6,7 @@ import { PageBoundary } from '@/components/ErrorBoundary';
 import { ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
 import { reportedPage, ReportedPageContext } from '@/lib/errorReport';
-import { home } from '@/routes';
+import { home, news } from '@/routes';
 import planner from '@/routes/planner';
 import makerWordmark from '../../images/brand/rajtmajer-wordmark-white.svg';
 import darkTile from '../../images/landing/dark-tile.webp';
@@ -469,6 +469,11 @@ function Footer({ capped }: { capped: boolean }) {
                                     external
                                 >
                                     poe2-toolkit on GitHub
+                                </FooterLink>
+                            </li>
+                            <li>
+                                <FooterLink href={news.url()} spa>
+                                    What&apos;s new
                                 </FooterLink>
                             </li>
                             <li>

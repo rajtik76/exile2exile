@@ -82,6 +82,14 @@ same filter with the price highlights only.
 - Builds from an older game version stay readable on the data of that version and
   can be converted to the current one (see [Game eras](#game-eras)).
 
+### What's new
+
+`/news` shows the bigger new features, newest first. The newest one is also
+announced on the landing page, for 30 days or until the visitor closes the notice.
+The entries are written by hand in `resources/js/lib/news.ts`, with their pictures
+and videos in `resources/images/news`. An entry comes out together with its feature;
+bug fixes, small changes and game data updates get none.
+
 ### When something breaks
 
 An item, a gem or a whole section that cannot be drawn never takes the page down:
