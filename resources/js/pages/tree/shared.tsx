@@ -5,6 +5,7 @@ import {
     GameVersionBadge,
     gameVersionLabel,
 } from '@/components/build/GameVersion';
+import { PartBoundary } from '@/components/ErrorBoundary';
 import { BAR_GUTTER, LABEL, Medallion } from '@/components/passive-tree/chrome';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
 import Button, { buttonClass } from '@/components/ui/button';
@@ -145,16 +146,18 @@ function SharedTreeView({
                 ) : null}
 
                 <div className="min-h-0 flex-1">
-                    <PassiveTreeView
-                        editable={false}
-                        classId={classId}
-                        ascendancy={build.ascendId ?? null}
-                        allocation={allocation}
-                        showSearch
-                        showPointsCounter
-                        frameToken={data ? 1 : 0}
-                        className="h-full"
-                    />
+                    <PartBoundary part="passive tree" className="m-4">
+                        <PassiveTreeView
+                            editable={false}
+                            classId={classId}
+                            ascendancy={build.ascendId ?? null}
+                            allocation={allocation}
+                            showSearch
+                            showPointsCounter
+                            frameToken={data ? 1 : 0}
+                            className="h-full"
+                        />
+                    </PartBoundary>
                 </div>
             </div>
         </>

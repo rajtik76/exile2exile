@@ -4,6 +4,7 @@ import {
     useLiveGameVersion,
     versionedEyebrow,
 } from '@/components/build/GameVersion';
+import { PartBoundary } from '@/components/ErrorBoundary';
 import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
 import FilterPanel from '@/components/planner/FilterPanel';
 import type {
@@ -26,13 +27,14 @@ import { Panel } from '@/components/planner/ui/Panel';
 import { Eyebrow, Heading } from '@/components/planner/ui/Text';
 import { buttonClass } from '@/components/ui/button';
 import { ascendancySkillIds, itemSkillIds } from '@/lib/ascendancySkills';
+import { attempt } from '@/lib/brokenParts';
 import {
     classPortraitUrl,
     findAscendancy,
     useClassCatalog,
 } from '@/lib/classCatalog';
 import type { ModMap } from '@/lib/modLines';
-import { phaseEquipment } from '@/lib/phaseEquipment';
+import { usePhaseEquipment } from '@/lib/phaseEquipment';
 import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
 import {
     activeSectionKey,
@@ -141,15 +143,23 @@ export default function PlannerShow({
     const grantedSkills = useAscendancySkills(archive === null);
     const ascendancySkills = useMemo(
         () =>
-            ascendancySkillIds(
-                archive === null ? grantedSkills : null,
-                ascendancy,
-                section.tree.allocation,
+            attempt(
+                () =>
+                    ascendancySkillIds(
+                        archive === null ? grantedSkills : null,
+                        ascendancy,
+                        section.tree.allocation,
+                    ),
+                [],
             ),
         [archive, grantedSkills, ascendancy, section.tree.allocation],
     );
     const itemSkills = useMemo(
-        () => itemSkillIds(section.items.slots ?? {}, references),
+        () =>
+            attempt(
+                () => itemSkillIds(section.items.slots ?? {}, references),
+                new Set<string>(),
+            ),
         [section.items.slots, references],
     );
     const liveVersion = useLiveGameVersion();
@@ -235,7 +245,9 @@ export default function PlannerShow({
                                     className="mb-4"
                                 >
                                     <div className="max-w-3xl text-[var(--pl-text)]">
-                                        <RichText text={plan.description} />
+                                        <PartBoundary part="build description">
+                                            <RichText text={plan.description} />
+                                        </PartBoundary>
                                     </div>
                                 </Panel>
                             )}
@@ -243,21 +255,27 @@ export default function PlannerShow({
                             {archive ? (
                                 <ArchiveNotice slug={slug} />
                             ) : (
-                                <FilterPanel
-                                    themes={filterThemes}
-                                    strictness={filterStrictness}
-                                    categories={filterCategories}
-                                    buildSlug={slug}
-                                    phase={
-                                        mode === 'phases'
-                                            ? (plan.tabs.find(
-                                                  (tab) =>
-                                                      tab.id === activeTabId,
-                                              )?.label ?? null)
-                                            : null
-                                    }
+                                <PartBoundary
+                                    part="loot filter"
                                     className="mb-4"
-                                />
+                                >
+                                    <FilterPanel
+                                        themes={filterThemes}
+                                        strictness={filterStrictness}
+                                        categories={filterCategories}
+                                        buildSlug={slug}
+                                        phase={
+                                            mode === 'phases'
+                                                ? (plan.tabs.find(
+                                                      (tab) =>
+                                                          tab.id ===
+                                                          activeTabId,
+                                                  )?.label ?? null)
+                                                : null
+                                        }
+                                        className="mb-4"
+                                    />
+                                </PartBoundary>
                             )}
 
                             <CharacterLevelProvider
@@ -375,7 +393,7 @@ function ReadEquipment({
     stored: StoredPhaseEquipment[string] | undefined;
 }) {
     const treeData = useSettledTreeData();
-    const options = treeData !== null ? phaseEquipment(treeData, tree) : stored;
+    const options = usePhaseEquipment(treeData, tree, stored);
 
     return (
         <PlannerEquipment
@@ -432,27 +450,37 @@ function ReadSection({
 
     return (
         <Panel title={meta.label} collapsible overflowVisible>
-            {visual && <div className="mb-5">{visual}</div>}
+            {visual && (
+                <div className="mb-5">
+                    <PartBoundary part={meta.drawing}>{visual}</PartBoundary>
+                </div>
+            )}
 
             {showPriority && (
                 <div className="mb-4">
                     <p className="pl-text-sm mb-4 text-[var(--pl-muted)]">
                         {meta.hint}
                     </p>
-                    <TreeNotablePriority
-                        editable={false}
-                        priority={group.notablePriority ?? []}
-                        allocated={allocated}
-                        variantChoices={group.allocation?.variantChoices}
-                        build={build}
-                    />
-                    <QuestRewards ids={group.questRewards ?? []} />
+                    <PartBoundary part="list of notables">
+                        <TreeNotablePriority
+                            editable={false}
+                            priority={group.notablePriority ?? []}
+                            allocated={allocated}
+                            variantChoices={group.allocation?.variantChoices}
+                            build={build}
+                        />
+                    </PartBoundary>
+                    <PartBoundary part="list of quest rewards">
+                        <QuestRewards ids={group.questRewards ?? []} />
+                    </PartBoundary>
                 </div>
             )}
 
             {hasNotes && (
                 <div className="mt-4 text-[var(--pl-text)]">
-                    <RichText text={group.notes} />
+                    <PartBoundary part="notes">
+                        <RichText text={group.notes} />
+                    </PartBoundary>
                 </div>
             )}
 

@@ -6,6 +6,7 @@ import {
     useLiveGameVersion,
     versionedEyebrow,
 } from '@/components/build/GameVersion';
+import { PartBoundary } from '@/components/ErrorBoundary';
 import BuildClassGallery from '@/components/planner/BuildClassGallery';
 import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
 import DraftChoice from '@/components/planner/DraftChoice';
@@ -37,6 +38,7 @@ import {
     withoutLostSkills,
     withPhaseSkills,
 } from '@/lib/ascendancySkills';
+import { attempt } from '@/lib/brokenParts';
 import {
     ascendancyLabel,
     classPortraitUrl,
@@ -47,9 +49,9 @@ import { useLoadedGameData } from '@/lib/gameEra';
 import { savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
 import type { ModMap } from '@/lib/modLines';
-import { phaseEquipment } from '@/lib/phaseEquipment';
+import { usePhaseEquipment } from '@/lib/phaseEquipment';
 import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
-import { itemModIds, itemReferences, phaseItems } from '@/lib/planItems';
+import { namedByItems, phaseItems } from '@/lib/planItems';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
     activeSectionKey,
@@ -295,10 +297,18 @@ function PlannerEdit({
         }
 
         return ({ build, sections }, key) =>
-            ascendancySkillIds(
-                grantedSkills,
-                findAscendancy(classes, build.className, build.ascendId),
-                sections[key]?.tree.allocation,
+            attempt(
+                () =>
+                    ascendancySkillIds(
+                        grantedSkills,
+                        findAscendancy(
+                            classes,
+                            build.className,
+                            build.ascendId,
+                        ),
+                        sections[key]?.tree.allocation,
+                    ),
+                [],
             );
     }, [classes, classesFailed, grantedSkills, skillsMissed]);
 
@@ -381,17 +391,17 @@ function PlannerEdit({
             ),
         ];
 
-        const items = Object.values(sections).flatMap(phaseItems);
+        const named = namedByItems(Object.values(sections).flatMap(phaseItems));
         const gemRefs = Object.values(sections).flatMap((section) =>
             (section.gems?.groups ?? []).flatMap((group) => group.gems),
         );
 
         resolveReferences([
             ...collectTokens(texts),
-            ...items.flatMap(itemReferences),
+            ...named.references,
             ...gemRefs,
         ]);
-        resolveMods(items.flatMap(itemModIds));
+        resolveMods(named.modIds);
     }, [data, resolveReferences, resolveMods]);
 
     // The tree once its own section has loaded it: reading it here must not start
@@ -411,19 +421,24 @@ function PlannerEdit({
         currentSection.tree.allocation,
         sectionFor(plan, sectionKey).tree.allocation,
     );
-    const equipment =
-        treeData !== null
-            ? phaseEquipment(treeData, currentSection.tree)
-            : {
-                  weaponSets:
-                      thirdWeaponSets.includes(sectionKey) && savedTree
-                          ? (3 as const)
-                          : (2 as const),
-                  thirdRing: thirdRings.includes(sectionKey) && savedTree,
-                  charmSlots: 0,
-                  offHandRules: [],
-                  ...(savedTree && phaseEquipments[sectionKey]),
-              };
+    const storedThirdSet = savedTree && thirdWeaponSets.includes(sectionKey);
+    const storedThirdRing = savedTree && thirdRings.includes(sectionKey);
+    const storedOptions = savedTree ? phaseEquipments[sectionKey] : undefined;
+    const storedEquipment = useMemo(
+        () => ({
+            weaponSets: storedThirdSet ? (3 as const) : (2 as const),
+            thirdRing: storedThirdRing,
+            charmSlots: 0,
+            offHandRules: [],
+            ...storedOptions,
+        }),
+        [storedThirdSet, storedThirdRing, storedOptions],
+    );
+    const equipment = usePhaseEquipment(
+        treeData,
+        currentSection.tree,
+        storedEquipment,
+    );
 
     // The chosen class/ascendancy drives the gallery gate, the header label and the
     // faded backdrop, and the portrait is the game's own centre art. The display name
@@ -442,7 +457,11 @@ function PlannerEdit({
         build.ascendId,
     );
     const itemSkills = useMemo(
-        () => itemSkillIds(currentSection.items.slots ?? {}, refMap),
+        () =>
+            attempt(
+                () => itemSkillIds(currentSection.items.slots ?? {}, refMap),
+                new Set<string>(),
+            ),
         [currentSection.items.slots, refMap],
     );
     // The skills the ascendancy gives each shown phase, which its gems then have.
@@ -974,18 +993,25 @@ function PlannerEdit({
                                             title="Build description"
                                             collapsible
                                         >
-                                            <MarkdownField
-                                                value={data.description}
-                                                onChange={(description) =>
-                                                    setPlanData((previous) => ({
-                                                        ...previous,
-                                                        description,
-                                                    }))
-                                                }
-                                                placeholder="What is this build about? Playstyle, goals, who it's for…"
-                                                rows={4}
-                                                maxLength={20000}
-                                            />
+                                            <PartBoundary
+                                                part="description field"
+                                                resetKey={data.description}
+                                            >
+                                                <MarkdownField
+                                                    value={data.description}
+                                                    onChange={(description) =>
+                                                        setPlanData(
+                                                            (previous) => ({
+                                                                ...previous,
+                                                                description,
+                                                            }),
+                                                        )
+                                                    }
+                                                    placeholder="What is this build about? Playstyle, goals, who it's for…"
+                                                    rows={4}
+                                                    maxLength={20000}
+                                                />
+                                            </PartBoundary>
                                             {formErrors.description && (
                                                 <p className="pl-text-sm mt-2 text-[var(--pl-danger-lit)]">
                                                     {formErrors.description}

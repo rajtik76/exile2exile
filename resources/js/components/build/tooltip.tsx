@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { withAssetVersion } from '@/lib/assetVersion';
 import type { ReferenceSprite } from '@/lib/planReferences';
 import { splitNumberedText } from './tooltipText';
@@ -284,7 +285,16 @@ export function CursorTooltip({
             className={`fixed z-[220] w-max max-w-[min(32rem,88vw)] min-w-[min(26rem,88vw)] ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={{ left, top }}
         >
-            {children}
+            <ErrorBoundary
+                part="tooltip"
+                fallback={() => (
+                    <p className="notice notice-bad w-fit px-4 py-3 text-[17px]">
+                        This tooltip could not be drawn.
+                    </p>
+                )}
+            >
+                {children}
+            </ErrorBoundary>
         </div>,
         document.body,
     );

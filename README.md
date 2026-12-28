@@ -81,6 +81,13 @@ same filter with the price highlights only.
 - Builds from an older game version stay readable on the data of that version and
   can be converted to the current one (see [Game eras](#game-eras)).
 
+### When something breaks
+
+An item, a gem or a whole section that cannot be drawn never takes the page down:
+a short message stands in its place and the rest of the build stays. The browser
+sends the error to `POST /api/client-errors`, which passes it on to the error
+tracker with the page, the part and the game patch.
+
 ### Patch alerts
 
 An RSS feed at `/patches.rss` lists the detected PoE2 patches.

@@ -5,7 +5,7 @@ export default function Privacy() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Privacy Policy" updated="2026-12-26">
+        <LegalPage backdrop title="Privacy Policy" updated="2026-12-28">
             <LegalSection heading="The short version">
                 <p>
                     {appName} is a free, fan-made tool with no accounts. I
@@ -53,8 +53,11 @@ export default function Privacy() {
                     the site secure and prevent abuse.
                 </p>
                 <p>
-                    <strong>Error reports.</strong> When something breaks, the
-                    error is sent to my own error tracker so I can fix it. These
+                    <strong>Error reports.</strong> When something breaks, on my
+                    server or in your browser while it draws a page, the error
+                    is sent to my own error tracker so I can fix it. A report
+                    from your browser says which page and which part of it
+                    failed, on which game patch, and the browser you use. These
                     reports leave out personal data such as your IP address.
                 </p>
             </LegalSection>

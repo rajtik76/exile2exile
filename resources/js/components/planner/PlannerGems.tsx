@@ -1,8 +1,10 @@
 import { panelSkills } from '@poe2-toolkit/gem-core';
+import type { SkillSlot } from '@poe2-toolkit/gem-core';
 import { DEFAULT_TEXTS, SkillPanelView } from '@poe2-toolkit/skillpanel-react';
 import type { SkillPanelTarget } from '@poe2-toolkit/skillpanel-react';
 import { buildScene } from '@poe2-toolkit/skillpanel-scene';
 import type {
+    PanelLayout,
     PanelSlot,
     SceneRow,
     SkillPanelScene,
@@ -10,6 +12,7 @@ import type {
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { PartBoundary } from '@/components/ErrorBoundary';
 import GemValueFields from '@/components/planner/GemValueFields';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
@@ -24,6 +27,7 @@ import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useWidth } from '@/hooks/use-width';
 import { ascendancyGroups } from '@/lib/ascendancySkills';
 import type { Ascendancy } from '@/lib/ascendancySkills';
+import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
 import {
     excludedSkillIds,
     gemGroupId,
@@ -34,7 +38,7 @@ import { gemValues } from '@/lib/gemValues';
 import type { GemValues } from '@/lib/gemValues';
 import { NOTICE_TOAST } from '@/lib/noticeToast';
 import { refKey } from '@/lib/planReferences';
-import type { PlanReference } from '@/lib/planReferences';
+import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import {
     CHARACTER,
     isOverSocketLimit,
@@ -51,6 +55,7 @@ import {
     withSocketedSkillSwapped,
     withSupportsSwapped,
 } from '@/lib/skillSlots';
+import type { SkillSlotData } from '@/lib/skillSlots';
 import {
     tooltipArtUrl,
     useGrantedSkillSockets,
@@ -144,95 +149,69 @@ export default function PlannerGems({
         () => ascendancyGroups(groups, ascendancySkills, map),
         [groups, ascendancySkills, map],
     );
-    const data = useMemo(
-        () => skillSlotData(groups, map, limits, character),
-        [groups, map, limits, character],
-    );
-    const slots = useMemo(() => skillSlots(groups, data), [groups, data]);
-
-    const scene = useMemo((): SkillPanelScene | null => {
-        if (!layout) {
-            return null;
-        }
-
-        const shown = slots.map((skill, index): PanelSlot => {
-            const isCollapsed = collapsed.has(groups[index].id);
-
-            return skill
-                ? { skill, collapsed: isCollapsed }
-                : { skill: null, collapsed: isCollapsed };
-        });
-        const built = buildScene(
-            { ...data, layout },
-            editable
-                ? withFreeSlot(shown).map((slot) => slot ?? { skill: null })
-                : shown,
-            {
-                character: {
-                    ...CHARACTER,
-                    level: characterLevel ?? CHARACTER.level,
-                },
-                ...MOVE_GRANTED,
-            },
-        );
-
-        return {
-            ...built,
-            // The plan has no attributes to count the capacity from.
-            capacity: { ...built.capacity, counts: null },
-            rows: built.rows.map((row) => ({
-                ...row,
-                ...(ascendancy !== null &&
-                    fixedGroups.has(row.index) &&
-                    withOrigin(row, ascendancy.name)),
-                // An icon standing in for the skill's item art is on the row already, and
-                // too square for its own socket.
-                socket: {
-                    ...row.socket,
-                    pieces: row.socket.pieces.filter(
-                        ({ image }) =>
-                            !row.skill ||
-                            image !== data.gems[row.skill.gem]?.icon,
+    // The window is drawn whole: a gem that breaks it is drawn as one the data does not
+    // know, so every other gem keeps its place.
+    const {
+        drawn: { known, data, slots, scene, skills },
+        broken,
+    } = useMemo(
+        () =>
+            withoutBroken(
+                [
+                    ...new Set(
+                        groups.flatMap(({ gems }) => gems.map(({ id }) => id)),
                     ),
-                },
-                supports: row.supports.map((socket) => ({
-                    ...socket,
-                    // A support the data lacks stays marked: it has no art to show.
-                    problem:
-                        socket.support && !data.gems[socket.support]
-                            ? socket.problem
-                            : (judged(
-                                  data,
-                                  [row.skill?.gem, socket.support],
-                                  socket.problem,
-                              ) ??
-                              (isOverSocketLimit(
-                                  data,
-                                  row.skill?.gem,
-                                  socket.index,
-                              )
-                                  ? 'no-socket'
-                                  : null)),
-                })),
-            })),
-        };
-    }, [
-        layout,
-        slots,
-        collapsed,
-        groups,
-        data,
-        editable,
-        characterLevel,
-        ascendancy,
-        fixedGroups,
-    ]);
+                ],
+                (leftOut) => {
+                    const known = withoutGems(map, leftOut);
+                    const data = skillSlotData(
+                        groups,
+                        known,
+                        limits,
+                        character,
+                    );
+                    const slots = skillSlots(groups, data);
 
-    // What a support's tooltip lists as supportable, a meta gem's own skills with it.
-    const skills = useMemo(
-        () => slots.flatMap((slot) => (slot ? panelSkills(data, slot) : [])),
-        [slots, data],
+                    return {
+                        known,
+                        data,
+                        slots,
+                        scene:
+                            layout &&
+                            panelScene({
+                                layout,
+                                slots,
+                                data,
+                                groups,
+                                collapsed,
+                                editable,
+                                characterLevel,
+                                ascendancy,
+                                fixedGroups,
+                            }),
+                        // What a support's tooltip lists as supportable, a meta gem's
+                        // own skills with it.
+                        skills: slots.flatMap((slot) =>
+                            slot ? panelSkills(data, slot) : [],
+                        ),
+                    };
+                },
+            ),
+        [
+            groups,
+            map,
+            limits,
+            character,
+            layout,
+            collapsed,
+            editable,
+            characterLevel,
+            ascendancy,
+            fixedGroups,
+        ],
     );
+
+    useBrokenReport('gem', broken);
 
     const nameOf = (id: string): string => map[refKey('gem', id)]?.name ?? id;
 
@@ -337,7 +316,7 @@ export default function PlannerGems({
     ): string | null {
         const withPicked = skillSlotData(
             groups,
-            map,
+            known,
             limits,
             character,
             reference,
@@ -559,86 +538,105 @@ export default function PlannerGems({
                 )}
             </div>
 
-            {editable && selected && selectedGem && (
-                <SelectedGem
-                    key={`${selected.group}:${selected.gem}`}
-                    name={nameOf(selectedGem.id)}
-                    details={isSheet ? details(selectedGem) : undefined}
-                    values={
-                        <GemValueFields
-                            slot={selectedGem}
-                            reference={map[refKey('gem', selectedGem.id)]}
-                            // The gem stays picked while its values are typed.
-                            onChange={(slot) =>
-                                onChange?.(
-                                    withGemSet(
-                                        groups,
-                                        selected.group,
-                                        selected.gem,
-                                        slot,
-                                    ),
-                                )
-                            }
-                        />
-                    }
-                    destinations={destinations(selected)}
-                    removeLabel={selected.gem === 0 ? 'Remove skill' : 'Remove'}
-                    fixedBy={
-                        selected.gem === 0 && fixedGroups.has(selected.group)
-                            ? ascendancy?.name
-                            : undefined
-                    }
-                    held={picker !== null}
-                    onChange={(anchor) => {
-                        // The sheet makes way for the picker, which opens by the gem itself.
-                        setPicker({
-                            group: selected.group,
-                            gem: selected.gem,
-                            anchor: isSheet ? selected.anchor : anchor,
-                        });
+            {broken.size > 0 && (
+                <ul className="pl-text-sm w-full text-mist">
+                    {[...broken.keys()].map((id) => (
+                        <li key={id}>
+                            {nameOf(id)} could not be drawn, and the error has
+                            been sent to me.
+                        </li>
+                    ))}
+                </ul>
+            )}
 
-                        if (isSheet) {
-                            deselect();
+            {editable && selected && selectedGem && (
+                <PartBoundary part="picked gem" resetKey={selected}>
+                    <SelectedGem
+                        key={`${selected.group}:${selected.gem}`}
+                        name={nameOf(selectedGem.id)}
+                        details={isSheet ? details(selectedGem) : undefined}
+                        values={
+                            <GemValueFields
+                                slot={selectedGem}
+                                reference={map[refKey('gem', selectedGem.id)]}
+                                // The gem stays picked while its values are typed.
+                                onChange={(slot) =>
+                                    onChange?.(
+                                        withGemSet(
+                                            groups,
+                                            selected.group,
+                                            selected.gem,
+                                            slot,
+                                        ),
+                                    )
+                                }
+                            />
                         }
-                    }}
-                    onRemove={() =>
-                        change(
-                            selected.gem === 0
-                                ? groups.filter(
-                                      (_, index) => index !== selected.group,
-                                  )
-                                : withGemRemoved(
-                                      groups,
-                                      selected.group,
-                                      selected.gem,
-                                  ),
-                        )
-                    }
-                    onClose={deselect}
-                />
+                        destinations={destinations(selected)}
+                        removeLabel={
+                            selected.gem === 0 ? 'Remove skill' : 'Remove'
+                        }
+                        fixedBy={
+                            selected.gem === 0 &&
+                            fixedGroups.has(selected.group)
+                                ? ascendancy?.name
+                                : undefined
+                        }
+                        held={picker !== null}
+                        onChange={(anchor) => {
+                            // The sheet makes way for the picker, which opens by the gem itself.
+                            setPicker({
+                                group: selected.group,
+                                gem: selected.gem,
+                                anchor: isSheet ? selected.anchor : anchor,
+                            });
+
+                            if (isSheet) {
+                                deselect();
+                            }
+                        }}
+                        onRemove={() =>
+                            change(
+                                selected.gem === 0
+                                    ? groups.filter(
+                                          (_, index) =>
+                                              index !== selected.group,
+                                      )
+                                    : withGemRemoved(
+                                          groups,
+                                          selected.group,
+                                          selected.gem,
+                                      ),
+                            )
+                        }
+                        onClose={deselect}
+                    />
+                </PartBoundary>
             )}
 
             {editable && picker && (
-                <ReferencePicker
-                    lockType="gem"
-                    gemKind={pickedKind(picker)}
-                    excludeIds={
-                        picker.gem === 0
-                            ? excludedSkillIds(groups, picker.group)
-                            : undefined
-                    }
-                    refusal={
-                        picker.gem === 0
-                            ? undefined
-                            : (reference) => refusal(picker, reference)
-                    }
-                    // A meta gem's socket takes skills too: far more to search.
-                    minQuery={pickedKind(picker) === undefined ? 2 : 1}
-                    anchorEl={picker.anchor}
-                    placeholder="Find a gem…"
-                    onPick={(reference) => setGem(picker, reference)}
-                    onClose={() => setPicker(null)}
-                />
+                <PartBoundary part="gem picker" resetKey={picker}>
+                    <ReferencePicker
+                        lockType="gem"
+                        gemKind={pickedKind(picker)}
+                        excludeIds={
+                            picker.gem === 0
+                                ? excludedSkillIds(groups, picker.group)
+                                : undefined
+                        }
+                        refusal={
+                            picker.gem === 0
+                                ? undefined
+                                : (reference) => refusal(picker, reference)
+                        }
+                        // A meta gem's socket takes skills too: far more to search.
+                        minQuery={pickedKind(picker) === undefined ? 2 : 1}
+                        anchorEl={picker.anchor}
+                        placeholder="Find a gem…"
+                        onPick={(reference) => setGem(picker, reference)}
+                        onClose={() => setPicker(null)}
+                    />
+                </PartBoundary>
             )}
         </div>
     );
@@ -721,6 +719,100 @@ export default function PlannerGems({
             ),
         ];
     }
+}
+
+/** The references without the gems of these ids. */
+function withoutGems(
+    map: ReferenceMap,
+    ids: ReadonlySet<string>,
+): ReferenceMap {
+    return ids.size === 0
+        ? map
+        : Object.fromEntries(
+              Object.entries(map).filter(
+                  ([, { type, id }]) => type !== 'gem' || !ids.has(id),
+              ),
+          );
+}
+
+/** The window's scene: the groups as its rows, marked by the rules the plan goes by. */
+function panelScene({
+    layout,
+    slots,
+    data,
+    groups,
+    collapsed,
+    editable,
+    characterLevel,
+    ascendancy,
+    fixedGroups,
+}: {
+    layout: PanelLayout;
+    slots: readonly SkillSlot[];
+    data: SkillSlotData;
+    groups: readonly GemGroup[];
+    collapsed: ReadonlySet<string>;
+    editable: boolean;
+    characterLevel: number | null;
+    ascendancy: Ascendancy | null;
+    fixedGroups: ReadonlySet<number>;
+}): SkillPanelScene {
+    const shown = slots.map((skill, index): PanelSlot => {
+        const isCollapsed = collapsed.has(groups[index].id);
+
+        return skill
+            ? { skill, collapsed: isCollapsed }
+            : { skill: null, collapsed: isCollapsed };
+    });
+    const built = buildScene(
+        { ...data, layout },
+        editable
+            ? withFreeSlot(shown).map((slot) => slot ?? { skill: null })
+            : shown,
+        {
+            character: {
+                ...CHARACTER,
+                level: characterLevel ?? CHARACTER.level,
+            },
+            ...MOVE_GRANTED,
+        },
+    );
+
+    return {
+        ...built,
+        // The plan has no attributes to count the capacity from.
+        capacity: { ...built.capacity, counts: null },
+        rows: built.rows.map((row) => ({
+            ...row,
+            ...(ascendancy !== null &&
+                fixedGroups.has(row.index) &&
+                withOrigin(row, ascendancy.name)),
+            // An icon standing in for the skill's item art is on the row already, and
+            // too square for its own socket.
+            socket: {
+                ...row.socket,
+                pieces: row.socket.pieces.filter(
+                    ({ image }) =>
+                        !row.skill || image !== data.gems[row.skill.gem]?.icon,
+                ),
+            },
+            supports: row.supports.map((socket) => ({
+                ...socket,
+                // A support the data lacks stays marked: it has no art to show.
+                problem:
+                    socket.support && !data.gems[socket.support]
+                        ? socket.problem
+                        : (judged(
+                              data,
+                              [row.skill?.gem, socket.support],
+                              socket.problem,
+                          ) ??
+                          (isOverSocketLimit(data, row.skill?.gem, socket.index)
+                              ? 'no-socket'
+                              : null)),
+            })),
+        })),
+    };
 }
 
 /** How far the name and what gives the skill sit from the middle of the row's head, in reference pixels. */

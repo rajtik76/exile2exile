@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import PlannerGems from '@/components/planner/PlannerGems';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
+import { refKey } from '@/lib/planReferences';
+import type { PlanReference } from '@/lib/planReferences';
 
 const panelLayout = vi.fn();
 
@@ -41,4 +43,39 @@ test('names the gems while the window cannot load, its data older than it', () =
     expect(screen.getByRole('status').textContent).toContain('not available');
     expect(screen.getByText('Arc')).toBeTruthy();
     expect(container.querySelector('[aria-busy]')).toBeNull();
+});
+
+test('a gem that cannot be drawn is named, and the others stay', () => {
+    panelLayout.mockReturnValue({ data: null, missed: true });
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response())),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const broken = {
+        type: 'gem',
+        id: 'Broken',
+        name: 'Broken Gem',
+        gem: { ascendancies: 'none' },
+    } as unknown as PlanReference;
+
+    render(
+        <ReferencesProvider map={{ [refKey('gem', 'Broken')]: broken }}>
+            <PlannerGems
+                editable={false}
+                groups={[
+                    { id: 'g1', gems: [{ type: 'gem', id: 'Arc' }] },
+                    { id: 'g2', gems: [{ type: 'gem', id: 'Broken' }] },
+                ]}
+            />
+        </ReferencesProvider>,
+    );
+
+    expect(screen.getByText('Arc')).toBeTruthy();
+    expect(screen.getByText(/Broken Gem could not be drawn/)).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });

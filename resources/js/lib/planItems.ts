@@ -1,3 +1,4 @@
+import { attempt } from '@/lib/brokenParts';
 import { enchantRefs } from '@/lib/itemTooltip';
 import type { RefType } from '@/lib/planReferences';
 import type { ItemPlan, PlanSection } from '@/types/planner';
@@ -38,4 +39,17 @@ export function itemModIds(item: ItemPlan): string[] {
         ...item.stats,
         ...(item.jewels ?? []).flatMap((jewel) => jewel?.stats ?? []),
     ].flatMap((stat) => (stat.modId ? [stat.modId] : []));
+}
+
+/** What the items name and the mods they roll, without those of an item that cannot be read. */
+export function namedByItems(items: readonly ItemPlan[]): {
+    references: { type: RefType; id: string }[];
+    modIds: string[];
+} {
+    return {
+        references: items.flatMap((item) =>
+            attempt(() => itemReferences(item), []),
+        ),
+        modIds: items.flatMap((item) => attempt(() => itemModIds(item), [])),
+    };
 }

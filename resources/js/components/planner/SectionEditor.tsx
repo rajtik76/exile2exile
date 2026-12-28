@@ -1,3 +1,4 @@
+import { PartBoundary } from '@/components/ErrorBoundary';
 import MarkdownField from '@/components/planner/MarkdownField';
 import QuestRewards from '@/components/planner/QuestRewards';
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
@@ -31,41 +32,62 @@ export default function SectionEditor({
 
     return (
         <Panel title={meta.label} collapsible overflowVisible>
-            {visual && <div className="mb-5">{visual}</div>}
+            {visual && (
+                <div className="mb-5">
+                    <PartBoundary
+                        part={meta.drawing}
+                        // What the visual draws of each section, not the notes beside it.
+                        resetKey={
+                            group.allocation ?? group.slots ?? group.groups
+                        }
+                    >
+                        {visual}
+                    </PartBoundary>
+                </div>
+            )}
 
             {isTree && (
                 <div className="mb-4">
                     <p className="pl-text-sm mb-4 text-[var(--pl-muted)]">
                         {meta.hint}
                     </p>
-                    <TreeNotablePriority
-                        editable
-                        build={build}
-                        priority={group.notablePriority ?? []}
-                        allocated={group.allocation?.allocated ?? []}
-                        variantChoices={group.allocation?.variantChoices}
-                        onChange={(notablePriority) =>
-                            onChange({ ...group, notablePriority })
-                        }
-                    />
-                    <QuestRewards
-                        ids={group.questRewards ?? []}
-                        onChange={(questRewards) =>
-                            onChange({ ...group, questRewards })
-                        }
-                    />
+                    <PartBoundary
+                        part="list of notables"
+                        resetKey={group.allocation}
+                    >
+                        <TreeNotablePriority
+                            editable
+                            build={build}
+                            priority={group.notablePriority ?? []}
+                            allocated={group.allocation?.allocated ?? []}
+                            variantChoices={group.allocation?.variantChoices}
+                            onChange={(notablePriority) =>
+                                onChange({ ...group, notablePriority })
+                            }
+                        />
+                    </PartBoundary>
+                    <PartBoundary part="list of quest rewards">
+                        <QuestRewards
+                            ids={group.questRewards ?? []}
+                            onChange={(questRewards) =>
+                                onChange({ ...group, questRewards })
+                            }
+                        />
+                    </PartBoundary>
                 </div>
             )}
 
             <div className="mt-4">
-                <MarkdownField
-                    label="Notes"
-                    value={group.notes}
-                    onChange={(notes) => onChange({ ...group, notes })}
-                    placeholder={`Anything about ${meta.label.toLowerCase()} worth noting…`}
-                    rows={3}
-                    maxLength={20000}
-                />
+                <PartBoundary part="notes field" resetKey={group.notes}>
+                    <MarkdownField
+                        label="Notes"
+                        value={group.notes}
+                        onChange={(notes) => onChange({ ...group, notes })}
+                        placeholder={`Anything about ${meta.label.toLowerCase()} worth noting…`}
+                        rows={3}
+                        maxLength={20000}
+                    />
+                </PartBoundary>
             </div>
         </Panel>
     );

@@ -1,7 +1,8 @@
 import type { TreeData } from '@poe2-toolkit/tree-core';
+import { renderHook } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { emptyAllocation } from '@/lib/planner';
-import { phaseEquipment } from './phaseEquipment';
+import { phaseEquipment, usePhaseEquipment } from './phaseEquipment';
 
 const treeData = {
     nodes: {
@@ -52,4 +53,22 @@ test('a keystone a jewel gives counts only from an allocated socket', () => {
 
     expect(rules([5])).toEqual(['giantsBlood']);
     expect(rules([])).toEqual([]);
+});
+
+test("a change to the phase's notes keeps what its gear may use the same object", () => {
+    const group = { notes: '', allocation: emptyAllocation() };
+    const { result, rerender } = renderHook(
+        (tree: typeof group) => usePhaseEquipment(treeData, tree, null),
+        { initialProps: group },
+    );
+    const before = result.current;
+
+    rerender({ ...group, notes: 'typed' });
+    expect(result.current).toBe(before);
+
+    rerender({
+        ...group,
+        allocation: { ...emptyAllocation(), allocated: [1] },
+    });
+    expect(result.current?.charmSlots).toBe(1);
 });

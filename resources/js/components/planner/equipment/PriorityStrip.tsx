@@ -5,6 +5,7 @@ import { toDisplayItem } from '@/components/planner/equipment/displayItem';
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
 import { useMods } from '@/components/planner/ModsContext';
 import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import type { ModMap } from '@/lib/modLines';
 import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import type { ItemPlan } from '@/types/planner';
@@ -120,16 +121,24 @@ export default function PriorityStrip({
             {/* Portalled cursor tooltip - same card as the paper-doll, never clipped. */}
             {active && activeEntry && (
                 <CursorTooltip x={active.x} y={active.y}>
-                    <ItemCard
-                        item={toDisplayItem(
-                            activeEntry.slot,
-                            activeEntry.item,
-                            map,
-                            mods,
-                        )}
-                    />
+                    <StripCard {...activeEntry} map={map} mods={mods} />
                 </CursorTooltip>
             )}
         </div>
     );
+}
+
+/** Read inside the tooltip's boundary: an item that cannot be read costs its card alone. */
+function StripCard({
+    slot,
+    item,
+    map,
+    mods,
+}: {
+    slot: SlotDef;
+    item: ItemPlan;
+    map: ReferenceMap;
+    mods: ModMap;
+}) {
+    return <ItemCard item={toDisplayItem(slot, item, map, mods)} />;
 }

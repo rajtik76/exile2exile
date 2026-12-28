@@ -1,4 +1,5 @@
 import { SpriteIcon } from '@/components/build/tooltip';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import ReferenceTooltip, {
     accentColor,
@@ -20,8 +21,25 @@ export default function RefChip({
     const properties = node?.properties ?? {};
     const type = String(properties.reftype ?? '');
     const id = String(properties.refid ?? '');
-    const fallbackName = String(properties.refname ?? '');
+    const name = String(properties.refname ?? '');
 
+    return (
+        // A chip that fails leaves its name in the sentence.
+        <ErrorBoundary part={`${type} ${id}`} fallback={() => name || id}>
+            <Chip type={type} id={id} fallbackName={name} />
+        </ErrorBoundary>
+    );
+}
+
+function Chip({
+    type,
+    id,
+    fallbackName,
+}: {
+    type: string;
+    id: string;
+    fallbackName: string;
+}) {
     const { map } = useReferences();
     const reference = map[refKey(type, id)];
 

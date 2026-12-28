@@ -566,20 +566,29 @@ export const SECTION_KEYS: SectionKey[] = ['items', 'gems', 'tree'];
 /** Human labels + helper copy for each content group, shared by editor and viewer. */
 export const SECTION_META: Record<
     SectionKey,
-    { label: string; hint: string; priorityLabel: string }
+    {
+        label: string;
+        /** What the section draws, in a sentence: "The equipment could not be drawn". */
+        drawing: string;
+        hint: string;
+        priorityLabel: string;
+    }
 > = {
     items: {
         label: 'Items & Runes',
+        drawing: 'equipment',
         hint: 'Gear and runes to aim for. Order is priority - top item first.',
         priorityLabel: 'get',
     },
     gems: {
         label: 'Gems',
+        drawing: 'skills window',
         hint: 'Skill and support gems. Order is the levelling priority.',
         priorityLabel: 'level',
     },
     tree: {
         label: 'Passive tree',
+        drawing: 'passive tree',
         hint: 'Notables and keystones. Order is which to take first.',
         priorityLabel: 'take',
     },

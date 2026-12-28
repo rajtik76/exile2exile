@@ -2,8 +2,10 @@ import { jewelSocketProblem } from '@poe2-toolkit/tree-core';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { lazy, Suspense, useState } from 'react';
 import type { ReactNode } from 'react';
+import { PartBoundary } from '@/components/ErrorBoundary';
 import type { JewelEditing } from '@/components/passive-tree/PassiveTreeView';
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
+import Button from '@/components/ui/button';
 import { BASIC_JEWEL_SLOT, JEWEL_SLOT, TREE_JEWEL_SLOT } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
 
@@ -62,20 +64,31 @@ export function useTreeJewels({
         },
         jewelEditor:
             socket !== null ? (
-                <Suspense fallback={null}>
-                    <TreeJewelEditor
-                        key={socket}
-                        jewel={jewels[socket]}
-                        others={allocated.flatMap((node) =>
-                            node !== socket && jewels[node]
-                                ? [jewels[node]]
-                                : [],
-                        )}
-                        slot={socketSlot(data, socket)}
-                        onSave={(jewel) => setJewel(socket, jewel)}
-                        onClose={() => setSocket(null)}
-                    />
-                </Suspense>
+                <PartBoundary
+                    part="jewel editor"
+                    resetKey={socket}
+                    className="fixed inset-x-4 bottom-4 z-[200] mx-auto max-w-2xl"
+                    action={
+                        <Button size="sm" onClick={() => setSocket(null)}>
+                            Close
+                        </Button>
+                    }
+                >
+                    <Suspense fallback={null}>
+                        <TreeJewelEditor
+                            key={socket}
+                            jewel={jewels[socket]}
+                            others={allocated.flatMap((node) =>
+                                node !== socket && jewels[node]
+                                    ? [jewels[node]]
+                                    : [],
+                            )}
+                            slot={socketSlot(data, socket)}
+                            onSave={(jewel) => setJewel(socket, jewel)}
+                            onClose={() => setSocket(null)}
+                        />
+                    </Suspense>
+                </PartBoundary>
             ) : null,
     };
 }

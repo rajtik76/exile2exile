@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { PartBoundary } from '@/components/ErrorBoundary';
 import LazyMount from '@/components/LazyMount';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
 import { PlannerControls } from '@/components/passive-tree/PlannerControls';
@@ -11,7 +12,7 @@ import DraftChoice from '@/components/planner/DraftChoice';
 import { ModsProvider } from '@/components/planner/ModsContext';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { useTreeJewels } from '@/components/planner/useTreeJewels';
-import { itemModIds, itemReferences, treeItems } from '@/lib/planItems';
+import { namedByItems, treeItems } from '@/lib/planItems';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { migrateTree } from '@/lib/treeMigration';
 import type { TreeMigration } from '@/lib/treeMigration';
@@ -210,10 +211,10 @@ function TreeEditor({
     const jewels = allocation?.jewels as TreeAllocation['jewels'] | undefined;
 
     useEffect(() => {
-        const items = treeItems(jewels);
+        const { references, modIds } = namedByItems(treeItems(jewels));
 
-        resolveReferences(items.flatMap(itemReferences));
-        resolveMods(items.flatMap(itemModIds));
+        resolveReferences(references);
+        resolveMods(modIds);
     }, [jewels, resolveReferences, resolveMods]);
 
     const { jewelEditing, jewelEditor } = useTreeJewels({
@@ -293,20 +294,26 @@ function TreeEditor({
                         </div>
                     }
                 >
-                    <PassiveTreeView
-                        editable
-                        classId={planner.classId}
-                        ascendancy={planner.ascendancy}
-                        allocation={planner.allocation}
-                        showSearch
-                        showPointsCounter
-                        onAllocationChange={planner.applyAllocation}
-                        jewelEditing={jewelEditing}
-                        onClearBuild={planner.clearBuild}
-                        onFullscreenChange={setFullscreen}
-                        frameToken={planner.frameToken}
-                        className="h-full"
-                    />
+                    <PartBoundary
+                        part="passive tree"
+                        resetKey={planner.allocation}
+                        className="m-4"
+                    >
+                        <PassiveTreeView
+                            editable
+                            classId={planner.classId}
+                            ascendancy={planner.ascendancy}
+                            allocation={planner.allocation}
+                            showSearch
+                            showPointsCounter
+                            onAllocationChange={planner.applyAllocation}
+                            jewelEditing={jewelEditing}
+                            onClearBuild={planner.clearBuild}
+                            onFullscreenChange={setFullscreen}
+                            frameToken={planner.frameToken}
+                            className="h-full"
+                        />
+                    </PartBoundary>
                 </LazyMount>
             </div>
 

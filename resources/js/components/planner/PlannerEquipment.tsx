@@ -1,5 +1,5 @@
 import { wornEquipment } from '@poe2-toolkit/paperdoll-core';
-import type { OffHandRule } from '@poe2-toolkit/paperdoll-core';
+import type { Equipment, OffHandRule } from '@poe2-toolkit/paperdoll-core';
 import { PaperdollView } from '@poe2-toolkit/paperdoll-react';
 import type {
     PaperdollSelection,
@@ -7,6 +7,7 @@ import type {
 } from '@poe2-toolkit/paperdoll-react';
 import { buildScene } from '@poe2-toolkit/paperdoll-scene';
 import type {
+    PaperdollScene,
     PaperdollSceneData,
     SceneOptions,
     SceneSlot,
@@ -15,6 +16,7 @@ import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
 import { useEffect, useMemo, useState } from 'react';
 import { dismissPinnedTooltip } from '@/components/build/ItemDisplay';
+import { PartBoundary } from '@/components/ErrorBoundary';
 import { useCharacterLevel } from '@/components/planner/CharacterLevelContext';
 import {
     emptyItem,
@@ -30,7 +32,9 @@ import { SLOT_CORNER_TOP } from '@/components/planner/equipment/style';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
+import Button from '@/components/ui/button';
 import { useWidth } from '@/hooks/use-width';
+import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import { wearerOf, withQualityType, withRawValues } from '@/lib/itemTooltip';
 import {
@@ -75,7 +79,19 @@ const HIDDEN_REASON: Record<string, string> = {
     unknown: 'its base is not known yet',
     'not-unlocked': 'the passive tree does not give this slot',
     'no-slot': 'the doll has no such slot',
+    broken: 'it could not be drawn, and the error has been sent to me',
 };
+
+const NO_RULES: readonly OffHandRule[] = [];
+
+/** The doll with the slots' items on it; no scene until its layout has loaded. */
+interface DrawnDoll {
+    slots: Record<string, ItemPlan>;
+    equipment: Equipment;
+    scene: PaperdollScene | null;
+    /** Off-hand slot keys a two-hander in their own set blocks, by the doll's rules. */
+    blockedOffhands: ReadonlySet<string | undefined>;
+}
 
 /** Whether Alt has been pressed on the page yet; it stays true once it has. */
 function useAltPressed(): boolean {
@@ -114,7 +130,7 @@ export default function PlannerEquipment({
     thirdWeaponSet = false,
     thirdRing = false,
     charmSlots = 0,
-    offHandRules = [],
+    offHandRules = NO_RULES,
 }: {
     slots: Record<string, ItemPlan>;
     editable: boolean;
@@ -161,33 +177,69 @@ export default function PlannerEquipment({
     const activeSet = sets.includes(selectedSet) ? selectedSet : 1;
     const showThirdRing = thirdRing || slots[THIRD_RING_SLOT.key] !== undefined;
 
-    const data: PaperdollSceneData | null = useMemo(
-        () =>
-            layout
-                ? { layout, ...equipmentData(Object.values(slots), map, mods) }
-                : null,
-        [layout, slots, map, mods],
-    );
-    const equipment = useMemo(
-        () => plannerEquipment(slots, map, mods, descriptions),
-        [slots, map, mods, descriptions],
-    );
-    const options: SceneOptions = {
-        weaponSets: sets.length === 3 ? 3 : 2,
-        thirdRing: showThirdRing,
-        charmSlots,
-        offHandRules,
-    };
-    const scene = data ? buildScene(data, equipment, activeSet, options) : null;
+    const setCount = sets.length === 3 ? 3 : 2;
 
-    // Off-hand slot keys a two-hander in their own set blocks, by the doll's rules.
-    const blockedOffhands = new Set(
-        data
-            ? wornEquipment(data, equipment, options)
-                  .slots.filter((slot) => slot.blocked)
-                  .map((slot) => PLANNER_SLOT[slot.id])
-            : [],
+    // The doll is drawn whole: an item that breaks it is left out, the others stay.
+    const { drawn, broken } = useMemo(
+        () =>
+            withoutBroken(Object.keys(slots), (leftOut): DrawnDoll => {
+                const kept = Object.fromEntries(
+                    Object.entries(slots).filter(([key]) => !leftOut.has(key)),
+                );
+
+                if (!layout) {
+                    return {
+                        slots: kept,
+                        equipment: {},
+                        scene: null,
+                        blockedOffhands: new Set(),
+                    };
+                }
+
+                const data: PaperdollSceneData = {
+                    layout,
+                    ...equipmentData(Object.values(kept), map, mods),
+                };
+                const equipment = plannerEquipment(
+                    kept,
+                    map,
+                    mods,
+                    descriptions,
+                );
+                const options: SceneOptions = {
+                    weaponSets: setCount,
+                    thirdRing: showThirdRing,
+                    charmSlots,
+                    offHandRules,
+                };
+
+                return {
+                    slots: kept,
+                    equipment,
+                    scene: buildScene(data, equipment, activeSet, options),
+                    blockedOffhands: new Set(
+                        wornEquipment(data, equipment, options)
+                            .slots.filter((slot) => slot.blocked)
+                            .map((slot) => PLANNER_SLOT[slot.id]),
+                    ),
+                };
+            }),
+        [
+            slots,
+            layout,
+            map,
+            mods,
+            descriptions,
+            setCount,
+            showThirdRing,
+            charmSlots,
+            offHandRules,
+            activeSet,
+        ],
     );
+    const { equipment, scene, blockedOffhands } = drawn;
+
+    useBrokenReport('item in slot', broken);
 
     function setItem(slotKey: string, item: ItemPlan): void {
         onChange?.({ ...slots, [slotKey]: item });
@@ -291,7 +343,7 @@ export default function PlannerEquipment({
 
     function overlay(slot: SceneSlot): React.ReactNode {
         const key = PLANNER_SLOT[slot.id];
-        const item = key ? slots[key] : undefined;
+        const item = key ? drawn.slots[key] : undefined;
 
         if (!key || !item || isEmptyItem(item) || slot.item === null) {
             return null;
@@ -342,7 +394,7 @@ export default function PlannerEquipment({
     // a view of the doll. A two-hander's blocked off-hand is left out of its own set.
     const orderedItems = ALL_EQUIPMENT_SLOTS.map((slot) => ({
         slot,
-        item: slots[slot.key],
+        item: drawn.slots[slot.key],
     }))
         .filter(
             (entry): entry is { slot: SlotDef; item: ItemPlan } =>
@@ -359,7 +411,8 @@ export default function PlannerEquipment({
     // doll can place.
     const hidden = scene
         ? [
-              ...Object.keys(slots).flatMap((key) =>
+              ...[...broken.keys()].map((key) => ({ key, reason: 'broken' })),
+              ...Object.keys(drawn.slots).flatMap((key) =>
                   SCENE_SLOT[key] && !(SCENE_SLOT[key] in equipment)
                       ? [{ key, reason: 'unknown' }]
                       : [],
@@ -389,7 +442,7 @@ export default function PlannerEquipment({
                         ]
                       : [],
               ),
-          ].filter(({ key }) => !isEmptyItem(slots[key]))
+          ].filter(({ key }) => broken.has(key) || !isEmptyItem(slots[key]))
         : [];
     // One line per slot label and reason: three charms read as one.
     const hiddenLines = [
@@ -463,29 +516,46 @@ export default function PlannerEquipment({
             )}
 
             {editable && openSlot && openDef && (
-                <SlotEditor
-                    slot={openDef}
-                    item={slots[openSlot] ?? emptyItem()}
-                    onChange={(next) => setItem(openSlot, next)}
-                    onClear={() => clearSlot(openSlot)}
-                    onClose={() => {
-                        const item = slots[openSlot];
+                <PartBoundary
+                    part="item editor"
+                    resetKey={openSlot}
+                    className="w-full"
+                    action={
+                        <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() => clearSlot(openSlot)}
+                        >
+                            Clear the slot
+                        </Button>
+                    }
+                >
+                    <SlotEditor
+                        slot={openDef}
+                        item={slots[openSlot] ?? emptyItem()}
+                        onChange={(next) => setItem(openSlot, next)}
+                        onClear={() => clearSlot(openSlot)}
+                        onClose={() => {
+                            const item = slots[openSlot];
 
-                        if (item && isEmptyItem(item)) {
-                            clearSlot(openSlot);
-                        }
+                            if (item && isEmptyItem(item)) {
+                                clearSlot(openSlot);
+                            }
 
-                        setOpenSlot(null);
-                    }}
-                />
+                            setOpenSlot(null);
+                        }}
+                    />
+                </PartBoundary>
             )}
 
             {orderedItems.length > 0 && (
-                <PriorityStrip
-                    items={orderedItems}
-                    map={map}
-                    onHover={setHoveredSlot}
-                />
+                <PartBoundary part="chase order" resetKey={slots}>
+                    <PriorityStrip
+                        items={orderedItems}
+                        map={map}
+                        onHover={setHoveredSlot}
+                    />
+                </PartBoundary>
             )}
         </div>
     );

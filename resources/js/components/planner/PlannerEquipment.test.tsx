@@ -358,3 +358,32 @@ test("an off-hand the main hand's weapon does not take is listed as not shown", 
         screen.getByText(/it does not go beside the main hand's weapon/),
     ).toBeTruthy();
 });
+
+test('an item that cannot be drawn leaves the others on the doll', () => {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response())),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { container } = doll({
+        slots: {
+            body: item('Test Cuirass'),
+            ring1: item('Test Ring', {
+                stats: null as unknown as ItemPlan['stats'],
+            }),
+        },
+    });
+
+    expect(
+        container.querySelector('[data-slot="BodyArmour1"] img'),
+    ).toBeTruthy();
+    expect(container.querySelector('[data-slot="Ring1"] img')).toBeNull();
+    expect(
+        screen.getByText(/is not shown: it could not be drawn/),
+    ).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});

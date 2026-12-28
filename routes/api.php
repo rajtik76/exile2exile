@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ClientErrorController;
 use App\Http\Controllers\GameDataReleaseController;
 use App\Http\Controllers\PatchSubscriberController;
 use Illuminate\Support\Facades\Route;
@@ -27,3 +28,11 @@ Route::middleware('throttle:20,1')->group(function (): void {
     Route::post('patch/subscribers/{subscriber}/verify', [PatchSubscriberController::class, 'verify']);
     Route::delete('patch/subscribers/{subscriber}', [PatchSubscriberController::class, 'destroy']);
 });
+
+// Errors of drawing a page, sent by the visitor's browser. Here and not among the web
+// routes: a tab left open past its session must still get its report through. Counted
+// apart: routes throttled without a prefix share one counter per IP, so reports of a
+// broken build would use up its author's saves.
+Route::post('client-errors', [ClientErrorController::class, 'store'])
+    ->middleware('throttle:20,1,client-errors')
+    ->name('client-errors.store');

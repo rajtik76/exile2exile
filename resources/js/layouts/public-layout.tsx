@@ -1,9 +1,11 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Logo, PAGE_BG } from '@/components/brand';
+import { PageBoundary } from '@/components/ErrorBoundary';
 import { ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
+import { reportedPage, ReportedPageContext } from '@/lib/errorReport';
 import { home } from '@/routes';
 import planner from '@/routes/planner';
 import makerWordmark from '../../images/brand/rajtmajer-wordmark-white.svg';
@@ -21,6 +23,8 @@ export default function PublicLayout({
 }) {
     const landing = useIsLanding();
     const capped = !useIsFullWindow();
+    const page = usePage();
+    const reported = useMemo(() => reportedPage(page), [page]);
 
     return (
         <div
@@ -28,7 +32,16 @@ export default function PublicLayout({
             style={{ background: PAGE_BG }}
         >
             <TopBar landing={landing} capped={capped} />
-            <main className="flex-1">{children}</main>
+            <main className="flex-1">
+                <ReportedPageContext value={reported}>
+                    {/* Another page is drawn afresh. */}
+                    <PageBoundary
+                        resetKey={`${reported.component} ${reported.path}`}
+                    >
+                        {children}
+                    </PageBoundary>
+                </ReportedPageContext>
+            </main>
             <Footer capped={capped} />
         </div>
     );
