@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Pob\Validation;
 
 use App\Pob\Data\BuildSnapshot;
+use App\Pob\Data\Loadout;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\Reference\BuildReference;
 use Throwable;
@@ -16,6 +17,9 @@ use Throwable;
  *
  * Decoding itself is part of validation - corrupt or unsupported data (a failed
  * decode) is just another way for a build to be invalid, never a 500.
+ *
+ * The build itself has to be valid; another loadout of its export that is not (an old
+ * league's tree kept beside the current one) is left out.
  */
 final readonly class BuildValidator
 {
@@ -36,14 +40,40 @@ final readonly class BuildValidator
 
         $snapshot = $snapshot->withQuestRewards($this->reference->questRewardNodeIds());
 
-        $errors = [
+        $errors = $this->errors($snapshot);
+
+        return $errors === []
+            ? BuildValidity::valid($this->withValidLoadouts($snapshot))
+            : BuildValidity::invalid($errors);
+    }
+
+    private function withValidLoadouts(BuildSnapshot $snapshot): BuildSnapshot
+    {
+        $loadouts = [];
+        $leftOut = $snapshot->leftOut;
+
+        foreach ($snapshot->loadouts as $loadout) {
+            $build = $loadout->build->withQuestRewards($this->reference->questRewardNodeIds());
+
+            if ($this->errors($build) === []) {
+                $loadouts[] = new Loadout($loadout->name, $loadout->active, $build);
+            } else {
+                $leftOut[] = "Loadout \"{$loadout->name}\": has passives or gems that are not in the current league";
+            }
+        }
+
+        return $snapshot->withLoadouts($loadouts, $leftOut);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function errors(BuildSnapshot $snapshot): array
+    {
+        return [
             ...$this->passiveNodeErrors($snapshot),
             ...$this->gemErrors($snapshot),
         ];
-
-        return $errors === []
-            ? BuildValidity::valid($snapshot)
-            : BuildValidity::invalid($errors);
     }
 
     /**

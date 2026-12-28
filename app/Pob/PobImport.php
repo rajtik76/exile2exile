@@ -8,6 +8,7 @@ use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\EquippedItem;
 use App\Pob\Data\Gem;
 use App\Pob\Data\GemGroup;
+use App\Pob\Data\Loadout;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\Uniques\PobItemVariants;
 use App\Pob\Uniques\TaggedLine;
@@ -114,18 +115,97 @@ final class PobImport implements BuildDecoder
         }
 
         $class = $this->characterClass((string) ($build['className'] ?? ''));
-        $jewelItems = $this->parseSocketedJewels($root, $spec);
+        $itemSet = $this->activeItemSet($root);
+        $skillSet = $this->activeSkillSet($root);
 
-        return new BuildSnapshot(
+        $active = $this->snapshot(
+            $root,
+            $spec,
+            $itemSet,
+            $skillSet,
             level: (int) ($build['level'] ?? 0),
             class: $class,
             ascendancy: $this->ascendancy($class, (string) ($build['ascendClassName'] ?? '')),
+        );
+
+        return $this->withLoadouts($active, $spec, new PobLoadouts($root, $spec, $itemSet, $skillSet), $root);
+    }
+
+    /**
+     * The build with every loadout of the export. One of another class or ascendancy is left
+     * out: a plan has one of each. The export names the ascendancy of the active tree alone,
+     * the others are known by GGG's id.
+     */
+    private function withLoadouts(BuildSnapshot $active, SimpleXMLElement $activeSpec, PobLoadouts $paired, SimpleXMLElement $root): BuildSnapshot
+    {
+        $class = self::specClass($activeSpec);
+        $ascendancy = self::specAscendancy($activeSpec);
+        $loadouts = [];
+        $leftOut = $paired->leftOut();
+
+        foreach ($paired->loadouts() as $loadout) {
+            $spec = $loadout['spec'];
+            $own = self::specAscendancy($spec);
+
+            if (self::specClass($spec) !== $class || ($own !== null && $ascendancy !== null && $own !== $ascendancy)) {
+                $leftOut[] = "Loadout \"{$loadout['name']}\": another class or ascendancy";
+
+                continue;
+            }
+
+            $ascendancy ??= $own;
+
+            $loadouts[] = new Loadout($loadout['name'], $loadout['active'], $this->snapshot(
+                $root,
+                $spec,
+                $loadout['itemSet'],
+                $loadout['skillSet'],
+                level: $loadout['active'] ? $active->level : 0,
+                class: $active->class,
+                ascendancy: $loadout['active'] ? $active->ascendancy : $this->classes()->ascendancyName($active->class, $own),
+            ));
+        }
+
+        return $active->withLoadouts($loadouts, $leftOut);
+    }
+
+    private static function specClass(SimpleXMLElement $spec): string
+    {
+        return (string) ($spec['classInternalId'] ?? $spec['classId'] ?? '');
+    }
+
+    /** GGG's id of the tree's ascendancy, or its number in an export too old to have it; null without one. */
+    private static function specAscendancy(SimpleXMLElement $spec): ?string
+    {
+        $id = (string) ($spec['ascendancyInternalId'] ?? $spec['ascendClassId'] ?? '');
+
+        return in_array($id, ['', '0', 'nil'], true) ? null : $id;
+    }
+
+    /**
+     * The build one tree, item set and skill set make. A level of 0 is one the export does not say.
+     */
+    private function snapshot(
+        SimpleXMLElement $root,
+        SimpleXMLElement $spec,
+        ?SimpleXMLElement $itemSet,
+        ?SimpleXMLElement $skillSet,
+        int $level,
+        string $class,
+        ?string $ascendancy,
+    ): BuildSnapshot {
+        $jewelItems = $this->parseSocketedJewels($root, $spec);
+
+        return new BuildSnapshot(
+            level: $level,
+            class: $class,
+            ascendancy: $ascendancy,
             classId: (int) ($spec['classId'] ?? 0),
             treeVersion: (string) ($spec['treeVersion'] ?? ''),
             passiveNodes: $this->parseNodes((string) ($spec['nodes'] ?? '')),
-            skillGroups: $this->parseSkillGroups($root),
-            items: $this->parseItems($root),
-            attributes: $this->parsePlayerAttributes($build),
+            skillGroups: $this->parseSkillGroups($skillSet),
+            items: $this->parseItems($root, $itemSet),
+            attributes: $this->parsePlayerAttributes($root->Build),
             attributeNodes: $this->parseAttributeOverrides($spec),
             jewels: array_map(self::jewelText(...), $jewelItems),
             jewelItems: array_map(static fn (array $jewel): EquippedItem => $jewel['item'], $jewelItems),
@@ -342,23 +422,24 @@ final class PobImport implements BuildDecoder
         ];
     }
 
-    /**
-     * @return list<GemGroup>
-     */
-    private function parseSkillGroups(SimpleXMLElement $root): array
+    private function activeSkillSet(SimpleXMLElement $root): ?SimpleXMLElement
     {
         $active = (int) ($root->Skills['activeSkillSet'] ?? 1);
-        $set = null;
 
         foreach ($root->Skills->SkillSet as $candidate) {
             if ((int) ($candidate['id'] ?? 0) === $active) {
-                $set = $candidate;
-                break;
+                return $candidate;
             }
         }
 
-        $set ??= $root->Skills->SkillSet[0] ?? null;
+        return $root->Skills->SkillSet[0] ?? null;
+    }
 
+    /**
+     * @return list<GemGroup>
+     */
+    private function parseSkillGroups(?SimpleXMLElement $set): array
+    {
         if (! $set instanceof SimpleXMLElement) {
             return [];
         }
@@ -438,10 +519,8 @@ final class PobImport implements BuildDecoder
     /**
      * @return list<EquippedItem>
      */
-    private function parseItems(SimpleXMLElement $root): array
+    private function parseItems(SimpleXMLElement $root, ?SimpleXMLElement $itemSet): array
     {
-        $itemSet = $this->activeItemSet($root);
-
         if (! $itemSet instanceof SimpleXMLElement) {
             return [];
         }

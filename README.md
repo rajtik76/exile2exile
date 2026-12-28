@@ -24,7 +24,7 @@ accounts, nothing to buy. It's a fan project, free and open source.
 The whole build in one guide: gear, skills, passive tree and notes.
 
 - **Phases** - one set of gear, gems and tree for each part of the game, from
-  Act I to Early Endgame, plus up to four phases of your own. Or switch phases
+  Act I to Early Endgame, plus up to ten phases of your own. Or switch phases
   off and plan a single setup.
 - **Gear** - every equipment slot including flasks, charms and weapon sets. Pick
   a base or a unique, then its modifiers and rolls, runes, jewels, quality,
@@ -54,8 +54,9 @@ The whole build in one guide: gear, skills, passive tree and notes.
 ### Path of Building import
 
 Paste a Path of Building 2 export code or a [pobb.in](https://pobb.in) link. The
-build planner takes over the gear, gems, tree and quest rewards and lists the
-modifiers it could not match. The tree page takes just the tree and its jewels.
+build planner takes over the gear, gems, tree and quest rewards and lists what it
+had no place for. Every loadout of the export becomes a phase, paired as Path of
+Building pairs them: by the same name or the same `{1}` mark. The tree page takes just the tree and its jewels.
 
 ### Loot filter
 

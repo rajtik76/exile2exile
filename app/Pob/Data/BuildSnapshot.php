@@ -20,7 +20,7 @@ final readonly class BuildSnapshot
      * {@see CachingBuildDecoder}) is invalidated and stale,
      * differently-shaped entries are never read back.
      */
-    public const int SCHEMA_VERSION = 14;
+    public const int SCHEMA_VERSION = 15;
 
     /**
      * @param  string  $class  The class name, as the {@see ClassCatalog} spells it.
@@ -35,6 +35,8 @@ final readonly class BuildSnapshot
      * @param  array<int, int>  $variantChoices  Picked effect skill id per variant passive node id.
      * @param  array<int, EquippedItem>  $jewelItems  The same tree jewels as the items they are, by socket node id.
      * @param  list<int>  $questRewards  The passives quests granted, each the option picked where it offers some.
+     * @param  list<Loadout>  $loadouts  Every loadout of an export with more than one, this build's among them; empty otherwise.
+     * @param  list<string>  $leftOut  What of the export is in no loadout, for the author to read.
      */
     public function __construct(
         public int $level,
@@ -52,7 +54,24 @@ final readonly class BuildSnapshot
         public array $variantChoices = [],
         public array $questRewards = [],
         public array $jewelItems = [],
+        public array $loadouts = [],
+        public array $leftOut = [],
     ) {}
+
+    /**
+     * The same build with the loadouts of its export; a single one is the build itself.
+     *
+     * @param  list<Loadout>  $loadouts
+     * @param  list<string>  $leftOut
+     */
+    public function withLoadouts(array $loadouts, array $leftOut): self
+    {
+        return new self(...[
+            ...get_object_vars($this),
+            'loadouts' => count($loadouts) > 1 ? $loadouts : [],
+            'leftOut' => $leftOut,
+        ]);
+    }
 
     /**
      * The same build with the passives quests grant told apart from those on the tree, which

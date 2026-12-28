@@ -536,7 +536,14 @@ export const MAX_CHARACTER_LEVEL = 100;
 export const ITEM_DEFENCE_KEYS = ['armour', 'evasion', 'energyShield'] as const;
 
 /** Most custom phases an author can add after the fixed base tabs. */
-export const MAX_CUSTOM_TABS = 4;
+export const MAX_CUSTOM_TABS = 10;
+
+/** What a PoB import had no place for: lines by slot, per phase (null without phases). */
+export interface ImportReport {
+    dropped: { phase: string | null; slots: Record<string, string[]> }[];
+    /** Loadouts and sets of the export that became no phase, each with the reason. */
+    leftOut: string[];
+}
 
 /**
  * The fixed phase sequence, mirroring PlanSchema::BASE_TABS. A new build starts with

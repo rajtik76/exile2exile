@@ -120,9 +120,11 @@ class PlannerController extends Controller
             // The mapper stores GGG's internal ascendancy id; the editor labels the build
             // with the display name and never loads the tree just to resolve it.
             'ascendancyName' => $classes->ascendancyName($plan['build']['className'], $plan['build']['ascendId']),
-            // Author-mod lines the reverse-match could not resolve, keyed by slot, so the
-            // editor can tell the author what the import left off (read after map()).
-            'droppedMods' => $mapper->droppedMods(),
+            // What the import left off, for the editor to tell the author (read after map()):
+            // lines the reverse-match could not resolve, by phase and slot, and the
+            // loadouts and sets that became no phase.
+            'dropped' => $mapper->droppedByPhase(),
+            'leftOut' => $mapper->leftOut(),
         ]);
     }
 

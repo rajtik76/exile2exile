@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 use App\Support\Planner\PlanTabs;
 
+/** @return list<array{id: string, label: string, kind: string}> */
+function customTabs(int $from, int $to): array
+{
+    return array_map(
+        static fn (int $n): array => ['id' => "c-{$n}", 'label' => "Custom {$n}", 'kind' => 'custom'],
+        range($from, $to),
+    );
+}
+
 it('rejects a malformed tabs payload', function (mixed $tabs, string $message) {
     expect(PlanTabs::error($tabs))->toBe($message);
 })->with([
@@ -38,13 +47,7 @@ it('rejects a malformed tabs payload', function (mixed $tabs, string $message) {
         'Phases must have distinct ids.',
     ],
     'too many custom tabs' => [
-        [
-            ['id' => 'c-1', 'label' => 'One', 'kind' => 'custom'],
-            ['id' => 'c-2', 'label' => 'Two', 'kind' => 'custom'],
-            ['id' => 'c-3', 'label' => 'Three', 'kind' => 'custom'],
-            ['id' => 'c-4', 'label' => 'Four', 'kind' => 'custom'],
-            ['id' => 'c-5', 'label' => 'Five', 'kind' => 'custom'],
-        ],
+        customTabs(1, PlanTabs::MAX_CUSTOM_TABS + 1),
         'Too many custom tabs.',
     ],
 ]);
@@ -77,19 +80,15 @@ it('canonicalises a tabs blob, preserving submitted order and dropping malformed
         ['id' => 'act-1', 'label' => ' Prologue ', 'kind' => 'base'],
         ['id' => 'act-1', 'label' => 'Duplicate id, dropped', 'kind' => 'base'],
         ['id' => 'act-2', 'label' => '  ', 'kind' => 'base'],
-        ['id' => 'c-2', 'label' => 'Two', 'kind' => 'custom'],
-        ['id' => 'c-3', 'label' => 'Three', 'kind' => 'custom'],
-        ['id' => 'c-4', 'label' => 'Four', 'kind' => 'custom'],
-        ['id' => 'c-5', 'label' => 'Past the cap', 'kind' => 'custom'],
+        ...customTabs(2, PlanTabs::MAX_CUSTOM_TABS),
+        ['id' => 'c-past', 'label' => 'Past the cap', 'kind' => 'custom'],
     ]);
 
     expect($canonical)->toBe([
         ['id' => 'act-3', 'label' => 'Act III', 'kind' => 'base'],
         ['id' => 'c-1', 'label' => 'Maps', 'kind' => 'custom'],
         ['id' => 'act-1', 'label' => 'Prologue', 'kind' => 'base'],
-        ['id' => 'c-2', 'label' => 'Two', 'kind' => 'custom'],
-        ['id' => 'c-3', 'label' => 'Three', 'kind' => 'custom'],
-        ['id' => 'c-4', 'label' => 'Four', 'kind' => 'custom'],
+        ...customTabs(2, PlanTabs::MAX_CUSTOM_TABS),
     ]);
 });
 

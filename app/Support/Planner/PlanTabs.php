@@ -28,7 +28,10 @@ final class PlanTabs
         ['id' => 'early-endgame', 'label' => 'Early Endgame'],
     ];
 
-    public const int MAX_CUSTOM_TABS = 4;
+    public const int MAX_CUSTOM_TABS = 10;
+
+    /** Longest name of a phase. */
+    public const int MAX_LABEL_LENGTH = 60;
 
     /**
      * The six base tabs, each stamped with kind "base".
@@ -53,6 +56,48 @@ final class PlanTabs
     public static function initial(): array
     {
         return [self::base()[0]];
+    }
+
+    /**
+     * A tab for each name, in order: the base phase it names ("Act 2", "Act II") the first
+     * time it does, else a custom one. Null for a name past {@see MAX_CUSTOM_TABS}; the one
+     * at $required always gets its tab.
+     *
+     * @param  list<string>  $names
+     * @return list<array{id: string, label: string, kind: string}|null>
+     */
+    public static function named(array $names, int $required): array
+    {
+        $baseIds = array_map(self::baseIdFor(...), $names);
+        $isCustom = static fn (int $index): bool => $baseIds[$index] === null
+            || array_search($baseIds[$index], $baseIds, true) !== $index;
+        $room = self::MAX_CUSTOM_TABS - (isset($names[$required]) && $isCustom($required) ? 1 : 0);
+        $tabs = [];
+
+        foreach ($names as $index => $name) {
+            $label = trim(mb_substr($name, 0, self::MAX_LABEL_LENGTH));
+
+            $tabs[] = match (true) {
+                ! $isCustom($index) => ['id' => (string) $baseIds[$index], 'label' => $label, 'kind' => 'base'],
+                $index === $required || $room-- > 0 => ['id' => 'c-import-'.($index + 1), 'label' => $label, 'kind' => 'custom'],
+                default => null,
+            };
+        }
+
+        return $tabs;
+    }
+
+    private static function baseIdFor(string $name): ?string
+    {
+        $name = mb_strtolower(trim($name));
+
+        foreach (self::BASE_TABS as $index => $tab) {
+            if ($name === mb_strtolower($tab['label']) || (str_starts_with($tab['id'], 'act-') && $name === 'act '.($index + 1))) {
+                return $tab['id'];
+            }
+        }
+
+        return null;
     }
 
     /**

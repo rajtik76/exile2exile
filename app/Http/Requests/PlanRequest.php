@@ -12,6 +12,7 @@ use App\Support\Planner\GemValues;
 use App\Support\Planner\OffHandRule;
 use App\Support\Planner\PlanItemRules;
 use App\Support\Planner\PlanSchema;
+use App\Support\Planner\PlanTabs;
 use App\Tree\OffHandRules;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeJewelRules;
@@ -132,7 +133,7 @@ abstract class PlanRequest extends FormRequest
 
             'tabs' => ['required', 'array', 'max:'.(count(PlanSchema::BASE_TABS) + PlanSchema::MAX_CUSTOM_TABS)],
             'tabs.*.id' => ['required', 'string', 'max:60'],
-            'tabs.*.label' => ['required', 'string', 'max:60'],
+            'tabs.*.label' => ['required', 'string', 'max:'.PlanTabs::MAX_LABEL_LENGTH],
             'tabs.*.kind' => ['required', 'string', 'in:base,custom'],
 
             'sections' => ['nullable', 'array'],

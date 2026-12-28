@@ -24,8 +24,9 @@ use Illuminate\Support\Str;
 
 /**
  * Turns a decoded {@see BuildSnapshot} (from a PoB export or pobb.in link) into the
- * build planner's stored JSON shape - a fresh single-mode plan carrying the build's
- * class/ascendancy, its passive-tree allocation, its gem groups and its equipment.
+ * build planner's stored JSON shape - a fresh plan carrying the build's class/ascendancy,
+ * its passive-tree allocation, its gem groups and its equipment: a phase for each loadout
+ * of an export with more of them, single-mode otherwise.
  *
  * The mapping is exact where the snapshot already carries GGPK identifiers (passive
  * node ids, gem ids, base-type and rune names) and best-effort where it carries only
@@ -44,6 +45,8 @@ use Illuminate\Support\Str;
  */
 final class PobPlanMapper
 {
+    private const string DESCRIPTION = 'Imported from Path of Building.';
+
     /** What the import reports of the gems is under, beside the slots. */
     private const string GEMS = 'Gems';
 
@@ -97,6 +100,16 @@ final class PobPlanMapper
      */
     private array $droppedMods = [];
 
+    /**
+     * What the last {@see map} dropped, told apart by phase.
+     *
+     * @var list<array{phase: ?string, slots: array<string, list<string>>}>
+     */
+    private array $droppedByPhase = [];
+
+    /** @var list<string> */
+    private array $leftOut = [];
+
     private readonly AffixMatcher $affixMatcher;
 
     private readonly UniqueModMatcher $uniqueMatcher;
@@ -116,17 +129,22 @@ final class PobPlanMapper
     }
 
     /**
-     * The pre-canonical plan data for an imported build: single mode, one section set
-     * holding the tree, gems and equipment.
+     * The pre-canonical plan data for an imported build: a section set holding the tree,
+     * gems and equipment for each of its loadouts, or one in single mode.
      *
      * @return array<string, mixed>
      */
     public function map(BuildSnapshot $snapshot): array
     {
-        $this->droppedMods = [];
+        $this->droppedByPhase = [];
+        $this->leftOut = $snapshot->leftOut;
+
+        if ($snapshot->loadouts !== []) {
+            return $this->phases($snapshot);
+        }
 
         return [
-            'description' => 'Imported from Path of Building.',
+            'description' => self::DESCRIPTION,
             'mode' => 'single',
             'build' => [
                 // The class is identified by name (PoB's numeric classId is not stable
@@ -136,14 +154,86 @@ final class PobPlanMapper
                 'ascendId' => $this->ascendId($snapshot),
             ],
             'tabs' => PlanSchema::initialTabs(),
-            'sections' => [
-                PlanSchema::SINGLE_KEY => [
-                    'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards],
-                    'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
-                    'items' => ['slots' => $this->slots($snapshot)],
-                ],
-            ],
+            'sections' => [PlanSchema::SINGLE_KEY => $this->section($snapshot, null)],
         ];
+    }
+
+    /**
+     * The plan of a build with more loadouts. Its ascendancy is the one any of them has:
+     * the active may be a levelling tree without one.
+     *
+     * @return array<string, mixed>
+     */
+    private function phases(BuildSnapshot $snapshot): array
+    {
+        $loadouts = $snapshot->loadouts;
+        $active = (int) array_search(true, array_column($loadouts, 'active'), true);
+        $tabs = PlanTabs::named(array_column($loadouts, 'name'), $active);
+        $ascendId = $this->ascendId($snapshot);
+        $sections = [];
+
+        foreach ($loadouts as $index => $loadout) {
+            $tab = $tabs[$index];
+
+            if ($tab === null) {
+                $this->leftOut[] = sprintf('Loadout "%s": a build has at most %d phases of its own', $loadout->name, PlanTabs::MAX_CUSTOM_TABS);
+
+                continue;
+            }
+
+            $ascendId ??= $this->ascendId($loadout->build);
+            $sections[$tab['id']] = $this->section($loadout->build, $tab['label']);
+        }
+
+        return [
+            'description' => self::DESCRIPTION,
+            'mode' => 'phases',
+            'build' => ['className' => $snapshot->class, 'ascendId' => $ascendId],
+            'tabs' => array_values(array_filter($tabs)),
+            'sections' => $sections,
+        ];
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function section(BuildSnapshot $snapshot, ?string $phase): array
+    {
+        $this->droppedMods = [];
+
+        $section = [
+            'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards],
+            'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
+            'items' => ['slots' => $this->slots($snapshot)],
+        ];
+
+        if ($this->droppedMods !== []) {
+            $this->droppedByPhase[] = ['phase' => $phase, 'slots' => $this->droppedMods];
+        }
+
+        return $section;
+    }
+
+    /**
+     * What the last {@see map} dropped of each phase, as {@see droppedMods}; the phase is
+     * null in single mode.
+     *
+     * @return list<array{phase: ?string, slots: array<string, list<string>>}>
+     */
+    public function droppedByPhase(): array
+    {
+        return $this->droppedByPhase;
+    }
+
+    /**
+     * The trees, sets and loadouts of the export the last {@see map} has no phase for, each
+     * with the reason.
+     *
+     * @return list<string>
+     */
+    public function leftOut(): array
+    {
+        return $this->leftOut;
     }
 
     /**
@@ -161,7 +251,8 @@ final class PobPlanMapper
 
     /**
      * The author-mod lines the last {@see map} or {@see mapItem} dropped, keyed by planner slot, in the
-     * order they appeared on the item. Empty when everything mapped. Read after map().
+     * order they appeared on the item. Empty when everything mapped. Read after map(); with
+     * phases it has the last one's alone, see {@see droppedByPhase}.
      *
      * @return array<string, list<string>>
      */

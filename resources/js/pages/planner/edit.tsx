@@ -83,6 +83,7 @@ import { useSavedCopy } from '@/lib/useSavedCopy';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
 import planner from '@/routes/planner';
 import type {
+    ImportReport,
     PlanBuild,
     PlanData,
     PlanGroup,
@@ -369,10 +370,8 @@ function PlannerEdit({
         setShowImport(false);
         setHandedCode('');
     };
-    // Author-mod lines a PoB import couldn't map, kept until the author dismisses them.
-    const [droppedMods, setDroppedMods] = useState<Record<string, string[]>>(
-        {},
-    );
+    // What a PoB import couldn't map, kept until the author dismisses it.
+    const [importReport, setImportReport] = useState<ImportReport | null>(null);
     // Whether the passive tree is currently fullscreen - hides the ScrollToTop
     // waypoint for the duration, since there's nothing to scroll to while the
     // tree fills the screen (see `PlannerTree`'s `onFullscreenChange`).
@@ -607,7 +606,7 @@ function PlannerEdit({
     function loadImported(
         importedTitle: string,
         imported: PlanData,
-        importedDroppedMods: Record<string, string[]>,
+        report: ImportReport,
         importedAscendancyName: string | null,
     ): void {
         setPlanData(() => ({
@@ -618,7 +617,7 @@ function PlannerEdit({
             tabs: imported.tabs,
             sections: imported.sections,
         }));
-        setDroppedMods(importedDroppedMods);
+        setImportReport(report);
         setResolvedAscName(importedAscendancyName);
         setActiveTabId(imported.tabs[0]?.id ?? 'act-1');
         window.scrollTo({ top: 0 });
@@ -834,13 +833,13 @@ function PlannerEdit({
                                     onImported={(
                                         importedTitle,
                                         imported,
-                                        importedDropped,
+                                        report,
                                         importedAscendancyName,
                                     ) => {
                                         loadImported(
                                             importedTitle,
                                             imported,
-                                            importedDropped,
+                                            report,
                                             importedAscendancyName,
                                         );
                                         closeImport();
@@ -872,10 +871,12 @@ function PlannerEdit({
                         ) : (
                             <>
                                 {/* What a PoB import couldn't map, per item - stays until dismissed. */}
-                                <DroppedModsNotice
-                                    dropped={droppedMods}
-                                    onDismiss={() => setDroppedMods({})}
-                                />
+                                {importReport && (
+                                    <DroppedModsNotice
+                                        report={importReport}
+                                        onDismiss={() => setImportReport(null)}
+                                    />
+                                )}
                                 {/* Phase switcher pinned above the whole planner. */}
                                 <PhaseTabs
                                     mode={mode}

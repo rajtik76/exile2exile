@@ -6,7 +6,7 @@ import { track } from '@/lib/analytics';
 import { xsrfToken } from '@/lib/csrf';
 import { isPobbinLink, looksImportable } from '@/lib/pobCode';
 import planner from '@/routes/planner';
-import type { PlanData } from '@/types/planner';
+import type { ImportReport, PlanData } from '@/types/planner';
 
 /**
  * Seed a fresh plan from a Path of Building export. Paste a PoB export code or a
@@ -34,7 +34,7 @@ export default function PobImportPanel({
     onImported: (
         title: string,
         plan: PlanData,
-        droppedMods: Record<string, string[]>,
+        report: ImportReport,
         /**
          * The imported build's ascendancy display name, resolved server-side: the
          * mapped plan stores GGG's internal id, which the editor cannot name without
@@ -101,7 +101,8 @@ export default function PobImportPanel({
             const body = (await response.json()) as {
                 title: string;
                 plan: PlanData;
-                droppedMods?: Record<string, string[]>;
+                dropped?: ImportReport['dropped'];
+                leftOut?: string[];
                 ascendancyName?: string | null;
             };
 
@@ -113,7 +114,10 @@ export default function PobImportPanel({
             onImported(
                 body.title,
                 body.plan,
-                body.droppedMods ?? {},
+                {
+                    dropped: body.dropped ?? [],
+                    leftOut: body.leftOut ?? [],
+                },
                 body.ascendancyName ?? null,
             );
         } catch {

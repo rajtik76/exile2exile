@@ -1113,10 +1113,10 @@ test('a custom tab placed between base tabs is accepted', function () {
         ->toBe(array_column($tabs, 'id'));
 });
 
-test('more than four custom tabs is rejected', function () {
+test('more custom tabs than the limit is rejected', function () {
     $tabs = PlanSchema::baseTabs();
 
-    for ($index = 1; $index <= 5; $index++) {
+    for ($index = 1; $index <= PlanSchema::MAX_CUSTOM_TABS + 1; $index++) {
         $tabs[] = ['id' => "c-{$index}", 'label' => "Extra {$index}", 'kind' => 'custom'];
     }
 
@@ -1126,17 +1126,17 @@ test('more than four custom tabs is rejected', function () {
     expect(BuildPlan::count())->toBe(0);
 });
 
-test('exactly four custom tabs is accepted', function () {
+test('custom tabs up to the limit are accepted', function () {
     $tabs = PlanSchema::baseTabs();
 
-    for ($index = 1; $index <= 4; $index++) {
+    for ($index = 1; $index <= PlanSchema::MAX_CUSTOM_TABS; $index++) {
         $tabs[] = ['id' => "c-{$index}", 'label' => "Extra {$index}", 'kind' => 'custom'];
     }
 
     $this->post(route('planner.store'), planPayload(['tabs' => $tabs]))
         ->assertRedirect();
 
-    expect(BuildPlan::first()->data['tabs'])->toHaveCount(10);
+    expect(BuildPlan::first()->data['tabs'])->toHaveCount(count($tabs));
 });
 
 test('a custom tab appended after the base tabs is accepted', function () {
