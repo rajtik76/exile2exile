@@ -251,8 +251,9 @@ In Coolify it is a second application on the same repository, with:
   together with its volumes: Coolify does not know that the web app uses the same one;
 - a stop grace period of 1900 seconds, so that a deploy waits for a running extraction
   instead of killing it;
-- the health check of Coolify off, so that the one in the [`Dockerfile`](Dockerfile)
-  applies, and no domain.
+- a health check of the command type, `/app/docker/healthcheck.sh` every 5 seconds, as the
+  one in the [`Dockerfile`](Dockerfile) keeps each deploy waiting a minute longer;
+- no domain.
 
 ### Raw GGG files
 
