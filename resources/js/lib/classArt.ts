@@ -8,13 +8,14 @@ export interface ClassArt {
     wide: string;
     /** In a band of its own above the name, for a phone. */
     narrow: string;
-    /** What the letters of its name are filled with. */
-    fill: string;
+    /** What its name stands on in the badge. */
+    fill: string | null;
 }
 
 /**
  * The site's own art of a class or ascendancy by its display name; null for one that has
- * none yet. A new one needs just its files: `<name>-wide`, `<name>-narrow`, `<name>-fill`.
+ * none yet. A new one needs just its files: `<name>-wide`, `<name>-narrow` and, for an
+ * ascendancy, `<name>-fill`.
  */
 export function classArt(name: string | null): ClassArt | null {
     if (name === null) {
@@ -27,7 +28,6 @@ export function classArt(name: string | null): ClassArt | null {
 
     const wide = file('wide');
     const narrow = file('narrow');
-    const fill = file('fill');
 
-    return wide && narrow && fill ? { wide, narrow, fill } : null;
+    return wide && narrow ? { wide, narrow, fill: file('fill') ?? null } : null;
 }

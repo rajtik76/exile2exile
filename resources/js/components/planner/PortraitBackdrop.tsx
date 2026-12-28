@@ -29,7 +29,7 @@ export default function PortraitBackdrop({
                     <img
                         alt=""
                         src={art.narrow}
-                        className="relative left-[calc(50%-216px)] w-[386px] max-w-none sm:left-0 sm:ml-auto sm:w-[460px]"
+                        className="relative left-[calc(50%-204px)] w-[386px] max-w-none sm:left-0 sm:ml-auto sm:w-[460px]"
                     />
                 </picture>
                 {/* On a phone the texts start under the picture. */}

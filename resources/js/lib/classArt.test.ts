@@ -13,3 +13,8 @@ test('has nothing for a name without art or no name', () => {
     expect(classArt('No Such Ascendancy')).toBeNull();
     expect(classArt(null)).toBeNull();
 });
+
+test('has a class without a fill, which only an ascendancy is set on', () => {
+    expect(classArt('Witch')?.wide).toContain('witch-wide');
+    expect(classArt('Witch')?.fill).toBeNull();
+});
