@@ -247,9 +247,7 @@ function ClassDetail({
                         label="No ascendancy"
                         onPick={() => onPick(null)}
                     >
-                        <Portrait
-                            className={`size-14 border-dashed border-pewter-500 ${LIT} lg:size-[78px]`}
-                        >
+                        <Portrait className={`size-14 ${LIT} lg:size-[78px]`}>
                             <span className="opacity-30 grayscale-[0.6]">
                                 <ClassPortrait
                                     className={open.name}
@@ -306,7 +304,7 @@ function Portrait({
         <span
             className={cn(
                 MEDALLION,
-                'border-pewter-500 transition-colors duration-[120ms] [&_[role=img]]:!size-full [&>*]:size-full',
+                'border-2 border-pewter-300 transition-colors duration-[120ms] [&_[role=img]]:!size-full [&>*]:size-full',
                 className,
             )}
         >
