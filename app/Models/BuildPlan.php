@@ -102,6 +102,15 @@ class BuildPlan extends Model
     ];
 
     /**
+     * Names the stored content: it changes with a save and with a data migration (which
+     * leaves `updated_at` alone), so the editor can tell a draft made from an older copy.
+     */
+    public function savedVersion(): string
+    {
+        return hash('xxh128', $this->title."\0".$this->getRawOriginal('data'));
+    }
+
+    /**
      * Whether the given secret grants edit rights to this plan. Timing-safe so a
      * caller can't probe the token byte by byte.
      */

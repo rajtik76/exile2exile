@@ -86,6 +86,11 @@ export function withAscendancySkills(
           ];
 }
 
+/** Whether the group is a lone skill gem with nothing set on it, as the editor adds one. */
+export function isBareSkill({ gems }: GemGroup): boolean {
+    return gems.length === 1 && Object.keys(gemValues(gems[0])).length === 0;
+}
+
 /** The groups without the skills given before and not after, but for those with supports or a level, quality or corruption; the same array where none goes. */
 export function withoutLostSkills(
     groups: GemGroup[],
@@ -93,11 +98,10 @@ export function withoutLostSkills(
     after: readonly string[],
 ): GemGroup[] {
     const kept = groups.filter(
-        ({ gems }) =>
-            gems.length !== 1 ||
-            Object.keys(gemValues(gems[0])).length > 0 ||
-            !before.includes(gems[0].id) ||
-            after.includes(gems[0].id),
+        (group) =>
+            !isBareSkill(group) ||
+            !before.includes(group.gems[0].id) ||
+            after.includes(group.gems[0].id),
     );
 
     return kept.length === groups.length ? groups : kept;

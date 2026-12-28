@@ -1,5 +1,10 @@
 import { isRecord } from '@/lib/guards';
-import { readDraft, removeDraft, writeDraft } from '@/lib/localDraft';
+import {
+    isBasedOn,
+    readDraft,
+    removeDraft,
+    writeDraft,
+} from '@/lib/localDraft';
 import {
     BASE_PHASES,
     MAX_CUSTOM_TABS,
@@ -11,6 +16,7 @@ import type {
     PlanData,
     PlanEntry,
     PlanGroup,
+    PlanMode,
     PlanSection,
     PlanTab,
     SectionKey,
@@ -190,18 +196,22 @@ export function sectionFor(plan: PlanData, key: string): PlanSection {
     return plan.sections[key] ?? emptySection();
 }
 
+/** What the build editor edits and saves. */
+export interface PlanContent {
+    title: string;
+    description: string;
+    mode: PlanMode;
+    build: PlanBuild;
+    tabs: PlanTab[];
+    sections: Record<string, PlanSection>;
+}
+
 /**
  * An in-progress editor snapshot, autosaved to localStorage so unsaved edits
  * survive a hard refresh. It carries the whole content plus the open tab, but never
  * the secret edit token - that always comes fresh from the server.
  */
-export interface PlanDraft {
-    title: string;
-    description: string;
-    mode: PlanData['mode'];
-    build: PlanBuild;
-    tabs: PlanTab[];
-    sections: Record<string, PlanSection>;
+export interface PlanDraft extends PlanContent {
     activeTabId: string;
     /**
      * The build's ascendancy display name, when the stored `build.ascendId` cannot be
@@ -219,6 +229,12 @@ export interface PlanDraft {
      * Optional: drafts written before this field existed count as {@link PRE_ERA_DRAFT_ERA}.
      */
     gameEra?: string | null;
+    /**
+     * The saved version the changes started from, null on a new build.
+     *
+     * Optional: drafts written before this field existed cannot tell.
+     */
+    basedOn?: string | null;
 }
 
 /** The era every draft written before drafts carried one was made on. */
@@ -293,7 +309,8 @@ function isPlanDraft(value: unknown): value is PlanDraft {
             typeof value.ascendancyName === 'string') &&
         (value.gameEra === undefined ||
             value.gameEra === null ||
-            typeof value.gameEra === 'string')
+            typeof value.gameEra === 'string') &&
+        isBasedOn(value.basedOn)
     );
 }
 

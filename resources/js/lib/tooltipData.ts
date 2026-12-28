@@ -202,6 +202,7 @@ export const useSkillPanelLayout = skillPanelLayout.useState;
 export const useKalguuranLimits = kalguuranLimits.use;
 export const useGrantedSkillSockets = grantedSkillSockets.use;
 export const useAscendancySkills = ascendancySkills.use;
+export const useAscendancySkillsLoad = ascendancySkills.useState;
 export const useQuestRewards = questRewards.use;
 export const useTooltipData = tooltipData.use;
 export const useStatDescriptions = statDescriptions.use;

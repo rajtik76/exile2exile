@@ -112,6 +112,15 @@ class SharedTree extends Model
     }
 
     /**
+     * Names the stored content: it changes with a save and with a data migration (which
+     * leaves `updated_at` alone), so the editor can tell a draft made from an older copy.
+     */
+    public function savedVersion(): string
+    {
+        return hash('xxh128', (string) $this->getRawOriginal('build'));
+    }
+
+    /**
      * Whether the given secret grants edit rights to this build. Timing-safe so a
      * caller can't probe the token byte by byte; always false for legacy rows.
      */

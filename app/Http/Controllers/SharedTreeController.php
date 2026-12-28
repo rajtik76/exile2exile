@@ -172,6 +172,7 @@ class SharedTreeController extends Controller
             'mode' => 'edit',
             'slug' => $sharedTree->slug,
             'editToken' => $sharedTree->edit_token,
+            'savedVersion' => $sharedTree->savedVersion(),
             'initialBuild' => $sharedTree->build,
         ]);
     }

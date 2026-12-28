@@ -1,6 +1,11 @@
 import type { BuildAllocation, TreeData } from '@poe2-toolkit/tree-core';
 import { isNumberArray, isRecord } from '@/lib/guards';
-import { readDraft, removeDraft, writeDraft } from '@/lib/localDraft';
+import {
+    isBasedOn,
+    readDraft,
+    removeDraft,
+    writeDraft,
+} from '@/lib/localDraft';
 
 /**
  * The /tree planner's build in progress, autosaved to localStorage so a refresh
@@ -14,6 +19,8 @@ export interface TreeDraft {
     /** An imported build keeps its class and ascendancy locked. */
     imported: boolean;
     allocation: BuildAllocation | null;
+    /** The saved version the changes started from, null on a new tree; absent in older drafts. */
+    basedOn?: string | null;
 }
 
 /** Per saved tree in its editor, one shared key for a new one (no slug yet). */
@@ -28,6 +35,7 @@ function isTreeDraft(value: unknown): value is TreeDraft {
         (value.classId === null || typeof value.classId === 'number') &&
         (value.ascendancy === null || typeof value.ascendancy === 'string') &&
         typeof value.imported === 'boolean' &&
+        isBasedOn(value.basedOn) &&
         (value.allocation === null ||
             (isRecord(value.allocation) &&
                 isNumberArray(value.allocation.allocated)))

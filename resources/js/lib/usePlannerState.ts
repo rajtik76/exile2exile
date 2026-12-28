@@ -12,16 +12,20 @@ import type {
     TreeData,
 } from '@poe2-toolkit/tree-core';
 import { useEffect, useMemo, useState } from 'react';
+import type { DraftDecision } from '@/components/planner/DraftChoice';
 import { track } from '@/lib/analytics';
 import { resolveClassId } from '@/lib/classCatalog';
 import { useLoadedGameData } from '@/lib/gameEra';
 import { isNumberArray, isRecord } from '@/lib/guards';
+import { draftStanding, sameJson, savedVersionOf } from '@/lib/localDraft';
+import type { SavedPage } from '@/lib/localDraft';
 import {
     clearTreeDraft,
     loadTreeDraft,
     saveTreeDraft,
     treeDraftKeyFor,
 } from '@/lib/treeDraft';
+import type { TreeDraft } from '@/lib/treeDraft';
 import shared from '@/routes/shared';
 import type { TreeSnapshot } from '@/types/tree';
 
@@ -83,6 +87,22 @@ export interface PlannerState {
      * page it updates the saved build in place.
      */
     save: () => void;
+    /** Set while the author has to choose between the draft and the saved copy. */
+    decision: DraftDecision | null;
+}
+
+/** A tree the server sent, as the allocation the planner edits. */
+function allocationOf(data: TreeData, build: TreeSnapshot): BuildAllocation {
+    return {
+        classId: resolveClassId(data, build.className) ?? undefined,
+        ascendId: build.ascendId ?? undefined,
+        allocated: build.allocated,
+        attributeChoices: build.attributeChoices,
+        weaponSets: build.weaponSets,
+        variantChoices: build.variantChoices,
+        jewels: build.jewels,
+        treeVersion: build.treeVersion ?? undefined,
+    };
 }
 
 export function usePlannerState(
@@ -91,12 +111,15 @@ export function usePlannerState(
     options: {
         mode?: 'create' | 'edit';
         slug?: string | null;
+        /** Names the saved copy in `initialBuild`, null for a tree not saved yet. */
+        savedVersion?: string | null;
         /** Off when the seed's class or ascendancy has to be picked again. */
         lockSeed?: boolean;
     } = {},
 ): PlannerState {
     const mode = options.mode ?? 'create';
     const slug = options.slug ?? null;
+    const savedVersion = options.savedVersion ?? null;
     const lockSeed = options.lockSeed ?? true;
 
     const [allocation, setAllocation] = useState<BuildAllocation | null>(null);
@@ -161,22 +184,10 @@ export function usePlannerState(
         setSeededFor(identity);
 
         if (allocation === null) {
-            const resolvedClassId =
-                resolveClassId(data, initialBuild.className) ?? undefined;
-
-            const seededAllocation: BuildAllocation = {
-                classId: resolvedClassId,
-                ascendId: initialBuild.ascendId ?? undefined,
-                allocated: initialBuild.allocated,
-                attributeChoices: initialBuild.attributeChoices,
-                weaponSets: initialBuild.weaponSets,
-                variantChoices: initialBuild.variantChoices,
-                jewels: initialBuild.jewels,
-                treeVersion: initialBuild.treeVersion ?? undefined,
-            };
+            const seededAllocation = allocationOf(data, initialBuild);
 
             setAllocation(seededAllocation);
-            setSelectedClassId(resolvedClassId ?? null);
+            setSelectedClassId(seededAllocation.classId ?? null);
             setAscendancy(initialBuild.ascendId ?? null);
             setImported(mode !== 'edit' && lockSeed);
             setFrameToken((token) => token + 1);
@@ -239,6 +250,9 @@ export function usePlannerState(
     const draftKey = treeDraftKeyFor(mode === 'edit' ? slug : null);
     const keepsDraft = mode === 'edit' || initialBuild === null;
     const [restoredFor, setRestoredFor] = useState<string | null>(null);
+    // The saved version the tree on screen was made from, kept in its draft.
+    const [basedOn, setBasedOn] = useState<string | null>(null);
+    const [undecided, setUndecided] = useState<TreeDraft | null>(null);
     const [seededPage, setSeededPage] = useState(!keepsDraft);
 
     // A seeded page neither restores nor writes the draft. The blank /tree reached
@@ -255,24 +269,48 @@ export function usePlannerState(
         }
     }
 
+    function restore(draft: TreeDraft): void {
+        setAllocation(draft.allocation);
+        setSelectedClassId(draft.classId);
+        setAscendancy(draft.ascendancy);
+        setImported(draft.imported);
+        setFrameToken((token) => token + 1);
+    }
+
     if (data && keepsDraft && restoredFor !== draftKey) {
         setRestoredFor(draftKey);
+        setBasedOn(savedVersion);
 
         const draft = loadTreeDraft(draftKey, gameEra, data);
+        const standing =
+            draft === null
+                ? 'drop'
+                : draftStanding(
+                      draft.basedOn,
+                      savedVersion,
+                      initialBuild !== null &&
+                          sameJson(
+                              draft.allocation,
+                              allocationOf(data, initialBuild),
+                          ),
+                  );
 
-        if (draft !== null) {
-            setAllocation(draft.allocation);
-            setSelectedClassId(draft.classId);
-            setAscendancy(draft.ascendancy);
-            setImported(draft.imported);
-            setFrameToken((token) => token + 1);
+        setUndecided(standing === 'ask' ? draft : null);
+
+        if (draft !== null && standing === 'restore') {
+            restore(draft);
         }
     }
 
     // Autosave every change. A tree with nothing on it, or exactly its saved copy,
     // leaves no draft behind.
     useEffect(() => {
-        if (!data || !keepsDraft || restoredFor !== draftKey) {
+        if (
+            !data ||
+            !keepsDraft ||
+            restoredFor !== draftKey ||
+            undecided !== null
+        ) {
             return;
         }
 
@@ -292,12 +330,15 @@ export function usePlannerState(
             ascendancy,
             imported,
             allocation,
+            basedOn,
         });
     }, [
         data,
         keepsDraft,
         restoredFor,
+        undecided,
         draftKey,
+        basedOn,
         allocation,
         lastSaved,
         mode,
@@ -439,7 +480,7 @@ export function usePlannerState(
 
         const options = {
             preserveScroll: true,
-            onSuccess: () => {
+            onSuccess: (page: SavedPage) => {
                 // A first save from the blank /tree moves the build to its own
                 // editor (and draft key), so the blank page starts empty again. A
                 // shared build saved from /tree?from= never touched that draft.
@@ -453,6 +494,7 @@ export function usePlannerState(
                 }
 
                 setLastSaved(savedAllocation);
+                setBasedOn(savedVersionOf(page));
                 setSaved(true);
                 window.setTimeout(() => setSaved(false), 2000);
             },
@@ -501,5 +543,15 @@ export function usePlannerState(
         saved,
         saveError,
         save,
+        decision:
+            undecided === null
+                ? null
+                : {
+                      openDraft: () => {
+                          restore(undecided);
+                          setUndecided(null);
+                      },
+                      openSaved: () => setUndecided(null),
+                  },
     };
 }

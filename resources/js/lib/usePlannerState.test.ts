@@ -411,7 +411,7 @@ describe('usePlannerState', () => {
 
     it('marks the tree clean again after a successful update', () => {
         routerMock.put.mockImplementation((_url, _payload, options) => {
-            options.onSuccess();
+            options.onSuccess({ props: { savedVersion: 'v2' } });
             options.onFinish();
         });
 
@@ -706,7 +706,7 @@ describe('usePlannerState', () => {
 
         it("saving a shared build leaves the blank planner's draft alone", () => {
             routerMock.post.mockImplementation((_url, _payload, options) => {
-                options.onSuccess();
+                options.onSuccess({ props: { savedVersion: 'v2' } });
                 options.onFinish();
             });
             const blank = renderHook(() => usePlannerState(makeTreeData()));
@@ -799,7 +799,7 @@ describe('usePlannerState', () => {
 
         it('keeps a saved shared build on screen in the editor the save leads to', () => {
             routerMock.post.mockImplementation((_url, _payload, options) => {
-                options.onSuccess();
+                options.onSuccess({ props: { savedVersion: 'v2' } });
                 options.onFinish();
             });
             const shared = makeSnapshot({
@@ -842,7 +842,7 @@ describe('usePlannerState', () => {
         it('keeps the blank draft empty when nodes are clicked while the first save settles', () => {
             let finish = () => {};
             routerMock.post.mockImplementation((_url, _payload, options) => {
-                options.onSuccess();
+                options.onSuccess({ props: { savedVersion: 'v2' } });
                 finish = options.onFinish;
             });
             const { result } = renderHook(() =>
@@ -871,7 +871,7 @@ describe('usePlannerState', () => {
 
         it("keeps the editor's unsaved edits apart per tree, and drops them once saved", () => {
             routerMock.put.mockImplementation((_url, _payload, options) => {
-                options.onSuccess();
+                options.onSuccess({ props: { savedVersion: 'v2' } });
                 options.onFinish();
             });
             const seed = makeSnapshot({
@@ -913,6 +913,117 @@ describe('usePlannerState', () => {
 
             expect(third.result.current.allocation?.allocated).toEqual([100]);
             expect(third.result.current.dirty).toBe(false);
+        });
+
+        describe('against a saved copy that moved on', () => {
+            const DRAFT_KEY = 'tree-draft:abc123';
+            const edits = { classId: 1, allocated: [100, 101] };
+
+            const openEditor = (allocated: number[], savedVersion: string) =>
+                renderHook(() =>
+                    usePlannerState(
+                        makeTreeData(),
+                        makeSnapshot({
+                            className: 'Witch',
+                            ascendId: null,
+                            allocated,
+                        }),
+                        { mode: 'edit', slug: 'abc123', savedVersion },
+                    ),
+                );
+
+            const leaveEdits = () => {
+                const first = openEditor([100], 'v1');
+
+                act(() => {
+                    first.result.current.applyAllocation(edits);
+                });
+                first.unmount();
+            };
+
+            it('asks which version to open and keeps the draft until answered', () => {
+                leaveEdits();
+
+                const { result } = openEditor([100, 1], 'v2');
+
+                expect(result.current.decision).not.toBeNull();
+                expect(result.current.allocation?.allocated).toEqual([100, 1]);
+                expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+            });
+
+            it('opens the draft, which is not asked about again', () => {
+                leaveEdits();
+
+                const second = openEditor([100, 1], 'v2');
+
+                act(() => {
+                    second.result.current.decision?.openDraft();
+                });
+
+                expect(second.result.current.allocation).toEqual(edits);
+                expect(second.result.current.dirty).toBe(true);
+                second.unmount();
+
+                const { result } = openEditor([100, 1], 'v2');
+
+                expect(result.current.decision).toBeNull();
+                expect(result.current.allocation).toEqual(edits);
+            });
+
+            it('opens the saved tree and drops the draft', () => {
+                leaveEdits();
+
+                const { result } = openEditor([100, 1], 'v2');
+
+                act(() => {
+                    result.current.decision?.openSaved();
+                });
+
+                expect(result.current.decision).toBeNull();
+                expect(result.current.dirty).toBe(false);
+                expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+            });
+
+            it('asks about a draft from before drafts named their version', () => {
+                window.localStorage.setItem(
+                    DRAFT_KEY,
+                    JSON.stringify({
+                        gameEra: '0.5',
+                        classId: 1,
+                        ascendancy: null,
+                        imported: false,
+                        allocation: edits,
+                    }),
+                );
+
+                expect(
+                    openEditor([100], 'v1').result.current.decision,
+                ).not.toBeNull();
+            });
+
+            it('takes the version a save stored as the start of later edits', () => {
+                routerMock.put.mockImplementation((_url, _payload, options) => {
+                    options.onSuccess({ props: { savedVersion: 'v2' } });
+                    options.onFinish();
+                });
+
+                const { result } = openEditor([100], 'v1');
+
+                act(() => {
+                    result.current.applyAllocation(edits);
+                });
+                act(() => {
+                    result.current.save();
+                });
+                act(() => {
+                    result.current.applyAllocation({ ...edits });
+                });
+
+                expect(
+                    JSON.parse(window.localStorage.getItem(DRAFT_KEY) ?? 'null')
+                        ?.basedOn,
+                ).toBe('v2');
+            });
         });
     });
 });

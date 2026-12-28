@@ -8,6 +8,7 @@ import {
 } from '@/components/build/GameVersion';
 import BuildClassGallery from '@/components/planner/BuildClassGallery';
 import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
+import DraftChoice from '@/components/planner/DraftChoice';
 import DroppedModsNotice from '@/components/planner/DroppedModsNotice';
 import MarkdownField from '@/components/planner/MarkdownField';
 import { ModsProvider } from '@/components/planner/ModsContext';
@@ -43,6 +44,8 @@ import {
     useClassCatalog,
 } from '@/lib/classCatalog';
 import { useLoadedGameData } from '@/lib/gameEra';
+import { savedVersionOf } from '@/lib/localDraft';
+import type { SavedPage } from '@/lib/localDraft';
 import type { ModMap } from '@/lib/modLines';
 import { phaseEquipment } from '@/lib/phaseEquipment';
 import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
@@ -57,24 +60,24 @@ import {
     emptyAllocation,
     emptySection,
     fallbackActiveTabId,
-    loadDraft,
     moveTab,
     nextPhaseTab,
     removeTab,
-    saveDraft,
     sameTreeAllocation,
     sectionFor,
     SECTION_KEYS,
     SINGLE_KEY,
 } from '@/lib/planner';
-import type { PlanDraft } from '@/lib/planner';
 import { collectTokens } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import { takePobCode } from '@/lib/pobCode';
-import { useAscendancySkills } from '@/lib/tooltipData';
+import type { GivenSkills } from '@/lib/samePlan';
+import { useAscendancySkillsLoad } from '@/lib/tooltipData';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
 import { useItemData } from '@/lib/useItemData';
+import { usePlanContent } from '@/lib/usePlanContent';
+import { useSavedCopy } from '@/lib/useSavedCopy';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
 import planner from '@/routes/planner';
 import type {
@@ -95,11 +98,42 @@ import type { TreeAllocation } from '@/types/tree';
  * token, with the shareable read link shown at the top.
  */
 export default function PlannerEditPage(props: PlannerEditProps) {
+    const savedCopy = useSavedCopy(props.mode === 'edit');
+
+    if (savedCopy === 'failed') {
+        return (
+            <PlanProblem>
+                The saved build could not be loaded. Reload the page to try
+                again.
+            </PlanProblem>
+        );
+    }
+
+    if (savedCopy === 'loading') {
+        return <PlanSkeleton />;
+    }
+
     if (props.conversion) {
         return <ConvertedPlan {...props} conversion={props.conversion} />;
     }
 
     return <PlannerEdit {...props} />;
+}
+
+function PlanProblem({ children }: { children: ReactNode }) {
+    return (
+        <p className="pl-text-sm mx-auto max-w-lg px-4 pt-16 text-[var(--pl-danger-lit)]">
+            {children}
+        </p>
+    );
+}
+
+function PlanSkeleton() {
+    return (
+        <div className="mx-auto max-w-5xl px-4 pt-8">
+            <div className="h-96 w-full animate-pulse rounded-[var(--pl-radius)] bg-[var(--pl-panel-2)]" />
+        </div>
+    );
 }
 
 // The editor only mounts once every phase's tree is mapped, so it never seeds from
@@ -149,19 +183,15 @@ function ConvertedPlan({
 
     if (error !== null) {
         return (
-            <p className="pl-text-sm mx-auto max-w-lg px-4 pt-16 text-[var(--pl-danger-lit)]">
+            <PlanProblem>
                 The build could not be converted: {error}. Reload the page to
                 try again.
-            </p>
+            </PlanProblem>
         );
     }
 
     if (migration === null) {
-        return (
-            <div className="mx-auto max-w-5xl px-4 pt-8">
-                <div className="h-96 w-full animate-pulse rounded-[var(--pl-radius)] bg-[var(--pl-panel-2)]" />
-            </div>
-        );
+        return <PlanSkeleton />;
     }
 
     return (
@@ -184,6 +214,8 @@ interface PlannerEditProps {
     mode: 'create' | 'edit';
     slug: string | null;
     editToken: string | null;
+    /** Names the saved copy the page was served, null for a build not saved yet. */
+    savedVersion?: string | null;
     title: string;
     plan: PlanData;
     references: ReferenceMap;
@@ -207,38 +239,11 @@ interface PlannerEditProps {
     conversion?: PlanConversion | null;
 }
 
-interface PlanContent {
-    title: string;
-    description: string;
-    mode: PlanMode;
-    build: PlanBuild;
-    tabs: PlanTab[];
-    sections: Record<string, PlanSection>;
-}
-
-/** The editable plan content: the draft's fields where present, the server copy otherwise. */
-function planContentFrom(
-    draft: PlanDraft | null,
-    plan: PlanData,
-    title: string,
-): PlanContent {
-    return {
-        title: draft?.title ?? title,
-        description: draft?.description ?? plan.description,
-        mode: (draft?.mode ?? plan.mode) as PlanMode,
-        build: (draft?.build ?? plan.build) as PlanBuild,
-        tabs: (draft?.tabs ?? plan.tabs) as PlanTab[],
-        sections: (draft?.sections ?? plan.sections) as Record<
-            string,
-            PlanSection
-        >,
-    };
-}
-
 function PlannerEdit({
     mode: pageMode,
     slug,
     editToken,
+    savedVersion = null,
     plan,
     title,
     references,
@@ -281,49 +286,44 @@ function PlannerEdit({
         Record<'title' | 'tabs' | 'description' | 'gamePatch', string>
     >;
 
-    // The first render always matches the server copy: a draft lives in localStorage,
-    // which the server render cannot see, so seeding from it here would break hydration.
-    const [data, setPlanData] = useState<PlanContent>(() =>
-        planContentFrom(null, plan, title),
-    );
-
-    const [activeTabId, setActiveTabId] = useState<string>(
-        plan.tabs[0]?.id ?? 'act-1',
-    );
-
-    // An import replaces the whole build in this session and stores GGG's internal
-    // ascendancy id, so the `ascendancyName` prop (resolved for the *saved* plan) no
-    // longer describes it - the import response brings its own resolved name along. It
-    // rides in the draft too, so a refresh before the first save does not lose the label
-    // (nothing on the client can turn `Mercenary2` back into `Witchhunter`).
-    const [resolvedAscName, setResolvedAscName] = useState<string | null>(null);
-
-    // A draft autosaved before the last save survives a hard refresh; when present it
-    // replaces the server copy once mounted, so unsaved work isn't lost. The token is
-    // never taken from the draft - it always comes fresh from props.
-    useEffect(() => {
-        const saved = loadDraft(draftKey, gameEra);
-
-        if (saved === null) {
-            return;
+    const { classes, failed: classesFailed } = useClassCatalog();
+    const { data: grantedSkills, missed: skillsMissed } =
+        useAscendancySkillsLoad();
+    const givenSkills = useMemo<GivenSkills | null>(() => {
+        if (classes === null || grantedSkills === null) {
+            return classesFailed || skillsMissed ? () => [] : null;
         }
 
-        // Reading localStorage after hydration is the point here, not a render-time
-        // decision, so the rule's usual objection doesn't apply.
+        return ({ build, sections }, key) =>
+            ascendancySkillIds(
+                grantedSkills,
+                findAscendancy(classes, build.className, build.ascendId),
+                sections[key]?.tree.allocation,
+            );
+    }, [classes, classesFailed, grantedSkills, skillsMissed]);
 
-        setPlanData(planContentFrom(saved, plan, title));
-        setActiveTabId(saved.activeTabId ?? plan.tabs[0]?.id ?? 'act-1');
-        setResolvedAscName(saved.ascendancyName ?? null);
-        // Mount only: later prop updates are handled by the slug re-seed below.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    const {
+        content: data,
+        change: setPlanData,
+        markSaved,
+        activeTabId,
+        setActiveTabId,
+        ascendancyName: resolvedAscName,
+        setAscendancyName: setResolvedAscName,
+        decision,
+    } = usePlanContent({
+        plan,
+        title,
+        draftKey,
+        savedVersion,
+        gameEra,
+        givenSkills,
+    });
 
     // Create and edit both render this same 'planner/edit' component, so an Inertia
     // visit between them (e.g. a fresh plan created by PoB import redirecting into the
-    // editor) reuses this mounted instance and only swaps props - it never remounts, so
-    // the state seeded on mount keeps the previous page's plan (a blank build, hence
-    // the class gallery). Re-seed the whole editor from the new props whenever the
-    // plan identity (its slug) changes, honouring any draft saved for that slug.
+    // editor) reuses this mounted instance and only swaps props. The plan opens anew by
+    // its draft key (`usePlanContent`); what its items are shown by starts over here.
     const loadedSlug = useRef(slug);
     useEffect(() => {
         if (loadedSlug.current === slug) {
@@ -331,13 +331,6 @@ function PlannerEdit({
         }
 
         loadedSlug.current = slug;
-        const fresh = loadDraft(
-            draftKeyFor(pageMode === 'edit' ? slug : null),
-            gameEra,
-        );
-
-        setPlanData(planContentFrom(fresh, plan, title));
-        setActiveTabId(fresh?.activeTabId ?? plan.tabs[0]?.id ?? 'act-1');
         resetItemData(references, mods);
         // Only the slug change drives a re-seed; the guard above keeps a same-plan prop
         // update (e.g. after saving) from clobbering in-progress edits.
@@ -376,28 +369,6 @@ function PlannerEdit({
     // The class opened in the gallery (before an ascendancy is picked), so its base
     // portrait can back the page while the author browses.
     const [galleryClass, setGalleryClass] = useState<string | null>(null);
-
-    // Mirror every edit into the draft so a refresh can restore it. Only the text
-    // (tokens included) is stored - never resolved reference data. Debounced: a draft
-    // serialises the whole plan (every phase's sections + allocations) to localStorage,
-    // so doing it per keystroke stutters fast typing - save once typing settles.
-    useEffect(() => {
-        const timer = window.setTimeout(() => {
-            saveDraft(draftKey, {
-                title: data.title,
-                description: data.description,
-                mode: data.mode,
-                build: data.build as PlanBuild,
-                tabs: data.tabs as PlanTab[],
-                sections: data.sections as Record<string, PlanSection>,
-                activeTabId,
-                ascendancyName: resolvedAscName,
-                gameEra,
-            });
-        }, 400);
-
-        return () => window.clearTimeout(timer);
-    }, [draftKey, data, activeTabId, resolvedAscName, gameEra]);
 
     // Resolve what the plan names and the maps lack yet (tokens restored from a draft on a
     // hard refresh, or pasted). Freshly picked ones are already added by the pickers.
@@ -459,7 +430,6 @@ function PlannerEdit({
     // needs no tree: a gallery pick already stores it, and a stored internal id was
     // resolved server-side (see `ascendancyName`).
     const build = data.build as PlanBuild;
-    const { classes } = useClassCatalog();
     const selectedAscName = ascendancyLabel(
         classes,
         build.className,
@@ -475,7 +445,6 @@ function PlannerEdit({
         () => itemSkillIds(currentSection.items.slots ?? {}, refMap),
         [currentSection.items.slots, refMap],
     );
-    const grantedSkills = useAscendancySkills();
     // The skills the ascendancy gives each shown phase, which its gems then have.
     const phaseSkills = useMemo(
         () =>
@@ -485,14 +454,13 @@ function PlannerEdit({
                     : data.tabs.map((tab) => tab.id)
                 ).map((key) => [
                     key,
-                    ascendancySkillIds(
-                        grantedSkills,
-                        ascendancy,
-                        data.sections[key]?.tree.allocation,
-                    ),
+                    givenSkills?.(
+                        { build: data.build, sections: data.sections },
+                        key,
+                    ) ?? [],
                 ]),
             ),
-        [data.mode, data.tabs, data.sections, ascendancy, grantedSkills],
+        [data.mode, data.tabs, data.sections, data.build, givenSkills],
     );
     const ascendancySkills = phaseSkills[sectionKey];
 
@@ -589,7 +557,7 @@ function PlannerEdit({
         setPlanData((previous) =>
             withPhaseSkills(previous, phaseSkills, refMap),
         );
-    }, [phaseSkills, refMap]);
+    }, [setPlanData, phaseSkills, refMap]);
 
     function setMode(next: PlanMode): void {
         setPlanData((previous) => ({ ...previous, mode: next }));
@@ -622,14 +590,14 @@ function PlannerEdit({
         importedDroppedMods: Record<string, string[]>,
         importedAscendancyName: string | null,
     ): void {
-        setPlanData({
+        setPlanData(() => ({
             title: importedTitle,
             description: imported.description,
             mode: imported.mode,
             build: imported.build,
             tabs: imported.tabs,
             sections: imported.sections,
-        });
+        }));
         setDroppedMods(importedDroppedMods);
         setResolvedAscName(importedAscendancyName);
         setActiveTabId(imported.tabs[0]?.id ?? 'act-1');
@@ -763,12 +731,17 @@ function PlannerEdit({
         // redirect carries the author to the slug-scoped editor.
         const options = {
             preserveScroll: true,
-            onSuccess: () => {
+            onSuccess: (page: SavedPage) => {
                 clearDraft(draftKey);
 
                 if (pageMode === 'create') {
                     track('plan-create');
+
+                    return;
                 }
+
+                // Edits made while the request ran stay unsaved, on top of this save.
+                markSaved(data, savedVersionOf(page));
             },
         };
 
@@ -826,6 +799,9 @@ function PlannerEdit({
 
                     <div className="planner-reading relative z-10">
                         {notice}
+                        {decision && (
+                            <DraftChoice noun="build" decision={decision} />
+                        )}
                         {showImport && (
                             <Modal onClose={closeImport} className="max-w-2xl">
                                 <PobImportPanel

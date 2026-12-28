@@ -1,0 +1,349 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { draftKeyFor, emptySection, loadDraft } from '@/lib/planner';
+import type { GivenSkills } from '@/lib/samePlan';
+import { usePlanContent } from '@/lib/usePlanContent';
+import type { PlanData } from '@/types/planner';
+
+const KEY = draftKeyFor('fire-sorc');
+
+/** The ascendancy gives every phase the one skill. */
+const GIVEN: GivenSkills = () => ['Remnants'];
+
+function plan(description: string): PlanData {
+    return {
+        description,
+        mode: 'phases',
+        build: { className: 'Witch', ascendId: null },
+        tabs: [
+            { id: 'act-1', label: 'Act I', kind: 'base' },
+            { id: 'act-2', label: 'Act II', kind: 'base' },
+        ],
+        sections: { 'act-1': emptySection() },
+    };
+}
+
+/** The editor opened on a saved copy, as a page load does. */
+function open(
+    description: string,
+    savedVersion: string | null,
+    draftKey = KEY,
+    givenSkills: GivenSkills | null = GIVEN,
+) {
+    return renderHook(
+        (props: Parameters<typeof usePlanContent>[0]) => usePlanContent(props),
+        {
+            initialProps: {
+                plan: plan(description),
+                title: 'Fire sorc',
+                draftKey,
+                savedVersion,
+                gameEra: '1.0',
+                givenSkills: givenSkills as GivenSkills | null,
+            },
+        },
+    );
+}
+
+function settle(): void {
+    act(() => {
+        vi.advanceTimersByTime(1000);
+    });
+}
+
+function describeAs(
+    hook: ReturnType<typeof open>['result'],
+    description: string,
+): void {
+    act(() => {
+        hook.current.change((previous) => ({ ...previous, description }));
+    });
+    settle();
+}
+
+const draft = () => loadDraft(KEY, '1.0');
+
+beforeEach(() => {
+    window.localStorage.clear();
+    vi.useFakeTimers();
+});
+
+afterEach(() => vi.useRealTimers());
+
+test('an editor that only opened a build leaves no draft', () => {
+    const { result } = open('saved', 'v1');
+
+    settle();
+    act(() => result.current.setActiveTabId('act-2'));
+    settle();
+
+    expect(draft()).toBeNull();
+});
+
+test('what the editor changes by itself leaves no draft, but stays in one the author starts', () => {
+    const { result } = open('saved', 'v1');
+
+    act(() =>
+        result.current.change((previous) => ({
+            ...previous,
+            sections: { ...previous.sections, 'act-2': emptySection() },
+        })),
+    );
+    settle();
+
+    expect(draft()).toBeNull();
+
+    describeAs(result, 'mine');
+
+    expect(Object.keys(draft()?.sections ?? {})).toEqual(['act-1', 'act-2']);
+});
+
+test('unsaved changes and the open tab survive a refresh', () => {
+    const first = open('saved', 'v1');
+
+    act(() => first.result.current.setActiveTabId('act-2'));
+    describeAs(first.result, 'mine');
+    first.unmount();
+
+    const { result } = open('saved', 'v1');
+
+    expect(result.current.content.description).toBe('mine');
+    expect(result.current.activeTabId).toBe('act-2');
+    expect(result.current.decision).toBeNull();
+});
+
+test('changes taken back leave no draft', () => {
+    const { result } = open('saved', 'v1');
+
+    describeAs(result, 'mine');
+    expect(draft()).not.toBeNull();
+
+    describeAs(result, 'saved');
+    expect(draft()).toBeNull();
+});
+
+test('asks where a newer version was saved, and keeps the draft until answered', () => {
+    const first = open('saved', 'v1');
+
+    describeAs(first.result, 'mine');
+    first.unmount();
+
+    const { result } = open('newer', 'v2');
+
+    settle();
+
+    expect(result.current.content.description).toBe('newer');
+    expect(result.current.decision).not.toBeNull();
+    expect(draft()?.description).toBe('mine');
+});
+
+test('the draft chosen over the newer version is not asked about again', () => {
+    const first = open('saved', 'v1');
+
+    describeAs(first.result, 'mine');
+    first.unmount();
+
+    const second = open('newer', 'v2');
+
+    act(() => second.result.current.decision?.openDraft());
+    settle();
+
+    expect(second.result.current.content.description).toBe('mine');
+    second.unmount();
+
+    const { result } = open('newer', 'v2');
+
+    expect(result.current.content.description).toBe('mine');
+    expect(result.current.decision).toBeNull();
+});
+
+test('the saved version chosen drops the draft', () => {
+    const first = open('saved', 'v1');
+
+    describeAs(first.result, 'mine');
+    first.unmount();
+
+    const { result } = open('newer', 'v2');
+
+    act(() => result.current.decision?.openSaved());
+    settle();
+
+    expect(result.current.content.description).toBe('newer');
+    expect(result.current.decision).toBeNull();
+    expect(draft()).toBeNull();
+});
+
+test('a draft from before drafts named their version is asked about, unless it is the saved copy', () => {
+    const old = (description: string) =>
+        window.localStorage.setItem(
+            KEY,
+            JSON.stringify({
+                ...plan(description),
+                title: 'Fire sorc',
+                activeTabId: 'act-1',
+                gameEra: '1.0',
+            }),
+        );
+
+    old('mine');
+    const changed = open('saved', 'v1');
+
+    expect(changed.result.current.decision).not.toBeNull();
+    changed.unmount();
+
+    old('saved');
+    const untouched = open('saved', 'v1');
+
+    settle();
+
+    expect(untouched.result.current.decision).toBeNull();
+    expect(draft()).toBeNull();
+});
+
+test('a save ends the draft, and later changes start from the saved version', () => {
+    const { result } = open('saved', 'v1');
+
+    describeAs(result, 'mine');
+    act(() => result.current.markSaved(result.current.content, 'v2'));
+    settle();
+
+    expect(draft()).toBeNull();
+
+    describeAs(result, 'mine again');
+
+    expect(draft()?.basedOn).toBe('v2');
+});
+
+test('a refused save that brings a newer version does not count as made from it', () => {
+    const { result, rerender } = open('saved', 'v1');
+
+    describeAs(result, 'mine');
+    rerender({
+        plan: plan('newer'),
+        title: 'Fire sorc',
+        draftKey: KEY,
+        savedVersion: 'v2',
+        gameEra: '1.0',
+        givenSkills: GIVEN,
+    });
+    describeAs(result, 'still mine');
+
+    expect(draft()?.basedOn).toBe('v1');
+});
+
+test('the first save opens the editor on the saved copy without a draft', () => {
+    const { result, rerender } = open('', null, draftKeyFor(null));
+
+    describeAs(result, 'mine');
+    rerender({
+        plan: plan('mine'),
+        title: 'Fire sorc',
+        draftKey: KEY,
+        savedVersion: 'v1',
+        gameEra: '1.0',
+        givenSkills: GIVEN,
+    });
+    settle();
+
+    expect(result.current.content.description).toBe('mine');
+    expect(draft()).toBeNull();
+});
+
+/** The plan with a skill in its first phase, as the editor adds one. */
+function withSkill<T extends Pick<PlanData, 'sections'>>(
+    content: T,
+    skill: string,
+    id: string,
+): T {
+    const section = emptySection();
+
+    return {
+        ...content,
+        sections: {
+            ...content.sections,
+            'act-1': {
+                ...section,
+                gems: {
+                    ...section.gems,
+                    groups: [{ id, gems: [{ type: 'gem', id: skill }] }],
+                },
+            },
+        },
+    };
+}
+
+/** A draft as the editor wrote on every open, before drafts named their version. */
+function storeOldDraft(skill: string): void {
+    window.localStorage.setItem(
+        KEY,
+        JSON.stringify({
+            ...withSkill(plan('saved'), skill, 'gg-old'),
+            title: 'Fire sorc',
+            activeTabId: 'act-1',
+            gameEra: '1.0',
+        }),
+    );
+}
+
+test("an old draft with nothing but the ascendancy's skills added is dropped without asking", () => {
+    storeOldDraft('Remnants');
+    const { result, rerender } = open('saved', 'v1', KEY, null);
+
+    settle();
+
+    // Not told yet whose the skill is.
+    expect(result.current.decision).toBeNull();
+    expect(draft()).not.toBeNull();
+
+    rerender({
+        plan: plan('saved'),
+        title: 'Fire sorc',
+        draftKey: KEY,
+        savedVersion: 'v1',
+        gameEra: '1.0',
+        givenSkills: GIVEN,
+    });
+    act(() =>
+        result.current.change((previous) =>
+            withSkill(previous, 'Remnants', 'gg-new'),
+        ),
+    );
+    settle();
+
+    expect(result.current.decision).toBeNull();
+    expect(draft()).toBeNull();
+});
+
+test("an old draft with a skill of the author's own is asked about", () => {
+    storeOldDraft('Arc');
+    const { result, rerender } = open('saved', 'v1', KEY, null);
+
+    expect(result.current.decision).toBeNull();
+
+    rerender({
+        plan: plan('saved'),
+        title: 'Fire sorc',
+        draftKey: KEY,
+        savedVersion: 'v1',
+        gameEra: '1.0',
+        givenSkills: GIVEN,
+    });
+
+    expect(result.current.decision).not.toBeNull();
+});
+
+test("changes taken back leave no draft where the editor added the ascendancy's skills meanwhile", () => {
+    const { result } = open('saved', 'v1');
+
+    describeAs(result, 'mine');
+    act(() =>
+        result.current.change((previous) =>
+            withSkill(previous, 'Remnants', 'gg-new'),
+        ),
+    );
+    settle();
+    expect(draft()).not.toBeNull();
+
+    describeAs(result, 'saved');
+    expect(draft()).toBeNull();
+});

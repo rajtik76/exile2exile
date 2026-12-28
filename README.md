@@ -73,7 +73,8 @@ same filter with the price highlights only.
 
 - Builds and trees are saved without an account. Anyone with the link can read
   them; editing or deleting takes the secret edit token you get when saving.
-- Unsaved work is kept as a draft in your browser.
+- Unsaved work is kept as a draft in your browser. If another version was saved in
+  the meantime, the editor asks which one to open.
 - Every shared page has a Markdown version for AI assistants and scripts: add
   `.md` to the link, or request it with `Accept: text/markdown`. Trees also have
   a `.json` summary.

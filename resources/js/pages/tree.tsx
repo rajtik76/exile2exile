@@ -7,6 +7,7 @@ import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
 import { PlannerControls } from '@/components/passive-tree/PlannerControls';
 import { TreeConversionReport } from '@/components/passive-tree/TreeConversionReport';
 import type { ConversionSource } from '@/components/passive-tree/TreeConversionReport';
+import DraftChoice from '@/components/planner/DraftChoice';
 import { ModsProvider } from '@/components/planner/ModsContext';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { useTreeJewels } from '@/components/planner/useTreeJewels';
@@ -17,6 +18,7 @@ import type { TreeMigration } from '@/lib/treeMigration';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
 import { useItemData } from '@/lib/useItemData';
 import { usePlannerState } from '@/lib/usePlannerState';
+import { useSavedCopy } from '@/lib/useSavedCopy';
 import { useTreeData } from '@/lib/useTreeData';
 import type { TreeAllocation, TreeSnapshot } from '@/types/tree';
 
@@ -31,6 +33,8 @@ interface TreeProps {
     slug?: string | null;
     /** Secret edit token of the saved build, present only in `edit` mode. */
     editToken?: string | null;
+    /** Names the saved copy in `initialBuild`, present only in `edit` mode. */
+    savedVersion?: string | null;
     /** Allocation to seed from: /tree?from={slug} or the saved build's own tree. */
     initialBuild?: TreeSnapshot | null;
     conversion?: TreeConversion | null;
@@ -54,6 +58,21 @@ export default function Tree({
     initialBuild = null,
     ...props
 }: TreeProps) {
+    const savedCopy = useSavedCopy(props.mode === 'edit');
+
+    if (savedCopy === 'failed') {
+        return (
+            <TreeProblem>
+                The saved tree could not be loaded. Reload the page to try
+                again.
+            </TreeProblem>
+        );
+    }
+
+    if (savedCopy === 'loading') {
+        return <TreeSkeleton />;
+    }
+
     if (conversion !== null && initialBuild !== null) {
         return (
             <ConvertedTree conversion={conversion} original={initialBuild} />
@@ -61,6 +80,24 @@ export default function Tree({
     }
 
     return <TreeEditor {...props} initialBuild={initialBuild} />;
+}
+
+function TreeProblem({ children }: { children: ReactNode }) {
+    return (
+        <div className="mx-auto max-w-lg px-4 pt-16">
+            <p className="notice notice-bad px-3.5 py-3 text-[17px] text-blood-lit">
+                {children}
+            </p>
+        </div>
+    );
+}
+
+function TreeSkeleton() {
+    return (
+        <div className="h-[calc(100dvh-var(--masthead-h))] w-full p-4">
+            <div className="h-full w-full animate-pulse bg-stone-900" />
+        </div>
+    );
 }
 
 // The editor only mounts once the migration is done, so the planner never seeds
@@ -112,21 +149,15 @@ function ConvertedTree({
 
     if (error !== null) {
         return (
-            <div className="mx-auto max-w-lg px-4 pt-16">
-                <p className="notice notice-bad px-3.5 py-3 text-[17px] text-blood-lit">
-                    The tree could not be converted: {error}. Reload the page to
-                    try again.
-                </p>
-            </div>
+            <TreeProblem>
+                The tree could not be converted: {error}. Reload the page to try
+                again.
+            </TreeProblem>
         );
     }
 
     if (migration === null) {
-        return (
-            <div className="h-[calc(100dvh-var(--masthead-h))] w-full p-4">
-                <div className="h-full w-full animate-pulse bg-stone-900" />
-            </div>
-        );
+        return <TreeSkeleton />;
     }
 
     return (
@@ -151,6 +182,7 @@ function TreeEditor({
     mode = 'create',
     slug = null,
     editToken = null,
+    savedVersion = null,
     initialBuild = null,
     notice = null,
     lockSeed = true,
@@ -159,6 +191,7 @@ function TreeEditor({
     const planner = usePlannerState(data, initialBuild, {
         mode,
         slug,
+        savedVersion,
         lockSeed,
     });
     const [fullscreen, setFullscreen] = useState(false);
@@ -215,6 +248,10 @@ function TreeEditor({
     return (
         <>
             <Head title="Passive tree" />
+
+            {planner.decision && (
+                <DraftChoice noun="tree" decision={planner.decision} />
+            )}
 
             <div className="flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
                 {!fullscreen && data && (

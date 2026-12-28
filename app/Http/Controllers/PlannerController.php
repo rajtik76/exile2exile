@@ -334,6 +334,7 @@ class PlannerController extends Controller
             'mode' => 'edit',
             'slug' => $plan->slug,
             'editToken' => $plan->edit_token,
+            'savedVersion' => $plan->savedVersion(),
             'title' => $plan->title,
             'plan' => $data,
             'references' => (object) PlanReferences::resolveMap($data, $icons),
