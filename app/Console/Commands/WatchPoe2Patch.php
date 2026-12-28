@@ -4,31 +4,21 @@ namespace App\Console\Commands;
 
 use App\Jobs\SendDiscordPatchNotification;
 use App\Jobs\SendPatchWebhook;
-use App\Jobs\StageGameData;
 use App\Models\PatchRelease;
 use App\Models\PatchSubscriber;
-use App\Services\ExtractorFingerprint;
+use App\Services\ExtractionRequests;
 use App\Services\GameDataReleases;
 use App\Services\Poe2PatchServer;
-use App\Support\GameDataProgress;
-use App\Support\GameEra;
 use App\Support\Poe2PatchStatus;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 #[Signature('poe2:watch-patch')]
 #[Description('Detect a new Path of Exile 2 patch and notify webhook subscribers')]
 class WatchPoe2Patch extends Command
 {
-    /** How often the scheduler runs this command (routes/console.php). */
-    public const int INTERVAL_MINUTES = 5;
-
-    /** Minimum time between validation nudges for a patch that is not live yet. */
-    private const int RETRY_INTERVAL_HOURS = 6;
-
     /**
      * Grace period before the first staging attempt for a freshly detected patch.
      * GGG announces the version over the patch server before every art bundle has
@@ -38,12 +28,7 @@ class WatchPoe2Patch extends Command
      */
     private const int FIRST_STAGE_DELAY_MINUTES = 10;
 
-    public function __construct(private readonly GameDataProgress $progress)
-    {
-        parent::__construct();
-    }
-
-    public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, GameDataReleases $releases, ExtractorFingerprint $extractor, GameEra $eras): int
+    public function handle(Poe2PatchServer $patchServer, Poe2PatchStatus $status, GameDataReleases $releases, ExtractionRequests $requests): int
     {
         // A transient GGG patch-server outage (timeout, refused, unparseable reply)
         // must not fail the scheduled run: skip this tick and try again next time.
@@ -65,7 +50,12 @@ class WatchPoe2Patch extends Command
         $release = PatchRelease::query()->createOrFirst(['version' => $version]);
 
         if (! $release->wasRecentlyCreated) {
-            $this->nudgeStaleData($version, $releases, $extractor, $eras);
+            // It never went live: the staging job may have died, the CI dispatch may have been
+            // lost, or a red run was fixed after the fact.
+            if ($releases->currentVersion() !== $version && $requests->retry($version)) {
+                $this->warn("Patch {$version} is not live - re-dispatching staging + validation.");
+            }
+
             $this->info("No new patch (current: {$version}).");
 
             return self::SUCCESS;
@@ -73,15 +63,10 @@ class WatchPoe2Patch extends Command
 
         $this->info("New patch detected: {$version}");
 
-        // Stage the new data next to the live release and ask CI to validate it;
-        // the swap happens only after the Contract suite goes green (the workflow
-        // calls the activation endpoint). Seed the retry key so the next ticks do
-        // not re-dispatch while the extraction is still running. Delayed: see
-        // FIRST_STAGE_DELAY_MINUTES.
-        $firstStageAt = now()->addMinutes(self::FIRST_STAGE_DELAY_MINUTES);
-        Cache::put(self::retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS));
-        $this->progress->queued($firstStageAt, now()->addHours(self::RETRY_INTERVAL_HOURS));
-        StageGameData::dispatch($version)->delay($firstStageAt);
+        // The extraction service stages the new data next to the live release and asks CI to
+        // validate it; the swap happens only after the Contract suite goes green (the
+        // workflow calls the activation endpoint). Delayed: see FIRST_STAGE_DELAY_MINUTES.
+        $requests->request($version, now()->addMinutes(self::FIRST_STAGE_DELAY_MINUTES));
 
         // Announce the patch on Discord immediately - subscribers want to know a
         // patch is out now, independent of when staging gets around to running.
@@ -103,44 +88,5 @@ class WatchPoe2Patch extends Command
         $this->info("Queued {$queued} webhook notifications.");
 
         return self::SUCCESS;
-    }
-
-    /**
-     * A known patch needs a nudge when it never went live (the staging job may have
-     * died, the CI dispatch may have been lost, or a red run was fixed after the fact),
-     * or when its live data was built by another extractor than this deploy ships.
-     * Re-dispatch at most once per interval and extractor; staging is idempotent, so a
-     * release this extractor already staged only re-triggers the CI validation. Once
-     * that release is activated (or GGG moves on to a newer version) this stops firing.
-     */
-    private function nudgeStaleData(string $version, GameDataReleases $releases, ExtractorFingerprint $extractor, GameEra $eras): void
-    {
-        $live = $releases->currentVersion();
-        $isLiveOutdated = $live !== null && $extractor->isOutdated($releases->currentExtractor());
-
-        if ($live !== $version || $isLiveOutdated) {
-            $this->restage($version, $extractor);
-        }
-
-        // A patch on hold for its era leaves the live one in service, possibly for long.
-        // Any other newer patch is about to replace it, and must not be overtaken by it.
-        if ($live !== null && $live !== $version && $isLiveOutdated && $eras->forPatch($version) === null) {
-            $this->restage($live, $extractor);
-        }
-    }
-
-    private function restage(string $version, ExtractorFingerprint $extractor): void
-    {
-        if (Cache::add(self::retryKey($version, $extractor), now()->toIso8601String(), now()->addHours(self::RETRY_INTERVAL_HOURS))) {
-            $this->warn("Patch {$version} is not live with this extractor's data - re-dispatching staging + validation.");
-            $this->progress->queued(now(), now()->addHours(self::RETRY_INTERVAL_HOURS));
-            StageGameData::dispatch($version);
-        }
-    }
-
-    /** Held while a version was staged with an extractor less than an interval ago. */
-    public static function retryKey(string $version, ExtractorFingerprint $extractor): string
-    {
-        return "poe2:stage-retry:{$version}:{$extractor->current()}";
     }
 }

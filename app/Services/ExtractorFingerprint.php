@@ -23,7 +23,6 @@ class ExtractorFingerprint
                 ->throw()
                 ->output());
         } catch (Throwable $e) {
-            // The patch watcher asks on its way to announcing a patch: never stop it.
             Log::warning('The extractor fingerprint could not be read.', ['error' => $e->getMessage()]);
 
             return null;

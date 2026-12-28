@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use App\Services\TreeSnapshots;
 use App\Support\GameEra;
@@ -138,6 +139,14 @@ function fakeGameDataRelease(string $release, ?string $patch = null, ?string $ex
         'patch' => $patch ?? GameDataReleases::versionOf($release),
         'extractor' => $extractor,
     ]));
+}
+
+/** Have the app ship an extractor of this fingerprint. */
+function fakeExtractor(string $fingerprint): void
+{
+    test()->partialMock(ExtractorFingerprint::class)
+        ->shouldReceive('current')
+        ->andReturn($fingerprint);
 }
 
 /**

@@ -24,12 +24,7 @@ function fakePatchServer(string $version): void
         ->andReturn($version);
 }
 
-function fakeExtractor(string $fingerprint): void
-{
-    test()->partialMock(ExtractorFingerprint::class)
-        ->shouldReceive('current')
-        ->andReturn($fingerprint);
-}
+beforeEach(fn () => fakeExtractor('aaaaaaaaaaaa'));
 
 test('the watcher records a new patch and queues webhooks for verified subscribers', function () {
     Queue::fake();
@@ -47,13 +42,12 @@ test('the watcher records a new patch and queues webhooks for verified subscribe
     Queue::assertPushed(fn (SendDiscordPatchNotification $job) => $job->version === '4.5.3.2.0');
 });
 
-test('the watcher does nothing when the known patch is already live', function () {
+test('the watcher does nothing when the known patch is already live, whatever extractor built it', function () {
     Queue::fake();
     fakePatchServer('4.5.3.1.7');
     PatchRelease::create(['version' => '4.5.3.1.7']);
-    fakeExtractor('aaaaaaaaaaaa');
     fakeGameDataRoot();
-    fakeGameDataRelease('4.5.3.1.7', extractor: 'aaaaaaaaaaaa');
+    fakeGameDataRelease('4.5.3.1.7', extractor: 'bbbbbbbbbbbb');
     symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
 
     $this->artisan('poe2:watch-patch')->assertSuccessful();
@@ -75,41 +69,9 @@ test('a known patch that never went live is re-staged at most once per interval'
     Queue::assertPushed(StageGameData::class, 1);
 });
 
-test('live data of another extractor is re-staged, once per interval and extractor', function (?string $stamped) {
-    Queue::fake();
-    fakePatchServer('4.5.3.1.7');
-    PatchRelease::create(['version' => '4.5.3.1.7']);
-    fakeExtractor('bbbbbbbbbbbb');
-    fakeGameDataRoot();
-    fakeGameDataRelease('4.5.3.1.7', extractor: $stamped);
-    symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
-
-    $this->artisan('poe2:watch-patch')->assertSuccessful();
-    $this->artisan('poe2:watch-patch')->assertSuccessful();
-
-    Queue::assertPushed(StageGameData::class, 1);
-
-    fakeExtractor('cccccccccccc');
-    $this->artisan('poe2:watch-patch')->assertSuccessful();
-
-    Queue::assertPushed(StageGameData::class, 2);
-})->with(['another extractor' => 'aaaaaaaaaaaa', 'no stamp' => null]);
-
-test('live data is left alone when the shipped extractor cannot be told', function () {
-    Queue::fake();
-    Process::fake(fn () => Process::result(errorOutput: 'node: not found', exitCode: 127));
-    fakePatchServer('4.5.3.1.7');
-    PatchRelease::create(['version' => '4.5.3.1.7']);
-    fakeGameDataRoot();
-    fakeGameDataRelease('4.5.3.1.7', extractor: 'aaaaaaaaaaaa');
-    symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
-
-    $this->artisan('poe2:watch-patch')->assertSuccessful();
-
-    Queue::assertNothingPushed();
-});
-
 test('a node that hangs costs no patch its announcement', function () {
+    app()->forgetInstance(ExtractorFingerprint::class);
+    app()->offsetUnset(ExtractorFingerprint::class);
     Queue::fake();
     Process::fake(fn () => throw new RuntimeException('timed out'));
     fakePatchServer('4.5.3.2.0');
@@ -121,25 +83,8 @@ test('a node that hangs costs no patch its announcement', function () {
     Queue::assertPushed(StageGameData::class, 1);
 });
 
-test('live data of another extractor is re-staged behind a newer patch only while that one is on hold', function (string $newer, array $staged) {
-    Queue::fake();
-    fakePatchServer($newer);
-    PatchRelease::create(['version' => $newer]);
-    fakeExtractor('bbbbbbbbbbbb');
-    fakeGameDataRoot();
-    fakeGameDataRelease('4.5.3.1.7', extractor: 'aaaaaaaaaaaa');
-    symlink('releases/4.5.3.1.7', config()->string('poe.data.releases_root').'/current');
-
-    $this->artisan('poe2:watch-patch')->assertSuccessful();
-
-    expect(Queue::pushed(StageGameData::class)->pluck('version')->all())->toBe($staged);
-})->with([
-    'on hold, its era unmapped' => ['5.0.0.1', ['5.0.0.1', '4.5.3.1.7']],
-    'about to go live' => ['4.5.3.2.0', ['4.5.3.2.0']],
-]);
-
 test('the shipped extractor has a readable fingerprint', function () {
-    expect(app(ExtractorFingerprint::class)->current())->toMatch('/^[0-9a-f]{12}$/');
+    expect(new ExtractorFingerprint()->current())->toMatch('/^[0-9a-f]{12}$/');
 });
 
 test('a freshly detected patch is not re-staged by the very next tick', function () {
@@ -287,7 +232,7 @@ test('staging extracts into a staging dir, publishes the release, packs it and a
 test('staging an already staged release skips extraction and only re-triggers validation', function () {
     Queue::fake([TriggerContractRun::class]);
     fakeGameDataRoot();
-    fakeGameDataRelease('4.5.3.2.0');
+    fakeGameDataRelease('4.5.3.2.0', extractor: 'aaaaaaaaaaaa');
     $releases = app(GameDataReleases::class);
     File::put($releases->checksumPath('4.5.3.2.0'), "deadbeef\n");
     Process::fake();

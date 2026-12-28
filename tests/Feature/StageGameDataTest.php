@@ -5,6 +5,7 @@ use App\Jobs\SendDiscordUnmappedEraNotification;
 use App\Jobs\StageGameData;
 use App\Jobs\TriggerContractRun;
 use App\Jobs\WarmGameDataCache;
+use App\Services\ExtractorFingerprint;
 use App\Services\GameDataReleases;
 use Illuminate\Process\Exceptions\ProcessFailedException;
 use Illuminate\Support\Facades\Bus;
@@ -37,6 +38,8 @@ function fakeRefreshData(): void
     });
 }
 
+beforeEach(fn () => fakeExtractor('aaaaaaaaaaaa'));
+
 test('staging a new version extracts, packs and dispatches CI validation', function () {
     fakeGameDataRoot();
     fakeRefreshData();
@@ -66,9 +69,20 @@ test('an extraction works from the persistent raw files and has them backed up o
     Queue::assertPushedOn('raw-backups', BackUpRawPatch::class, fn (BackUpRawPatch $job): bool => $job->version === '4.5.5.0');
 });
 
+test('an extraction that hangs is given up before the worker is killed over the job', function () {
+    fakeGameDataRoot();
+    fakeRefreshData();
+    Bus::fake();
+    $job = new StageGameData('4.5.5.0');
+
+    app()->call($job->handle(...));
+
+    Process::assertRan(fn ($process) => $process->command[0] === 'npm' && $process->timeout <= $job->timeout - 300);
+});
+
 test('a release staged by a run that died is still backed up', function () {
     fakeGameDataRoot();
-    fakeGameDataRelease('4.5.5.0');
+    fakeGameDataRelease('4.5.5.0', extractor: 'aaaaaaaaaaaa');
     File::put(app(GameDataReleases::class)->checksumPath('4.5.5.0'), "old-checksum\n");
     Process::fake();
     Queue::fake([BackUpRawPatch::class, WarmGameDataCache::class]);
@@ -134,7 +148,7 @@ test('the new release is warmed into the cache before CI is asked to validate it
 
 test('staging an already-staged version without force skips extraction and reuses the checksum', function () {
     fakeGameDataRoot();
-    fakeGameDataRelease('4.5.5.0');
+    fakeGameDataRelease('4.5.5.0', extractor: 'aaaaaaaaaaaa');
     $releases = app(GameDataReleases::class);
     File::put($releases->checksumPath('4.5.5.0'), "old-checksum\n");
     Process::fake();
@@ -165,6 +179,33 @@ test('force re-extracts the live version into a release of its own, leaving the 
         ->and($releases->checksum($release))->toBe(hash('sha256', 'tarball-bytes'));
 
     Bus::assertDispatched(TriggerContractRun::class, fn ($job) => $job->release === $release);
+});
+
+test('nothing of an extraction goes to the queues of the web app', function () {
+    fakeGameDataRoot();
+    fakeRefreshData();
+    Queue::fake();
+
+    StageGameData::dispatch('4.5.5.0');
+    app()->call([new StageGameData('4.5.5.0'), 'handle']);
+
+    Queue::assertPushedOn('extraction', StageGameData::class);
+    Queue::assertPushedOn('extraction', WarmGameDataCache::class, fn (WarmGameDataCache $job): bool => $job->chainQueue === 'extraction');
+    Queue::assertPushedOn('raw-backups', BackUpRawPatch::class);
+});
+
+test('a shipped extractor of unknown fingerprint neither extracts nor reuses a release', function () {
+    app()->offsetUnset(ExtractorFingerprint::class);
+    fakeGameDataRoot();
+    fakeGameDataRelease('4.5.5.0', extractor: 'aaaaaaaaaaaa');
+    Process::fake(['*' => Process::result(exitCode: 127)]);
+    Bus::fake();
+
+    expect(fn () => app()->call([new StageGameData('4.5.5.0'), 'handle']))
+        ->toThrow(RuntimeException::class, 'fingerprint');
+
+    Process::assertDidntRun(fn ($process) => $process->command[0] === 'npm');
+    Bus::assertNothingDispatched();
 });
 
 test('an invalid version refuses to run', function () {

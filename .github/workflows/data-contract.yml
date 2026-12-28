@@ -1,23 +1,20 @@
 name: data-contract
 
-# Guards the app <-> game-data contract. CI does not extract from the GGPK here
-# (except the manual extract mode): the data comes from the app's own server, so
-# the suite tests exactly the bytes production serves - or is about to serve.
+# Guards the app <-> game-data contract. CI never extracts from the GGPK: the data
+# comes from the app's own server, so the suite tests exactly the bytes production
+# serves - or is about to serve.
 #
-# Three ways in:
+# Two ways in:
 #   push to main         - download the CURRENT release (what production serves
 #                          right now) and run the Contract suite against it. When
 #                          the push changes the extractor, the live data still comes
-#                          from the old one, so a failure only warns: the deployed app
-#                          re-extracts by itself and dispatches this workflow for the
+#                          from the old one, so a failure only warns: the extraction
+#                          service re-extracts by itself and dispatches this workflow for the
 #                          new release.
 #   dispatch w/ release  - sent by the app for a freshly staged release (a new
 #                          patch or a re-extraction): download it, verify its checksum,
 #                          run the suite, and on green call the activation
 #                          endpoint so production swaps to it atomically.
-#   dispatch mode=extract - full GGPK extraction (the release input's patch, or what
-#                          GGG currently serves if omitted); for changes to the
-#                          extractor itself. Never activates anything.
 #
 # Repo settings this needs:
 #   vars.DATA_BASE_URL           - the app's base URL, e.g. https://exile2exile.example
@@ -47,13 +44,6 @@ on:
         description: 'Expected sha256 of the release tarball'
         required: false
         default: ''
-      mode:
-        description: 'validate = download from the app, extract = full GGPK extraction'
-        type: choice
-        options:
-          - validate
-          - extract
-        default: validate
 
 permissions:
   contents: read
@@ -66,7 +56,6 @@ concurrency:
 
 jobs:
   validate:
-    if: github.event_name == 'push' || inputs.mode != 'extract'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -88,7 +77,7 @@ jobs:
           LIVE=$(curl -fsSL --retry 3 "$BASE_URL/tree/current/version.json" | jq -r '.extractor // empty' || true)
           if [ -n "$LIVE" ] && [ "$LIVE" != "$OWN" ]; then
             echo "outdated=true" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Waiting for new data::The live data comes from another extractor ($LIVE, this commit has $OWN). The deployed app re-extracts it, and the Contract suite runs on the result before it goes live."
+            echo "::notice title=Waiting for new data::The live data comes from another extractor ($LIVE, this commit has $OWN). The extraction service re-extracts it, and the Contract suite runs on the result before it goes live."
           fi
 
       - name: Setup PHP
@@ -249,95 +238,3 @@ jobs:
               -H "Content-Type: application/json" \
               -H "Accept: application/json" \
               -d @- || echo "::warning::The app was not told that $RELEASE did not pass."
-
-  # Manual-only: exercises the extractor pipeline end to end against the GGPK
-  # patch CDN. Use it for pull requests that change tools/poe-data-extract. It
-  # never activates anything on the server.
-  extract:
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'extract'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2.41.0
-        with:
-          php-version: '8.4'
-          tools: composer:v2
-          coverage: none
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Install Node Dependencies
-        run: npm ci
-
-      - name: Install Dependencies
-        run: composer install --no-interaction --prefer-dist --optimize-autoloader
-
-      - name: Copy Environment File
-        run: cp .env.example .env
-
-      - name: Generate Application Key
-        run: php artisan key:generate
-
-      # No committed pin anywhere (tools/poe-data-extract/config.json is
-      # gitignored, regenerated fresh on every run - see resolvePatch.mjs): an
-      # explicit release input's patch wins, otherwise ask GGG's own patch server
-      # live via the same command the extractor itself falls back to.
-      - name: Resolve the patch to extract
-        id: datapatch
-        env:
-          INPUT_RELEASE: ${{ inputs.release }}
-        run: |
-          if [ -n "$INPUT_RELEASE" ]; then
-            echo "patch=${INPUT_RELEASE%%-*}" >> "$GITHUB_OUTPUT"
-          else
-            patch=$(php artisan poe2:current-patch)
-            echo "patch=$patch" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Cache GGPK bundles
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: tools/poe-data-extract/.cache
-          key: ggpk-${{ steps.datapatch.outputs.patch }}
-
-      - name: Install extractor dependencies
-        working-directory: tools/poe-data-extract
-        run: npm ci
-
-      # Full extract (icons + webp): the Contract suite checks that referenced
-      # icons exist on disk, so JSON-only is not enough here.
-      - name: Extract GGPK data
-        env:
-          PATCH: ${{ steps.datapatch.outputs.patch }}
-        run: npm run refresh:data
-
-      - name: Restore Fontin
-        uses: ./.github/actions/fontin-cache
-
-      # Same as the validate job: page-rendering Contract tests need the manifest.
-      - name: Build Assets
-        run: npm run build
-
-      # Some Contract tests (e.g. the unique-mod GGPK-affix-fallback test) read the
-      # real PoB-uniques cache, not a fixture - storage/game-data is gitignored and
-      # production keeps this synced via its own cron, so CI needs its own copy.
-      # Public repo; the workflow token only lifts the shared unauthenticated
-      # GitHub API rate limit, which runners hit (403) every now and then.
-      - name: Sync PoB uniques
-        env:
-          GITHUB_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: php artisan poe2:sync-pob-uniques --complete
-
-      - name: Contract tests (real data)
-        run: php artisan test --parallel --testsuite=Contract

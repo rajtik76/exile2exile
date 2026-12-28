@@ -13,8 +13,8 @@ use Illuminate\Foundation\Queue\Queueable;
  * release: a red Contract run may be the app's fault, and the files are gone from GGG's
  * servers a few patches later.
  *
- * It has a queue of its own, which the worker turns to only when the others are empty, so
- * a slow download does not hold the release back. A retry goes on from the files the last
+ * It has a queue of its own, which the extraction service turns to only when it has nothing
+ * to stage, so a slow download does not hold the release back. A retry goes on from the files the last
  * try downloaded.
  */
 class BackUpRawPatch implements ShouldQueue

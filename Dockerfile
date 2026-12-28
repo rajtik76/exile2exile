@@ -31,12 +31,12 @@ RUN --mount=type=cache,id=fontin,target=/app/resources/fonts/fontin \
     npm ci --no-audit --no-fund && npm run build:ssr
 
 # Runtime. No composer and no app node_modules - but node and npm stay: the
-# GGPK extractor (tools/poe-data-extract) runs inside this container whenever
-# the StageGameData job picks up a new patch. The PostgreSQL client backs up the
+# extraction service (CONTAINER_ROLE=extraction) runs the GGPK extractor
+# (tools/poe-data-extract) from this same image. The PostgreSQL client backs up the
 # database before migrations; its major version has to be the server's.
 FROM php:8.4.29-fpm-alpine AS run
 
-RUN apk add --no-cache nginx supervisor libpq postgresql18-client nodejs npm \
+RUN apk add --no-cache tini nginx supervisor libpq postgresql18-client nodejs npm \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS libpq-dev \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql opcache pcntl \
     && apk del .build-deps
@@ -47,7 +47,7 @@ ENV NPM_CONFIG_CACHE=/tmp/.npm
 COPY docker/php.ini /usr/local/etc/php/conf.d/app.ini
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-app.conf
 COPY docker/nginx.conf /etc/nginx/http.d/default.conf
-COPY docker/supervisord.conf /etc/supervisord.conf
+COPY docker/supervisord.conf docker/supervisord.extraction.conf /etc/
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod +x /usr/local/bin/entrypoint
 
@@ -74,7 +74,11 @@ RUN rm -f bootstrap/cache/*.php \
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8080/up >/dev/null 2>&1 || exit 1
+  CMD /app/docker/healthcheck.sh
 
-ENTRYPOINT ["entrypoint"]
+# Both so that a stop works during the boot too, instead of hanging until the grace period
+# runs out: the PHP image stops with SIGQUIT, which the shell ignores, and as the first
+# process the shell would ignore SIGTERM as well.
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["tini", "--", "entrypoint"]
 CMD ["supervisord", "-c", "/etc/supervisord.conf"]

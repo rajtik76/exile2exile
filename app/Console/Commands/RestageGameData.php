@@ -14,8 +14,8 @@ use Illuminate\Console\Command;
 class RestageGameData extends Command
 {
     /**
-     * The watcher stages a new patch and re-extracts after an extractor change on
-     * its own; this is for doing it by hand, without waiting. It dispatches the same
+     * The watcher asks for a new patch and the extraction service re-extracts after an
+     * extractor change on its own; this is for doing it by hand, without waiting. It dispatches the same
      * StageGameData + TriggerContractRun pipeline by hand, for the currently
      * pinned patch or one given explicitly, going through the usual CI gate
      * before anything is activated.

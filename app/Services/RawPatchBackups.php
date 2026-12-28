@@ -22,7 +22,7 @@ class RawPatchBackups
 {
     private const string MANIFEST = 'manifest.json';
 
-    /** Mail waits for a running backup, as they share one worker. */
+    /** A new patch waits for a running backup, as they share one worker. */
     private const int TIMEOUT_SECONDS = 600;
 
     /** How long an unfinished backup may sit untouched before it counts as abandoned. */

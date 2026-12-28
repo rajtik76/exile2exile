@@ -1,11 +1,8 @@
 <?php
 
-use App\Console\Commands\WatchPoe2Patch;
 use App\Jobs\StageGameData;
 use App\Jobs\TriggerContractRun;
 use App\Jobs\WarmGameDataCache;
-use App\Services\ExtractorFingerprint;
-use App\Services\GameDataReleases;
 use App\Support\GameDataProgress;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
@@ -27,14 +24,6 @@ beforeEach(function () {
 function progress(): ?array
 {
     return app(GameDataProgress::class)->current();
-}
-
-function shippedExtractor(string $fingerprint): void
-{
-    test()->mock(ExtractorFingerprint::class, function ($mock) use ($fingerprint): void {
-        $mock->shouldReceive('current')->andReturn($fingerprint);
-        $mock->shouldReceive('isOutdated')->andReturnUsing(fn (?string $stamped): bool => $stamped !== $fingerprint);
-    });
 }
 
 test('nothing is shown while no refresh runs', function () {
@@ -80,6 +69,7 @@ test('an outcome is shown for a while only', function () {
 });
 
 test('a failed extraction says when it is tried again', function () {
+    fakeExtractor('aaaaaaaaaaaa');
     fakeGameDataRoot();
     Process::fake(['*' => Process::result(exitCode: 1)]);
 
@@ -136,23 +126,4 @@ test('a rejection needs the token', function () {
     $this->withToken('wrong')->postJson('/api/data/reject', ['release' => '4.5.5.0'])->assertUnauthorized();
 
     expect(progress()['phase'])->toBe('checking');
-});
-
-test('a deploy with another extractor announces the re-extraction, once it is not tried yet', function () {
-    fakeGameDataRoot();
-    fakeGameDataRelease('4.5.5.0', extractor: 'aaaaaaaaaaaa');
-    app(GameDataReleases::class)->activate('4.5.5.0');
-
-    shippedExtractor('aaaaaaaaaaaa');
-    $this->artisan('poe2:announce-extraction')->assertSuccessful();
-    expect(progress())->toBeNull();
-
-    shippedExtractor('bbbbbbbbbbbb');
-    $this->artisan('poe2:announce-extraction')->assertSuccessful();
-    expect(progress())->toMatchArray(['phase' => 'queued', 'nextAt' => now()->addMinutes(5)->toIso8601String()]);
-
-    app(GameDataProgress::class)->clear();
-    Cache::put(WatchPoe2Patch::retryKey('4.5.5.0', app(ExtractorFingerprint::class)), 'tried');
-    $this->artisan('poe2:announce-extraction')->assertSuccessful();
-    expect(progress())->toBeNull();
 });

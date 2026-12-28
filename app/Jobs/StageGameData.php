@@ -18,7 +18,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Stages a newly detected patch next to the live data, then asks CI to validate it.
+ * Stages a newly detected patch next to the live data, then asks CI to validate it. Runs
+ * in the extraction service, never in the web app.
  *
  * The extractor pipeline (`npm run refresh:data`) runs with the detected version
  * and DATA_OUT pointed at releases/<version>.staging, so the live release behind
@@ -51,12 +52,24 @@ class StageGameData implements ShouldQueue
 {
     use Queueable;
 
+    /** Of the extraction service (docker/extraction-worker.sh), which runs one job at a time. */
+    public const string QUEUE = 'extraction';
+
     public int $tries = 5;
 
     /** The extractor downloads and re-encodes the whole art set; give it headroom. */
     public int $timeout = 1800;
 
-    public function __construct(public string $version, public bool $force = false) {}
+    /**
+     * Under the job's timeout, with room to pack the release: a job that times out itself is
+     * killed on the spot, without recording the failure or waiting before the next try.
+     */
+    private const int EXTRACTION_TIMEOUT_SECONDS = 1500;
+
+    public function __construct(public string $version, public bool $force = false)
+    {
+        $this->onQueue(self::QUEUE);
+    }
 
     /**
      * Seconds to wait between retries.
@@ -98,6 +111,11 @@ class StageGameData implements ShouldQueue
             return;
         }
 
+        // Data of an unknown extractor could be neither reused nor told from another one's.
+        if ($extractor->current() === null) {
+            throw new RuntimeException('refusing to stage: the fingerprint of the shipped extractor is unknown');
+        }
+
         $release = $this->force ? null : $releases->latestRelease($this->version);
 
         if ($release !== null && $extractor->isOutdated($releases->extractorOf($release))) {
@@ -117,7 +135,7 @@ class StageGameData implements ShouldQueue
         Bus::chain([
             new WarmGameDataCache($releases->releasePath($release)),
             new TriggerContractRun($release, $checksum),
-        ])->dispatch();
+        ])->onQueue(self::QUEUE)->dispatch();
     }
 
     /**
@@ -146,7 +164,7 @@ class StageGameData implements ShouldQueue
 
         Process::path(base_path())
             ->env(['PATCH' => $this->version, 'DATA_OUT' => $staging, ...$backups->environment()])
-            ->timeout($this->timeout)
+            ->timeout(self::EXTRACTION_TIMEOUT_SECONDS)
             ->run(['npm', 'run', 'refresh:data'])
             ->throw();
 

@@ -140,16 +140,18 @@ one that passed CI.
 sequenceDiagram
     participant GGG as GGG patch server
     participant App as Production app
+    participant Ext as Extraction service
     participant CI as GitHub Actions
 
     App->>GGG: poll current version (every 5 min)
     Note over App: new patch detected -> Discord + webhooks
     opt patch belongs to no game era in poe.eras
-        Note over App: on hold - nothing extracted, one Discord notice
+        Note over Ext: on hold - nothing extracted, one Discord notice
     end
-    App->>App: extract into releases/version (live data untouched)
-    App->>App: pack tarball + sha256
-    App->>CI: dispatch data-contract.yml (version, sha256)
+    App->>Ext: queue the extraction
+    Ext->>Ext: extract into releases/version (live data untouched)
+    Ext->>Ext: pack tarball + sha256
+    Ext->>CI: dispatch data-contract.yml (version, sha256)
     CI->>App: download the release tarball
     CI->>CI: verify checksum, run the Contract suite on it
     alt tests green
@@ -177,22 +179,47 @@ How it holds together:
   While the live data still comes from another extractor than the pushed one, a
   failure only warns: the suite decides on the re-extracted data (see below).
 - CI never touches the GGPK: it validates the exact artifact the server staged.
-  A manual `workflow_dispatch` of
-  [`data-contract.yml`](.github/workflows/data-contract.yml) with
-  `mode=extract` runs the full GGPK extraction instead - use it for changes to
-  the extractor itself.
 - Every failure mode ends in "no swap": red tests, a missing tarball or an
   unreachable server leave production on the last validated release. The
   watcher re-dispatches a stalled validation at most once per six hours.
 - Data carries the fingerprint of the extractor that built it (`extractor` in
   `version.json`: the scripts in `tools/poe-data-extract` plus its locked
   packages). When a deploy ships another extractor, e.g. after a
-  `@poe2-toolkit/*` bump, the watcher re-extracts the live patch by itself, and
-  the result goes through the same CI gate. Until it is live, the new code runs
-  on the old data, so it has to cope with fields that are not there yet.
+  `@poe2-toolkit/*` bump, the extraction service re-extracts the live patch by
+  itself, and the result goes through the same CI gate. Until it is live, the new
+  code runs on the old data, so it has to cope with fields that are not there yet.
 - `php artisan poe2:restage-data [version] [--force]` does the same by hand:
   without `--force` it only re-triggers CI when this extractor already staged
   the version, with `--force` it always re-runs the GGPK extraction.
+
+### Extraction service
+
+Extractions run in a container of their own, so that they neither slow the site down nor
+die with its deploys. It is the same image as the web app, started with
+`CONTAINER_ROLE=extraction`: one queue worker for the `extraction` and `raw-backups`
+queues, with no web server, no scheduler and no migrations.
+
+- Before it takes a job, `poe2:prepare-game-data` compares its extractor with the one the
+  live data comes from, and asks for new data when they differ. The worker restarts after
+  every job and at least hourly, and checks again. An extractor whose fingerprint cannot be
+  read stages nothing.
+- One extraction runs at a time. During a deploy two containers of the service run side by
+  side, so the worker holds a lock on the shared volume, and the new one waits until the
+  old one has finished and exited ([`docker/extraction-worker.sh`](docker/extraction-worker.sh)).
+- An extraction that hangs is given up after 25 minutes and tried again. The restarted
+  worker first kills whatever is left of it, as that would hold the lock.
+
+In Coolify it is a second application on the same repository and branch, with:
+
+- the web app's environment variables plus `CONTAINER_ROLE=extraction`. Without that one it
+  would start as a second web app. `APP_NAME`, `REDIS_PREFIX` and `CACHE_PREFIX` have to
+  match, as the two share the queue and the cache;
+- the web app's own volume mounted at `/app/storage/game-data`. Never delete the service
+  together with its volumes: Coolify does not know that the web app uses the same one;
+- a stop grace period of 1900 seconds, so that a deploy waits for a running extraction
+  instead of killing it;
+- the health check of Coolify off, so that the one in the [`Dockerfile`](Dockerfile)
+  applies, and no domain.
 
 ### Raw GGG files
 
@@ -205,7 +232,7 @@ later can only come from the original files. So the server keeps them, under
 - `raw/<patch>` is the backup, about 1.5 GB: every file the extraction read, all
   game tables (the ones nothing reads yet too) and a `manifest.json` with their
   checksums. The `BackUpRawPatch` job writes it after a successful
-  extraction, once the queue has nothing more urgent, and a red Contract run does
+  extraction, once the service has nothing to stage, and a red Contract run does
   not take it away. The files are hard links of the cache, so the two take the space
   of one.
 - Before each extraction the cache is checked against the backup. A missing or
@@ -273,11 +300,11 @@ To start a new era: adapt the extractor if the data format changed, add the
 new prefix to `poe.eras` and deploy. The watcher's next nudge (or
 `poe2:restage-data`) then extracts and validates it like any other patch.
 
-The moving parts: the `poe2:watch-patch` command (detection + notifications),
-the `StageGameData`, `BackUpRawPatch` and `TriggerContractRun` jobs, the
-`GameDataReleases` service (release store, atomic swap, pruning, era archives), the
-`RawPatchBackups` service (raw GGG files), the `GameEra`
-support class (the `poe.eras` map), the token-gated
+The moving parts: the `poe2:watch-patch` command (detection + notifications), the
+`poe2:prepare-game-data` command (extractor changes), the `StageGameData`,
+`BackUpRawPatch` and `TriggerContractRun` jobs, the `GameDataReleases` service (release
+store, atomic swap, pruning, era archives), the `RawPatchBackups` service (raw GGG
+files), the `GameEra` support class (the `poe.eras` map), the token-gated
 `POST /api/data/activate` endpoint, and the `poe2:link-game-data` /
 `poe2:pack-release` / `poe2:restage-data` commands for deploy wiring, tarball
 repair and manual re-staging. Deployment
