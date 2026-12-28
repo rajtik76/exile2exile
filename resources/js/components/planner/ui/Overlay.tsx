@@ -15,11 +15,24 @@ function useModalShell(onClose: () => void): void {
     // Lock page scroll while it is open, so the background can't scroll behind
     // it (including middle-click autoscroll). Restored to its previous value on close.
     useEffect(() => {
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
+        const { style } = document.body;
+        const previous = {
+            overflow: style.overflow,
+            paddingRight: style.paddingRight,
+        };
+        // None on a phone, nor under another layer that has locked the page already.
+        const scrollbar =
+            window.innerWidth - document.documentElement.clientWidth;
+
+        style.overflow = 'hidden';
+
+        // The room of the scrollbar that goes with it, or the page would shift sideways.
+        if (scrollbar > 0) {
+            style.paddingRight = `${scrollbar}px`;
+        }
 
         return () => {
-            document.body.style.overflow = previous;
+            Object.assign(style, previous);
         };
     }, []);
 
