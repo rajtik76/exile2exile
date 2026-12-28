@@ -951,6 +951,25 @@ describe('usePlannerState', () => {
                 expect(window.localStorage.getItem(DRAFT_KEY)).not.toBeNull();
             });
 
+            it('drops a draft that was saved without its editor hearing of it', () => {
+                const first = openEditor([100], 'v1');
+
+                act(() => {
+                    // As an import leaves it, with the class by name too.
+                    first.result.current.applyAllocation({
+                        ...edits,
+                        className: 'Witch',
+                    } as typeof edits);
+                });
+                first.unmount();
+
+                const { result } = openEditor(edits.allocated, 'v2');
+
+                expect(result.current.decision).toBeNull();
+                expect(result.current.dirty).toBe(false);
+                expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+            });
+
             it('opens the draft, which is not asked about again', () => {
                 leaveEdits();
 

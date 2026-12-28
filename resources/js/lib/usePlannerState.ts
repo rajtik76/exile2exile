@@ -17,7 +17,7 @@ import { track } from '@/lib/analytics';
 import { resolveClassId } from '@/lib/classCatalog';
 import { useLoadedGameData } from '@/lib/gameEra';
 import { isNumberArray, isRecord } from '@/lib/guards';
-import { draftStanding, sameJson, savedVersionOf } from '@/lib/localDraft';
+import { draftStanding, sameContent, savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
 import {
     clearTreeDraft,
@@ -102,6 +102,29 @@ function allocationOf(data: TreeData, build: TreeSnapshot): BuildAllocation {
         variantChoices: build.variantChoices,
         jewels: build.jewels,
         treeVersion: build.treeVersion ?? undefined,
+    };
+}
+
+/** The part of an allocation a save keeps; an imported one carries more. */
+function savedPart({
+    classId,
+    ascendId,
+    allocated,
+    attributeChoices,
+    weaponSets,
+    variantChoices,
+    jewels,
+    treeVersion,
+}: BuildAllocation): BuildAllocation {
+    return {
+        classId,
+        ascendId,
+        allocated,
+        attributeChoices,
+        weaponSets,
+        variantChoices,
+        jewels,
+        treeVersion,
     };
 }
 
@@ -289,8 +312,9 @@ export function usePlannerState(
                       draft.basedOn,
                       savedVersion,
                       initialBuild !== null &&
-                          sameJson(
-                              draft.allocation,
+                          draft.allocation !== null &&
+                          sameContent(
+                              savedPart(draft.allocation),
                               allocationOf(data, initialBuild),
                           ),
                   );

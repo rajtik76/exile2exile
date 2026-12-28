@@ -68,3 +68,35 @@ test('cannot tell an added skill before the lists are loaded, but can tell the r
     expect(samePlan(plan(group('Arc')), saved, null)).toBe(true);
     expect(samePlan(plan(group('Spark')), saved, null)).toBe(false);
 });
+
+test('a tree reads the same from the canvas and from the server', () => {
+    const withTree = (allocation: object): PlanContent => {
+        const content = plan();
+        const section = content.sections['act-1'];
+
+        return {
+            ...content,
+            sections: {
+                'act-1': {
+                    ...section,
+                    tree: { ...section.tree, allocation },
+                } as typeof section,
+            },
+        };
+    };
+    const canvas = withTree({
+        allocated: [1, 2],
+        weaponSets: {},
+        jewels: {},
+        treeVersion: null,
+    });
+    const server = withTree({
+        treeVersion: null,
+        attributeChoices: [],
+        allocated: [1, 2],
+        jewels: [],
+    });
+
+    expect(samePlan(canvas, server, given)).toBe(true);
+    expect(samePlan(canvas, withTree({ allocated: [1] }), given)).toBe(false);
+});

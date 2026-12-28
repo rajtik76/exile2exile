@@ -1,5 +1,5 @@
 import { isBareSkill } from '@/lib/ascendancySkills';
-import { sameJson } from '@/lib/localDraft';
+import { sameContent } from '@/lib/localDraft';
 import { emptySection } from '@/lib/planner';
 import type { PlanContent } from '@/lib/planner';
 import type { GemGroup } from '@/types/planner';
@@ -16,7 +16,7 @@ function groupsAfter(
     longer: readonly GemGroup[],
 ): GemGroup[] | null {
     return shorter.every(({ gems }, index) =>
-        sameJson(gems, longer[index].gems),
+        sameContent(gems, longer[index].gems),
     )
         ? longer.slice(shorter.length)
         : null;
@@ -35,7 +35,7 @@ export function samePlan(
     const { sections: sectionsA, ...restA } = a;
     const { sections: sectionsB, ...restB } = b;
 
-    if (!sameJson(restA, restB)) {
+    if (!sameContent(restA, restB)) {
         return false;
     }
 
@@ -50,7 +50,10 @@ export function samePlan(
         const { groups: groupsA = [], ...gemsRestA } = gemsA;
         const { groups: groupsB = [], ...gemsRestB } = gemsB;
 
-        if (!sameJson(otherA, otherB) || !sameJson(gemsRestA, gemsRestB)) {
+        if (
+            !sameContent(otherA, otherB) ||
+            !sameContent(gemsRestA, gemsRestB)
+        ) {
             return false;
         }
 

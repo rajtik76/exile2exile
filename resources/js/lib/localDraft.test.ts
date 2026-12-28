@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { draftStanding } from '@/lib/localDraft';
+import { draftStanding, sameContent } from '@/lib/localDraft';
 
 describe('draftStanding', () => {
     test('puts back a draft made from the version saved now', () => {
@@ -21,5 +21,32 @@ describe('draftStanding', () => {
     test('puts back the draft of a build not saved yet', () => {
         expect(draftStanding(null, null, false)).toBe('restore');
         expect(draftStanding(undefined, null, false)).toBe('restore');
+    });
+});
+
+describe('sameContent', () => {
+    test('neither the order of keys nor empty values spelled out count', () => {
+        expect(
+            sameContent(
+                { allocated: [1, 2], jewels: { 5: { name: 'A', mods: [] } } },
+                {
+                    jewels: { 5: { mods: [], name: 'A', icon: null } },
+                    weaponSets: {},
+                    variantChoices: [],
+                    allocated: [1, 2],
+                },
+            ),
+        ).toBe(true);
+    });
+
+    test('everything else does, the place in a list included', () => {
+        expect(sameContent({ mods: ['a', 'b'] }, { mods: ['b', 'a'] })).toBe(
+            false,
+        );
+        expect(sameContent({ sockets: [null, 1] }, { sockets: [1] })).toBe(
+            false,
+        );
+        expect(sameContent({ level: 0 }, {})).toBe(false);
+        expect(sameContent({ corrupted: false }, {})).toBe(false);
     });
 });

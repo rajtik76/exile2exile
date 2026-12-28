@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/guards';
+
 /**
  * An editor's autosaved draft in localStorage. Every failure is swallowed: a draft
  * is a convenience, so a full quota, private mode or a hand-edited value never
@@ -35,9 +37,40 @@ export function isBasedOn(value: unknown): value is string | null | undefined {
     return value === undefined || value === null || typeof value === 'string';
 }
 
-/** Whether two values are the same JSON, which is what a draft and a save keep of them. */
-export function sameJson(a: unknown, b: unknown): boolean {
-    return a === b || JSON.stringify(a) === JSON.stringify(b);
+/** Whether a value holds anything: null, `{}` and `[]` do not, on any level of it. */
+function isBlank(value: unknown): boolean {
+    return (
+        value === undefined ||
+        value === null ||
+        (typeof value === 'object' && Object.keys(value).length === 0)
+    );
+}
+
+/** The value with its keys in one order and those that hold nothing left out. */
+function settled(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        return value.map(settled);
+    }
+
+    if (!isRecord(value)) {
+        return value;
+    }
+
+    return Object.fromEntries(
+        Object.keys(value)
+            .sort()
+            .map((key) => [key, settled(value[key])] as const)
+            .filter(([, entry]) => !isBlank(entry)),
+    );
+}
+
+/**
+ * Whether two values hold the same content. A draft and a saved copy come from different
+ * hands (the browser, the server): the order of their keys differs, and one spells out
+ * the empty values the other leaves out.
+ */
+export function sameContent(a: unknown, b: unknown): boolean {
+    return a === b || JSON.stringify(settled(a)) === JSON.stringify(settled(b));
 }
 
 /** The editor page a save leads to. */
