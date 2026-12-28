@@ -1,5 +1,4 @@
 import { classArt } from '@/lib/classArt';
-import { cn } from '@/lib/utils';
 
 const FADED_RIM =
     'radial-gradient(circle at 50% 42%, black 44%, transparent 64%)';
@@ -12,12 +11,10 @@ const FADED_RIM =
 export default function PortraitBackdrop({
     name,
     portrait,
-    faint = false,
 }: {
-    /** The chosen ascendancy's (else class's) display name; null while still choosing. */
+    /** The chosen ascendancy's (else class's) display name; null for a build without one. */
     name: string | null;
     portrait: string | null;
-    faint?: boolean;
 }) {
     const art = classArt(name);
 
@@ -41,15 +38,15 @@ export default function PortraitBackdrop({
         );
     }
 
-    return portrait && <Medallion src={portrait} faint={faint} />;
+    return portrait && <Medallion src={portrait} />;
 }
 
 /**
  * The GGPK art is a round medallion (character centred, transparent corners), so the whole
  * circle is shown - every class stays visible - with its rim faded into the page. On a
- * phone all the text is over it, so there it is dimmer; `faint` is that at any width.
+ * phone all the text is over it, so there it is dimmer.
  */
-function Medallion({ src, faint }: { src: string; faint: boolean }) {
+function Medallion({ src }: { src: string }) {
     return (
         <div
             aria-hidden
@@ -58,10 +55,7 @@ function Medallion({ src, faint }: { src: string; faint: boolean }) {
             <img
                 alt=""
                 src={src}
-                className={cn(
-                    'w-[620px] max-w-none opacity-20 select-none',
-                    !faint && 'md:opacity-45',
-                )}
+                className="w-[620px] max-w-none opacity-20 select-none md:opacity-45"
                 style={{ maskImage: FADED_RIM, WebkitMaskImage: FADED_RIM }}
             />
         </div>

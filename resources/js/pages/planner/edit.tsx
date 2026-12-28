@@ -371,9 +371,6 @@ function PlannerEdit({
     // waypoint for the duration, since there's nothing to scroll to while the
     // tree fills the screen (see `PlannerTree`'s `onFullscreenChange`).
     const [treeFullscreen, setTreeFullscreen] = useState(false);
-    // The class opened in the gallery (before an ascendancy is picked), so its base
-    // portrait can back the page while the author browses.
-    const [galleryClass, setGalleryClass] = useState<string | null>(null);
 
     // The tree once its own section has loaded it: reading it here must not start
     // the download, or the section's lazy mount would be for nothing.
@@ -475,14 +472,9 @@ function PlannerEdit({
         [phaseSkills, resolveReferences],
     );
 
-    const portraitClass = build.className ?? galleryClass;
     const portrait =
-        classes && portraitClass
-            ? classPortraitUrl(
-                  classes,
-                  portraitClass,
-                  build.className ? build.ascendId : null,
-              )
+        classes && build.className
+            ? classPortraitUrl(classes, build.className, build.ascendId)
             : null;
 
     /** Persist an updated section set under the active key, preserving every other
@@ -793,15 +785,12 @@ function PlannerEdit({
                         />
                     )}
 
-                    <PortraitBackdrop
-                        name={
-                            build.className
-                                ? (selectedAscName ?? build.className)
-                                : null
-                        }
-                        portrait={portrait}
-                        faint={!build.className}
-                    />
+                    {build.className && (
+                        <PortraitBackdrop
+                            name={selectedAscName ?? build.className}
+                            portrait={portrait}
+                        />
+                    )}
 
                     <div className="planner-reading relative z-10">
                         {notice}
@@ -832,25 +821,16 @@ function PlannerEdit({
                             </Modal>
                         )}
                         {!build.className ? (
-                            <>
-                                {/* A fresh plan can start from a PoB import (opened as a
-                                modal); an existing one is already past the class gate. */}
-                                {pageMode === 'create' && (
-                                    <div className="mb-8 flex justify-center">
-                                        <Button
-                                            variant="primary"
-                                            onClick={() => setShowImport(true)}
-                                        >
-                                            Import from Path of Building
-                                        </Button>
-                                    </div>
-                                )}
-                                <BuildClassGallery
-                                    openClass={galleryClass}
-                                    onOpenClassChange={setGalleryClass}
-                                    onPick={pickBuild}
-                                />
-                            </>
+                            // A fresh plan can start from a PoB import (opened as a
+                            // modal); an existing one is already past the class gate.
+                            <BuildClassGallery
+                                onPick={pickBuild}
+                                onImport={
+                                    pageMode === 'create'
+                                        ? () => setShowImport(true)
+                                        : undefined
+                                }
+                            />
                         ) : (
                             <>
                                 {/* What a PoB import couldn't map, per item - stays until dismissed. */}
