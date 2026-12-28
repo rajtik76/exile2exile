@@ -26,6 +26,7 @@ import { GGPK_COLUMNS as TREE_COLUMNS } from '@poe2-toolkit/tree-extractor';
 
 import { CACHE_DIR, RAW_DIR } from './paths.mjs';
 import { patchesAwaitingBackup } from './raw-backup.mjs';
+import { withFreshSchema } from './schema-refresh.mjs';
 
 const toolDir = fileURLToPath(new URL('./', import.meta.url));
 const config = JSON.parse(await readFile(join(toolDir, 'config.json'), 'utf-8'));
@@ -35,7 +36,7 @@ if (!config.patch) {
   process.exit(1);
 }
 
-const { decoded, removed } = await exportTables({
+const { decoded, removed } = await withFreshSchema(exportTables, {
   patch: config.patch,
   tables: [
     ...TREE_COLUMNS,
