@@ -64,7 +64,7 @@ import {
     emptySection,
     fallbackActiveTabId,
     moveTab,
-    nextPhaseTab,
+    namedPhaseTab,
     removeTab,
     sameTreeAllocation,
     sectionFor,
@@ -633,11 +633,10 @@ function PlannerEdit({
         });
     }
 
-    /** Add the next suggested phase (prefilled per the fixed act order, or a fresh
-     *  custom phase once every base phase is in use), inheriting the currently last
+    /** Add a phase under the name given, inheriting the currently last
      *  tab's whole plan - paper-doll, gems, tree and every priority/note. */
-    function addTab(): void {
-        const tab = nextPhaseTab(tabs);
+    function addTab(label: string): void {
+        const tab = namedPhaseTab(tabs, label);
 
         if (!tab) {
             return;
@@ -784,6 +783,21 @@ function PlannerEdit({
 
             <ReferencesProvider map={refMap} addReference={addReference}>
                 <ModsProvider map={modMap} addMod={addMod}>
+                    {build.className && (
+                        <PhaseTabs
+                            mode={mode}
+                            tabs={tabs}
+                            activeTabId={activeTabId}
+                            editable
+                            onSelectTab={setActiveTabId}
+                            onSetMode={setMode}
+                            onAddTab={addTab}
+                            onRenameTab={renameTab}
+                            onMoveTab={handleMoveTab}
+                            onRemoveTab={handleRemoveTab}
+                        />
+                    )}
+
                     {portrait && (
                         <PortraitBackdrop
                             src={portrait}
@@ -848,20 +862,6 @@ function PlannerEdit({
                                         onDismiss={() => setImportReport(null)}
                                     />
                                 )}
-                                {/* Phase switcher pinned above the whole planner. */}
-                                <PhaseTabs
-                                    mode={mode}
-                                    tabs={tabs}
-                                    activeTabId={activeTabId}
-                                    editable
-                                    onSelectTab={setActiveTabId}
-                                    onSetMode={setMode}
-                                    onAddTab={addTab}
-                                    onRenameTab={renameTab}
-                                    onMoveTab={handleMoveTab}
-                                    onRemoveTab={handleRemoveTab}
-                                />
-
                                 {/* Name + description region. */}
                                 <div className="relative mb-4 overflow-hidden">
                                     <div className="relative">

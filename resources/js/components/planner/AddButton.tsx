@@ -33,7 +33,7 @@ function PlusGlyph({ className }: { className?: string }) {
 
 /**
  * The single "add" button across the planner - "Reference", "Gem group", the
- * empty Skill/support gem slots, "Add entry", "Add phase", "Add modifier",
+ * empty Skill/support gem slots, "Add entry", "Add modifier",
  * "Add socket". They share the `.chip-add` dashed frame; only the shape (and,
  * for icon slots, the size via className) differs per call site.
  */

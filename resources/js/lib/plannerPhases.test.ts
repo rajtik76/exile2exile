@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     clonePlanSection,
     emptySection,
+    namedPhaseTab,
     nextPhaseTab,
     tabIdFromUrl,
     urlWithTab,
@@ -38,6 +39,21 @@ describe('nextPhaseTab', () => {
         ];
 
         expect(nextPhaseTab(tabs)).toBeNull();
+    });
+});
+
+describe('namedPhaseTab', () => {
+    const tabs: PlanTab[] = [base('act-1', 'Act I')];
+
+    it('takes the suggested phase under its own name', () => {
+        expect(namedPhaseTab(tabs, 'Act II')).toEqual(base('act-2', 'Act II'));
+    });
+
+    it('makes a custom phase of any other name', () => {
+        expect(namedPhaseTab(tabs, 'Bossing')).toMatchObject({
+            label: 'Bossing',
+            kind: 'custom',
+        });
     });
 });
 

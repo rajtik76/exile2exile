@@ -91,6 +91,25 @@ export function nextPhaseTab(tabs: PlanTab[]): PlanTab | null {
 }
 
 /**
+ * The phase the author adds under a name: the suggested one ({@link nextPhaseTab}) for its
+ * own name, else a custom one, so that the base phase stays to be suggested. Past the custom
+ * cap the suggested one takes the name.
+ */
+export function namedPhaseTab(tabs: PlanTab[], label: string): PlanTab | null {
+    const suggested = nextPhaseTab(tabs);
+
+    if (suggested === null || suggested.label === label) {
+        return suggested;
+    }
+
+    const customCount = tabs.filter((tab) => tab.kind === 'custom').length;
+
+    return customCount < MAX_CUSTOM_TABS
+        ? makeCustomTab(label)
+        : { ...suggested, label };
+}
+
+/**
  * Swap a phase with its left/right neighbour - phases are freely orderable, no fixed
  * sequence is enforced. Returns the same array reference when the id is unknown or
  * the move would run off either end, so callers can skip a state update.

@@ -1,27 +1,35 @@
-import { useState } from 'react';
-import AddButton from '@/components/planner/AddButton';
-import { SegmentedControl } from '@/components/ui/button';
+import { Check, ChevronDown, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import PhaseMenu, { PHASE_MENU } from '@/components/planner/PhaseMenu';
+import Button from '@/components/ui/button';
 import { nextPhaseTab } from '@/lib/planner';
+import { cn } from '@/lib/utils';
 import type { PlanMode, PlanTab } from '@/types/planner';
 
+/** Most phases, and characters in their names, that are set side by side. */
+const ROW_PHASES = 6;
+const ROW_CHARACTERS = 48;
+
 /**
- * The sticky phase switcher: the mode toggle (phases vs one shared set) and the tab
- * strip. The site header scrolls away with the page, so this pins to the very top
- * of the viewport, always in reach while the author scrolls a long guide.
+ * The phase switcher: a notch in the masthead's pewter rule with the name of the open
+ * phase, over a panel to pick another from. A few short names stand side by side in it,
+ * more or longer ones (and any on a phone) in a list. The rule and its notch stay at the
+ * top of the viewport once the masthead scrolls away, always in reach in a long guide, and
+ * the panel covers the page rather than move it.
  *
  * Phases are optional, freely orderable and renameable: the six base phases (Act I →
- * Early Endgame) are just prefilled defaults, not a requirement - the author picks
- * which ones to use, arranges tabs however they like, and can rename any of them.
- * "Add phase" prefills a new tab from the fixed act order (skipping whichever base
- * phases are already present) and copies the previous phase's plan; any phase can be
- * renamed, reordered or removed, as long as at least one remains.
+ * Early Endgame) are just the names suggested first for a new one. A new phase copies the
+ * last one's plan; any can be moved, renamed or removed ({@link PhaseMenu}), as long as
+ * one remains.
+ *
+ * It takes no room in the page and goes first in it, right under the masthead and outside
+ * the page's own layers: it is drawn over the masthead (z-40), whose rule it breaks.
  */
 export default function PhaseTabs({
     mode,
     tabs,
     activeTabId,
     editable = false,
-    defaultOpen = false,
     onSelectTab,
     onSetMode,
     onAddTab,
@@ -33,268 +41,320 @@ export default function PhaseTabs({
     tabs: PlanTab[];
     activeTabId: string;
     editable?: boolean;
-    /** Start with the bar revealed (the public guide) instead of the collapsed pill. */
-    defaultOpen?: boolean;
     onSelectTab: (id: string) => void;
     onSetMode?: (mode: PlanMode) => void;
-    onAddTab?: () => void;
+    onAddTab?: (label: string) => void;
     onRenameTab?: (id: string, label: string) => void;
     onMoveTab?: (id: string, direction: 'left' | 'right') => void;
     onRemoveTab?: (id: string) => void;
 }) {
-    const activeLabel =
-        tabs.find((tab) => tab.id === activeTabId)?.label || 'Untitled';
-    const canAdd = nextPhaseTab(tabs) !== null;
+    const rootRef = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(false);
+    const [naming, setNaming] = useState<'new' | 'open' | null>(null);
 
-    const [hidden, setHidden] = useState(!defaultOpen);
+    const activeIndex = tabs.findIndex((tab) => tab.id === activeTabId);
+    const activeLabel = tabs[activeIndex]?.label || 'Untitled';
+    const suggested = nextPhaseTab(tabs);
+    const canAdd = editable && suggested !== null;
+    const isRow =
+        tabs.length <= ROW_PHASES &&
+        tabs.reduce((sum, tab) => sum + tab.label.length, 0) <= ROW_CHARACTERS;
+
+    function close(): void {
+        setOpen(false);
+        setNaming(null);
+    }
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+
+        const onPointerDown = (event: PointerEvent): void => {
+            const target = event.target as Element;
+
+            // The menu of tools is drawn outside the panel it belongs to.
+            if (
+                !rootRef.current?.contains(target) &&
+                !target.closest(`.${PHASE_MENU}`)
+            ) {
+                close();
+            }
+        };
+        const onKeyDown = (event: KeyboardEvent): void => {
+            // One the menu of tools has closed itself by is not for the panel too.
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+                close();
+            }
+        };
+
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('keydown', onKeyDown);
+
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [open]);
+
+    const tools = editable && (
+        <PhaseMenu
+            position={activeIndex + 1}
+            count={tabs.length}
+            onMove={(direction) => onMoveTab?.(activeTabId, direction)}
+            onRename={() => setNaming('open')}
+            onAdd={canAdd ? () => setNaming('new') : undefined}
+            onRemove={() => onRemoveTab?.(activeTabId)}
+            onDropPhases={onSetMode && (() => onSetMode('single'))}
+        />
+    );
 
     return (
-        <div className="sticky top-0 z-[90] -mt-8 mb-8" data-sticky-top>
-            {/* Full-bleed bar spanning the viewport (like the top nav), broken out of
-                the page's max-width; content re-centred inside. */}
-            {!hidden && (
-                <div className="relative left-1/2 w-screen -translate-x-1/2 bg-ink/95 shadow-[0_10px_24px_-16px_rgba(0,0,0,0.9)] backdrop-blur">
-                    <div className="relative mx-auto max-w-5xl px-3 py-2 sm:px-4 sm:py-3">
-                        <div className="flex flex-col gap-2 sm:gap-3">
-                            {editable && onSetMode && (
-                                <div className="flex items-center gap-2">
-                                    <SegmentedControl
-                                        value={mode}
-                                        onChange={onSetMode}
-                                        options={[
-                                            {
-                                                value: 'phases',
-                                                label: 'Phases',
-                                            },
-                                            {
-                                                value: 'single',
-                                                label: 'No tabs',
-                                            },
-                                        ]}
-                                    />
-                                    <span className="pl-text-sm hidden text-[var(--pl-muted)] sm:inline">
-                                        {mode === 'phases'
-                                            ? 'Each phase holds its own items, gems and tree.'
-                                            : 'One shared set of items, gems and tree.'}
-                                    </span>
-                                </div>
-                            )}
+        // A pixel high: with none its two margins would collapse into nothing.
+        <div className="sticky top-0.5 z-[41] -mt-8 mb-[31px] h-px">
+            {/* The masthead's own rule while it is in view, then in its place. */}
+            <div
+                aria-hidden
+                className="pointer-events-none absolute -top-0.5 left-1/2 w-screen -translate-x-1/2 px-[1.5%]"
+            >
+                <div className="h-0.5 rule-pewter" />
+            </div>
 
-                            {mode === 'phases' && (
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                    {tabs.map((tab, index) => (
-                                        <PhaseChip
+            <div
+                ref={rootRef}
+                className="absolute -top-0.5 left-1/2 flex -translate-x-1/2 flex-col items-center"
+            >
+                <button
+                    type="button"
+                    data-sticky-top
+                    aria-expanded={open}
+                    aria-label={
+                        mode === 'phases' ? `Phase: ${activeLabel}` : 'Phases'
+                    }
+                    onClick={() => (open ? close() : setOpen(true))}
+                    className="group flex font-display text-[17px] leading-none text-paper transition-colors duration-[120ms] outline-none hover:text-ember-300 focus-visible:text-ember-300"
+                >
+                    <NotchSide />
+                    <span className="-mx-px flex h-[29px] items-center gap-1.5 border-b-[1.5px] border-pewter-300 bg-ink px-2 whitespace-nowrap">
+                        <span className="max-w-[56vw] truncate py-1 sm:max-w-md">
+                            {mode === 'phases' ? activeLabel : 'No phases'}
+                        </span>
+                        <ChevronDown
+                            aria-hidden
+                            strokeWidth={2.5}
+                            className={cn(
+                                'size-4 shrink-0 text-ember-400 transition-transform duration-200',
+                                open && 'rotate-180',
+                            )}
+                        />
+                    </span>
+                    <NotchSide mirrored />
+                </button>
+
+                {open && (
+                    <div
+                        className={cn(
+                            'absolute top-9 rounded-[2px] border border-pewter-500 bg-ink shadow-[0_24px_60px_-12px_#000]',
+                            naming !== null || !isRow || mode === 'single'
+                                ? 'w-[min(94vw,28rem)]'
+                                : 'w-[min(94vw,28rem)] sm:w-max',
+                        )}
+                    >
+                        {mode === 'single' ? (
+                            <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+                                <span className="font-display text-[16px] text-mist">
+                                    One shared set of items, gems and tree.
+                                </span>
+                                <Button
+                                    className="shrink-0"
+                                    onClick={() => onSetMode?.('phases')}
+                                >
+                                    Use phases
+                                </Button>
+                            </div>
+                        ) : naming !== null ? (
+                            <PhaseNameInput
+                                key={naming}
+                                initial={
+                                    naming === 'new'
+                                        ? (suggested?.label ?? '')
+                                        : (tabs[activeIndex]?.label ?? '')
+                                }
+                                submitLabel={naming === 'new' ? 'Add' : 'Save'}
+                                onSubmit={(label) => {
+                                    if (naming === 'new') {
+                                        onAddTab?.(label);
+                                        close();
+                                    } else {
+                                        onRenameTab?.(activeTabId, label);
+                                        setNaming(null);
+                                    }
+                                }}
+                                onCancel={() => setNaming(null)}
+                            />
+                        ) : (
+                            <div className={cn(isRow && 'sm:flex sm:px-2')}>
+                                <ul
+                                    className={cn(
+                                        'max-h-[55vh] scroll-quiet overflow-y-auto py-1.5',
+                                        isRow &&
+                                            'sm:flex sm:max-h-none sm:overflow-visible',
+                                    )}
+                                >
+                                    {tabs.map((tab) => (
+                                        <PhaseOption
                                             key={tab.id}
-                                            tab={tab}
+                                            label={tab.label || 'Untitled'}
                                             active={tab.id === activeTabId}
-                                            editable={editable}
-                                            removable={
-                                                editable && tabs.length > 1
-                                            }
-                                            canMoveLeft={editable && index > 0}
-                                            canMoveRight={
-                                                editable &&
-                                                index < tabs.length - 1
-                                            }
-                                            onSelect={() => onSelectTab(tab.id)}
-                                            onRename={(label) =>
-                                                onRenameTab?.(tab.id, label)
-                                            }
-                                            onMove={(direction) =>
-                                                onMoveTab?.(tab.id, direction)
-                                            }
-                                            onRemove={() =>
-                                                onRemoveTab?.(tab.id)
-                                            }
+                                            onPick={() => {
+                                                onSelectTab(tab.id);
+                                                close();
+                                            }}
                                         />
                                     ))}
-
-                                    {editable &&
-                                        onAddTab &&
-                                        (canAdd ? (
-                                            <AddButton
-                                                leadingPlus
-                                                onClick={onAddTab}
+                                </ul>
+                                {editable && (
+                                    <div
+                                        className={cn(
+                                            'flex items-center justify-between border-t border-line px-2 py-1',
+                                            isRow &&
+                                                'sm:border-t-0 sm:px-0 sm:py-0',
+                                        )}
+                                    >
+                                        {canAdd && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setNaming('new')}
+                                                className={cn(
+                                                    'flex h-9 items-center gap-2 px-2 font-display text-[17px] text-bone transition-colors duration-[120ms] outline-none hover:text-ember-300 focus-visible:text-ember-300',
+                                                    isRow && 'sm:hidden',
+                                                )}
                                             >
-                                                Add phase
-                                            </AddButton>
-                                        ) : (
-                                            <span className="pl-text-sm px-2 py-1 text-[var(--pl-muted)]">
-                                                All phases added
-                                            </span>
-                                        ))}
-                                </div>
-                            )}
-                        </div>
+                                                <Plus
+                                                    aria-hidden
+                                                    className="size-4"
+                                                />
+                                                Add new phase
+                                            </button>
+                                        )}
+                                        <span className="ml-auto flex">
+                                            {tools}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
-
-                    {/* The same pewter rule that closes the masthead. */}
-                    <div
-                        aria-hidden
-                        className="absolute inset-x-[1.5%] bottom-0 h-0.5 rule-pewter"
-                    />
-
-                    {/* Collapse handle hanging below the bar's centre, arrow-up. */}
-                    <button
-                        type="button"
-                        onClick={() => setHidden(true)}
-                        title="Hide phases"
-                        aria-label="Hide phases"
-                        className="absolute top-full left-1/2 inline-flex -translate-x-1/2 items-center justify-center rounded-b-[2px] border border-t-0 border-pewter-700 bg-ink px-5 py-1 text-pewter-300 transition-colors duration-[120ms] outline-none hover:border-ember-400 hover:text-ember-300 focus-visible:ring-2 focus-visible:ring-[var(--pl-ring)]"
-                    >
-                        <svg
-                            viewBox="0 0 16 16"
-                            aria-hidden
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.6"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="size-3.5"
-                        >
-                            <path d="M4 10 L8 6 L12 10" />
-                        </svg>
-                    </button>
-                </div>
-            )}
-
-            {/* Reveal handle: a small pill that drops back once the bar is hidden. */}
-            {hidden && (
-                <div className="flex justify-center pt-3">
-                    <button
-                        type="button"
-                        onClick={() => setHidden(false)}
-                        title="Show phases"
-                        className="inline-flex h-[30px] items-center gap-2 rounded-[2px] border border-pewter-700 bg-ink px-3.5 font-display text-[17px] text-paper shadow-[0_8px_20px_-8px_rgba(0,0,0,0.85)] transition-colors duration-[120ms] outline-none hover:border-ember-400 focus-visible:ring-2 focus-visible:ring-[var(--pl-ring)]"
-                    >
-                        <svg
-                            viewBox="0 0 16 16"
-                            aria-hidden
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.6"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="size-4 text-ember-400"
-                        >
-                            <path d="M4 6 L8 10 L12 6" />
-                        </svg>
-                        {/* Full label on desktop; a compact "Phases · Act I" chip on phones. */}
-                        <span className="hidden sm:inline">
-                            Show phases
-                            {mode === 'phases' ? ` · ${activeLabel}` : ''}
-                        </span>
-                        <span className="sm:hidden">
-                            {mode === 'phases' ? activeLabel : 'Phases'}
-                        </span>
-                    </button>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }
 
-/**
- * One phase tab - its name over the ember underline of the segmented controls while
- * active. While
- * editing, any phase (base or custom) takes an inline name input, so "Act I" etc. are
- * just prefilled defaults the author can rename. Small ‹/› arrows reorder the phase
- * and a ✕ removes it (as long as at least one phase remains).
- */
-function PhaseChip({
-    tab,
+/** The slope from the rule down to the notch's floor, over the piece of the rule it takes out. */
+function NotchSide({ mirrored = false }: { mirrored?: boolean }) {
+    return (
+        <svg
+            viewBox="0 0 22 29"
+            aria-hidden
+            className={cn(
+                'h-[29px] w-[22px] shrink-0',
+                mirrored && '-scale-x-100',
+            )}
+        >
+            <path
+                d="M2 0 Q5 1 6 4 L13.5 23.5 Q15.3 28.25 20 28.25 H22 V0 Z"
+                className="fill-ink"
+            />
+            <path
+                d="M0 1 H2 Q5 1 6 4 L13.5 23.5 Q15.3 28.25 20 28.25 H22"
+                fill="none"
+                strokeWidth="1.5"
+                className="stroke-pewter-300"
+            />
+        </svg>
+    );
+}
+
+function PhaseOption({
+    label,
     active,
-    editable,
-    removable,
-    canMoveLeft,
-    canMoveRight,
-    onSelect,
-    onRename,
-    onMove,
-    onRemove,
+    onPick,
 }: {
-    tab: PlanTab;
+    label: string;
     active: boolean;
-    editable: boolean;
-    removable: boolean;
-    canMoveLeft: boolean;
-    canMoveRight: boolean;
-    onSelect: () => void;
-    onRename: (label: string) => void;
-    onMove: (direction: 'left' | 'right') => void;
-    onRemove: () => void;
+    onPick: () => void;
 }) {
-    const frame = active ? '[background:var(--mark-ember)]' : '';
-    const text = active ? 'text-paper' : 'text-mist hover:text-paper';
+    return (
+        <li className="min-w-0">
+            <button
+                type="button"
+                aria-current={active || undefined}
+                onClick={onPick}
+                className="flex w-full items-center gap-2 px-4 py-2 text-left font-display text-[17px] text-paper transition-colors duration-[120ms] outline-none hover:text-ember-300 focus-visible:bg-stone-800"
+            >
+                <span className="truncate">{label}</span>
+                {active && (
+                    <Check
+                        aria-hidden
+                        strokeWidth={2.5}
+                        className="size-4 shrink-0 text-ember-400"
+                    />
+                )}
+            </button>
+        </li>
+    );
+}
+
+/** The name of a phase being added or renamed, in place of the phases to pick from. */
+function PhaseNameInput({
+    initial,
+    submitLabel,
+    onSubmit,
+    onCancel,
+}: {
+    initial: string;
+    submitLabel: string;
+    onSubmit: (label: string) => void;
+    onCancel: () => void;
+}) {
+    const [label, setLabel] = useState(initial);
+    const name = label.trim();
 
     return (
-        <div
-            className={`relative inline-flex items-center transition-colors duration-[120ms] ${frame} ${removable ? 'pr-6' : ''}`}
-        >
-            {editable && (canMoveLeft || canMoveRight) && (
-                <span className="flex items-center pl-1">
-                    <button
-                        type="button"
-                        title="Move phase left"
-                        aria-label="Move phase left"
-                        disabled={!canMoveLeft}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            onMove('left');
-                        }}
-                        className="pl-text-2xs inline-flex size-4 items-center justify-center leading-none text-mist transition-colors hover:text-paper disabled:opacity-20"
-                    >
-                        ‹
-                    </button>
-                    <button
-                        type="button"
-                        title="Move phase right"
-                        aria-label="Move phase right"
-                        disabled={!canMoveRight}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            onMove('right');
-                        }}
-                        className="pl-text-2xs inline-flex size-4 items-center justify-center leading-none text-mist transition-colors hover:text-paper disabled:opacity-20"
-                    >
-                        ›
-                    </button>
-                </span>
-            )}
+        <div className="flex items-center gap-3 px-3 py-2.5">
+            <input
+                autoFocus
+                aria-label="Phase name"
+                placeholder="Phase name"
+                maxLength={60}
+                value={label}
+                onFocus={(event) => event.target.select()}
+                onChange={(event) => setLabel(event.target.value)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                        // The editor around it is one form, which Enter would save.
+                        event.preventDefault();
 
-            {editable ? (
-                <input
-                    value={tab.label}
-                    onChange={(event) => onRename(event.target.value)}
-                    onFocus={onSelect}
-                    placeholder="Phase name"
-                    maxLength={60}
-                    style={{ width: `${Math.max(tab.label.length, 4)}ch` }}
-                    className={`pl-text-lg box-content bg-transparent px-[0.6em] py-[0.2em] font-display outline-none ${text}`}
-                />
-            ) : (
-                <button
-                    type="button"
-                    onClick={onSelect}
-                    className={`pl-text-lg px-[0.6em] py-[0.2em] font-display transition ${text}`}
-                >
-                    {tab.label || 'Untitled'}
-                </button>
-            )}
-
-            {removable && (
-                <button
-                    type="button"
-                    title="Remove phase"
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        onRemove();
-                    }}
-                    className="pl-text-2xs absolute top-1/2 right-1 inline-flex size-4 -translate-y-1/2 items-center justify-center rounded-[2px] leading-none text-mist transition-colors hover:bg-[var(--pl-danger-soft)] hover:text-blood-lit"
-                >
-                    ✕
-                </button>
-            )}
+                        if (name !== '') {
+                            onSubmit(name);
+                        }
+                    } else if (event.key === 'Escape') {
+                        // Back to the phases; the panel stays.
+                        event.preventDefault();
+                        onCancel();
+                    }
+                }}
+                className="h-9 min-w-0 flex-1 rounded-[2px] border border-pewter-700 bg-stone-700 px-3 font-display text-[17px] text-paper outline-none placeholder:text-mist focus-visible:border-ember-400"
+            />
+            <Button
+                variant="primary"
+                disabled={name === ''}
+                onClick={() => onSubmit(name)}
+            >
+                {submitLabel}
+            </Button>
+            <Button onClick={onCancel}>Cancel</Button>
         </div>
     );
 }

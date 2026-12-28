@@ -92,7 +92,7 @@ export default function Button({
 }
 
 /**
- * A segmented control (Phases/No tabs, Edit/Preview, Skill/Support, type filter):
+ * A segmented control (Edit/Preview, Skill/Support, type filter):
  * words parted by hairlines, the active one over an ember underline.
  */
 export function SegmentedControl<T extends string>({

@@ -180,21 +180,19 @@ export default function PlannerShow({
 
                 <ReferencesProvider map={references}>
                     <ModsProvider map={mods}>
+                        {/* The phase switcher, as in the editor. */}
+                        {mode === 'phases' && (
+                            <PhaseTabs
+                                mode={mode}
+                                tabs={plan.tabs}
+                                activeTabId={activeTabId}
+                                onSelectTab={selectTab}
+                            />
+                        )}
+
                         {portrait && <PortraitBackdrop src={portrait} />}
 
                         <div className="planner-reading relative z-10">
-                            {/* Phase switcher pinned above the guide, mirroring the editor.
-                        On the public page it opens revealed rather than collapsed. */}
-                            {mode === 'phases' && (
-                                <PhaseTabs
-                                    mode={mode}
-                                    tabs={plan.tabs}
-                                    activeTabId={activeTabId}
-                                    defaultOpen
-                                    onSelectTab={selectTab}
-                                />
-                            )}
-
                             <header className="mb-6 pt-4">
                                 <Eyebrow>
                                     {versionedEyebrow('Build guide', version)}

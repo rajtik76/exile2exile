@@ -1119,7 +1119,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 className={
                     fullscreen
                         ? // Covers the whole viewport - above the planner's sticky
-                          // phase bar (z-90) so it doesn't overlap.
+                          // phase switcher (z-41) so it doesn't overlap.
                           'fixed inset-0 z-[120] overflow-hidden bg-black'
                         : // Every caller sizes its own box (a fixed height or a
                           // flex-1 panel) and hands it down via `className`, in
