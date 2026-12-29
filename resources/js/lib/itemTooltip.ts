@@ -1,7 +1,6 @@
 import { statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { CoreQualityType, ModMarks } from '@poe2-toolkit/item-core';
-import { isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
 import { rawModValues } from '@poe2-toolkit/mod-extractor/values';
 import { itemProperties, itemSkillLines } from '@poe2-toolkit/tooltip-core';
 import type {
@@ -88,10 +87,21 @@ function textMod(text: string): TooltipMod {
     };
 }
 
-/**
- * A catalogue mod as tooltip-core reads one: its raw rolls and keyword-linked lines, and its
- * domain, which marks a desecrated mod no import marked.
- */
+/** What tells a desecrated mod no import marked (its domain), and one of the Genesis Tree (its spawn weights). */
+function poolOf({
+    domain,
+    spawnWeights,
+}: Pick<TooltipMod, 'domain' | 'spawnWeights'>): Pick<
+    TooltipMod,
+    'domain' | 'spawnWeights'
+> {
+    return {
+        ...(domain ? { domain } : {}),
+        ...(spawnWeights ? { spawnWeights } : {}),
+    };
+}
+
+/** A catalogue mod as tooltip-core reads one: its raw rolls, its keyword-linked lines and its pool. */
 export function tooltipMod(mod: ModInfo): TooltipMod {
     return {
         name: mod.name || null,
@@ -100,7 +110,7 @@ export function tooltipMod(mod: ModInfo): TooltipMod {
         stats: mod.stats,
         statsMarkup: mod.statsMarkup,
         rolls: mod.rawRolls ?? mod.rolls,
-        ...(mod.domain ? { domain: mod.domain } : {}),
+        ...poolOf(mod),
         ...(mod.tagIds ? { tagIds: mod.tagIds } : {}),
         ...(mod.radiusPassives ? { radiusPassives: mod.radiusPassives } : {}),
     };
@@ -528,14 +538,11 @@ export function withRawValues(
             return entry;
         }
 
-        // Lines that read the same share the text mod, so the mark goes on the entry.
-        const key = `text:${shown.text}`;
-        const kept = isDesecrated({ domain: mods[id].domain ?? '' })
-            ? { ...marks, desecrated: true }
-            : marks;
-        mods[key] = textMod(shown.text);
+        // By the mod, not by the line: mods of two pools can read the same.
+        const key = `text:${id}`;
+        mods[key] = { ...textMod(shown.text), ...poolOf(mods[id]) };
 
-        return Object.keys(kept).length > 0 ? { ...kept, id: key } : key;
+        return Object.keys(marks).length > 0 ? { ...marks, id: key } : key;
     });
 
     return { ...input, mods, explicits };

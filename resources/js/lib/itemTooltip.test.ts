@@ -167,10 +167,8 @@ test("a planned mod's shown numbers become its raw values through the stat descr
 test('a planned mod whose numbers no value of its range shows reads as its stored line', () => {
     const input = rawInput([planned(life, '+99 to maximum Life', [99])]);
 
-    expect(input.explicits).toEqual(['text:+99 to maximum Life']);
-    expect(input.mods['text:+99 to maximum Life'].stats).toEqual([
-        '+99 to maximum Life',
-    ]);
+    expect(input.explicits).toEqual(['text:Life1']);
+    expect(input.mods['text:Life1'].stats).toEqual(['+99 to maximum Life']);
 });
 
 test('before the stat descriptions load, a planned mod shows its whole range', () => {
@@ -265,85 +263,88 @@ test('a mark goes with its modifier, matched or known as text', () => {
     expect(
         rawInput([{ ...marked, text: '+99 to maximum Life', values: [99] }])
             .explicits,
-    ).toEqual([{ id: 'text:+99 to maximum Life', fractured: true }]);
+    ).toEqual([{ id: 'text:Life1', fractured: true }]);
 });
 
-test('a desecrated mod is marked by its pool, picked without a mark of its own', () => {
-    const data = {
-        ...ITEM_TOOLTIP_DATA,
-        art: {
-            ...ITEM_TOOLTIP_DATA.art,
-            item: { desecratedSymbol: 'Gem', desecratedBand: 'Band' },
-        },
-    } as typeof ITEM_TOOLTIP_DATA;
-    const tooltipOf = (domain: string, shown: number) => {
-        const picked = { ...life, domain };
-
-        return buildTooltip(
-            {
-                kind: 'item',
-                ...withRawValues(
-                    itemTooltipSource({
-                        name: 'Vaal Cuirass',
-                        item: UNKNOWN_ITEM,
-                        rarity: 'rare',
-                        implicits: [],
-                        explicits: planModSources(
-                            [
-                                planned(picked, `+${shown} to maximum Life`, [
-                                    shown,
-                                ]),
-                            ],
-                            { Life1: picked },
+/** The bands the usual view draws behind the lines of a rare item's mods, in the item's order of mods. */
+function bandsOf(mods: ModInfo[], shown: number) {
+    const tooltip = buildTooltip(
+        {
+            kind: 'item',
+            ...withRawValues(
+                itemTooltipSource({
+                    name: 'Vaal Cuirass',
+                    item: UNKNOWN_ITEM,
+                    rarity: 'rare',
+                    implicits: [],
+                    explicits: planModSources(
+                        mods.map((mod) =>
+                            planned(mod, `+${shown} to maximum Life`, [shown]),
                         ),
-                    }),
-                    DESCRIPTIONS,
-                ),
-                descriptions: DESCRIPTIONS,
+                        Object.fromEntries(mods.map((mod) => [mod.id, mod])),
+                    ),
+                }),
+                DESCRIPTIONS,
+            ),
+            descriptions: DESCRIPTIONS,
+        },
+        {
+            ...ITEM_TOOLTIP_DATA,
+            art: {
+                ...ITEM_TOOLTIP_DATA.art,
+                item: {
+                    desecratedSymbol: 'Gem',
+                    desecratedBand: 'Green',
+                    breachBand: 'Purple',
+                    modBand: 'Dark',
+                },
             },
-            data,
-        );
+        },
+    );
+
+    return {
+        symbol: tooltip.symbol,
+        bands: tooltip.sections
+            .flat(2)
+            .flatMap((span) => (span.band ? [span.band] : [])),
     };
-    const bands = (tooltip: ReturnType<typeof tooltipOf>) =>
-        tooltip.sections.flat(2).filter((span) => span.band === 'Band').length;
+}
 
-    // The second is past its range: it reads as its stored line, still on its band.
-    for (const shown of [15, 99]) {
-        const tooltip = tooltipOf('Unveiled', shown);
+const DESECRATED: ModInfo = { ...life, id: 'Life2', domain: 'Unveiled' };
+const OF_GENESIS_TREE: ModInfo = {
+    ...life,
+    id: 'Life3',
+    domain: 'Unveiled',
+    spawnWeights: [{ tag: 'breach_desecration', weight: 1 }],
+};
 
-        expect(tooltip.symbol).toBe('Gem');
-        expect(bands(tooltip)).toBe(1);
-    }
+// 99 is past the range: the mod reads as its stored line, still on its band.
+test.each([15, 99])(
+    'a desecrated mod is marked by its pool, picked without a mark of its own (+%i)',
+    (shown) => {
+        const ordinary = { ...life, domain: 'Item' };
 
-    const ordinary = tooltipOf('Item', 15);
-
-    expect(ordinary.symbol).toBeUndefined();
-    expect(bands(ordinary)).toBe(0);
-});
+        expect(bandsOf([ordinary], shown)).toEqual({ bands: [] });
+        expect(bandsOf([DESECRATED], shown)).toEqual({
+            symbol: 'Gem',
+            bands: ['Green'],
+        });
+        expect(bandsOf([OF_GENESIS_TREE], shown)).toEqual({
+            symbol: 'Gem',
+            bands: ['Purple'],
+        });
+    },
+);
 
 test('lines that read the same keep their own desecrated mark', () => {
     const ordinary = { ...life, domain: 'Item' };
-    const desecrated = { ...life, id: 'Life2', domain: 'Unveiled' };
-    const line = '+99 to maximum Life';
-    const plain = `text:${line}`;
-    const marked = { id: plain, desecrated: true };
-    const explicitsOf = (mods: ModInfo[]) =>
-        withRawValues(
-            itemTooltipSource({
-                name: 'Vaal Cuirass',
-                item: UNKNOWN_ITEM,
-                rarity: 'rare',
-                implicits: [],
-                explicits: planModSources(
-                    mods.map((mod) => planned(mod, line, [99])),
-                    { Life1: ordinary, Life2: desecrated },
-                ),
-            }),
-            DESCRIPTIONS,
-        ).explicits;
 
-    expect(explicitsOf([ordinary, desecrated])).toEqual([plain, marked]);
-    expect(explicitsOf([desecrated, ordinary])).toEqual([marked, plain]);
+    for (const mods of [
+        [ordinary, DESECRATED, OF_GENESIS_TREE],
+        [OF_GENESIS_TREE, DESECRATED, ordinary],
+    ]) {
+        expect(bandsOf(mods, 99).bands).toEqual(['Purple', 'Green']);
+    }
 });
 
 test('only Fists of Stone go by the level of who wears them', () => {
