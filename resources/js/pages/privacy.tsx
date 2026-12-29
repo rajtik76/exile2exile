@@ -99,11 +99,11 @@ export default function Privacy() {
                     hash that changes every month and can't be reversed, so
                     visits can't be traced back to you. Query strings are
                     dropped from the recorded addresses. It also counts a few
-                    actions - saving or unlocking a build, importing from or
-                    exporting to Path of Building, downloading a loot filter and
-                    following a link to another site (only that site's name). It
-                    records that the action happened, never what your build
-                    contains.
+                    actions - saving, unlocking or deleting a build or a tree,
+                    importing from or exporting to Path of Building, downloading
+                    a loot filter and following a link to another site (only
+                    that site's name). It records that the action happened,
+                    never what your build contains.
                 </p>
             </LegalSection>
 

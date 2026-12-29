@@ -125,8 +125,12 @@ function makeSnapshot(
     };
 }
 
+const umamiTrack = vi.fn();
+
 describe('usePlannerState', () => {
     beforeEach(() => {
+        umamiTrack.mockReset();
+        window.umami = { track: umamiTrack };
         httpForm.data = { code: '' };
         httpForm.setData.mockClear();
         httpForm.post.mockReset();
@@ -238,6 +242,11 @@ describe('usePlannerState', () => {
 
         act(() => result.current.loadBuild());
         expect(result.current.buildError).toContain('could not be reached');
+        expect(umamiTrack).toHaveBeenCalledExactlyOnceWith('pob-import', {
+            noun: 'tree',
+            source: 'pobbin',
+            result: 'network',
+        });
     });
 
     it('loads an imported build, resolves its class and bumps the frame token', () => {
@@ -264,6 +273,11 @@ describe('usePlannerState', () => {
         expect(result.current.imported).toBe(true);
         expect(result.current.allocation?.classId).toBe(1);
         expect(result.current.frameToken).toBe(before + 1);
+        expect(umamiTrack).toHaveBeenCalledExactlyOnceWith('pob-import', {
+            noun: 'tree',
+            source: 'code',
+            result: 'ok',
+        });
     });
 
     it('rejects a malformed import response instead of adopting it', () => {
@@ -453,6 +467,10 @@ describe('usePlannerState', () => {
         expect(result.current.dirty).toBe(false);
         expect(result.current.saved).toBe(true);
         expect(result.current.saving).toBe(false);
+        expect(umamiTrack).toHaveBeenCalledExactlyOnceWith(
+            'tree-update',
+            undefined,
+        );
     });
 
     it('surfaces the first validation message when a save fails', () => {

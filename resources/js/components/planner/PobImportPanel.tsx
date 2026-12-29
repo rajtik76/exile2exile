@@ -60,7 +60,7 @@ export default function PobImportPanel({
 
         const source = isPobbinLink(code) ? 'pobbin' : 'code';
         const report = (result: string): void =>
-            track('pob-import', { source, result });
+            track('pob-import', { noun: 'build', source, result });
 
         try {
             const response = await fetch(planner.import.url(), {

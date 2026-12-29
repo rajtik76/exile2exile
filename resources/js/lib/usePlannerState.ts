@@ -18,6 +18,7 @@ import { useLoadedGameData } from '@/lib/gameEra';
 import { isNumberArray, isRecord } from '@/lib/guards';
 import { draftStanding, sameContent, savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
+import { isPobbinLink } from '@/lib/pobCode';
 import {
     clearTreeDraft,
     loadTreeDraft,
@@ -455,6 +456,11 @@ export function usePlannerState(
         }
 
         setBuildError(null);
+
+        const source = isPobbinLink(buildForm.data.code) ? 'pobbin' : 'code';
+        const report = (result: string): void =>
+            track('pob-import', { noun: 'tree', source, result });
+
         const request = buildForm.post('/tree/allocation', {
             onSuccess: (response) => {
                 // The fields the planner reads directly must be present and
@@ -464,6 +470,7 @@ export function usePlannerState(
                     typeof response.className !== 'string' ||
                     !isNumberArray(response.allocated)
                 ) {
+                    report('error');
                     setBuildError('Could not load build.');
 
                     return;
@@ -483,14 +490,21 @@ export function usePlannerState(
                 setAscendancy(alloc.ascendId ?? null);
                 setImported(true);
                 setFrameToken((token) => token + 1);
+                report('ok');
                 onLoaded?.();
             },
             onError: (errors) => {
+                report('invalid');
                 setBuildError(errors.code ?? 'Could not load build.');
             },
-            onHttpException: () => setBuildError('Could not load build.'),
-            onNetworkError: () =>
-                setBuildError('The server could not be reached. Try again.'),
+            onHttpException: () => {
+                report('error');
+                setBuildError('Could not load build.');
+            },
+            onNetworkError: () => {
+                report('network');
+                setBuildError('The server could not be reached. Try again.');
+            },
         });
 
         // It rejects as well, on a cancel too: all that matters is handled above.
@@ -544,9 +558,7 @@ export function usePlannerState(
                     clearTreeDraft(treeDraftKeyFor(null));
                 }
 
-                if (mode !== 'edit') {
-                    track('tree-create');
-                }
+                track(mode === 'edit' ? 'tree-update' : 'tree-create');
 
                 setLastSaved(savedAllocation);
                 setBasedOn(savedVersionOf(page));

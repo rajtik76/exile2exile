@@ -732,6 +732,7 @@ function PlannerEdit({
                     return;
                 }
 
+                track('plan-update');
                 // Edits made while the request ran stay unsaved, on top of this save.
                 markSaved(data, savedVersionOf(page));
             },

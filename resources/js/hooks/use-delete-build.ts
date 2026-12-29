@@ -1,4 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react';
+import { track } from '@/lib/analytics';
 
 /**
  * Deletes a saved build or tree. The token is re-typed and travels only in the DELETE
@@ -29,7 +30,10 @@ export function useDeleteBuild(
 
         form.delete(destroyUrl, {
             preserveScroll: true,
-            onSuccess: onDeleted,
+            onSuccess: () => {
+                track(noun === 'build' ? 'plan-delete' : 'tree-delete');
+                onDeleted?.();
+            },
         });
     }
 
