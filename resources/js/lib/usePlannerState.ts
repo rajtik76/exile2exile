@@ -6,7 +6,6 @@ import {
     isPlayableClass,
 } from '@poe2-toolkit/tree-core';
 import type {
-    AscendancyDef,
     BuildAllocation,
     ClassDef,
     TreeData,
@@ -57,8 +56,6 @@ export interface PlannerState {
     imported: boolean;
     /** Playable classes (legacy class entries with no ascendancies are dropped). */
     classes: ClassDef[];
-    /** Ascendancies of the active class. */
-    ascendancies: AscendancyDef[];
     /** Bumped after an import so the canvas frames the freshly loaded allocation. */
     frameToken: number;
     /** PoB import field. */
@@ -66,9 +63,9 @@ export interface PlannerState {
     setCode: (value: string) => void;
     loading: boolean;
     buildError: string | null;
-    selectClass: (id: number) => void;
-    selectAscendancy: (id: string | null) => void;
-    loadBuild: () => void;
+    /** Another class starts the tree anew; another ascendancy drops only the last one's passives. */
+    selectBuild: (classId: number, ascendancy: string | null) => void;
+    loadBuild: (onLoaded?: () => void) => void;
     clearBuild: () => void;
     /** Store an allocation the controlled component emitted from a node edit. */
     applyAllocation: (next: BuildAllocation) => void;
@@ -178,11 +175,6 @@ export function usePlannerState(
     // resolves its own class below.
     const classId =
         selectedClassId ?? (initialBuild ? null : (classes[0]?.id ?? null));
-
-    const ascendancies = useMemo(
-        () => classes.find((cls) => cls.id === classId)?.ascendancies ?? [],
-        [classes, classId],
-    );
 
     // Which page (create, or a build's editor) the seed below already ran for.
     // Keying it this way lets a navigation to a *different* build's editor seed
@@ -373,14 +365,6 @@ export function usePlannerState(
         imported,
     ]);
 
-    const selectClass = (nextClassId: number) => {
-        setSelectedClassId(nextClassId);
-        setAscendancy(null);
-        // A different class starts from its own root: drop every allocated node
-        // (main tree and ascendancy) so nothing carries over.
-        setAllocation(freshAllocation(nextClassId));
-    };
-
     // Switching ascendancy deactivates the previous ascendancy's nodes; the main
     // tree, attributes and jewels carry through. The allocation always carries
     // the new ascendancy, even picked from none: a replacing one (the Abyssal
@@ -420,7 +404,27 @@ export function usePlannerState(
         setAscendancy(nextAscendancy);
     };
 
-    const loadBuild = () => {
+    const selectBuild = (
+        nextClassId: number,
+        nextAscendancy: string | null,
+    ) => {
+        if (nextClassId === classId) {
+            selectAscendancy(nextAscendancy);
+
+            return;
+        }
+
+        setSelectedClassId(nextClassId);
+        setAscendancy(nextAscendancy);
+        // A different class starts from its own root: drop every allocated node
+        // (main tree and ascendancy) so nothing carries over.
+        setAllocation({
+            ...freshAllocation(nextClassId),
+            ascendId: nextAscendancy ?? undefined,
+        });
+    };
+
+    const loadBuild = (onLoaded?: () => void) => {
         if (buildForm.data.code.trim() === '' || buildForm.processing) {
             return;
         }
@@ -454,6 +458,7 @@ export function usePlannerState(
                 setAscendancy(alloc.ascendId ?? null);
                 setImported(true);
                 setFrameToken((token) => token + 1);
+                onLoaded?.();
             },
             onError: (errors) => {
                 setBuildError(errors.code ?? 'Could not load build.');
@@ -550,14 +555,12 @@ export function usePlannerState(
         ascendancy,
         imported,
         classes,
-        ascendancies,
         frameToken,
         code: buildForm.data.code,
         setCode: (value) => buildForm.setData('code', value),
         loading: buildForm.processing,
         buildError,
-        selectClass,
-        selectAscendancy,
+        selectBuild,
         loadBuild,
         clearBuild,
         applyAllocation: setAllocation,

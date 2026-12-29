@@ -5,18 +5,23 @@ import { useForm, usePage } from '@inertiajs/react';
  * request body - never a URL, so it cannot reach logs, history or referrers; a native
  * confirm is the final stop on top of it.
  */
-export function useDeleteBuild(destroyUrl: string, onDeleted?: () => void) {
+export function useDeleteBuild(
+    noun: 'build' | 'tree',
+    destroyUrl: string,
+    onDeleted?: () => void,
+) {
     const form = useForm({ token: '' });
     // After a full reload the fresh form has no errors yet - fall back to the
     // page-level error the failed delete flashed.
-    const pageErrors = usePage().props.errors as Record<string, string>;
+    const pageErrors = usePage().props.errors as
+        Record<string, string> | undefined;
     const isReady = !form.processing && form.data.token.trim() !== '';
 
     function submit(): void {
         if (
             !isReady ||
             !window.confirm(
-                'Really delete this build for good? There is no undo.',
+                `Really delete this ${noun} for good? There is no undo.`,
             )
         ) {
             return;

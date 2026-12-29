@@ -1,37 +1,36 @@
 import { Head } from '@inertiajs/react';
-import { Medallion } from '@/components/passive-tree/chrome';
-import { buttonClass } from '@/components/ui/button';
 import UnlockGate from '@/components/UnlockGate';
 import { track } from '@/lib/analytics';
+import { findAscendancy, useClassCatalog } from '@/lib/classCatalog';
 import shared from '@/routes/shared';
 
 /** The {@link UnlockGate} of a saved passive tree. */
 export default function TreeUnlock({
     slug,
     className,
+    ascendId = null,
 }: {
     slug: string;
     className: string;
+    ascendId?: string | null;
 }) {
+    const { classes } = useClassCatalog();
+    const name =
+        findAscendancy(classes ?? [], className, ascendId)?.name ?? className;
+
     return (
         <>
             <Head title="Unlock to edit" />
             <UnlockGate
-                eyebrow="Passive tree"
-                emblem={<Medallion className={className} size={64} />}
+                className={className}
+                ascendancy={ascendId}
                 action={shared.unlock.url({ sharedTree: slug })}
                 onUnlocked={() => track('tree-unlock')}
-                backLink={
-                    <a
-                        href={shared.show.url({ sharedTree: slug })}
-                        className={buttonClass()}
-                    >
-                        Back to the build
-                    </a>
-                }
+                backUrl={shared.show.url({ sharedTree: slug })}
+                backLabel="Back to the tree"
             >
-                This {className} tree is edit-protected. Paste the edit token
-                you saved when you created it.
+                This {name} tree is edit-protected. Paste the edit token you
+                saved when you created it.
             </UnlockGate>
         </>
     );

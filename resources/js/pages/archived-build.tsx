@@ -1,7 +1,10 @@
 import { Head } from '@inertiajs/react';
 import { CONTACT_EMAIL } from '@/components/brand';
-import { MEDALLION } from '@/components/passive-tree/chrome';
-import StandaloneCard from '@/components/StandaloneCard';
+import { gameVersionLabel } from '@/components/build/GameVersion';
+import { buttonClass } from '@/components/ui/button';
+import { FormPage, FormText } from '@/components/ui/FormSheet';
+import { tree } from '@/routes';
+import planner from '@/routes/planner';
 
 /**
  * The stand-in viewer for a saved tree or plan that is not of the live game era. Its
@@ -30,41 +33,39 @@ export default function ArchivedBuild({
     gamePatch: string;
     meta?: { title: string };
 }) {
-    const noun = kind === 'tree' ? 'tree' : 'build guide';
-    const version =
-        gameEra === null
-            ? null
-            : `Path of Exile 2 version ${gameEra}${eraName ? ` (${eraName})` : ''}`;
+    const isTree = kind === 'tree';
+    const noun = isTree ? 'tree' : 'build guide';
+    const version = gameVersionLabel({ era: gameEra, name: eraName });
 
     return (
         <>
             <Head title={meta?.title ?? title} />
-            <StandaloneCard
-                emblem={
-                    <span
-                        className={`${MEDALLION} size-16 text-3xl text-paper`}
-                    >
-                        {(className ?? '?').charAt(0).toUpperCase()}
-                    </span>
-                }
-                eyebrow={
-                    <>
-                        {kind === 'tree' ? 'Passive tree' : 'Build guide'}
-                        {gameEra !== null && ` · PoE2 ${gameEra}`}
-                        {eraName && ` · ${eraName}`}
-                    </>
-                }
+            <FormPage
                 title={title}
+                className={className}
+                footer={
+                    <a
+                        href={isTree ? tree.url() : planner.create.url()}
+                        className={buttonClass({
+                            variant: 'outline',
+                            size: 'tall',
+                        })}
+                    >
+                        Open the {isTree ? 'tree' : 'build'} planner
+                    </a>
+                }
             >
                 {version === null ? (
-                    <div className="notice notice-bad mt-5 px-4 py-3 text-lg">
-                        <p className="text-blood-lit">
-                            Something is wrong on my side: this {noun} cannot be
-                            matched to a version of Path of Exile 2 (it was
-                            saved on game patch {gamePatch}), so it cannot be
-                            shown.
-                        </p>
-                        <p className="mt-3">
+                    <>
+                        <FormText>
+                            <span className="text-blood-lit">
+                                Something is wrong on my side: this {noun}{' '}
+                                cannot be matched to a version of Path of Exile
+                                2 (it was saved on game patch {gamePatch}), so
+                                it cannot be shown.
+                            </span>
+                        </FormText>
+                        <FormText>
                             Please get in touch at{' '}
                             <a
                                 href={`mailto:${CONTACT_EMAIL}`}
@@ -74,23 +75,16 @@ export default function ArchivedBuild({
                             </a>{' '}
                             and include this page's link, so it can be put
                             right.
-                        </p>
-                    </div>
+                        </FormText>
+                    </>
                 ) : (
-                    <div className="mt-4 text-lg">
-                        <p className="text-bone">
-                            This {noun}
-                            {className ? ` for the ${className}` : ''} was made
-                            on {version}. The game has moved on since, so it can
-                            no longer be drawn over the current passive tree.
-                        </p>
-                        <p className="mt-3 text-mist">
-                            It is kept safe and read-only. Viewing builds from
-                            older versions is on its way.
-                        </p>
-                    </div>
+                    <FormText>
+                        Made on {version}. The game has moved on since, so it
+                        can no longer be drawn over the current passive tree. It
+                        is kept safe and read-only.
+                    </FormText>
                 )}
-            </StandaloneCard>
+            </FormPage>
         </>
     );
 }

@@ -938,6 +938,11 @@
     }
 }
 
+/* The dimmed portrait behind a page that is one form (FormPage). */
+.form-page-portrait {
+    mask-image: radial-gradient(circle, black 35%, transparent 68%);
+}
+
 /* Painted scene of the error page, set through --error-art: a wide band under
    the masthead that fades into the page below it, where the text stands. It
    never stretches past 2240px; beyond that both ends dissolve into the page. */

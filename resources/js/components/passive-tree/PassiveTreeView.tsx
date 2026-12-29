@@ -42,11 +42,13 @@ import {
 } from '@poe2-toolkit/tree-scene';
 import type { Scene } from '@poe2-toolkit/tree-scene';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { centreSprites } from '@/lib/classCatalog';
 import { useTooltipData } from '@/lib/tooltipData';
 import { TREE_VERSION } from '@/lib/tree-scene';
 import { useTreeData } from '@/lib/useTreeData';
+import { cn } from '@/lib/utils';
 import { BAR_GUTTER, Divider } from './chrome';
 import { searchTreeNodes } from './nodeSearch';
 import {
@@ -152,6 +154,12 @@ interface SharedTreeProps {
     ) => Partial<TreeChromeFlags> | void;
     /** Fired whenever the canvas enters or leaves fullscreen. */
     onFullscreenChange?: (fullscreen: boolean) => void;
+    /** What the page itself offers, at the end of the tool strip; not in fullscreen. */
+    actions?: ReactNode;
+    /** What the page has to say, under the tool strip; not in fullscreen. */
+    banner?: ReactNode;
+    /** Leaves room at the top of the strip for the page's {@link Notch}. */
+    notched?: boolean;
     /** Bump to frame the current allocation (the page does this after an import). */
     frameToken?: number;
     className?: string;
@@ -182,7 +190,7 @@ interface PlanTreeProps extends SharedTreeProps {
  * single allocation and, when `editable`, edits it.
  *
  * The class / ascendancy pickers and the Path of Building importer live with the
- * page now ({@link PlannerControls}); this component keeps only the chrome bound
+ * page now ({@link ClassNotch}, {@link TreeActions}); this component keeps only the chrome bound
  * to the canvas: search, the point gauge and the zoom rail. Pathing comes from
  * `@poe2-toolkit/tree-core`, geometry and the scene from
  * `@poe2-toolkit/tree-scene`; the chrome bars live in
@@ -197,6 +205,9 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         showPointsCounter,
         onBeforeFullscreen,
         onFullscreenChange,
+        actions,
+        banner,
+        notched = false,
         frameToken,
         className = '',
     } = props;
@@ -1135,7 +1146,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     Chrome flags ({@link onBeforeFullscreen}) gate both. */}
                 <div className="@container absolute inset-x-0 top-0 z-10">
                     <div
-                        className={`tool-strip relative flex min-h-12 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1.5 @4xl:min-h-[76px] @4xl:flex-nowrap @4xl:gap-x-5 @4xl:py-0 ${BAR_GUTTER}`}
+                        className={cn(
+                            'tool-strip relative flex min-h-12 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1.5 @4xl:min-h-[76px] @4xl:flex-nowrap @4xl:gap-x-5 @4xl:py-0',
+                            BAR_GUTTER,
+                            notched &&
+                                !fullscreen &&
+                                'pt-9 pb-2.5 @4xl:min-h-[100px] @4xl:pt-6',
+                        )}
                     >
                         {chrome.showSearch && (
                             <div
@@ -1165,7 +1182,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                         {budgetBar && <Divider className="hidden @4xl:block" />}
                         {clearBar}
                         {zoomBar}
+                        {actions && !fullscreen && (
+                            <div className="order-last flex w-full items-center gap-2.5 @4xl:w-auto @4xl:gap-3">
+                                {actions}
+                            </div>
+                        )}
                     </div>
+                    {!fullscreen && banner}
                 </div>
 
                 {scene ? (

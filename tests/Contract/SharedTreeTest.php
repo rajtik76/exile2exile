@@ -60,6 +60,14 @@ test('saving a tree stores it, unlocks the session and redirects to the editor w
         ->and(session($shared->unlockSessionKey()))->toBe($shared->edit_token);
 });
 
+test('the editor is told of the first save once, not of the visits after it', function () {
+    $this->post(route('shared.store'), shareableBuild());
+    $editor = route('shared.edit', ['sharedTree' => SharedTree::sole()->slug]);
+
+    $this->get($editor)->assertInertia(fn (AssertableInertia $page) => $page->hasFlash('firstSave', true));
+    $this->get($editor)->assertInertia(fn (AssertableInertia $page) => $page->missingFlash('firstSave'));
+});
+
 test('identical trees no longer collapse to one row - each save owns its link and token', function () {
     // Shares used to be content-addressed, but an editable row belongs to whoever
     // holds its token: two authors saving the same tree must never converge on

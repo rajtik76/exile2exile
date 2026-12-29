@@ -2,10 +2,16 @@ import { Head } from '@inertiajs/react';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { TreeVersion } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import LazyMount from '@/components/LazyMount';
+import { BAR_GUTTER } from '@/components/passive-tree/chrome';
+import ClassNotch from '@/components/passive-tree/ClassNotch';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
-import { PlannerControls } from '@/components/passive-tree/PlannerControls';
+import {
+    NewTreeActions,
+    SavedTreeActions,
+} from '@/components/passive-tree/TreeActions';
 import { TreeConversionReport } from '@/components/passive-tree/TreeConversionReport';
 import type { ConversionSource } from '@/components/passive-tree/TreeConversionReport';
 import DraftChoice from '@/components/planner/DraftChoice';
@@ -43,16 +49,16 @@ interface TreeProps {
 
 /**
  * The passive-tree planner. The page owns the build (class, ascendancy,
- * allocation) via {@link usePlannerState}, driving it with the
- * {@link PlannerControls} bar above the tree; the {@link PassiveTreeView} canvas
- * below is a controlled view that draws it and reports node edits back.
+ * allocation) via {@link usePlannerState}: the masthead's {@link ClassNotch} picks
+ * the first two, and the {@link PassiveTreeView} canvas is a controlled view that
+ * draws it, reports node edits back and carries the page's actions in its strip.
  *
  * The same component serves two routes: /tree authors a new build (`create`),
  * and /t/{slug}/edit - reached through the unlock gate - edits a saved one
- * (`edit`), with the link panel and delete flow in the bar.
+ * (`edit`).
  *
- * The control bar is hidden in fullscreen - the canvas keeps its own zoom,
- * search and point gauge, so the pickers, importer and save are windowed-only.
+ * In fullscreen the canvas keeps only its own tools: zoom, search and the point
+ * gauge.
  */
 export default function Tree({
     conversion = null,
@@ -226,26 +232,6 @@ function TreeEditor({
             planner.applyAllocation({ ...allocation, jewels: next }),
     });
 
-    // The link panel opens by itself when the editor is entered - right after a
-    // first save this is what surfaces the fresh public link and edit token.
-    // Render-phase adjustment (not an effect): the panel must open exactly once
-    // per build, the moment the page flips into edit mode. Leaving the editor
-    // (a delete redirects to the blank /tree on this same component) forgets it.
-    const [panelOpen, setPanelOpen] = useState(mode === 'edit');
-    const [openedFor, setOpenedFor] = useState<string | null>(
-        mode === 'edit' ? slug : null,
-    );
-
-    if (mode === 'edit' && slug !== null && openedFor !== slug) {
-        setOpenedFor(slug);
-        setPanelOpen(true);
-    }
-
-    if (mode === 'create' && openedFor !== null) {
-        setOpenedFor(null);
-        setPanelOpen(false);
-    }
-
     return (
         <>
             <Head title="Passive tree" />
@@ -254,37 +240,17 @@ function TreeEditor({
                 <DraftChoice noun="tree" decision={planner.decision} />
             )}
 
-            <div className="flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
-                {!fullscreen && data && (
-                    <PlannerControls
+            <div className="relative flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
+                {!fullscreen && (
+                    <ClassNotch
                         classes={planner.classes}
-                        activeClassId={planner.classId}
-                        onSelectClass={planner.selectClass}
-                        ascendancies={planner.ascendancies}
-                        activeAscendancy={planner.ascendancy}
-                        onSelectAscendancy={planner.selectAscendancy}
-                        locked={planner.imported}
-                        mode={mode}
-                        code={planner.code}
-                        onCode={planner.setCode}
-                        onLoad={planner.loadBuild}
-                        loading={planner.loading}
-                        error={planner.buildError}
-                        canSave={planner.canSave}
-                        dirty={planner.dirty}
-                        onSave={planner.save}
-                        saving={planner.saving}
-                        saved={planner.saved}
-                        saveError={planner.saveError}
-                        slug={slug}
-                        editToken={editToken}
-                        panelOpen={panelOpen}
-                        onTogglePanel={() => setPanelOpen((open) => !open)}
-                        onClosePanel={() => setPanelOpen(false)}
+                        classId={planner.classId}
+                        ascendancy={planner.ascendancy}
+                        isLocked={planner.imported}
+                        onPick={planner.selectBuild}
                     />
                 )}
-
-                {!fullscreen ? notice : null}
+                <TreeVersion />
 
                 <LazyMount
                     className="min-h-0 flex-1"
@@ -310,6 +276,31 @@ function TreeEditor({
                             jewelEditing={jewelEditing}
                             onClearBuild={planner.clearBuild}
                             onFullscreenChange={setFullscreen}
+                            notched
+                            actions={
+                                mode === 'edit' && slug && editToken ? (
+                                    <SavedTreeActions
+                                        planner={planner}
+                                        slug={slug}
+                                        token={editToken}
+                                    />
+                                ) : (
+                                    <NewTreeActions planner={planner} />
+                                )
+                            }
+                            banner={
+                                <>
+                                    {notice}
+                                    {planner.saveError && (
+                                        <p
+                                            role="alert"
+                                            className={`notice notice-bad relative py-2.5 text-[17px] text-blood-lit ${BAR_GUTTER}`}
+                                        >
+                                            {planner.saveError}
+                                        </p>
+                                    )}
+                                </>
+                            }
                             frameToken={planner.frameToken}
                             className="h-full"
                         />

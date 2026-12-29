@@ -1,14 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
 import type { BuildAllocation } from '@poe2-toolkit/tree-core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-    GameVersionBadge,
-    gameVersionLabel,
-} from '@/components/build/GameVersion';
+import { gameVersionLabel, TreeVersion } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
-import { BAR_GUTTER, LABEL, Medallion } from '@/components/passive-tree/chrome';
+import { BAR_GUTTER } from '@/components/passive-tree/chrome';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
 import Button, { buttonClass } from '@/components/ui/button';
+import Notch from '@/components/ui/Notch';
 import { resolveClassId } from '@/lib/classCatalog';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
@@ -25,8 +23,8 @@ export interface ArchivedTree extends TreeSnapshotRef {
 
 /**
  * The read-only viewer for a shared passive tree (/t/{slug}). It drops the
- * planner's class/ascendancy pickers and PoB importer entirely: a name plate
- * over a full-screen, non-editable tree. There is deliberately no way in: like
+ * planner's class/ascendancy pickers and PoB importer entirely: its name in the
+ * masthead's notch over a full-screen, non-editable tree. There is deliberately no way in: like
  * a build-planner guide, editing starts from the edit link the author saved,
  * never from the public page.
  */
@@ -104,46 +102,17 @@ function SharedTreeView({
                 }
             />
 
-            <div className="flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
-                <div
-                    className={`relative z-20 flex w-full flex-wrap items-center gap-4 bg-ink py-3 font-ui sm:gap-5 ${BAR_GUTTER}`}
-                >
-                    <div className="flex min-w-0 items-center gap-4">
-                        <Medallion
-                            className={build.className}
-                            ascendancy={ascendancyName}
-                            size={56}
-                        />
-                        <span className="flex min-w-0 flex-col">
-                            <span className="truncate font-display text-[22px] leading-[1.2] text-paper sm:text-[30px] sm:leading-[1.15] sm:[word-spacing:-0.1em]">
-                                {ascendancyName ?? build.className}
-                            </span>
-                            {ascendancyName ? (
-                                <span className={LABEL}>{build.className}</span>
-                            ) : null}
-                        </span>
-                    </div>
-
-                    <div className="ml-auto flex shrink-0 items-center gap-4">
-                        <GameVersionBadge
-                            version={
-                                archive
-                                    ? {
-                                          era: archive.gameEra,
-                                          name: archive.eraName,
-                                      }
-                                    : undefined
-                            }
-                        />
-                        {meta?.alternateJson ? (
-                            <JsonCopyButton url={meta.alternateJson} />
-                        ) : null}
-                    </div>
-                </div>
-
-                {archive ? (
-                    <ArchiveNotice archive={archive} slug={slug} />
-                ) : null}
+            <div className="relative flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
+                <h1 className="absolute -top-0.5 left-1/2 z-[41] -translate-x-1/2">
+                    <Notch name={ascendancyName ?? build.className} />
+                </h1>
+                <TreeVersion
+                    version={
+                        archive
+                            ? { era: archive.gameEra, name: archive.eraName }
+                            : undefined
+                    }
+                />
 
                 <div className="min-h-0 flex-1">
                     <PartBoundary part="passive tree" className="m-4">
@@ -155,6 +124,20 @@ function SharedTreeView({
                             showSearch
                             showPointsCounter
                             frameToken={data ? 1 : 0}
+                            notched
+                            actions={
+                                meta?.alternateJson && (
+                                    <JsonCopyButton url={meta.alternateJson} />
+                                )
+                            }
+                            banner={
+                                archive && (
+                                    <ArchiveNotice
+                                        archive={archive}
+                                        slug={slug}
+                                    />
+                                )
+                            }
                             className="h-full"
                         />
                     </PartBoundary>
@@ -206,8 +189,10 @@ export function JsonCopyButton({ url }: { url: string }) {
     }
 
     return (
-        <span className="relative inline-flex">
+        <span className="relative ml-auto inline-flex">
             <Button
+                variant="outline"
+                size="tall"
                 onClick={copyJson}
                 disabled={copying}
                 aria-label="Copy build JSON"

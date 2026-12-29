@@ -155,7 +155,7 @@ describe('usePlannerState', () => {
             });
         });
         act(() => {
-            result.current.selectClass(1);
+            result.current.selectBuild(1, null);
         });
 
         expect(result.current.classId).toBe(1);
@@ -171,7 +171,7 @@ describe('usePlannerState', () => {
         const { result } = renderHook(() => usePlannerState(makeTreeData()));
 
         act(() => {
-            result.current.selectAscendancy('Titan');
+            result.current.selectBuild(result.current.classId!, 'Titan');
         });
         act(() => {
             result.current.applyAllocation({
@@ -181,7 +181,7 @@ describe('usePlannerState', () => {
             });
         });
         act(() => {
-            result.current.selectAscendancy('Warbringer');
+            result.current.selectBuild(result.current.classId!, 'Warbringer');
         });
 
         expect(result.current.ascendancy).toBe('Warbringer');
@@ -200,7 +200,7 @@ describe('usePlannerState', () => {
             });
         });
         act(() => {
-            result.current.selectAscendancy('Titan');
+            result.current.selectBuild(result.current.classId!, 'Titan');
         });
 
         expect(result.current.allocation?.ascendId).toBe('Titan');
@@ -211,7 +211,7 @@ describe('usePlannerState', () => {
         const { result } = renderHook(() => usePlannerState(makeTreeData()));
 
         act(() => {
-            result.current.selectAscendancy('Titan');
+            result.current.selectBuild(result.current.classId!, 'Titan');
         });
         act(() => {
             result.current.applyAllocation({
@@ -221,7 +221,7 @@ describe('usePlannerState', () => {
             });
         });
         act(() => {
-            result.current.selectAscendancy('Titan');
+            result.current.selectBuild(result.current.classId!, 'Titan');
         });
 
         expect(result.current.allocation?.allocated).toEqual([100, 200]);
@@ -607,7 +607,10 @@ describe('usePlannerState', () => {
             const first = renderHook(() => usePlannerState(makeTreeData()));
 
             act(() => {
-                first.result.current.selectAscendancy('Titan');
+                first.result.current.selectBuild(
+                    first.result.current.classId!,
+                    'Titan',
+                );
             });
             act(() => {
                 first.result.current.applyAllocation(edited);
@@ -648,7 +651,7 @@ describe('usePlannerState', () => {
                 first.result.current.applyAllocation(edited);
             });
             act(() => {
-                first.result.current.selectClass(1);
+                first.result.current.selectBuild(1, null);
             });
             first.unmount();
 

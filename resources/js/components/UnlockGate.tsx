@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import StandaloneCard from '@/components/StandaloneCard';
-import Button from '@/components/ui/button';
-import { TextField } from '@/components/ui/field';
+import TokenField from '@/components/TokenField';
+import Button, { buttonClass } from '@/components/ui/button';
+import { FormError, FormPage, FormText } from '@/components/ui/FormSheet';
 
 /**
  * The gate in front of a saved tree's or build's editor: its secret edit token
@@ -11,71 +11,72 @@ import { TextField } from '@/components/ui/field';
  * is unlocked and the editor opens.
  */
 export default function UnlockGate({
-    eyebrow,
-    emblem = null,
+    className,
+    ascendancy,
     action,
     onUnlocked,
-    backLink = null,
+    backUrl,
+    backLabel,
     children,
 }: {
-    eyebrow: string;
-    /** Picture beside the heading, e.g. the class portrait. */
-    emblem?: ReactNode;
+    /** The class and ascendancy of what is locked, for its portrait. */
+    className: string | null;
+    ascendancy: string | null;
     /** URL the token is posted to. */
     action: string;
     onUnlocked: () => void;
-    backLink?: ReactNode;
+    /** The public page of what is locked. */
+    backUrl: string;
+    backLabel: string;
     /** What is locked and which token opens it. */
     children: ReactNode;
 }) {
     const form = useForm({ token: '' });
     const error = form.errors.token;
+    const isReady = !form.processing && form.data.token.trim() !== '';
 
-    function submit(event: React.FormEvent): void {
-        event.preventDefault();
-        form.post(action, { preserveScroll: true, onSuccess: onUnlocked });
+    function submit(): void {
+        if (isReady) {
+            form.post(action, { preserveScroll: true, onSuccess: onUnlocked });
+        }
     }
 
     return (
-        <StandaloneCard
-            emblem={emblem}
-            eyebrow={eyebrow}
+        <FormPage
             title="Unlock to edit"
-        >
-            <p className="mt-4 text-lg text-bone">{children}</p>
-
-            <form onSubmit={submit} className="mt-5">
-                <TextField
-                    autoFocus
-                    type="password"
-                    name="token"
-                    autoComplete="off"
-                    value={form.data.token}
-                    onChange={(event) =>
-                        form.setData('token', event.target.value)
-                    }
-                    placeholder="Paste your edit token…"
-                    aria-label="Edit token"
-                    invalid={Boolean(error)}
-                />
-
-                {error && (
-                    <p className="mt-2 text-base text-blood-lit">{error}</p>
-                )}
-
-                <div className="mt-6 flex items-center gap-5">
+            className={className}
+            ascendancy={ascendancy}
+            footer={
+                <>
                     <Button
                         variant="primary"
-                        type="submit"
-                        disabled={
-                            form.processing || form.data.token.trim() === ''
-                        }
+                        size="tall"
+                        disabled={!isReady}
+                        onClick={submit}
                     >
                         {form.processing ? 'Unlocking…' : 'Unlock'}
                     </Button>
-                    {backLink}
-                </div>
-            </form>
-        </StandaloneCard>
+                    <a
+                        href={backUrl}
+                        className={buttonClass({
+                            size: 'tall',
+                            className: 'px-1',
+                        })}
+                    >
+                        {backLabel}
+                    </a>
+                </>
+            }
+        >
+            <FormText>{children}</FormText>
+            <TokenField
+                name="token"
+                value={form.data.token}
+                onChange={(token) => form.setData('token', token)}
+                onSubmit={submit}
+                invalid={Boolean(error)}
+            />
+            {error && <FormError>{error}</FormError>}
+        </FormPage>
     );
 }

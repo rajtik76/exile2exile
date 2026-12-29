@@ -5,9 +5,9 @@ test('the passive tree planner renders with its editing controls', function () {
 
     $page->assertNoJavaScriptErrors()
         ->assertNoConsoleLogs()
-        // Editable-mode chrome: the importer, the on-stage class picker and the
+        // Editable-mode chrome: the importer, the class in the masthead's notch and the
         // basic point-budget gauge read-out (GGPK-derived 123-point cap).
-        ->assertSee('Load build')
+        ->assertSee('Save & get link')
         ->assertSee('Witch')
         ->assertSee('/123')
         // The point budgets: the basic count, the paint segments and

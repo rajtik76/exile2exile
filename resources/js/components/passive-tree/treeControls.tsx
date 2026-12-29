@@ -103,10 +103,10 @@ export function SearchBox({
                 </span>
             </TextField>
             <span
-                className={`shrink-0 font-display text-base text-paper tabular-nums ${value === '' ? 'hidden @4xl:inline' : ''}`}
+                className={`shrink-0 font-display text-base text-paper tabular-nums ${value === '' ? 'hidden @6xl:inline' : ''}`}
             >
                 {matchCount}
-                <span className="hidden text-mist @5xl:inline">
+                <span className="hidden text-mist @6xl:inline">
                     {matchCount === 1 ? ' hit' : ' hits'}
                 </span>
             </span>
@@ -367,7 +367,7 @@ export function ClearBuildButton({ onClear }: { onClear: () => void }) {
             className={`flex h-9 shrink-0 items-center gap-2 px-2 font-display text-lg text-bone transition-colors duration-[120ms] hover:text-blood-lit ${FOCUS_RING}`}
         >
             <Trash2 size={17} strokeWidth={ICON_STROKE} aria-hidden="true" />
-            <span className="hidden @5xl:inline">Clear</span>
+            <span className="hidden @6xl:inline">Clear</span>
         </button>
     );
 }

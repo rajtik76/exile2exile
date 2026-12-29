@@ -1,25 +1,25 @@
 import { useState } from 'react';
 import { TextField } from '@/components/ui/field';
 
-/** Where the edit token is re-typed to confirm a delete, hidden until asked for. */
+/** Where the edit token is pasted, hidden until asked for. */
 export default function TokenField({
     value,
     onChange,
     onSubmit,
     invalid,
-    className,
+    name,
 }: {
     value: string;
     onChange: (value: string) => void;
     onSubmit: () => void;
     invalid: boolean;
-    className?: string;
+    name?: string;
 }) {
     const [shown, setShown] = useState(false);
 
     return (
         <TextField
-            className={className}
+            name={name}
             invalid={invalid}
             autoFocus
             type={shown ? 'text' : 'password'}

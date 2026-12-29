@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Panel } from '@/components/planner/ui/Panel';
-import Button from '@/components/ui/button';
-import { TextArea } from '@/components/ui/field';
+import ImportForm from '@/components/ImportForm';
 import { track } from '@/lib/analytics';
 import { xsrfToken } from '@/lib/csrf';
-import { isPobbinLink, looksImportable } from '@/lib/pobCode';
+import { isPobbinLink } from '@/lib/pobCode';
 import planner from '@/routes/planner';
 import type { ImportReport, PlanData } from '@/types/planner';
 
@@ -14,8 +12,7 @@ import type { ImportReport, PlanData } from '@/types/planner';
  * tree, gems and equipment - which is loaded straight into the editor. Nothing is
  * saved: the import is throwaway until the author chooses to save the plan, so it
  * never leaves a stray build in the database. It sits above the class gallery so a
- * build can start from an import or from scratch. Rendered inside a modal opened from
- * the class gallery.
+ * build can start from an import or from scratch.
  *
  * Only the button-gating shape check runs here; the server is the authority on whether
  * a code actually decodes (and whether a pobb.in link resolves), surfacing its verdict
@@ -147,69 +144,21 @@ export default function PobImportPanel({
     }, []);
 
     return (
-        <Panel
-            title="Import from Path of Building"
-            className="px-5 before:hidden"
-            action={
-                <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close"
-                    className="inline-flex size-6 items-center justify-center rounded-[var(--pl-radius)] text-mist transition-colors duration-[120ms] hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
-                >
-                    <svg
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                        className="size-4"
-                    >
-                        <path d="M4 4l8 8M12 4l-8 8" />
-                    </svg>
-                </button>
-            }
+        <ImportForm
+            code={code}
+            onCode={setCode}
+            error={error}
+            isBusy={importing}
+            onSubmit={() => void submit()}
+            onClose={onClose}
         >
-            {/* Not a <form>: the whole planner editor is already one form, and HTML
-            forbids nesting them. The button posts directly. */}
-            <div className="flex flex-col gap-3">
-                <p className="pl-text-sm text-[var(--pl-muted)]">
-                    Paste a PoB export code or a pobb.in link to start from an
-                    existing build. Nothing is saved until you save the plan.
-                </p>
-                {replacesDraft && (
-                    <p
-                        role="alert"
-                        className="pl-text-sm text-[var(--pl-danger-lit)]"
-                    >
-                        You have an unsaved build open. Importing replaces it.
-                    </p>
-                )}
-                <TextArea
-                    name="code"
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                    placeholder="Path of Building export code, or https://pobb.in/…"
-                    rows={4}
-                    spellCheck={false}
-                    className="font-mono"
-                />
-                {error && (
-                    <p className="pl-text-sm text-[var(--pl-danger-lit)]">
-                        {error}
-                    </p>
-                )}
-                <div className="flex justify-end">
-                    <Button
-                        type="button"
-                        variant="primary"
-                        onClick={submit}
-                        disabled={importing || !looksImportable(code)}
-                    >
-                        {importing ? 'Importing…' : 'Import build'}
-                    </Button>
-                </div>
-            </div>
-        </Panel>
+            {replacesDraft ? (
+                <span role="alert" className="text-blood-lit">
+                    You have an unsaved build open. Importing replaces it.
+                </span>
+            ) : (
+                'Nothing is saved until you save the build.'
+            )}
+        </ImportForm>
     );
 }

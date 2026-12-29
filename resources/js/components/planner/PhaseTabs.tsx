@@ -1,7 +1,8 @@
-import { Check, ChevronDown, Plus } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import PhaseMenu, { PHASE_MENU } from '@/components/planner/PhaseMenu';
 import Button from '@/components/ui/button';
+import Notch from '@/components/ui/Notch';
 import { nextPhaseTab } from '@/lib/planner';
 import { cn } from '@/lib/utils';
 import type { PlanMode, PlanTab } from '@/types/planner';
@@ -124,32 +125,14 @@ export default function PhaseTabs({
                 ref={rootRef}
                 className="absolute -top-0.5 left-1/2 flex -translate-x-1/2 flex-col items-center"
             >
-                <button
-                    type="button"
-                    data-sticky-top
-                    aria-expanded={open}
-                    aria-label={
+                <Notch
+                    name={mode === 'phases' ? activeLabel : 'No phases'}
+                    label={
                         mode === 'phases' ? `Phase: ${activeLabel}` : 'Phases'
                     }
-                    onClick={() => (open ? close() : setOpen(true))}
-                    className="group flex font-display text-[17px] leading-none text-paper transition-colors duration-[120ms] outline-none hover:text-ember-300 focus-visible:text-ember-300"
-                >
-                    <NotchSide />
-                    <span className="-mx-px flex h-[29px] items-center gap-1.5 border-b-[1.5px] border-pewter-300 bg-ink px-2 whitespace-nowrap">
-                        <span className="max-w-[56vw] truncate py-1 sm:max-w-md">
-                            {mode === 'phases' ? activeLabel : 'No phases'}
-                        </span>
-                        <ChevronDown
-                            aria-hidden
-                            strokeWidth={2.5}
-                            className={cn(
-                                'size-4 shrink-0 text-ember-400 transition-transform duration-200',
-                                open && 'rotate-180',
-                            )}
-                        />
-                    </span>
-                    <NotchSide mirrored />
-                </button>
+                    isOpen={open}
+                    onToggle={() => (open ? close() : setOpen(true))}
+                />
 
                 {open && (
                     <div
@@ -248,31 +231,6 @@ export default function PhaseTabs({
                 )}
             </div>
         </div>
-    );
-}
-
-/** The slope from the rule down to the notch's floor, over the piece of the rule it takes out. */
-function NotchSide({ mirrored = false }: { mirrored?: boolean }) {
-    return (
-        <svg
-            viewBox="0 0 22 29"
-            aria-hidden
-            className={cn(
-                'h-[29px] w-[22px] shrink-0',
-                mirrored && '-scale-x-100',
-            )}
-        >
-            <path
-                d="M2 0 Q5 1 6 4 L13.5 23.5 Q15.3 28.25 20 28.25 H22 V0 Z"
-                className="fill-ink"
-            />
-            <path
-                d="M0 1 H2 Q5 1 6 4 L13.5 23.5 Q15.3 28.25 20 28.25 H22"
-                fill="none"
-                strokeWidth="1.5"
-                className="stroke-pewter-300"
-            />
-        </svg>
     );
 }
 

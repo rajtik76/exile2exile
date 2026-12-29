@@ -162,8 +162,8 @@ test('the editor is told of the first save once, not of the ones after it', func
     $this->post(route('planner.store'), planPayload());
     $editor = route('planner.edit', ['plan' => BuildPlan::first()->slug]);
 
-    $this->get($editor)->assertInertia(fn (AssertableInertia $page) => $page->hasFlash('planCreated', true));
-    $this->get($editor)->assertInertia(fn (AssertableInertia $page) => $page->missingFlash('planCreated'));
+    $this->get($editor)->assertInertia(fn (AssertableInertia $page) => $page->hasFlash('firstSave', true));
+    $this->get($editor)->assertInertia(fn (AssertableInertia $page) => $page->missingFlash('firstSave'));
 });
 
 test('a stored plan keeps its entries and recomputes priorities from order', function () {

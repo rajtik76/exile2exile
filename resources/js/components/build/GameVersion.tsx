@@ -45,3 +45,12 @@ export function GameVersionBadge({
         </span>
     );
 }
+
+/** The game version in the corner of a tree that fills the page. */
+export function TreeVersion({ version }: { version?: GameVersion }) {
+    return (
+        <span className="pointer-events-none absolute bottom-3.5 left-4 z-10 flex lg:left-12">
+            <GameVersionBadge version={version} />
+        </span>
+    );
+}

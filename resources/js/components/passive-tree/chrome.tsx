@@ -1,13 +1,9 @@
 import { X } from 'lucide-react';
-import { ClassPortrait } from '@/components/build/classPortrait';
-import { findClass, useClassCatalog } from '@/lib/classCatalog';
 
 /**
  * Shared working-tier chrome for the passive-tree controls. Both the on-canvas
- * controls inside {@link PassiveTreeView} (search, budgets, zoom) and the
- * planner bar on the /tree page ({@link PlannerControls}) are built from the
- * same shells and hairlines, so they read as one set even though they live in
- * two places.
+ * controls inside {@link PassiveTreeView} (search, budgets, zoom) and what the
+ * tree pages put around them are built from the same shells and hairlines.
  */
 
 /** Stroke width of every line icon in the tools. */
@@ -25,10 +21,6 @@ export const STRIP_ICON_BUTTON = `grid size-8 place-items-center text-pewter-300
 
 /** Side padding of the bars above the canvas, matching the masthead's. */
 export const BAR_GUTTER = 'px-[min(3.4%,76px)] max-[820px]:px-[6%]';
-
-/** A small message pinned under a control: what went wrong with it. */
-export const FIELD_ERROR =
-    'notice notice-bad absolute top-full z-30 mt-1.5 px-3 py-1.5 text-base text-blood-lit shadow-lg shadow-black/45';
 
 /** Section label in the face's own small caps. */
 export const LABEL = 'font-label text-[15px] tracking-[0.06em] text-pewter-300';
@@ -55,40 +47,3 @@ export function ClearGlyph() {
  */
 export const MEDALLION =
     'grid shrink-0 place-items-center overflow-hidden rounded-full border border-pewter-700 bg-[radial-gradient(circle_at_50%_30%,#1a2531,#05080c_80%)]';
-
-/**
- * A class or ascendancy portrait; the class initial for a class the catalog does
- * not list or when the catalog could not load, and empty while it loads.
- */
-export function Medallion({
-    className,
-    ascendancy = null,
-    size,
-}: {
-    className: string;
-    ascendancy?: string | null;
-    size: number;
-}) {
-    const { classes, failed } = useClassCatalog();
-    const loading = classes === null && !failed;
-    const known = classes !== null && findClass(classes, className) !== null;
-
-    return (
-        <span className={MEDALLION} style={{ width: size, height: size }}>
-            {loading ? null : known ? (
-                <ClassPortrait
-                    className={className}
-                    ascendancy={ascendancy}
-                    size={size}
-                />
-            ) : (
-                <span
-                    className="font-display text-paper"
-                    style={{ fontSize: Math.round(size * 0.42) }}
-                >
-                    {className.charAt(0).toUpperCase()}
-                </span>
-            )}
-        </span>
-    );
-}

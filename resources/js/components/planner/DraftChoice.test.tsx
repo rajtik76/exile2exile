@@ -20,9 +20,7 @@ test('only an answer closes it, never Escape or a click beside it', () => {
     fireEvent.click(
         screen.getByRole('button', { name: 'Open the saved tree' }),
     );
-    fireEvent.click(
-        screen.getByRole('button', { name: 'Open my unsaved changes' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open my changes' }));
 
     expect(decision.openSaved).toHaveBeenCalledOnce();
     expect(decision.openDraft).toHaveBeenCalledOnce();

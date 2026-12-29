@@ -18,12 +18,11 @@ import PlanTools from '@/components/planner/PlanTools';
 import PobImportPanel from '@/components/planner/PobImportPanel';
 import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
-import SavedBuild from '@/components/planner/SavedBuild';
 import SaveProblems from '@/components/planner/SaveProblems';
 import ScrollToTop from '@/components/planner/ScrollToTop';
 import SectionEditor from '@/components/planner/SectionEditor';
 import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
-import { Modal } from '@/components/planner/ui/Overlay';
+import SavedLinks from '@/components/SavedLinks';
 import Button from '@/components/ui/button';
 import { track } from '@/lib/analytics';
 import {
@@ -791,34 +790,33 @@ function PlannerEdit({
                     <div className="planner-reading relative z-10">
                         {!build.className && alerts}
                         {slug && editToken && (
-                            <SavedBuild
+                            <SavedLinks
+                                noun="build"
                                 publicUrl={planner.show.url({ plan: slug })}
                                 editUrl={planner.edit.url({ plan: slug })}
                                 token={editToken}
                             />
                         )}
                         {showImport && (
-                            <Modal onClose={closeImport} className="max-w-2xl">
-                                <PobImportPanel
-                                    initialCode={handedCode}
-                                    replacesDraft={Boolean(build.className)}
-                                    onImported={(
+                            <PobImportPanel
+                                initialCode={handedCode}
+                                replacesDraft={Boolean(build.className)}
+                                onImported={(
+                                    importedTitle,
+                                    imported,
+                                    report,
+                                    importedAscendancyName,
+                                ) => {
+                                    loadImported(
                                         importedTitle,
                                         imported,
                                         report,
                                         importedAscendancyName,
-                                    ) => {
-                                        loadImported(
-                                            importedTitle,
-                                            imported,
-                                            report,
-                                            importedAscendancyName,
-                                        );
-                                        closeImport();
-                                    }}
-                                    onClose={closeImport}
-                                />
-                            </Modal>
+                                    );
+                                    closeImport();
+                                }}
+                                onClose={closeImport}
+                            />
                         )}
                         {!build.className ? (
                             // A fresh plan can start from a PoB import (opened as a

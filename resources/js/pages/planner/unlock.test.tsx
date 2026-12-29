@@ -43,7 +43,7 @@ test('the unlock button is disabled until a token is typed', () => {
     }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
 
-    fireEvent.change(screen.getByPlaceholderText('Paste your edit token…'), {
+    fireEvent.change(screen.getByPlaceholderText('Edit token…'), {
         target: { value: 'my-token' },
     });
 
@@ -53,7 +53,7 @@ test('the unlock button is disabled until a token is typed', () => {
 test('submitting posts the token to the unlock route', () => {
     render(<PlannerUnlock slug="abc123" title="My Build" />);
 
-    fireEvent.change(screen.getByPlaceholderText('Paste your edit token…'), {
+    fireEvent.change(screen.getByPlaceholderText('Edit token…'), {
         target: { value: 'my-token' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Unlock' }));
@@ -97,8 +97,6 @@ test('the token field is a password input so it is not shoulder-surfed', () => {
     render(<PlannerUnlock slug="abc123" title="My Build" />);
 
     expect(
-        screen
-            .getByPlaceholderText('Paste your edit token…')
-            .getAttribute('type'),
+        screen.getByPlaceholderText('Edit token…').getAttribute('type'),
     ).toBe('password');
 });

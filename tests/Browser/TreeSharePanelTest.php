@@ -4,12 +4,12 @@ use App\Models\SharedTree;
 use Illuminate\Support\Str;
 
 /**
- * The saved-tree editor's link panel, end to end: unlock with the real token,
+ * The links and the token of a saved tree, end to end: unlock with the real token,
  * then copy the public link, the edit link and the token from their buttons.
  *
  * The browser context has no clipboard permission, so navigator.clipboard is
  * replaced with a capturing stub before the clicks - the test then asserts both
- * the user-visible "Copied ✓" feedback and the exact strings handed to the
+ * the user-visible "Copied" feedback and the exact strings handed to the
  * clipboard, without depending on headless clipboard support.
  */
 function makeEditableTree(): SharedTree
@@ -28,7 +28,7 @@ function makeEditableTree(): SharedTree
     ]);
 }
 
-test('the editor panel copies the public link, the edit link and the token', function () {
+test('the editor copies the public link, the edit link and the token', function () {
     $shared = makeEditableTree();
 
     // The edit URL is gated: unlock with the real token first, like the author would.
@@ -38,8 +38,12 @@ test('the editor panel copies the public link, the edit link and the token', fun
         ->assertDontSee($shared->edit_token)
         ->fill('token', $shared->edit_token)
         ->click('Unlock')
-        // The editor opens with the link panel already unfolded.
-        ->assertSee('Build links');
+        // The author knows them by now: they come only from the menu.
+        ->assertPresent('[aria-label="More for this tree"]')
+        ->assertDontSee('Links and token')
+        ->click('[aria-label="More for this tree"]')
+        ->click('Show token')
+        ->assertSee('Links and token');
 
     // Capture instead of the real clipboard (headless contexts deny the API).
     $page->script(<<<'JS'
@@ -59,11 +63,11 @@ test('the editor panel copies the public link, the edit link and the token', fun
     JS);
 
     $page->click('[aria-label="Copy public link"]')
-        ->assertSee('Copied ✓')
+        ->assertSee('Copied')
         ->click('[aria-label="Copy edit link"]')
-        ->assertSee('Copied ✓')
+        ->assertSee('Copied')
         ->click('[aria-label="Copy edit token"]')
-        ->assertSee('Copied ✓')
+        ->assertSee('Copied')
         ->assertNoJavaScriptErrors();
 
     // Playwright may re-dispatch a click it saw interrupted, so assert on the

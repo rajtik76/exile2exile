@@ -1,7 +1,7 @@
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import StandaloneCard from '@/components/StandaloneCard';
 import Button, { buttonClass } from '@/components/ui/button';
+import { FormPage, FormText } from '@/components/ui/FormSheet';
 import { reportError, ReportedPageContext } from '@/lib/errorReport';
 import { cn } from '@/lib/utils';
 
@@ -144,25 +144,36 @@ export function LayoutBoundary({ children }: { children: ReactNode }) {
 
 function PageProblem() {
     return (
-        <StandaloneCard eyebrow="Error" title="This page could not be drawn">
-            <div role="alert" className="mt-4 text-lg">
-                <p className="text-bone">
-                    Something in it broke, and the error has been sent to me.
-                    Reload the page to try again.
-                </p>
-                <div className="mt-6 flex flex-wrap items-center gap-4">
+        <FormPage
+            title="This page could not be drawn"
+            footer={
+                <>
                     <Button
                         variant="primary"
+                        size="tall"
                         onClick={() => window.location.reload()}
                     >
                         Reload the page
                     </Button>
                     {/* A full load: what broke may be what a visit would keep. */}
-                    <a href="/" className={buttonClass()}>
+                    <a
+                        href="/"
+                        className={buttonClass({
+                            size: 'tall',
+                            className: 'px-1',
+                        })}
+                    >
                         Back to the start
                     </a>
-                </div>
+                </>
+            }
+        >
+            <div role="alert">
+                <FormText>
+                    Something in it broke, and the error has been sent to me.
+                    Reload the page to try again.
+                </FormText>
             </div>
-        </StandaloneCard>
+        </FormPage>
     );
 }

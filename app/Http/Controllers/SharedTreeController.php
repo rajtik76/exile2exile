@@ -66,8 +66,8 @@ class SharedTreeController extends Controller
      * Persist a guest's passive-tree allocation under a fresh public slug, mint its
      * secret edit token and land the author on the edit page holding it. The unlock
      * is remembered in the session, so the author arrives straight in the editor
-     * without the token ever touching a URL - they must save the token (shown in the
-     * editor's link panel) to unlock again from another browser.
+     * without the token ever touching a URL - they must save the token (shown once,
+     * right after this save) to unlock again from another browser.
      *
      * Every save is its own row: shares used to be content-addressed (identical
      * trees collapsed to one row), but an editable row is owned by whoever holds
@@ -84,6 +84,9 @@ class SharedTreeController extends Controller
         ]);
 
         $request->session()->put($shared->unlockSessionKey(), $token);
+
+        // The editor hands the token over once, right after this first save.
+        Inertia::flash('firstSave', true);
 
         return to_route('shared.edit', ['sharedTree' => $shared->slug]);
     }
@@ -165,6 +168,7 @@ class SharedTreeController extends Controller
             return Inertia::render('tree/unlock', [
                 'slug' => $sharedTree->slug,
                 'className' => $sharedTree->build->className,
+                'ascendId' => $sharedTree->build->ascendId,
             ]);
         }
 
@@ -207,7 +211,7 @@ class SharedTreeController extends Controller
         if (! $sharedTree->matchesEditToken($validated['token'])) {
             RateLimiter::hit($throttleKey, self::UNLOCK_LOCK_SECONDS);
 
-            return back()->withErrors(['token' => 'That edit token is not valid for this build.']);
+            return back()->withErrors(['token' => 'That edit token is not valid for this tree.']);
         }
 
         RateLimiter::clear($throttleKey);
@@ -259,7 +263,7 @@ class SharedTreeController extends Controller
         if (! $sharedTree->matchesEditToken($request->string('token')->toString())) {
             RateLimiter::hit($throttleKey, self::UNLOCK_LOCK_SECONDS);
 
-            return back(fallback: $fallback)->withErrors(['token' => 'That edit token is not valid for this build.']);
+            return back(fallback: $fallback)->withErrors(['token' => 'That edit token is not valid for this tree.']);
         }
 
         RateLimiter::clear($throttleKey);
