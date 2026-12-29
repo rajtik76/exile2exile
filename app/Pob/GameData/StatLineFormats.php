@@ -43,6 +43,9 @@ final class StatLineFormats
     /** @var array<string, list<NumberFormat|null>>|null */
     private ?array $formats = null;
 
+    /** @var array<string, list<list<string>>>|null */
+    private ?array $stats = null;
+
     public function __construct(private readonly GameDataStore $store) {}
 
     /**
@@ -56,6 +59,42 @@ final class StatLineFormats
         $this->formats ??= $this->store->remembered('stat_line_formats', $this->build(...));
 
         return $this->formats[self::key($line)] ?? null;
+    }
+
+    /**
+     * The stats a mod's text of more lines shows, in the order of its ranges, one list for
+     * each description worded so.
+     *
+     * @return list<list<string>>
+     */
+    public function statsShown(string $text): array
+    {
+        return ($this->stats ??= $this->shownStats())[self::key((string) preg_replace('/\('.self::NUMBER.'-'.self::NUMBER.'\)/', '0', $text))] ?? [];
+    }
+
+    /**
+     * The stats of every description that shows more than one, by its wording.
+     *
+     * @return array<string, list<list<string>>>
+     */
+    private function shownStats(): array
+    {
+        $shown = [];
+
+        foreach ($this->store->loadJson(self::DESCRIPTIONS) as $file) {
+            foreach ($file['blocks'] ?? [] as $block) {
+                foreach ($block['lines'] as $line) {
+                    if (preg_match('/"(.*)"/s', (string) $line, $match) !== 1 || preg_match_all('/\{(\d+)(?::[^}]*)?\}/', $match[1], $arguments) < 2) {
+                        continue;
+                    }
+
+                    $text = str_replace('\n', "\n", (string) preg_replace(['/\[(?:[^\]|]*\|)?([^\]]*)\]/', '/\{\d+(?::[^}]*)?\}/'], ['$1', '0'], $match[1]));
+                    $shown[self::key($text)][] = array_map(static fn (string $argument): string => (string) ($block['stats'][(int) $argument] ?? ''), $arguments[1]);
+                }
+            }
+        }
+
+        return $shown;
     }
 
     private static function key(string $line): string

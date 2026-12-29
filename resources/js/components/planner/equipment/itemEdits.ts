@@ -66,6 +66,8 @@ export function withBasePicked(
         wornAs: undefined,
         // A new base starts on its first row, its implicits unrolled.
         baseVariant: null,
+        grantedSkill: undefined,
+        absentLines: undefined,
         implicits: [],
         stats: picked.type === 'unique' ? [] : item.stats,
         uniqueMods: [],

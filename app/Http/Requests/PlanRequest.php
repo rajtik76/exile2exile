@@ -318,7 +318,8 @@ abstract class PlanRequest extends FormRequest
             // Its definition's at its options picked: the editor stores only the mods whose
             // values the author set.
             $picks = UniquePicks::valid(is_array($item['picks'] ?? null) ? $item['picks'] : [], $definition);
-            $lines = [...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)];
+            $absent = is_array($item['absentLines'] ?? null) ? array_values(array_filter($item['absentLines'], is_string(...))) : [];
+            $lines = [...UniqueCatalog::activeLines($definition, 'implicits', $picks, $absent), ...UniqueCatalog::activeLines($definition, 'explicits', $picks, $absent)];
             $records = array_intersect_key($icons->uniqueModRecords($definition), array_flip(array_filter(array_column($lines, 'id'), is_string(...))));
 
             foreach ($records as $record) {

@@ -251,6 +251,13 @@ final class PlanConversion
             $item['qualityType'] = null;
         }
 
+        $skill = is_string($item['grantedSkill'] ?? null) ? $item['grantedSkill'] : null;
+
+        if ($skill !== null && $baseId !== null && ! in_array($skill, array_column($this->icons->skillChoices($baseId, is_string($item['baseVariant'] ?? null) ? $item['baseVariant'] : null), 'gem'), true)) {
+            unset($item['grantedSkill']);
+            $this->drop('mod', 'Grants Skill: '.($this->from->icons->resolveReference('gem', $skill)['name'] ?? $skill), $phase);
+        }
+
         $item['jewels'] = array_map(
             fn (mixed $jewel): ?array => is_array($jewel) ? $this->convertJewel($jewel, $phase) : null,
             is_array($item['jewels'] ?? null) ? array_values($item['jewels']) : [],

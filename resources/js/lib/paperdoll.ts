@@ -320,6 +320,7 @@ function ownInstance(
         const data = uniqueData(
             names.reference,
             equipmentData([item], map, mods).augments,
+            item.absentLines,
         );
         const instance = data ? uniqueInstance(item, data, sockets) : null;
 

@@ -3,6 +3,8 @@ import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import { CARESS } from '@/components/planner/transformedGloves.fixture';
 import type { PlanReference } from '@/lib/planReferences';
 import {
+    rawValues,
+    shownValues,
     transformedBases,
     uniqueData,
     uniqueInstance,
@@ -133,4 +135,29 @@ test('gloves not worn as Fists of Stone keep their own definition', () => {
     const data = uniqueData(CARESS)!;
 
     expect(wornDefinition({}, data)).toBe(data.uniques[0]);
+});
+
+test('each roll goes with the number of its own line where the lines list them in another order', () => {
+    const roll = { min: 2, max: 6 };
+    const record = {
+        name: null,
+        generationType: 'Unique',
+        level: 1,
+        stats: ['gain (2-6) Cold Surges or (2-6) Fire Surges'],
+        rolls: [
+            { stat: 'fire', ...roll },
+            { stat: 'cold', ...roll },
+        ],
+        rollOrder: [1, 0],
+    };
+
+    expect(shownValues(record, [3, 5])).toEqual([5, 3]);
+    expect(rawValues(record, [3, 5], [6, 2])).toEqual([2, 6]);
+});
+
+test('a unique is without the lines of its definition the item lacks', () => {
+    const item = { ...fixedVest([40]), absentLines: ['FireResist'] };
+
+    expect(uniqueRows(fixedVest([40]), FIXED)).toHaveLength(1);
+    expect(uniqueRows(item, FIXED)).toEqual([]);
 });

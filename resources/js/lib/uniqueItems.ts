@@ -70,17 +70,32 @@ export function validPicks(
 /**
  * The data of a unique reference: the bases its options put it on, its own entry (its
  * flavour), the mods its definition names, the gems its skill lines name, the definition
- * itself, and the augments in its sockets. Null for a unique without a definition.
+ * itself without the lines the item lacks (`absentLines`), and the augments in its sockets.
+ * Null for a unique without a definition.
  */
 export function uniqueData(
     reference: PlanReference | undefined,
     augments: Record<string, TooltipAugment & Partial<CoreAugment>> = {},
+    absentLines: readonly string[] = [],
 ): UniqueData | null {
-    const definition = reference?.definition;
+    const whole = reference?.definition;
 
-    if (!reference || !definition) {
+    if (!reference || !whole) {
         return null;
     }
+
+    const present = (line: DefinitionLine) =>
+        !absentLines.includes(line.id ?? line.text ?? '');
+    const definition =
+        absentLines.length === 0
+            ? whole
+            : {
+                  ...whole,
+                  ...(whole.implicits
+                      ? { implicits: whole.implicits.filter(present) }
+                      : {}),
+                  explicits: whole.explicits.filter(present),
+              };
 
     const items = { ...(reference.baseItems ?? {}) } as Record<
         string,
@@ -320,8 +335,8 @@ export function uniqueModLine(
     lineRolls?: readonly (readonly [number, number])[],
 ): { line: UniqueModLine; rolls: number[] } {
     const rolls = shownRolls(record, lineRolls);
-    const ranged = rolls.flatMap((roll, index) =>
-        roll.min !== roll.max ? [index] : [],
+    const ranged = (record.rollOrder ?? rolls.map((_, index) => index)).filter(
+        (index) => rolls[index].min !== rolls[index].max,
     );
     const text = record.stats.join('\n');
     const ranges = text.match(RANGE) ?? [];
@@ -449,7 +464,7 @@ export function uniqueRows(
     item: ItemPlan,
     reference: PlanReference | undefined,
 ): UniqueRow[] {
-    const data = uniqueData(reference);
+    const data = uniqueData(reference, {}, item.absentLines);
     const instance = data ? uniqueInstance(item, data) : null;
 
     if (!data || !instance) {

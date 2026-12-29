@@ -177,6 +177,19 @@ export function baseRow(
     return variant ?? base;
 }
 
+/** The skills a base grants one of (an Absent Amulet's); none for a base that grants what it grants. */
+export function skillChoices(
+    reference: PlanReference | undefined,
+    row?: string | null,
+): { gem: string; name: string }[] {
+    const inherent = (baseRow(reference, row)?.grantedSkills ?? []).flatMap(
+        ({ gem, name, source }) =>
+            gem && name && source !== 'implicit' ? [{ gem, name }] : [],
+    );
+
+    return inherent.length > 1 ? inherent : [];
+}
+
 /** Lines known only as text. */
 export function textSources(lines: string[]): ItemModSource[] {
     return lines.map((text) => ({ text }));

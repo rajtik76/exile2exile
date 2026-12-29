@@ -116,7 +116,7 @@ function uniqueModErrors(
     item: ItemPlan,
     reference: PlanReference | undefined,
 ): string[] {
-    const data = uniqueData(reference);
+    const data = uniqueData(reference, {}, item.absentLines);
     const instance = data ? uniqueInstance(item, data) : null;
 
     if (item.uniqueMods.length === 0 || !data || !instance) {

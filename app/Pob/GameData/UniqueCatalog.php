@@ -318,9 +318,10 @@ final class UniqueCatalog
      * @param  array<string, mixed>  $definition
      * @param  'implicits'|'explicits'  $kind
      * @param  array<string, string>  $picks
+     * @param  list<string>  $absent  the lines the item does not have (see {@see lineKey})
      * @return list<array<string, mixed>>
      */
-    public static function activeLines(array $definition, string $kind, array $picks = []): array
+    public static function activeLines(array $definition, string $kind, array $picks = [], array $absent = []): array
     {
         foreach ($definition['choices'] ?? [] as $choice) {
             $options = array_column($choice['options'], 'id');
@@ -332,11 +333,21 @@ final class UniqueCatalog
 
         return array_values(array_filter(
             $definition[$kind] ?? [],
-            static fn (array $line): bool => array_all(
+            static fn (array $line): bool => ! in_array(self::lineKey($line), $absent, true) && array_all(
                 $line['when'] ?? [],
                 static fn (array $options, string $choice): bool => in_array($picks[$choice] ?? null, $options, true),
             ),
         ));
+    }
+
+    /**
+     * What a definition's line goes by: its mod's id, or its text where no mod has it.
+     *
+     * @param  array<string, mixed>  $line
+     */
+    public static function lineKey(array $line): string
+    {
+        return (string) ($line['id'] ?? $line['text'] ?? '');
     }
 
     /**

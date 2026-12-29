@@ -122,17 +122,14 @@ test('a mod past its range keeps the value its line shows', function () {
     ])->and($slot['stats'])->toBe([]);
 });
 
-test('a mod no line shows keeps the top of its range; a line no mod shows stays as text', function () {
+test('a mod no line shows is one the item does not have; a line no mod shows stays as text', function () {
     $mapper = app(PobPlanMapper::class);
     $slot = importedHelmet(['Bonded: +10 to maximum Mana', '+14% to Fire Resistance', '+110 to maximum Life'], $mapper);
 
     expect(array_column($slot['uniqueMods'], 'values', 'id'))->toBe([
         'UniqueIncreasedLife1' => [110],
-        'UniqueAllAttributes1' => [15],
-        'UniqueLifeRegeneration1' => [720],
-        'UniquePinPrimed1' => [1],
-        'UniqueSurroundedEnemies1' => [4],
     ])
+        ->and($slot['absentLines'])->toBe(['UniqueAllAttributes1', 'UniqueLifeRegeneration1', 'UniquePinPrimed1', 'UniqueSurroundedEnemies1'])
         ->and(array_column($slot['stats'], 'text'))->toBe(['+14% to Fire Resistance'])
         ->and($mapper->droppedMods())->toBe([]);
 });

@@ -50,6 +50,10 @@ final class PobPlanMapper
     /** What the import reports of the gems is under, beside the slots. */
     private const string GEMS = 'Gems';
 
+    private const string TREE = 'Passive tree';
+
+    private const string BODY_RUNES = 'Runes on the body';
+
     /** PoB's slot for the ring a tree node grants ("+1 Ring Slot"). */
     private const string THIRD_RING = 'Ring 3';
 
@@ -206,6 +210,14 @@ final class PobPlanMapper
             'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
             'items' => ['slots' => $this->slots($snapshot)],
         ];
+
+        foreach (array_count_values($snapshot->otherAttributeNodes) as $choice => $count) {
+            $this->recordDropped(self::TREE, ["{$count} attribute ".Str::plural('passive', $count)." set to {$choice}"]);
+        }
+
+        if ($snapshot->bodyRunes !== []) {
+            $this->recordDropped(self::BODY_RUNES, $snapshot->bodyRunes);
+        }
 
         if ($this->droppedMods !== []) {
             $this->droppedByPhase[] = ['phase' => $phase, 'slots' => $this->droppedMods];
@@ -532,7 +544,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, grantedSkill?: string, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -550,14 +562,14 @@ final class PobPlanMapper
             ? $this->uniqueMatcher->inferPicks($base['id'], UniquePicks::fromSelection($item->variantSelection, $item->baseType, $definition), $item->mods, $wornAs)
             : [];
         $onBase = $base !== null && $base['type'] === 'base';
-        $baseVariant = $onBase ? $this->icons->baseRowShown($base['id'], $item->implicitMods()) : null;
+        $baseVariant = $onBase ? $this->icons->baseRowShown($base['id'], $item->implicitMods(), $item->baseId, $item->baseRequirements) : null;
         $rolled = $onBase ? $this->icons->baseImplicits($base['id'], $baseVariant) : null;
         $implicits = $rolled === null ? [] : $this->uniqueMatcher->implicits($rolled['ids'], $rolled['records'], $item->implicitMods());
         // A line no mod of its definition shows (a corrupted roll, a unique with no
         // definition) stays on the item as text.
         $uniqueMods = $definition !== null
             ? $this->uniqueMatcher->match($base['id'], $picks, $item->mods, clamp: false, marks: $item->marks, wornAs: $wornAs)
-            : ['mods' => [], 'unmatched' => $item->mods];
+            : ['mods' => [], 'unmatched' => $item->mods, 'absent' => []];
         // What the data does not know of them stays on the item as text too.
         $enchants = $this->enchantMatcher->match($item->enchants, $this->icons->itemTags($item->baseType));
         $marks = $item->marks;
@@ -577,6 +589,9 @@ final class PobPlanMapper
             // The row of its base's name its implicits show (a Two-Stone Ring's own pair of
             // resistances, a Shrine Sceptre's Purity); a unique's is its definition's.
             'baseVariant' => $baseVariant,
+            ...($onBase && ($skill = $this->chosenSkill($base['id'], $baseVariant, $item->mods)) !== null ? ['grantedSkill' => $skill] : []),
+            // A Martial Artist's gloves have the lines of another definition, by other ids.
+            ...($uniqueMods['absent'] !== [] && $wornAs === null ? ['absentLines' => $uniqueMods['absent']] : []),
             // Its base's implicits as rolled; a unique's are among its own mods.
             'implicits' => $implicits,
             // A unique's own name equals the reference it resolves through (the game's
@@ -603,7 +618,9 @@ final class PobPlanMapper
             'mirrored' => $item->mirrored,
             'foil' => $item->foil,
             'qualityType' => $item->qualityKind === null ? null : $this->icons->enchants()->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType)),
-            'uniqueMods' => $uniqueMods['mods'],
+            'uniqueMods' => $wornAs === null
+                ? array_values(array_filter($uniqueMods['mods'], static fn (array $mod): bool => ! in_array($mod['id'], $uniqueMods['absent'], true)))
+                : $uniqueMods['mods'],
             'picks' => $picks,
             'sockets' => $sockets,
         ];
@@ -622,6 +639,23 @@ final class PobPlanMapper
 
         return count($desecrated) > 1
             || array_intersect_key($this->icons->enchants()->corruptions(), array_column($enchants, null, 'id')) !== [];
+    }
+
+    /**
+     * The gem of the skill an item has of the several its base grants one of, by its "Grants
+     * Skill" line.
+     *
+     * @param  list<string>  $lines
+     */
+    private function chosenSkill(string $base, ?string $row, array $lines): ?string
+    {
+        foreach ($this->icons->skillChoices($base, $row) as $skill) {
+            if (array_any($lines, static fn (string $line): bool => preg_match('/^Grants Skill: (?:Level \S+ )?(.+)$/', $line, $match) === 1 && $match[1] === $skill['name'])) {
+                return $skill['gem'];
+            }
+        }
+
+        return null;
     }
 
     /**

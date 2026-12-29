@@ -22,10 +22,11 @@ final class UniqueModCatalog
     /** @var array<string, string>|null */
     private ?array $transformed = null;
 
-    public function __construct(private readonly GameDataStore $store) {}
+    public function __construct(private readonly GameDataStore $store, private readonly StatLineFormats $formats) {}
 
     /**
-     * The mods of the given ids that the data has, keyed by id.
+     * The mods of the given ids that the data has, keyed by id. One whose lines show its
+     * rolls in another order than it lists them says which in `rollOrder`.
      *
      * @param  list<string>  $ids
      * @return array<string, array<string, mixed>>
@@ -35,10 +36,10 @@ final class UniqueModCatalog
         $mods = [];
 
         foreach (array_unique($ids) as $id) {
-            $mod = $this->store->rememberedEntry('unique_mods', $id, fn (): array => $this->all ??= [
+            $mod = $this->store->rememberedEntry('unique_mods', $id, fn (): array => $this->all ??= array_map($this->withRollOrder(...), [
                 ...$this->store->load('ggpk/implicit_mods.json'),
                 ...$this->store->load('ggpk/unique_mods.json'),
-            ]);
+            ]));
 
             if (is_array($mod)) {
                 $mods[$id] = $mod;
@@ -46,6 +47,32 @@ final class UniqueModCatalog
         }
 
         return $mods;
+    }
+
+    /**
+     * @param  array<string, mixed>  $mod
+     * @return array<string, mixed>
+     */
+    private function withRollOrder(array $mod): array
+    {
+        $ranged = array_filter($mod['rolls'] ?? [], static fn (array $roll): bool => $roll['min'] !== $roll['max']);
+
+        if (count($ranged) < 2) {
+            return $mod;
+        }
+
+        $order = [];
+
+        foreach ($mod['stats'] as $text) {
+            $byStat = array_column(array_map(static fn (int $index, array $roll): array => [$roll['stat'], $index], array_keys($ranged), $ranged), 1, 0);
+            $count = (int) preg_match_all('/\(-?[\d.]+--?[\d.]+\)/', $text);
+            $stats = array_find($this->formats->statsShown($text), static fn (array $stats): bool => count($stats) === $count && array_diff($stats, array_keys($byStat)) === []);
+            array_push($order, ...$stats === null
+                ? array_slice(array_values(array_diff(array_keys($ranged), $order)), 0, $count)
+                : array_map(static fn (string $stat): int => $byStat[$stat], $stats));
+        }
+
+        return $order === array_keys($ranged) || count(array_unique($order)) !== count($ranged) ? $mod : [...$mod, 'rollOrder' => $order];
     }
 
     /**

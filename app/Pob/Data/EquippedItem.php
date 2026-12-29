@@ -23,6 +23,8 @@ final readonly class EquippedItem
      * @param  ?string  $qualityKind  The Catalyst that gave its quality ("Neural"), or how the game's text names it ("Quality (Mana Modifiers)").
      * @param  array<string, list<list<string>>>  $marks  The marks its text gives its explicit lines ("fractured", "crafted", "desecrated"), by the line, one list for each time it has it.
      * @param  ?int  $socketCount  How many rune sockets it has where its runes are not named (the game's text), null where they are.
+     * @param  ?string  $baseId  Which of the bases of its name it is, the end of GGG's id of it; null where the text does not say.
+     * @param  array{str: int, dex: int, int: int}|null  $baseRequirements  The attributes the text says its base requires.
      */
     public function __construct(
         public string $slot,
@@ -55,6 +57,8 @@ final readonly class EquippedItem
         public bool $foil = false,
         public ?string $qualityKind = null,
         public array $marks = [],
+        public ?string $baseId = null,
+        public ?array $baseRequirements = null,
     ) {}
 
     /**

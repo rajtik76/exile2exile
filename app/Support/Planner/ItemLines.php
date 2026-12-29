@@ -103,6 +103,7 @@ final readonly class ItemLines
             $kind,
             $item['picks'],
             fn (array $line, array $mod): array => $this->modLines($line, $mod, $item, $word),
+            $item['absentLines'] ?? [],
         );
     }
 

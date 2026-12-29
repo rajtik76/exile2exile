@@ -8,8 +8,10 @@ use App\Pob\PobImport;
 use App\Services\ArchivedCatalogues;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\PlanConversion;
+use App\Support\Planner\PlanItemRules;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
+use App\Support\Planner\TreeJewelText;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeIndex;
 use App\Tree\TreeJewelRules;
@@ -453,6 +455,116 @@ it('keeps a line none of the unique\'s mods shows as text', function () {
         ->and($mapper->droppedMods())->toBe([]);
 });
 
+/** The plan's section of an export with the item in the slot, beside more of the item set and the tree. */
+function sectionWithItem(string $slot, string $item, string $inSet = '', string $overrides = '', ?PobPlanMapper $mapper = null): array
+{
+    $xml = '<PathOfBuilding2><Build level="80" className="Ranger" />'
+        ."<Tree activeSpec=\"1\"><Spec classId=\"2\" treeVersion=\"1_0\" nodes=\"\"><Overrides>{$overrides}</Overrides></Spec></Tree><Skills />"
+        .'<Items activeItemSet="1"><Item id="1">'.htmlspecialchars($item).'</Item>'
+        ."<ItemSet id=\"1\"><Slot name=\"{$slot}\" itemId=\"1\" />{$inSet}</ItemSet></Items></PathOfBuilding2>";
+
+    return ($mapper ?? app(PobPlanMapper::class))->map(app(PobImport::class)->fromXml($xml))['sections'][PlanSchema::SINGLE_KEY];
+}
+
+it('gives each roll of a unique the number of its own line, whatever order the data lists them in', function () {
+    $ring = sectionWithItem('Ring 1', <<<'TEXT'
+        Rarity: UNIQUE
+        The Taming
+        Prismatic Ring
+        Implicits: 0
+        Wind Skills which can be boosted by Elemental Ground Surfaces have:
+        46% chance to count as being boosted by Ignited Ground,
+        42% chance to count as being boosted by Shocked Ground,
+        25% chance to count as being boosted by Chilled Ground
+        TEXT)['items']['slots']['ring1'];
+    $id = 'UniqueWindSkillsBoostedByAllElementalGrounds1';
+    $rolls = app(IconResolver::class)->uniqueModRecords(['explicits' => [['id' => $id]]])[$id]['rolls'];
+    $values = array_column($ring['uniqueMods'], 'values', 'id')[$id];
+
+    expect(array_combine(array_column($rolls, 'stat'), $values))->toEqual([
+        'wind_skills_count_as_empowered_by_ignited_ground_chance_%' => 46,
+        'wind_skills_count_as_empowered_by_shocked_ground_chance_%' => 42,
+        'wind_skills_count_as_empowered_by_chilled_ground_chance_%' => 25,
+    ]);
+});
+
+it('keeps a fixed implicit shown in seconds in the unit of its roll', function () {
+    $mace = sectionWithItem('Weapon 1', "Rarity: NORMAL\nLumen Mace\nImplicits: 1\nYour Strikes are Holyflame Boosted once every 7.04 seconds")['items']['slots']['weapon1'];
+
+    expect($mace['implicits'])->toBe([['id' => 'MaceImplicitHolyflameBoost1', 'values' => [7040]]]);
+});
+
+it('tells which lines of its definition a unique does not have', function () {
+    $mask = sectionWithItem('Helmet', <<<'TEXT'
+        Rarity: UNIQUE
+        The Vertex
+        Tribal Mask
+        Implicits: 0
+        Has no Attribute Requirements
+        +15% to Chaos Resistance
+        25% increased Critical Hit Chance
+        +5 to Level of all Curse Skills
+        Equipment has no Attribute Requirements
+        Corrupted
+        TEXT)['items']['slots']['helmet'];
+
+    expect($mask['absentLines'])->toBe(['UniqueLocalIncreasedEvasionAndEnergyShield10'])
+        ->and(array_column($mask['uniqueMods'], 'id'))->not->toContain('UniqueLocalIncreasedEvasionAndEnergyShield10')
+        ->and(array_column($mask['stats'], 'text'))->toBe(['+5 to Level of all Curse Skills']);
+});
+
+it('keeps both lines of a mod a unique has twice', function () {
+    $bow = sectionWithItem('Weapon 1', <<<'TEXT'
+        Rarity: UNIQUE
+        Death's Harp
+        Dualstring Bow
+        Implicits: 1
+        Bow Attacks fire an additional Arrow
+        +22% to Critical Damage Bonus
+        Bow Attacks fire 3 additional Arrows
+        Gain 25 Life per enemy killed
+        Gain 15 Mana per enemy killed
+        TEXT)['items']['slots']['weapon1'];
+
+    expect($bow['stats'])->toBe([])
+        ->and($bow)->not->toHaveKey('absentLines')
+        ->and(app(PlanItemRules::class)->errors('weapon1', $bow))->toBe([]);
+});
+
+it('keeps the skill an item has of those its base grants one of', function () {
+    $amulet = sectionWithItem('Amulet', "Rarity: NORMAL\nAbsent Amulet\nImplicits: 1\nGrants Skill: Level 20 Cast on Critical")['items']['slots']['amulet'];
+
+    expect($amulet['grantedSkill'])->toBe('SkillGemCastOnCritical')
+        ->and(app(PlanItemRules::class)->errors('amulet', $amulet))->toBe([]);
+});
+
+it('reads which base of a shared name an item is on', function (string $line, ?string $row) {
+    $body = sectionWithItem('Body Armour', "Rarity: NORMAL\nRuneforged Grasping Mail\n{$line}\nImplicits: 0")['items']['slots']['body'];
+
+    expect($body['baseVariant'])->toBe($row);
+})->with([
+    ['Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium3', 'FourBodyStrDexInt3Verisium3'],
+    ['Requires: Level 65, 61 Dex, 61 Int', 'FourBodyStrDexInt3Verisium2'],
+    ['Requires: Level 65, 61 Str, 61 Dex', null],
+    ['Quality: 0', null],
+]);
+
+it('reports the runes on the body and the attribute passives set to something else', function () {
+    $mapper = app(PobPlanMapper::class);
+    sectionWithItem(
+        'Ring 1',
+        "Rarity: NORMAL\nIron Ring\nImplicits: 0",
+        '<RuneSlot slotName="Helmet Rune #1" runeName="Greater Body Rune" /><RuneSlot slotName="Boots Rune #1" runeName="None" />',
+        '<AttributeOverride strNodes="" dexNodes="" intNodes=""><other id="2582" dn="Damage" /><other id="7526" dn="Damage" /><other id="3446" dn="Defences" /></AttributeOverride>',
+        $mapper,
+    );
+
+    expect($mapper->droppedByPhase()[0]['slots'])->toBe([
+        'Passive tree' => ['2 attribute passives set to Damage', '1 attribute passive set to Defences'],
+        'Runes on the body' => ['Greater Body Rune'],
+    ]);
+});
+
 it('leaves a unique item without author mods but keeps its properties', function () {
     $slots = mapFixture(WITCH_BUILD)['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
 
@@ -646,4 +758,25 @@ test('converting a build keeps the prefix a later mod of the jewel allows, in it
 
     expect(array_column($converted['data']['sections']['act-1']['items']['slots']['weapon1']['jewels'][0]['stats'], 'modId'))->toBe(array_column($stats, 'modId'))
         ->and($converted['report']['removed'])->toBe([]);
+});
+
+test('converting a build leaves out a granted skill the live base does not offer', function () {
+    [$icons, $catalogue] = [new IconResolver, new ModCatalogue];
+    $data = PlanSchema::blank();
+    $data['sections']['act-1']['items']['slots']['amulet'] = ['base' => ['type' => 'base', 'id' => 'Absent Amulet'], 'grantedSkill' => 'SkillGemHeraldOfAsh'];
+    $data['sections']['act-1']['items']['slots']['ring1'] = ['base' => ['type' => 'base', 'id' => 'Iron Ring']];
+    $from = new ArchivedCatalogues('0.5', null, '4.5.0.0', 'old', $icons, $catalogue, app(ClassCatalog::class), app(TreeIndex::class));
+
+    $converted = new PlanConversion($from, $icons, $catalogue, app(TreeJewelRules::class))->convert(PlanSchema::canonicalize($data));
+
+    expect($converted['data']['sections']['act-1']['items']['slots']['amulet'])->not->toHaveKey('grantedSkill')
+        ->and(array_column($converted['report']['removed'], 'name'))->toBe(['Grants Skill: Herald of Ash']);
+});
+
+test('an item is told without the lines of its unique it does not have', function () {
+    $icons = app(IconResolver::class);
+    $item = ['base' => ['type' => 'unique', 'id' => 'The Vertex']];
+
+    expect(implode("\n", TreeJewelText::lines($item, $icons)))->toContain('to Chaos Resistance')
+        ->and(implode("\n", TreeJewelText::lines([...$item, 'absentLines' => ['UniqueChaosResist15']], $icons)))->not->toContain('to Chaos Resistance');
 });

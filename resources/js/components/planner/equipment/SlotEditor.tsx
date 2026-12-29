@@ -60,6 +60,7 @@ import { itemErrors } from '@/lib/itemRules';
 import {
     baseRow,
     itemEnchants,
+    skillChoices,
     skillLines as itemSkillLines,
     weaponLines as itemWeaponLines,
 } from '@/lib/itemTooltip';
@@ -259,6 +260,7 @@ export default function SlotEditor({
 
             return { id: row.id, label: own.join(', ') || row.id };
         });
+    const skills = skillChoices(reference, item.baseVariant);
     // A unique's own mods, its definition's at its options picked - rendered with
     // editable value inputs instead of the base's plain-text `implicits` above (which
     // stays as read-only GGPK data for a non-unique). See UniqueModRow.
@@ -910,6 +912,35 @@ export default function SlotEditor({
                                         {baseRows.map((row) => (
                                             <option key={row.id} value={row.id}>
                                                 {row.label}
+                                            </option>
+                                        ))}
+                                    </SelectInput>
+                                </label>
+                            )}
+
+                            {!isUnique && skills.length > 0 && (
+                                <label className="mt-4 flex min-w-0 flex-col">
+                                    <span className={FIELD_LABEL}>
+                                        Granted skill
+                                    </span>
+                                    <SelectInput
+                                        value={item.grantedSkill ?? ''}
+                                        onChange={(event) =>
+                                            commit({
+                                                ...item,
+                                                grantedSkill:
+                                                    event.target.value ||
+                                                    undefined,
+                                            })
+                                        }
+                                    >
+                                        <option value="">Not chosen</option>
+                                        {skills.map((skill) => (
+                                            <option
+                                                key={skill.gem}
+                                                value={skill.gem}
+                                            >
+                                                {skill.name}
                                             </option>
                                         ))}
                                     </SelectInput>

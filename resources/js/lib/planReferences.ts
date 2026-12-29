@@ -185,6 +185,8 @@ export type UniqueModRecord = Omit<TooltipMod, 'rolls'> & {
         displayMin?: number | null;
         displayMax?: number | null;
     })[];
+    /** Its rolls in the order its lines show them, where that is not the one they are listed in. */
+    rollOrder?: number[];
 };
 
 /**

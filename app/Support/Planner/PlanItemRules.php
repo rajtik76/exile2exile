@@ -49,6 +49,9 @@ final readonly class PlanItemRules
             "{$item}.enchants.*.values" => ['nullable', 'array', 'max:8'],
             "{$item}.enchants.*.values.*" => ['numeric', 'between:'.self::MOD_VALUE_BOUNDS],
             "{$item}.baseVariant" => ['nullable', 'string', 'max:80'],
+            "{$item}.grantedSkill" => ['nullable', 'string', 'max:80'],
+            "{$item}.absentLines" => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_ABSENT_LINES],
+            "{$item}.absentLines.*" => ['string', 'max:'.PlanItemSchema::MAX_ABSENT_LINE],
             "{$item}.wornAs" => ['nullable', 'string', 'max:80'],
             // The jewels in an item's jewel sockets: each empty, or a jewel base with its
             // affixes, the same frozen snapshots as an item's `stats`.
@@ -166,6 +169,7 @@ final readonly class PlanItemRules
             ...$this->uniqueModErrors($item),
             ...$this->jewelErrors($item),
             ...$this->baseVariantErrors($item),
+            ...$this->grantedSkillErrors($item),
             ...$this->enchantErrors($item),
             ...$this->qualityTypeErrors($item),
         ];
@@ -421,6 +425,26 @@ final readonly class PlanItemRules
         }
 
         return ['This base has no such row.'];
+    }
+
+    /**
+     * The skill an item has of the several its base grants one of: one of those.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function grantedSkillErrors(array $item): array
+    {
+        $skill = $item['grantedSkill'] ?? null;
+        $base = is_array($item['base'] ?? null) ? $item['base'] : null;
+
+        if (! is_string($skill) || $skill === '' || ($base['type'] ?? null) !== 'base' || ! is_string($base['id'] ?? null)) {
+            return [];
+        }
+
+        return in_array($skill, array_column($this->icons->skillChoices($base['id'], is_string($item['baseVariant'] ?? null) ? $item['baseVariant'] : null), 'gem'), true)
+            ? []
+            : ['This base does not grant that skill.'];
     }
 
     /**

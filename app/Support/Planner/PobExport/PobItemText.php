@@ -347,7 +347,7 @@ final readonly class PobItemText
     {
         $granted = [];
 
-        foreach ($this->granted($base, $this->row($item), $skills) as $skill) {
+        foreach ($this->granted($base, $this->row($item), self::skillsOf($item, $skills)) as $skill) {
             $isNamed = array_any($lines, static fn (string $line): bool => str_contains($line, 'Grants Skill: ') && str_ends_with($line, $skill['name']));
 
             // An off-hand sword's Parry is of the pair it is in: PoB gives it by itself.
@@ -361,8 +361,8 @@ final readonly class PobItemText
     }
 
     /**
-     * The skills a base grants. Of a base that grants one of several (an Absent Amulet), which
-     * the plan does not store, the one among the plan's skills.
+     * The skills a base grants. Of a base that grants one of several (an Absent Amulet) the
+     * one among `$skills`.
      *
      * @param  list<string>  $skills
      * @return list<array{gem: string, name: string, source: string, ...}>
@@ -371,21 +371,27 @@ final readonly class PobItemText
     {
         $granted = $this->icons->grantedSkills($base, $row);
 
-        if (! self::isChoice($granted)) {
+        $choices = $this->icons->skillChoices($base, $row);
+
+        if ($choices === []) {
             return $granted;
         }
 
-        $chosen = array_find($granted, static fn (array $skill): bool => in_array($skill['gem'], $skills, true));
+        $chosen = array_find($choices, static fn (array $skill): bool => in_array($skill['gem'], $skills, true));
 
         return $chosen === null ? [] : [$chosen];
     }
 
     /**
-     * @param  list<array{source: string, ...}>  $granted
+     * What tells which skill the item grants: the one it names, else the plan's.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  list<string>  $skills
+     * @return list<string>
      */
-    private static function isChoice(array $granted): bool
+    private static function skillsOf(array $item, array $skills): array
     {
-        return count(array_filter($granted, static fn (array $skill): bool => $skill['source'] === 'inherent')) > 1;
+        return isset($item['grantedSkill']) ? [$item['grantedSkill']] : $skills;
     }
 
     /**
@@ -398,7 +404,7 @@ final readonly class PobItemText
     {
         $base = ($item['base']['type'] ?? null) === 'base' ? $item['base']['id'] : null;
 
-        return $base !== null && self::isChoice($this->icons->grantedSkills($base, $item['baseVariant'])) && $this->granted($base, $item['baseVariant'], $skills) === []
+        return $base !== null && $this->icons->skillChoices($base, $item['baseVariant']) !== [] && $this->granted($base, $item['baseVariant'], self::skillsOf($item, $skills)) === []
             ? $base
             : null;
     }

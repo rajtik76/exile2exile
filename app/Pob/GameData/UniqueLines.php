@@ -22,9 +22,10 @@ final class UniqueLines
      * @param  'implicits'|'explicits'  $kind
      * @param  array<string, string>  $picks
      * @param  (Closure(array<string, mixed>, array<string, mixed>): list<string>)|null  $modLines  a mod's lines by the definition's line and the mod's entry
+     * @param  list<string>  $absent  the lines the item does not have
      * @return list<string>
      */
-    public static function text(?array $definition, array $mods, array $gems, string $kind, array $picks = [], ?Closure $modLines = null): array
+    public static function text(?array $definition, array $mods, array $gems, string $kind, array $picks = [], ?Closure $modLines = null, array $absent = []): array
     {
         if ($definition === null) {
             return [];
@@ -34,7 +35,7 @@ final class UniqueLines
         $modLines ??= static fn (array $line, array $mod): array => isset($line['shown']) ? explode("\n", $line['shown']) : ($mod['stats'] ?? []);
         $grants = static fn (?array $skill): array => $skill !== null ? ['Grants Skill: '.($skill['skillName'] ?? $skill['name'])] : [];
 
-        foreach (UniqueCatalog::activeLines($definition, $kind, $picks) as $line) {
+        foreach (UniqueCatalog::activeLines($definition, $kind, $picks, $absent) as $line) {
             array_push($lines, ...match (true) {
                 // A mod that writes its "Grants Skill" line itself (Conquerors' Unleash) shows it once.
                 isset($line['id']) => array_values(array_unique([

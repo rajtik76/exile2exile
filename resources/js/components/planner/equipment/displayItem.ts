@@ -17,6 +17,7 @@ import {
     baseRow,
     itemTooltipSource,
     planModSources,
+    skillChoices,
     textSources,
     withItemExtras,
     withTextLines,
@@ -232,7 +233,7 @@ function uniqueTooltip(
         }
     }
 
-    const data = uniqueData(reference, augments);
+    const data = uniqueData(reference, augments, item?.absentLines);
     const planned = item ?? {
         ...emptyItem(),
         base: reference ? { type: 'unique' as const, id: reference.id } : null,
@@ -334,6 +335,18 @@ function itemTitle(item: ItemPlan, baseName: string): string | undefined {
     return item.name;
 }
 
+/** The one of the several skills its base grants one of (an Absent Amulet) the item has, if it says. */
+function chosenSkill(
+    item: ItemPlan,
+    reference: PlanReference | undefined,
+): TooltipItemGrantedSkill[] | undefined {
+    const skill = skillChoices(reference, item.baseVariant).find(
+        ({ gem }) => gem === item.grantedSkill,
+    );
+
+    return skill && [{ gem: skill.gem, name: skill.name }];
+}
+
 /** Adapt a planner item (plus live-resolved references and mods) to the shared display Item shape. */
 export function toDisplayItem(
     slot: SlotDef,
@@ -390,6 +403,7 @@ export function toDisplayItem(
                           item.implicits,
                       ),
                       explicits: planModSources(item.stats, mods),
+                      grantedSkills: chosenSkill(item, baseRef),
                       ...shared,
                   }),
             item,

@@ -77,6 +77,7 @@ test('an imported timeless jewel keeps the number it rolled', function () {
         ->and($matcher->match('Heroic Tragedy', $picks, $lines))->toBe([
             'mods' => [['id' => 'UniqueJewelAlternateTreeInRadiusKalguur', 'values' => [4521, 2]]],
             'unmatched' => [],
+            'absent' => [],
         ]);
 });
 

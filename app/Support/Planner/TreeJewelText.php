@@ -62,8 +62,8 @@ final class TreeJewelText
 
         // No jewel grants a skill: no gem to name.
         return array_merge([], ...array_map(static fn (string $lines): array => explode("\n", $lines), [
-            ...UniqueLines::text($definition, $mods, [], 'implicits', $item['picks'], $modLines),
-            ...UniqueLines::text($definition, $mods, [], 'explicits', $item['picks'], $modLines),
+            ...UniqueLines::text($definition, $mods, [], 'implicits', $item['picks'], $modLines, $item['absentLines'] ?? []),
+            ...UniqueLines::text($definition, $mods, [], 'explicits', $item['picks'], $modLines, $item['absentLines'] ?? []),
             ...array_column($item['stats'], 'text'),
         ]));
     }

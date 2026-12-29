@@ -182,6 +182,8 @@ final class PobImport implements BuildDecoder
             weaponSets: $this->parseWeaponSets($spec),
             variantChoices: $this->parseVariantOverrides($spec),
             sets: PobLoadouts::sets($itemSet, $skillSet),
+            otherAttributeNodes: $this->parseOtherAttributeOverrides($spec),
+            bodyRunes: $this->parseBodyRunes($itemSet),
         );
     }
 
@@ -333,6 +335,43 @@ final class PobImport implements BuildDecoder
     }
 
     /**
+     * The generic +attribute nodes set to something else, which Traveller's Wisdom allows,
+     * from <AttributeOverride><other id dn>.
+     *
+     * @return array<int, string>
+     */
+    private function parseOtherAttributeOverrides(SimpleXMLElement $spec): array
+    {
+        $choices = [];
+
+        foreach ($spec->Overrides->AttributeOverride->other ?? [] as $other) {
+            $choices[(int) $other['id']] = (string) $other['dn'];
+        }
+
+        return $choices;
+    }
+
+    /**
+     * The runes PoB keeps in the item set itself, in no item: <RuneSlot slotName runeName>.
+     *
+     * @return list<string>
+     */
+    private function parseBodyRunes(?SimpleXMLElement $itemSet): array
+    {
+        $runes = [];
+
+        foreach ($itemSet->RuneSlot ?? [] as $slot) {
+            $rune = (string) $slot['runeName'];
+
+            if ($rune !== '' && $rune !== 'None' && count($runes) < self::MAX_ITEM_PARTS) {
+                $runes[] = $rune;
+            }
+        }
+
+        return $runes;
+    }
+
+    /**
      * Jewels socketed into the passive tree, keyed by the socket's tree node id,
      * from <Spec><Sockets><Socket nodeId itemId> referencing the build's items. `radius` is
      * the size of the circle the jewel draws on the tree, null without one.
@@ -432,7 +471,7 @@ final class PobImport implements BuildDecoder
                     continue;
                 }
 
-                $normalizedGemId = $gemId !== '' ? $this->normalizeGemId($gemId) : null;
+                $normalizedGemId = $gemId !== '' ? $this->lastSegment($gemId) : null;
 
                 $gems[] = new Gem(
                     name: $name,
@@ -475,11 +514,11 @@ final class PobImport implements BuildDecoder
      * PoB paths are inconsistent (.../Gem/... vs .../Gems/...); the final
      * segment is the stable identifier we match on.
      */
-    private function normalizeGemId(string $gemId): string
+    private function lastSegment(string $id): string
     {
-        $segments = explode('/', $gemId);
+        $segments = explode('/', $id);
 
-        return end($segments) ?: $gemId;
+        return end($segments) ?: $id;
     }
 
     private function isSupportGem(string $gemId, string $skillId): bool
@@ -557,6 +596,7 @@ final class PobImport implements BuildDecoder
         $catalyst = $this->textMeta($lines, 'Catalyst:');
         $name = $lines[1] ?? '';
         $baseType = new ItemBaseNames($this->icons())->baseType($rarity, $name, $lines[2] ?? '');
+        $baseId = $this->textMeta($lines, 'Base Type Id:');
         $requirements = $this->icons()->itemRequirements($baseType);
 
         $implicitsCount = 0;
@@ -670,7 +710,28 @@ final class PobImport implements BuildDecoder
             foil: $foil,
             qualityKind: $catalyst,
             marks: $marks,
+            baseId: $baseId === null ? null : $this->lastSegment($baseId),
+            baseRequirements: $this->baseRequirements($lines),
         );
+    }
+
+    /**
+     * What the item's base requires, from a line as the game writes it: "Requires: Level 65, 61 Dex".
+     *
+     * @param  list<string>  $lines
+     * @return array{str: int, dex: int, int: int}|null
+     */
+    private function baseRequirements(array $lines): ?array
+    {
+        $line = $this->textMeta($lines, 'Requires:');
+
+        if ($line === null) {
+            return null;
+        }
+
+        $of = static fn (string $attribute): int => preg_match("/(\d+) {$attribute}\b/", $line, $match) === 1 ? (int) $match[1] : 0;
+
+        return ['str' => $of('Str'), 'dex' => $of('Dex'), 'int' => $of('Int')];
     }
 
     /**

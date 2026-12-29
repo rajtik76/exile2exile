@@ -93,14 +93,14 @@ final readonly class IconResolver
         $this->gems = new GemCatalog($store, $gemRequirements);
         $this->items = new ItemCatalog($store);
         $this->runes = new RuneCatalog($store);
-        $this->uniqueMods = new UniqueModCatalog($store);
+        $this->statLineFormats = new StatLineFormats($store);
+        $this->uniqueMods = new UniqueModCatalog($store, $this->statLineFormats);
         $this->notables = new NotableCatalog($store);
         $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems, new VariableJewels($store, $this->notables, $this->gems, $this->uniqueMods), new PickedRollLines($this->uniqueMods));
         $this->enchants = new EnchantCatalog($store, $this->uniqueMods);
         $this->jewelLimits = new JewelLimits($this->items);
         $this->transformedGloves = new TransformedGloves($this->items, $this->uniqueMods);
         $this->rolledStatLines = new RolledStatLines($store);
-        $this->statLineFormats = new StatLineFormats($store);
         $this->references = new ReferenceResolver(
             $this->gems,
             $this->items,
@@ -587,6 +587,19 @@ final readonly class IconResolver
         return array_values(($variant ?? $this->items->tooltipItem($baseType) ?? [])['grantedSkills'] ?? []);
     }
 
+    /**
+     * The skills a base grants one of (an Absent Amulet's); none for a base that grants what
+     * it grants.
+     *
+     * @return list<array{gem: string, name: string, source: string, ...}>
+     */
+    public function skillChoices(string $baseType, ?string $row): array
+    {
+        $inherent = array_values(array_filter($this->grantedSkills($baseType, $row), static fn (array $skill): bool => $skill['source'] === 'inherent'));
+
+        return count($inherent) > 1 ? $inherent : [];
+    }
+
     /** GGG's whole id of a gem's item (see {@see GemCatalog::itemId}). */
     public function gemItemId(string $gemId): ?string
     {
@@ -641,12 +654,23 @@ final readonly class IconResolver
      * A row only a unique is on is never one.
      *
      * @param  list<string>  $lines
+     * @param  ?string  $id  the row the item's text names
+     * @param  array{str: int, dex: int, int: int}|null  $requirements  what the text says the base requires, which leaves out the rows that require something else
      */
-    public function baseRowShown(string $baseType, array $lines): ?string
+    public function baseRowShown(string $baseType, array $lines, ?string $id = null, ?array $requirements = null): ?string
     {
         $rows = $this->baseRows($baseType);
+        $first = $rows[0] ?? null;
+        $named = array_find($rows, static fn (array $row): bool => $row['id'] === $id && ! $row['uniqueOnly']);
+
+        if ($named !== null) {
+            return $named === $first ? null : (string) $named['id'];
+        }
+
+        $fitting = array_values(array_filter($rows, static fn (array $row): bool => $row['req'] === $requirements && ! $row['uniqueOnly']));
+        $rows = $fitting === [] ? $rows : $fitting;
         $mods = $this->items->implicitMods($baseType);
-        $best = null;
+        $best = $fitting[0] ?? null;
         $bestScore = 0;
 
         foreach ($rows as $row) {
@@ -674,7 +698,7 @@ final readonly class IconResolver
             }
         }
 
-        return $best !== null && $best !== $rows[0] ? (string) $best['id'] : null;
+        return $best !== null && $best !== $first ? (string) $best['id'] : null;
     }
 
     /**

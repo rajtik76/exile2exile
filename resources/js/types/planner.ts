@@ -117,6 +117,10 @@ export interface ItemPlan {
      * for the base itself. A unique's row is its definition's.
      */
     baseVariant?: string | null;
+    /** The one of the several skills its base grants one of (an Absent Amulet) it has, by gem; absent where not known. */
+    grantedSkill?: string;
+    /** The lines of its definition a unique does not have, by mod id or by the line's text. */
+    absentLines?: string[];
     /** A base item's implicits as rolled, by mod id at their raw values; one not here shows its range. */
     implicits?: UniqueModValue[];
     /**

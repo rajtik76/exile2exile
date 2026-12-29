@@ -38,32 +38,64 @@ final readonly class UniqueModMatcher
      *                       an older version) or kept as shown (a real item's)
      * @param  ?string  $wornAs  the base a Martial Artist's gloves turned into, null for an item on its own
      * @param  array<string, list<list<string>>>  $marks  the marks the item's text gives its lines (see {@see ModMarks})
-     * @return array{mods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, unmatched: list<string>}
+     * @return array{mods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, unmatched: list<string>, absent: list<string>}
      */
     public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = [], ?string $wornAs = null): array
     {
         $definition = $this->icons->uniqueDefinition($unique, $wornAs);
 
         if ($definition === null) {
-            return ['mods' => [], 'unmatched' => []];
+            return ['mods' => [], 'unmatched' => [], 'absent' => []];
         }
 
         // A socketed rune's "Bonded: ..." lines are the rune's, never the unique's; a
         // "Grants Skill: ..." line is the skill its mod grants, which the item draws apart.
         $lines = array_values(array_filter($rawLines, static fn (string $line): bool => ! str_starts_with($line, 'Bonded:') && ! str_starts_with($line, 'Grants Skill:')));
-        $result = $this->matchLines(
-            [...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)],
-            $this->icons->uniqueModRecords($definition),
-            $lines,
-            $clamp,
-        );
+        $records = $this->icons->uniqueModRecords($definition);
+        $modLines = $this->withOwnWording([...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)], $records);
+        $result = $this->matchLines($modLines, $records, $lines, $clamp);
+        // A mod the unique has twice (Death's Harp's arrows) has its values in the definition's
+        // lines: a plan keeps values by the mod's id, so one's would be the other's too.
+        $times = array_count_values(array_filter(array_column($modLines, 'id'), is_string(...)));
 
         return [
             'mods' => array_map(static function (array $mod) use (&$marks): array {
                 return ['id' => $mod['id'], 'values' => $mod['values'], ...ModMarks::takeOfLines($marks, $mod['lines'])];
-            }, $result['mods']),
+            }, array_values(array_filter($result['mods'], static fn (array $mod): bool => $times[$mod['id']] === 1))),
             'unmatched' => $result['unmatched'],
+            // An item none of whose lines are the unique's says nothing of which it lacks.
+            'absent' => count($result['unmatched']) === count($lines) ? [] : $result['absent'],
         ];
+    }
+
+    /**
+     * The definition's lines, one that fixes its mod at another value than the mod's own worded
+     * at that value ("an additional Arrow" of a mod of 3): a fixed number is part of the wording.
+     *
+     * @param  list<array<string, mixed>>  $modLines
+     * @param  array<string, array<string, mixed>>  $records
+     * @return list<array<string, mixed>>
+     */
+    private function withOwnWording(array $modLines, array $records): array
+    {
+        $fixed = [];
+
+        foreach ($modLines as $index => $line) {
+            $own = array_values($records[$line['id'] ?? '']['rolls'] ?? []);
+            $rolls = $line['rolls'] ?? null;
+
+            if ($rolls !== null && ! isset($line['shown']) && count($rolls) === count($own)
+                && array_all($rolls, static fn (array $roll): bool => $roll[0] === $roll[1])
+                && $rolls != array_map(static fn (array $roll): array => [$roll['min'], $roll['max']], $own)) {
+                $fixed["line{$index}"] = ['stats' => array_column($own, 'stat'), 'rolls' => $rolls];
+            }
+        }
+
+        foreach ($this->icons->rolledStatLines($fixed) as $key => $lines) {
+            $modLines[(int) substr($key, 4)]['shown'] = implode("\n", $lines);
+        }
+
+        return $modLines;
     }
 
     /**
@@ -119,17 +151,25 @@ final readonly class UniqueModMatcher
      * @param  list<array<string, mixed>>  $modLines  a definition's lines, each a mod's id or a text
      * @param  array<string, array<string, mixed>>  $records
      * @param  array<int, string>  $lines
-     * @return array{mods: list<array{id: string, values: list<int|float>, shown: bool, lines: list<string>}>, unmatched: list<string>}
+     * @return array{mods: list<array{id: string, values: list<int|float>, shown: bool, lines: list<string>}>, unmatched: list<string>, absent: list<string>}
      */
     private function matchLines(array $modLines, array $records, array $lines, bool $clamp): array
     {
         $mods = [];
+        $absent = [];
 
         foreach ($modLines as $line) {
             // A text line no mod has: its own line is the unique's, nothing to keep of it.
             if (isset($line['text'])) {
+                $before = count($lines);
+
                 foreach (self::templates($line, $records) as $template) {
                     $lines = self::withoutLine($lines, $template);
+                }
+
+                // Path of Building has its skills and its sockets apart from its lines.
+                if (count($lines) === $before && preg_match('/^Grants Skill:|^Has \d+ Augment Sockets?$/', (string) $line['text']) !== 1) {
+                    $absent[] = (string) $line['text'];
                 }
 
                 continue;
@@ -174,10 +214,17 @@ final readonly class UniqueModMatcher
                 $values = $mod['values'];
             }
 
+            // A mod that shows no line, or only that of the skill it grants, is not told by them.
+            if ($values === null && array_any(self::statLines($mod['record']), static fn (string $line): bool => ! str_starts_with($line, 'Grants Skill:'))) {
+                $absent[] = $mod['id'];
+            }
+
             $matched[] = ['id' => $mod['id'], 'values' => $values ?? $mod['values'], 'shown' => $values !== null, 'lines' => $shown];
         }
 
-        return ['mods' => $matched, 'unmatched' => array_values($lines)];
+        $present = array_column(array_filter($matched, static fn (array $mod): bool => $mod['shown']), 'id');
+
+        return ['mods' => $matched, 'unmatched' => array_values($lines), 'absent' => array_values(array_diff($absent, $present))];
     }
 
     /**
@@ -193,6 +240,11 @@ final readonly class UniqueModMatcher
     {
         $templates = array_map(UniqueModLine::parse(...), self::statLines($mod['record']));
         $ranged = array_keys(array_filter($mod['rolls'], static fn (array $roll): bool => $roll['min'] !== $roll['max']));
+
+        if (isset($mod['record']['rollOrder'])) {
+            $ranged = array_values(array_intersect($mod['record']['rollOrder'], $ranged));
+        }
+
         // The ranges in its lines stand for its rolls that roll, in order: where they count
         // otherwise, no number is read into a roll it may not be.
         $readsValues = array_sum(array_map(static fn (UniqueModLine $template): int => count($template->rolls), $templates)) === count($ranged);
@@ -268,6 +320,19 @@ final readonly class UniqueModMatcher
 
         if (count($stats) !== 1 || $rolls === []) {
             return [null, $lines];
+        }
+
+        $written = ModLineText::numbers($stats[0]);
+
+        // A fixed roll the data gives no shown value of has it in its line (8 seconds for 8000 ms).
+        if (count($written) === count($rolls)) {
+            $rolls = array_map(
+                static fn (array $roll, int|float $number): array => $roll['displayMin'] === null && $roll['min'] === $roll['max']
+                    ? [...$roll, 'displayMin' => $number, 'displayMax' => $number]
+                    : $roll,
+                $rolls,
+                $written,
+            );
         }
 
         foreach ($lines as $index => $line) {
