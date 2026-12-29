@@ -4,6 +4,9 @@ import gemLevelsNarrow from '../../images/news/gem-levels-narrow.webp';
 import gemLevels from '../../images/news/gem-levels.webp';
 import newLookNarrow from '../../images/news/new-look-narrow.webp';
 import newLook from '../../images/news/new-look.webp';
+import pobExportIcon from '../../images/news/pob-export-icon.webp';
+import pobExportNarrow from '../../images/news/pob-export-narrow.webp';
+import pobExport from '../../images/news/pob-export.webp';
 import pobPhasesIcon from '../../images/news/pob-phases-icon.webp';
 import pobPhasesNarrow from '../../images/news/pob-phases-narrow.webp';
 import pobPhases from '../../images/news/pob-phases.webp';
@@ -45,6 +48,26 @@ export interface NewsEntry {
  * changes and game data updates get no entry.
  */
 export const NEWS: NewsEntry[] = [
+    {
+        id: 'pob-export',
+        date: '2026-12-29',
+        title: 'Export to Path of Building',
+        text: 'You can now take a build or a passive tree to Path of Building 2. Copy the code and import it there: each phase becomes a loadout with its own tree, items and skills, and your texts go to the notes. It works for your own builds and for those others share. Builds and trees from before 1.0 cannot be exported.',
+        media: {
+            alt: 'The export window over a Deadeye build, with the code for Path of Building ready to copy',
+            wide: { image: pobExport, width: 1751, height: 1095 },
+            narrow: { image: pobExportNarrow, width: 780, height: 1040 },
+        },
+        links: [
+            { href: planner.create.url(), label: 'Open the build planner' },
+            { href: tree.url(), label: 'Open the tree planner' },
+        ],
+        notice: {
+            summary:
+                'Copy a build or a passive tree as a code for Path of Building 2.',
+            icon: pobExportIcon,
+        },
+    },
     {
         id: 'pob-phases',
         date: '2026-12-29',
