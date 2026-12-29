@@ -106,3 +106,29 @@ test('deleting asks for the token, again after a refused one', () => {
     screen.getByRole('alertdialog', { name: 'Delete this tree?' });
     screen.getByText('Wrong token.');
 });
+
+test('a tree with something in it is exported, an empty one has no export', async () => {
+    const fetched = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ code: 'eNrt', leftOut: [] }),
+    });
+    vi.stubGlobal('fetch', fetched);
+    const { unmount } = render(<NewTreeActions planner={planner()} />);
+    expect(
+        screen.queryByRole('button', { name: 'More for this tree' }),
+    ).toBeNull();
+    unmount();
+
+    const snapshot = { className: 'Witch', allocated: [4] };
+    render(
+        <NewTreeActions
+            planner={planner({ snapshot } as unknown as PlannerState)}
+        />,
+    );
+    pick('Export to PoB');
+    await screen.findByDisplayValue('eNrt');
+    expect(fetched.mock.calls[0][0]).toBe('/tree/export');
+    expect(fetched.mock.calls[0][1].body).toBe(JSON.stringify(snapshot));
+    vi.unstubAllGlobals();
+});

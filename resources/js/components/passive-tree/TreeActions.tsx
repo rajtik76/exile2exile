@@ -3,6 +3,7 @@ import { useState } from 'react';
 import DeleteForm, { useDeleteForm } from '@/components/DeleteForm';
 import ImportForm from '@/components/ImportForm';
 import { MoreActions } from '@/components/planner/ui/Menu';
+import PobExportDialog from '@/components/PobExportDialog';
 import SavedLinks, { LinksForm } from '@/components/SavedLinks';
 import Button from '@/components/ui/button';
 import { useAbsoluteUrl } from '@/hooks/use-absolute-url';
@@ -10,10 +11,12 @@ import { useCopy } from '@/hooks/use-copy';
 import type { PlannerState } from '@/lib/usePlannerState';
 import { tree } from '@/routes';
 import shared from '@/routes/shared';
+import { exportMethod as exportTree } from '@/routes/tree';
 
 /** What a tree not saved yet offers: a build to import and its first save. */
 export function NewTreeActions({ planner }: { planner: PlannerState }) {
     const [isImporting, setIsImporting] = useState(false);
+    const [isExporting, setIsExporting] = useState(false);
 
     return (
         <>
@@ -38,6 +41,24 @@ export function NewTreeActions({ planner }: { planner: PlannerState }) {
                     Import<span className="hidden @6xl:inline"> from PoB</span>
                 </span>
             </Button>
+            {planner.snapshot && (
+                <span className="@4xl:order-last">
+                    <MoreActions
+                        label="More for this tree"
+                        actions={[
+                            {
+                                label: 'Export to PoB',
+                                run: () => setIsExporting(true),
+                            },
+                        ]}
+                    />
+                </span>
+            )}
+            <TreeExport
+                planner={planner}
+                isOpen={isExporting}
+                onClose={() => setIsExporting(false)}
+            />
             {isImporting && (
                 <ImportForm
                     code={planner.code}
@@ -60,6 +81,28 @@ export function NewTreeActions({ planner }: { planner: PlannerState }) {
     );
 }
 
+/** The export of the tree on screen, its unsaved changes too. */
+function TreeExport({
+    planner: { snapshot },
+    isOpen,
+    onClose,
+}: {
+    planner: PlannerState;
+    isOpen: boolean;
+    onClose: () => void;
+}) {
+    return (
+        isOpen &&
+        snapshot && (
+            <PobExportDialog
+                noun="tree"
+                source={{ url: exportTree.url(), body: snapshot }}
+                onClose={onClose}
+            />
+        )
+    );
+}
+
 /**
  * What a saved tree offers: its changes to save, disabled while there are none, and the
  * rest under the three dots.
@@ -76,6 +119,7 @@ export function SavedTreeActions({
     const publicUrl = shared.show.url({ sharedTree: slug });
     const [linkState, copyLink] = useCopy(useAbsoluteUrl(publicUrl));
     const [areLinksShown, setAreLinksShown] = useState(false);
+    const [isExporting, setIsExporting] = useState(false);
     const [isDeleting, setIsDeleting] = useDeleteForm();
     const links = {
         noun: 'tree' as const,
@@ -117,6 +161,14 @@ export function SavedTreeActions({
                         // It says in its place how it went.
                         keepsOpen: true,
                     },
+                    ...(planner.snapshot
+                        ? [
+                              {
+                                  label: 'Export to PoB',
+                                  run: () => setIsExporting(true),
+                              },
+                          ]
+                        : []),
                     { label: 'Show token', run: () => setAreLinksShown(true) },
                     { label: 'New tree', run: () => router.visit(tree.url()) },
                     {
@@ -125,6 +177,11 @@ export function SavedTreeActions({
                         isDanger: true,
                     },
                 ]}
+            />
+            <TreeExport
+                planner={planner}
+                isOpen={isExporting}
+                onClose={() => setIsExporting(false)}
             />
             <SavedLinks key={slug} {...links} />
             {areLinksShown && (

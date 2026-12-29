@@ -17,6 +17,8 @@ import PlanHeader, { PlanName } from '@/components/planner/PlanHeader';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
+import { TOOLS_CLASS } from '@/components/planner/PlanTools';
+import PobExportTool from '@/components/planner/PobExportTool';
 import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
 import QuestRewards from '@/components/planner/QuestRewards';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
@@ -205,6 +207,25 @@ export default function PlannerShow({
                                     </PlanName>
                                 }
                                 description={plan.description}
+                                tools={
+                                    archive === null && (
+                                        <div className={TOOLS_CLASS}>
+                                            <PobExportTool
+                                                source={{
+                                                    url: planner.pob.url(
+                                                        { plan: slug },
+                                                        {
+                                                            query: {
+                                                                phase: activeTabId,
+                                                            },
+                                                        },
+                                                    ),
+                                                }}
+                                                hasPhases={mode === 'phases'}
+                                            />
+                                        </div>
+                                    )
+                                }
                             />
 
                             <div className="mt-8 flex flex-col gap-12 lg:mt-10 lg:gap-14">

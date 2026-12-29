@@ -5,6 +5,7 @@ import { gameVersionLabel, TreeVersion } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import { BAR_GUTTER } from '@/components/passive-tree/chrome';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
+import PobExportDialog from '@/components/PobExportDialog';
 import Button, { buttonClass } from '@/components/ui/button';
 import Notch from '@/components/ui/Notch';
 import { resolveClassId } from '@/lib/classCatalog';
@@ -12,6 +13,7 @@ import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
 import { useTreeData } from '@/lib/useTreeData';
 import { tree } from '@/routes';
+import shared from '@/routes/shared';
 import type { TreeSnapshot } from '@/types/tree';
 
 export interface ArchivedTree extends TreeSnapshotRef {
@@ -126,9 +128,16 @@ function SharedTreeView({
                             frameToken={data ? 1 : 0}
                             notched
                             actions={
-                                meta?.alternateJson && (
-                                    <JsonCopyButton url={meta.alternateJson} />
-                                )
+                                <>
+                                    {archive === null && (
+                                        <PobExportButton slug={slug} />
+                                    )}
+                                    {meta?.alternateJson && (
+                                        <JsonCopyButton
+                                            url={meta.alternateJson}
+                                        />
+                                    )}
+                                </>
                             }
                             banner={
                                 archive && (
@@ -143,6 +152,30 @@ function SharedTreeView({
                     </PartBoundary>
                 </div>
             </div>
+        </>
+    );
+}
+
+export function PobExportButton({ slug }: { slug: string }) {
+    const [isOpen, setIsOpen] = useState(false);
+
+    return (
+        <>
+            <Button
+                variant="outline"
+                size="tall"
+                onClick={() => setIsOpen(true)}
+                className="flex-1 @4xl:flex-none @4xl:px-3.5 @6xl:px-5"
+            >
+                Export to PoB
+            </Button>
+            {isOpen && (
+                <PobExportDialog
+                    noun="tree"
+                    source={{ url: shared.pob.url({ sharedTree: slug }) }}
+                    onClose={() => setIsOpen(false)}
+                />
+            )}
         </>
     );
 }
@@ -189,7 +222,7 @@ export function JsonCopyButton({ url }: { url: string }) {
     }
 
     return (
-        <span className="relative ml-auto inline-flex">
+        <span className="relative inline-flex">
             <Button
                 variant="outline"
                 size="tall"

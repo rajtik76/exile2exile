@@ -86,6 +86,8 @@ export interface PlannerState {
      * page it updates the saved build in place.
      */
     save: () => void;
+    /** The tree on screen as the server takes it; null while it is empty. */
+    snapshot: TreeSnapshot | null;
     /** Set while the author has to choose between the draft and the saved copy. */
     decision: DraftDecision | null;
 }
@@ -124,6 +126,27 @@ function savedPart({
         variantChoices,
         jewels,
         treeVersion,
+    };
+}
+
+/** The tree as the server takes it, to save or to export. */
+function snapshotOf(
+    className: string,
+    allocation: BuildAllocation,
+    gamePatch: string | null,
+): TreeSnapshot & { gamePatch: string | null } {
+    return {
+        className,
+        ascendId: allocation.ascendId ?? null,
+        allocated: allocation.allocated,
+        attributeChoices: allocation.attributeChoices ?? {},
+        weaponSets: allocation.weaponSets ?? {},
+        variantChoices: allocation.variantChoices ?? {},
+        jewels: allocation.jewels ?? {},
+        treeVersion: allocation.treeVersion ?? null,
+        // The patch this tree was loaded with, so a save from a tab opened
+        // before the data moved to a new era is refused, not mis-stamped.
+        gamePatch,
     };
 }
 
@@ -501,21 +524,11 @@ export function usePlannerState(
 
         // The typed shape is asserted here once; Inertia's RequestPayload wants
         // index-signature compatibility the toolkit's interfaces can't declare.
-        const payload = {
+        const payload = snapshotOf(
             className,
-            ascendId: savedAllocation.ascendId ?? null,
-            allocated: savedAllocation.allocated,
-            attributeChoices: savedAllocation.attributeChoices ?? {},
-            weaponSets: savedAllocation.weaponSets ?? {},
-            variantChoices: savedAllocation.variantChoices ?? {},
-            jewels: savedAllocation.jewels ?? {},
-            treeVersion: savedAllocation.treeVersion ?? null,
-            // The patch this tree was loaded with, so a save from a tab opened
-            // before the data moved to a new era is refused, not mis-stamped.
+            savedAllocation,
             gamePatch,
-        } satisfies TreeSnapshot & {
-            gamePatch: string | null;
-        } as unknown as RequestPayload;
+        ) as unknown as RequestPayload;
 
         setSaveError(null);
         setSaving(true);
@@ -584,6 +597,12 @@ export function usePlannerState(
         saved,
         saveError,
         save,
+        snapshot:
+            allocation !== null &&
+            className !== null &&
+            allocation.allocated.length > 0
+                ? snapshotOf(className, allocation, gamePatch)
+                : null,
         decision:
             undecided === null
                 ? null

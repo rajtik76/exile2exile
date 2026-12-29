@@ -67,3 +67,15 @@ test('a refused token opens the dialog again after a reload', () => {
 
     expect(screen.getByRole('alert').textContent).toBe('Wrong token.');
 });
+
+test('another tool stands beside the link', () => {
+    render(
+        <PlanTools slug="abc123" token="s3cr3t-token">
+            <button type="button">Export to PoB</button>
+        </PlanTools>,
+    );
+
+    expect(
+        screen.getAllByRole('button').map((tool) => tool.textContent),
+    ).toEqual(['Copy link', 'Export to PoB', 'Show token', 'Delete build']);
+});

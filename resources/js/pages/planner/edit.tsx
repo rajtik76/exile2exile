@@ -14,7 +14,8 @@ import PlanHeader, { PlanNameField } from '@/components/planner/PlanHeader';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
-import PlanTools from '@/components/planner/PlanTools';
+import PlanTools, { TOOLS_CLASS } from '@/components/planner/PlanTools';
+import PobExportTool from '@/components/planner/PobExportTool';
 import PobImportPanel from '@/components/planner/PobImportPanel';
 import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
@@ -748,6 +749,16 @@ function PlannerEdit({
         return <PlanSkeleton />;
     }
 
+    const exportTool = (
+        <PobExportTool
+            source={{
+                url: planner.export.url(),
+                body: { ...data, gamePatch, phase: activeTabId },
+            }}
+            hasPhases={mode === 'phases'}
+        />
+    );
+
     const alerts = (
         <>
             {notice}
@@ -881,12 +892,17 @@ function PlannerEdit({
                                         </>
                                     }
                                     tools={
-                                        slug &&
-                                        editToken && (
+                                        slug && editToken ? (
                                             <PlanTools
                                                 slug={slug}
                                                 token={editToken}
-                                            />
+                                            >
+                                                {exportTool}
+                                            </PlanTools>
+                                        ) : (
+                                            <div className={TOOLS_CLASS}>
+                                                {exportTool}
+                                            </div>
                                         )
                                     }
                                 >

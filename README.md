@@ -58,6 +58,14 @@ build planner takes over the gear, gems, tree and quest rewards and lists what i
 had no place for. Every loadout of the export becomes a phase, paired as Path of
 Building pairs them: by the same name or the same `{1}` mark. The tree page takes just the tree and its jewels.
 
+### Path of Building export
+
+A build or a tree goes the other way too: "Export to PoB" gives a code to paste into
+Path of Building 2. Authors have it in both editors, readers on every shared build
+and tree of the current game version. Every phase becomes a loadout of its name;
+notes, the gearing order and the order of notables go to the Notes. What Path of
+Building gets otherwise than the plan has it is listed beside the code.
+
 ### Loot filter
 
 Every saved build has its own in-game filter to download. It starts from

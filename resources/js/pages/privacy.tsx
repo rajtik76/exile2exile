@@ -5,7 +5,7 @@ export default function Privacy() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Privacy Policy" updated="2026-12-28">
+        <LegalPage backdrop title="Privacy Policy" updated="2026-12-29">
             <LegalSection heading="The short version">
                 <p>
                     {appName} is a free, fan-made tool with no accounts. I
@@ -43,6 +43,12 @@ export default function Privacy() {
                     new build plan. Nothing is stored until you save the plan.
                 </p>
                 <p>
+                    <strong>Builds you export.</strong> When you export a build
+                    or a tree to Path of Building, my server makes the code from
+                    what is on your screen, unsaved changes too. It does not
+                    save the build.
+                </p>
+                <p>
                     <strong>Patch webhook.</strong> If you subscribe a URL to
                     the patch webhook, I store that URL and its signing secret
                     so I can notify it when a new patch ships.
@@ -74,10 +80,10 @@ export default function Privacy() {
                     The planners also save your work in progress in your
                     browser's local storage, so a refresh doesn't lose it, and
                     the appearance setting is kept there too. The drafts stay on
-                    your device until you save the build or tree. Once you close
-                    the notice about a new feature, that is remembered there as
-                    well, so the notice doesn't come back. Clearing the site's
-                    data in your browser removes all of it.
+                    your device until you save or export the build or tree. Once
+                    you close the notice about a new feature, that is remembered
+                    there as well, so the notice doesn't come back. Clearing the
+                    site's data in your browser removes all of it.
                 </p>
             </LegalSection>
 
@@ -93,10 +99,11 @@ export default function Privacy() {
                     hash that changes every month and can't be reversed, so
                     visits can't be traced back to you. Query strings are
                     dropped from the recorded addresses. It also counts a few
-                    actions - saving or unlocking a build, importing from Path
-                    of Building, downloading a loot filter and following a link
-                    to another site (only that site's name). It records that the
-                    action happened, never what your build contains.
+                    actions - saving or unlocking a build, importing from or
+                    exporting to Path of Building, downloading a loot filter and
+                    following a link to another site (only that site's name). It
+                    records that the action happened, never what your build
+                    contains.
                 </p>
             </LegalSection>
 
