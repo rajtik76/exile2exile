@@ -62,7 +62,7 @@ class ArchivedGameData
             icons: new IconResolver(
                 pobUniqueStore: new PobUniqueStore($root.'/pob-uniques'),
                 gemRequirements: new GemRequirements(disk: $disk),
-                store: new GameDataStore($this->cache, $version, $disk, $this->releases->eraIconWebBase($archive)),
+                store: new GameDataStore($this->cache, $version, $disk, $this->releases->eraIconWebBase($archive), $archive),
             ),
             mods: new ModCatalogue($this->cache, $version, $disk),
             classes: new ClassCatalog($disk),

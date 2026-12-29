@@ -11,6 +11,7 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueStore;
+use App\Services\ArchivedGameData;
 use App\Support\TreeDataVersion;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -25,16 +26,35 @@ use Illuminate\Support\Facades\Storage;
  * data, and with --root for a release before it goes live ({@see TriggerContractRun});
  * a no-op once the cache is warm.
  */
-#[Signature('poe2:warm-game-data {--root= : Release directory to build from, under the stamp its data will carry once live}')]
+#[Signature('poe2:warm-game-data {--root= : Release directory to build from, under the stamp its data will carry once live}
+    {--archive= : Patch of an archived release to build for instead}')]
 #[Description('Build the derived game-data indices into the cache')]
 class WarmGameData extends Command
 {
     /** Headroom for decoding the largest data file, well above the web workers' limit. */
     private const string MEMORY_LIMIT = '1G';
 
-    public function handle(Cache $cache): int
+    public function handle(Cache $cache, ArchivedGameData $archives): int
     {
         ini_set('memory_limit', self::MEMORY_LIMIT);
+
+        $archive = $this->option('archive');
+
+        if (is_string($archive) && $archive !== '') {
+            $catalogues = $archives->forPatch($archive);
+
+            if ($catalogues === null) {
+                $this->error("No archived release of patch {$archive}.");
+
+                return self::FAILURE;
+            }
+
+            $catalogues->icons->warm();
+            $catalogues->mods->warm();
+            $this->info("Game-data caches warm for the archive of {$archive}.");
+
+            return self::SUCCESS;
+        }
 
         $root = $this->option('root');
 

@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Jobs\WarmGameDataCache;
 use App\Pob\IconResolver;
 use App\Support\TreeDataVersion;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 test('the warm-up command builds the gem indices into the cache', function () {
@@ -62,4 +66,52 @@ test('the warm-up command never builds a release directory under the data versio
 
 test('the warm-up command refuses a missing release directory', function () {
     $this->artisan('poe2:warm-game-data', ['--root' => '/nonexistent/release'])->assertFailed();
+});
+
+/** Runs `$read` with room for a request of some 4 MB more than is in use, then puts the limit back. */
+function withLittleMemory(Closure $read): mixed
+{
+    $limit = ini_set('memory_limit', (string) (memory_get_usage(true) + 4 * 1024 * 1024));
+
+    try {
+        return $read();
+    } finally {
+        ini_set('memory_limit', (string) $limit);
+    }
+}
+
+test('a request that finds the cache gone and has no memory to build it leaves that to the queue', function () {
+    Queue::fake();
+    Log::spy();
+    fakeGameData(files: [
+        'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => ['name' => 'Alpha', 'kind' => 'active']],
+        'resources/poe2/ggpk/gem_scaling.json' => ['SkillGemAlpha' => ['name' => str_repeat('a', 2 * 1024 * 1024), 'levels' => []]],
+        'resources/poe2/ggpk/gem_requirements.json' => [],
+    ]);
+    $resolver = fn (): IconResolver => new IconResolver(app(Repository::class), TreeDataVersion::cacheStamp());
+
+    // Two readers, one warm-up.
+    expect(withLittleMemory(fn () => $resolver()->gemScaling('SkillGemAlpha')))->toBeNull()
+        ->and(withLittleMemory(fn () => $resolver()->gemScaling('SkillGemAlpha')))->toBeNull();
+    Queue::assertPushedTimes(WarmGameDataCache::class, 1);
+    Queue::assertPushed(WarmGameDataCache::class, fn (WarmGameDataCache $job): bool => $job->archive === null);
+    Log::shouldHaveReceived('log')->once()->with('error', Mockery::type('string'));
+
+    // Nothing of it stays: the gem is there once the cache is.
+    $this->artisan('poe2:warm-game-data')->assertSuccessful();
+    expect(withLittleMemory(fn () => $resolver()->gemScaling('SkillGemAlpha')))->not->toBeNull();
+});
+
+test('the queue warms the cache in a process of its own, an archive by its patch', function () {
+    Process::fake();
+
+    new WarmGameDataCache()->handle();
+    new WarmGameDataCache('4.4.3.1')->handle();
+
+    Process::assertRan(fn ($process): bool => array_slice($process->command, 1) === ['artisan', 'poe2:warm-game-data']);
+    Process::assertRan(fn ($process): bool => array_slice($process->command, 1) === ['artisan', 'poe2:warm-game-data', '--archive=4.4.3.1']);
+});
+
+test('the warm-up command refuses a patch no archive is kept of', function () {
+    $this->artisan('poe2:warm-game-data', ['--archive' => '9.9.9.9'])->assertFailed();
 });

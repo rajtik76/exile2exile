@@ -77,6 +77,9 @@ final class GemCatalog
 
     private const int CORRUPTED_QUALITY = 3;
 
+    /** The largest of the data files, some 65 MB. */
+    private const string SCALING_FILE = 'ggpk/gem_scaling.json';
+
     public function __construct(
         private readonly GameDataStore $store,
         private readonly GemRequirements $gemRequirements = new GemRequirements,
@@ -101,7 +104,7 @@ final class GemCatalog
     public function warm(): void
     {
         $this->gems();
-        $this->store->rememberedEntry('gem_scaling', '', $this->gemScalingIndex(...));
+        $this->store->rememberedEntry('gem_scaling', '', $this->gemScalingIndex(...), self::SCALING_FILE);
         $this->store->rememberedEntry('gem_requirements', '', $this->gemRequirementsIndex(...));
     }
 
@@ -328,7 +331,7 @@ final class GemCatalog
             return null;
         }
 
-        return $this->store->rememberedEntry('gem_scaling', $gemId, $this->gemScalingIndex(...));
+        return $this->store->rememberedEntry('gem_scaling', $gemId, $this->gemScalingIndex(...), self::SCALING_FILE);
     }
 
     /**
@@ -450,7 +453,7 @@ final class GemCatalog
     private function gemScalingIndex(): array
     {
         /** @var array<string, GemScaling> $decoded */
-        $decoded = $this->gemScalingIndex ?? $this->store->load('ggpk/gem_scaling.json');
+        $decoded = $this->gemScalingIndex ?? $this->store->load(self::SCALING_FILE);
 
         return $this->gemScalingIndex = $decoded;
     }

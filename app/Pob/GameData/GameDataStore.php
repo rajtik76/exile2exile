@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Pob\GameData;
 
+use App\Jobs\WarmGameDataCache;
 use Closure;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -48,18 +50,27 @@ final readonly class GameDataStore
      */
     public const string CACHE_SCHEMA = 'v41';
 
+    /** How many times its size a JSON file takes at most while it is decoded (4.8 for the gem scaling). */
+    private const int DECODED_SIZE = 5;
+
+    /** How long a warm-up asked for is waited for before another one is. */
+    private const int WARMING_SECONDS = 300;
+
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is
      * given (the container binding passes one, keyed by the data version) each index
      * is built once and reused across requests, so a reference search / resolve no
      * longer re-parses the source every time. Container-free callers (unit tests, the
      * import path) pass no cache and simply build in-process.
+     *
+     * @param  ?string  $archive  the patch of the archived release it reads, null for the live data
      */
     public function __construct(
         private ?Cache $cache = null,
         private string $dataVersion = 'dev',
         private ?Filesystem $disk = null,
         private string $iconWebBase = self::ICON_WEB_BASE,
+        private ?string $archive = null,
     ) {}
 
     /**
@@ -89,12 +100,16 @@ final readonly class GameDataStore
      * means an unknown id, answered without rebuilding. Without a cache, the entry is
      * read straight from `$build`, which the caller memoises.
      *
+     * An index whose `$source` the process has no memory to decode is not built: the entry
+     * is null, as an unknown one, until the queue has warmed the cache.
+     *
      * @template TValue
      *
      * @param  Closure(): array<string, TValue>  $build
+     * @param  ?string  $source  the file `$build` decodes, as {@see load} takes it, for a large one
      * @return TValue|null
      */
-    public function rememberedEntry(string $key, string $id, Closure $build): mixed
+    public function rememberedEntry(string $key, string $id, Closure $build, ?string $source = null): mixed
     {
         if ($this->cache === null) {
             return $build()[$id] ?? null;
@@ -109,6 +124,12 @@ final readonly class GameDataStore
             return $entry;
         }
 
+        if ($source !== null && ! $this->fitsInMemory($source)) {
+            $this->warmLater($this->cache);
+
+            return null;
+        }
+
         $index = $build();
         $entries = [];
 
@@ -120,6 +141,28 @@ final readonly class GameDataStore
         $this->cache->forever("icons.{$key}.split:{$version}", true);
 
         return $index[$id] ?? null;
+    }
+
+    private function fitsInMemory(string $file): bool
+    {
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        $path = 'resources/poe2/'.$file;
+
+        return $limit <= 0
+            || ! $this->disk()->exists($path)
+            || memory_get_usage(true) + $this->disk()->size($path) * self::DECODED_SIZE < $limit;
+    }
+
+    /** Has the queue build what this request cannot, once for all requests that find it missing. */
+    private function warmLater(Cache $cache): void
+    {
+        if (! $cache->add("game-data.warming:{$this->dataVersion}:".self::CACHE_SCHEMA, true, self::WARMING_SECONDS)) {
+            return;
+        }
+
+        // The live data is warmed before it goes live, an era's archive by its first reader.
+        Log::log($this->archive === null ? 'error' : 'info', "The game data cache of {$this->dataVersion} is gone, building it again.");
+        WarmGameDataCache::dispatch($this->archive);
     }
 
     /**
