@@ -5,23 +5,24 @@
 // out/pob-compare/<area>.json.
 //
 // Usage (from tools/poe-data-extract):
-//   POB_DIR=../../../PathOfBuilding-PoE2 node pob-compare/compare.mjs [tree] [runes] [gems] [--verbose]
+//   node pob-compare/compare.mjs [tree] [runes] [gems] [--verbose]
 //
-// POB_DIR is a local PoB checkout (default: a PathOfBuilding-PoE2 checkout next
-// to this repo); pob.lua reads it through LuaJIT, so `luajit` must be on PATH.
+// POB_DIR is a local PoB checkout (default:
+// ~/Tools/PathOfBuilding-PoE2); pob.lua reads it through LuaJIT, so `luajit` must be on PATH.
 // DATA_OUT points at a staged extraction (build-data.mjs / tree/publish.mjs
 // output); unset, the repo's own data is compared. The rune check also reads
 // tables/English/SoulCoreStatCategories.json from the local table export.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TOOL = resolve(HERE, '..');
 const REPO = resolve(TOOL, '../..');
-const POB_DIR = resolve(process.env.POB_DIR ?? join(REPO, '..', 'PathOfBuilding-PoE2'));
+const POB_DIR = resolve(process.env.POB_DIR ?? join(homedir(), 'Tools/PathOfBuilding-PoE2'));
 const DATA_ROOT = resolve(process.env.DATA_OUT ?? REPO);
 const OUT = join(TOOL, 'out/pob-compare');
 const VERBOSE = process.argv.includes('--verbose');
