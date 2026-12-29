@@ -8,6 +8,10 @@ use App\Pob\Data\GemGroup;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\Reference\BuildReference;
 use App\Pob\Validation\BuildValidator;
+use Illuminate\Support\Facades\Exceptions;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 /**
  * @param  list<int>  $nodes
@@ -153,11 +157,13 @@ it('ignores gems without a gem id', function () {
     expect($validator->validate('code')->valid)->toBeTrue();
 });
 
-it('treats a decode failure as invalid data, not an error', function () {
+it('treats a decode failure as invalid data and reports it', function () {
+    Exceptions::fake();
     $validator = new BuildValidator(decoderThrowing(), reference([], []));
 
     $result = $validator->validate('garbage');
 
     expect($result->valid)->toBeFalse()
         ->and($result->errors[0])->toContain('corrupt');
+    Exceptions::assertReportedCount(1);
 });
