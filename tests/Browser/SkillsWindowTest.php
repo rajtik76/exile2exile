@@ -193,7 +193,7 @@ test('an allocated passive adds its skill, and holds it in the plan', function (
         ->assertSee('From Blood Mage')
         ->click('.poe2-skillpanel button[aria-label="Life Remnants"]')
         ->assertSee("From Blood Mage, can't be removed")
-        ->assertDontSee('Remove skill')
+        ->assertMissing('[aria-label="Remove skill"]')
         ->assertNoJavaScriptErrors();
 });
 
@@ -212,7 +212,7 @@ test('a skill is the ascendancy\'s while its passive is allocated, else the auth
         // Of level 9, an ascendancy's skill has two sockets; the wand's keeps all five.
         ->assertCount('.poe2-skillpanel [data-row="0"] .poe2-skillpanel-support', $isHeld ? 2 : 5)
         ->click('.poe2-skillpanel button[aria-label="Exsanguinate"]')
-        ->{$isHeld ? 'assertDontSee' : 'assertSee'}('Remove skill')
+        ->{$isHeld ? 'assertMissing' : 'assertPresent'}('[aria-label="Remove skill"]')
         ->assertNoJavaScriptErrors();
 })->with([
     'the passive allocated' => [[26282], true],

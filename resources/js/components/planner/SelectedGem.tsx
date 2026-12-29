@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import CloseButton from '@/components/planner/ui/CloseButton';
+import { MenuActions } from '@/components/planner/ui/Menu';
 import { BottomSheet } from '@/components/planner/ui/Overlay';
 import Button from '@/components/ui/button';
-import { SelectInput } from '@/components/ui/field';
 
 /** A place the picked gem can go to, and what takes it there. */
 export interface GemDestination {
@@ -17,6 +18,8 @@ export interface GemDestination {
  */
 export default function SelectedGem({
     name,
+    kind,
+    icon,
     details,
     values,
     destinations,
@@ -28,6 +31,9 @@ export default function SelectedGem({
     onClose,
 }: {
     name: string;
+    /** What sort of gem it is, said under its name. */
+    kind: string;
+    icon?: string | null;
     details?: React.ReactNode;
     /** The fields of its level and quality, where it has any. */
     values?: React.ReactNode;
@@ -42,8 +48,6 @@ export default function SelectedGem({
     onClose: () => void;
 }) {
     const barRef = useRef<HTMLDivElement>(null);
-    // Moved by its own button: arrow keys on a closed select already change its value.
-    const [destination, setDestination] = useState('');
     const isBar = details === undefined;
 
     useEffect(() => {
@@ -54,12 +58,19 @@ export default function SelectedGem({
         // On the click, not the press: closing moves what is under the bar, and a press on
         // something that moves away before the release clicks nothing.
         const onClick = (event: MouseEvent): void => {
-            if (!barRef.current?.contains(event.target as Node)) {
+            const target = event.target as Element;
+
+            // The menu of its places is drawn at the end of the page.
+            if (
+                !barRef.current?.contains(target) &&
+                !target.closest('[role="menu"]')
+            ) {
                 onClose();
             }
         };
         const onKeyDown = (event: KeyboardEvent): void => {
-            if (event.key === 'Escape') {
+            // An open menu takes the Escape for itself.
+            if (event.key === 'Escape' && !event.defaultPrevented) {
                 onClose();
             }
         };
@@ -73,58 +84,36 @@ export default function SelectedGem({
         };
     }, [isBar, held, onClose]);
 
-    const actions = (
+    const move = (
+        <MenuActions
+            label="Move to"
+            actions={destinations.map(({ label, move: run }) => ({
+                label,
+                run,
+            }))}
+            className={isBar ? undefined : 'min-h-11 px-1'}
+        />
+    );
+    const changes = fixedBy === undefined && (
         <>
-            {values}
-            <div className={isBar ? 'flex gap-2' : 'flex basis-full gap-2'}>
-                <SelectInput
-                    aria-label="Move to"
-                    className={
-                        isBar ? 'w-auto max-w-56' : 'min-w-0 flex-1 py-2.5'
-                    }
-                    value={destination}
-                    disabled={destinations.length === 0}
-                    onChange={(event) => setDestination(event.target.value)}
-                >
-                    <option value="" disabled>
-                        Move to…
-                    </option>
-                    {destinations.map(({ label }, index) => (
-                        <option key={index} value={index}>
-                            {label}
-                        </option>
-                    ))}
-                </SelectInput>
-                <Button
-                    disabled={destination === ''}
-                    onClick={() => destinations[Number(destination)]?.move()}
-                >
-                    Move
-                </Button>
-            </div>
-            {fixedBy !== undefined ? (
-                <span className="pl-text-sm text-[var(--pl-muted)]">
-                    From {fixedBy}, can't be removed
-                </span>
-            ) : (
-                <>
-                    <Button
-                        className={isBar ? undefined : 'flex-1'}
-                        onClick={(event) => onChange(event.currentTarget)}
-                    >
-                        Change
-                    </Button>
-                    <Button
-                        variant="danger"
-                        className={isBar ? undefined : 'flex-1'}
-                        onClick={onRemove}
-                    >
-                        {removeLabel}
-                    </Button>
-                </>
-            )}
+            <Button
+                className={isBar ? 'px-0' : 'min-h-11'}
+                onClick={(event) => onChange(event.currentTarget)}
+            >
+                Change
+            </Button>
+            <Button
+                variant="danger"
+                aria-label={removeLabel}
+                className={isBar ? 'px-0' : 'min-h-11'}
+                onClick={onRemove}
+            >
+                Remove
+            </Button>
         </>
     );
+    const note =
+        fixedBy === undefined ? kind : `From ${fixedBy}, can't be removed`;
 
     if (!isBar) {
         return (
@@ -133,8 +122,17 @@ export default function SelectedGem({
                 title={details ? undefined : name}
                 onClose={onClose}
                 footer={
-                    <div className="flex flex-wrap items-center gap-2">
-                        {actions}
+                    <div className="flex flex-col gap-3">
+                        {values}
+                        {fixedBy !== undefined && (
+                            <p className="font-display text-[16px] text-mist">
+                                {note}
+                            </p>
+                        )}
+                        <div className="flex items-center justify-between gap-4">
+                            {move}
+                            {changes}
+                        </div>
                     </div>
                 }
             >
@@ -148,15 +146,31 @@ export default function SelectedGem({
             ref={barRef}
             role="group"
             aria-label={`Selected gem: ${name}`}
-            className="sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-2 border border-pewter-700 bg-ink p-2"
+            className="sheet sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-x-4 gap-y-3 py-3.5 pr-4 pl-[18px] xl:gap-x-5"
         >
-            <span className="pl-text-lg min-w-48 flex-1 truncate px-1 text-[var(--pl-text-strong)]">
-                {name}
+            {icon && (
+                <img
+                    src={icon}
+                    alt=""
+                    className="size-[52px] shrink-0 rounded-full border-2 border-pewter-300 object-cover"
+                />
+            )}
+            <span className="min-w-44 flex-1 font-display leading-[1.15]">
+                <span className="block text-[25px] text-[#fbe6cb]">{name}</span>
+                <span className="mt-0.5 block text-[16px] text-mist">
+                    {note}
+                </span>
             </span>
-            {actions}
-            <Button icon title="Close" onClick={onClose}>
-                ✕
-            </Button>
+            {values}
+            <span className="ml-auto flex items-center gap-5">
+                <span
+                    aria-hidden
+                    className="h-[34px] w-px bg-pewter-700 max-xl:hidden"
+                />
+                {move}
+                {changes}
+                <CloseButton label="Close" onClick={onClose} />
+            </span>
         </div>
     );
 }

@@ -1,6 +1,10 @@
-import { LABEL_CLASS } from '@/components/planner/ui/Text';
+import { useState } from 'react';
+import MoreButton from '@/components/planner/ui/MoreButton';
 import Button from '@/components/ui/button';
 import { useQuestRewards } from '@/lib/tooltipData';
+
+/** How many show before the rest is asked for: a character ends up with some fifteen. */
+const SHOWN = 5;
 
 /**
  * The passives quests granted the character, which are not on the tree: each by name with
@@ -14,20 +18,22 @@ export default function QuestRewards({
     /** Takes the rewards left once the author removes one; read-only without it. */
     onChange?: (ids: number[]) => void;
 }) {
+    const [showsAll, setShowsAll] = useState(false);
     const known = useQuestRewards(ids.length > 0);
     const rewards = (known ?? []).filter((reward) =>
         ids.includes(reward.skill),
     );
+
+    const shown = showsAll ? rewards : rewards.slice(0, SHOWN);
 
     if (rewards.length === 0) {
         return null;
     }
 
     return (
-        <div className="mt-5">
-            <p className={LABEL_CLASS}>Quest rewards</p>
-            <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                {rewards.map((reward) => (
+        <>
+            <ul className="grid gap-x-10 gap-y-1 sm:max-lg:grid-cols-2">
+                {shown.map((reward) => (
                     <li
                         key={reward.skill}
                         className="flex items-start gap-2 border-b border-[var(--pl-panel-border)] px-0.5 py-1.5"
@@ -62,6 +68,14 @@ export default function QuestRewards({
                     </li>
                 ))}
             </ul>
-        </div>
+            {rewards.length > SHOWN && (
+                <MoreButton
+                    isOpen={showsAll}
+                    onToggle={() => setShowsAll((all) => !all)}
+                >
+                    {showsAll ? 'Show fewer' : `Show all ${rewards.length}`}
+                </MoreButton>
+            )}
+        </>
     );
 }

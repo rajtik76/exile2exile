@@ -2,32 +2,29 @@ import { Head, router, useForm } from '@inertiajs/react';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { PartBoundary } from '@/components/ErrorBoundary';
 import BuildClassGallery from '@/components/planner/BuildClassGallery';
 import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
-import ClassBadge from '@/components/planner/ClassBadge';
 import DraftChoice from '@/components/planner/DraftChoice';
 import DroppedModsNotice from '@/components/planner/DroppedModsNotice';
-import MarkdownField from '@/components/planner/MarkdownField';
 import { ModsProvider } from '@/components/planner/ModsContext';
 import PhaseTabs from '@/components/planner/PhaseTabs';
 import PlanConversionReport from '@/components/planner/PlanConversionReport';
 import type { PlanConversion } from '@/components/planner/PlanConversionReport';
+import PlanHeader, { PlanNameField } from '@/components/planner/PlanHeader';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
+import PlanTools from '@/components/planner/PlanTools';
 import PobImportPanel from '@/components/planner/PobImportPanel';
 import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
+import SavedBuild from '@/components/planner/SavedBuild';
 import SaveProblems from '@/components/planner/SaveProblems';
 import ScrollToTop from '@/components/planner/ScrollToTop';
 import SectionEditor from '@/components/planner/SectionEditor';
-import SharePanel from '@/components/planner/SharePanel';
 import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
 import { Modal } from '@/components/planner/ui/Overlay';
-import { Panel } from '@/components/planner/ui/Panel';
 import Button from '@/components/ui/button';
-import { TextInput } from '@/components/ui/field';
 import { track } from '@/lib/analytics';
 import {
     ascendancySkillIds,
@@ -129,7 +126,7 @@ function PlanProblem({ children }: { children: ReactNode }) {
 
 function PlanSkeleton() {
     return (
-        <div className="mx-auto max-w-5xl px-4 pt-8">
+        <div className="mx-auto max-w-[90rem] px-4 pt-8 sm:px-8 lg:px-12">
             <div className="h-96 w-full animate-pulse rounded-[var(--pl-radius)] bg-[var(--pl-panel-2)]" />
         </div>
     );
@@ -558,7 +555,7 @@ function PlannerEdit({
 
     // After picking a class/ascendancy from the gallery, jump back to the top
     // and drop the cursor straight into the name field.
-    const nameInputRef = useRef<HTMLInputElement>(null);
+    const nameInputRef = useRef<HTMLTextAreaElement>(null);
     const focusNameAfterPick = useRef(false);
 
     useEffect(() => {
@@ -748,19 +745,21 @@ function PlannerEdit({
         }
     }
 
-    const publicUrl = slug ? planner.show.url({ plan: slug }) : null;
-    // The edit page URL carries no secret - it lands on the unlock form. The token is
-    // shown separately so the author can save it and paste it there to edit later.
-    const editUrl = slug ? planner.edit.url({ plan: slug }) : null;
-
     if (isComparing) {
         return <PlanSkeleton />;
     }
 
+    const alerts = (
+        <>
+            {notice}
+            {decision && <DraftChoice noun="build" decision={decision} />}
+        </>
+    );
+
     return (
         <form
             onSubmit={submit}
-            className="relative mx-auto max-w-5xl px-4 pt-8 pb-28"
+            className="relative mx-auto max-w-[90rem] px-4 pt-8 pb-28 sm:px-8 lg:px-12"
         >
             <Head
                 title={
@@ -786,16 +785,17 @@ function PlannerEdit({
                     )}
 
                     {build.className && (
-                        <PortraitBackdrop
-                            name={selectedAscName ?? build.className}
-                            portrait={portrait}
-                        />
+                        <PortraitBackdrop portrait={portrait} />
                     )}
 
                     <div className="planner-reading relative z-10">
-                        {notice}
-                        {decision && (
-                            <DraftChoice noun="build" decision={decision} />
+                        {!build.className && alerts}
+                        {slug && editToken && (
+                            <SavedBuild
+                                publicUrl={planner.show.url({ plan: slug })}
+                                editUrl={planner.edit.url({ plan: slug })}
+                                token={editToken}
+                            />
                         )}
                         {showImport && (
                             <Modal onClose={closeImport} className="max-w-2xl">
@@ -833,131 +833,93 @@ function PlannerEdit({
                             />
                         ) : (
                             <>
-                                {/* What a PoB import couldn't map, per item - stays until dismissed. */}
-                                {importReport && (
-                                    <DroppedModsNotice
-                                        report={importReport}
-                                        onDismiss={() => setImportReport(null)}
-                                    />
-                                )}
-                                {/* Name + description region. */}
-                                <div className="relative mb-4">
-                                    <div className="relative">
-                                        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                                            <div className="flex-1 pt-5 sm:pt-12">
-                                                {/* The locked class/ascendancy - change it via New build. */}
-                                                <ClassBadge
-                                                    className={build.className}
-                                                    ascendancyName={
-                                                        selectedAscName
-                                                    }
-                                                />
-                                                <TextInput
-                                                    ref={nameInputRef}
-                                                    value={data.title}
-                                                    onChange={(event) => {
-                                                        const title =
-                                                            event.target.value;
-                                                        setPlanData(
-                                                            (previous) => ({
-                                                                ...previous,
-                                                                title,
-                                                            }),
-                                                        );
-                                                    }}
-                                                    placeholder="Name your build…"
-                                                    maxLength={120}
-                                                    className="pl-text-2xl mt-4 pb-2 sm:mt-5"
-                                                />
-                                                {formErrors.title && (
-                                                    <p className="pl-text-sm mt-1 text-[var(--pl-danger-lit)]">
-                                                        {formErrors.title}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            <div className="flex items-center justify-between gap-2">
-                                                <Button
-                                                    variant="discard"
-                                                    onClick={clearBuild}
-                                                >
-                                                    New build
-                                                </Button>
-                                                <Button
-                                                    type="submit"
-                                                    variant="primary"
-                                                    disabled={form.processing}
-                                                >
-                                                    {form.processing
-                                                        ? 'Saving…'
-                                                        : pageMode === 'create'
-                                                          ? 'Save & get link'
-                                                          : 'Save changes'}
-                                                </Button>
-                                            </div>
-                                        </div>
-
-                                        <SaveProblems
-                                            errors={form.errors}
-                                            tabs={tabs}
+                                <PlanHeader
+                                    eyebrow="Build planner"
+                                    className={build.className}
+                                    ascendancyName={selectedAscName}
+                                    name={
+                                        <PlanNameField
+                                            ref={nameInputRef}
+                                            value={data.title}
+                                            onChange={(title) =>
+                                                setPlanData((previous) => ({
+                                                    ...previous,
+                                                    title,
+                                                }))
+                                            }
+                                            error={formErrors.title}
                                         />
-
-                                        {publicUrl && (
-                                            <SharePanel
-                                                publicUrl={publicUrl}
-                                                editUrl={editUrl}
-                                                editToken={editToken}
-                                                slug={slug}
-                                            />
-                                        )}
-
-                                        {/* The game data moved to a new era since the editor
-                                        opened: the save is refused until a reload. */}
-                                        {formErrors.gamePatch && (
-                                            <p className="notice notice-bad mb-4 px-4 py-2.5 text-[17px] text-[var(--pl-danger-lit)]">
-                                                {formErrors.gamePatch}
-                                            </p>
-                                        )}
-
-                                        {formErrors.tabs && (
-                                            <p className="notice notice-bad mb-4 px-4 py-2.5 text-[17px] text-[var(--pl-danger-lit)]">
-                                                {formErrors.tabs}
-                                            </p>
-                                        )}
-
-                                        {/* Build-level description - one per build, above the
-                                        phase tabs. Required: every guide states what it is. */}
-                                        <Panel
-                                            title="Build description"
-                                            collapsible
-                                        >
-                                            <PartBoundary
-                                                part="description field"
-                                                resetKey={data.description}
+                                    }
+                                    description={data.description}
+                                    onDescriptionChange={(description) =>
+                                        setPlanData((previous) => ({
+                                            ...previous,
+                                            description,
+                                        }))
+                                    }
+                                    descriptionError={formErrors.description}
+                                    actions={
+                                        <>
+                                            <Button
+                                                type="submit"
+                                                variant="primary"
+                                                disabled={form.processing}
+                                                size="tall"
+                                                className="max-lg:flex-[1.5]"
                                             >
-                                                <MarkdownField
-                                                    value={data.description}
-                                                    onChange={(description) =>
-                                                        setPlanData(
-                                                            (previous) => ({
-                                                                ...previous,
-                                                                description,
-                                                            }),
-                                                        )
-                                                    }
-                                                    placeholder="What is this build about? Playstyle, goals, who it's for…"
-                                                    rows={4}
-                                                    maxLength={20000}
-                                                />
-                                            </PartBoundary>
-                                            {formErrors.description && (
-                                                <p className="pl-text-sm mt-2 text-[var(--pl-danger-lit)]">
-                                                    {formErrors.description}
-                                                </p>
-                                            )}
-                                        </Panel>
-                                    </div>
-                                </div>
+                                                {form.processing
+                                                    ? 'Saving…'
+                                                    : pageMode === 'create'
+                                                      ? 'Save & get link'
+                                                      : 'Save changes'}
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                onClick={clearBuild}
+                                                size="tall"
+                                                className="max-lg:flex-1"
+                                            >
+                                                New build
+                                            </Button>
+                                        </>
+                                    }
+                                    tools={
+                                        slug &&
+                                        editToken && (
+                                            <PlanTools
+                                                slug={slug}
+                                                token={editToken}
+                                            />
+                                        )
+                                    }
+                                >
+                                    {alerts}
+                                    {/* What a PoB import couldn't map, per item - stays until dismissed. */}
+                                    {importReport && (
+                                        <DroppedModsNotice
+                                            report={importReport}
+                                            onDismiss={() =>
+                                                setImportReport(null)
+                                            }
+                                        />
+                                    )}
+                                    <SaveProblems
+                                        errors={form.errors}
+                                        tabs={tabs}
+                                    />
+                                    {/* The game data moved to a new era since the editor
+                                    opened: the save is refused until a reload. */}
+                                    {[formErrors.gamePatch, formErrors.tabs]
+                                        .filter((error) => error !== undefined)
+                                        .map((error) => (
+                                            <p
+                                                key={error}
+                                                className="notice notice-bad mb-4 px-4 py-2.5 text-[17px] text-[var(--pl-danger-lit)]"
+                                            >
+                                                {error}
+                                            </p>
+                                        ))}
+                                </PlanHeader>
 
                                 <CharacterLevelProvider
                                     value={
@@ -970,7 +932,7 @@ function PlannerEdit({
                                             currentSection.gems.groups ?? []
                                         }
                                     >
-                                        <div className="flex flex-col gap-6">
+                                        <div className="mt-10 flex flex-col gap-12 lg:mt-12 lg:gap-14">
                                             {SECTION_KEYS.map((key) => (
                                                 <SectionEditor
                                                     key={`${sectionKey}:${key}`}
@@ -1056,17 +1018,6 @@ function PlannerEdit({
                                                                     currentSection
                                                                         .gems
                                                                         .characterLevel
-                                                                }
-                                                                onCharacterLevelChange={(
-                                                                    characterLevel,
-                                                                ) =>
-                                                                    setGroup(
-                                                                        'gems',
-                                                                        {
-                                                                            ...currentSection.gems,
-                                                                            characterLevel,
-                                                                        },
-                                                                    )
                                                                 }
                                                                 onChange={(
                                                                     groups,

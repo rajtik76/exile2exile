@@ -1,9 +1,11 @@
-import { useForm, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { LABEL } from '@/components/passive-tree/chrome';
+import TokenField from '@/components/TokenField';
 import Button from '@/components/ui/button';
-import { TextField } from '@/components/ui/field';
 import { useAbsoluteUrl } from '@/hooks/use-absolute-url';
+import { useCopy } from '@/hooks/use-copy';
+import { useDeleteBuild } from '@/hooks/use-delete-build';
 
 /**
  * Everything minted once a tree or a build is saved, as a keyring of ledger
@@ -148,8 +150,7 @@ const COPY_VARIANT = {
 
 /**
  * Copy with unmissable feedback: the button flips to "Copied ✓" for a moment (or
- * reports the rare failure), with a hidden-textarea fallback for contexts where
- * the async clipboard API is unavailable.
+ * reports the rare failure).
  */
 function CopyButton({
     text,
@@ -159,42 +160,7 @@ function CopyButton({
     /** Accessible name naming WHAT is copied - the visible text stays "Copy". */
     label: string;
 }) {
-    const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
-
-    function flash(next: 'copied' | 'failed'): void {
-        setState(next);
-        window.setTimeout(() => setState('idle'), 1800);
-    }
-
-    function fallbackCopy(): void {
-        const area = document.createElement('textarea');
-        area.value = text;
-        area.style.position = 'fixed';
-        area.style.opacity = '0';
-        document.body.appendChild(area);
-        area.select();
-
-        try {
-            flash(document.execCommand('copy') ? 'copied' : 'failed');
-        } catch {
-            flash('failed');
-        } finally {
-            area.remove();
-        }
-    }
-
-    function copy(): void {
-        if (!navigator.clipboard?.writeText) {
-            fallbackCopy();
-
-            return;
-        }
-
-        navigator.clipboard
-            .writeText(text)
-            .then(() => flash('copied'))
-            .catch(fallbackCopy);
-    }
+    const [state, copy] = useCopy(text);
 
     return (
         <Button
@@ -234,8 +200,7 @@ function TokenValue({ token }: { token: string }) {
 }
 
 /**
- * The delete confirmation. The token is re-typed here and travels only in the
- * DELETE request body; a native confirm is the final stop on top of it. NOT a
+ * The delete confirmation, by the re-typed token ({@link useDeleteBuild}). NOT a
  * <form>: the whole build editor already is one, and the browser drops a nested
  * form (its submit would save instead of delete).
  */
@@ -248,30 +213,8 @@ function DeleteConfirm({
     onDeleted?: () => void;
     onCancel: () => void;
 }) {
-    const form = useForm({ token: '' });
-    const [shown, setShown] = useState(false);
-    // After a full reload the fresh form has no errors yet - fall back to the
-    // page-level error the failed delete flashed.
-    const pageErrors = usePage().props.errors as Record<string, string>;
-    const error = form.errors.token ?? pageErrors?.token;
-
-    const ready = !form.processing && form.data.token.trim() !== '';
-
-    function submit(): void {
-        // A last native stop on top of the re-typed token: deleting is irreversible.
-        if (
-            !window.confirm(
-                'Really delete this build for good? There is no undo.',
-            )
-        ) {
-            return;
-        }
-
-        form.delete(destroyUrl, {
-            preserveScroll: true,
-            onSuccess: onDeleted,
-        });
-    }
+    const { token, setToken, error, isReady, isDeleting, submit } =
+        useDeleteBuild(destroyUrl, onDeleted);
 
     return (
         <div className="flex flex-col gap-2 font-display text-base">
@@ -285,39 +228,15 @@ function DeleteConfirm({
                 confirm.
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                <TextField
+                <TokenField
                     className="min-w-40 flex-1 basis-full sm:basis-0"
+                    value={token}
+                    onChange={setToken}
+                    onSubmit={submit}
                     invalid={Boolean(error)}
-                    autoFocus
-                    type={shown ? 'text' : 'password'}
-                    autoComplete="off"
-                    value={form.data.token}
-                    onChange={(event) =>
-                        form.setData('token', event.target.value)
-                    }
-                    onKeyDown={(event) => {
-                        // Never the surrounding editor's submit.
-                        if (event.key === 'Enter') {
-                            event.preventDefault();
-
-                            if (ready) {
-                                submit();
-                            }
-                        }
-                    }}
-                    placeholder="Edit token…"
-                    aria-label="Edit token"
-                >
-                    <button
-                        type="button"
-                        onClick={() => setShown((value) => !value)}
-                        className="cursor-pointer text-mist transition-colors duration-[120ms] hover:text-paper"
-                    >
-                        {shown ? 'Hide' : 'Show'}
-                    </button>
-                </TextField>
-                <Button variant="destroy" onClick={submit} disabled={!ready}>
-                    {form.processing ? 'Deleting…' : 'Delete for good'}
+                />
+                <Button variant="destroy" onClick={submit} disabled={!isReady}>
+                    {isDeleting ? 'Deleting…' : 'Delete for good'}
                 </Button>
                 <Button onClick={onCancel}>Cancel</Button>
             </div>

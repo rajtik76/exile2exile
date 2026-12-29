@@ -3,15 +3,17 @@ import { useMemo, useState } from 'react';
 import { gameVersionLabel } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import { CharacterLevelProvider } from '@/components/planner/CharacterLevelContext';
-import ClassBadge from '@/components/planner/ClassBadge';
+import { GearingOrderHost } from '@/components/planner/equipment/GearingOrderHost';
 import FilterPanel from '@/components/planner/FilterPanel';
 import type {
     FilterCategoryPayload,
     FilterThemePayload,
     StrictnessPayload,
 } from '@/components/planner/FilterPanel';
+import Fold from '@/components/planner/Fold';
 import { ModsProvider } from '@/components/planner/ModsContext';
 import PhaseTabs from '@/components/planner/PhaseTabs';
+import PlanHeader, { PlanName } from '@/components/planner/PlanHeader';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
@@ -21,10 +23,11 @@ import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
 import ScrollToTop from '@/components/planner/ScrollToTop';
 import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
-import TreeJewelList from '@/components/planner/TreeJewelList';
+import TreeJewelList, {
+    filledSockets,
+} from '@/components/planner/TreeJewelList';
 import TreeNotablePriority from '@/components/planner/TreeNotablePriority';
 import { Panel } from '@/components/planner/ui/Panel';
-import { Heading } from '@/components/planner/ui/Text';
 import { buttonClass } from '@/components/ui/button';
 import { ascendancySkillIds, itemSkillIds } from '@/lib/ascendancySkills';
 import { attempt } from '@/lib/brokenParts';
@@ -168,7 +171,7 @@ export default function PlannerShow({
 
     return (
         <TreeSourceProvider snapshot={archive}>
-            <div className="relative mx-auto max-w-5xl px-4 pt-8 pb-28">
+            <div className="relative mx-auto max-w-[90rem] px-4 pt-8 pb-28 sm:px-8 lg:px-12">
                 <Head title={meta.title || title}>
                     {meta.description && (
                         <meta name="description" content={meta.description} />
@@ -187,142 +190,128 @@ export default function PlannerShow({
                             />
                         )}
 
-                        <PortraitBackdrop
-                            name={ascendancyName ?? build.className}
-                            portrait={portrait}
-                        />
+                        <PortraitBackdrop portrait={portrait} />
 
                         <div className="planner-reading relative z-10">
-                            <header className="mb-6 pt-5 sm:pt-12">
-                                {build.className && (
-                                    <ClassBadge
-                                        className={build.className}
-                                        ascendancyName={ascendancyName}
+                            <PlanHeader
+                                eyebrow="Build guide"
+                                className={build.className}
+                                ascendancyName={ascendancyName}
+                                name={
+                                    <PlanName>
+                                        {title || 'Untitled build'}
+                                    </PlanName>
+                                }
+                                description={plan.description}
+                            />
+
+                            <div className="mt-8 flex flex-col gap-12 lg:mt-10 lg:gap-14">
+                                {archive ? (
+                                    <ArchiveNotice
+                                        slug={slug}
+                                        version={archiveVersion}
                                     />
+                                ) : (
+                                    <PartBoundary part="loot filter">
+                                        <FilterPanel
+                                            themes={filterThemes}
+                                            strictness={filterStrictness}
+                                            categories={filterCategories}
+                                            buildSlug={slug}
+                                            phase={
+                                                mode === 'phases'
+                                                    ? (plan.tabs.find(
+                                                          (tab) =>
+                                                              tab.id ===
+                                                              activeTabId,
+                                                      )?.label ?? null)
+                                                    : null
+                                            }
+                                        />
+                                    </PartBoundary>
                                 )}
-                                <Heading level={1} className="mt-4 sm:mt-5">
-                                    {title || 'Untitled build'}
-                                </Heading>
-                            </header>
 
-                            {plan.description.trim() !== '' && (
-                                <Panel
-                                    title="Build description"
-                                    collapsible
-                                    className="mb-4"
+                                <CharacterLevelProvider
+                                    value={section.gems.characterLevel ?? null}
                                 >
-                                    <div className="max-w-3xl text-[var(--pl-text)]">
-                                        <PartBoundary part="build description">
-                                            <RichText text={plan.description} />
-                                        </PartBoundary>
-                                    </div>
-                                </Panel>
-                            )}
-
-                            {archive ? (
-                                <ArchiveNotice
-                                    slug={slug}
-                                    version={archiveVersion}
-                                />
-                            ) : (
-                                <PartBoundary
-                                    part="loot filter"
-                                    className="mb-4"
-                                >
-                                    <FilterPanel
-                                        themes={filterThemes}
-                                        strictness={filterStrictness}
-                                        categories={filterCategories}
-                                        buildSlug={slug}
-                                        phase={
-                                            mode === 'phases'
-                                                ? (plan.tabs.find(
-                                                      (tab) =>
-                                                          tab.id ===
-                                                          activeTabId,
-                                                  )?.label ?? null)
-                                                : null
-                                        }
-                                        className="mb-4"
-                                    />
-                                </PartBoundary>
-                            )}
-
-                            <CharacterLevelProvider
-                                value={section.gems.characterLevel ?? null}
-                            >
-                                <SocketedSupportsProvider
-                                    groups={section.gems.groups ?? []}
-                                >
-                                    <div className="flex flex-col gap-6">
-                                        {SECTION_KEYS.map((key) => (
-                                            <ReadSection
-                                                key={`${sectionKey}:${key}`}
-                                                sectionKey={key}
-                                                build={build}
-                                                group={section[key]}
-                                                visual={
-                                                    // Paper-doll and the passive tree always draw -
-                                                    // an empty build reads as an unfilled slot grid /
-                                                    // unallocated tree, never a hidden section. Gems
-                                                    // only appear once a group exists.
-                                                    key === 'tree' ? (
-                                                        <PlannerTree
-                                                            editable={false}
-                                                            build={build}
-                                                            allocation={
-                                                                section.tree
-                                                                    .allocation ??
-                                                                emptyAllocation()
-                                                            }
-                                                            onFullscreenChange={
-                                                                setTreeFullscreen
-                                                            }
-                                                        />
-                                                    ) : key === 'items' ? (
-                                                        <ReadEquipment
-                                                            slots={
-                                                                section.items
-                                                                    .slots ?? {}
-                                                            }
-                                                            tree={section.tree}
-                                                            stored={
-                                                                phaseEquipments[
-                                                                    sectionKey
-                                                                ]
-                                                            }
-                                                        />
-                                                    ) : key === 'gems' &&
-                                                      (section.gems.groups
-                                                          ?.length ?? 0) > 0 ? (
-                                                        <PlannerGems
-                                                            editable={false}
-                                                            ascendancy={
-                                                                ascendancy
-                                                            }
-                                                            ascendancySkills={
-                                                                ascendancySkills
-                                                            }
-                                                            itemSkills={
-                                                                itemSkills
-                                                            }
-                                                            characterLevel={
-                                                                section.gems
-                                                                    .characterLevel
-                                                            }
-                                                            groups={
-                                                                section.gems
-                                                                    .groups ??
-                                                                []
-                                                            }
-                                                        />
-                                                    ) : undefined
-                                                }
-                                            />
-                                        ))}
-                                    </div>
-                                </SocketedSupportsProvider>
-                            </CharacterLevelProvider>
+                                    <SocketedSupportsProvider
+                                        groups={section.gems.groups ?? []}
+                                    >
+                                        <div className="flex flex-col gap-12 lg:gap-14">
+                                            {SECTION_KEYS.map((key) => (
+                                                <ReadSection
+                                                    key={`${sectionKey}:${key}`}
+                                                    sectionKey={key}
+                                                    build={build}
+                                                    group={section[key]}
+                                                    visual={
+                                                        // Paper-doll and the passive tree always draw -
+                                                        // an empty build reads as an unfilled slot grid /
+                                                        // unallocated tree, never a hidden section. Gems
+                                                        // only appear once a group exists.
+                                                        key === 'tree' ? (
+                                                            <PlannerTree
+                                                                editable={false}
+                                                                build={build}
+                                                                allocation={
+                                                                    section.tree
+                                                                        .allocation ??
+                                                                    emptyAllocation()
+                                                                }
+                                                                onFullscreenChange={
+                                                                    setTreeFullscreen
+                                                                }
+                                                            />
+                                                        ) : key === 'items' ? (
+                                                            <ReadEquipment
+                                                                slots={
+                                                                    section
+                                                                        .items
+                                                                        .slots ??
+                                                                    {}
+                                                                }
+                                                                tree={
+                                                                    section.tree
+                                                                }
+                                                                stored={
+                                                                    phaseEquipments[
+                                                                        sectionKey
+                                                                    ]
+                                                                }
+                                                            />
+                                                        ) : key === 'gems' &&
+                                                          (section.gems.groups
+                                                              ?.length ?? 0) >
+                                                              0 ? (
+                                                            <PlannerGems
+                                                                editable={false}
+                                                                ascendancy={
+                                                                    ascendancy
+                                                                }
+                                                                ascendancySkills={
+                                                                    ascendancySkills
+                                                                }
+                                                                itemSkills={
+                                                                    itemSkills
+                                                                }
+                                                                characterLevel={
+                                                                    section.gems
+                                                                        .characterLevel
+                                                                }
+                                                                groups={
+                                                                    section.gems
+                                                                        .groups ??
+                                                                    []
+                                                                }
+                                                            />
+                                                        ) : undefined
+                                                    }
+                                                />
+                                            ))}
+                                        </div>
+                                    </SocketedSupportsProvider>
+                                </CharacterLevelProvider>
+                            </div>
 
                             <div className="mt-12 flex flex-wrap items-center gap-4 border-t border-[var(--pl-divider)] pt-6">
                                 <p className="pl-text-sm text-[var(--pl-muted)]">
@@ -383,7 +372,7 @@ function ArchiveNotice({
     version: string | null;
 }) {
     return (
-        <Panel className="mb-4">
+        <Panel>
             <div className="flex flex-wrap items-center gap-3">
                 <p className="min-w-0 flex-1 text-[17px] text-bone">
                     This guide was made on an older version of the game
@@ -421,57 +410,115 @@ function ReadSection({
     const isTree = sectionKey === 'tree';
     const allocated = group.allocation?.allocated ?? [];
     const hasNotes = group.notes.trim() !== '';
-    const showPriority = isTree && allocated.length > 0;
-    const hasContent = Boolean(visual) || showPriority || hasNotes;
+    const hasNotables = isTree && allocated.length > 0;
+    const hasJewels =
+        isTree &&
+        group.allocation != null &&
+        filledSockets(group.allocation).length > 0;
+    const questRewards = isTree ? (group.questRewards ?? []) : [];
+    const ordered = Object.values(group.slots ?? {}).filter(
+        (item) => item.priority !== null,
+    ).length;
+    const [orderHost, setOrderHost] = useState<HTMLElement | null>(null);
+    const level = sectionKey === 'gems' ? group.characterLevel : null;
+    const hasAside =
+        hasNotes ||
+        ordered > 0 ||
+        hasNotables ||
+        hasJewels ||
+        questRewards.length > 0 ||
+        Boolean(level);
 
     return (
-        <Panel title={meta.label} collapsible overflowVisible>
-            {visual && (
-                <div className="mb-5">
+        <Panel
+            title={meta.label}
+            collapsible
+            overflowVisible
+            aside={
+                hasAside ? (
+                    <>
+                        {hasNotes && (
+                            // What the author has to say is never folded away at first.
+                            <Fold title="Notes" lead defaultOpen>
+                                <div className="refs-plain text-[var(--pl-text)]">
+                                    <PartBoundary part="notes">
+                                        <RichText text={group.notes} />
+                                    </PartBoundary>
+                                </div>
+                            </Fold>
+                        )}
+                        {ordered > 0 && (
+                            <Fold
+                                title="Gearing order"
+                                value={ordered}
+                                defaultOpen
+                            >
+                                <div ref={setOrderHost} />
+                            </Fold>
+                        )}
+                        {level && (
+                            <p className="border-b border-pewter-900 py-3.5 font-display text-[19px] text-[#fbe6cb] lg:border-b-0 lg:py-0">
+                                Character level{' '}
+                                <span className="text-ember-400 max-lg:float-right">
+                                    {level}
+                                </span>
+                            </p>
+                        )}
+                        {hasNotables && (
+                            <Fold
+                                title="Notables and keystones"
+                                hint="In the order to take them"
+                            >
+                                <PartBoundary part="list of notables">
+                                    <TreeNotablePriority
+                                        editable={false}
+                                        priority={group.notablePriority ?? []}
+                                        allocated={allocated}
+                                        variantChoices={
+                                            group.allocation?.variantChoices
+                                        }
+                                        build={build}
+                                    />
+                                </PartBoundary>
+                            </Fold>
+                        )}
+                        {hasJewels && group.allocation && (
+                            <Fold
+                                title="Jewels"
+                                value={filledSockets(group.allocation).length}
+                            >
+                                <PartBoundary part="list of jewels">
+                                    <TreeJewelList
+                                        build={build}
+                                        allocation={group.allocation}
+                                    />
+                                </PartBoundary>
+                            </Fold>
+                        )}
+                        {questRewards.length > 0 && (
+                            <Fold
+                                title="Quest rewards"
+                                value={questRewards.length}
+                            >
+                                <PartBoundary part="list of quest rewards">
+                                    <QuestRewards ids={questRewards} />
+                                </PartBoundary>
+                            </Fold>
+                        )}
+                    </>
+                ) : null
+            }
+        >
+            {visual ? (
+                <GearingOrderHost value={ordered > 0 ? orderHost : undefined}>
                     <PartBoundary part={meta.drawing}>{visual}</PartBoundary>
-                </div>
-            )}
-
-            {showPriority && (
-                <div className="mb-4">
-                    <p className="pl-text-sm mb-4 text-[var(--pl-muted)]">
-                        {meta.hint}
+                </GearingOrderHost>
+            ) : (
+                !hasAside && (
+                    <p className="pl-text-sm text-[var(--pl-muted)]">
+                        Nothing here yet.
                     </p>
-                    <PartBoundary part="list of notables">
-                        <TreeNotablePriority
-                            editable={false}
-                            priority={group.notablePriority ?? []}
-                            allocated={allocated}
-                            variantChoices={group.allocation?.variantChoices}
-                            build={build}
-                        />
-                    </PartBoundary>
-                    {group.allocation && (
-                        <PartBoundary part="list of jewels">
-                            <TreeJewelList
-                                build={build}
-                                allocation={group.allocation}
-                            />
-                        </PartBoundary>
-                    )}
-                    <PartBoundary part="list of quest rewards">
-                        <QuestRewards ids={group.questRewards ?? []} />
-                    </PartBoundary>
-                </div>
-            )}
-
-            {hasNotes && (
-                <div className="mt-4 text-[var(--pl-text)]">
-                    <PartBoundary part="notes">
-                        <RichText text={group.notes} />
-                    </PartBoundary>
-                </div>
-            )}
-
-            {!hasContent && (
-                <p className="pl-text-sm text-[var(--pl-muted)]">
-                    Nothing here yet.
-                </p>
+                )
             )}
         </Panel>
     );

@@ -77,8 +77,12 @@ export function SelectInput({
 }: React.ComponentProps<'select'>) {
     return (
         <select
-            // A solid ground: some systems paint the open list in it.
-            className={cn(INPUT_CLASS, 'bg-ink', className)}
+            // The options' ground: some systems paint the open list in it.
+            className={cn(
+                INPUT_CLASS,
+                'select-line pr-6 [&>option]:bg-ink',
+                className,
+            )}
             {...props}
         />
     );

@@ -3,22 +3,22 @@ import { cn } from '@/lib/utils';
 type Variant =
     | 'primary'
     | 'ghost'
-    | 'discard'
+    | 'outline'
     | 'danger'
     | 'destroy'
     | 'done';
-type Size = 'sm' | 'md' | 'lg';
+type Size = 'sm' | 'md' | 'lg' | 'tall';
 
 /**
  * Copper is the one main action of a screen; every other button is only its
- * words, red for the destructive ones. `discard` is the stone twin of the copper
- * one, to start over beside it. `destroy` frames the final, irreversible step.
+ * words, red for the destructive ones. `outline` is the other choice beside the
+ * copper one, over a picture. `destroy` frames the final, irreversible step.
  * `done` confirms a finished action (copied).
  */
 const VARIANTS: Record<Variant, string> = {
     primary: 'btn-copper',
     ghost: 'btn-plain',
-    discard: 'btn-stone',
+    outline: 'btn-outline',
     danger: 'btn-plain btn-danger',
     destroy: 'btn-danger',
     done: 'btn-plain text-verdigris',
@@ -39,6 +39,7 @@ export function buttonClass({
         VARIANTS[variant],
         size === 'sm' && 'btn-sm',
         size === 'lg' && 'btn-lg',
+        size === 'tall' && 'btn-tall',
         className,
     );
 }

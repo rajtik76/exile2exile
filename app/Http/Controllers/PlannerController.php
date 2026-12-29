@@ -204,6 +204,9 @@ class PlannerController extends Controller
 
         $request->session()->put($plan->unlockSessionKey(), $token);
 
+        // The editor hands the token over once, right after this first save.
+        Inertia::flash('planCreated', true);
+
         return to_route('planner.edit', ['plan' => $plan->slug]);
     }
 

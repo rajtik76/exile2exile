@@ -150,14 +150,16 @@ export default function SearchPicker<T>({
             // narrow screens - it grows up to `width` only when there's room for it.
             const effectiveWidth = Math.min(
                 width,
-                window.innerWidth - 2 * VIEWPORT_MARGIN,
+                document.documentElement.clientWidth - 2 * VIEWPORT_MARGIN,
             );
 
             const leftInViewport = Math.max(
                 VIEWPORT_MARGIN,
                 Math.min(
                     rect.left,
-                    window.innerWidth - effectiveWidth - VIEWPORT_MARGIN,
+                    document.documentElement.clientWidth -
+                        effectiveWidth -
+                        VIEWPORT_MARGIN,
                 ),
             );
 

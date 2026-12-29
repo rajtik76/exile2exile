@@ -1,0 +1,39 @@
+import { useForm, usePage } from '@inertiajs/react';
+
+/**
+ * Deletes a saved build or tree. The token is re-typed and travels only in the DELETE
+ * request body - never a URL, so it cannot reach logs, history or referrers; a native
+ * confirm is the final stop on top of it.
+ */
+export function useDeleteBuild(destroyUrl: string, onDeleted?: () => void) {
+    const form = useForm({ token: '' });
+    // After a full reload the fresh form has no errors yet - fall back to the
+    // page-level error the failed delete flashed.
+    const pageErrors = usePage().props.errors as Record<string, string>;
+    const isReady = !form.processing && form.data.token.trim() !== '';
+
+    function submit(): void {
+        if (
+            !isReady ||
+            !window.confirm(
+                'Really delete this build for good? There is no undo.',
+            )
+        ) {
+            return;
+        }
+
+        form.delete(destroyUrl, {
+            preserveScroll: true,
+            onSuccess: onDeleted,
+        });
+    }
+
+    return {
+        token: form.data.token,
+        setToken: (token: string) => form.setData('token', token),
+        error: form.errors.token ?? pageErrors?.token,
+        isReady,
+        isDeleting: form.processing,
+        submit,
+    };
+}

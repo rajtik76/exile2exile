@@ -6,7 +6,6 @@ import {
     JewelDetails,
 } from '@/components/passive-tree/nodeTooltip';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
-import { LABEL_CLASS } from '@/components/planner/ui/Text';
 import { useTreeJewels } from '@/components/planner/useTreeJewels';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { socketReference } from '@/lib/treeNotables';
@@ -24,12 +23,14 @@ interface TreeJewelListProps {
 }
 
 /** The allocated sockets that hold a jewel; one in any other socket does nothing. */
-const filledSockets = ({ allocated, jewels }: TreeAllocation): number[] =>
-    allocated.filter((node) => jewels[node]);
+export const filledSockets = ({
+    allocated,
+    jewels,
+}: TreeAllocation): number[] => allocated.filter((node) => jewels[node]);
 
 /**
- * The jewels in the allocated sockets of a passive tree, each as its icon with the
- * socket's tooltip and its place on the tree. Like the notables above it, it needs the
+ * The jewels in the allocated sockets of a passive tree, each by its icon and name with
+ * the socket's tooltip and its place on the tree. Like the notables above it, it needs the
  * tree data, so it stays unmounted until it nears the viewport. A read-only tree
  * without jewels has no list.
  */
@@ -39,17 +40,13 @@ export default function TreeJewelList(props: TreeJewelListProps) {
     }
 
     return (
-        <div className="mt-5">
-            <p className={LABEL_CLASS}>Jewels</p>
-            <LazyMount
-                className="mt-2"
-                fallback={
-                    <div className="h-12 w-24 animate-pulse rounded-[2px] bg-[var(--pl-panel-2)]" />
-                }
-            >
-                <JewelIcons {...props} />
-            </LazyMount>
-        </div>
+        <LazyMount
+            fallback={
+                <div className="h-12 w-24 animate-pulse rounded-[2px] bg-[var(--pl-panel-2)]" />
+            }
+        >
+            <JewelIcons {...props} />
+        </LazyMount>
     );
 }
 
@@ -77,13 +74,16 @@ function JewelIcons({ allocation, build, onChange }: TreeJewelListProps) {
                     and it shows up here.
                 </p>
             ) : (
-                <ul className="flex flex-wrap gap-2">
+                <ul className="grid gap-x-10 sm:max-lg:grid-cols-2">
                     {sockets.map((socket) => {
                         const jewel = jewels[socket];
                         const edit = () => jewelEditing.onEdit(socket);
 
                         return (
-                            <li key={socket}>
+                            <li
+                                key={socket}
+                                className="border-b border-pewter-900 py-1.5"
+                            >
                                 <ReferenceTooltip
                                     reference={
                                         (data &&
@@ -118,12 +118,12 @@ function JewelIcons({ allocation, build, onChange }: TreeJewelListProps) {
                                             onClick={
                                                 coarsePointer ? undefined : edit
                                             }
-                                            className="block cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+                                            className="block w-full cursor-pointer text-left outline-none hover:brightness-125 focus-visible:brightness-125"
                                         >
-                                            <JewelIcon jewel={jewel} />
+                                            <JewelRow jewel={jewel} />
                                         </button>
                                     ) : (
-                                        <JewelIcon jewel={jewel} />
+                                        <JewelRow jewel={jewel} />
                                     )}
                                 </ReferenceTooltip>
                             </li>
@@ -136,32 +136,32 @@ function JewelIcons({ allocation, build, onChange }: TreeJewelListProps) {
     );
 }
 
-/** A jewel's art in a ring of its rarity's colour; the start of its name where the art is missing. */
-function JewelIcon({ jewel }: { jewel: TreeJewel }) {
+/** A jewel's art in a ring of its rarity's colour, and its name in the same one. */
+function JewelRow({ jewel }: { jewel: TreeJewel }) {
     const [brokenIcon, setBrokenIcon] = useState<string | null>(null);
-    const name = jewel.name || jewel.baseType;
     const color = jewelColor(jewel);
 
     return (
         <span
-            style={{ borderColor: color }}
-            className="flex size-12 items-center justify-center overflow-hidden rounded-full border-2 bg-[var(--pl-input-bg)]"
+            style={{ color }}
+            className="flex items-center gap-3 font-display text-[18px] leading-tight"
         >
-            {jewel.icon && jewel.icon !== brokenIcon ? (
-                <img
-                    src={jewel.icon}
-                    alt={name}
-                    className="size-9 object-contain"
-                    onError={() => setBrokenIcon(jewel.icon ?? null)}
-                />
-            ) : (
-                <span
-                    className="pl-text-2xs px-0.5 text-center leading-tight"
-                    style={{ color }}
-                >
-                    {name.slice(0, 3)}
-                </span>
-            )}
+            <span
+                style={{ borderColor: color }}
+                className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-[3px] bg-[var(--pl-input-bg)]"
+            >
+                {jewel.icon && jewel.icon !== brokenIcon && (
+                    <img
+                        src={jewel.icon}
+                        alt=""
+                        className="size-[30px] object-contain"
+                        onError={() => setBrokenIcon(jewel.icon ?? null)}
+                    />
+                )}
+            </span>
+            <span className="min-w-0 flex-1">
+                {jewel.name || jewel.baseType}
+            </span>
         </span>
     );
 }

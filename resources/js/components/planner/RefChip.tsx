@@ -59,7 +59,7 @@ function Chip({
     // edge (item textures carry a transparent border), so they read a touch low - nudge
     // just those up a couple px to line up with the text.
     const label = (
-        <span style={{ color }}>
+        <span className="ref-chip" style={{ color }}>
             {sprite ? (
                 <SpriteIcon
                     sprite={sprite}

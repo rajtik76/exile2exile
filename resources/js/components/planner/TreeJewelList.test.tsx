@@ -134,8 +134,8 @@ test('lists the jewels of allocated sockets alone', () => {
         allocation([700], { 700: jewel('Rift Prism'), 701: jewel('Idle Eye') }),
     );
 
-    expect(screen.getByAltText('Rift Prism')).toBeTruthy();
-    expect(screen.queryByAltText('Idle Eye')).toBeNull();
+    expect(screen.getByText('Rift Prism')).toBeTruthy();
+    expect(screen.queryByText('Idle Eye')).toBeNull();
 });
 
 test('a finished build without jewels has no list, its editor says how to fill it', () => {
@@ -152,9 +152,10 @@ test('a finished build without jewels has no list, its editor says how to fill i
 test('an icon shows the jewel and its place on the tree', () => {
     renderList(allocation([700], { 700: jewel('Rift Prism') }));
 
-    fireEvent.mouseEnter(screen.getByAltText('Rift Prism'));
+    fireEvent.mouseEnter(screen.getByText('Rift Prism'));
 
-    expect(screen.getByText('Rift Prism')).toBeTruthy();
+    // In its row and in the tooltip.
+    expect(screen.getAllByText('Rift Prism')).toHaveLength(2);
     expect(screen.getByText('Ruby')).toBeTruthy();
     expect(screen.getByText('% increased Fire Damage')).toBeTruthy();
     expect(screen.getByTestId('tree-map').textContent).toBe('700');
@@ -163,9 +164,9 @@ test('an icon shows the jewel and its place on the tree', () => {
 test('a hidden Sinister socket has no place to show', () => {
     renderList(allocation([702], { 702: jewel('Rift Prism') }));
 
-    fireEvent.mouseEnter(screen.getByAltText('Rift Prism'));
+    fireEvent.mouseEnter(screen.getByText('Rift Prism'));
 
-    expect(screen.getByText('Rift Prism')).toBeTruthy();
+    expect(screen.getAllByText('Rift Prism')).toHaveLength(2);
     expect(screen.queryByTestId('tree-map')).toBeNull();
 });
 
@@ -194,7 +195,7 @@ test('a click on a jewel edits it in its socket', async () => {
 test('a click on a finished build edits nothing', () => {
     renderList(allocation([700], { 700: jewel('Rift Prism') }));
 
-    fireEvent.click(screen.getByAltText('Rift Prism'));
+    fireEvent.click(screen.getByText('Rift Prism'));
 
     expect(screen.queryByRole('button')).toBeNull();
 });
@@ -203,7 +204,7 @@ test('without the tree data the jewels show, but cannot be edited', () => {
     isTreeLoaded = false;
     renderList(allocation([700], { 700: jewel('Rift Prism') }), vi.fn());
 
-    expect(screen.getByAltText('Rift Prism')).toBeTruthy();
+    expect(screen.getByText('Rift Prism')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
 });
 

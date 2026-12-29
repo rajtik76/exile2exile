@@ -465,6 +465,15 @@
         text-shadow: 0 1px 1px #371204;
     }
 
+    /* As tall as the one beside it over a picture, and as round. */
+    .btn-tall {
+        height: 42px;
+        padding: 0 20px;
+        border-radius: 8px;
+        clip-path: none;
+        font-size: 20px;
+    }
+
     .btn-copper:hover:not(:disabled) {
         filter: brightness(1.15);
     }
@@ -475,39 +484,17 @@
         box-shadow: inset 0 0 0 2px var(--color-ember-300);
     }
 
-    /* Stone in a pewter rim, cut like the copper one it stands beside. The rim is the
-       button showing around its inner plate: a border would lose its corners. Red only
-       under the pointer, for it throws work away. */
-    .btn-stone {
-        position: relative;
-        isolation: isolate;
-        border: 0;
-        clip-path: var(--chamfer);
-        background: var(--color-pewter-500);
-        color: var(--color-bone);
+    /* The other choice beside the copper one, over a picture. */
+    .btn-outline {
+        border-color: var(--color-ember-400);
+        border-radius: 8px;
+        background: #080e14b3;
+        color: var(--color-paper);
     }
 
-    .btn-stone::before {
-        content: '';
-        position: absolute;
-        inset: 1px;
-        z-index: -1;
-        clip-path: var(--chamfer);
-        background: var(--color-stone-800);
-    }
-
-    .btn-stone:hover:not(:disabled) {
-        background: var(--color-blood);
-        color: var(--color-blood-lit);
-    }
-
-    .btn-stone:focus-visible {
-        outline: 0;
-        background: var(--color-ember-300);
-    }
-
-    .btn-stone:focus-visible::before {
-        inset: 2px;
+    .btn-outline:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--color-ember-900) 70%, transparent);
+        color: var(--color-ember-300);
     }
 
     .btn-danger {
@@ -569,6 +556,44 @@
 
     .dialog::before {
         height: 2px;
+    }
+
+    /* What opens over the page: stone between two pewter rules, no side borders. */
+    .sheet {
+        position: relative;
+        background: linear-gradient(100deg, #0d1722, var(--color-ink) 70%);
+        box-shadow: 0 30px 80px -20px #000;
+    }
+
+    .sheet::before,
+    .sheet::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        left: 0;
+        z-index: 30;
+        height: 2px;
+        background: var(--rule-pewter);
+        pointer-events: none;
+    }
+
+    .sheet::before {
+        top: 0;
+    }
+
+    .sheet::after {
+        bottom: 0;
+        height: 1px;
+    }
+
+    /* A select on the line of a field, with an arrow of its own. */
+    .select-line {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ff9a4d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");
+        background-position: right 0 center;
+        background-size: 16px;
+        background-repeat: no-repeat;
+        cursor: pointer;
     }
 
     /* The notice of a new feature: stone between two pewter rules, no side borders. */
@@ -781,6 +806,16 @@
         color: var(--color-paper);
     }
 
+    /* References within a text set on the page: one colour and no icons, which their
+       tooltips have. */
+    .refs-plain .ref-chip {
+        color: var(--color-ember-400) !important;
+    }
+
+    .refs-plain .ref-chip > * {
+        display: none !important;
+    }
+
     /* "Something gets added here": a dashed pewter outline, never filled. */
     .chip-add {
         display: inline-flex;
@@ -856,6 +891,50 @@
         background-position: center;
         background-size: cover;
         mask-image: linear-gradient(black calc(100% - 240px), transparent);
+    }
+}
+
+/* The game's portrait across the top of a build (PortraitBackdrop), in the middle of a
+   phone or a tablet and beside the texts on a desktop, dissolved into the page. */
+.class-art {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 0;
+    width: 100vw;
+    height: 330px;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    transform: translateX(-50%);
+    mask-image: linear-gradient(black 45%, transparent 88%);
+}
+
+.class-art img {
+    position: absolute;
+    top: -130px;
+    left: 50%;
+    height: 720px;
+    max-width: none;
+    transform: translateX(-50%);
+}
+
+@media (min-width: 640px) {
+    .class-art img {
+        mask-image: radial-gradient(circle, black 40%, transparent 68%);
+    }
+}
+
+@media (min-width: 1024px) {
+    .class-art {
+        height: 560px;
+        mask-image: linear-gradient(black 62%, transparent 98%);
+    }
+
+    .class-art img {
+        top: -210px;
+        left: calc(50% + min(326px, 22.5vw));
+        height: 1100px;
     }
 }
 
@@ -1033,6 +1112,12 @@
     font-family: var(--font-body);
     font-size: 1.0625em;
     color: var(--color-bone);
+}
+.refs-plain .planner-md {
+    font-size: 1em;
+}
+.refs-plain .planner-md p {
+    line-height: 1.5;
 }
 .planner-md > :first-child {
     margin-top: 0;

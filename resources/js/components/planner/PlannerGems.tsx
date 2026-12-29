@@ -21,8 +21,6 @@ import SelectedGem from '@/components/planner/SelectedGem';
 import type { GemDestination } from '@/components/planner/SelectedGem';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import ToggleAllSkills from '@/components/planner/ToggleAllSkills';
-import { LABEL_CLASS } from '@/components/planner/ui/Text';
-import { INPUT_CLASS, NumberField } from '@/components/ui/field';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useWidth } from '@/hooks/use-width';
 import { ascendancyGroups } from '@/lib/ascendancySkills';
@@ -63,8 +61,6 @@ import {
     useSkillPanelLayout,
     useTooltipData,
 } from '@/lib/tooltipData';
-import { cn } from '@/lib/utils';
-import { MAX_CHARACTER_LEVEL } from '@/types/planner';
 import type { GemGroup, ItemSlot } from '@/types/planner';
 
 /** A gem of the plan: its group, and its place there (0 the skill, then its supports). */
@@ -96,7 +92,6 @@ export default function PlannerGems({
     ascendancySkills = NO_SKILLS,
     itemSkills = NO_ITEM_SKILLS,
     characterLevel = null,
-    onCharacterLevelChange,
 }: {
     groups: GemGroup[];
     editable: boolean;
@@ -108,7 +103,6 @@ export default function PlannerGems({
     itemSkills?: ReadonlySet<string>;
     /** The character's level in the phase, which sets the sockets of those skills. */
     characterLevel?: number | null;
-    onCharacterLevelChange?: (level: number | null) => void;
     onChange?: (groups: GemGroup[]) => void;
 }) {
     const { addReference, map } = useReferences();
@@ -419,37 +413,6 @@ export default function PlannerGems({
 
     return (
         <div className="relative flex flex-col items-center gap-3">
-            {editable ? (
-                <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
-                    <label className="flex items-center gap-2.5">
-                        <span className={LABEL_CLASS}>Character level</span>
-                        <NumberField
-                            value={characterLevel ?? 0}
-                            onChange={(level) =>
-                                onCharacterLevelChange?.(
-                                    level === 0
-                                        ? null
-                                        : Math.min(MAX_CHARACTER_LEVEL, level),
-                                )
-                            }
-                            placeholder="Any"
-                            className={cn(INPUT_CLASS, 'w-16')}
-                        />
-                    </label>
-                    <span className="pl-text-sm text-[var(--pl-muted)]">
-                        Optional. Sets how many supports your ascendancy skills
-                        take.
-                    </span>
-                </div>
-            ) : (
-                characterLevel !== null && (
-                    <p className="w-full">
-                        <span className={LABEL_CLASS}>
-                            Character level {characterLevel}
-                        </span>
-                    </p>
-                )
-            )}
             <div
                 ref={containerRef}
                 className="relative flex w-full justify-center"
@@ -554,6 +517,13 @@ export default function PlannerGems({
                     <SelectedGem
                         key={`${selected.group}:${selected.gem}`}
                         name={nameOf(selectedGem.id)}
+                        kind={
+                            map[refKey('gem', selectedGem.id)]?.gem?.kind ===
+                            'support'
+                                ? 'Support gem'
+                                : 'Skill gem'
+                        }
+                        icon={map[refKey('gem', selectedGem.id)]?.icon}
                         details={isSheet ? details(selectedGem) : undefined}
                         values={
                             <GemValueFields

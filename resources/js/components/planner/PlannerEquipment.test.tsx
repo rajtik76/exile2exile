@@ -241,18 +241,14 @@ test('the third ring slot shows once the tree grants it, or while it holds a rin
     expect(screen.getByRole('button', { name: 'Test Ring' })).toBeTruthy();
 });
 
-test('a chase-order item hovered highlights its slot on the doll', () => {
+test('an item hovered in the gearing order highlights its slot on the doll', () => {
     const { container } = doll({
         slots: { body: item('Test Cuirass', { priority: 1 }) },
     });
 
     expect(container.querySelector('.poe2-paperdoll-highlight')).toBeNull();
 
-    fireEvent.mouseEnter(
-        screen
-            .getByText('Chase order')
-            .nextElementSibling!.querySelector('div')!,
-    );
+    fireEvent.mouseEnter(screen.getByRole('listitem'));
 
     expect(container.querySelector('.poe2-paperdoll-highlight')).toBeTruthy();
 });

@@ -14,7 +14,8 @@ import type {
 } from '@poe2-toolkit/paperdoll-scene';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { dismissPinnedTooltip } from '@/components/build/ItemDisplay';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import { useCharacterLevel } from '@/components/planner/CharacterLevelContext';
@@ -25,8 +26,9 @@ import {
     toDisplayItem,
 } from '@/components/planner/equipment/displayItem';
 import type { SlotDef } from '@/components/planner/equipment/displayItem';
+import GearingOrder from '@/components/planner/equipment/GearingOrder';
+import { GearingOrderHost } from '@/components/planner/equipment/GearingOrderHost';
 import PrioritySelector from '@/components/planner/equipment/PrioritySelector';
-import PriorityStrip from '@/components/planner/equipment/PriorityStrip';
 import SlotEditor from '@/components/planner/equipment/SlotEditor';
 import { SLOT_CORNER_TOP } from '@/components/planner/equipment/style';
 import { useMods } from '@/components/planner/ModsContext';
@@ -161,8 +163,9 @@ export default function PlannerEquipment({
     const gemTooltip = useGemTooltip(tooltipData);
     const [containerRef, containerWidth] = useWidth();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
-    // The slot whose priority-strip miniature is hovered - its doll slot lights up.
+    // The slot whose row of the gearing order is hovered - its doll slot lights up.
     const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
+    const orderHost = useContext(GearingOrderHost);
     // Which weapon set the doll shows right now; every set is stored under its own
     // slot keys (weapon1swap, weapon1set3, ...).
     const [selectedSet, setSelectedSet] = useState<WeaponSetNumber>(1);
@@ -389,8 +392,8 @@ export default function PlannerEquipment({
         );
     }
 
-    // Only slots with a priority set, in that order, for the strip under the doll. Every
-    // weapon set counts, even those not shown: the strip is a gearing shopping list, not
+    // Only slots with a priority set, in that order, for the gearing order. Every
+    // weapon set counts, even those not shown: it is a gearing shopping list, not
     // a view of the doll. A two-hander's blocked off-hand is left out of its own set.
     const orderedItems = ALL_EQUIPMENT_SLOTS.map((slot) => ({
         slot,
@@ -458,6 +461,16 @@ export default function PlannerEquipment({
     const width = containerWidth || UNMEASURED_DOLL_WIDTH;
     const openDef = openSlot ? SLOT_BY_KEY[openSlot] : undefined;
     const hoveredId = hoveredSlot ? SCENE_SLOT[hoveredSlot] : undefined;
+
+    const order = orderedItems.length > 0 && orderHost !== null && (
+        <PartBoundary part="gearing order" resetKey={slots}>
+            <GearingOrder
+                items={orderedItems}
+                map={map}
+                onHover={setHoveredSlot}
+            />
+        </PartBoundary>
+    );
 
     return (
         <div className="flex flex-col items-center gap-4">
@@ -548,15 +561,7 @@ export default function PlannerEquipment({
                 </PartBoundary>
             )}
 
-            {orderedItems.length > 0 && (
-                <PartBoundary part="chase order" resetKey={slots}>
-                    <PriorityStrip
-                        items={orderedItems}
-                        map={map}
-                        onHover={setHoveredSlot}
-                    />
-                </PartBoundary>
-            )}
+            {order && (orderHost ? createPortal(order, orderHost) : order)}
         </div>
     );
 }

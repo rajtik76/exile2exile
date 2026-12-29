@@ -158,6 +158,14 @@ test('storing a plan creates a row, unlocks the session and redirects to the edi
     expect(session($plan->unlockSessionKey()))->toBe($plan->edit_token);
 });
 
+test('the editor is told of the first save once, not of the ones after it', function () {
+    $this->post(route('planner.store'), planPayload());
+    $editor = route('planner.edit', ['plan' => BuildPlan::first()->slug]);
+
+    $this->get($editor)->assertInertia(fn (AssertableInertia $page) => $page->hasFlash('planCreated', true));
+    $this->get($editor)->assertInertia(fn (AssertableInertia $page) => $page->missingFlash('planCreated'));
+});
+
 test('a stored plan keeps its entries and recomputes priorities from order', function () {
     $this->post(route('planner.store'), planPayload([
         'sections' => [

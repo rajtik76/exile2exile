@@ -70,13 +70,13 @@ export default function BuildClassGallery({
                         build to change them.
                     </p>
                     {onImport && (
-                        <button
-                            type="button"
+                        <Button
+                            variant="outline"
                             onClick={onImport}
-                            className="mt-6 inline-flex h-10 items-center rounded-[8px] border border-ember-400 bg-ink/70 px-5 font-display text-[18px] text-paper transition-colors duration-[120ms] outline-none hover:bg-ember-900/70 hover:text-ember-300 focus-visible:ring-2 focus-visible:ring-ember-400 sm:text-[20px] lg:absolute lg:-top-2 lg:right-0 lg:mt-0"
+                            className="mt-6 h-10 px-5 lg:absolute lg:-top-2 lg:right-0 lg:mt-0 lg:text-[20px]"
                         >
                             Import from Path of Building
-                        </button>
+                        </Button>
                     )}
                 </header>
 

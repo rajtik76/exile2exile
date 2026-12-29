@@ -1,17 +1,23 @@
-import { useMemo } from 'react';
+import { GripVertical } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { SpriteIcon } from '@/components/build/tooltip';
 import LazyMount from '@/components/LazyMount';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
+import MoreButton from '@/components/planner/ui/MoreButton';
 import { moveById } from '@/lib/reorder';
 import { notableReference, reconcileNotablePriority } from '@/lib/treeNotables';
 import { useDragReorder } from '@/lib/useDragReorder';
 import { useShownAllocation } from '@/lib/useShownAllocation';
 import { useTreeData } from '@/lib/useTreeData';
+import { cn } from '@/lib/utils';
 import type { PlanBuild } from '@/types/planner';
 
 /** Notable art is teal, keystone art gold - matching the tree's own landmark tints. */
 const NOTABLE_BORDER = '#7fd4c9';
 const KEYSTONE_BORDER = '#e7a23a';
+
+/** How many show before the rest is asked for. */
+const SHOWN = 5;
 
 interface TreeNotablePriorityProps {
     priority: number[];
@@ -27,9 +33,9 @@ interface TreeNotablePriorityProps {
 
 /**
  * The passive-tree priority list, built from the tree itself: every notable/keystone the
- * author has allocated, shown as its round GGPK icon in take order. Priority is set by
- * dragging the icons (the author sculpts it by clicking the tree in any phase, windowed or
- * fullscreen, then orders here). Each icon hovers with the same reference tooltip +
+ * author has allocated, shown by its round GGPK icon and name in take order. Priority is set by
+ * dragging the rows (the author sculpts it by clicking the tree in any phase, windowed or
+ * fullscreen, then orders here). Each row hovers with the same reference tooltip +
  * tree-location mini-map as an inline notable reference.
  *
  * It reads node names, kinds and icons out of the tree extract, so - like the tree canvas it sits
@@ -58,6 +64,7 @@ function NotablePriorityList({
     onChange,
     build,
 }: TreeNotablePriorityProps) {
+    const [showsAll, setShowsAll] = useState(false);
     const { data, resources } = useTreeData({ resources: 'icons' });
 
     // Notables read as the build's class and ascendancy show them on the tree.
@@ -89,6 +96,8 @@ function NotablePriorityList({
         [ordered, data, allocation, resources],
     );
 
+    const shown = showsAll ? ordered : ordered.slice(0, SHOWN);
+
     const drag = useDragReorder((fromKey, toKey) =>
         onChange?.(moveById(ordered, String, fromKey, toKey)),
     );
@@ -104,63 +113,73 @@ function NotablePriorityList({
     }
 
     return (
-        <ol className="flex flex-wrap gap-2">
-            {ordered.map((skill, index) => {
-                const reference = references.get(skill) ?? undefined;
-                const name = reference?.name ?? `Node ${skill}`;
-                const isKeystone = data.nodes[skill]?.isKeystone === true;
-                const border = isKeystone ? KEYSTONE_BORDER : NOTABLE_BORDER;
-                const key = String(skill);
+        <>
+            <ol className="grid gap-x-10 sm:max-lg:grid-cols-2">
+                {shown.map((skill, index) => {
+                    const reference = references.get(skill) ?? undefined;
+                    const name = reference?.name ?? `Node ${skill}`;
+                    const isKeystone = data.nodes[skill]?.isKeystone === true;
+                    const border = isKeystone
+                        ? KEYSTONE_BORDER
+                        : NOTABLE_BORDER;
+                    const key = String(skill);
 
-                return (
-                    <li
-                        key={key}
-                        {...(editable ? drag.source(key) : {})}
-                        {...(editable ? drag.target(key) : {})}
-                        className={`relative ${editable ? 'cursor-grab active:cursor-grabbing' : ''} ${
-                            drag.isDragging(key) ? 'opacity-40' : ''
-                        }`}
-                    >
-                        <ReferenceTooltip
-                            reference={reference}
-                            disabled={drag.dragKey !== null}
-                            className="block"
+                    return (
+                        <li
+                            key={key}
+                            {...(editable ? drag.source(key) : {})}
+                            {...(editable ? drag.target(key) : {})}
+                            className={cn(
+                                'group/row border-b border-pewter-900 transition-colors duration-[120ms]',
+                                editable &&
+                                    'cursor-grab bg-linear-to-r from-transparent hover:to-[#33200f99] active:cursor-grabbing',
+                                drag.isDragging(key) && 'opacity-40',
+                                drag.isOver(key) &&
+                                    'border-ember-400 to-[#33200f99]',
+                            )}
                         >
-                            <span
-                                title={name}
-                                style={{ borderColor: border }}
-                                className={`flex size-12 items-center justify-center overflow-hidden rounded-full border-2 bg-[var(--pl-input-bg)] transition ${
-                                    drag.isOver(key)
-                                        ? 'ring-2 ring-[var(--pl-accent)]'
-                                        : ''
-                                }`}
+                            <ReferenceTooltip
+                                reference={reference}
+                                disabled={drag.dragKey !== null}
+                                className="flex items-center gap-3 py-1.5"
                             >
-                                {reference?.sprite ? (
-                                    <SpriteIcon
-                                        sprite={reference.sprite}
-                                        size="2.25rem"
-                                        className="shrink-0"
+                                <span className="w-5 shrink-0 font-display text-[18px] text-ember-400 tabular-nums">
+                                    {index + 1}
+                                </span>
+                                <span
+                                    style={{ borderColor: border }}
+                                    className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-[3px] bg-[var(--pl-input-bg)]"
+                                >
+                                    {reference?.sprite && (
+                                        <SpriteIcon
+                                            sprite={reference.sprite}
+                                            size="2.25rem"
+                                            className="shrink-0"
+                                        />
+                                    )}
+                                </span>
+                                <span className="min-w-0 flex-1 font-display text-[18px] leading-tight text-[#fbe6cb]">
+                                    {name}
+                                </span>
+                                {editable && (
+                                    <GripVertical
+                                        aria-hidden
+                                        className="size-4 shrink-0 text-mist opacity-0 transition-opacity group-hover/row:opacity-100"
                                     />
-                                ) : (
-                                    <span
-                                        className="pl-text-2xs px-0.5 text-center leading-tight"
-                                        style={{ color: border }}
-                                    >
-                                        {name.slice(0, 3)}
-                                    </span>
                                 )}
-                            </span>
-                        </ReferenceTooltip>
-
-                        <span
-                            aria-hidden
-                            className="pl-text-2xs absolute -top-1 -left-1 flex size-5 items-center justify-center rounded-[2px] border border-pewter-700 bg-stone-900 font-semibold text-[var(--pl-text-strong)] tabular-nums"
-                        >
-                            {index + 1}
-                        </span>
-                    </li>
-                );
-            })}
-        </ol>
+                            </ReferenceTooltip>
+                        </li>
+                    );
+                })}
+            </ol>
+            {ordered.length > SHOWN && (
+                <MoreButton
+                    isOpen={showsAll}
+                    onToggle={() => setShowsAll((all) => !all)}
+                >
+                    {showsAll ? 'Show fewer' : `Show all ${ordered.length}`}
+                </MoreButton>
+            )}
+        </>
     );
 }

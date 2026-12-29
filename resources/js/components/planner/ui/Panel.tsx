@@ -1,15 +1,22 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
+const ASIDE_GRID =
+    'lg:grid lg:grid-cols-[minmax(0,1fr)_264px] lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-x-16';
+/** Keeps the head over the content's own column. */
+const ASIDE_HEAD = 'lg:mr-[312px] xl:mr-96';
+
 /**
  * The one section used across the build planner - build description, every content
- * group, the loot filter. No box: a pewter rule opens it, a display-face title names
- * it and the content takes the full width. `collapsible` adds a chevron toggle.
+ * group, the loot filter. No box: a display-face title names it over a line that fades
+ * out. `collapsible` adds a chevron toggle; `aside` stands in a column of its own beside
+ * the content on a wide screen, under it on a narrower one.
  */
 export function Panel({
     title,
     action,
     children,
+    aside,
     className,
     bodyClassName,
     collapsible = false,
@@ -19,6 +26,8 @@ export function Panel({
     title?: React.ReactNode;
     action?: React.ReactNode;
     children: React.ReactNode;
+    /** Null keeps its column free, so that sections with one and without line up. */
+    aside?: React.ReactNode;
     className?: string;
     bodyClassName?: string;
     collapsible?: boolean;
@@ -33,27 +42,33 @@ export function Panel({
     const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
     return (
-        <section
-            className={cn(
-                "relative flex flex-col pt-5 pb-4 before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:content-[''] before:rule-pewter",
-                className,
-            )}
-        >
+        <section className={cn('relative flex flex-col', className)}>
             {title && (
-                <div className="flex items-center gap-3">
-                    <h2 className="min-w-0 font-display text-[26px] leading-[1.2] text-paper">
+                <div
+                    className={cn(
+                        'group/head flex items-center gap-4',
+                        aside !== undefined && !collapsed && ASIDE_HEAD,
+                    )}
+                >
+                    <h2 className="min-w-0 font-display text-[26px] leading-[1.2] text-[#fbe6cb] lg:text-[30px]">
                         {title}
                     </h2>
-                    {action && <div className="ml-auto">{action}</div>}
+                    <span
+                        aria-hidden
+                        className="h-px min-w-4 flex-1 bg-linear-to-r from-pewter-500 to-transparent"
+                    />
+                    {action}
                     {collapsible && (
                         <button
                             type="button"
                             onClick={() => setCollapsed((value) => !value)}
                             aria-label={collapsed ? 'Expand' : 'Collapse'}
                             aria-expanded={!collapsed}
+                            // Out of the way until it is reached for, where there is a pointer to reach with.
                             className={cn(
                                 'inline-flex size-6 items-center justify-center rounded-[2px] text-pewter-300 transition-colors duration-[120ms] hover:text-ember-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400',
-                                action ? 'ml-1.5' : 'ml-auto',
+                                !collapsed &&
+                                    '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/head:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100',
                             )}
                         >
                             <svg
@@ -79,12 +94,28 @@ export function Panel({
                 <div
                     className={cn(
                         'flex flex-1 flex-col',
-                        title && 'pt-4',
+                        title && 'pt-4 lg:pt-5',
+                        aside !== undefined && ASIDE_GRID,
                         !overflowVisible && 'overflow-hidden',
                         bodyClassName,
                     )}
                 >
-                    {children}
+                    {aside === undefined ? (
+                        children
+                    ) : (
+                        <>
+                            <div className="min-w-0">{children}</div>
+                            {aside !== null && (
+                                <div className="relative min-w-0 pt-2 lg:-mt-[57px] lg:pt-0.5">
+                                    <span
+                                        aria-hidden
+                                        className="absolute inset-y-0 -left-6 hidden w-px bg-linear-to-b from-transparent via-pewter-700 to-transparent lg:block xl:-left-8"
+                                    />
+                                    {aside}
+                                </div>
+                            )}
+                        </>
+                    )}
                 </div>
             )}
         </section>

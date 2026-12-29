@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { LABEL_CLASS } from '@/components/planner/ui/Text';
 import { INPUT_CLASS, SelectInput } from '@/components/ui/field';
 import { limitsOf, withGemValues } from '@/lib/gemValues';
 import type { GemValues } from '@/lib/gemValues';
 import type { PlanReference } from '@/lib/planReferences';
 import { cn } from '@/lib/utils';
 import type { ItemSlot } from '@/types/planner';
+
+const LABEL = 'block font-display text-[14px] leading-tight text-mist';
+const FIELD = 'py-0.5 text-[19px]';
 
 /** A whole number or nothing: unlike `NumberField`, a 0 is a value of its own. */
 function OptionalNumber({
@@ -18,8 +20,8 @@ function OptionalNumber({
     onChange: (value: number | undefined) => void;
 }) {
     return (
-        <label className="flex items-center gap-2">
-            <span className={LABEL_CLASS}>{label}</span>
+        <label className="w-[62px]">
+            <span className={LABEL}>{label}</span>
             <input
                 type="text"
                 inputMode="numeric"
@@ -29,7 +31,7 @@ function OptionalNumber({
                     const digits = event.target.value.replace(/\D/g, '');
                     onChange(digits === '' ? undefined : Number(digits));
                 }}
-                className={cn(INPUT_CLASS, 'w-12')}
+                className={cn(INPUT_CLASS, FIELD)}
             />
         </label>
     );
@@ -65,7 +67,7 @@ export default function GemValueFields({
     ).flatMap((by) => [by, -by]);
 
     return (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex items-end gap-4 xl:gap-5">
             <OptionalNumber
                 label="Level"
                 value={level}
@@ -78,31 +80,36 @@ export default function GemValueFields({
                 value={quality}
                 onChange={(next) => set({ quality: next })}
             />
-            <SelectInput
-                aria-label="Corruption"
-                className="w-auto"
-                value={corrupted ? levelFromCorruption : ''}
-                onChange={({ target }) => {
-                    setChange(Number(target.value));
-                    set({
-                        corrupted: target.value !== '' || undefined,
-                        levelFromCorruption: Number(target.value),
-                    });
-                }}
-            >
-                <option value="">Not corrupted</option>
-                <option value={0}>Corrupted</option>
-                {changes.map((by) => (
-                    <option
-                        key={by}
-                        value={by}
-                        // What it changes has to be known, and to stay a level.
-                        disabled={level === undefined || level + by < 1}
-                    >
-                        Corrupted, {by > 0 ? `+${by}` : by} level
-                    </option>
-                ))}
-            </SelectInput>
+            <label>
+                <span className={LABEL}>Corrupted</span>
+                <SelectInput
+                    className={cn(
+                        FIELD,
+                        'field-sizing-content w-auto min-w-[62px]',
+                    )}
+                    value={corrupted ? levelFromCorruption : ''}
+                    onChange={({ target }) => {
+                        setChange(Number(target.value));
+                        set({
+                            corrupted: target.value !== '' || undefined,
+                            levelFromCorruption: Number(target.value),
+                        });
+                    }}
+                >
+                    <option value="">No</option>
+                    <option value={0}>Yes</option>
+                    {changes.map((by) => (
+                        <option
+                            key={by}
+                            value={by}
+                            // What it changes has to be known, and to stay a level.
+                            disabled={level === undefined || level + by < 1}
+                        >
+                            Yes, {by > 0 ? `+${by}` : by} level
+                        </option>
+                    ))}
+                </SelectInput>
+            </label>
         </div>
     );
 }

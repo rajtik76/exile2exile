@@ -45,7 +45,7 @@ test('corruption changes the level only of a gem that has one', () => {
     );
     const option = () =>
         screen.getByRole<HTMLOptionElement>('option', {
-            name: 'Corrupted, +1 level',
+            name: 'Yes, +1 level',
         });
 
     expect(option().disabled).toBe(true);
@@ -59,7 +59,7 @@ test('corruption changes the level only of a gem that has one', () => {
     );
     expect(option().disabled).toBe(false);
 
-    fireEvent.change(screen.getByLabelText('Corruption'), {
+    fireEvent.change(screen.getByLabelText('Corrupted'), {
         target: { value: '1' },
     });
     expect(onChange).toHaveBeenLastCalledWith({
@@ -119,7 +119,7 @@ test('a gem of one level alone can be corrupted, its level not changed', () => {
 
     expect(
         screen.getAllByRole('option').map((option) => option.textContent),
-    ).toEqual(['Not corrupted', 'Corrupted']);
+    ).toEqual(['No', 'Yes']);
 });
 
 test('a support has no fields', () => {

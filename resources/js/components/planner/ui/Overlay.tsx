@@ -87,9 +87,8 @@ export function Modal({
         >
             <div
                 className={cn(
-                    'dialog w-full max-w-3xl bg-ink',
-                    fullScreenMobile &&
-                        'max-sm:min-h-dvh max-sm:max-w-none max-sm:border-0 max-sm:before:inset-x-0',
+                    'sheet w-full max-w-3xl',
+                    fullScreenMobile && 'max-sm:min-h-dvh max-sm:max-w-none',
                     className,
                 )}
                 onClick={(event) => event.stopPropagation()}

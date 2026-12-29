@@ -14,13 +14,13 @@ test('importing a PoB build lands the author in the editor, not the class galler
         ->fill('code', $code)
         ->click('Import build')
         // The import redirects into the editor for the freshly created plan: the class
-        // gate is gone and the editor chrome (build description + New build) is shown.
+        // gate is gone and the editor chrome (the description + New build) is shown.
         // This guards the create→edit component-reuse bug where the editor kept the
         // create page's blank build and fell back to the gallery.
         ->assertNoJavaScriptErrors()
         ->assertDontSee('Choose your class')
         ->assertSee('New build')
-        ->assertSee('Build description');
+        ->assertSee('Edit description');
 });
 
 test('a PoB code pasted on the landing page opens as a build in the editor', function () {
@@ -29,7 +29,7 @@ test('a PoB code pasted on the landing page opens as a build in the editor', fun
     visit(route('home'))
         ->fill('pob', $code)
         ->click('Import build')
-        ->assertSee('Build description')
+        ->assertSee('Edit description')
         ->assertDontSee('Choose your class')
         ->assertNoJavaScriptErrors();
 });
