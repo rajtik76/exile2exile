@@ -66,6 +66,8 @@ export interface PlannerState {
     /** Another class starts the tree anew; another ascendancy drops only the last one's passives. */
     selectBuild: (classId: number, ascendancy: string | null) => void;
     loadBuild: (onLoaded?: () => void) => void;
+    /** Drops an import still running, so its answer cannot replace the tree. */
+    cancelLoad: () => void;
     clearBuild: () => void;
     /** Store an allocation the controlled component emitted from a node edit. */
     applyAllocation: (next: BuildAllocation) => void;
@@ -430,7 +432,7 @@ export function usePlannerState(
         }
 
         setBuildError(null);
-        buildForm.post('/tree/allocation', {
+        const request = buildForm.post('/tree/allocation', {
             onSuccess: (response) => {
                 // The fields the planner reads directly must be present and
                 // well-typed before the response is adopted as an allocation.
@@ -463,7 +465,18 @@ export function usePlannerState(
             onError: (errors) => {
                 setBuildError(errors.code ?? 'Could not load build.');
             },
+            onHttpException: () => setBuildError('Could not load build.'),
+            onNetworkError: () =>
+                setBuildError('The server could not be reached. Try again.'),
         });
+
+        // It rejects as well, on a cancel too: all that matters is handled above.
+        void Promise.resolve(request).catch(() => undefined);
+    };
+
+    const cancelLoad = () => {
+        buildForm.cancel();
+        setBuildError(null);
     };
 
     const clearBuild = () => {
@@ -562,6 +575,7 @@ export function usePlannerState(
         buildError,
         selectBuild,
         loadBuild,
+        cancelLoad,
         clearBuild,
         applyAllocation: setAllocation,
         canSave,

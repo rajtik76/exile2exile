@@ -47,7 +47,10 @@ export function NewTreeActions({ planner }: { planner: PlannerState }) {
                     onSubmit={() =>
                         planner.loadBuild(() => setIsImporting(false))
                     }
-                    onClose={() => setIsImporting(false)}
+                    onClose={() => {
+                        planner.cancelLoad();
+                        setIsImporting(false);
+                    }}
                 >
                     {planner.allocation &&
                         'It replaces the tree you have open.'}

@@ -84,3 +84,10 @@ test('an imported build only shows its class', () => {
     screen.getByText('Lich');
     expect(screen.queryByRole('button')).toBeNull();
 });
+
+test('a tree of an unknown class can be given one', () => {
+    const onPick = show({ classId: null, ascendancy: null });
+    fireEvent.click(button('Class: Choose a class'));
+    fireEvent.click(button('Lich'));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(0, 'Lich');
+});

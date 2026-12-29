@@ -56,6 +56,16 @@ test('the import form closes only once the build is loaded', () => {
     return vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
+test('closing the import form drops the import still running', () => {
+    const cancelLoad = vi.fn();
+    render(<NewTreeActions planner={planner({ cancelLoad })} />);
+
+    fireEvent.click(button('Import from Path of Building'));
+    fireEvent.click(button('Cancel'));
+    expect(cancelLoad).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 test('a saved tree without changes has nothing to save', () => {
     render(
         <SavedTreeActions

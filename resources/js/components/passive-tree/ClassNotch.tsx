@@ -44,7 +44,9 @@ export default function ClassNotch({
     const [isOpen, setIsOpen] = useState(false);
     const [shownId, setShownId] = useState<number | null>(null);
     const active = classes.find((cls) => cls.id === classId);
-    const shown = classes.find((cls) => cls.id === shownId) ?? active;
+    // A tree whose class is not known any more has none to start from.
+    const shown =
+        classes.find((cls) => cls.id === shownId) ?? active ?? classes[0];
     const name =
         active?.ascendancies.find((asc) => asc.id === ascendancy)?.name ??
         active?.name ??

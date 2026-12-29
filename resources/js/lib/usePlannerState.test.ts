@@ -227,6 +227,19 @@ describe('usePlannerState', () => {
         expect(result.current.allocation?.allocated).toEqual([100, 200]);
     });
 
+    it('says so when the server cannot be reached for an import', () => {
+        httpForm.post.mockImplementation((_url: string, options) => {
+            options.onNetworkError(new Error('offline'));
+
+            return Promise.reject(new Error('offline'));
+        });
+        httpForm.data = { code: 'https://pobb.in/abc' };
+        const { result } = renderHook(() => usePlannerState(makeTreeData()));
+
+        act(() => result.current.loadBuild());
+        expect(result.current.buildError).toContain('could not be reached');
+    });
+
     it('loads an imported build, resolves its class and bumps the frame token', () => {
         httpForm.post.mockImplementation((_url: string, options) => {
             options.onSuccess({
