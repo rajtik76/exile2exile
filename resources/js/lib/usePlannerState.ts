@@ -19,6 +19,7 @@ import { isNumberArray, isRecord } from '@/lib/guards';
 import { draftStanding, sameContent, savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
 import { isPobbinLink } from '@/lib/pobCode';
+import { TREE_VERSION } from '@/lib/tree-scene';
 import {
     clearTreeDraft,
     loadTreeDraft,
@@ -27,7 +28,7 @@ import {
 } from '@/lib/treeDraft';
 import type { TreeDraft } from '@/lib/treeDraft';
 import shared from '@/routes/shared';
-import type { TreeSnapshot } from '@/types/tree';
+import type { PlannedTree, TreeSnapshot } from '@/types/tree';
 
 /**
  * The planner's build state, lifted out of {@link PassiveTreeView} so the page
@@ -50,7 +51,7 @@ import type { TreeSnapshot } from '@/types/tree';
  * shows that build instead and keeps no draft.
  */
 export interface PlannerState {
-    allocation: BuildAllocation | null;
+    allocation: PlannedTree | null;
     classId: number | null;
     ascendancy: string | null;
     /** True once a build is imported: its class and ascendancy are then locked. */
@@ -64,14 +65,16 @@ export interface PlannerState {
     setCode: (value: string) => void;
     loading: boolean;
     buildError: string | null;
-    /** Another class starts the tree anew; another ascendancy drops only the last one's passives. */
+    /** Another class starts the tree anew, quest rewards aside; another ascendancy drops only the last one's passives. */
     selectBuild: (classId: number, ascendancy: string | null) => void;
     loadBuild: (onLoaded?: () => void) => void;
     /** Drops an import still running, so its answer cannot replace the tree. */
     cancelLoad: () => void;
     clearBuild: () => void;
-    /** Store an allocation the controlled component emitted from a node edit. */
+    /** Store an allocation the controlled component emitted from a node edit; the quest rewards stay. */
     applyAllocation: (next: BuildAllocation) => void;
+    /** Store the quest rewards the controlled component emitted; the allocation stays. */
+    applyQuestRewards: (next: number[]) => void;
     /** True once there is a class and an allocation worth saving. */
     canSave: boolean;
     /** True while the tree differs from its last saved copy (always true unsaved). */
@@ -94,7 +97,7 @@ export interface PlannerState {
 }
 
 /** A tree the server sent, as the allocation the planner edits. */
-function allocationOf(data: TreeData, build: TreeSnapshot): BuildAllocation {
+function allocationOf(data: TreeData, build: TreeSnapshot): PlannedTree {
     return {
         classId: resolveClassId(data, build.className) ?? undefined,
         ascendId: build.ascendId ?? undefined,
@@ -104,6 +107,7 @@ function allocationOf(data: TreeData, build: TreeSnapshot): BuildAllocation {
         variantChoices: build.variantChoices,
         jewels: build.jewels,
         treeVersion: build.treeVersion ?? undefined,
+        questRewards: build.questRewards ?? [],
     };
 }
 
@@ -117,7 +121,8 @@ function savedPart({
     variantChoices,
     jewels,
     treeVersion,
-}: BuildAllocation): BuildAllocation {
+    questRewards = [],
+}: PlannedTree): PlannedTree {
     return {
         classId,
         ascendId,
@@ -127,13 +132,14 @@ function savedPart({
         variantChoices,
         jewels,
         treeVersion,
+        questRewards,
     };
 }
 
 /** The tree as the server takes it, to save or to export. */
 function snapshotOf(
     className: string,
-    allocation: BuildAllocation,
+    allocation: PlannedTree,
     gamePatch: string | null,
 ): TreeSnapshot & { gamePatch: string | null } {
     return {
@@ -145,6 +151,7 @@ function snapshotOf(
         variantChoices: allocation.variantChoices ?? {},
         jewels: allocation.jewels ?? {},
         treeVersion: allocation.treeVersion ?? null,
+        questRewards: allocation.questRewards ?? [],
         // The patch this tree was loaded with, so a save from a tab opened
         // before the data moved to a new era is refused, not mis-stamped.
         gamePatch,
@@ -168,7 +175,7 @@ export function usePlannerState(
     const savedVersion = options.savedVersion ?? null;
     const lockSeed = options.lockSeed ?? true;
 
-    const [allocation, setAllocation] = useState<BuildAllocation | null>(null);
+    const [allocation, setAllocation] = useState<PlannedTree | null>(null);
     const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
     const [ascendancy, setAscendancy] = useState<string | null>(null);
     const [imported, setImported] = useState(false);
@@ -177,7 +184,7 @@ export function usePlannerState(
     // The allocation as last persisted, compared by reference: any node edit
     // produces a new allocation object, so identity alone tells us the tree on
     // screen has drifted from its saved copy.
-    const [lastSaved, setLastSaved] = useState<BuildAllocation | null>(null);
+    const [lastSaved, setLastSaved] = useState<PlannedTree | null>(null);
     const [saving, setSaving] = useState(false);
     const { patch: gamePatch, era: gameEra } = useLoadedGameData();
     const [saved, setSaved] = useState(false);
@@ -391,6 +398,11 @@ export function usePlannerState(
         imported,
     ]);
 
+    // A node edit or another class leaves what quests granted as it is.
+    const keptRewards = allocation?.questRewards?.length
+        ? { questRewards: allocation.questRewards }
+        : {};
+
     // Switching ascendancy deactivates the previous ascendancy's nodes; the main
     // tree, attributes and jewels carry through. The allocation always carries
     // the new ascendancy, even picked from none: a replacing one (the Abyssal
@@ -443,10 +455,32 @@ export function usePlannerState(
         setSelectedClassId(nextClassId);
         setAscendancy(nextAscendancy);
         // A different class starts from its own root: drop every allocated node
-        // (main tree and ascendancy) so nothing carries over.
+        // (main tree and ascendancy) so nothing carries over. Quests are the same for all.
         setAllocation({
             ...freshAllocation(nextClassId),
             ascendId: nextAscendancy ?? undefined,
+            ...keptRewards,
+        });
+    };
+
+    const applyAllocation = (next: BuildAllocation) =>
+        setAllocation({
+            ...next,
+            ...keptRewards,
+        });
+
+    const applyQuestRewards = (questRewards: number[]) => {
+        if (classId === null) {
+            return;
+        }
+
+        setAllocation({
+            ...(allocation ?? {
+                ...freshAllocation(classId),
+                ascendId: ascendancy ?? undefined,
+                treeVersion: TREE_VERSION,
+            }),
+            questRewards,
         });
     };
 
@@ -476,7 +510,7 @@ export function usePlannerState(
                     return;
                 }
 
-                const alloc = response as unknown as BuildAllocation & {
+                const alloc = response as unknown as PlannedTree & {
                     className: string;
                 };
                 // The endpoint sends the class by name (the import's numeric
@@ -602,7 +636,8 @@ export function usePlannerState(
         loadBuild,
         cancelLoad,
         clearBuild,
-        applyAllocation: setAllocation,
+        applyAllocation,
+        applyQuestRewards,
         canSave,
         dirty,
         saving,
@@ -612,7 +647,9 @@ export function usePlannerState(
         snapshot:
             allocation !== null &&
             className !== null &&
-            allocation.allocated.length > 0
+            allocation.allocated.length +
+                (allocation.questRewards?.length ?? 0) >
+                0
                 ? snapshotOf(className, allocation, gamePatch)
                 : null,
         decision:

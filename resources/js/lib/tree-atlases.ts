@@ -21,18 +21,23 @@ const NODE_ATLASES = ['skills', 'frame', 'mastery-effect-active'];
  */
 const JEWEL_RADIUS_ATLAS = 'jewel-radius';
 
+/** The icons, frames and numbers of the quest rewards; an older game era's tree has none, and plain discs do without. */
+const QUEST_REWARDS_ATLAS = 'quest-rewards';
+
+const OPTIONAL_ATLASES = [JEWEL_RADIUS_ATLAS, QUEST_REWARDS_ATLAS];
+
 /** The skill icons alone, for a reader that draws nothing else of the tree. */
 export const ICON_ATLASES = ['skills'];
 
 export async function loadTreeAtlases(
     assetBase: string,
     stamp: (url: string) => string = withAssetVersion,
-    names: readonly string[] = [...NODE_ATLASES, JEWEL_RADIUS_ATLAS],
+    names: readonly string[] = [...NODE_ATLASES, ...OPTIONAL_ATLASES],
 ): Promise<RenderResources> {
     const loaded = (
         await Promise.all(
             names.map((name) =>
-                name === JEWEL_RADIUS_ATLAS
+                OPTIONAL_ATLASES.includes(name)
                     ? loadAtlas(assetBase, stamp, name).catch(() => null)
                     : loadAtlas(assetBase, stamp, name),
             ),

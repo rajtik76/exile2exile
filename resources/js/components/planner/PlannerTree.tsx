@@ -24,6 +24,9 @@ interface PlannerTreeProps {
         allocation: TreeAllocation,
         treeData: TreeData,
     ) => void;
+    /** The passives quests granted in the phase, and what a click on one makes of them. */
+    questRewards?: number[];
+    onQuestRewardsChange?: (questRewards: number[]) => void;
     /**
      * Fired whenever the tree enters or leaves fullscreen. The page wraps this
      * component in its own `.planner-reading` stacking context (`relative z-10`,
@@ -72,6 +75,8 @@ function PlannerTreeCanvas({
     allocation,
     editable,
     onAllocationChange,
+    questRewards,
+    onQuestRewardsChange,
     onFullscreenChange,
 }: PlannerTreeProps) {
     const { data } = useTreeData();
@@ -171,6 +176,8 @@ function PlannerTreeCanvas({
                 showSearch
                 showPointsCounter
                 onAllocationChange={handleAllocationChange}
+                questRewards={questRewards}
+                onQuestRewardsChange={onQuestRewardsChange}
                 jewelEditing={jewelEditing}
                 onFullscreenChange={onFullscreenChange}
                 className="h-full"

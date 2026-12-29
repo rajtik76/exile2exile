@@ -1,5 +1,6 @@
 import type {
     AttributeChoice,
+    BuildAllocation,
     JewelInfo,
     WeaponSet,
 } from '@poe2-toolkit/tree-core';
@@ -40,4 +41,9 @@ export interface TreeAllocation {
 export interface TreeSnapshot extends TreeAllocation {
     className: string;
     ascendId: string | null;
+    /** The passives quests granted, each the option picked where it offers some; absent in trees saved before them. */
+    questRewards?: number[];
 }
+
+/** What the tree planner edits: the allocation and the passives quests granted beside it. */
+export type PlannedTree = BuildAllocation & { questRewards?: number[] };

@@ -544,6 +544,28 @@ function PlannerEdit({
         [setPlanData, grantedSkills, ascendancy],
     );
 
+    // Stable for the same reason as the allocation handler above.
+    const handleQuestRewardsChange = useCallback(
+        (questRewards: number[]) => {
+            setPlanData((previous) => {
+                const key = sectionKeyRef.current;
+                const section = previous.sections[key] ?? emptySection();
+
+                return {
+                    ...previous,
+                    sections: {
+                        ...previous.sections,
+                        [key]: {
+                            ...section,
+                            tree: { ...section.tree, questRewards },
+                        },
+                    },
+                };
+            });
+        },
+        [setPlanData],
+    );
+
     useEffect(() => {
         // Whatever changed them (a class picked, a passive allocated, an import, a restored
         // draft), the plan follows.
@@ -971,6 +993,14 @@ function PlannerEdit({
                                                                 }
                                                                 onAllocationChange={
                                                                     handleTreeAllocationChange
+                                                                }
+                                                                questRewards={
+                                                                    currentSection
+                                                                        .tree
+                                                                        .questRewards
+                                                                }
+                                                                onQuestRewardsChange={
+                                                                    handleQuestRewardsChange
                                                                 }
                                                                 onFullscreenChange={
                                                                     setTreeFullscreen

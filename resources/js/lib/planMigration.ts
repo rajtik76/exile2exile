@@ -73,6 +73,7 @@ export function migratePlanTrees(
             className,
             ascendId: plan.build.ascendId,
             ...allocation,
+            questRewards: section.tree.questRewards,
         });
 
         report.classMissing ||= migration.report.classMissing;
@@ -99,6 +100,7 @@ export function migratePlanTrees(
                     jewels: migration.build.jewels,
                     treeVersion: migration.build.treeVersion,
                 },
+                questRewards: migration.build.questRewards,
                 notablePriority: section.tree.notablePriority?.filter((id) =>
                     sectionKept.has(id),
                 ),

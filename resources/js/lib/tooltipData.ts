@@ -192,7 +192,7 @@ const ascendancySkills = sharedTreeJson<readonly AscendancySkill[]>(
     'ascendancy-skills.json',
 );
 
-/** The passives quests grant (tree-extractor's), which are not on the tree. */
+/** The passives quests grant (tree-extractor's), without the whole tree. */
 const questRewards =
     sharedTreeJson<readonly QuestReward[]>('quest-rewards.json');
 

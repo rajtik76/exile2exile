@@ -66,14 +66,15 @@ test('loads every node atlas and keys its frames as the extractor wrote them', a
             'frame',
             'mastery-effect-active',
             'jewel-radius',
+            'quest-rewards',
         ]),
     );
 });
 
-test('loads a tree that has no jewel circles', async () => {
+test('loads a tree that has no jewel circles or quest rewards', async () => {
     const found = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation((url, init) =>
-        String(url).includes('jewel-radius')
+        /jewel-radius|quest-rewards/.test(String(url))
             ? Promise.resolve({ ok: false, status: 404 } as Response)
             : found(url, init),
     );

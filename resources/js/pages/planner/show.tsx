@@ -278,6 +278,10 @@ export default function PlannerShow({
                                                                         .allocation ??
                                                                     emptyAllocation()
                                                                 }
+                                                                questRewards={
+                                                                    section.tree
+                                                                        .questRewards
+                                                                }
                                                                 onFullscreenChange={
                                                                     setTreeFullscreen
                                                                 }

@@ -254,3 +254,31 @@ describe('migrateTree', () => {
         expect(migrated.treeVersion).toBeNull();
     });
 });
+
+it('keeps the quest rewards the new tree has and names the others', () => {
+    const previous = {
+        ...tree([node(1), ...disc]),
+        questRewards: [
+            { skill: 40, name: 'Wolf Head', stats: [] },
+            { skill: 41, name: 'Old Relic', stats: [] },
+        ],
+    } as unknown as TreeData;
+    const current = {
+        ...previous,
+        questRewards: previous.questRewards?.slice(0, 1),
+    };
+
+    const { build, report } = migrateTree(previous, current, {
+        className: 'Witch',
+        ascendId: null,
+        allocated: [],
+        attributeChoices: {},
+        weaponSets: {},
+        jewels: {},
+        treeVersion: null,
+        questRewards: [40, 41],
+    });
+
+    expect(build.questRewards).toEqual([40]);
+    expect(report.removed).toEqual([{ id: 41, name: 'Old Relic' }]);
+});

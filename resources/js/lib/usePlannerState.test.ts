@@ -127,6 +127,64 @@ function makeSnapshot(
 
 const umamiTrack = vi.fn();
 
+/** The quest rewards stay out of the allocation the canvas edits. */
+describe('quest rewards', () => {
+    beforeEach(() => localStorage.clear());
+
+    it('are kept through node edits and another class, and saved', () => {
+        const { result } = renderHook(() => usePlannerState(makeTreeData()));
+
+        act(() => result.current.applyQuestRewards([40, 42]));
+        expect(result.current.allocation?.classId).toBe(0);
+        expect(result.current.snapshot?.questRewards).toEqual([40, 42]);
+
+        act(() =>
+            result.current.applyAllocation({ classId: 0, allocated: [100] }),
+        );
+        expect(result.current.snapshot).toMatchObject({
+            allocated: [100],
+            questRewards: [40, 42],
+        });
+
+        act(() => result.current.selectBuild(1, null));
+        expect(result.current.snapshot).toMatchObject({
+            className: 'Witch',
+            allocated: [],
+            questRewards: [40, 42],
+        });
+    });
+
+    it('a draft from before them equals its saved copy', () => {
+        const build = makeSnapshot({
+            className: 'Warrior',
+            ascendId: null,
+            allocated: [100],
+            questRewards: [],
+        });
+        localStorage.setItem(
+            'tree-draft:abc',
+            JSON.stringify({
+                gameEra: '0.5',
+                classId: 0,
+                ascendancy: null,
+                imported: false,
+                allocation: { ...build, classId: 0, questRewards: undefined },
+                basedOn: 'older',
+            }),
+        );
+
+        const { result } = renderHook(() =>
+            usePlannerState(makeTreeData(), build, {
+                mode: 'edit',
+                slug: 'abc',
+                savedVersion: 'newer',
+            }),
+        );
+
+        expect(result.current.decision).toBeNull();
+    });
+});
+
 describe('usePlannerState', () => {
     beforeEach(() => {
         umamiTrack.mockReset();

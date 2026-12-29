@@ -123,6 +123,7 @@ function SharedTreeView({
                             classId={classId}
                             ascendancy={build.ascendId ?? null}
                             allocation={allocation}
+                            questRewards={build.questRewards}
                             showSearch
                             showPointsCounter
                             frameToken={data ? 1 : 0}

@@ -10,6 +10,7 @@ import type {
     TreeNode,
 } from '@poe2-toolkit/tree-core';
 import { resolveClassId } from '@/lib/classCatalog';
+import { knownQuestRewards } from '@/lib/questRewards';
 import type { TreeSnapshot } from '@/types/tree';
 
 export interface DroppedNode {
@@ -55,13 +56,22 @@ export function migrateTree(
     current: TreeData,
     stored: TreeSnapshot,
 ): TreeMigration {
-    const build = migrateVariantChoices(current, stored);
+    const rewards = knownQuestRewards(current, stored.questRewards ?? []);
+    const build = {
+        ...migrateVariantChoices(current, stored),
+        questRewards: rewards.known,
+    };
     const report: TreeMigrationReport = {
         classMissing: false,
         ascendancyMissing: false,
         unchanged: 0,
         changed: [],
-        removed: [],
+        removed: rewards.unknown.map((id) =>
+            dropped(
+                previous.questRewards?.find(({ skill }) => skill === id),
+                id,
+            ),
+        ),
         disconnected: [],
     };
 
@@ -72,8 +82,8 @@ export function migrateTree(
 
     if (classId === null || startNode === undefined) {
         report.classMissing = true;
-        report.removed = build.allocated.map((id) =>
-            dropped(previous.nodes[id], id),
+        report.removed.push(
+            ...build.allocated.map((id) => dropped(previous.nodes[id], id)),
         );
 
         return { build: withAllocated(build, [], null), report };
@@ -251,5 +261,6 @@ function withAllocated(
         variantChoices: only(build.variantChoices ?? {}),
         jewels: only(build.jewels),
         treeVersion: null,
+        questRewards: build.questRewards,
     };
 }

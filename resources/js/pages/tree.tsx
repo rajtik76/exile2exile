@@ -276,6 +276,8 @@ function TreeEditor({
                             showSearch
                             showPointsCounter
                             onAllocationChange={planner.applyAllocation}
+                            questRewards={planner.allocation?.questRewards}
+                            onQuestRewardsChange={planner.applyQuestRewards}
                             jewelEditing={jewelEditing}
                             onClearBuild={planner.clearBuild}
                             onFullscreenChange={setFullscreen}

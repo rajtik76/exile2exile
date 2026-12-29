@@ -1,4 +1,4 @@
-import { searchNodes } from '@poe2-toolkit/tree-core';
+import { searchNodes, searchQuestRewards } from '@poe2-toolkit/tree-core';
 import type { BuildAllocation, TreeData } from '@poe2-toolkit/tree-core';
 
 /** Shortest node-search query that highlights matches (avoids matching everything). */
@@ -44,7 +44,7 @@ export function compileNodeMatcher(search: string): NodeMatcher | null {
 }
 
 /**
- * Skill ids whose shown name or stat line matches the query - drawn with a ring.
+ * Skill ids of the nodes and quest rewards whose shown name or stat line matches the query - drawn with a ring.
  * Which nodes can match (only those on screen, by what the build shows them as)
  * is tree-core's {@link searchNodes}; this only compiles the query.
  */
@@ -55,5 +55,10 @@ export function searchTreeNodes(
 ): Set<number> {
     const matches = compileNodeMatcher(search);
 
-    return matches && data ? searchNodes(data, matches, allocation) : new Set();
+    return matches && data
+        ? new Set([
+              ...searchNodes(data, matches, allocation),
+              ...searchQuestRewards(data, matches),
+          ])
+        : new Set();
 }

@@ -7,8 +7,8 @@ import { useQuestRewards } from '@/lib/tooltipData';
 const SHOWN = 5;
 
 /**
- * The passives quests granted the character, which are not on the tree: each by name with
- * what it gives. One the tree data does not know is left out; with none, nothing shows.
+ * The passives quests granted the character, beside the ring of the tree that draws them:
+ * each by name with what it gives. One the tree data does not know is left out; with none, nothing shows.
  */
 export default function QuestRewards({
     ids,

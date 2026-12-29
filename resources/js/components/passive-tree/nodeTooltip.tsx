@@ -2,8 +2,13 @@ import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { TooltipData } from '@poe2-toolkit/tooltip-core';
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import type { TooltipPin } from '@poe2-toolkit/tooltip-react';
-import type { JewelInfo, NodeKind, TreeNode } from '@poe2-toolkit/tree-core';
-import { iconKeyFor } from '@poe2-toolkit/tree-react';
+import type {
+    JewelInfo,
+    NodeKind,
+    QuestPassive,
+    TreeNode,
+} from '@poe2-toolkit/tree-core';
+import { iconKeyFor, questRewardIconKeyFor } from '@poe2-toolkit/tree-react';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { X } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -34,10 +39,12 @@ export type AttributePickIcons = Partial<
 export interface VariantPickOption {
     id: number;
     name: string;
+    /** What stands under it in place of the name. */
+    caption?: string;
     icon?: ReferenceSprite;
 }
 
-/** The chooser under an allocated node's tooltip: an attribute, a variant effect or a socket's jewel. */
+/** The chooser under an allocated node's tooltip: an attribute, a variant effect, a quest reward's option or a socket's jewel. */
 export type NodePick =
     | {
           kind: 'attribute';
@@ -53,6 +60,14 @@ export type NodePick =
           value?: number;
           onPick: (effect: number) => void;
           onClear: () => void;
+      }
+    | {
+          kind: 'questReward';
+          options: VariantPickOption[];
+          value?: number;
+          onPick: (option: number) => void;
+          /** Gives the reward back; absent on one not taken. */
+          onClear?: () => void;
       }
     | {
           kind: 'jewel';
@@ -116,6 +131,29 @@ export function variantPickOptions(
     });
 }
 
+/**
+ * The options of a quest reward by the numbers its tooltip lists them under: some share
+ * an icon or even a name.
+ */
+export function questRewardPickOptions(
+    { choices }: QuestPassive,
+    resources: RenderResources | null | undefined,
+): VariantPickOption[] {
+    return choices.map(({ skill, name, icon }, index) => {
+        const sprite =
+            resources && icon
+                ? atlasSprite(resources, questRewardIconKeyFor(icon, true))
+                : null;
+
+        return {
+            id: skill,
+            name: `${index + 1}. ${name}`,
+            caption: String(index + 1),
+            ...(sprite ? { icon: sprite } : {}),
+        };
+    });
+}
+
 const RARITY_TEXT: Record<string, string> = {
     NORMAL: '#d6d6d6',
     MAGIC: '#8888ff',
@@ -155,8 +193,8 @@ export function NodeTooltip({
     tapped = false,
     action,
 }: {
-    /** The node as the build shows it (tree-core's `shownNode`). */
-    node: TreeNode;
+    /** The node as the build shows it (tree-core's `shownNode`), or a quest reward. */
+    node: TreeNode | QuestPassive;
     tooltipData: TooltipData | null;
     pointer: { x: number; y: number };
     stage: HTMLElement | null;
@@ -178,7 +216,12 @@ export function NodeTooltip({
     const tooltip = useMemo(
         () =>
             tooltipData
-                ? buildTooltip({ kind: 'node', node }, tooltipData)
+                ? buildTooltip(
+                      'reward' in node
+                          ? { kind: 'questReward', ...node }
+                          : { kind: 'node', node },
+                      tooltipData,
+                  )
                 : null,
         [node, tooltipData],
     );
@@ -283,7 +326,7 @@ export function NodeTooltip({
                                 <ChoiceSocket
                                     key={option.id}
                                     label={option.name}
-                                    caption={option.name}
+                                    caption={option.caption ?? option.name}
                                     icon={option.icon}
                                     active={pick.value === option.id}
                                     onPick={() => pick.onPick(option.id)}
@@ -291,10 +334,14 @@ export function NodeTooltip({
                             ))}
                         </div>
                     )}
-                    <TooltipButton onClick={pick.onClear}>
-                        <X aria-hidden className="size-3" strokeWidth={2} />
-                        Clear path
-                    </TooltipButton>
+                    {pick.onClear && (
+                        <TooltipButton onClick={pick.onClear}>
+                            <X aria-hidden className="size-3" strokeWidth={2} />
+                            {pick.kind === 'questReward'
+                                ? 'Remove'
+                                : 'Clear path'}
+                        </TooltipButton>
+                    )}
                 </div>
             ) : (
                 allocated && (

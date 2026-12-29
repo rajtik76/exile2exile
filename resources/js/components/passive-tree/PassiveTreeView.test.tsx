@@ -1,6 +1,12 @@
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import type * as TreeReact from '@poe2-toolkit/tree-react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+} from '@testing-library/react';
 import { StrictMode } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -76,6 +82,12 @@ const FIXTURE_DATA = {
             ascendancies: [],
         },
     ],
+    questRewards: [
+        { skill: 40, name: 'Wolf Head', stats: ['+10% to Cold Resistance'] },
+        { skill: 41, name: 'Relics', stats: [] },
+        { skill: 42, name: 'Kabala Relic', stats: ['+1 Slot'], choiceOf: 41 },
+        { skill: 43, name: 'Sun Relic', stats: ['+2 Slots'], choiceOf: 41 },
+    ],
     jewelSlots: [],
     bounds: { min_x: -100, min_y: -100, max_x: 100, max_y: 100 },
 } as unknown as TreeData;
@@ -92,6 +104,10 @@ const TOOLTIP_DATA = {
         pin: { pin: 'P', close: 'C', background: 'B' },
     },
     anointments: {},
+    strings: {
+        PassiveSkillMultiSelectionNodePopupDescription:
+            'Select one option to allocate',
+    },
 };
 
 let tooltipData: typeof TOOLTIP_DATA | null = TOOLTIP_DATA;
@@ -112,6 +128,10 @@ vi.mock('@/lib/useTreeData', () => ({
 
 let latestTreeViewProps: {
     onNodeClick?: (skill: number, screen: { x: number; y: number }) => void;
+    onQuestRewardClick?: (
+        skill: number,
+        screen: { x: number; y: number },
+    ) => void;
     onInteractStart?: () => void;
     onNodeHover?: (skill: number | null) => void;
     centreSprites?: object;
@@ -751,4 +771,77 @@ test('a passive that holds a jewel offers one as a socket does', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a jewel' }));
 
     expect(onEdit).toHaveBeenCalledWith(103);
+});
+
+function renderRewards(questRewards: number[], editable = true) {
+    const onQuestRewardsChange = vi.fn();
+
+    render(
+        <PassiveTreeView
+            editable={editable}
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={{ classId: 0, allocated: [101] }}
+            questRewards={questRewards}
+            onQuestRewardsChange={onQuestRewardsChange}
+        />,
+    );
+
+    const click = (skill: number) =>
+        act(() => {
+            latestTreeViewProps.onQuestRewardClick?.(skill, { x: 0, y: 0 });
+        });
+
+    return { onQuestRewardsChange, click };
+}
+
+test('a click takes a quest reward and gives it back', () => {
+    coarsePointer = false;
+    const taking = renderRewards([42]);
+    taking.click(40);
+    expect(taking.onQuestRewardsChange).toHaveBeenCalledWith([40, 42]);
+
+    cleanup();
+    const giving = renderRewards([40, 42]);
+    giving.click(40);
+    expect(giving.onQuestRewardsChange).toHaveBeenCalledWith([42]);
+});
+
+test('a click on a quest reward with options offers them', () => {
+    coarsePointer = false;
+    const { onQuestRewardsChange, click } = renderRewards([40, 42]);
+
+    click(41);
+    expect(onQuestRewardsChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '2. Sun Relic' }));
+    expect(onQuestRewardsChange).toHaveBeenLastCalledWith([40, 43]);
+
+    click(41);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(onQuestRewardsChange).toHaveBeenLastCalledWith([40]);
+});
+
+test('a tap shows a quest reward before it takes it', () => {
+    const { onQuestRewardsChange, click } = renderRewards([]);
+
+    click(40);
+    expect(screen.getByText('Wolf Head')).toBeTruthy();
+    expect(onQuestRewardsChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allocate' }));
+    expect(onQuestRewardsChange).toHaveBeenCalledWith([40]);
+
+    click(41);
+    fireEvent.click(screen.getByRole('button', { name: '1. Kabala Relic' }));
+    expect(onQuestRewardsChange).toHaveBeenLastCalledWith([42]);
+});
+
+test('a reader only sees what a quest reward is', () => {
+    const { click } = renderRewards([42], false);
+
+    click(41);
+    expect(screen.getByText('Kabala Relic')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Sun Relic/ })).toBeNull();
 });

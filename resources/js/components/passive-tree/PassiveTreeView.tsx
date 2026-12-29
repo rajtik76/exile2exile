@@ -9,6 +9,7 @@ import {
     migrateVariantChoices,
     passiveNode,
     pointUsage,
+    questPassives,
     shownNode,
     toggleAllocationInMode,
     toggleAscendancyAllocation,
@@ -23,6 +24,7 @@ import type {
     AttributeChoice,
     BuildAllocation,
     PointUsage,
+    QuestPassive,
     TreeGraph,
     TreeNode,
     WeaponSet,
@@ -45,6 +47,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { centreSprites } from '@/lib/classCatalog';
+import { toggledQuestRewards } from '@/lib/questRewards';
 import { useTooltipData } from '@/lib/tooltipData';
 import { TREE_VERSION } from '@/lib/tree-scene';
 import { useTreeData } from '@/lib/useTreeData';
@@ -54,6 +57,7 @@ import { searchTreeNodes } from './nodeSearch';
 import {
     attributePickIcons,
     NodeTooltip,
+    questRewardPickOptions,
     variantPickOptions,
 } from './nodeTooltip';
 import type { NodePick } from './nodeTooltip';
@@ -82,6 +86,9 @@ const NO_USAGE: PointUsage = {
 
 /** Stable empty map, so a build with no weapon sets keeps one reference. */
 const EMPTY_WEAPON_SETS: Record<number, WeaponSet> = {};
+
+/** Stable empty list, so a build with no quest rewards keeps one reference. */
+const NO_QUEST_REWARDS: readonly number[] = [];
 
 /** A jewel socket, or a passive that holds one (the Lich's Crystalline Phylactery). */
 const takesJewel = (node: TreeNode | undefined): boolean =>
@@ -179,6 +186,10 @@ interface PlanTreeProps extends SharedTreeProps {
     allocation?: BuildAllocation | null;
     /** Editable only: a node edit produced this next allocation. */
     onAllocationChange?: (next: BuildAllocation) => void;
+    /** The passives quests granted, each the option picked where it offers some. */
+    questRewards?: readonly number[];
+    /** Editable only: a click on a quest reward produced this next list. */
+    onQuestRewardsChange?: (next: number[]) => void;
     /** Editable only: change what an allocated jewel socket holds; its click then offers it. */
     jewelEditing?: JewelEditing;
     /** Editable only: wipe the whole build (every basic, weapon-set and ascendancy node). */
@@ -215,6 +226,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const editable = props.editable;
     const onAllocationChange = props.onAllocationChange;
     const onClearBuild = props.onClearBuild;
+    const questRewards = props.questRewards ?? NO_QUEST_REWARDS;
+    const onQuestRewardsChange = props.onQuestRewardsChange;
     const jewelEditing = editable ? props.jewelEditing : undefined;
 
     /** Nodes whose click opens a chooser once allocated: generic +attribute, 1.0 variant and jewel nodes. */
@@ -248,6 +261,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const budget = data?.points;
 
     const [hovered, setHovered] = useState<number | null>(null);
+    // Apart from the nodes: no path leads to a quest reward, so it has no preview.
+    const [hoveredReward, setHoveredReward] = useState<number | null>(null);
     // Touch surfaces have no hover, so the cursor-following tooltip never fires
     // there (the renderer only reports a hover on pointer move). On a coarse
     // pointer the node detail is driven from taps via {@link tapDetail} instead,
@@ -375,8 +390,10 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         pointer: { x: number; y: number };
     } | null>(null);
 
-    if (pin.held && heldTip === null && hovered !== null && !coarsePointer) {
-        setHeldTip({ skill: hovered, pointer });
+    const pointed = hovered ?? hoveredReward;
+
+    if (pin.held && heldTip === null && pointed !== null && !coarsePointer) {
+        setHeldTip({ skill: pointed, pointer });
     } else if (!pin.held && heldTip !== null) {
         setHeldTip(null);
     }
@@ -388,12 +405,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // The scene, search and tooltips all read the build through this one view.
     const viewAllocation = useMemo<BuildAllocation>(
         () => ({
-            allocated: [],
             ...allocation,
+            // tree-core reads the quest rewards of a build off its allocated ids.
+            allocated: [...(allocation?.allocated ?? []), ...questRewards],
             ...(classId !== null ? { classId } : {}),
             ...(ascendancy ? { ascendId: ascendancy } : {}),
         }),
-        [allocation, classId, ascendancy],
+        [allocation, questRewards, classId, ascendancy],
     );
     const scene = useMemo<Scene | null>(
         () => (data ? buildScene(data, { allocation: viewAllocation }) : null),
@@ -725,7 +743,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
 
     /** The tap tooltip's button label: what {@link confirmTap} would do to the node. */
     const tapActionLabel = (skill: number): string =>
-        !(allocation?.allocated.includes(skill) ?? false)
+        !isTaken(skill)
             ? 'Allocate'
             : hasPicker(data?.nodes[skill])
               ? 'Change'
@@ -857,6 +875,96 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         nodeTappedRef.current = true;
         setTapDetail({ skill, screen });
         setHovered(skill);
+    };
+
+    const questPassiveOf = (skill: number): QuestPassive | undefined =>
+        data
+            ? questPassives(data, viewAllocation).find(
+                  (passive) => passive.skill === skill,
+              )
+            : undefined;
+
+    const toggleQuestReward = (skill: number) => {
+        if (data) {
+            onQuestRewardsChange?.(
+                toggledQuestRewards(data, questRewards, skill),
+            );
+        }
+    };
+
+    /** The options of a quest reward that offers some, or undefined for any other. */
+    const questRewardPick = (skill: number): NodePick | undefined => {
+        const passive = questPassiveOf(skill);
+
+        if (!editable || !passive || passive.choices.length === 0) {
+            return undefined;
+        }
+
+        const close = () => {
+            armedRef.current = null;
+            setTapDetail(null);
+            setPicker(null);
+        };
+
+        return {
+            kind: 'questReward',
+            options: questRewardPickOptions(passive, resources),
+            value: passive.picked?.skill,
+            onPick: (option) => {
+                if (option !== passive.picked?.skill) {
+                    toggleQuestReward(option);
+                }
+
+                close();
+            },
+            onClear: passive.taken
+                ? () => {
+                      toggleQuestReward(skill);
+                      close();
+                  }
+                : undefined,
+        };
+    };
+
+    /**
+     * A quest reward with options opens them, another is taken or given back. On touch the
+     * first tap shows what it is, as on a node, and the options are in that tooltip.
+     */
+    const handleQuestRewardClick = (
+        skill: number,
+        screen: { x: number; y: number },
+    ) => {
+        nodeTappedRef.current = true;
+
+        const hasOptions = Boolean(questPassiveOf(skill)?.choices.length);
+
+        if (coarsePointer && (hasOptions || armedRef.current !== skill)) {
+            armedRef.current = skill;
+            setTapDetail({ skill, screen });
+            setHovered(null);
+            setPicker(null);
+
+            return;
+        }
+
+        armedRef.current = null;
+        setTapDetail(null);
+
+        if (hasOptions) {
+            setPicker({ skill, screen });
+        } else {
+            setPicker(null);
+            toggleQuestReward(skill);
+        }
+    };
+
+    const handleQuestRewardInspect = (
+        skill: number,
+        screen: { x: number; y: number },
+    ) => {
+        nodeTappedRef.current = true;
+        setTapDetail({ skill, screen });
+        setHovered(null);
     };
 
     /* ----------------------------------------------------------- framing */
@@ -1017,16 +1125,28 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // an allocated variant node's pick (its first option until one is chosen).
     const nodeAsShown = (skill: number): TreeNode | null =>
         (data && shownNode(data, skill, viewAllocation)) ?? null;
+    const passiveAsShown = (skill: number): TreeNode | QuestPassive | null =>
+        nodeAsShown(skill) ?? questPassiveOf(skill) ?? null;
+    const isTaken = (skill: number): boolean =>
+        Boolean(
+            allocation?.allocated.includes(skill) ||
+            questPassiveOf(skill)?.taken,
+        );
     // The cursor tooltip's node: the held one while Alt or the pin holds it.
-    const cursorSkill = heldTip?.skill ?? hovered;
-    const cursorNode = cursorSkill !== null ? nodeAsShown(cursorSkill) : null;
+    const cursorSkill = heldTip?.skill ?? pointed;
+    const cursorNode =
+        cursorSkill !== null ? passiveAsShown(cursorSkill) : null;
     const pickerPassive =
         picker && data
             ? passiveNode(data, picker.skill, viewAllocation)
             : undefined;
     const pickerBase = picker && data ? data.nodes[picker.skill] : null;
     // The tap-revealed node (touch), resolved exactly like the hovered one.
-    const tapNode = tapDetail ? nodeAsShown(tapDetail.skill) : null;
+    const tapNode = tapDetail ? passiveAsShown(tapDetail.skill) : null;
+    const tapPick = tapDetail
+        ? (jewelPick(tapDetail.skill) ?? questRewardPick(tapDetail.skill))
+        : undefined;
+    const pickerReward = picker ? questPassiveOf(picker.skill) : undefined;
 
     const zoomBar = (
         <ZoomBar
@@ -1099,7 +1219,9 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     // Wipe the whole build (basic, every weapon set, ascendancy) - shown only
     // while editing once something is allocated.
     const clearBar =
-        editable && onClearBuild && (allocation?.allocated.length ?? 0) > 0 ? (
+        editable &&
+        onClearBuild &&
+        (allocation?.allocated.length ?? 0) + questRewards.length > 0 ? (
             <ClearBuildButton onClear={onClearBuild} />
         ) : null;
 
@@ -1206,6 +1328,14 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                   ? handleNodeInspect
                                   : undefined
                         }
+                        onQuestRewardHover={setHoveredReward}
+                        onQuestRewardClick={
+                            editable
+                                ? handleQuestRewardClick
+                                : coarsePointer
+                                  ? handleQuestRewardInspect
+                                  : undefined
+                        }
                         onInteractStart={
                             editable
                                 ? () => {
@@ -1259,11 +1389,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                             tooltipData={tooltipData}
                             pointer={heldTip?.pointer ?? pointer}
                             stage={stageEl}
-                            allocated={
-                                allocation?.allocated.includes(
-                                    cursorNode.skill,
-                                ) ?? false
-                            }
+                            allocated={isTaken(cursorNode.skill)}
                             jewel={allocation?.jewels?.[cursorNode.skill]}
                             pin={pin}
                         />
@@ -1284,23 +1410,21 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                             tooltipData={tooltipData}
                             pointer={pointer}
                             stage={stageEl}
-                            allocated={
-                                allocation?.allocated.includes(
-                                    tapDetail.skill,
-                                ) ?? false
-                            }
+                            allocated={isTaken(tapDetail.skill)}
                             anchor={tapDetail.screen}
                             jewel={allocation?.jewels?.[tapDetail.skill]}
                             tapped
-                            pick={jewelPick(tapDetail.skill)}
+                            pick={tapPick}
                             action={
-                                editable && !jewelPick(tapDetail.skill)
+                                editable && !tapPick
                                     ? {
                                           label: tapActionLabel(
                                               tapDetail.skill,
                                           ),
                                           onAction: () =>
-                                              confirmTap(
+                                              ('reward' in tapNode
+                                                  ? handleQuestRewardClick
+                                                  : confirmTap)(
                                                   tapDetail.skill,
                                                   tapDetail.screen,
                                               ),
@@ -1309,6 +1433,18 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                             }
                         />
                     )}
+
+                {editable && picker && pickerReward && (
+                    <NodeTooltip
+                        node={pickerReward}
+                        tooltipData={tooltipData}
+                        pointer={pointer}
+                        stage={stageEl}
+                        allocated={pickerReward.taken}
+                        anchor={picker.screen}
+                        pick={questRewardPick(picker.skill)}
+                    />
+                )}
 
                 {editable && picker && pickerPassive && pickerBase && (
                     <NodeTooltip
