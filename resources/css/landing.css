@@ -835,8 +835,9 @@
             margin-inline: max(1.5%, calc((100% - 1396px) / 2));
         }
     }
-    /* Past that they dissolve at their sides, and so do their pictures. */
-    @media (min-width: 1441px) {
+    /* They dissolve at their sides, and so do their pictures. At every width alike: nothing
+       may change its look at once while the window is resized. */
+    @media (min-width: 821px) {
         .band {
             mask-image: linear-gradient(
                 90deg,
@@ -845,10 +846,13 @@
                 transparent
             );
         }
-        /* Whole, not cropped to the height of the window. */
+        /* Of one size: a narrower window only cuts its sides off. */
         .hero-art {
-            inset: 0 0 auto;
+            inset: 0 auto auto 50%;
+            width: 1440px;
+            max-width: none;
             height: auto;
+            translate: -50%;
             mask-image:
                 linear-gradient(90deg, transparent, #000 9% 91%, transparent),
                 linear-gradient(#000 72%, transparent);
