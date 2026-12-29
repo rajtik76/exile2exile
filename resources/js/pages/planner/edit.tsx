@@ -363,9 +363,9 @@ function PlannerEdit({
     };
     // What a PoB import couldn't map, kept until the author dismisses it.
     const [importReport, setImportReport] = useState<ImportReport | null>(null);
-    // Whether the passive tree is currently fullscreen - hides the ScrollToTop
-    // waypoint for the duration, since there's nothing to scroll to while the
-    // tree fills the screen (see `PlannerTree`'s `onFullscreenChange`).
+    // Whether the passive tree is currently fullscreen: its layer then goes over the
+    // phase switcher (z-41) and the masthead, and ScrollToTop is away (see
+    // `PlannerTree`'s `onFullscreenChange`).
     const [treeFullscreen, setTreeFullscreen] = useState(false);
 
     // The tree once its own section has loaded it: reading it here must not start
@@ -784,7 +784,9 @@ function PlannerEdit({
                         <PortraitBackdrop portrait={portrait} />
                     )}
 
-                    <div className="planner-reading relative z-10">
+                    <div
+                        className={`planner-reading relative ${treeFullscreen ? 'z-[50]' : 'z-10'}`}
+                    >
                         {!build.className && alerts}
                         {slug && editToken && (
                             <SavedLinks

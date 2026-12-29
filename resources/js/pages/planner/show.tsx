@@ -119,9 +119,9 @@ export default function PlannerShow({
             preserveScroll: true,
         });
 
-    // Whether the passive tree is currently fullscreen - hides the ScrollToTop
-    // waypoint for the duration, since there's nothing to scroll to while the
-    // tree fills the screen (see `PlannerTree`'s `onFullscreenChange`).
+    // Whether the passive tree is currently fullscreen: its layer then goes over the
+    // phase switcher (z-41) and the masthead, and ScrollToTop is away (see
+    // `PlannerTree`'s `onFullscreenChange`).
     const [treeFullscreen, setTreeFullscreen] = useState(false);
 
     const mode = plan.mode as PlanMode;
@@ -192,7 +192,9 @@ export default function PlannerShow({
 
                         <PortraitBackdrop portrait={portrait} />
 
-                        <div className="planner-reading relative z-10">
+                        <div
+                            className={`planner-reading relative ${treeFullscreen ? 'z-[50]' : 'z-10'}`}
+                        >
                             <PlanHeader
                                 eyebrow="Build guide"
                                 className={build.className}

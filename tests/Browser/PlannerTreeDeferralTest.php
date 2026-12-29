@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\BuildPlan;
 use Database\Seeders\PlanSeeder;
 
 /**
@@ -195,3 +196,26 @@ test('scrolling the passive tree into view loads the tree and all its atlases', 
     $page->assertSee('Notables and keystones')
         ->assertNoJavaScriptErrors();
 });
+
+test('the fullscreen tree covers the phase switcher', function (bool $isEditor) {
+    $plan = BuildPlan::firstWhere('slug', 'build1');
+    $page = visit($isEditor
+        ? route('planner.edit', ['plan' => $plan->slug, 'token' => $plan->edit_token])
+        : route('planner.show', ['plan' => $plan->slug]));
+    $page->script('window.scrollTo({ top: document.body.scrollHeight })');
+
+    // What a click in the middle of the top edge would land on.
+    $isTreeOnTop = 'document.elementFromPoint(innerWidth / 2, 12)?.closest(".fixed") !== null';
+
+    $page->assertPresent('[aria-label^="Phase: "]')
+        ->assertScript($isTreeOnTop, false)
+        ->click('[aria-label="Fullscreen"]')
+        ->assertPresent('[aria-label="Exit fullscreen"]')
+        ->assertScript($isTreeOnTop, true)
+        ->click('[aria-label="Exit fullscreen"]')
+        ->assertScript($isTreeOnTop, false)
+        ->assertNoJavaScriptErrors();
+})->with([
+    'in a guide' => false,
+    'in the editor' => true,
+]);
