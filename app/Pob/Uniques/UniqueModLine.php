@@ -19,8 +19,8 @@ final readonly class UniqueModLine
 
     private const string RANGE = '/\(('.self::NUMBER.')-('.self::NUMBER.')\)/';
 
-    /** A range with the sign PoB renders it by, and the word a negative roll swaps for its antonym. */
-    private const string TOKEN = '/([+-]?)\(('.self::NUMBER.')-('.self::NUMBER.')\)(?:% (increased|reduced|more|less)\b)?/';
+    /** A range with the sign PoB renders it by, and the word a negative roll swaps for its antonym in the game. */
+    private const string TOKEN = '/([+-]?)\(('.self::NUMBER.')-('.self::NUMBER.')\)(?:% (increased|reduced|more|less|faster|slower)\b)?/';
 
     /** @var array<string, string> */
     public const array ANTONYMS = [
@@ -28,7 +28,12 @@ final readonly class UniqueModLine
         'reduced' => 'increased',
         'more' => 'less',
         'less' => 'more',
+        'faster' => 'slower',
+        'slower' => 'faster',
     ];
+
+    /** The words PoB has no antonym of: it writes a negative roll as "-20% faster". */
+    private const array SIGNED = ['faster', 'slower'];
 
     /**
      * @param  list<array{min: float, max: float}>  $rolls
@@ -137,9 +142,9 @@ final readonly class UniqueModLine
             if ($token['word'] !== null) {
                 $flipped = $captures[$cursor++] !== $token['word'];
 
-                // PoB never shows a negative percentage ahead of such a word: it drops
-                // the minus and swaps the word instead.
-                if ($shown < 0) {
+                // PoB never shows a negative percentage ahead of any other such word: it
+                // drops the minus and swaps the word instead.
+                if ($shown < 0 && ! in_array($token['word'], self::SIGNED, true)) {
                     return null;
                 }
 

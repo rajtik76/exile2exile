@@ -12,8 +12,11 @@ namespace App\Pob\GameData;
  */
 final class UniqueModCatalog
 {
-    /** How the id of every Vaal modifier reads: what a page asks for them by, without the data. */
-    public const string VAAL_ID = 'UniqueMutatedVaal';
+    /**
+     * What the id of every Vaal modifier has (UniqueMutatedVaal..., UniqueMutatedUnaffectedByBleed1):
+     * what a page asks for them by, without the data. The tag tells whether one is.
+     */
+    public const string VAAL_ID = 'UniqueMutated';
 
     /** How many of a unique's modifiers a Vaal Cultivation Orb replaces at most. */
     public const int MAX_VAAL = 2;
@@ -99,6 +102,20 @@ final class UniqueModCatalog
             array_map(static fn (array $mod): ?string => $mod['transformedFrom'] ?? null, $this->store->load('ggpk/unique_mods.json')),
             is_string(...),
         )));
+    }
+
+    /**
+     * The modifier a Vaal one is on the other hands, at the top of its range: that of Fists of
+     * Stone for an ordinary one, the ordinary one for theirs. Null for one that has none.
+     *
+     * @return array{id: string, values: list<int|float>}|null
+     */
+    public function vaalTwin(string $id): ?array
+    {
+        $twin = $this->mods([$id])[$id]['transformedFrom'] ?? $this->transformed()[$id] ?? null;
+        $record = $twin === null ? null : $this->mods([$twin])[$twin] ?? null;
+
+        return $record === null ? null : ['id' => $twin, 'values' => array_column($record['rolls'], 'max')];
     }
 
     /**

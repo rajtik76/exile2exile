@@ -43,6 +43,8 @@ beforeEach(function () {
             'UniqueMutatedVaalDamage1' => $mod('damage', '30% increased Fire Damage', -30, 30, ['mutatedunique_vaal']),
             // Worded as one of the unique's own.
             'UniqueMutatedVaalMana1' => $mod('mana', '+(40-60) to maximum Mana', 40, 60, ['mutatedunique_vaal']),
+            'UniqueMutatedUnaffectedByBleed1' => $mod('bleed', 'Unaffected by Bleeding', 1, 1, ['mutatedunique_vaal']),
+            'UniqueMutatedVaalLeech1' => $mod('leech', 'Leech Life 25% faster', -25, 25, ['mutatedunique_vaal']),
             'HandWrapsUniqueMutatedVaalMana1' => $mod('attack', '(15-35)% increased Attack Damage', 15, 35, ['mutatedunique_vaal'], ['generationType' => 'Suffix', 'transformedFrom' => 'UniqueMutatedVaalMana1']),
         ],
     ]);
@@ -60,9 +62,9 @@ beforeEach(function () {
  * @param  list<string>  $lines  as Path of Building writes them
  * @return array<string, mixed>
  */
-function importedVaalGloves(array $lines, string $name = 'Acuity', string $base = 'Stitched Gloves'): array
+function importedVaalGloves(array $lines, string $name = 'Acuity', string $base = 'Stitched Gloves', bool $saysCorrupted = true): array
 {
-    $text = implode("\n", ['Rarity: UNIQUE', $name, $base, 'Implicits: 0', ...$lines, 'Corrupted']);
+    $text = implode("\n", ['Rarity: UNIQUE', $name, $base, 'Implicits: 0', ...$lines, ...($saysCorrupted ? ['Corrupted'] : [])]);
     $xml = '<PathOfBuilding2><Build level="80" className="Witch" ascendClassName="None"/><Skills/><Tree activeSpec="1"><Spec treeVersion="0_5" classId="3" nodes=""/></Tree>'
         .'<Items activeItemSet="1"><Item id="1">'.htmlspecialchars($text).'</Item><ItemSet id="1"><Slot name="Gloves" itemId="1"/></ItemSet></Items></PathOfBuilding2>';
     $gloves = app(PobImport::class)->fromXml($xml)->items[0];
@@ -89,6 +91,7 @@ test('of Vaal modifiers worded alike the item has the one of the range its text 
     'no range' => ['+85 to maximum Energy Shield', 'UniqueMutatedVaalShield1'],
     'past its range' => ['+120 to maximum Energy Shield', 'UniqueMutatedVaalShield1'],
     'below zero, worded the other way around' => ['{range:0.9}(-30-30)% reduced Fire Damage', 'UniqueMutatedVaalDamage1'],
+    'without Vaal in its id' => ['Unaffected by Bleeding', 'UniqueMutatedUnaffectedByBleed1'],
 ]);
 
 test('a Vaal modifier worded as an own one is told by its mark alone', function () {
@@ -123,6 +126,26 @@ test('Fists of Stone have the Vaal modifiers of their own', function () {
         ->and($item['absentLines'])->toBe(['UniqueSpeed1'])
         ->and(array_column(app(IconResolver::class)->itemDefinition($item)['explicits'], 'id'))->toBe(['UniqueLife1', 'UniqueMana1', 'HandWrapsUniqueMutatedVaalMana1']);
 });
+
+test('gloves with a Vaal modifier are corrupted where their text does not say so', function (string $base, string $line) {
+    $item = importedVaalGloves(['+25 to maximum Life', '+50 to maximum Mana', "{mutated}{$line}"], base: $base, saysCorrupted: false);
+
+    expect($item['corrupted'])->toBeTrue()
+        ->and(app(PlanItemRules::class)->errors('gloves', $item))->toBe([]);
+})->with([
+    'Fists of Stone' => ['Fists of Stone', '20% increased Attack Damage'],
+    'their own base' => ['Stitched Gloves', 'Unaffected by Bleeding'],
+]);
+
+test('a leech rate of either sign is read as the game and Path of Building word it', function (string $line, int $value) {
+    expect(importedVaalGloves(['+25 to maximum Life', "{mutated}{$line}"])['uniqueMods'][1])
+        ->toBe(['id' => 'UniqueMutatedVaalLeech1', 'values' => [$value]]);
+})->with([
+    'faster' => ['Leech Life 20% faster', 20],
+    'slower' => ['Leech Life 20% slower', -20],
+    'a range of the other word' => ['{range:0.1}Leech Life (-25-25)% slower', 20],
+    'a range below zero' => ['{range:0.1}Leech Life (-25-25)% faster', -20],
+]);
 
 test('an item copied from the game says which of its modifiers are Vaal ones', function () {
     $item = app(GameItemText::class)->parse(implode("\n", [
@@ -169,3 +192,11 @@ test('a page is given the Vaal modifiers its items have', function () {
     expect(array_keys($map))->toBe(['unique:Acuity', 'vaalMod:UniqueMutatedVaalShield1'])
         ->and($map['vaalMod:UniqueMutatedVaalShield1']['vaalMod']['tagIds'])->toContain('mutatedunique_vaal');
 });
+
+test('a page is given what a Vaal modifier is on Fists of Stone and off them', function (string $id, ?array $twin) {
+    expect(app(IconResolver::class)->resolveReference('vaalMod', $id)['vaalTwin'])->toBe($twin);
+})->with([
+    'on them' => ['UniqueMutatedVaalMana1', ['id' => 'HandWrapsUniqueMutatedVaalMana1', 'values' => [35]]],
+    'off them' => ['HandWrapsUniqueMutatedVaalMana1', ['id' => 'UniqueMutatedVaalMana1', 'values' => [60]]],
+    'the same' => ['UniqueMutatedVaalShield1', null],
+]);

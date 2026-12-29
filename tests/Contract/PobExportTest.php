@@ -11,6 +11,7 @@ use App\Pob\PobImport;
 use App\Pob\Validation\BuildValidator;
 use App\Support\Markdown\RolledMods;
 use App\Support\Planner\ItemLines;
+use App\Support\Planner\PlanItemRules;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobExport\PobExport;
 use App\Support\Planner\PobExport\PobExporter;
@@ -367,7 +368,7 @@ it('marks a Vaal modifier of a unique and keeps which one it is', function (arra
     $export = exportPlan($plan);
     $code = html_entity_decode(app(PobImport::class)->decode($export->code));
 
-    expect(array_values(array_filter(array_column($plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['body']['uniqueMods'], 'id'), static fn (string $id): bool => str_contains($id, 'MutatedVaal'))))->toBe($ids);
+    expect(array_values(array_filter(array_column($plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['body']['uniqueMods'], 'id'), static fn (string $id): bool => str_contains($id, 'UniqueMutated'))))->toBe($ids);
 
     foreach ($exported as $line) {
         expect($code)->toContain($line);
@@ -385,9 +386,33 @@ it('marks a Vaal modifier of a unique and keeps which one it is', function (arra
         ['{mutated}{range:0.25}(-30-30)% increased Cost Efficiency'],
         ['UniqueMutatedVaalSkillCostEfficiency1'],
     ],
+    'a roll below zero of a word Path of Building does not turn around' => [
+        ['{range:0.66}(200-300)% increased Energy Shield', '{mutated}{range:0.9}Leech Life (-25-25)% slower'],
+        ['{mutated}{range:0.1}Leech Life (-25-25)% faster'],
+        ['UniqueMutatedVaalIncreasedLifeLeechRate'],
+    ],
+    'without Vaal in its id' => [
+        ['{range:0.66}(200-300)% increased Energy Shield', '{mutated}Unaffected by Bleeding'],
+        ['{mutated}Unaffected by Bleeding'],
+        ['UniqueMutatedUnaffectedByBleed1'],
+    ],
     'a roll past its range' => [
         ['{range:0.66}(200-300)% increased Energy Shield', '{mutated}+900 to Armour'],
         ['{mutated}+900 to Armour'],
         ['UniqueMutatedVaalLocalPhysicalDamageReductionRating'],
     ],
 ]);
+
+it('keeps the Vaal modifier of gloves worn as Fists of Stone, whose text does not say they are corrupted', function () {
+    $twin = app(IconResolver::class)->vaalMods(true)['HandWrapsUniqueMutatedVaalBleedMagnitude'];
+    $body = implode("\n", ['Rarity: UNIQUE', 'Snakebite', 'Fists of Stone', 'Item Level: 82', 'Implicits: 2', 'Has +3 to Evasion Rating per 2 player levels', 'Has +1 to maximum Energy Shield per 2 player levels', '+12% to Chaos Resistance', '+1% to Maximum Chaos Resistance', '{mutated}{range:0.5}'.$twin['stats'][0]]);
+    $xml = '<PathOfBuilding2><Build level="80" className="Monk" /><Tree activeSpec="1"><Spec classId="1" treeVersion="1_0" nodes="" /></Tree><Skills />'
+        ."<Items activeItemSet=\"1\"><Item id=\"1\">{$body}</Item><ItemSet id=\"1\"><Slot name=\"Gloves\" itemId=\"1\" /></ItemSet></Items></PathOfBuilding2>";
+    $plan = PlanSchema::canonicalize(app(PobPlanMapper::class)->map(app(PobImport::class)->fromXml($xml)));
+    $gloves = $plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['gloves'];
+
+    expect($gloves['corrupted'])->toBeTrue()
+        ->and(array_column($gloves['uniqueMods'], 'id'))->toContain('HandWrapsUniqueMutatedVaalBleedMagnitude')
+        ->and(app(PlanItemRules::class)->errors('gloves', $gloves))->toBe([])
+        ->and(planOfCode(exportPlan($plan)->code)['sections'])->toBe($plan['sections']);
+});

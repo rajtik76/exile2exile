@@ -79,6 +79,8 @@ export interface PlanReference {
     enchant?: UniqueModRecord;
     /** A Vaal modifier's mod, as mod-extractor writes it. */
     vaalMod?: UniqueModRecord;
+    /** What a Vaal modifier is on Fists of Stone, or off them, at the top of its range; null for one that has no such. */
+    vaalTwin?: { id: string; values: number[] } | null;
     /** The gems a unique's definition's skill lines name, by gem-extractor's key. */
     gems?: Record<string, TooltipSkillGem>;
     /** The bases a unique's options put it on (its definition's first), as tooltip-core and item-core read them. */

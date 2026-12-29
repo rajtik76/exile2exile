@@ -238,6 +238,35 @@ test.each([
     expect(uniqueRows(item, reference).map((row) => row.id)).toEqual(ids);
 });
 
+test('a Vaal modifier of transformed gloves is after the modifier it follows', () => {
+    const id = 'HandWrapsUniqueMutatedVaalMana';
+    const item = {
+        ...fixedVest([]),
+        base: { type: 'unique' as const, id: 'Caress' },
+        wornAs: 'Fists of Stone',
+        corrupted: true,
+        uniqueMods: [
+            { id: 'HandWrapsSpeed', values: [7] },
+            { id, values: [20] },
+        ],
+    };
+    const gloves = itemReference(item, {
+        [refKey('unique', 'Caress')]: CARESS,
+        [refKey('vaalMod', id)]: {
+            type: 'vaalMod',
+            id,
+            name: id,
+            vaalMod: rolled('(15-35)% increased Attack Damage', 15, 35, [
+                'mutatedunique_vaal',
+            ]),
+        } as PlanReference,
+    });
+
+    expect(
+        uniqueInstance(item, uniqueData(gloves, {}, item)!)?.explicits,
+    ).toEqual(item.uniqueMods);
+});
+
 test('a Vaal modifier not loaded yet leaves the rest of its unique', () => {
     const item = tether(
         ['UniqueMutatedVaalArmour', 'Mana', 'Spirit'],

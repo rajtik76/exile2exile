@@ -5,9 +5,12 @@ import { itemRarity } from '@/lib/itemRarity';
 import type { MagicCaps } from '@/lib/itemRarity';
 import { marksOf } from '@/lib/modMarks';
 import { jewelItem } from '@/lib/paperdoll';
-import type { PlanReference } from '@/lib/planReferences';
+import { refKey } from '@/lib/planReferences';
+import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import {
+    instanceUniqueMods,
     uniqueData,
+    uniqueInstance,
     vaalModIds,
     validPicks,
     wornDefinition,
@@ -182,20 +185,67 @@ export function withPicks(
     return withOwnMods(
         { ...item, picks: validPicks(definition, picks) },
         reference,
-        // No option of the unique's own: they stay with any.
-        vaalModIds(item).filter(
-            (id) => !definition.explicits.some((line) => line.id === id),
-        ),
+        addedVaalIds(item, definition),
     );
 }
 
-/** The unique on the base it turns into on a Martial Artist, or on its own (`undefined`). */
+/** The item's Vaal modifiers that are no option of the unique's own: they stay with any. */
+function addedVaalIds(
+    item: ItemPlan,
+    definition: NonNullable<PlanReference['definition']>,
+): string[] {
+    return vaalModIds(item).filter(
+        (id) => !definition.explicits.some((line) => line.id === id),
+    );
+}
+
+/**
+ * The unique on the base it turns into on a Martial Artist, or on its own (`undefined`). Its
+ * Vaal modifiers turn with it, each staying after the modifier it follows.
+ */
 export function withWornAs(
     item: ItemPlan,
     wornAs: string | undefined,
     reference: PlanReference | undefined,
+    map: ReferenceMap,
 ): ItemPlan {
-    return withOwnMods({ ...item, wornAs }, reference);
+    const worn = { ...item, wornAs };
+    const vaal = reference?.definition
+        ? addedVaalIds(item, reference.definition)
+        : [];
+
+    if (vaal.length === 0 || !item.wornAs === !wornAs) {
+        return withOwnMods(worn, reference, vaal);
+    }
+
+    const data = uniqueData(reference, {}, { absentLines: item.absentLines });
+    const instance = data && uniqueInstance({ ...worn, uniqueMods: [] }, data);
+    const own = instance ? instanceUniqueMods(instance) : [];
+    const mods = Object.entries(reference?.uniqueMods ?? {});
+
+    return {
+        ...worn,
+        uniqueMods: item.uniqueMods.flatMap((mod) => {
+            if (vaal.includes(mod.id)) {
+                return [map[refKey('vaalMod', mod.id)]?.vaalTwin ?? mod];
+            }
+
+            const twin = wornAs
+                ? mods.find(
+                      ([, { transformedFrom }]) => transformedFrom === mod.id,
+                  )?.[0]
+                : reference?.uniqueMods?.[mod.id]?.transformedFrom;
+            const turned = own.find(({ id }) => id === (twin ?? mod.id));
+
+            if (!turned) {
+                return [];
+            }
+
+            return twin
+                ? [{ id: turned.id, values: [...turned.values] }]
+                : [mod];
+        }),
+    };
 }
 
 /** The unique with the values of the mods it has alone: not those it had at other options, or on another base. */

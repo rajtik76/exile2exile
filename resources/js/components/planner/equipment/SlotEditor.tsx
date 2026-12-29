@@ -877,6 +877,7 @@ export default function SlotEditor({
                                                     event.target.value ||
                                                         undefined,
                                                     reference,
+                                                    map,
                                                 ),
                                             )
                                         }

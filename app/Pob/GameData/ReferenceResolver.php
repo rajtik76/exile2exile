@@ -17,7 +17,7 @@ use App\Pob\TextSearch;
  * @phpstan-import-type JewelLimit from JewelLimits
  * @phpstan-import-type TooltipItem from ItemCatalog
  *
- * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, variant?: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, passives?: array<int, array{name: string}>, gems?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, jewelLimit?: JewelLimit|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item?: TooltipItem|null, implicitMods?: array<string, ImplicitMod>, node?: array<string, mixed>, enchant?: array<string, mixed>, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
+ * @phpstan-type ReferenceEntry array{type: string, id: string, name: string, icon: ?string, category: ?string, variant?: ?string, color: ?string, tags: list<string>, tooltip: ?string, flavour: ?string, twoHanded: bool, implicits: list<string>, definition?: array<string, mixed>|null, uniqueMods?: array<string, array<string, mixed>>, passives?: array<int, array{name: string}>, gems?: array<string, array<string, mixed>>, baseItems?: array<string, array<string, mixed>>, uniqueItem?: array<string, mixed>|null, jewelLimit?: JewelLimit|null, baseType?: ?string, armour?: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon?: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit?: int, itemClass?: ?string, sprite: array{url: string, x: int, y: int, w: int, h: int, sheetW: int, sheetH: int}|null, item?: TooltipItem|null, implicitMods?: array<string, ImplicitMod>, node?: array<string, mixed>, enchant?: array<string, mixed>, vaalMod?: array<string, mixed>, vaalTwin?: array{id: string, values: list<int|float>}|null, gem?: array<string, mixed>|null, scaling?: GemScaling|null, requirement?: array{levels: array<int, array{requiredLevel: int, str: int, dex: int, int: int}>}|null, levelRequirement?: ?int, augment?: array<string, mixed>|null}
  */
 final readonly class ReferenceResolver
 {
@@ -176,7 +176,7 @@ final readonly class ReferenceResolver
                 ? self::plainReference('enchant', $id, implode("\n", $record['stats'])) + ['enchant' => $record]
                 : null,
             'vaalMod' => UniqueModCatalog::isVaal($record = $this->uniqueMods->mods([$id])[$id] ?? [])
-                ? self::plainReference('vaalMod', $id, implode("\n", $record['stats'])) + ['vaalMod' => $record]
+                ? self::plainReference('vaalMod', $id, implode("\n", $record['stats'])) + ['vaalMod' => $record, 'vaalTwin' => $this->uniqueMods->vaalTwin($id)]
                 : null,
             'passive' => ($name = $this->enchants->passive((int) $id)) !== null
                 ? self::plainReference('passive', $id, $name)

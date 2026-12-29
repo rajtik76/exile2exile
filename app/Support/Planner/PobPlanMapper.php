@@ -622,7 +622,7 @@ final class PobPlanMapper
             // canonical unique name), so it never duplicates as a redundant subtitle;
             // canonicalize() trims/caps this before storage.
             'name' => $item->name,
-            'corrupted' => $item->corrupted || ($isTransformed && $this->showsCorruption($enchants['enchants'], [...$stats, ...$uniqueMods['mods']])),
+            'corrupted' => $item->corrupted || $vaal !== [] || ($isTransformed && $this->showsCorruption($enchants['enchants'], [...$stats, ...$uniqueMods['mods']])),
             ...($wornAs === null ? [] : ['wornAs' => $wornAs]),
             'sanctified' => $item->sanctified,
             // The PoB export's "Item Level:" line; canonicalize() clamps it to 1..100.

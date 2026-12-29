@@ -48,8 +48,8 @@ export type UniqueData = ItemInstanceData & {
 /** Matches a `(min-max)` range, decimal-capable. */
 const RANGE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
 
-/** How the id of every Vaal modifier reads: what a page asks for them by, before it has the data. */
-const VAAL_ID = 'UniqueMutatedVaal';
+/** What the id of every Vaal modifier has: what a page asks for them by, before it has the data. */
+const VAAL_ID = 'UniqueMutated';
 
 /** The ids of the modifiers a Vaal Cultivation Orb put on an item. */
 export function vaalModIds(item: Pick<ItemPlan, 'uniqueMods'>): string[] {
@@ -85,7 +85,8 @@ export function itemReference(
 
 /**
  * A definition's explicits with the Vaal modifiers of the item among them, each after the
- * modifier the plan has before it.
+ * modifier the plan has before it. The plan of transformed gloves names the transformed one
+ * of a line, which is not transformed yet here.
  */
 function withVaalLines(
     explicits: readonly DefinitionLine[],
@@ -106,8 +107,9 @@ function withVaalLines(
         }
 
         const previous = itemMods[index - 1]?.id;
+        const ordinary = previous && mods[previous]?.transformedFrom;
         const after = lines.findLastIndex(
-            (line) => previous !== undefined && line.id === previous,
+            (line) => line.id && [previous, ordinary].includes(line.id),
         );
 
         lines.splice(after + 1, 0, { id });

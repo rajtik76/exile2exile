@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { emptyItem } from '@/components/planner/equipment/displayItem';
 import { CARESS } from '@/components/planner/transformedGloves.fixture';
 import { UNKNOWN_ITEM } from '@/lib/itemTooltip';
+import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import type { ItemMod, ItemPlan } from '@/types/planner';
 import {
@@ -347,7 +348,7 @@ test('gloves turned into Fists of Stone and back start on the mods they have the
         base: { type: 'unique', id: 'Caress' },
         uniqueMods: [{ id: 'Speed', values: [12] }],
     });
-    const worn = withWornAs(own, 'Fists of Stone', CARESS);
+    const worn = withWornAs(own, 'Fists of Stone', CARESS, {});
 
     expect(worn).toMatchObject({ wornAs: 'Fists of Stone', uniqueMods: [] });
     expect(
@@ -355,10 +356,53 @@ test('gloves turned into Fists of Stone and back start on the mods they have the
             { ...worn, uniqueMods: [{ id: 'HandWrapsSpeed', values: [7] }] },
             undefined,
             CARESS,
+            {},
         ),
     ).toMatchObject({ wornAs: undefined, uniqueMods: [] });
     // Another item is worn as it is.
     expect(withBasePicked(worn, reference()).wornAs).toBeUndefined();
+});
+
+test('Vaal modifiers turn with their gloves, each in its place', () => {
+    const vaal = (id: string, vaalTwin: PlanReference['vaalTwin']) => ({
+        [refKey('vaalMod', id)]: reference({ type: 'vaalMod', id, vaalTwin }),
+    });
+    const map = {
+        ...vaal('UniqueMutatedVaalMana', {
+            id: 'HandWrapsUniqueMutatedVaalMana',
+            values: [35],
+        }),
+        ...vaal('HandWrapsUniqueMutatedVaalMana', {
+            id: 'UniqueMutatedVaalMana',
+            values: [60],
+        }),
+        ...vaal('UniqueMutatedVaalLife', null),
+    };
+    const own = item({
+        rarity: 'unique',
+        base: { type: 'unique', id: 'Caress' },
+        absentLines: ['Life', 'Mana'],
+        uniqueMods: [
+            { id: 'UniqueMutatedVaalLife', values: [5] },
+            { id: 'Speed', values: [12] },
+            { id: 'UniqueMutatedVaalMana', values: [50] },
+        ],
+    });
+    const worn = withWornAs(own, 'Fists of Stone', CARESS, map);
+
+    expect(worn).toMatchObject({
+        absentLines: own.absentLines,
+        uniqueMods: [
+            { id: 'UniqueMutatedVaalLife', values: [5] },
+            { id: 'HandWrapsSpeed', values: [8] },
+            { id: 'HandWrapsUniqueMutatedVaalMana', values: [35] },
+        ],
+    });
+    expect(withWornAs(worn, undefined, CARESS, map).uniqueMods).toEqual([
+        { id: 'UniqueMutatedVaalLife', values: [5] },
+        { id: 'Speed', values: [15] },
+        { id: 'UniqueMutatedVaalMana', values: [60] },
+    ]);
 });
 
 test('a jewel goes in its socket by index, and taking out the last drops the trailing empty sockets', () => {
