@@ -6,11 +6,17 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\PobImport;
 use App\Services\ArchivedCatalogues;
+use App\Support\Markdown\EquipmentMarkdown;
+use App\Support\Markdown\ReferenceText;
+use App\Support\Markdown\RolledMods;
+use App\Support\Planner\ItemLines;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanItemRules;
+use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
+use App\Support\Planner\ShownItemLines;
 use App\Support\Planner\TreeJewelText;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeIndex;
@@ -572,6 +578,16 @@ it('finds the rolls behind resistances raised by a modifier of modifiers', funct
         ->and($stats['FireResist4'])->toMatchArray(['desecrated' => true])->not->toHaveKey('shown')
         ->and($stats['AlloyEffectOfResistanceMods1'])->toMatchArray(['crafted' => true])
         ->and(app(PlanItemRules::class)->errors('belt', $belt))->toBe([]);
+});
+
+it('lists the raised values of an item in the build as text', function () {
+    $belt = resistanceBelt("Item Level: 82\nImplicits: 0\n+121 to maximum Life\n+52% to Cold Resistance\n{desecrated}+28% to Fire Resistance\n29% increased Explicit Resistance Modifier magnitudes");
+    $icons = app(IconResolver::class);
+    $lines = new ItemLines($icons, RolledMods::of([['belt' => $belt]], $icons));
+    $text = new EquipmentMarkdown($icons, new ReferenceText($icons), $lines, new ShownItemLines($icons, app(ModCatalogue::class), $lines))
+        ->render(PlanItemSchema::canonicalSlots(['belt' => $belt]));
+
+    expect($text)->toContain('- +52% to Cold Resistance', '- +28% to Fire Resistance (desecrated)', '- +121 to maximum Life', '- 29% increased Explicit Resistance');
 });
 
 it('takes a Catalyst and a modifier of modifiers off together', function () {

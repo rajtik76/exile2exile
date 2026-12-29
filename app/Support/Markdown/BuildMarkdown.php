@@ -7,11 +7,13 @@ namespace App\Support\Markdown;
 use App\Models\BuildPlan;
 use App\Models\SharedTree;
 use App\Pob\IconResolver;
+use App\Pob\ModCatalogue;
 use App\Services\ArchivedGameData;
 use App\Support\GameEra;
 use App\Support\Planner\GemValues;
 use App\Support\Planner\ItemLines;
 use App\Support\Planner\PlanSchema;
+use App\Support\Planner\ShownItemLines;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeIndex;
@@ -31,6 +33,7 @@ final readonly class BuildMarkdown
         private GameEra $eras,
         private ArchivedGameData $archives,
         private IconResolver $icons,
+        private ModCatalogue $mods,
         private ClassCatalog $classes,
         private TreeIndex $tree,
     ) {}
@@ -67,7 +70,8 @@ final readonly class BuildMarkdown
             ? [['id' => PlanSchema::SINGLE_KEY, 'label' => 'Build']]
             : $data['tabs'];
         $slots = array_map(static fn (array $phase): array => $data['sections'][$phase['id']]['items']['slots'], $phases);
-        $equipment = new EquipmentMarkdown($catalogues['icons'], $references, new ItemLines($catalogues['icons'], RolledMods::of($slots, $catalogues['icons'])));
+        $lines = new ItemLines($catalogues['icons'], RolledMods::of($slots, $catalogues['icons']));
+        $equipment = new EquipmentMarkdown($catalogues['icons'], $references, $lines, new ShownItemLines($catalogues['icons'], $catalogues['mods'], $lines));
 
         foreach ($phases as $phase) {
             $section = $data['sections'][$phase['id']];
@@ -115,17 +119,17 @@ final readonly class BuildMarkdown
     /**
      * The game data a build of the patch is named by, or null when its era has none.
      *
-     * @return array{icons: IconResolver, classes: ClassCatalog, tree: TreeIndex}|null
+     * @return array{icons: IconResolver, mods: ModCatalogue, classes: ClassCatalog, tree: TreeIndex}|null
      */
     private function catalogues(string $gamePatch): ?array
     {
         if ($this->eras->isLive($gamePatch)) {
-            return ['icons' => $this->icons, 'classes' => $this->classes, 'tree' => $this->tree];
+            return ['icons' => $this->icons, 'mods' => $this->mods, 'classes' => $this->classes, 'tree' => $this->tree];
         }
 
         $archive = $this->archives->forPatch($gamePatch);
 
-        return $archive === null ? null : ['icons' => $archive->icons, 'classes' => $archive->classes, 'tree' => $archive->tree];
+        return $archive === null ? null : ['icons' => $archive->icons, 'mods' => $archive->mods, 'classes' => $archive->classes, 'tree' => $archive->tree];
     }
 
     private function facts(?string $className, ?string $ascendancy, string $gamePatch, string $url): string

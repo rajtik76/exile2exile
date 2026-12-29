@@ -10,6 +10,7 @@ use App\Pob\Data\Gem;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
+use App\Support\Markdown\RolledMods;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\Matching\EnchantMatcher;
 use App\Support\Planner\Matching\ModLineText;
@@ -328,6 +329,10 @@ final class PobPlanMapper
             // An option no line of the jewel shows would be a modifier it does not have.
             if ($item !== null && ! $this->uniqueMatcher->hasOpenOption($item)) {
                 $jewels[$node]['item'] = $item;
+
+                if (isset($jewels[$node]['mods'])) {
+                    $jewels[$node]['mods'] = $this->shownLines($item) ?? $jewels[$node]['mods'];
+                }
             }
         }
 
@@ -745,6 +750,22 @@ final class PobPlanMapper
         );
 
         return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];
+    }
+
+    /**
+     * The lines of a jewel whose modifiers something raises, null for any other: it shows its
+     * own already.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<string>|null
+     */
+    private function shownLines(array $item): ?array
+    {
+        $lines = new ShownItemLines($this->icons, $this->mods, new ItemLines($this->icons, RolledMods::of([['jewel' => $item]], $this->icons)));
+
+        return $lines->isRaised($item)
+            ? explode("\n", implode("\n", [...$lines->implicits($item), ...$lines->uniqueExplicits($item), ...$lines->stats($item)]))
+            : null;
     }
 
     /**

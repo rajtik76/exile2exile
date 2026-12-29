@@ -8,6 +8,7 @@ use App\Pob\IconResolver;
 use App\Support\Planner\ItemLines;
 use App\Support\Planner\ModMarks;
 use App\Support\Planner\PlanItemSchema;
+use App\Support\Planner\ShownItemLines;
 use Illuminate\Support\Str;
 
 /**
@@ -42,7 +43,7 @@ final readonly class EquipmentMarkdown
         'block' => 'Block chance',
     ];
 
-    public function __construct(private IconResolver $icons, private ReferenceText $references, private ItemLines $lines) {}
+    public function __construct(private IconResolver $icons, private ReferenceText $references, private ItemLines $lines, private ShownItemLines $shown) {}
 
     /**
      * @param  array<string, array<string, mixed>>  $slots  see {@see PlanItemSchema::canonicalSlots()}
@@ -76,8 +77,8 @@ final readonly class EquipmentMarkdown
         $lines = [
             ...$this->properties($item),
             ...array_map(static fn (string $line): string => "{$line} (enchantment)", $this->lines->enchants($item)),
-            ...($isUnique ? $this->uniqueLines($item) : self::implicit($this->lines->implicits($item))),
-            ...array_map(self::stat(...), $item['stats']),
+            ...($isUnique ? $this->uniqueLines($item) : self::implicit($this->shown->implicits($item))),
+            ...array_map(self::stat(...), $this->shown->stats($item), $item['stats']),
             ...$this->runes($item['sockets']),
             ...$this->jewels($item['jewels']),
         ];
@@ -127,8 +128,8 @@ final readonly class EquipmentMarkdown
 
         return [
             ...self::picked($definition, $item['picks']),
-            ...self::implicit($this->lines->implicits($item)),
-            ...$this->lines->uniqueExplicits($item),
+            ...self::implicit($this->shown->implicits($item)),
+            ...$this->shown->uniqueExplicits($item),
         ];
     }
 
@@ -189,22 +190,22 @@ final readonly class EquipmentMarkdown
         return array_map(
             fn (array $jewel): string => implode(': ', array_filter([
                 "Socketed jewel {$this->references->name($jewel['base'])} ({$jewel['rarity']}".(isset($jewel['corrupted']) ? ', corrupted' : '').')',
-                implode('; ', array_map(self::stat(...), $jewel['stats'])),
+                implode('; ', array_map(self::stat(...), $this->shown->stats($jewel), $jewel['stats'])),
             ])),
             array_values(array_filter($jewels)),
         );
     }
 
     /**
-     * A modifier's line, its marks after it ("(fractured)").
+     * A modifier's lines as the item shows them, its marks after them ("(fractured)").
      *
      * @param  array<string, mixed>  $stat
      */
-    private static function stat(array $stat): string
+    private static function stat(string $text, array $stat): string
     {
         $marks = array_keys(ModMarks::of($stat));
 
-        return $stat['text'].($marks === [] ? '' : ' ('.implode(', ', $marks).')');
+        return $text.($marks === [] ? '' : ' ('.implode(', ', $marks).')');
     }
 
     /**
