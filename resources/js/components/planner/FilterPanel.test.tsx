@@ -45,52 +45,44 @@ const downloadHref = (): string =>
         .getByRole('link', { name: 'Download filter' })
         .getAttribute('href') ?? '';
 
-test('unchecking a category in Custom adds it to the download URL', () => {
-    renderPanel();
+const open = (field: RegExp): void => {
+    fireEvent.keyDown(screen.getByRole('button', { name: field }), {
+        key: 'Enter',
+    });
+};
 
-    // No off param before Custom opens.
+const GOLD = 'Gold (small & medium piles)';
+
+test('a category turned off is left out of the download, and the menu stays for another', () => {
+    renderPanel();
     expect(downloadHref()).not.toContain('off=');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
-    fireEvent.click(
-        screen.getByLabelText('Gold (small & medium piles)', { exact: false }),
-    );
+    open(/^Categories: All shown/);
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: GOLD }));
 
     expect(downloadHref()).toContain('off=gold-piles');
     expect(screen.getByText('1 hidden')).toBeTruthy();
-});
-
-test('closing Custom keeps the picks but drops them from the URL', () => {
-    renderPanel();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
-    fireEvent.click(
-        screen.getByLabelText('Gold (small & medium piles)', { exact: false }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
-
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: GOLD }));
     expect(downloadHref()).not.toContain('off=');
 });
 
 test('only the categories of the chosen strictness are listed, and stale picks leave the URL', () => {
     renderPanel();
+    open(/^Categories/);
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: GOLD }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    // The strictest level has no gold blocks left: the pick no longer reaches the URL.
+    open(/^Strictness: Regular/);
     fireEvent.click(
-        screen.getByLabelText('Gold (small & medium piles)', { exact: false }),
+        screen.getByRole('menuitemradio', { name: 'Uber-plus strict' }),
     );
-
-    // The strictest level has no gold blocks left: the checkbox disappears and the
-    // pick no longer reaches the URL.
-    fireEvent.click(screen.getByRole('button', { name: 'Uber-plus strict' }));
-    expect(
-        screen.queryByLabelText('Gold (small & medium piles)', {
-            exact: false,
-        }),
-    ).toBeNull();
     expect(downloadHref()).not.toContain('off=');
+    expect(downloadHref()).toContain('strictness=6-uber-plus-strict');
+    expect(screen.getByText('All shown')).toBeTruthy();
 
     // Back on a permissive level the pick transparently returns.
-    fireEvent.click(screen.getByRole('button', { name: 'Regular' }));
+    open(/^Strictness/);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Regular' }));
     expect(downloadHref()).toContain('off=gold-piles');
 });

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import FilterPreview from '@/components/planner/FilterPreview';
+import { MenuChecks, MenuSelect } from '@/components/planner/ui/Menu';
 import { Panel } from '@/components/planner/ui/Panel';
-import { LABEL_CLASS } from '@/components/planner/ui/Text';
-import Button, { buttonClass, SegmentedControl } from '@/components/ui/button';
+import { buttonClass } from '@/components/ui/button';
 import { track } from '@/lib/analytics';
 
 export type FilterThemePayload = {
@@ -21,9 +21,6 @@ export type FilterCategoryPayload = {
     value: string;
     label: string;
 };
-
-// NeverSink ships seven strictness levels, 0 (soft) through 6 (uber-plus).
-const STRICTNESS_STEPS = 7;
 
 /**
  * Downloads an in-game loot filter for this build: the build-aware overlay (bases and mods
@@ -49,7 +46,6 @@ export default function FilterPanel({
 }) {
     const [theme, setTheme] = useState(themes[0]?.value ?? 'default');
     const [level, setLevel] = useState(strictness[1]?.value ?? '1-regular');
-    const [custom, setCustom] = useState(false);
     const [hidden, setHidden] = useState<string[]>([]);
 
     const toggleCategory = (value: string) =>
@@ -71,153 +67,57 @@ export default function FilterPanel({
     // Only the categories this strictness level can still toggle; picks for categories the
     // level no longer has are kept in state but dropped from the URL.
     const availableCategories = categories[activeLevel.value] ?? [];
-    const off = custom
-        ? hidden.filter((value) =>
-              availableCategories.some((item) => item.value === value),
-          )
-        : [];
+    const off = hidden.filter((value) =>
+        availableCategories.some((item) => item.value === value),
+    );
     const downloadUrl =
         `/filter/build/${buildSlug}?theme=${activeTheme.value}&strictness=${activeLevel.value}` +
         (phase ? `&phase=${encodeURIComponent(phase)}` : '') +
         (off.length > 0 ? `&off=${encodeURIComponent(off.join(','))}` : '');
 
     return (
-        <Panel title="Loot filter" collapsible className={className}>
-            <div className="flex flex-col gap-4">
-                <p className="pl-text-sm text-[var(--pl-muted)]">
-                    Download an in-game loot filter that highlights valuable
-                    currency and uniques, tiered by live prices, plus the bases
-                    and modifiers your build wants. Pick a colour theme and how
-                    strict to be.
-                </p>
-
-                {/* Theme picker */}
-                <div className="flex flex-col gap-1.5">
-                    <span className={LABEL_CLASS}>Theme</span>
-                    <div className="flex flex-wrap gap-2">
-                        {themes.map((item) => (
-                            <Button
-                                key={item.value}
-                                size="sm"
-                                active={item.value === theme}
-                                onClick={() => setTheme(item.value)}
-                            >
-                                <span
-                                    className="size-3 rounded-full ring-1 ring-black/40"
-                                    style={{ background: item.swatch }}
-                                />
-                                {item.label}
-                            </Button>
-                        ))}
+        <Panel
+            title="Loot filter"
+            collapsible
+            overflowVisible
+            className={className}
+            aside={
+                <div className="flex flex-col max-lg:mt-3 lg:pt-1">
+                    <p className="mb-6 text-[17px] leading-[1.45] text-[#d9cdbd]">
+                        Highlights valuable drops by live prices, and the bases
+                        and modifiers this build wants.
+                    </p>
+                    <div className="grid gap-x-8 gap-y-5 sm:max-lg:grid-cols-3">
+                        <Field label="Theme">
+                            <MenuSelect
+                                label="Theme"
+                                value={theme}
+                                options={themes}
+                                onChange={setTheme}
+                            />
+                        </Field>
+                        <Field label="Strictness">
+                            <MenuSelect
+                                label="Strictness"
+                                value={level}
+                                options={strictness}
+                                onChange={setLevel}
+                            />
+                        </Field>
+                        <Field label="Categories">
+                            <MenuChecks
+                                label="Categories"
+                                summary={
+                                    off.length === 0
+                                        ? 'All shown'
+                                        : `${off.length} hidden`
+                                }
+                                options={availableCategories}
+                                isOn={(value) => !hidden.includes(value)}
+                                onToggle={toggleCategory}
+                            />
+                        </Field>
                     </div>
-                </div>
-
-                {/* Strictness picker */}
-                <div className="flex flex-col gap-1.5">
-                    <span className={LABEL_CLASS}>Strictness</span>
-                    <div className="flex flex-wrap items-center gap-3">
-                        <SegmentedControl
-                            value={level}
-                            onChange={setLevel}
-                            options={strictness.map((item) => ({
-                                value: item.value,
-                                label: item.label,
-                                title: `NeverSink ${item.label}`,
-                            }))}
-                        />
-                        {/* NeverSink strictness scale: filled dots for how much clutter this
-                        level hides (soft = 1, uber-plus = 7). Value highlights are unaffected. */}
-                        <span
-                            className="flex items-center gap-1"
-                            title={`NeverSink level ${activeLevel.level} of 6`}
-                        >
-                            {Array.from(
-                                { length: STRICTNESS_STEPS },
-                                (_, index) => (
-                                    <span
-                                        key={index}
-                                        className={`size-1.5 rotate-45 ${
-                                            index <= activeLevel.level
-                                                ? 'bg-ember-500'
-                                                : 'bg-pewter-900'
-                                        }`}
-                                    />
-                                ),
-                            )}
-                        </span>
-                    </div>
-                </div>
-
-                {/* Custom: multiselect of loot categories to hide on top of the chosen level. */}
-                <div className="flex flex-col gap-1.5">
-                    <span className={LABEL_CLASS}>Categories</span>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                            size="sm"
-                            active={custom}
-                            aria-expanded={custom}
-                            aria-controls="filter-custom-categories"
-                            onClick={() => setCustom((open) => !open)}
-                        >
-                            Custom
-                        </Button>
-                        {custom && off.length > 0 && (
-                            <span className="pl-text-2xs text-[var(--pl-muted)]">
-                                {off.length} hidden
-                            </span>
-                        )}
-                    </div>
-                    {custom && (
-                        <div
-                            id="filter-custom-categories"
-                            role="group"
-                            aria-label="Loot categories to show or hide"
-                            className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2"
-                        >
-                            {availableCategories.map((category) => {
-                                const shown = !hidden.includes(category.value);
-
-                                return (
-                                    <label
-                                        key={category.value}
-                                        className="pl-text-sm flex cursor-pointer items-center gap-2 text-[var(--pl-muted)] select-none hover:text-[var(--pl-text)]"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={shown}
-                                            onChange={() =>
-                                                toggleCategory(category.value)
-                                            }
-                                            className="size-3.5 accent-copper"
-                                        />
-                                        <span
-                                            className={
-                                                shown
-                                                    ? ''
-                                                    : 'line-through opacity-60'
-                                            }
-                                        >
-                                            {category.label}
-                                        </span>
-                                    </label>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-
-                {/* Live preview: real labels from the chosen NeverSink theme and strictness. */}
-                <div className="flex flex-col gap-1.5">
-                    <span className={LABEL_CLASS}>Preview</span>
-                    <FilterPreview
-                        theme={activeTheme.value}
-                        strictness={activeLevel.value}
-                        off={off}
-                    />
-                </div>
-
-                {/* Download the real .filter */}
-                <div className="flex justify-end">
                     <a
                         href={downloadUrl}
                         download
@@ -227,12 +127,43 @@ export default function FilterPanel({
                                 strictness: activeLevel.value,
                             })
                         }
-                        className={buttonClass({ variant: 'primary' })}
+                        className={buttonClass({
+                            variant: 'primary',
+                            size: 'tall',
+                            className: 'mt-7',
+                        })}
                     >
                         Download filter
                     </a>
                 </div>
-            </div>
+            }
+        >
+            {/* Real labels from the chosen NeverSink theme and strictness. */}
+            <FilterPreview
+                theme={activeTheme.value}
+                strictness={activeLevel.value}
+                off={off}
+            />
         </Panel>
+    );
+}
+
+function Field({
+    label,
+    children,
+}: {
+    label: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="min-w-0">
+            <p
+                aria-hidden
+                className="font-label text-[17px] leading-none tracking-[0.16em] text-[#f0d9b8] lowercase"
+            >
+                {label}
+            </p>
+            {children}
+        </div>
     );
 }
