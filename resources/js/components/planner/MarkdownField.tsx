@@ -76,6 +76,13 @@ export default function MarkdownField({
         setPickerOpen(false);
     }
 
+    // Closed too: the same refusal of a second save changes nothing that would open it.
+    const problem = error !== undefined && (
+        <p className="pl-text-sm mt-1 mb-2 text-[var(--pl-danger-lit)]">
+            {error}
+        </p>
+    );
+
     if (!isEditing) {
         return (
             <>
@@ -90,6 +97,7 @@ export default function MarkdownField({
                         )}
                     </div>
                 )}
+                {problem}
                 <button
                     type="button"
                     onClick={() => {
@@ -117,11 +125,7 @@ export default function MarkdownField({
                 maxLength={maxLength}
                 className="field-sizing-content max-h-[60vh] resize-none leading-normal"
             />
-            {error !== undefined && (
-                <p className="pl-text-sm mt-1 text-[var(--pl-danger-lit)]">
-                    {error}
-                </p>
-            )}
+            {problem}
             <div className="mt-2 flex items-center gap-6">
                 <button
                     type="button"

@@ -45,4 +45,8 @@ test('a refused one opens by itself and says why', () => {
     rerender(field('A description is required.'));
     screen.getByRole('textbox');
     screen.getByText('A description is required.');
+
+    // Closed with nothing written, it still says so when the save is refused again.
+    fireEvent.click(button('Done')!);
+    screen.getByText('A description is required.');
 });
