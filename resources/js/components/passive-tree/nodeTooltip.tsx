@@ -11,17 +11,11 @@ import type {
 import { iconKeyFor, questRewardIconKeyFor } from '@poe2-toolkit/tree-react';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { X } from 'lucide-react';
-import {
-    lazy,
-    Suspense,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import { lazy, Suspense, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { SocketIcon } from '@/components/build/ItemDisplay';
 import { ModLines, SpriteIcon } from '@/components/build/tooltip';
+import { useElementSize } from '@/hooks/use-element-size';
 import type { ReferenceSprite } from '@/lib/planReferences';
 import { tooltipArtUrl } from '@/lib/tooltipData';
 import { atlasSprite } from '@/lib/tree-atlases';
@@ -221,7 +215,9 @@ export function NodeTooltip({
     action?: NodeTooltipAction;
 }) {
     const tipRef = useRef<HTMLDivElement>(null);
-    const [tip, setTip] = useState({ w: 0, h: 0 });
+    // Its position is clamped inside the stage by its real size, or an anchored or
+    // edge-of-screen tooltip would overflow the viewport (the whole point on a phone).
+    const tip = useElementSize(tipRef);
     const width = stage?.clientWidth ?? 0;
     const height = stage?.clientHeight ?? 0;
     const tooltip = useMemo(
@@ -236,40 +232,6 @@ export function NodeTooltip({
                 : null,
         [node, tooltipData],
     );
-
-    // Measure the rendered tooltip so its position can be clamped inside the
-    // stage - without the real size, an anchored or edge-of-screen tooltip would
-    // overflow the viewport (the whole point on a phone). Its header art and
-    // anointment icons load after the first paint and widen it, so it is measured
-    // again on every resize, not only on mount.
-    useLayoutEffect(() => {
-        const element = tipRef.current;
-
-        if (!element) {
-            return;
-        }
-
-        // Only commit a real size change, so a same-size measure never re-renders.
-        const measure = () => {
-            const next = { w: element.offsetWidth, h: element.offsetHeight };
-
-            setTip((prev) =>
-                prev.w === next.w && prev.h === next.h ? prev : next,
-            );
-        };
-
-        measure();
-
-        if (typeof ResizeObserver === 'undefined') {
-            return;
-        }
-
-        const observer = new ResizeObserver(measure);
-
-        observer.observe(element);
-
-        return () => observer.disconnect();
-    }, []);
 
     const { left, top } = placeTooltip({
         tip,

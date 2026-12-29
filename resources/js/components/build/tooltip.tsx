@@ -1,6 +1,7 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { useElementSize } from '@/hooks/use-element-size';
 import { withAssetVersion } from '@/lib/assetVersion';
 import type { ReferenceSprite } from '@/lib/planReferences';
 import { splitNumberedText } from './tooltipText';
@@ -226,22 +227,9 @@ export function CursorTooltip({
     children: React.ReactNode;
 }) {
     const ref = useRef<HTMLDivElement | null>(null);
-    const [height, setHeight] = useState(0);
-    const [width, setWidth] = useState(0);
-
-    // Measure after layout so the vertical clamp uses the real card height, and
-    // the horizontal placement below uses the card's real (fit-content) width -
-    // it's no longer a fixed 26rem, it grows to keep a title on one line where
-    // it fits. Intentionally runs every render (both change with the hovered
-    // entity); the prev-equals guards make setState a no-op when unchanged, so
-    // it can never loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    useLayoutEffect(() => {
-        const h = ref.current?.offsetHeight ?? 0;
-        setHeight((prev) => (prev === h ? prev : h));
-        const w = ref.current?.offsetWidth ?? 0;
-        setWidth((prev) => (prev === w ? prev : w));
-    });
+    // The card grows with its title and with parts that load after it opened, and the
+    // placement below needs its real size.
+    const { w: width, h: height } = useElementSize(ref);
 
     const gap = 16;
     // Before the first measured render, fall back to the card's own max-width

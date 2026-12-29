@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { BulletList, CursorTooltip, ModLines } from './tooltip';
 
@@ -29,6 +29,45 @@ test('a tooltip that failed does not take the next one with it', () => {
 
     expect(screen.getByText('Gloves')).toBeTruthy();
     log.mockRestore();
+});
+
+test('a card that grows after it opened moves back inside the window', () => {
+    let height = 100;
+    let resized = () => {};
+
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
+        () => height,
+    );
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(callback: () => void) {
+                resized = callback;
+            }
+
+            observe() {}
+
+            disconnect() {}
+        },
+    );
+    vi.stubGlobal('innerHeight', 800);
+
+    render(
+        <CursorTooltip x={0} y={700} resetKey="jewel">
+            <p>Jewel</p>
+        </CursorTooltip>,
+    );
+
+    const card = screen.getByText('Jewel').parentElement!;
+
+    expect(card.style.top).toBe('650px');
+
+    height = 400;
+    act(() => resized());
+
+    expect(card.style.top).toBe('392px');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 test('hanging signs move a leading +/- into the gutter and keep the line text', () => {
