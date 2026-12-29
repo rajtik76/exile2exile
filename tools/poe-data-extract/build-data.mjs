@@ -87,7 +87,7 @@ const [tooltips, paperdoll, skillPanel, items, gems, runes, modExtract] = await 
     runExtractor('runes'),
     runExtractor('mods'),
 ]);
-const modData = withRadiusLines(modExtract.data, tooltips.data.strings);
+const modData = withRadiusLines(modExtract.data, tooltips.data);
 
 // The ways mods go on items their spawn weights keep them off: a source naming a mod the
 // data lacks, or no affix, is a stale overlay entry and fails the run.

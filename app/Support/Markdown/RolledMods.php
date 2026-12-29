@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Markdown;
 
+use App\Pob\GameData\RolledStatLines;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 
@@ -39,7 +40,7 @@ final readonly class RolledMods
                 $rolls = self::rolls($line, $mod, $item);
 
                 if ($rolls !== null) {
-                    $mods[self::key($line, $rolls)] = ['stats' => array_column($mod['rolls'], 'stat'), 'rolls' => $rolls];
+                    $mods[self::key($line, $rolls)] = RolledStatLines::request($mod, $rolls);
                 }
             }
         }
@@ -88,27 +89,7 @@ final readonly class RolledMods
     {
         $rolls = self::rolls($line, $mod, $item);
 
-        $worded = $rolls === null ? null : $this->lines[self::key($line, $rolls)] ?? null;
-
-        return $worded === null ? $mod['stats'] ?? [] : self::withRadius($worded, $mod);
-    }
-
-    /**
-     * A jewel's lines about the passives in its radius with the words that say so, which the
-     * stat itself does not have.
-     *
-     * @param  list<string>  $lines
-     * @param  array<string, mixed>  $mod
-     * @return list<string>
-     */
-    private static function withRadius(array $lines, array $mod): array
-    {
-        $isInRadius = isset($mod['radiusPassives']) && preg_match('/^\w+ Passive Skills in Radius also grant /', $mod['stats'][0] ?? '', $prefix) === 1;
-
-        return ! $isInRadius ? $lines : array_map(
-            static fn (string $line): string => str_starts_with($line, $prefix[0]) ? $line : $prefix[0].$line,
-            $lines,
-        );
+        return ($rolls === null ? null : $this->lines[self::key($line, $rolls)] ?? null) ?? $mod['stats'] ?? [];
     }
 
     /**

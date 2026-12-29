@@ -5,19 +5,29 @@
 // In a directory of its own: extractorFingerprint covers the scripts beside build-data.mjs,
 // and a change here must not make the server extract its data again.
 //
-// Usage: node render.mjs <stat-descriptions.json> < mods.json
-//   in:  [{ "stats": ["base_maximum_life"], "rolls": [[75, 75]] }, ...]
+// Usage: node render.mjs <stat-descriptions.json> <tooltips.json> < mods.json
+//   in:  [{ "stats": ["base_maximum_life"], "rolls": [[75, 75]] }, ...], a mod for the passives in a jewel's radius
+//        with its "radiusPassives"
 //   out: [["+75 to maximum Life"], ...], null for a mod the descriptions do not word
 
 import { readFileSync } from 'node:fs';
 import { renderRange, statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
+import { modLines } from '@poe2-toolkit/tooltip-core';
 
-const index = statIndexOf(JSON.parse(readFileSync(process.argv[2], 'utf8')));
-const mods = JSON.parse(readFileSync(0, 'utf8'));
+const [descriptionsPath, tooltipsPath] = process.argv.slice(2);
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+
+const index = statIndexOf(readJson(descriptionsPath));
+const mods = readJson(0);
+const tooltips = mods.some(({ radiusPassives }) => radiusPassives) ? readJson(tooltipsPath) : null;
+
+/** The lines with the sentence that says which passives in the radius have them. */
+const inRadius = (lines, radiusPassives) =>
+    modLines({ id: 'mod', mods: { mod: { stats: lines, rolls: [], radiusPassives } } }, tooltips).map((line) => line.map(({ text }) => text).join(''));
 
 process.stdout.write(
     JSON.stringify(
-        mods.map(({ stats, rolls }) => {
+        mods.map(({ stats, rolls, radiusPassives }) => {
             const { lines, unresolved } = renderRange(
                 index,
                 stats,
@@ -26,7 +36,11 @@ process.stdout.write(
                 { descriptionOrder: true },
             );
 
-            return lines.length === 0 && unresolved.length > 0 ? null : lines;
+            if (lines.length === 0) {
+                return unresolved.length > 0 ? null : lines;
+            }
+
+            return radiusPassives ? inRadius(lines, radiusPassives) : lines;
         }),
     ),
 );

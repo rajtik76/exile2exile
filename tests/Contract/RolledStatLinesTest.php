@@ -19,3 +19,20 @@ test('the toolkit words rolled values from the published descriptions', function
         'range' => ['+(10-20) to maximum Life'],
     ]);
 });
+
+test("a jewel's bonus says which passives in its radius have it, at a value as well as over a range", function () {
+    $id = 'UniqueJewelRadiusSpirit';
+    $mod = new GameDataStore()->load('ggpk/unique_mods.json')[$id];
+    [$min, $max] = [$mod['rolls'][0]['min'], $mod['rolls'][0]['max']];
+
+    $lines = new RolledStatLines(new GameDataStore)->render([
+        'value' => RolledStatLines::request($mod, [[$min, $min]]),
+        'range' => RolledStatLines::request($mod, [[$min, $max]]),
+    ]);
+
+    expect($mod['stats'][0])->toStartWith('Notable Passive Skills in Radius also grant ')
+        ->and($lines)->toBe([
+            'value' => [str_replace("({$min}-{$max})", (string) $min, $mod['stats'][0])],
+            'range' => $mod['stats'],
+        ]);
+});

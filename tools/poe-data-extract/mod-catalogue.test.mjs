@@ -147,9 +147,12 @@ describe('buildUniqueMods', () => {
 });
 
 describe('withRadiusLines', () => {
-    const strings = {
-        ModStatJewelAddToSmall: '[SmallPassive|Small Passive] Skills in Radius also grant {0}',
-        ModStatJewelAddToNotable: 'Notable Passive Skills in Radius also grant {0}',
+    const tooltips = {
+        keywords: {},
+        strings: {
+            ModStatJewelAddToSmall: '[SmallPassive|Small Passive] Skills in Radius also grant {0}',
+            ModStatJewelAddToNotable: 'Notable Passive Skills in Radius also grant {0}',
+        },
     };
     const mod = (radiusPassives) => ({
         domain: 'Atlas',
@@ -162,7 +165,7 @@ describe('withRadiusLines', () => {
     });
 
     it('writes the lines of a radius mod as the item shows them, their markup left to the tooltip', () => {
-        const { mods } = buildModCatalogue(withRadiusLines({ Small: mod('small'), Notable: mod('notable'), Own: mod() }, strings));
+        const { mods } = buildModCatalogue(withRadiusLines({ Small: mod('small'), Notable: mod('notable'), Own: mod() }, tooltips));
         const byId = Object.fromEntries(mods.map((entry) => [entry.id, entry]));
 
         expect(byId.Small).toMatchObject({
@@ -176,7 +179,7 @@ describe('withRadiusLines', () => {
     });
 
     it('fails on tooltip data without the sentence', () => {
-        expect(() => withRadiusLines({ Small: mod('small') }, {})).toThrow('no sentence');
+        expect(() => withRadiusLines({ Small: mod('small') }, {})).toThrow('ModStatJewelAddToSmall');
     });
 });
 

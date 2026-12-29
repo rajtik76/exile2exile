@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Planner\Matching;
 
 use App\Pob\GameData\PickedRollLines;
+use App\Pob\GameData\RolledStatLines;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\UniqueModLine;
@@ -87,7 +88,7 @@ final readonly class UniqueModMatcher
             if ($rolls !== null && ! isset($line['shown']) && count($rolls) === count($own)
                 && array_all($rolls, static fn (array $roll): bool => $roll[0] === $roll[1])
                 && $rolls != array_map(static fn (array $roll): array => [$roll['min'], $roll['max']], $own)) {
-                $fixed["line{$index}"] = ['stats' => array_column($own, 'stat'), 'rolls' => $rolls];
+                $fixed["line{$index}"] = RolledStatLines::request($records[$line['id']], $rolls);
             }
         }
 

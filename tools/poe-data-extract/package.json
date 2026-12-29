@@ -18,6 +18,7 @@
     "@poe2-toolkit/paperdoll-extractor": "^5.7.0",
     "@poe2-toolkit/rune-extractor": "^5.7.0",
     "@poe2-toolkit/skillpanel-extractor": "^5.7.0",
+    "@poe2-toolkit/tooltip-core": "^5.7.0",
     "@poe2-toolkit/tooltip-extractor": "^5.7.0",
     "@poe2-toolkit/tree-core": "^5.7.0",
     "@poe2-toolkit/tree-extractor": "^5.7.0",

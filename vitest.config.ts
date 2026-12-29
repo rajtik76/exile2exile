@@ -26,6 +26,7 @@ export default defineConfig({
             'resources/js/**/*.test.{ts,tsx}',
             // The GGPK extractor's pure transforms (no CDN or table I/O in tests).
             'tools/poe-data-extract/*.test.mjs',
+            'tools/poe-data-extract/stat-lines/*.test.mjs',
         ],
         coverage: {
             provider: 'v8',

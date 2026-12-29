@@ -9,8 +9,8 @@
 // numeric ranges, prefix/suffix generation type, mutual-exclusion families and the
 // spawn-weight gate the app joins to a base's tags.
 
-import { stripBbcode } from '@poe2-toolkit/gem-extractor';
 import { countedMod, essenceSources, genesisTreeSources, isDesecrated, liquidEmotionSources, stonefistSources } from '@poe2-toolkit/mod-extractor/rolls';
+import { modLines } from '@poe2-toolkit/tooltip-core';
 
 /**
  * The mod domains (`Mod.domainId`, `Mods.Domain`) the planner offers as explicit affixes:
@@ -271,33 +271,26 @@ function rawRollsOf(mod) {
     }));
 }
 
-/** The game's sentences (`ClientStrings`) for a mod that gives its stats to the passives in a jewel's radius. */
-const RADIUS_SENTENCES = { small: 'ModStatJewelAddToSmall', notable: 'ModStatJewelAddToNotable' };
-
 /**
  * The mod data with the lines of a radius mod (`radiusPassives`) as the item shows them, "Small Passive Skills in Radius
  * also grant ...": what the editor shows and an imported line is matched by. `statsMarkup` stays the stat's own line, as
  * tooltip-core, which reads it first, writes the sentence itself.
  *
+ * Without the descriptions, `modLines` keeps the lines in the order of the mod's rolls: the app reads the ranges in them
+ * as those rolls, one by one, which the game's order would mix up.
+ *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
- * @param {Readonly<Record<string, string>>} strings tooltip-extractor's `strings`
+ * @param {import('@poe2-toolkit/tooltip-core').TooltipData} tooltipData
  * @returns {Record<string, import('@poe2-toolkit/mod-extractor').Mod>}
  */
-export function withRadiusLines(modData, strings) {
+export function withRadiusLines(modData, tooltipData) {
     return Object.fromEntries(
-        Object.entries(modData).map(([id, mod]) => {
-            if (!mod.radiusPassives) {
-                return [id, mod];
-            }
-
-            const sentence = strings[RADIUS_SENTENCES[mod.radiusPassives]];
-
-            if (!sentence) {
-                throw new Error(`no sentence for a mod of the ${mod.radiusPassives} passives in a radius`);
-            }
-
-            return [id, { ...mod, stats: mod.stats.map((line) => stripBbcode(sentence).replace('{0}', () => line)) }];
-        }),
+        Object.entries(modData).map(([id, mod]) => [
+            id,
+            mod.radiusPassives
+                ? { ...mod, stats: modLines({ id, mods: modData }, tooltipData).map((line) => line.map(({ text }) => text).join('')) }
+                : mod,
+        ]),
     );
 }
 
