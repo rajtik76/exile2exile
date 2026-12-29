@@ -44,6 +44,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
 
 - The full interactive tree with every class and ascendancy, weapon set points,
   jewel radii and point budgets.
+- Quest rewards on the ring around the class: take them, and pick an option where a
+  quest offers more.
 - Jewels in the tree's sockets: pick a base or a unique jewel and its modifiers,
   as the game allows them, and see its radius on the tree. A build plan lists
   them under the tree, each with its place on it.

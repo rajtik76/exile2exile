@@ -10,6 +10,11 @@ import pobExport from '../../images/news/pob-export.webp';
 import pobPhasesIcon from '../../images/news/pob-phases-icon.webp';
 import pobPhasesNarrow from '../../images/news/pob-phases-narrow.webp';
 import pobPhases from '../../images/news/pob-phases.webp';
+import questRewardsIcon from '../../images/news/quest-rewards-icon.webp';
+import questRewardsNarrow from '../../images/news/quest-rewards-narrow.mp4';
+import questRewardsNarrowStill from '../../images/news/quest-rewards-narrow.webp';
+import questRewards from '../../images/news/quest-rewards.mp4';
+import questRewardsStill from '../../images/news/quest-rewards.webp';
 import treeJewelsIcon from '../../images/news/tree-jewels-icon.webp';
 import treeJewelsNarrow from '../../images/news/tree-jewels-narrow.mp4';
 import treeJewelsNarrowStill from '../../images/news/tree-jewels-narrow.webp';
@@ -48,6 +53,36 @@ export interface NewsEntry {
  * changes and game data updates get no entry.
  */
 export const NEWS: NewsEntry[] = [
+    {
+        id: 'quest-rewards',
+        date: '2026-12-29',
+        title: 'Quest rewards on the passive tree',
+        text: 'The lasting bonuses you get from quests are now on the ring around your class. Click one to take it or give it back. Where a quest lets you choose, pick the option you want. They cost no passive points, and they come along when you import a build from Path of Building or export one to it.',
+        media: {
+            alt: 'The ring of the passive tree with two quest rewards taken, and the two options of the Clan Relics',
+            wide: {
+                image: questRewardsStill,
+                video: questRewards,
+                width: 1728,
+                height: 1080,
+            },
+            narrow: {
+                image: questRewardsNarrowStill,
+                video: questRewardsNarrow,
+                width: 780,
+                height: 1040,
+            },
+        },
+        links: [
+            { href: tree.url(), label: 'Try it in the tree' },
+            { href: planner.create.url(), label: 'Open the build planner' },
+        ],
+        notice: {
+            summary:
+                'Take the bonuses from quests on the ring around your class.',
+            icon: questRewardsIcon,
+        },
+    },
     {
         id: 'pob-export',
         date: '2026-12-29',
