@@ -223,6 +223,19 @@ describe('AggregateSplitter on raised lines', function () {
             ->and(array_column($context->stats, 'values', 'modId'))->toBe(['Hybrid' => [40, 100], 'Physical' => [110], 'Accuracy' => [200]]);
     });
 
+    it('leaves no line over that a split of another explains whole', function () use ($affix) {
+        $candidates = [
+            $affix('Physical', ['#% increased Physical Damage'], [[100, 110]], 1.0),
+            $affix('Hybrid', ['#% increased Physical Damage', '+# to Accuracy Rating'], [[40, 40], [100, 100]], 1.0),
+            $affix('Accuracy', ['+# to Accuracy Rating'], [[200, 250]], 1.0, 'suffix'),
+        ];
+        $lines = ['150% increased Physical Damage', '+300 to Accuracy Rating'];
+        $context = new MatchContext;
+
+        expect(new AggregateSplitter()->decompose($lines, $lines, $candidates, RARE_LIMITS, $context))->toBe([])
+            ->and(array_column($context->stats, 'values', 'modId'))->toBe(['Hybrid' => [40, 100], 'Physical' => [110], 'Accuracy' => [200]]);
+    });
+
     it('returns every line it cannot split as shown', function () use ($affix) {
         $lines = ['+53% to Cold Resistance', '+68% to Cold Resistance'];
 

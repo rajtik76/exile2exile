@@ -38,9 +38,8 @@ final class AggregateSplitter
         $within = self::withinLevel($candidates, $itemLevel);
         $allPools = $withinLevel || count($within) === count($candidates) ? [$within] : [$within, $candidates];
 
-        // A hybrid split can fully explain a *different* unmatched line too (its
-        // companion stat, when the companion's whole value came from the hybrid, no
-        // separate pure tier needed) - e.g. splitting "111% increased Evasion and
+        // A hybrid split fully explains a *different* unmatched line too (its companion
+        // stat, alone or with a pure tier of its own) - e.g. splitting "111% increased Evasion and
         // Energy Shield" can fully account for a same-pass "+61 to Stun Threshold"
         // line. That companion line is recorded here so its own turn through
         // this loop doesn't re-report it as still unmatched: its value already lives
@@ -269,7 +268,7 @@ final class AggregateSplitter
      * @param  list<AffixCandidate>  $pool  the affixes the parts are picked among
      * @param  list<AffixCandidate>  $candidates  every affix of the base, which the mods matched so far are of
      * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
-     * @param  array{string, int|float}|null  $consumedCompanion  the companion line the hybrid explains whole
+     * @param  array{string, int|float}|null  $consumedCompanion  the companion line the split explains whole
      *
      * @param-out array{string, int|float}|null $consumedCompanion
      */
@@ -340,9 +339,7 @@ final class AggregateSplitter
                         }
 
                         if ($this->applySplit($companionTemplate, $companionTotal, $additions, $limits, $candidates, $context)) {
-                            if ($pureCompanion === null) {
-                                $consumedCompanion = [$companionTemplate, $companionTotal];
-                            }
+                            $consumedCompanion = [$companionTemplate, $companionTotal];
 
                             return true;
                         }
