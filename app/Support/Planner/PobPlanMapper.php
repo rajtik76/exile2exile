@@ -557,23 +557,27 @@ final class PobPlanMapper
         // A unique pair of gloves on the base a Martial Artist's gloves turn into.
         $wornAs = $isUnique && $isTransformed ? $item->baseType : null;
         $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id'], $wornAs) : null;
+        $raised = $this->magnitudes($item)->ofImplicits();
+        $uniqueRecords = $definition === null ? [] : $this->icons->uniqueModRecords($definition);
+        $asRolled = static fn (string $line): string => $raised->rolledLine($line, $uniqueRecords);
+        $mods = array_map($asRolled, $item->mods);
         // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant) as its
         // definition's options, so the planner shows the lines the build has.
         $picks = $definition !== null
-            ? $this->uniqueMatcher->inferPicks($base['id'], UniquePicks::fromSelection($item->variantSelection, $item->baseType, $definition), $item->mods, $wornAs)
+            ? $this->uniqueMatcher->inferPicks($base['id'], UniquePicks::fromSelection($item->variantSelection, $item->baseType, $definition), $mods, $wornAs)
             : [];
         $onBase = $base !== null && $base['type'] === 'base';
         $baseVariant = $onBase ? $this->icons->baseRowShown($base['id'], $item->implicitMods(), $item->baseId, $item->baseRequirements) : null;
         $rolled = $onBase ? $this->icons->baseImplicits($base['id'], $baseVariant) : null;
-        $implicits = $rolled === null ? [] : $this->uniqueMatcher->implicits($rolled['ids'], $rolled['records'], $item->implicitMods());
+        $implicits = $rolled === null ? [] : $this->uniqueMatcher->implicits($rolled['ids'], $rolled['records'], array_map(static fn (string $line): string => $raised->rolledLine($line, $rolled['records']), $item->implicitMods()));
         // A line no mod of its definition shows (a corrupted roll, a unique with no
         // definition) stays on the item as text.
         $uniqueMods = $definition !== null
-            ? $this->uniqueMatcher->match($base['id'], $picks, $item->mods, clamp: false, marks: $item->marks, wornAs: $wornAs)
+            ? $this->uniqueMatcher->match($base['id'], $picks, $mods, clamp: false, marks: self::marksOf($item->marks, $asRolled), wornAs: $wornAs)
             : ['mods' => [], 'unmatched' => $item->mods, 'absent' => []];
         // What the data does not know of them stays on the item as text too.
         $enchants = $this->enchantMatcher->match($item->enchants, $this->icons->itemTags($item->baseType));
-        $marks = $item->marks;
+        $marks = $isUnique ? self::marksOf($item->marks, $asRolled) : $item->marks;
         $stats = [
             ...array_map(
                 static function (array $stat) use (&$marks): array {
@@ -735,15 +739,37 @@ final class PobPlanMapper
             $item->itemLevel,
             $item->affixes,
             $item->baseType,
-            $item->magnitudesApplied ? $this->magnitudes($item) : null,
+            $this->magnitudes($item),
         );
 
         return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];
     }
 
+    /**
+     * The marks of an item's lines by the lines worded another way.
+     *
+     * @param  array<string, list<list<string>>>  $marks
+     * @param  \Closure(string): string  $worded
+     * @return array<string, list<list<string>>>
+     */
+    private static function marksOf(array $marks, \Closure $worded): array
+    {
+        $byLine = [];
+
+        foreach ($marks as $line => $ofLine) {
+            $byLine[$worded((string) $line)] = [...($byLine[$worded((string) $line)] ?? []), ...$ofLine];
+        }
+
+        return $byLine;
+    }
+
     /** What raises the rolls an item's lines show: its own modifiers of modifiers and its Catalyst, where the lines have its quality in them. */
     private function magnitudes(EquippedItem $item): ModMagnitudes
     {
+        if (! $item->magnitudesApplied) {
+            return ModMagnitudes::none();
+        }
+
         $enchants = $this->icons->enchants();
         $type = $item->qualityKind === null || ! $item->catalystApplied ? null : $enchants->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
 

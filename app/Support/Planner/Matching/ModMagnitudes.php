@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Support\Planner\Matching;
 
 /**
- * What an item's own "29% increased Explicit Resistance Modifier magnitudes" adds to its other
- * explicit modifiers, to find the roll behind a line that shows it. Mirrors Path of Building's
+ * What an item's own "29% increased Explicit Resistance Modifier magnitudes" and its Catalyst
+ * add to its modifiers, to find the roll behind a line that shows it. Mirrors Path of Building's
  * `ItemClass:ParseRaw` (Classes/Item.lua): a modifier with every tag named is scaled, several
  * add up and the result is rounded down.
  */
@@ -49,8 +49,7 @@ final readonly class ModMagnitudes
     }
 
     /**
-     * How many times its roll a modifier shows. A Catalyst adds to the same sum; one alone is
-     * left to the matcher's own allowance for quality.
+     * How many times its roll a modifier shows. A Catalyst adds to the same sum.
      *
      * @param  array{tagIds?: list<string>, rawRolls?: list<array{scalable?: bool, ...}>|null, ...}  $mod
      */
@@ -70,7 +69,39 @@ final readonly class ModMagnitudes
 
     public function isNone(): bool
     {
-        return $this->scales === [];
+        return $this->scales === [] && ($this->catalystTags === [] || $this->catalystQuality === 0);
+    }
+
+    /** What raises an implicit: the modifiers of modifiers name explicit ones alone. */
+    public function ofImplicits(): self
+    {
+        return new self([], $this->catalystTags, $this->catalystQuality);
+    }
+
+    /**
+     * A line as rolled, by the mod among the records it is worded as; as shown where none
+     * explains it.
+     *
+     * @param  array<string, array<string, mixed>>  $records
+     */
+    public function rolledLine(string $line, array $records): string
+    {
+        if ($this->isNone()) {
+            return $line;
+        }
+
+        $template = ModLineText::template($line);
+
+        foreach ($records as $record) {
+            $stat = array_find($record['stats'] ?? [], static fn (string $stat): bool => ModLineText::template($stat) === $template);
+            $rolled = $stat === null ? null : self::unscaled($line, $this->scaleOf($record), $stat);
+
+            if ($rolled !== null) {
+                return $rolled;
+            }
+        }
+
+        return $line;
     }
 
     /** What a roll shows as at the scale. */

@@ -46,3 +46,14 @@ it('finds the roll a line shows raised', function (string $line, float $scale, ?
     ['+50% to Cold Resistance', 1.29, '+39% to Cold Resistance'],
     ['+53% to Cold Resistance', 1.29, null],
 ]);
+
+it('words a line as rolled by the mod it is of', function (string $line, string $rolled) {
+    $records = ['Cold' => ['stats' => ['+(20-30)% to Cold Resistance'], 'tagIds' => ['cold']], 'Life' => ['stats' => ['+(10-20) to maximum Life'], 'tagIds' => ['life']]];
+    $raised = ModMagnitudes::of(['29% increased Explicit Cold Modifier magnitudes'], ['cold'], 20)->ofImplicits();
+
+    expect($raised->rolledLine($line, $records))->toBe($rolled);
+})->with([
+    ['+36% to Cold Resistance', '+30% to Cold Resistance'],
+    ['+15 to maximum Life', '+15 to maximum Life'],
+    ['+15 to Strength', '+15 to Strength'],
+]);

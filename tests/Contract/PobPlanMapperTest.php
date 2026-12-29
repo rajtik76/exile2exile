@@ -582,6 +582,27 @@ it('leaves the Catalyst to Path of Building on lines with tags', function () {
     expect(array_column($ring['stats'], 'values', 'modId'))->toMatchArray(['ColdResist8' => [41]]);
 });
 
+/** A ring with a cold Catalyst, its cold lines with the tags. */
+function catalystRing(string $tags): array
+{
+    return sectionWithItem('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nCatalyst: Tul's\nCatalystQuality: 20\nItem Level: 82\nImplicits: 1\n{$tags}+36% to Cold Resistance\n{$tags}+45% to Cold Resistance\n+30% to Fire Resistance")['items']['slots']['ring1'];
+}
+
+it('takes the quality of a Catalyst off lines without tags', function () {
+    $ring = catalystRing('');
+
+    expect($ring['implicits'])->toBe([['id' => 'RingImplicitColdResistance1', 'values' => [30]]])
+        ->and(array_column($ring['stats'], 'text'))->toEqualCanonicalizing(['+38% to Cold Resistance', '+30% to Fire Resistance'])
+        ->and($ring['stats'][0]['modId'])->not->toBeNull();
+});
+
+it('keeps lines Path of Building adds the quality to', function () {
+    $ring = catalystRing('{tags:cold,resistance}');
+
+    expect($ring['implicits'])->toBe([['id' => 'RingImplicitColdResistance1', 'values' => [36]]])
+        ->and(array_column($ring['stats'], 'text'))->toEqualCanonicalizing(['+45% to Cold Resistance', '+30% to Fire Resistance']);
+});
+
 it('leaves a raised line no roll explains as text', function () {
     $ring = sectionWithItem('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nItem Level: 82\nImplicits: 0\n+44% to Cold Resistance\n29% increased Explicit Resistance Modifier magnitudes")['items']['slots']['ring1'];
 
