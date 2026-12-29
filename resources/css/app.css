@@ -312,6 +312,8 @@
    tools subtract from the viewport. */
 :root {
     --masthead-h: clamp(56px, 4.7vw, 82px);
+    /* The side padding of the content, the same in the masthead and the footer. */
+    --page-gutter: 16px;
     --rule-pewter: linear-gradient(
         90deg,
         transparent,
@@ -339,6 +341,26 @@
         0 calc(100% - 6px),
         0 6px
     );
+}
+
+@media (min-width: 640px) {
+    :root {
+        --page-gutter: 32px;
+    }
+}
+
+@media (min-width: 1024px) {
+    :root {
+        --page-gutter: 48px;
+    }
+}
+
+/* The width of a page: its masthead, content and footer. The tree pages fill the window. */
+@utility page-width {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: var(--page-gutter);
 }
 
 @layer base {
@@ -894,6 +916,41 @@
     }
 }
 
+/* It ends with the masthead. The picture stays as tall as the window and is wider than the
+   page then, so each half is held to its own side, with the candles at the text's sides. */
+@media (min-width: 1441px) {
+    .legal-backdrop {
+        inset: 0 calc((100% - 1440px) / 2);
+        background: none;
+    }
+
+    .legal-backdrop::before,
+    .legal-backdrop::after {
+        content: '';
+        position: absolute;
+        inset: 0 50% 0 0;
+        background: var(--legal-art) calc((100vw - 1440px) / 2) 0 / auto 100vh
+            no-repeat fixed;
+        mask-image: linear-gradient(
+            90deg,
+            transparent,
+            black 5% 40%,
+            transparent 92%
+        );
+    }
+
+    .legal-backdrop::after {
+        inset: 0 0 0 50%;
+        background-position: right calc((100vw - 1440px) / 2) top 0;
+        mask-image: linear-gradient(
+            270deg,
+            transparent,
+            black 5% 40%,
+            transparent 92%
+        );
+    }
+}
+
 /* The game's portrait across the top of a build (PortraitBackdrop), in the middle of a
    phone or a tablet and beside the texts on a desktop, dissolved into the page. */
 .class-art {
@@ -938,6 +995,37 @@
     }
 }
 
+/* It ends with the masthead. */
+@media (min-width: 1441px) {
+    .class-art {
+        width: 1440px;
+        mask-image:
+            linear-gradient(black 62%, transparent 98%),
+            linear-gradient(90deg, black 90%, transparent);
+        mask-composite: intersect;
+    }
+
+    .class-art img {
+        left: calc(50% + 326px);
+    }
+}
+
+/* The portrait of the open class in the build planner's gallery: it dissolves on the side of
+   the classes, under its figure and, on a desktop, where the page ends. */
+.class-gallery-art {
+    --art-end: black 72%, transparent 96%;
+    mask-image:
+        linear-gradient(90deg, transparent 12%, black 38%, var(--art-end)),
+        linear-gradient(transparent 2%, black 17%, black 44%, transparent 67%);
+    mask-composite: intersect;
+}
+
+@media (min-width: 1024px) {
+    .class-gallery-art {
+        --art-end: black 62%, transparent 80%;
+    }
+}
+
 /* The dimmed portrait behind a page that is one form (FormPage). */
 .form-page-portrait {
     mask-image: radial-gradient(circle, black 35%, transparent 68%);
@@ -945,10 +1033,10 @@
 
 /* Painted scene of the error page, set through --error-art: a wide band under
    the masthead that fades into the page below it, where the text stands. It
-   never stretches past 2240px; beyond that both ends dissolve into the page. */
+   ends with the masthead; past that width both ends dissolve into the page. */
 .error-art {
     width: 100%;
-    max-width: 2240px;
+    max-width: 1440px;
     height: min(56svh, 52vw);
     min-height: 240px;
     margin-inline: auto;
@@ -971,7 +1059,7 @@
     }
 }
 
-@media (min-width: 2241px) {
+@media (min-width: 1441px) {
     .error-art {
         mask-image: linear-gradient(
             90deg,

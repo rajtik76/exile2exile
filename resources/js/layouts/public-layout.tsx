@@ -3,7 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Logo, PAGE_BG } from '@/components/brand';
 import { PageBoundary } from '@/components/ErrorBoundary';
-import { ICON_STROKE } from '@/components/passive-tree/chrome';
+import { BAR_GUTTER, ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
 import { reportedPage, ReportedPageContext } from '@/lib/errorReport';
 import { home, news } from '@/routes';
@@ -57,15 +57,15 @@ function useIsLanding(): boolean {
 
 /**
  * True on pages whose content spans the whole window (the passive tree canvas).
- * Every other page caps the masthead and footer like the landing does.
+ * On every other page the masthead and footer keep to the width of the content.
  */
 function useIsFullWindow(): boolean {
     return ['tree', 'tree/shared'].includes(usePage().component);
 }
 
-/** Cap a full-width band at 2240px and fade its edges beyond. */
+/** Caps the ground of the masthead and the footer at the page's width and fades its edges beyond. */
 const WIDTH_CAP =
-    'min-[821px]:mx-auto min-[821px]:w-full min-[821px]:max-w-[2240px] min-[2241px]:[mask-image:linear-gradient(90deg,transparent,black_2.5%,black_97.5%,transparent)]';
+    'mx-auto w-full max-w-[1440px] min-[1441px]:[mask-image:linear-gradient(90deg,transparent,black_2.5%,black_97.5%,transparent)]';
 
 /** The tool/section links shared by the desktop nav and the mobile menu. */
 const NAV_LINKS: { href: string; label: string; spa?: boolean }[] = [
@@ -270,14 +270,21 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
 
     return (
         <header
-            className={`relative z-40 font-display text-paper ${capped ? WIDTH_CAP : ''}`}
-            style={{
-                background: landing
-                    ? `linear-gradient(90deg, #060a0fbd, #0d1722c4), url('${darkTile}')`
-                    : 'linear-gradient(90deg, #060a0f, #0d1722)',
-            }}
+            className={`relative z-40 font-display text-paper ${capped ? 'mx-auto w-full max-w-[1440px]' : ''}`}
         >
-            <div className="flex min-h-[var(--masthead-h)] items-center gap-4 px-[min(3.4%,76px)] max-[820px]:px-[6%]">
+            {/* A layer of its own: a mask on the header would cut its menus off. */}
+            <div
+                aria-hidden
+                className={`absolute inset-0 -z-10 ${capped ? WIDTH_CAP : ''}`}
+                style={{
+                    background: landing
+                        ? `linear-gradient(90deg, #060a0fbd, #0d1722c4), url('${darkTile}')`
+                        : 'linear-gradient(90deg, #060a0f, #0d1722)',
+                }}
+            />
+            <div
+                className={`flex min-h-[var(--masthead-h)] items-center gap-4 ${capped ? 'page-width' : BAR_GUTTER}`}
+            >
                 <Link
                     href="/"
                     aria-label="Exile to Exile home"
@@ -312,7 +319,7 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
             {/* mobile menu panel: links, collapses on sm up */}
             {menuOpen && (
                 <nav aria-label="Main" className="bg-ink text-lg sm:hidden">
-                    <div className="flex flex-col gap-1 px-[6%] py-3">
+                    <div className="flex flex-col gap-1 px-(--page-gutter) py-3">
                         {NAV_LINKS.map((link) => (
                             <NavItem
                                 key={link.href}
@@ -408,11 +415,15 @@ function FooterColumn({
 function Footer({ capped }: { capped: boolean }) {
     return (
         <>
-            <PewterRule className="relative z-10 mx-[max(1.5%,calc((100%_-_2172px)/2))]" />
+            <PewterRule
+                className={`relative z-10 ${capped ? 'mx-[max(1.5%,calc((100%_-_1396px)/2))]' : 'mx-[1.5%]'}`}
+            />
             <footer
                 className={`relative z-10 bg-void font-body text-base leading-normal text-slate ${capped ? WIDTH_CAP : ''}`}
             >
-                <div className="mx-auto max-w-[2240px] px-[min(4.15%,93px)] pt-[clamp(36px,4vw,64px)] pb-[34px]">
+                <div
+                    className={`pt-[clamp(36px,4vw,64px)] pb-[34px] ${capped ? 'page-width' : BAR_GUTTER}`}
+                >
                     <div className="grid grid-cols-2 gap-x-12 gap-y-8 min-[821px]:grid-cols-[1.4fr_repeat(3,1fr)]">
                         <div className="col-span-2 min-[821px]:col-span-1">
                             <Link

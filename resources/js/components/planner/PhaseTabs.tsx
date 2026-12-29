@@ -116,7 +116,7 @@ export default function PhaseTabs({
             {/* The masthead's own rule while it is in view, then in its place. */}
             <div
                 aria-hidden
-                className="pointer-events-none absolute -top-0.5 left-1/2 w-screen -translate-x-1/2 px-[1.5%]"
+                className="pointer-events-none absolute -top-0.5 left-1/2 w-[min(100vw,1440px)] -translate-x-1/2 px-[1.5%]"
             >
                 <div className="h-0.5 rule-pewter" />
             </div>

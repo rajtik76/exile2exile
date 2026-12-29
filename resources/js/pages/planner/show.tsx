@@ -171,7 +171,7 @@ export default function PlannerShow({
 
     return (
         <TreeSourceProvider snapshot={archive}>
-            <div className="relative mx-auto max-w-[90rem] px-4 pt-8 pb-28 sm:px-8 lg:px-12">
+            <div className="relative page-width pt-8 pb-28">
                 <Head title={meta.title || title}>
                     {meta.description && (
                         <meta name="description" content={meta.description} />

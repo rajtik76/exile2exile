@@ -1,7 +1,7 @@
 import type { CatalogClass } from '@poe2-toolkit/tree-core';
 import { Check, ChevronRight } from 'lucide-react';
 import { useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ClassPortrait } from '@/components/build/classPortrait';
 import { MEDALLION } from '@/components/passive-tree/chrome';
 import Button from '@/components/ui/button';
@@ -18,13 +18,6 @@ const RULE = 'h-px flex-1 bg-linear-to-r from-pewter-500 to-transparent';
 /** The ring of a portrait under the pointer or in focus, as strong as the open class's. */
 const LIT =
     'group-hover:border-[3px] group-hover:border-ember-400 group-focus-visible:border-[3px] group-focus-visible:border-ember-400';
-
-/** Dissolves the portrait into the page on the side of the classes and under its figure, and its round rim with them. */
-const HERO_MASK: CSSProperties = {
-    maskImage:
-        'linear-gradient(90deg, transparent 12%, black 38%, black 72%, transparent 96%), linear-gradient(transparent 2%, black 17%, black 44%, transparent 67%)',
-    maskComposite: 'intersect',
-};
 
 /**
  * The build's opening screen: the classes on one side, the open one with its portrait and
@@ -59,7 +52,7 @@ export default function BuildClassGallery({
 
     return (
         <section className="relative left-1/2 -mt-8 w-screen -translate-x-1/2 overflow-hidden">
-            <div className="mx-auto max-w-[90rem] px-4 pt-14 pb-14 sm:px-8 lg:px-12 lg:pt-[70px]">
+            <div className="page-width pt-14 pb-14 lg:pt-[70px]">
                 <header className="relative z-10">
                     <p className={LABEL}>Build planner</p>
                     <h1 className="mt-4 font-display text-[40px] leading-none text-[#fbe6cb] sm:text-[58px]">
@@ -208,8 +201,7 @@ function ClassDetail({
                     key={portrait}
                     alt=""
                     src={portrait}
-                    className="pointer-events-none absolute -top-28 left-1/2 w-[760px] max-w-none -translate-x-1/2 animate-in duration-500 select-none fade-in sm:-top-40 sm:w-[1000px] lg:-top-[474px] lg:left-[57%] lg:w-[1275px]"
-                    style={HERO_MASK}
+                    className="class-gallery-art pointer-events-none absolute -top-28 left-1/2 w-[760px] max-w-none -translate-x-1/2 animate-in duration-500 select-none fade-in sm:-top-40 sm:w-[1000px] lg:-top-[474px] lg:left-[57%] lg:w-[1275px]"
                 />
             )}
             <span

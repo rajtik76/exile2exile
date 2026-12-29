@@ -125,7 +125,7 @@ function PlanProblem({ children }: { children: ReactNode }) {
 
 function PlanSkeleton() {
     return (
-        <div className="mx-auto max-w-[90rem] px-4 pt-8 sm:px-8 lg:px-12">
+        <div className="page-width pt-8">
             <div className="h-96 w-full animate-pulse rounded-[var(--pl-radius)] bg-[var(--pl-panel-2)]" />
         </div>
     );
@@ -756,10 +756,7 @@ function PlannerEdit({
     );
 
     return (
-        <form
-            onSubmit={submit}
-            className="relative mx-auto max-w-[90rem] px-4 pt-8 pb-28 sm:px-8 lg:px-12"
-        >
+        <form onSubmit={submit} className="relative page-width pt-8 pb-28">
             <Head
                 title={
                     pageMode === 'create' ? 'New build plan' : `Edit - ${title}`
