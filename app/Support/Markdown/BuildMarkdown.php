@@ -83,7 +83,7 @@ final readonly class BuildMarkdown
                 '## '.Str::squish($phase['label']),
                 ...self::section('Equipment', $equipment->render($section['items']['slots']), $references->prose($section['items']['notes'])),
                 ...self::section('Skill gems', self::gems($section['gems'], $references), $references->prose($section['gems']['notes'])),
-                ...self::section('Passive tree', PassiveTreeMarkdown::render($trees->build($snapshot), $allocation, $trees->ascendancyPassives($snapshot), $catalogues['tree']->nodes(), $section['tree']['notablePriority']).self::questRewards($section['tree']['questRewards'], $catalogues['icons']), $references->prose($section['tree']['notes'])),
+                ...self::section('Passive tree', PassiveTreeMarkdown::render($trees->build($snapshot), $allocation, $trees->ascendancyPassives($snapshot), $catalogues['tree']->nodes(), $section['tree']['notablePriority']).self::questRewards($section['tree']['questRewards'], $catalogues['tree']), $references->prose($section['tree']['notes'])),
             );
         }
 
@@ -112,7 +112,7 @@ final readonly class BuildMarkdown
         return implode("\n\n", [
             '# '.($summary->ascendancy ?? $summary->class).' passive tree',
             $this->facts($summary->class, $summary->ascendancy, $sharedTree->game_patch, $url),
-            PassiveTreeMarkdown::render($summary, $build->allocation, $trees->ascendancyPassives($build), $catalogues['tree']->nodes()),
+            PassiveTreeMarkdown::render($summary, $build->allocation, $trees->ascendancyPassives($build), $catalogues['tree']->nodes()).self::questRewards($build->questRewards, $catalogues['tree']),
         ]);
     }
 
@@ -150,9 +150,9 @@ final readonly class BuildMarkdown
      *
      * @param  list<int>  $ids
      */
-    private static function questRewards(array $ids, IconResolver $icons): string
+    private static function questRewards(array $ids, TreeIndex $tree): string
     {
-        $rewards = array_intersect_key($icons->questRewards(), array_flip($ids));
+        $rewards = array_intersect_key($tree->questRewards(), array_flip($ids));
 
         return $rewards === [] ? '' : "\n\nQuest rewards:\n\n".implode("\n", EquipmentMarkdown::bullets(array_map(
             static fn (array $reward): string => $reward['name'].($reward['stats'] === [] ? '' : ': '.implode(', ', $reward['stats'])),

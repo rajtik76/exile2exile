@@ -16,6 +16,7 @@ use App\Support\Planner\PlanTabs;
 use App\Tree\OffHandRules;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeJewelRules;
+use App\Tree\TreeSnapshot;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -123,7 +124,7 @@ abstract class PlanRequest extends FormRequest
             'sections.*.tree.allocation.allocated.*' => ['integer'],
             'sections.*.tree.notablePriority' => ['nullable', 'array', 'max:600'],
             'sections.*.tree.notablePriority.*' => ['integer'],
-            'sections.*.tree.questRewards' => ['nullable', 'array', 'max:'.PlanSchema::MAX_QUEST_REWARDS],
+            'sections.*.tree.questRewards' => ['nullable', 'array', 'max:'.TreeSnapshot::MAX_QUEST_REWARDS],
             'sections.*.tree.questRewards.*' => ['integer'],
             'sections.*.tree.allocation.treeVersion' => ['nullable', 'string', 'max:20'],
             'sections.*.tree.allocation.attributeChoices' => ['nullable', 'array', 'max:600'],

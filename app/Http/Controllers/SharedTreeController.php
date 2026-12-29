@@ -59,8 +59,9 @@ class SharedTreeController extends Controller
      * v5: the key prefix moved from `ai.build.doc` to `tree.summary` (the
      * BuildDocument -> TreeSummary rename); v4 entries are orphaned, not read.
      * v6: ascendancy node overrides (the Abyssal Lich's notables).
+     * v7: quest rewards.
      */
-    public const int SUMMARY_VERSION = 6;
+    public const int SUMMARY_VERSION = 7;
 
     /**
      * Persist a guest's passive-tree allocation under a fresh public slug, mint its

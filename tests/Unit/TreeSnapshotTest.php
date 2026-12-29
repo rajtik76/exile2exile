@@ -38,7 +38,8 @@ test('a legacy row missing newer keys hydrates cleanly', function () {
         ->and($snapshot->allocation->weaponSets)->toBe([])
         ->and($snapshot->allocation->jewels)->toBe([])
         ->and($snapshot->allocation->treeVersion)->toBeNull()
-        ->and($snapshot->allocation->variantChoices)->toBe([]);
+        ->and($snapshot->allocation->variantChoices)->toBe([])
+        ->and($snapshot->questRewards)->toBe([]);
 });
 
 test('toArray round-trips through fromArray unchanged', function () {
@@ -51,6 +52,7 @@ test('toArray round-trips through fromArray unchanged', function () {
         'jewels' => [],
         'treeVersion' => '0_5',
         'variantChoices' => [16 => 57253],
+        'questRewards' => [34570],
     ];
 
     expect(TreeSnapshot::fromArray($data)->toArray())->toBe($data);

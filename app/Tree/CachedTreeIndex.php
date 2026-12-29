@@ -70,6 +70,9 @@ final class CachedTreeIndex implements TreeIndex
     /** @var array<string, array<int, true|list<int>>>|null */
     private ?array $offHandRuleGrants = null;
 
+    /** @var array<int, array{name: string, stats: list<string>}>|null */
+    private ?array $questRewards = null;
+
     public function __construct(
         private readonly Cache $cache,
         private readonly string $dataVersion,
@@ -129,6 +132,29 @@ final class CachedTreeIndex implements TreeIndex
             "ggg.tree.off-hand-rule-grants:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => array_map($this->buildStatGrants(...), self::OFF_HAND_RULE_STATS),
         );
+    }
+
+    #[\Override]
+    public function questRewards(): array
+    {
+        return $this->questRewards ??= $this->cache->rememberForever(
+            "ggg.tree.quest-rewards:{$this->dataVersion}:".self::CACHE_SCHEMA,
+            fn (): array => $this->buildQuestRewards(),
+        );
+    }
+
+    /**
+     * @return array<int, array{name: string, stats: list<string>}>
+     */
+    private function buildQuestRewards(): array
+    {
+        $rewards = [];
+
+        foreach ($this->readJson($this->treeDataPath)['questRewards'] ?? [] as $reward) {
+            $rewards[(int) $reward['skill']] = ['name' => (string) $reward['name'], 'stats' => array_values($reward['stats'] ?? [])];
+        }
+
+        return $rewards;
     }
 
     /**

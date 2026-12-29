@@ -12,7 +12,7 @@ use JsonSerializable;
 
 /**
  * One passive tree as a whole: the class and ascendancy the allocation was made
- * for, plus the {@see TreeAllocation} itself. What {@see SharedTree} stores in
+ * for, the {@see TreeAllocation} itself and the passives quests granted. What {@see SharedTree} stores in
  * its `build` column (through the Eloquent cast below), what the PoB decode
  * endpoint returns and what the tree pages receive as their build prop.
  *
@@ -22,16 +22,33 @@ use JsonSerializable;
  */
 final readonly class TreeSnapshot implements Castable, JsonSerializable
 {
+    /** Upper bound on the passives quests granted: well past the game's own. */
+    public const int MAX_QUEST_REWARDS = 60;
+
+    /**
+     * @param  list<int>  $questRewards  by id, each the option picked where it offers some, as a plan's phase stores them
+     */
     public function __construct(
         public string $className,
         public ?string $ascendId,
         public TreeAllocation $allocation,
+        public array $questRewards = [],
     ) {}
+
+    /**
+     * Any list of quest rewards as the one stored form: unique integer ids, capped.
+     *
+     * @return list<int>
+     */
+    public static function canonicalQuestRewards(mixed $ids): array
+    {
+        return array_slice(array_values(array_unique(array_map(intval(...), is_array($ids) ? $ids : []))), 0, self::MAX_QUEST_REWARDS);
+    }
 
     /**
      * Rebuild from the flat stored form; the allocation keys are coerced by
      * {@see TreeAllocation::fromArray()}, so a legacy row missing a newer key
-     * (weaponSets, jewels, treeVersion, variantChoices) hydrates cleanly.
+     * (weaponSets, jewels, treeVersion, variantChoices, questRewards) hydrates cleanly.
      *
      * @param  array<string, mixed>  $data
      */
@@ -41,13 +58,14 @@ final readonly class TreeSnapshot implements Castable, JsonSerializable
             className: is_string($data['className'] ?? null) ? $data['className'] : '',
             ascendId: is_string($data['ascendId'] ?? null) && $data['ascendId'] !== '' ? $data['ascendId'] : null,
             allocation: TreeAllocation::fromArray($data),
+            questRewards: self::canonicalQuestRewards($data['questRewards'] ?? null),
         );
     }
 
     /**
      * The flat plain-array form persisted to the database.
      *
-     * @return array{className: string, ascendId: ?string, allocated: list<int>, attributeChoices: array<int, string>, weaponSets: array<int, int>, jewels: array<int|string, mixed>, treeVersion: ?string, variantChoices: array<int, int>}
+     * @return array{className: string, ascendId: ?string, allocated: list<int>, attributeChoices: array<int, string>, weaponSets: array<int, int>, jewels: array<int|string, mixed>, treeVersion: ?string, variantChoices: array<int, int>, questRewards: list<int>}
      */
     public function toArray(): array
     {
@@ -55,6 +73,7 @@ final readonly class TreeSnapshot implements Castable, JsonSerializable
             'className' => $this->className,
             'ascendId' => $this->ascendId,
             ...$this->allocation->toArray(),
+            'questRewards' => $this->questRewards,
         ];
     }
 

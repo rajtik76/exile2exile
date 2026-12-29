@@ -7,6 +7,7 @@ namespace App\Support\Planner;
 use App\Models\BuildPlan;
 use App\Pob\Uniques\UniquePicks;
 use App\Tree\TreeAllocation;
+use App\Tree\TreeSnapshot;
 
 /**
  * The single source of truth for a build plan's stored JSON shape.
@@ -100,9 +101,6 @@ final class PlanSchema
 
     /** Upper bound on allocated passive nodes stored per phase tree. */
     private const int MAX_ALLOCATED = TreeAllocation::MAX_NODES;
-
-    /** Upper bound on the passives quests granted per phase: well past the game's own. */
-    public const int MAX_QUEST_REWARDS = 60;
 
     /**
      * Most gem groups a phase holds. Beside its socketed skill gems a build has the
@@ -452,7 +450,7 @@ final class PlanSchema
                 $result[$key]['notablePriority'] = self::canonicalNotablePriority(
                     is_array($group['notablePriority'] ?? null) ? $group['notablePriority'] : [],
                 );
-                $result[$key]['questRewards'] = array_slice(self::uniqueIds($group['questRewards'] ?? null), 0, self::MAX_QUEST_REWARDS);
+                $result[$key]['questRewards'] = TreeSnapshot::canonicalQuestRewards($group['questRewards'] ?? null);
             }
 
             // Only the items group carries the equipment paper-doll's slots.

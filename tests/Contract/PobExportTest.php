@@ -218,6 +218,17 @@ test('quest rewards go among the passives with the option picked', function () {
         ->and((string) $spec->Overrides->VariantOverride['effectId'])->toBe('59392');
 });
 
+test('quest rewards of a tree come back from Path of Building with the option picked', function () {
+    // Head of the Winter Wolf, which offers none, and the Kabala Clan Relic.
+    $tree = ['className' => 'Witch', 'ascendId' => null, 'allocated' => [4, 16, 30], 'questRewards' => [34570, 59392], 'treeVersion' => '1_0'];
+
+    $code = $this->postJson(route('tree.export'), $tree)->assertOk()->json('code');
+
+    $this->postJson('/tree/allocation', ['code' => $code])->assertOk()
+        ->assertJsonPath('allocated', [4, 16, 30])
+        ->assertJsonPath('questRewards', [34570, 59392]);
+});
+
 test('text with control characters and markup stays valid XML', function () {
     $plan = singlePlan();
     $plan['description'] = "a\x08b </Notes> \u{1F525}";

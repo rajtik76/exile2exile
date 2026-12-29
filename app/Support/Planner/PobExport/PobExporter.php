@@ -105,7 +105,7 @@ final class PobExporter
         $xml = $this->build($snapshot->className, $snapshot->ascendId, null, '');
         $texts = $this->itemTexts([['tree' => ['allocation' => $snapshot->allocation->toArray()]]]);
 
-        $xml->loadout(null, $this->allocation($snapshot->allocation, []), $this->jewels($xml, $texts, $snapshot->allocation, null, null), [], []);
+        $xml->loadout(null, $this->allocation($snapshot->allocation, $snapshot->questRewards), $this->jewels($xml, $texts, $snapshot->allocation, null, null), [], []);
 
         return new PobExport(PobExportCode::encode($xml->toXml(0)), $this->leftOut);
     }

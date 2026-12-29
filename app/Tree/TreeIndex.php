@@ -75,6 +75,13 @@ interface TreeIndex
     public function charmSlotGrants(): array;
 
     /**
+     * The passives quests grant and the options some offer, by id, in the game's order.
+     *
+     * @return array<int, array{name: string, stats: list<string>}>
+     */
+    public function questRewards(): array;
+
+    /**
      * The nodes that let an off hand beside a two-handed weapon, by tree-core's rule name
      * (`giantsBlood`, `lordOfTheWilds`, `instrumentsOfPower`, `arcaneArchery`), each in the
      * shape of {@see weaponSetGrants}: read by the stat the game gives them with.

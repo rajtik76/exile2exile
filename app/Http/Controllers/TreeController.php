@@ -72,8 +72,8 @@ class TreeController extends Controller
 
     /**
      * Decode a PoB export code (or pobb.in link) into the minimal allocation the
-     * passive-tree renderer needs: the class, ascendancy and the set of allocated
-     * node ids. Gems and items are irrelevant here and dropped.
+     * passive-tree renderer needs: the class, ascendancy, the set of allocated
+     * node ids and the passives quests granted. Gems and items are irrelevant here and dropped.
      *
      * The input is resolved (raw code / pobb.in) and validated (the build must
      * decode and its passive nodes must exist in the current tree) before any
@@ -123,6 +123,7 @@ class TreeController extends Controller
                 treeVersion: $build->treeVersion,
                 variantChoices: $build->variantChoices,
             ),
+            questRewards: $build->questRewards,
         ));
     }
 

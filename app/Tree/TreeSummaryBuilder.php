@@ -57,6 +57,22 @@ final readonly class TreeSummaryBuilder
             attributes: $this->attributeBreakdown($attributeNodeIds, $attributeChoices),
             notables: $notables,
             keystones: $keystones,
+            questRewards: $this->questRewards($snapshot->questRewards),
+        );
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return list<array{id: int, name: string}>
+     */
+    private function questRewards(array $ids): array
+    {
+        $taken = array_intersect_key($this->tree->questRewards(), array_flip($ids));
+
+        return array_map(
+            static fn (int $id, array $reward): array => ['id' => $id, 'name' => $reward['name']],
+            array_keys($taken),
+            $taken,
         );
     }
 

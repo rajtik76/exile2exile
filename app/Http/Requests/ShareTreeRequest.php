@@ -54,7 +54,8 @@ class ShareTreeRequest extends FormRequest
         return [
             'className' => ['required', 'string', 'max:50'],
             'ascendId' => ['nullable', 'string', 'max:50'],
-            'allocated' => ['required', 'array', 'max:'.self::MAX_NODES],
+            // Empty only for a tree with nothing but quest rewards.
+            'allocated' => ['present', 'required_without:questRewards', 'array', 'max:'.self::MAX_NODES],
             'allocated.*' => ['integer'],
             'treeVersion' => ['nullable', 'string', 'max:20'],
             // The patch the editor loaded its data with, checked against the live era
@@ -70,6 +71,9 @@ class ShareTreeRequest extends FormRequest
             // Variant node id -> picked effect skill id.
             'variantChoices' => ['nullable', 'array', 'max:'.self::MAX_NODES],
             'variantChoices.*' => ['integer', 'min:1'],
+            // The passives quests granted, each the option picked where it offers some.
+            'questRewards' => ['nullable', 'array', 'max:'.TreeSnapshot::MAX_QUEST_REWARDS],
+            'questRewards.*' => ['integer'],
             // Socketed tree jewels, keyed by socket node id.
             ...TreeJewelRules::shape('jewels'),
         ];
@@ -94,6 +98,12 @@ class ShareTreeRequest extends FormRequest
 
                         return;
                     }
+                }
+
+                if (array_diff_key(array_flip($this->integerArray('questRewards')), $reference->questRewardNodeIds()) !== []) {
+                    $validation->errors()->add('questRewards', 'The build has a quest reward that does not exist in the current tree.');
+
+                    return;
                 }
 
                 foreach (app(TreeJewelRules::class)->errors($this->input('jewels'), $this->integerArray('allocated')) as $socket => $messages) {
@@ -122,6 +132,7 @@ class ShareTreeRequest extends FormRequest
                 treeVersion: $this->stringOrNull('treeVersion'),
                 variantChoices: $this->allocatedOnly('variantChoices'),
             ),
+            questRewards: TreeSnapshot::canonicalQuestRewards($this->input('questRewards')),
         );
     }
 

@@ -44,6 +44,7 @@ final class TreeSummaryResource extends JsonResource
                 'attributes' => $document->attributes,
                 'notables' => $document->notables,
                 'keystones' => $document->keystones,
+                'questRewards' => $document->questRewards,
             ],
         ];
     }

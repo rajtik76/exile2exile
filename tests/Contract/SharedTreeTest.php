@@ -646,3 +646,27 @@ test('an editor left open across a swap to a new era cannot save, and is told to
 
     expect($shared->fresh()->build->allocation->allocated)->toBe([4, 16, 30]);
 });
+
+test('a tree keeps its quest rewards and names them to readers', function () {
+    $this->post(route('shared.store'), shareableBuild(['questRewards' => [34570, 59392]]))->assertSessionHasNoErrors();
+    $shared = SharedTree::sole();
+
+    expect($shared->build->questRewards)->toBe([34570, 59392]);
+    $this->getJson(route('shared.json', $shared->slug))->assertJsonPath('passives.questRewards', [
+        ['id' => 34570, 'name' => 'Head of the Winter Wolf'],
+        ['id' => 59392, 'name' => 'Kabala Clan Relic'],
+    ])->assertJsonPath('passives.pointsAllocated', 3);
+    $this->get(route('shared.markdown', $shared->slug))->assertSee('Head of the Winter Wolf: +10% to Cold Resistance');
+});
+
+test('a tree of quest rewards alone can be saved, an empty one or one with an unknown reward cannot', function () {
+    $this->post(route('shared.store'), shareableBuild(['allocated' => [], 'questRewards' => [34570]]))->assertSessionHasNoErrors();
+    $this->post(route('shared.store'), shareableBuild(['allocated' => [], 'questRewards' => []]))->assertSessionHasErrors('allocated');
+    $this->post(route('shared.store'), shareableBuild(['questRewards' => [4]]))->assertSessionHasErrors('questRewards');
+});
+
+test('a tree saved before quest rewards opens without any', function () {
+    $shared = makeSharedTree();
+
+    $this->get(route('shared.show', $shared))->assertInertia(fn (AssertableInertia $page) => $page->where('build.questRewards', []));
+});
