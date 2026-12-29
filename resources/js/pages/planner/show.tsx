@@ -49,9 +49,11 @@ import {
     urlWithTab,
 } from '@/lib/planner';
 import type { ReferenceMap } from '@/lib/planReferences';
+import type { SkillLevelPassive } from '@/lib/skillLevels';
 import { useAscendancySkills } from '@/lib/tooltipData';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
+import { usePhaseSkillLevels } from '@/lib/usePhaseSkillLevels';
 import { useSettledTreeData } from '@/lib/useTreeData';
 import planner from '@/routes/planner';
 import { SECTION_META } from '@/types/planner';
@@ -76,6 +78,8 @@ export interface ArchivedPlan extends TreeSnapshotRef {
     eraName: string | null;
 }
 
+const NO_PASSIVES: SkillLevelPassive[] = [];
+
 export default function PlannerShow({
     slug,
     archive = null,
@@ -83,6 +87,7 @@ export default function PlannerShow({
     plan,
     ascendancyName,
     phaseEquipment: phaseEquipments = {},
+    skillLevelPassives = NO_PASSIVES,
     meta,
     references,
     mods,
@@ -103,6 +108,8 @@ export default function PlannerShow({
     ascendancyName: string | null;
     /** What each phase's gear may use, resolved server-side for the same reason. */
     phaseEquipment?: StoredPhaseEquipment;
+    /** The passives that add levels to skills, for the same reason. */
+    skillLevelPassives?: SkillLevelPassive[];
     meta: { title: string; description: string };
     references: ReferenceMap;
     mods: ModMap;
@@ -165,6 +172,12 @@ export default function PlannerShow({
                 new Set<string>(),
             ),
         [section.items.slots, references],
+    );
+    const levelBonuses = usePhaseSkillLevels(
+        section,
+        references,
+        mods,
+        skillLevelPassives,
     );
     const archiveVersion =
         archive &&
@@ -317,6 +330,9 @@ export default function PlannerShow({
                                                                 }
                                                                 itemSkills={
                                                                     itemSkills
+                                                                }
+                                                                levelBonuses={
+                                                                    levelBonuses
                                                                 }
                                                                 characterLevel={
                                                                     section.gems

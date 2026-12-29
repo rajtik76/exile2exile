@@ -33,11 +33,10 @@ import {
     withGemRemoved,
     withGemSet,
 } from '@/lib/gemGroups';
-import { gemValues } from '@/lib/gemValues';
-import type { GemValues } from '@/lib/gemValues';
 import { NOTICE_TOAST } from '@/lib/noticeToast';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
+import type { SkillLevelBonus } from '@/lib/skillLevels';
 import {
     CHARACTER,
     isOverSocketLimit,
@@ -54,7 +53,7 @@ import {
     withSocketedSkillSwapped,
     withSupportsSwapped,
 } from '@/lib/skillSlots';
-import type { SkillSlotData } from '@/lib/skillSlots';
+import type { SkillSlotData, WorkingValues } from '@/lib/skillSlots';
 import {
     tooltipArtUrl,
     useGrantedSkillSockets,
@@ -75,6 +74,7 @@ const DROPPED_TOAST = 'gems-dropped';
 
 const NO_SKILLS: readonly string[] = [];
 const NO_ITEM_SKILLS: ReadonlySet<string> = new Set();
+const NO_BONUSES: readonly SkillLevelBonus[] = [];
 
 /**
  * The gems panel: a phase's gem groups in the game's own skills window
@@ -93,6 +93,7 @@ export default function PlannerGems({
     ascendancySkills = NO_SKILLS,
     itemSkills = NO_ITEM_SKILLS,
     characterLevel = null,
+    levelBonuses = NO_BONUSES,
 }: {
     groups: GemGroup[];
     editable: boolean;
@@ -104,6 +105,8 @@ export default function PlannerGems({
     itemSkills?: ReadonlySet<string>;
     /** The character's level in the phase, which sets the sockets of those skills. */
     characterLevel?: number | null;
+    /** What the phase's items, jewels and passives add to the levels of its skills. */
+    levelBonuses?: readonly SkillLevelBonus[];
     onChange?: (groups: GemGroup[]) => void;
 }) {
     const { addReference, map } = useReferences();
@@ -131,6 +134,7 @@ export default function PlannerGems({
             ascendancySkills,
             itemSkills,
             grantedSkillSockets,
+            levelBonuses,
         }),
         [
             characterLevel,
@@ -138,6 +142,7 @@ export default function PlannerGems({
             ascendancySkills,
             itemSkills,
             grantedSkillSockets,
+            levelBonuses,
         ],
     );
     const fixedGroups = useMemo(
@@ -366,7 +371,7 @@ export default function PlannerGems({
             return null;
         }
 
-        const build = (values?: GemValues) =>
+        const build = (values?: WorkingValues) =>
             toolkitTooltip(
                 map[refKey('gem', gem.id)],
                 tooltipData,
@@ -378,7 +383,7 @@ export default function PlannerGems({
             );
 
         try {
-            return build(gemValues(gem));
+            return build(data.valuesOf(gem));
         } catch (error) {
             reportCaught(`tooltip of the gem ${gem.id}`, error);
         }

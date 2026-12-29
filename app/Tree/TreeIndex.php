@@ -89,4 +89,13 @@ interface TreeIndex
      * @return array<string, array<int, true|list<int>>>
      */
     public function offHandRuleGrants(): array;
+
+    /**
+     * The passives that add levels to skills ("+1 to Level of all Cold Skills"), for the
+     * planner to sum them without the whole tree: a node's own stats, or all the effects of
+     * a 1.0 variant node, in game order (the first counts until one is picked).
+     *
+     * @return list<array{skill: int, name: string, stats: list<string>, options: list<array{effect: int, stats: list<string>}>}>
+     */
+    public function skillLevelPassives(): array;
 }

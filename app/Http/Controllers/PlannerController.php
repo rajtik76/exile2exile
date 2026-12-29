@@ -75,7 +75,7 @@ class PlannerController extends Controller
     /**
      * The empty editor for a brand-new plan, seeded with only the first phase ("Act I").
      */
-    public function create(): Response
+    public function create(TreeIndex $tree): Response
     {
         return Inertia::render('planner/edit', [
             'mode' => 'create',
@@ -87,6 +87,7 @@ class PlannerController extends Controller
             'mods' => (object) [],
             // A blank plan has no class yet, so there is nothing to label.
             'ascendancyName' => null,
+            'skillLevelPassives' => $tree->skillLevelPassives(),
         ]);
     }
 
@@ -242,6 +243,7 @@ class PlannerController extends Controller
             'references' => (object) PlanReferences::resolveMap($data, $icons),
             'mods' => (object) PlanReferences::resolveModMap($data, $catalogue),
             'phaseEquipment' => $this->phaseEquipment($data, new PhaseEquipment($archive->tree ?? $tree)),
+            'skillLevelPassives' => ($archive->tree ?? $tree)->skillLevelPassives(),
             // Resolved here, not in the browser: the class/ascendancy label and its
             // backdrop art are above the fold, and the frontend's own lookup would
             // have to download the whole passive tree first (~450 kB gzipped) just to
@@ -276,7 +278,7 @@ class PlannerController extends Controller
      * A copy of an older-era guide mapped onto the live catalogues, opened in the editor
      * as a new plan. The browser maps the passive trees; nothing is stored until saved.
      */
-    public function convert(BuildPlan $plan, ArchivedGameData $archives, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes): Response
+    public function convert(BuildPlan $plan, ArchivedGameData $archives, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes, TreeIndex $tree): Response
     {
         $archive = $plan->isFromCurrentEra() ? null : $archives->forPatch($plan->game_patch);
 
@@ -294,6 +296,7 @@ class PlannerController extends Controller
             'references' => (object) PlanReferences::resolveMap($data, $icons),
             'mods' => (object) PlanReferences::resolveModMap($data, $catalogue),
             'ascendancyName' => $classes->ascendancyName($data['build']['className'], $data['build']['ascendId']),
+            'skillLevelPassives' => $tree->skillLevelPassives(),
             'conversion' => [...$archive->toArray(), 'slug' => $plan->slug, 'gear' => $report],
         ]);
     }
@@ -356,6 +359,7 @@ class PlannerController extends Controller
             // Likewise the phases whose stored tree grants a third ring slot.
             'thirdRings' => $this->sectionsWhereTree($data, $ringSlots->hasThirdRing(...)),
             'phaseEquipment' => $this->phaseEquipment($data, new PhaseEquipment($tree)),
+            'skillLevelPassives' => $tree->skillLevelPassives(),
         ]);
     }
 

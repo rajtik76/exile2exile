@@ -563,3 +563,37 @@ test('a skill put in a meta gem over its level keeps every support the meta gem 
     expect(unsocketed).toEqual([]);
     expect(ids(next)).toEqual([['Form', 'Nova', 'Echo', 'Lineage', 'Runic']]);
 });
+
+test("the levels the character adds stay apart from the gem's own", () => {
+    const map: ReferenceMap = {
+        'gem:Nova': {
+            ...MAP['gem:Nova'],
+            gem: { ...MAP['gem:Nova'].gem, tags: ['Spell'] } as Gem,
+            scaling: {
+                levels: [{ level: 20 }, { level: 23 }],
+            } as unknown as PlanReference['scaling'],
+        },
+    };
+    const groups = [{ id: 'a', gems: [{ ...slot('Nova'), level: 20 }] }];
+    const character: PhaseCharacter = {
+        level: null,
+        ascendancy: null,
+        ascendancySkills: [],
+        itemSkills: new Set(),
+        grantedSkillSockets: null,
+        levelBonuses: [{ levels: 3, of: 'Spell' }],
+    };
+    const data = skillSlotData(groups, map, null, character);
+
+    expect(skillSlots(groups, data)[0]).toMatchObject({
+        level: 20,
+        levelFromGlobalModifiers: 3,
+    });
+    expect(data.valuesOf(groups[0].gems[0])).toEqual({
+        level: 20,
+        levelFromGlobalModifiers: 3,
+    });
+    expect(
+        skillSlots(groups, skillSlotData(groups, map, null))[0],
+    ).not.toHaveProperty('levelFromGlobalModifiers');
+});

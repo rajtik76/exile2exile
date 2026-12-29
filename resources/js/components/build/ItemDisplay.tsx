@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { useCharacterLevel } from '@/components/planner/CharacterLevelContext';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { useGemTooltip } from '@/lib/gemTooltip';
-import { wearerOf, withQualityType, withRawValues } from '@/lib/itemTooltip';
+import { itemInput } from '@/lib/itemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import {
@@ -390,12 +390,12 @@ export function ItemCard({
             return buildTooltip(
                 {
                     kind: 'item',
-                    ...withRawValues(
-                        withQualityType(item.tooltip, qualityTypes),
+                    ...itemInput(
+                        item.tooltip,
                         descriptions,
+                        qualityTypes,
+                        characterLevel,
                     ),
-                    descriptions,
-                    ...wearerOf(item.tooltip, characterLevel),
                     advanced,
                     modLadders: modLadders ?? undefined,
                     bones: bones ?? undefined,

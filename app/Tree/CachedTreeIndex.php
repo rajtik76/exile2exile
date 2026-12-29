@@ -39,6 +39,8 @@ final class CachedTreeIndex implements TreeIndex
     /** tree-core's `CHARM_SLOTS` stat line. */
     private const string CHARM_SLOTS = '/^\+(\d+) charm slots?$/i';
 
+    private const string SKILL_LEVELS = '/^[+-]\d+ to level of /i';
+
     /**
      * Each passive that lets an off hand beside a two-handed weapon by the stat the game
      * gives it with: tree-core's `EQUIPMENT_RULES`.
@@ -72,6 +74,9 @@ final class CachedTreeIndex implements TreeIndex
 
     /** @var array<int, array{name: string, stats: list<string>}>|null */
     private ?array $questRewards = null;
+
+    /** @var list<array{skill: int, name: string, stats: list<string>, options: list<array{effect: int, stats: list<string>}>}>|null */
+    private ?array $skillLevelPassives = null;
 
     public function __construct(
         private readonly Cache $cache,
@@ -141,6 +146,38 @@ final class CachedTreeIndex implements TreeIndex
             "ggg.tree.quest-rewards:{$this->dataVersion}:".self::CACHE_SCHEMA,
             fn (): array => $this->buildQuestRewards(),
         );
+    }
+
+    #[\Override]
+    public function skillLevelPassives(): array
+    {
+        return $this->skillLevelPassives ??= $this->cache->rememberForever(
+            "ggg.tree.skill-level-passives:{$this->dataVersion}:".self::CACHE_SCHEMA,
+            fn (): array => $this->buildSkillLevelPassives(),
+        );
+    }
+
+    /**
+     * @return list<array{skill: int, name: string, stats: list<string>, options: list<array{effect: int, stats: list<string>}>}>
+     */
+    private function buildSkillLevelPassives(): array
+    {
+        $nodes = $this->readJson($this->treeDataPath)['nodes'] ?? [];
+        $passives = [];
+
+        foreach (array_intersect_key($nodes, $this->buildGrants(self::SKILL_LEVELS)) as $id => $node) {
+            $passives[] = [
+                'skill' => (int) $id,
+                'name' => (string) ($node['name'] ?? ''),
+                'stats' => array_values($node['stats'] ?? []),
+                'options' => array_map(
+                    static fn (array $variant): array => ['effect' => (int) ($variant['effect'] ?? 0), 'stats' => array_values($variant['stats'] ?? [])],
+                    array_values($node['variantEffects'] ?? []),
+                ),
+            ];
+        }
+
+        return $passives;
     }
 
     /**

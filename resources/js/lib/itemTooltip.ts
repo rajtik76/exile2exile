@@ -561,6 +561,23 @@ export function withRawValues(
     return { ...input, mods, explicits };
 }
 
+/**
+ * An item's whole tooltip-core input: its source with the kind of its quality, its planned
+ * mods at their raw values and the character of the level who wears it.
+ */
+export function itemInput(
+    source: ItemTooltipSource,
+    descriptions: readonly StatDescriptions[],
+    qualityTypes: QualityTypes | null,
+    characterLevel: number | null,
+): ItemTooltipInput {
+    return {
+        ...withRawValues(withQualityType(source, qualityTypes), descriptions),
+        descriptions,
+        ...wearerOf(source, characterLevel),
+    };
+}
+
 /** One row of the editor's read-only weapon panel; `modified` marks a value mods changed. */
 export interface WeaponLine {
     label: string;

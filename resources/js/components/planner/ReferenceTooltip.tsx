@@ -13,7 +13,6 @@ import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useGemTooltip } from '@/lib/gemTooltip';
-import type { GemValues } from '@/lib/gemValues';
 import {
     baseImplicitSources,
     itemTooltipSource,
@@ -21,6 +20,7 @@ import {
     UNKNOWN_ITEM,
 } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
+import type { WorkingValues } from '@/lib/skillSlots';
 import { supportBracketsFor, supportPanelFor } from '@/lib/supportSkills';
 import type { SocketedGem } from '@/lib/supportSkills';
 import { tooltipArtUrl, useTooltipData } from '@/lib/tooltipData';
@@ -65,7 +65,7 @@ export function toolkitTooltip(
     skills: readonly PanelSkill[] | null = null,
     socketedSupports: readonly SocketedGem[] | null = null,
     advanced = false,
-    values: GemValues = {},
+    values: WorkingValues = {},
 ): Tooltip | null {
     if (reference?.type === 'notable' && reference.node) {
         return buildTooltip({ kind: 'node', node: reference.node }, data);

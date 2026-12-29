@@ -23,8 +23,11 @@ import type { Gem } from '@poe2-toolkit/gem-extractor';
 import type { PanelGem } from '@poe2-toolkit/skillpanel-scene';
 import { gemGroupId } from '@/lib/gemGroups';
 import { gemValues } from '@/lib/gemValues';
+import type { GemValues } from '@/lib/gemValues';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
+import { levelFromGlobalModifiers } from '@/lib/skillLevels';
+import type { SkillLevelBonus } from '@/lib/skillLevels';
 import { MAX_GEM_GROUPS, MAX_GEMS_PER_GROUP } from '@/types/planner';
 import type { GemGroup, ItemSlot } from '@/types/planner';
 
@@ -50,6 +53,8 @@ export interface PhaseCharacter {
     itemSkills: ReadonlySet<string>;
     /** Null until loaded, or where the data has none. */
     grantedSkillSockets: GrantedSkillSockets | null;
+    /** What its items, jewels and passives add to the levels of its skills. */
+    levelBonuses?: readonly SkillLevelBonus[];
 }
 
 const NO_CHARACTER: PhaseCharacter = {
@@ -69,7 +74,13 @@ export interface SkillSlotData extends GemCoreData {
     ascendancySkills: ReadonlySet<string>;
     /** The support sockets an ascendancy's skill has at the character's level, by its gem. */
     socketLimits: ReadonlyMap<string, number>;
+    /** A planned gem's values, with the levels the character's modifiers add to it. */
+    valuesOf: (gem: ItemSlot) => WorkingValues;
 }
+
+/** A planned gem's values as gem-core and tooltip-core take them. */
+export type WorkingValues = GemValues &
+    Pick<SkillInstance, 'levelFromGlobalModifiers'>;
 
 /** Support sockets a skill has at most. */
 const MAX_SUPPORTS = MAX_GEMS_PER_GROUP - 1;
@@ -119,6 +130,18 @@ export function skillSlotData(
 
     return {
         ascendancySkills,
+        valuesOf: (gem) => {
+            const added = levelFromGlobalModifiers(
+                gem,
+                map[refKey('gem', gem.id)],
+                character.levelBonuses ?? [],
+            );
+
+            return {
+                ...gemValues(gem),
+                ...(added !== 0 && { levelFromGlobalModifiers: added }),
+            };
+        },
         socketLimits: new Map(
             references.flatMap((reference) => {
                 const isAscendancys =
@@ -261,7 +284,8 @@ function sourceOf(gem: PanelGem | undefined): SkillSource | undefined {
 
 /**
  * Each group as gem-core's skill, its free sockets with it; a group without gems is an
- * empty slot. Its level, quality and corruption are given where the plan has them.
+ * empty slot. Its level, quality and corruption are given where the plan has them, the
+ * levels the character's modifiers add beside its own.
  */
 export function skillSlots(
     groups: readonly GemGroup[],
@@ -287,7 +311,7 @@ export function skillSlots(
         );
         const instance: SkillInstance = {
             gem: skill.id,
-            ...gemValues(skill),
+            ...data.valuesOf(skill),
             ...(source && { source }),
             supports: Array.from(
                 { length: sockets },

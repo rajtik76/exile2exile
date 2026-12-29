@@ -69,10 +69,12 @@ import {
 import type { ReferenceMap } from '@/lib/planReferences';
 import { takePobCode } from '@/lib/pobCode';
 import type { GivenSkills } from '@/lib/samePlan';
+import type { SkillLevelPassive } from '@/lib/skillLevels';
 import { useAscendancySkillsLoad } from '@/lib/tooltipData';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
 import { useItemData } from '@/lib/useItemData';
+import { usePhaseSkillLevels } from '@/lib/usePhaseSkillLevels';
 import { usePlanContent } from '@/lib/usePlanContent';
 import { useSavedCopy } from '@/lib/useSavedCopy';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
@@ -236,8 +238,12 @@ interface PlannerEditProps {
     thirdRings?: string[];
     /** What the stored trees and quest rewards let each phase's gear use, resolved likewise. */
     phaseEquipment?: StoredPhaseEquipment;
+    /** The passives that add levels to skills, so the skills window needs no tree. */
+    skillLevelPassives?: SkillLevelPassive[];
     conversion?: PlanConversion | null;
 }
+
+const NO_PASSIVES: SkillLevelPassive[] = [];
 
 function PlannerEdit({
     mode: pageMode,
@@ -252,6 +258,7 @@ function PlannerEdit({
     thirdWeaponSets = [],
     thirdRings = [],
     phaseEquipment: phaseEquipments = {},
+    skillLevelPassives = NO_PASSIVES,
     draftKeyOverride,
     notice = null,
 }: PlannerEditProps & { draftKeyOverride?: string; notice?: ReactNode }) {
@@ -443,6 +450,12 @@ function PlannerEdit({
                 new Set<string>(),
             ),
         [currentSection.items.slots, refMap],
+    );
+    const levelBonuses = usePhaseSkillLevels(
+        currentSection,
+        refMap,
+        modMap,
+        skillLevelPassives,
     );
     // The skills the ascendancy gives each shown phase, which its gems then have.
     const phaseSkills = useMemo(
@@ -1057,6 +1070,9 @@ function PlannerEdit({
                                                                 }
                                                                 itemSkills={
                                                                     itemSkills
+                                                                }
+                                                                levelBonuses={
+                                                                    levelBonuses
                                                                 }
                                                                 characterLevel={
                                                                     currentSection

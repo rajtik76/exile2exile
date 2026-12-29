@@ -19,6 +19,11 @@ beforeEach(function () {
                     ['effect' => 1, 'stats' => ['+5 to Strength']],
                     ['effect' => 2, 'stats' => ['+2 Charm Slots']],
                 ]],
+                '50' => ['name' => 'Endless Blizzard', 'stats' => ['+1 to Level of all Cold Skills']],
+                '60' => ['name' => 'Implanted Gems', 'stats' => [], 'isMultipleChoiceVariant' => true, 'variantEffects' => [
+                    ['effect' => 9, 'stats' => ['+2 to Level of all Skills with a Strength requirement']],
+                    ['effect' => 8, 'stats' => ['+2 to Level of all Skills with a Dexterity requirement']],
+                ]],
                 '30' => ['name' => "Giant's Blood", 'stats' => [], 'statIds' => ['keystone_giants_blood']],
             ],
             'questRewards' => [['skill' => 40, 'name' => 'Relic', 'stats' => ['+1 Charm Slot']]],
@@ -51,4 +56,22 @@ test('the guide and the editor learn what each phase lets its gear use', functio
     $this->withSession([$plan->unlockSessionKey() => $plan->edit_token])
         ->get(route('planner.edit', $plan))
         ->assertInertia(fn (AssertableInertia $page) => $page->where('phaseEquipment.act-1', $expected));
+});
+
+test('the guide and every editor get the passives that add levels to skills', function () {
+    $plan = BuildPlan::create(['slug' => 'levelPlan01', 'edit_token' => str_repeat('a', 64), 'title' => 'Levels', 'schema_version' => PlanSchema::CURRENT_VERSION, 'data' => PlanSchema::blank()]);
+    $expected = [
+        ['skill' => 50, 'name' => 'Endless Blizzard', 'stats' => ['+1 to Level of all Cold Skills'], 'options' => []],
+        ['skill' => 60, 'name' => 'Implanted Gems', 'stats' => [], 'options' => [
+            ['effect' => 9, 'stats' => ['+2 to Level of all Skills with a Strength requirement']],
+            ['effect' => 8, 'stats' => ['+2 to Level of all Skills with a Dexterity requirement']],
+        ]],
+    ];
+    $hasPassives = fn (AssertableInertia $page) => $page->where('skillLevelPassives', $expected);
+
+    $this->get(route('planner.show', $plan))->assertInertia($hasPassives);
+    $this->get(route('planner.create'))->assertInertia($hasPassives);
+    $this->withSession([$plan->unlockSessionKey() => $plan->edit_token])
+        ->get(route('planner.edit', $plan))
+        ->assertInertia($hasPassives);
 });
