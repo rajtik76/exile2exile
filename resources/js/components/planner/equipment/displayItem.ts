@@ -239,7 +239,7 @@ function uniqueTooltip(
         base: reference ? { type: 'unique' as const, id: reference.id } : null,
     };
     // The lines its definition does not have: an anointment, what a corruption changed.
-    const textLines = (item?.stats ?? []).map((stat) => stat.text);
+    const textLines = item?.stats ?? [];
     const instance = data
         ? uniqueInstance(
               planned,

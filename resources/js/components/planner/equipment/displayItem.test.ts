@@ -190,6 +190,40 @@ test('a unique item has its mods at their planned raw values, the top of the ran
     ]);
 });
 
+test('a line its definition lacks keeps its mark on a unique', () => {
+    const text = 'Recover 2% of maximum Life on Kill';
+    const plan = item({
+        base: { type: 'unique', id: 'Constricting Command' },
+        stats: [
+            {
+                modId: null,
+                text,
+                name: null,
+                type: null,
+                family: null,
+                tier: null,
+                rolls: null,
+                values: [2],
+                desecrated: true,
+            },
+        ],
+    });
+
+    for (const reference of [uniqueRef(), uniqueRef({ definition: null })]) {
+        const display = toDisplayItem(
+            slot,
+            plan,
+            { [refKey('unique', 'Constricting Command')]: reference },
+            {},
+        );
+
+        expect(display.tooltip.explicits).toContainEqual({
+            id: `text:${text}`,
+            desecrated: true,
+        });
+    }
+});
+
 test('a unique without a definition still renders, just without mods', () => {
     const plan = item({ base: { type: 'unique', id: 'Constricting Command' } });
     const map: ReferenceMap = {

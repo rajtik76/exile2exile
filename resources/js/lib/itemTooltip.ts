@@ -87,7 +87,10 @@ function textMod(text: string): TooltipMod {
     };
 }
 
-/** A catalogue mod as tooltip-core reads one: its raw rolls and keyword-linked lines. */
+/**
+ * A catalogue mod as tooltip-core reads one: its raw rolls and keyword-linked lines, and its
+ * domain, which marks a desecrated mod no import marked.
+ */
 export function tooltipMod(mod: ModInfo): TooltipMod {
     return {
         name: mod.name || null,
@@ -96,6 +99,7 @@ export function tooltipMod(mod: ModInfo): TooltipMod {
         stats: mod.stats,
         statsMarkup: mod.statsMarkup,
         rolls: mod.rawRolls ?? mod.rolls,
+        ...(mod.domain ? { domain: mod.domain } : {}),
         ...(mod.tagIds ? { tagIds: mod.tagIds } : {}),
         ...(mod.radiusPassives ? { radiusPassives: mod.radiusPassives } : {}),
     };
@@ -190,9 +194,24 @@ export function skillChoices(
     return inherent.length > 1 ? inherent : [];
 }
 
+/** A line known only as text, with the marks it has on the item. */
+export type TextLine = { text: string } & ModMarks;
+
 /** Lines known only as text. */
-export function textSources(lines: string[]): ItemModSource[] {
-    return lines.map((text) => ({ text }));
+export function textSources(
+    lines: readonly (string | TextLine)[],
+): ItemModSource[] {
+    return lines.map((line) => {
+        if (typeof line === 'string') {
+            return { text: line };
+        }
+
+        const marks = marksOf(line);
+
+        return Object.keys(marks).length > 0
+            ? { text: line.text, marks }
+            : { text: line.text };
+    });
 }
 
 /** A mod among an item's tooltip input, as against a line of text. */
@@ -293,23 +312,28 @@ export function itemTooltipSource({
 /** A made tooltip source with lines known only as text after its explicit mods. */
 export function withTextLines(
     source: ItemTooltipSource,
-    lines: string[],
+    lines: readonly TextLine[],
 ): ItemTooltipSource {
     if (lines.length === 0) {
         return source;
     }
 
-    const keys = lines.map((text) => `text:${text}`);
+    const entries = lines.map((line): TooltipItemMod => {
+        const id = `text:${line.text}`;
+        const marks = marksOf(line);
+
+        return Object.keys(marks).length > 0 ? { ...marks, id } : id;
+    });
 
     return {
         ...source,
         mods: {
             ...source.mods,
             ...Object.fromEntries(
-                lines.map((text, index) => [keys[index], textMod(text)]),
+                lines.map(({ text }) => [`text:${text}`, textMod(text)]),
             ),
         },
-        explicits: [...(source.explicits ?? []), ...keys],
+        explicits: [...(source.explicits ?? []), ...entries],
     };
 }
 
@@ -504,7 +528,8 @@ export function withRawValues(
         }
 
         const key = `text:${shown.text}`;
-        mods[key] = textMod(shown.text);
+        const { domain } = mods[id];
+        mods[key] = { ...textMod(shown.text), ...(domain ? { domain } : {}) };
 
         return Object.keys(marks).length > 0 ? { ...marks, id: key } : key;
     });

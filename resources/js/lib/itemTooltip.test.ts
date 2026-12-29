@@ -268,6 +268,59 @@ test('a mark goes with its modifier, matched or known as text', () => {
     ).toEqual([{ id: 'text:+99 to maximum Life', fractured: true }]);
 });
 
+test('a desecrated mod is marked by its pool, picked without a mark of its own', () => {
+    const data = {
+        ...ITEM_TOOLTIP_DATA,
+        art: {
+            ...ITEM_TOOLTIP_DATA.art,
+            item: { desecratedSymbol: 'Gem', desecratedBand: 'Band' },
+        },
+    } as typeof ITEM_TOOLTIP_DATA;
+    const tooltipOf = (domain: string, shown: number) => {
+        const picked = { ...life, domain };
+
+        return buildTooltip(
+            {
+                kind: 'item',
+                ...withRawValues(
+                    itemTooltipSource({
+                        name: 'Vaal Cuirass',
+                        item: UNKNOWN_ITEM,
+                        rarity: 'rare',
+                        implicits: [],
+                        explicits: planModSources(
+                            [
+                                planned(picked, `+${shown} to maximum Life`, [
+                                    shown,
+                                ]),
+                            ],
+                            { Life1: picked },
+                        ),
+                    }),
+                    DESCRIPTIONS,
+                ),
+                descriptions: DESCRIPTIONS,
+            },
+            data,
+        );
+    };
+    const bands = (tooltip: ReturnType<typeof tooltipOf>) =>
+        tooltip.sections.flat(2).filter((span) => span.band === 'Band').length;
+
+    // The second is past its range: it reads as its stored line, still on its band.
+    for (const shown of [15, 99]) {
+        const tooltip = tooltipOf('Unveiled', shown);
+
+        expect(tooltip.symbol).toBe('Gem');
+        expect(bands(tooltip)).toBe(1);
+    }
+
+    const ordinary = tooltipOf('Item', 15);
+
+    expect(ordinary.symbol).toBeUndefined();
+    expect(bands(ordinary)).toBe(0);
+});
+
 test('only Fists of Stone go by the level of who wears them', () => {
     const fists = { item: { ...UNKNOWN_ITEM, unmodifiable: true } };
 
