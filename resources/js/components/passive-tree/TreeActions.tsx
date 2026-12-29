@@ -161,14 +161,12 @@ export function SavedTreeActions({
                         // It says in its place how it went.
                         keepsOpen: true,
                     },
-                    ...(planner.snapshot
-                        ? [
-                              {
-                                  label: 'PoB code',
-                                  run: () => setIsExporting(true),
-                              },
-                          ]
-                        : []),
+                    {
+                        label: 'PoB code',
+                        run: () => setIsExporting(true),
+                        // None yet while the tree loads, nor of an empty one.
+                        isDisabled: !planner.snapshot,
+                    },
                     { label: 'Show token', run: () => setAreLinksShown(true) },
                     { label: 'New tree', run: () => router.visit(tree.url()) },
                     {

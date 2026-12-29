@@ -93,6 +93,20 @@ test('the links open by themselves after the first save alone, then from the men
     screen.getByText('s3cr3t');
 });
 
+test('the export of a saved tree keeps its place while there is nothing to export', () => {
+    const state = { snapshot: null } as unknown as PlannerState;
+    render(
+        <SavedTreeActions planner={planner(state)} slug="abc" token="s3cr3t" />,
+    );
+    pick('PoB code');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+        screen
+            .getByRole('menuitem', { name: 'PoB code' })
+            .getAttribute('aria-disabled'),
+    ).toBe('true');
+});
+
 test('deleting asks for the token, again after a refused one', () => {
     const { unmount } = render(
         <SavedTreeActions planner={planner()} slug="abc" token="s3cr3t" />,

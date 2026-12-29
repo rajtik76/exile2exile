@@ -185,6 +185,8 @@ interface MenuAction {
     isDanger?: boolean;
     /** Leaves the menu open, to say in its place how it went. */
     keepsOpen?: boolean;
+    /** Keeps its place while there is nothing to run it on, so that the others do not move. */
+    isDisabled?: boolean;
 }
 
 function ActionItems({ actions }: { actions: MenuAction[] }) {
@@ -194,6 +196,7 @@ function ActionItems({ actions }: { actions: MenuAction[] }) {
                 <DropdownMenu.Separator className="my-1 h-px bg-pewter-900" />
             )}
             <DropdownMenu.Item
+                disabled={action.isDisabled}
                 onSelect={(event) => {
                     if (action.keepsOpen) {
                         event.preventDefault();
