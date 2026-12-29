@@ -400,3 +400,14 @@ test("a unique's modifier keeps its mark with a new value", () => {
         { id: 'Heart', values: [2], desecrated: true },
     ]);
 });
+
+test('keeps the levels of granted skills on the same base alone', () => {
+    const levels = { SkillGemStaffUnleash: 19 };
+    const picked = withBasePicked(emptyItem(), reference());
+
+    expect(picked.grantedLevels).toEqual([]);
+    expect(
+        withBasePicked({ ...picked, grantedLevels: levels }, reference())
+            .grantedLevels,
+    ).toEqual(levels);
+});

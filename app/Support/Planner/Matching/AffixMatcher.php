@@ -19,7 +19,7 @@ use App\Pob\ModCatalogue;
  * already-produced result. Lines that don't resolve (unknown wording, out-of-range
  * rolls, a hybrid whose lines don't all fit) are reported back as dropped.
  *
- * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, stats?: list<string>, spawnLevel?: int, scale?: float, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
+ * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, stats?: list<string>, spawnLevel?: int, scale?: float, taggedScale?: float, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
  */
 final readonly class AffixMatcher
 {
@@ -63,7 +63,8 @@ final readonly class AffixMatcher
             return ['stats' => [], 'dropped' => $lines];
         }
 
-        $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity, $base, $magnitudes ?? ModMagnitudes::none());
+        $magnitudes ??= ModMagnitudes::none();
+        $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity, $base, $magnitudes);
         $limits = $this->raisedLimits($limits, $lines, $candidates);
         [$placed, $lines] = $this->named->place($lines, $affixes, array_column($candidates, 'id'), $limits);
 
@@ -86,8 +87,8 @@ final readonly class AffixMatcher
         $index = 0;
 
         while ($index < count($lines)) {
-            $options = $this->matchOptions($lines, $index, $natural)
-                ?? $this->matchOptions($lines, $index, $candidates);
+            $options = $this->matchOptions($lines, $index, $natural, $magnitudes)
+                ?? $this->matchOptions($lines, $index, $candidates, $magnitudes);
 
             if ($options === null) {
                 $unmatched[] = $lines[$index];
@@ -107,10 +108,10 @@ final readonly class AffixMatcher
 
         // A tier above the item's level is more likely two lower mods added together, but real
         // items do have such tiers: a split stands only where it costs no other line its mod.
-        [$context, $left] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: false, placed: $placed);
+        [$context, $left] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: false, placed: $placed, magnitudes: $magnitudes);
 
         if ($itemLevel !== null) {
-            [$splitContext, $splitLeft] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: true, placed: $placed);
+            [$splitContext, $splitLeft] = $this->place($pending, $unmatched, $lines, $candidates, $limits, $itemLevel, splitAboveLevel: true, placed: $placed, magnitudes: $magnitudes);
 
             if (count($splitLeft) <= count($left)) {
                 [$context, $left] = [$splitContext, $splitLeft];
@@ -126,7 +127,7 @@ final readonly class AffixMatcher
         if ($catalyst) {
             $unmatched = array_values(array_filter(
                 $unmatched,
-                fn (string $line): bool => ! $this->assignQualityInflated($line, $candidates, $limits, $context),
+                fn (string $line): bool => ! $this->assignQualityInflated($line, $candidates, $limits, $context, $magnitudes),
             ));
         }
 
@@ -189,7 +190,7 @@ final readonly class AffixMatcher
      * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      * @return array{MatchContext, list<string>}
      */
-    private function place(array $pending, array $unmatched, array $lines, array $candidates, array $limits, ?int $itemLevel, bool $splitAboveLevel, MatchContext $placed): array
+    private function place(array $pending, array $unmatched, array $lines, array $candidates, array $limits, ?int $itemLevel, bool $splitAboveLevel, MatchContext $placed, ModMagnitudes $magnitudes): array
     {
         $context = clone $placed;
         $spawnLevels = array_column($candidates, 'spawnLevel', 'id');
@@ -205,7 +206,7 @@ final readonly class AffixMatcher
         }
 
         foreach ($aboveLevel as $entry) {
-            if ($this->splitter->decompose($entry['lines'], $lines, $candidates, $limits, $context, $itemLevel, withinLevel: true) !== []
+            if ($this->split($entry['lines'], $lines, $candidates, $limits, $context, $itemLevel, $magnitudes, withinLevel: true) !== []
                 && ! $this->assignOptions($entry['options'], $limits, $context)) {
                 $unmatched = [...$unmatched, ...$entry['lines']];
             }
@@ -214,17 +215,42 @@ final readonly class AffixMatcher
         // A line whose value tops every single tier is a summed (aggregate) line, as the
         // game renders same-stat mods added together. Try to split it back into real
         // affixes (pure + hybrid, or two same-wording pures of different families).
-        $unmatched = $this->splitter->decompose($unmatched, $lines, $candidates, $limits, $context, $itemLevel);
+        $unmatched = $this->split($unmatched, $lines, $candidates, $limits, $context, $itemLevel, $magnitudes);
 
         // A split can take a mod off again (the companion line's), which leaves its family
         // to a line that clashed with it.
-        $unmatched = array_values(array_filter($unmatched, function (string $line) use ($candidates, $limits, $context): bool {
-            $options = $this->matchOptions([$line], 0, $candidates);
+        $unmatched = array_values(array_filter($unmatched, function (string $line) use ($candidates, $limits, $context, $magnitudes): bool {
+            $options = $this->matchOptions([$line], 0, $candidates, $magnitudes);
 
             return $options === null || ! $this->assignOptions($options['options'], $limits, $context);
         }));
 
         return [$context, $unmatched];
+    }
+
+    /**
+     * Split summed lines ({@see AggregateSplitter::decompose}), those without the Catalyst's
+     * quality by the scales they have.
+     *
+     * @param  list<string>  $unmatched
+     * @param  list<string>  $lines
+     * @param  list<AffixCandidate>  $candidates
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
+     * @return list<string> the lines left
+     */
+    private function split(array $unmatched, array $lines, array $candidates, array $limits, MatchContext $context, ?int $itemLevel, ModMagnitudes $magnitudes, bool $withinLevel = false): array
+    {
+        $tagged = array_values(array_filter($unmatched, $magnitudes->isTagged(...)));
+        $others = array_values(array_filter($unmatched, static fn (string $line): bool => ! $magnitudes->isTagged($line)));
+        $left = $others === [] ? [] : $this->splitter->decompose($others, $lines, $candidates, $limits, $context, $itemLevel, $withinLevel);
+
+        if ($tagged === []) {
+            return $left;
+        }
+
+        $asTagged = array_map(static fn (array $candidate): array => [...$candidate, 'scale' => $candidate['taggedScale'] ?? 1.0], $candidates);
+
+        return [...$left, ...$this->splitter->decompose($tagged, $lines, $asTagged, $limits, $context, $itemLevel, $withinLevel)];
     }
 
     /**
@@ -258,9 +284,9 @@ final readonly class AffixMatcher
      * @param  list<AffixCandidate>  $candidates
      * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      */
-    private function assignQualityInflated(string $line, array $candidates, array $limits, MatchContext $context): bool
+    private function assignQualityInflated(string $line, array $candidates, array $limits, MatchContext $context, ModMagnitudes $magnitudes): bool
     {
-        $options = $this->matchOptions([$line], 0, $candidates, quality: true);
+        $options = $this->matchOptions([$line], 0, $candidates, $magnitudes, quality: true);
 
         return $options !== null && $this->assignOptions($options['options'], $limits, $context);
     }
@@ -288,6 +314,7 @@ final readonly class AffixMatcher
         // not the first page the editor's search UI shows.
         foreach ($this->mods->search($domain, $tags, '', PHP_INT_MAX, $itemClass, $rarity, $augmentTags, base: $base) as $group) {
             foreach ($group['tiers'] as $tier) {
+                $mod = $magnitudes->isNone() ? [] : $this->mods->resolve($tier['id']) ?? [];
                 $statTemplates = array_map(ModLineText::template(...), $tier['stats']);
 
                 $candidates[] = [
@@ -303,7 +330,8 @@ final readonly class AffixMatcher
                     'rolls' => $tier['rolls'],
                     'families' => $tier['families'],
                     // How many times its rolls the item shows.
-                    'scale' => $magnitudes->isNone() ? 1.0 : $magnitudes->scaleOf($this->mods->resolve($tier['id']) ?? []),
+                    'scale' => $magnitudes->scaleOf($mod),
+                    'taggedScale' => $magnitudes->scaleOf($mod, isTagged: true),
                     'crafted' => $tier['desecrated'] || $tier['essence'] || $tier['genesis'] || $tier['emotion'] || $tier['influence'],
                 ];
             }
@@ -327,7 +355,7 @@ final readonly class AffixMatcher
      * @param  list<AffixCandidate>  $candidates
      * @return array{statCount: int, lines: list<string>, options: array<string, array{id: string, values: list<int|float>, families: list<string>, text: string, shown: string}>}|null
      */
-    private function matchOptions(array $lines, int $index, array $candidates, bool $quality = false): ?array
+    private function matchOptions(array $lines, int $index, array $candidates, ModMagnitudes $magnitudes, bool $quality = false): ?array
     {
         $viable = [];
 
@@ -340,7 +368,7 @@ final readonly class AffixMatcher
 
             $shown = array_slice($lines, $index, $statCount);
             $order = self::alignWindow($shown, $candidate['statTemplates']);
-            $scale = $candidate['scale'] ?? 1.0;
+            $scale = $candidate[array_any($shown, $magnitudes->isTagged(...)) ? 'taggedScale' : 'scale'] ?? 1.0;
 
             // Quality of an unknown amount over a known scale leaves the roll a guess.
             if ($order === null || ($quality && $scale !== 1.0)) {
@@ -350,7 +378,8 @@ final readonly class AffixMatcher
             $window = $shown;
 
             foreach ($scale === 1.0 ? [] : $order as $stat => $position) {
-                $window[$position] = ModMagnitudes::unscaled($shown[$position], $scale, $candidate['stats'][$stat] ?? '');
+                $wording = $candidate['stats'][$stat] ?? '';
+                $window[$position] = ModMagnitudes::unscaled($shown[$position], $scale, $wording, ModMagnitudes::decimalsOf($candidate['rolls'], $wording));
             }
 
             if (in_array(null, $window, true)) {

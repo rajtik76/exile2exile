@@ -101,6 +101,8 @@ final class AggregateSplitter
     private function exceedsPureCeiling(array $candidates, string $template, array $values): bool
     {
         $ceilings = [];
+        $isRaised = false;
+        $isSingle = false;
 
         foreach ($candidates as $candidate) {
             if ($candidate['statCount'] !== 1 || $candidate['template'] !== $template || count($candidate['rolls']) !== count($values)) {
@@ -108,15 +110,32 @@ final class AggregateSplitter
             }
 
             foreach ($candidate['rolls'] as $index => $roll) {
-                $ceilings[$index] = max($ceilings[$index] ?? 0, ModMagnitudes::raised($roll['max'], $candidate['scale'] ?? 1.0));
+                $ceilings[$index] = max($ceilings[$index] ?? 0, ModMagnitudes::raised($roll['max'], $candidate['scale'] ?? 1.0, ModMagnitudes::decimals($roll)));
             }
+
+            $isRaised = $isRaised || ($candidate['scale'] ?? 1.0) !== 1.0;
+            $isSingle = $isSingle || array_all($values, static fn (int|float $value, int $index): bool => self::rollOf($candidate, $index, $value) !== null);
         }
 
-        if ($ceilings === []) {
+        // Raised values have gaps no single roll shows as.
+        if ($ceilings === [] || ($isRaised && ! $isSingle)) {
             return true;
         }
 
         return array_any($values, static fn (int|float $value, int $index): bool => $value > ($ceilings[$index] ?? 0));
+    }
+
+    /**
+     * The roll of an affix that shows as the value, null where it has none.
+     *
+     * @param  AffixCandidate  $candidate
+     */
+    private static function rollOf(array $candidate, int $index, int|float $value): int|float|null
+    {
+        $range = $candidate['rolls'][$index];
+        $roll = ModMagnitudes::roll($value, $candidate['scale'] ?? 1.0, ModMagnitudes::decimals($range));
+
+        return $roll !== null && $roll >= $range['min'] && $roll <= $range['max'] ? $roll : null;
     }
 
     /**
@@ -171,6 +190,12 @@ final class AggregateSplitter
         return null;
     }
 
+    /** A difference without the noise of floats. */
+    private static function less(int|float $total, int|float $part): int|float
+    {
+        return is_int($total) && is_int($part) ? $total - $part : ModLineText::asWhole(round($total - $part, 4));
+    }
+
     /**
      * The rolls of two affixes that show as the total together, the first as high as it can
      * be; null when the pair can't sum to it. The game raises each before it adds them.
@@ -188,8 +213,12 @@ final class AggregateSplitter
             return $low > $high ? null : [$high, $total - $high];
         }
 
-        for ($roll = $first['max']; $roll >= $first['min']; $roll--) {
-            $rest = ModMagnitudes::roll($total - ModMagnitudes::raised($roll, $firstScale), $secondScale);
+        $decimals = max(ModMagnitudes::decimals($first), ModMagnitudes::decimals($second));
+        $steps = (int) round(($first['max'] - $first['min']) * 10 ** $decimals);
+
+        for ($step = 0; $step <= $steps; $step++) {
+            $roll = $decimals === 0 ? $first['max'] - $step : round($first['max'] - $step / 10 ** $decimals, $decimals);
+            $rest = ModMagnitudes::roll(self::less($total, ModMagnitudes::raised($roll, $firstScale, $decimals)), $secondScale, $decimals);
 
             if ($rest !== null && $rest >= $second['min'] && $rest <= $second['max']) {
                 return [$roll, $rest];
@@ -304,7 +333,7 @@ final class AggregateSplitter
                 // tiers. Either side of the line may also be the hybrid's part alone: a
                 // hybrid-only wording (light radius) has no pure primary to add.
                 for ($primary = $primaryRoll['min']; $primary <= $primaryRoll['max']; $primary++) {
-                    $primaryShown = ModMagnitudes::raised($primary, $scale);
+                    $primaryShown = ModMagnitudes::raised($primary, $scale, ModMagnitudes::decimals($primaryRoll));
                     $purePrimary = $primaryShown === $total ? null : $this->pureTier($pool, $template, $total - $primaryShown);
 
                     if ($primaryShown !== $total && $purePrimary === null) {
@@ -314,7 +343,7 @@ final class AggregateSplitter
                     for ($companion = $companionRoll['min']; $companion <= $companionRoll['max']; $companion++) {
                         // The companion line may be the hybrid's part alone (no pure
                         // companion mod at all) or the hybrid's part plus its own pure.
-                        $companionShown = ModMagnitudes::raised($companion, $scale);
+                        $companionShown = ModMagnitudes::raised($companion, $scale, ModMagnitudes::decimals($companionRoll));
                         $pureCompanion = $companionShown === $companionTotal || count($lines) > 1
                             ? null
                             : $this->pureTier($pool, $companionTemplate, $companionTotal - $companionShown);
@@ -381,8 +410,8 @@ final class AggregateSplitter
         $families = [];
 
         foreach ($context->stats as $stat) {
-            $scale = array_find($candidates, static fn (array $candidate): bool => $candidate['id'] === $stat['modId'])['scale'] ?? 1.0;
-            $shown = array_map(static fn (int|float $value): int|float => ModMagnitudes::raised($value, $scale), $stat['values']);
+            $placed = array_find($candidates, static fn (array $candidate): bool => $candidate['id'] === $stat['modId']);
+            $shown = array_map(static fn (int|float $value, int $index): int|float => ModMagnitudes::raised($value, $placed['scale'] ?? 1.0, isset($placed['rolls'][$index]) ? ModMagnitudes::decimals($placed['rolls'][$index]) : 0), $stat['values'], array_keys($stat['values']));
 
             if ($this->modTemplate($candidates, $stat['modId']) === $companionTemplate && $shown === [$companionTotal]) {
                 $counts[$this->modType($candidates, $stat['modId'])]--;
@@ -436,9 +465,9 @@ final class AggregateSplitter
                 continue;
             }
 
-            $roll = ModMagnitudes::roll($value, $candidate['scale'] ?? 1.0);
+            $roll = self::rollOf($candidate, 0, $value);
 
-            if ($roll !== null && $roll >= $candidate['rolls'][0]['min'] && $roll <= $candidate['rolls'][0]['max']) {
+            if ($roll !== null) {
                 return ['id' => $candidate['id'], 'roll' => $roll];
             }
         }

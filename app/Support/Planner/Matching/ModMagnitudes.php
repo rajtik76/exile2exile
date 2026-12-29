@@ -23,14 +23,16 @@ final readonly class ModMagnitudes
     /**
      * @param  list<array{tags: list<string>, percent: int}>  $scales
      * @param  list<string>  $catalystTags
+     * @param  list<string>  $taggedLines
      */
-    private function __construct(private array $scales, private array $catalystTags = [], private int $catalystQuality = 0) {}
+    private function __construct(private array $scales, private array $catalystTags = [], private int $catalystQuality = 0, private array $taggedLines = []) {}
 
     /**
      * @param  list<string>  $lines  an item's explicit lines
      * @param  list<string>  $catalystTags  what the Catalyst on it raises, by any of the tags
+     * @param  list<string>  $taggedLines  the lines without its quality in them, which Path of Building adds by their tags
      */
-    public static function of(array $lines, array $catalystTags = [], int $catalystQuality = 0): self
+    public static function of(array $lines, array $catalystTags = [], int $catalystQuality = 0, array $taggedLines = []): self
     {
         $scales = [];
 
@@ -40,7 +42,7 @@ final readonly class ModMagnitudes
             }
         }
 
-        return new self($scales, $catalystTags, $catalystQuality);
+        return new self($scales, $catalystTags, $catalystQuality, $taggedLines);
     }
 
     public static function none(): self
@@ -51,20 +53,30 @@ final readonly class ModMagnitudes
     /**
      * How many times its roll a modifier shows. A Catalyst adds to the same sum.
      *
-     * @param  array{tagIds?: list<string>, rawRolls?: list<array{scalable?: bool, ...}>|null, ...}  $mod
+     * @param  array{tagIds?: list<string>, rawRolls?: list<array{scalable?: bool, ...}>|null, rolls?: list<array{scalable?: bool, ...}>|null, ...}  $mod
+     * @param  bool  $isTagged  whether its lines are without the Catalyst's quality (see {@see isTagged})
      */
-    public function scaleOf(array $mod): float
+    public function scaleOf(array $mod, bool $isTagged = false): float
     {
         $tags = $mod['tagIds'] ?? [];
 
-        if ($this->isNone() || array_any($mod['rawRolls'] ?? [], static fn (array $roll): bool => ($roll['scalable'] ?? true) === false)) {
+        $rolls = $mod['rawRolls'] ?? $mod['rolls'] ?? [];
+
+        // A part the game does not scale is a hidden stat or a number of the wording.
+        if ($this->isNone() || ($rolls !== [] && array_all($rolls, static fn (array $roll): bool => ($roll['scalable'] ?? true) === false))) {
             return 1.0;
         }
 
         $applied = array_filter($this->scales, static fn (array $scale): bool => array_diff($scale['tags'], $tags) === []);
-        $catalyst = array_intersect($this->catalystTags, $tags) === [] ? 0 : $this->catalystQuality;
+        $catalyst = $isTagged || array_intersect($this->catalystTags, $tags) === [] ? 0 : $this->catalystQuality;
 
         return 1 + (array_sum(array_column($applied, 'percent')) + $catalyst) / 100;
+    }
+
+    /** Whether a line is without the Catalyst's quality. */
+    public function isTagged(string $line): bool
+    {
+        return in_array($line, $this->taggedLines, true);
     }
 
     public function isNone(): bool
@@ -75,7 +87,7 @@ final readonly class ModMagnitudes
     /** What raises an implicit: the modifiers of modifiers name explicit ones alone. */
     public function ofImplicits(): self
     {
-        return new self([], $this->catalystTags, $this->catalystQuality);
+        return new self([], $this->catalystTags, $this->catalystQuality, $this->taggedLines);
     }
 
     /**
@@ -94,7 +106,7 @@ final readonly class ModMagnitudes
 
         foreach ($records as $record) {
             $stat = array_find($record['stats'] ?? [], static fn (string $stat): bool => ModLineText::template($stat) === $template);
-            $rolled = $stat === null ? null : self::unscaled($line, $this->scaleOf($record), $stat);
+            $rolled = $stat === null ? null : self::unscaled($line, $this->scaleOf($record, $this->isTagged($line)), $stat, self::decimalsOf($record['rolls'] ?? [], $stat));
 
             if ($rolled !== null) {
                 return $rolled;
@@ -104,14 +116,23 @@ final readonly class ModMagnitudes
         return $line;
     }
 
-    /** What a roll shows as at the scale. */
-    public static function raised(int|float $roll, float $scale): int|float
+    /** What a roll shows as at the scale, to the decimals it is shown with. */
+    public static function raised(int|float $roll, float $scale, int $decimals = 0): int|float
     {
-        return $scale === 1.0 ? $roll : ($roll < 0 ? -1 : 1) * (int) floor(abs($roll) * $scale + self::EPSILON);
+        if ($scale === 1.0) {
+            return $roll;
+        }
+
+        $units = 10 ** $decimals;
+
+        return ModLineText::asWhole(($roll < 0 ? -1 : 1) * floor(abs($roll) * $units * $scale + self::EPSILON) / $units);
     }
 
-    /** The whole roll that shows as the value at the scale, null where none does. */
-    public static function roll(int|float $shown, float $scale): int|float|null
+    /**
+     * The roll that shows as the value at the scale, null where none does. One with decimals
+     * is kept by the game in finer steps than shown, so the nearest stands for it.
+     */
+    public static function roll(int|float $shown, float $scale, int $decimals = 0): int|float|null
     {
         if ($scale === 1.0) {
             return $shown;
@@ -121,16 +142,48 @@ final readonly class ModMagnitudes
             return null;
         }
 
-        $roll = (int) ceil($shown / $scale - self::EPSILON);
+        $units = 10 ** $decimals;
+        $roll = ModLineText::asWhole(ceil(round($shown * $units, 4) / $scale - self::EPSILON) / $units);
 
-        return self::raised($roll, $scale) == $shown ? $roll : null;
+        if (abs(self::raised($roll, $scale, $decimals) - $shown) < self::EPSILON) {
+            return $roll;
+        }
+
+        return $decimals === 0 ? null : ModLineText::asWhole(round($shown / $scale, $decimals));
+    }
+
+    /**
+     * The decimals a roll is shown with: a per-minute one is worded per second.
+     *
+     * @param  array{stat?: string, min: int|float, max: int|float, ...}  $roll
+     */
+    public static function decimals(array $roll): int
+    {
+        return max(
+            preg_match('/(?:per|every)_minute/', $roll['stat'] ?? '') === 1 ? 1 : 0,
+            strlen(explode('.', (string) $roll['min'])[1] ?? ''),
+            strlen(explode('.', (string) $roll['max'])[1] ?? ''),
+        );
+    }
+
+    /**
+     * The decimals a stat line of a mod shows its rolls with.
+     *
+     * @param  list<array<string, mixed>>  $rolls
+     */
+    public static function decimalsOf(array $rolls, string $stat): int
+    {
+        preg_match_all('/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/', $stat, $ranges);
+        $isPerSecond = stripos($stat, 'per second') !== false && array_any($rolls, static fn (array $roll): bool => self::decimals(['stat' => $roll['stat'] ?? '', 'min' => 0, 'max' => 0]) === 1);
+
+        return max([$isPerSecond ? 1 : 0, ...array_map(static fn (string $bound): int => strlen(explode('.', $bound)[1] ?? ''), [...$ranges[1], ...$ranges[2]])]);
     }
 
     /**
      * The line as rolled, null where no roll shows as it does at the scale. A number the
      * modifier's own wording has ("per 100 maximum Mana") stays.
      */
-    public static function unscaled(string $line, float $scale, string $stat = ''): ?string
+    public static function unscaled(string $line, float $scale, string $stat = '', int $decimals = 0): ?string
     {
         preg_match_all(self::TOKEN, $stat, $tokens);
         $fixed = array_map(static fn (string $token): ?float => is_numeric($token) ? (float) $token : null, $tokens[0]);
@@ -138,19 +191,17 @@ final readonly class ModMagnitudes
         $isReachable = true;
         $index = 0;
 
-        $rolled = (string) preg_replace_callback('/\d+(?:\.(\d+))?/', static function (array $match) use ($scale, $fixed, &$isReachable, &$index): string {
+        $rolled = (string) preg_replace_callback('/\d+(?:\.(\d+))?/', static function (array $match) use ($scale, $fixed, $decimals, &$isReachable, &$index): string {
             $wording = $fixed[$index++] ?? null;
 
             if ($wording === (float) $match[0]) {
                 return $match[0];
             }
 
-            $decimals = strlen($match[1] ?? '');
-            $units = self::roll((int) round((float) $match[0] * 10 ** $decimals), $scale);
-            $roll = $units === null ? null : $units / 10 ** $decimals;
+            $roll = self::roll((float) $match[0], $scale, max($decimals, strlen($match[1] ?? '')));
             $isReachable = $isReachable && $roll !== null && ($wording === null || $wording === (float) $roll);
 
-            return number_format((float) $roll, $decimals, '.', '');
+            return (string) $roll;
         }, $line);
 
         return $isReachable ? $rolled : null;

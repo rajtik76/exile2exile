@@ -26,7 +26,7 @@ final readonly class EquippedItem
      * @param  ?string  $baseId  Which of the bases of its name it is, the end of GGG's id of it; null where the text does not say.
      * @param  array{str: int, dex: int, int: int}|null  $baseRequirements  The attributes the text says its base requires.
      * @param  bool  $magnitudesApplied  Whether its lines show their rolls raised by its modifiers of modifiers ("increased Explicit Resistance Modifier magnitudes").
-     * @param  bool  $catalystApplied  Whether its lines show their rolls raised by its Catalyst's quality too.
+     * @param  list<string>  $taggedLines  Its lines without its Catalyst's quality in them: Path of Building adds that by the tags it gives them.
      */
     public function __construct(
         public string $slot,
@@ -62,7 +62,7 @@ final readonly class EquippedItem
         public ?string $baseId = null,
         public ?array $baseRequirements = null,
         public bool $magnitudesApplied = false,
-        public bool $catalystApplied = false,
+        public array $taggedLines = [],
     ) {}
 
     /**

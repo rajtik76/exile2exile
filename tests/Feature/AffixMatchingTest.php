@@ -236,6 +236,14 @@ describe('AggregateSplitter on raised lines', function () {
             ->and(array_column($context->stats, 'values', 'modId'))->toBe(['Hybrid' => [40, 100], 'Physical' => [110], 'Accuracy' => [200]]);
     });
 
+    it('splits a sum below the best tier that no single roll shows as', function () use ($affix) {
+        $candidates = [$affix('Natural', ['+#% to Cold Resistance'], [[16, 17]], 1.29), $affix('Best', ['+#% to Cold Resistance'], [[41, 45]], 1.29), $affix('Desecrated', ['+#% to Cold Resistance'], [[18, 19]], 1.29, 'suffix')];
+        $context = new MatchContext;
+
+        expect(new AggregateSplitter()->decompose(['+44% to Cold Resistance'], ['+44% to Cold Resistance'], $candidates, RARE_LIMITS, $context))->toBe([])
+            ->and(array_column($context->stats, 'values', 'modId'))->toBe(['Natural' => [17], 'Desecrated' => [18]]);
+    });
+
     it('returns every line it cannot split as shown', function () use ($affix) {
         $lines = ['+53% to Cold Resistance', '+68% to Cold Resistance'];
 

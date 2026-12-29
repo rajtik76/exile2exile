@@ -67,7 +67,8 @@ export function withBasePicked(
         // A new base starts on its first row, its implicits unrolled.
         baseVariant: null,
         grantedSkill: undefined,
-        grantedLevels: isSwap ? [] : undefined,
+        // Those of the item it was; the same base picked again keeps them.
+        grantedLevels: item.base === null || isSwap ? [] : item.grantedLevels,
         absentLines: undefined,
         implicits: [],
         stats: picked.type === 'unique' ? [] : item.stats,

@@ -686,7 +686,7 @@ final readonly class IconResolver
             $score = 0;
 
             foreach ($lines as $line) {
-                $skill = preg_match('/^Grants Skill: (?:Level \S+ )?(.+)$/', $line, $match) === 1 ? $match[1] : null;
+                $skill = preg_match('/^Grants Skill: (?:Level \S+ )?(.+?)(?: \(Max Level \d+\))?$/', $line, $match) === 1 ? $match[1] : null;
 
                 if (($skill !== null && in_array($skill, $skills, true)) || array_any($templates, static fn (UniqueModLine $template): bool => $template->matchConcrete($line) !== null)) {
                     $score++;

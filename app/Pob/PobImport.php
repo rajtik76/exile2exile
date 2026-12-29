@@ -627,6 +627,7 @@ final class PobImport implements BuildDecoder
         $modLines = $modStart === null ? [] : array_slice($lines, $modStart);
         $droppedInImplicitRange = 0;
         $rawModLines = [];
+        $taggedLines = [];
         $enchants = [];
         $marks = [];
         $rolled = new RangedModLine($this->icons()->statLineFormats());
@@ -660,6 +661,10 @@ final class PobImport implements BuildDecoder
             }
 
             $rawModLines[] = $text;
+
+            if (str_contains($line, '{tags:')) {
+                $taggedLines[] = $text;
+            }
 
             if ($i >= $implicitsCount) {
                 $marks[$text][] = array_values(array_filter(ModMarks::KINDS, fn (string $kind): bool => $this->hasTag($line, $kind)));
@@ -716,8 +721,7 @@ final class PobImport implements BuildDecoder
             baseId: $baseId === null ? null : $this->lastSegment($baseId),
             baseRequirements: $this->baseRequirements($lines),
             magnitudesApplied: $showsRaised,
-            // A Catalyst's quality it adds itself to every line whose tags it is given.
-            catalystApplied: $showsRaised && ! array_any($modLines, static fn (string $line): bool => str_contains($line, '{tags:')),
+            taggedLines: $taggedLines,
         );
     }
 

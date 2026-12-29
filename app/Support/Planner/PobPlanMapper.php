@@ -659,7 +659,7 @@ final class PobPlanMapper
     private function chosenSkill(string $base, ?string $row, array $lines): ?string
     {
         foreach ($this->icons->skillChoices($base, $row) as $skill) {
-            if (array_any($lines, static fn (string $line): bool => preg_match('/^Grants Skill: (?:Level \S+ )?(.+)$/', $line, $match) === 1 && $match[1] === $skill['name'])) {
+            if (array_any($lines, static fn (string $line): bool => preg_match('/^Grants Skill: (?:Level \S+ )?(.+?)(?: \(Max Level \d+\))?$/', $line, $match) === 1 && $match[1] === $skill['name'])) {
                 return $skill['gem'];
             }
         }
@@ -678,10 +678,11 @@ final class PobPlanMapper
         $levels = [];
 
         foreach ($lines as $line) {
-            $gem = preg_match('/^Grants Skill: Level (\d+) (.+)$/', $line, $match) === 1 ? $this->icons->skillGemKey($match[2]) : null;
+            // A character too low for it has the item's own level after the name.
+            $gem = preg_match('/^Grants Skill: Level (\d+) (.+?)(?: \(Max Level (\d+)\))?$/', $line, $match) === 1 ? $this->icons->skillGemKey($match[2]) : null;
 
             if ($gem !== null) {
-                $levels[$gem] = (int) $match[1];
+                $levels[$gem] = (int) ($match[3] ?? $match[1]);
             }
         }
 
@@ -763,7 +764,7 @@ final class PobPlanMapper
         return $byLine;
     }
 
-    /** What raises the rolls an item's lines show: its own modifiers of modifiers and its Catalyst, where the lines have its quality in them. */
+    /** What raises the rolls an item's lines show: its own modifiers of modifiers and its Catalyst. */
     private function magnitudes(EquippedItem $item): ModMagnitudes
     {
         if (! $item->magnitudesApplied) {
@@ -771,9 +772,9 @@ final class PobPlanMapper
         }
 
         $enchants = $this->icons->enchants();
-        $type = $item->qualityKind === null || ! $item->catalystApplied ? null : $enchants->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
+        $type = $item->qualityKind === null ? null : $enchants->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
 
-        return ModMagnitudes::of($item->explicitMods(), $enchants->qualityTypes()[$type ?? '']['tags'] ?? [], $item->quality ?? 0);
+        return ModMagnitudes::of($item->explicitMods(), $enchants->qualityTypes()[$type ?? '']['tags'] ?? [], $item->quality ?? 0, $item->taggedLines);
     }
 
     /**

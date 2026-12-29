@@ -147,7 +147,6 @@ final readonly class GameItemText
             qualityKind: ($quality[1] ?? 'Quality') === 'Quality' ? null : $quality[1],
             marks: $marks,
             magnitudesApplied: $showsRaised,
-            catalystApplied: $showsRaised,
         );
     }
 

@@ -545,6 +545,12 @@ it('keeps the levels of the skills an item grants', function () {
         ->and(app(PlanItemRules::class)->errors('weapon1', $staff))->toBe([]);
 });
 
+it('keeps the item\'s own level of a skill its owner is too low for', function () {
+    $staff = sectionWithItem('Weapon 1', "Rarity: UNIQUE\nScreamcatcher\nRoaring Staff\nItem Level: 82\nImplicits: 1\nGrants Skill: Level 12 Unleash (Max Level 19)\n+30 to Intelligence")['items']['slots']['weapon1'];
+
+    expect($staff['grantedLevels'])->toBe(['SkillGemStaffUnleash' => 19]);
+});
+
 /** The belt of issue #31, its lines raised by its own modifier or as rolled. */
 function resistanceBelt(string $lines): array
 {
@@ -601,6 +607,13 @@ it('keeps lines Path of Building adds the quality to', function () {
 
     expect($ring['implicits'])->toBe([['id' => 'RingImplicitColdResistance1', 'values' => [36]]])
         ->and(array_column($ring['stats'], 'text'))->toEqualCanonicalizing(['+45% to Cold Resistance', '+30% to Fire Resistance']);
+});
+
+it('takes the quality off the lines without tags alone', function () {
+    $ring = sectionWithItem('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nCatalyst: Tul's\nCatalystQuality: 20\nItem Level: 82\nImplicits: 1\n{tags:cold,resistance}+30% to Cold Resistance\n+45% to Cold Resistance")['items']['slots']['ring1'];
+
+    expect($ring['implicits'])->toBe([['id' => 'RingImplicitColdResistance1', 'values' => [30]]])
+        ->and(array_column($ring['stats'], 'text'))->toBe(['+38% to Cold Resistance']);
 });
 
 it('leaves a raised line no roll explains as text', function () {
