@@ -83,7 +83,7 @@ final readonly class NamedAffixMatcher
 
         foreach ($this->arrangements($lines, array_map(ModLineText::template(...), $stats)) as $arrangement) {
             $shown = ModLineText::rolledNumbers(implode("\n", array_map(static fn (int $line): string => $lines[$line], $arrangement)), $stats, count($rolls));
-            $values = AffixMatcher::canonicalValues($rolls, $shown, quality: false);
+            $values = AffixMatcher::canonicalValues($rolls, $shown);
 
             if ($values === null) {
                 continue;

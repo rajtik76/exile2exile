@@ -7,6 +7,7 @@ namespace App\Support\Planner;
 use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\EquippedItem;
 use App\Pob\Data\Gem;
+use App\Pob\GameData\EnchantCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
@@ -44,6 +45,8 @@ use Illuminate\Support\Str;
  *
  * The result is pre-canonical: the caller runs it through {@see PlanSchema::canonicalize}
  * before storing, which drops empty items/slots and normalises everything else.
+ *
+ * @phpstan-import-type QualityType from EnchantCatalog
  */
 final class PobPlanMapper
 {
@@ -87,14 +90,6 @@ final class PobPlanMapper
         'Charm 2' => 'charm2',
         'Charm 3' => 'charm3',
     ];
-
-    /**
-     * Planner slots whose items take catalysts. Catalyst quality inflates a rendered
-     * roll and PoB exports no quality line for jewellery, so on these slots an
-     * out-of-range value may be the quality-inflated render of a real top-tier roll
-     * (see {@see AffixMatcher}).
-     */
-    private const array CATALYST_SLOTS = ['ring1', 'ring2', 'ring3', 'amulet', 'belt'];
 
     /**
      * What the last {@see map} could not put on the plan, per planner slot (or PoB's slot
@@ -529,7 +524,7 @@ final class PobPlanMapper
                 'base' => $base,
                 'rarity' => $rarity,
                 'corrupted' => $item->corrupted,
-                'stats' => [...$this->matchMods($item, $rarity, $slotKey, []), ...$this->plainTextStats($item->enchants)],
+                'stats' => [...$this->matchMods($item, $rarity, []), ...$this->plainTextStats($item->enchants)],
             ];
         }
 
@@ -592,7 +587,7 @@ final class PobPlanMapper
 
                     return [...$stat, ...ModMarks::takeOfLines($marks, explode("\n", $shown))];
                 },
-                $isUnique ? $this->plainTextStats($uniqueMods['unmatched']) : $this->matchMods($item, $rarity, $slotKey, $sockets),
+                $isUnique ? $this->plainTextStats($uniqueMods['unmatched']) : $this->matchMods($item, $rarity, $sockets),
             ),
             ...$this->plainTextStats($enchants['unmatched']),
         ];
@@ -721,15 +716,14 @@ final class PobPlanMapper
     /**
      * Reverse-match an item's rendered author-mod lines to GGPK affix ids via
      * {@see AffixMatcher}, feeding it the base's domain/tags/class, the prefixes and
-     * suffixes it takes and whether the slot takes catalysts. A line that doesn't
-     * resolve is not dropped: it is kept as a plain-text stat (no modId, just its
-     * literal wording), so nothing the author's item actually carries is ever silently
-     * lost - only genuinely blank input produces an empty list.
+     * suffixes it takes. A line that doesn't resolve is not dropped: it is kept as a
+     * plain-text stat (no modId, just its literal wording), so nothing the author's item
+     * actually carries is ever silently lost - only genuinely blank input produces an empty list.
      *
      * @param  list<array{type: string, id: string}|null>  $sockets  its runes, which give it tags
      * @return list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
      */
-    private function matchMods(EquippedItem $item, string $rarity, string $slotKey, array $sockets): array
+    private function matchMods(EquippedItem $item, string $rarity, array $sockets): array
     {
         $runes = PlanItemSchema::runeNames(['sockets' => $sockets]);
         $result = $this->affixMatcher->match(
@@ -740,7 +734,6 @@ final class PobPlanMapper
             // Its rarity's prefixes and suffixes, its base's implicits' (a Dusk Amulet's) and
             // its runes' (Serle's Triumph's).
             $this->mods->affixLimits($rarity, [], $this->icons->itemImplicitRolls($item->baseType, $runes), $this->icons->itemClass($item->baseType), $item->corrupted),
-            in_array($slotKey, self::CATALYST_SLOTS, true),
             $this->icons->augmentTags($item->baseType, $runes),
             $rarity,
             $item->itemLevel,
@@ -749,7 +742,27 @@ final class PobPlanMapper
             $this->magnitudes($item, []),
         );
 
-        return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];
+        $asText = array_map(function (string $line) use ($item, $result): array {
+            $shown = $this->asShown($line, $result['wordedAs'][$line] ?? null, $item);
+
+            return [...$this->plainTextStats([$shown])[0], ...($shown === $line ? [] : ['shown' => $line])];
+        }, $result['dropped']);
+
+        return [...$result['stats'], ...$asText];
+    }
+
+    /**
+     * A line kept as text as the item shows it: nothing raises a text later, where Path of
+     * Building raises the lines of an item it knows the rolls of, and by its Catalyst the
+     * tagged ones of any.
+     */
+    private function asShown(string $line, ?string $modId, EquippedItem $item): string
+    {
+        $isShown = $item->magnitudesApplied && ! in_array($line, $item->taggedLines, true);
+        $mod = $modId === null || $isShown ? null : $this->mods->resolve($modId);
+
+        return $mod === null ? $line : ModMagnitudes::of($item->magnitudesApplied ? [] : $item->mods, $this->mods->raising(), $this->catalyst($item), $item->quality ?? 0)
+            ->raisedLine($line, ['rolls' => $mod['rawRolls'] ?? $mod['rolls']] + $mod);
     }
 
     /**
@@ -797,10 +810,20 @@ final class PobPlanMapper
             return ModMagnitudes::none();
         }
 
+        return ModMagnitudes::of($item->mods, [...$uniqueRecords, ...$this->mods->raising()], $this->catalyst($item), $item->quality ?? 0, $item->taggedLines);
+    }
+
+    /**
+     * What the item's Catalyst raises, null without one.
+     *
+     * @return QualityType|null
+     */
+    private function catalyst(EquippedItem $item): ?array
+    {
         $enchants = $this->icons->enchants();
         $type = $item->qualityKind === null ? null : $enchants->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
 
-        return ModMagnitudes::of($item->mods, [...$uniqueRecords, ...$this->mods->raising()], $enchants->qualityTypes()[$type ?? ''] ?? null, $item->quality ?? 0, $item->taggedLines);
+        return $enchants->qualityTypes()[$type ?? ''] ?? null;
     }
 
     /**

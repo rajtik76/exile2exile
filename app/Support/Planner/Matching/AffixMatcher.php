@@ -23,15 +23,6 @@ use App\Pob\ModCatalogue;
  */
 final readonly class AffixMatcher
 {
-    /**
-     * The most catalyst quality is assumed to inflate a jewellery roll. Ordinary
-     * catalysts reach +20%, but "+X% to Maximum Quality" modifiers and implicits stack
-     * well past that (a corrupted Refined Breach Ring shows +73%). Kept a bound at all
-     * so an arbitrary wrong value can't claim a tier; used as a last resort only,
-     * after aggregate decomposition.
-     */
-    private const float MAX_CATALYST_QUALITY = 2.0;
-
     private NamedAffixMatcher $named;
 
     public function __construct(
@@ -42,10 +33,10 @@ final readonly class AffixMatcher
     }
 
     /**
-     * Match an item's rendered lines against the affixes its base can carry. $catalyst
-     * marks a catalyst-taking slot (jewellery), where a still-unexplained value may be
-     * a real roll inflated by quality. Returns the matched stats and the lines that
-     * could not be explained.
+     * Match an item's rendered lines against the affixes its base can carry. Returns the
+     * matched stats and the lines that could not be explained: a value over every tier's
+     * range too, as what raised it (a quality the export leaves out, a sanctification) leaves
+     * the roll a guess. `wordedAs` has the affix such a line is worded as, by the line.
      *
      * @param  list<string>  $lines
      * @param  list<string>  $tags
@@ -55,12 +46,12 @@ final readonly class AffixMatcher
      * @param  list<array{id: string, positions: list<float>}>  $affixes  the affixes the item names itself, placed first
      * @param  ?string  $base  the item's base by name
      * @param  ?ModMagnitudes  $magnitudes  what raises the rolls the lines show; null where they show them as rolled
-     * @return array{stats: list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
+     * @return array{stats: list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>, wordedAs: array<string, string>}
      */
-    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null, ?ModMagnitudes $magnitudes = null): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null, ?ModMagnitudes $magnitudes = null): array
     {
         if ($limits['prefix'] + $limits['suffix'] === 0 || $domain === null || $tags === []) {
-            return ['stats' => [], 'dropped' => $lines];
+            return ['stats' => [], 'dropped' => $lines, 'wordedAs' => []];
         }
 
         $magnitudes ??= ModMagnitudes::none();
@@ -118,20 +109,29 @@ final readonly class AffixMatcher
             }
         }
 
-        $unmatched = $left;
+        return ['stats' => $this->snapshots($context), 'dropped' => $left, 'wordedAs' => self::wordedAs($left, $candidates)];
+    }
 
-        // Last resort on catalyst slots: a still-unexplained value may be a real roll
-        // inflated by quality (PoB folds it into the render and exports no quality line
-        // for jewellery), so match it against its tier clamped. After decomposition on
-        // purpose - a summed line splits value-exactly, clamping loses the excess.
-        if ($catalyst) {
-            $unmatched = array_values(array_filter(
-                $unmatched,
-                fn (string $line): bool => ! $this->assignQualityInflated($line, $candidates, $limits, $context, $magnitudes),
-            ));
+    /**
+     * The affix each line is worded as, by the line; none for a line no affix has.
+     *
+     * @param  list<string>  $lines
+     * @param  list<AffixCandidate>  $candidates
+     * @return array<string, string>
+     */
+    private static function wordedAs(array $lines, array $candidates): array
+    {
+        $ids = [];
+
+        foreach ($lines as $line) {
+            $candidate = array_find($candidates, static fn (array $candidate): bool => $candidate['statTemplates'] === [ModLineText::template($line)]);
+
+            if ($candidate !== null) {
+                $ids[$line] = $candidate['id'];
+            }
         }
 
-        return ['stats' => $this->snapshots($context), 'dropped' => $unmatched];
+        return $ids;
     }
 
     /**
@@ -278,20 +278,6 @@ final readonly class AffixMatcher
     }
 
     /**
-     * Match a single leftover line allowing quality inflation (value over the tier's
-     * ceiling, stored clamped) and assign it into the context. Returns whether it landed.
-     *
-     * @param  list<AffixCandidate>  $candidates
-     * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
-     */
-    private function assignQualityInflated(string $line, array $candidates, array $limits, MatchContext $context, ModMagnitudes $magnitudes): bool
-    {
-        $options = $this->matchOptions([$line], 0, $candidates, $magnitudes, quality: true);
-
-        return $options !== null && $this->assignOptions($options['options'], $limits, $context);
-    }
-
-    /**
      * The affixes that can roll on a base (its domain + tags), each flattened to a matchable
      * candidate: its stat count, the number-free template of its stat line(s) joined in text
      * order, its tier roll ranges, its generation type and its mutual-exclusion families. A
@@ -367,14 +353,13 @@ final readonly class AffixMatcher
      * hybrid isn't pre-empted by a single-stat affix matching only its first line), and
      * every viable generation type is returned - one per type - so an ambiguous line
      * (both a prefix and a suffix fit) can be assigned its type later. Null when nothing
-     * fits. With $quality (catalyst slots) an over-ceiling value may match clamped; the
-     * highest tier wins there, as the smallest inflation is the likeliest render.
+     * fits.
      *
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
      * @return array{statCount: int, lines: list<string>, options: array<string, array{id: string, values: list<int|float>, families: list<string>, text: string, shown: string}>}|null
      */
-    private function matchOptions(array $lines, int $index, array $candidates, ModMagnitudes $magnitudes, bool $quality = false): ?array
+    private function matchOptions(array $lines, int $index, array $candidates, ModMagnitudes $magnitudes): ?array
     {
         $viable = [];
 
@@ -389,8 +374,7 @@ final readonly class AffixMatcher
             $order = self::alignWindow($shown, $candidate['statTemplates']);
             $scale = $candidate[array_any($shown, $magnitudes->isTagged(...)) ? 'taggedScale' : 'scale'] ?? 1.0;
 
-            // Quality of an unknown amount over a known scale leaves the roll a guess.
-            if ($order === null || ($quality && $scale !== 1.0)) {
+            if ($order === null) {
                 continue;
             }
 
@@ -406,7 +390,7 @@ final readonly class AffixMatcher
 
             $ordered = array_map(static fn (int $position): string => $window[$position], $order);
 
-            $values = self::canonicalValues($candidate['rolls'], ModLineText::rolledNumbers(implode("\n", $ordered), $candidate['stats'] ?? [], count($candidate['rolls'])), $quality);
+            $values = self::canonicalValues($candidate['rolls'], ModLineText::rolledNumbers(implode("\n", $ordered), $candidate['stats'] ?? [], count($candidate['rolls'])));
 
             if ($values !== null) {
                 $viable[] = [
@@ -415,7 +399,6 @@ final readonly class AffixMatcher
                     'id' => $candidate['id'],
                     'values' => $values,
                     'families' => $candidate['families'],
-                    'ceiling' => max([0, ...array_column($candidate['rolls'], 'max')]),
                     // The window's own on-screen order, not the candidate's stat order -
                     // the frozen snapshot keeps exactly what the author saw rendered.
                     'text' => implode("\n", $window),
@@ -429,8 +412,7 @@ final readonly class AffixMatcher
         }
 
         // Keep only the longest match, then one option per generation type: the first
-        // viable tier normally, the highest tier when quality-clamping (an inflated
-        // render most likely hides the roll closest to it).
+        // viable tier.
         $statCount = max(array_map(static fn (array $match): int => $match['statCount'], $viable));
         $options = [];
 
@@ -439,11 +421,7 @@ final readonly class AffixMatcher
                 continue;
             }
 
-            $kept = $options[$match['type']] ?? null;
-
-            if ($kept === null || ($quality && $match['ceiling'] > $kept['ceiling'])) {
-                $options[$match['type']] = $match;
-            }
+            $options[$match['type']] ??= $match;
         }
 
         return [
@@ -496,15 +474,12 @@ final readonly class AffixMatcher
      * a negative roll shown positive under inverted wording ("50% reduced ..." for a
      * -50 roll), a per-minute roll shown per second (flask charge gain), and a constant
      * hidden roll that renders no number at all (the boolean of "Instant Recovery").
-     * With $quality a value may also exceed its roll's ceiling by up to what catalysts
-     * add on jewellery ({@see MAX_CATALYST_QUALITY}); it is stored clamped to the
-     * ceiling, since the un-inflated roll is not recoverable from the render.
      *
      * @param  list<array{stat: string, min: int, max: int}>  $rolls
      * @param  list<int|float>  $values
      * @return list<int|float>|null
      */
-    public static function canonicalValues(array $rolls, array $values, bool $quality): ?array
+    public static function canonicalValues(array $rolls, array $values): ?array
     {
         if (count($values) > count($rolls)) {
             return null;
@@ -532,13 +507,6 @@ final readonly class AffixMatcher
 
                         continue 2;
                     }
-                }
-
-                if ($quality && $value > $roll['max'] && $value <= floor($roll['max'] * self::MAX_CATALYST_QUALITY)) {
-                    $canonical[] = $roll['max'];
-                    $next++;
-
-                    continue;
                 }
             }
 

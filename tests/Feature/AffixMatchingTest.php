@@ -11,8 +11,8 @@ use App\Support\Planner\Matching\ModLineText;
 /**
  * The affix matcher and the aggregate splitter are exercised directly against small
  * arbitrary fixtures (same approach as ModCatalogueTest): the LOGIC under test is the
- * reverse-matching - tier picking, family/cap rules, quality clamping, PoB's alternate
- * renderings and aggregate decomposition - not which real GGPK affixes exist.
+ * reverse-matching - tier picking, family/cap rules, PoB's alternate renderings and
+ * aggregate decomposition - not which real GGPK affixes exist.
  */
 
 /** The prefixes and suffixes a rare item takes. */
@@ -278,19 +278,19 @@ describe('AffixMatcher', function () {
     it('drops every line when the base offers no domain, tags or mod budget', function () {
         $lines = ['+8% to Fire Resistance'];
 
-        expect($this->matcher->match($lines, null, ['default'], null, RARE_LIMITS, false))
-            ->toBe(['stats' => [], 'dropped' => $lines])
-            ->and($this->matcher->match($lines, 'Item', [], null, RARE_LIMITS, false))
-            ->toBe(['stats' => [], 'dropped' => $lines])
-            ->and($this->matcher->match($lines, 'Item', ['default'], null, ['prefix' => 0, 'suffix' => 0], false))
-            ->toBe(['stats' => [], 'dropped' => $lines]);
+        expect($this->matcher->match($lines, null, ['default'], null, RARE_LIMITS))
+            ->toBe(['stats' => [], 'dropped' => $lines, 'wordedAs' => []])
+            ->and($this->matcher->match($lines, 'Item', [], null, RARE_LIMITS))
+            ->toBe(['stats' => [], 'dropped' => $lines, 'wordedAs' => []])
+            ->and($this->matcher->match($lines, 'Item', ['default'], null, ['prefix' => 0, 'suffix' => 0]))
+            ->toBe(['stats' => [], 'dropped' => $lines, 'wordedAs' => []]);
     });
 
     it('takes as many prefixes and suffixes as the item takes, each on its own', function () {
         $lines = ['+8% to Fire Resistance', '45% reduced Charges used'];
 
         // No suffix slot left (a Dusk Amulet's -1 suffix on a magic one): the prefix is still placed.
-        $result = $this->matcher->match($lines, 'Item', ['default'], null, ['prefix' => 1, 'suffix' => 0], false);
+        $result = $this->matcher->match($lines, 'Item', ['default'], null, ['prefix' => 1, 'suffix' => 0]);
 
         expect(array_column($result['stats'], 'modId'))->toBe(['ReducedCharges1'])
             ->and($result['dropped'])->toBe(['+8% to Fire Resistance']);
@@ -308,7 +308,7 @@ describe('AffixMatcher', function () {
     it('drops a second line of an already-claimed mutual-exclusion family', function () {
         $result = $this->matcher->match(
             ['+8% to Fire Resistance', '+15% to Fire Resistance'],
-            'Item', ['default'], null, RARE_LIMITS, false,
+            'Item', ['default'], null, RARE_LIMITS,
         );
 
         expect($result['stats'])->toBe([
@@ -317,33 +317,17 @@ describe('AffixMatcher', function () {
             ->and($result['dropped'])->toBe(['+15% to Fire Resistance']);
     });
 
-    it('clamps a quality-inflated value to its tier ceiling on a catalyst slot only', function () {
+    it('leaves a value over every tier to the item as text, not lowered to the top one', function () {
         $line = '+25% to Fire Resistance';
 
-        // Over every tier's ceiling but within 2x of the top tier: real roll inflated
-        // by catalyst quality, stored clamped - but only where catalysts apply at all.
-        expect($this->matcher->match([$line], 'Item', ['default'], null, RARE_LIMITS, true))
-            ->toBe([
-                'stats' => [
-                    affixSnapshot('FireResist2', [20], $line, 'of the Furnace', 'suffix', 'FireResist', 2, [['stat' => 'fire_resist', 'min' => 11, 'max' => 20]]),
-                ],
-                'dropped' => [],
-            ])
-            ->and($this->matcher->match([$line], 'Item', ['default'], null, RARE_LIMITS, false))
-            ->toBe(['stats' => [], 'dropped' => [$line]]);
-    });
-
-    it('drops a value too large even for quality inflation', function () {
-        $line = '+45% to Fire Resistance';
-
-        expect($this->matcher->match([$line], 'Item', ['default'], null, RARE_LIMITS, true))
-            ->toBe(['stats' => [], 'dropped' => [$line]]);
+        expect($this->matcher->match([$line], 'Item', ['default'], null, RARE_LIMITS))
+            ->toBe(['stats' => [], 'dropped' => [$line], 'wordedAs' => [$line => 'FireResist1']]);
     });
 
     it("accepts PoB's alternate renderings: inverted, per-second and hidden-roll lines", function () {
         $result = $this->matcher->match(
             ['45% reduced Charges used', '2.5 Charges gained per Second', 'Instant Recovery'],
-            'Item', ['default'], null, RARE_LIMITS, false,
+            'Item', ['default'], null, RARE_LIMITS,
         );
 
         expect($result['dropped'])->toBe([])

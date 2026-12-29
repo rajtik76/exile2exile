@@ -311,17 +311,35 @@ it('keeps natural affixes ahead of desecrated hybrids that would swallow them', 
         ->and($belt[tierCovering('IncreasedMana', 74)] ?? null)->toBe([74]);
 });
 
-it('matches a roll past the base\'s top tier to that tier, not to one the data keeps off it', function () {
+it('keeps a roll past the base\'s top tier as the export words it', function () {
     $slots = mapFixture(DESECRATED_BUILD)['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
 
     // "+34 to Dexterity" exceeds every tier that rolls on rings (T8 caps at 33); T9
-    // (34-36) rolls on gloves only. A ring takes catalysts, so the line reads as T8
-    // inflated by quality.
-    $ring = array_column($slots['ring1']['stats'], 'values', 'modId');
+    // (34-36) rolls on gloves only. What raised it is not in the export.
+    $ring = array_column($slots['ring1']['stats'], 'modId', 'text');
 
-    expect($ring)->not->toHaveKey('Dexterity9')
-        ->and($ring[tierCovering('Dexterity', 33)] ?? null)->toBe([33]);
+    expect($ring)->toHaveKey('+34 to Dexterity', null);
 });
+
+it('keeps the raised lines of an amulet whose export leaves out its quality', function () {
+    $amulet = sectionWithItem('Amulet', "Rarity: RARE\nPain Loop\nStellar Amulet\nItem Level: 82\nImplicits: 0\n+4 to Level of all Spell Skills\n+40 to maximum Life");
+    $modIds = array_column($amulet['items']['slots']['amulet']['stats'], 'modId', 'text');
+
+    expect($modIds)->toHaveKey('+4 to Level of all Spell Skills', null)
+        ->and($modIds['+40 to maximum Life'])->not->toBeNull();
+});
+
+it('adds the Catalyst to a line past every tier that the export words without it', function (string $crafted, string $tags) {
+    $amulet = sectionWithItem('Amulet', "Rarity: RARE\nPain Loop\nStellar Amulet\n{$crafted}Catalyst: Sibilant\nCatalystQuality: 40\nItem Level: 82\nImplicits: 0\n{$tags}{fractured}+4 to Level of all Spell Skills\n+400 to maximum Life\nSanctified");
+    $stats = array_column($amulet['items']['slots']['amulet']['stats'], null, 'text');
+
+    // 4 raised by 40% is 5.6, and the Catalyst does not raise life.
+    expect($stats)->toHaveKeys(['+5 to Level of all Spell Skills', '+400 to maximum Life'])
+        ->and($stats['+5 to Level of all Spell Skills'])->toMatchArray(['modId' => null, 'values' => [5], 'fractured' => true]);
+})->with([
+    'a tagged line' => ['', '{tags:caster,gem}'],
+    'an item of known rolls' => ["Crafted: true\n", ''],
+]);
 
 it('matches flask mods across per-minute renders and the instant-recovery hybrid', function () {
     $catalogue = new ModCatalogue;
@@ -359,7 +377,7 @@ it('never drops an equipment mod line - unmatched wordings are kept as plain tex
     $mapper = new PobPlanMapper(new IconResolver, new ModCatalogue);
     $data = $mapper->map($snapshot);
 
-    // Corrupted flag lines, desecrated dual resistances, catalyst-inflated rolls and
+    // Corrupted flag lines, desecrated dual resistances and
     // flask renders all resolve to real affixes. On a current extract only "+5 to Level
     // of all Attack Skills" doesn't - no Mods row rolls above +3, so the render cannot
     // be explained; an older extract also lacks the essence/desecrated weapon mods
@@ -833,7 +851,6 @@ test("a jewel's affixes are matched within what the jewel takes", function (arra
         $icons->itemTags('Ruby'),
         'Jewel',
         $catalogue->affixLimits('rare', [], [], 'Jewel', $corrupted),
-        catalyst: false,
         rarity: 'rare',
         base: 'Ruby',
     );
