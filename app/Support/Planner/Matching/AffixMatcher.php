@@ -327,7 +327,7 @@ final readonly class AffixMatcher
                     'statTemplates' => $statTemplates,
                     'stats' => $tier['stats'],
                     'spawnLevel' => $tier['spawnLevel'],
-                    'rolls' => $tier['rolls'],
+                    'rolls' => self::withUnits($tier['rolls'], $mod['rawRolls'] ?? []),
                     'families' => $tier['families'],
                     // How many times its rolls the item shows.
                     'scale' => $magnitudes->scaleOf($mod),
@@ -338,6 +338,25 @@ final readonly class AffixMatcher
         }
 
         return $candidates;
+    }
+
+    /**
+     * An affix's rolls as its line shows them, each with the unit the game keeps it in and
+     * whether it scales it.
+     *
+     * @param  list<array{stat: string, min: int, max: int}>  $rolls
+     * @param  list<array<string, mixed>>  $raw
+     * @return list<array{stat: string, min: int, max: int, ...}>
+     */
+    private static function withUnits(array $rolls, array $raw): array
+    {
+        return array_map(
+            static fn (array $roll, int $index): array => isset($raw[$index])
+                ? [...$roll, 'unit' => $raw[$index]['unit'] ?? null, 'scalable' => $raw[$index]['scalable'] ?? true, 'displayMin' => $roll['min'], 'displayMax' => $roll['max']]
+                : $roll,
+            $rolls,
+            array_keys($rolls),
+        );
     }
 
     /**
@@ -378,8 +397,7 @@ final readonly class AffixMatcher
             $window = $shown;
 
             foreach ($scale === 1.0 ? [] : $order as $stat => $position) {
-                $wording = $candidate['stats'][$stat] ?? '';
-                $window[$position] = ModMagnitudes::unscaled($shown[$position], $scale, $wording, ModMagnitudes::decimalsOf($candidate['rolls'], $wording));
+                $window[$position] = ModMagnitudes::unscaled($shown[$position], $scale, $candidate['stats'][$stat] ?? '', $candidate['rolls']);
             }
 
             if (in_array(null, $window, true)) {

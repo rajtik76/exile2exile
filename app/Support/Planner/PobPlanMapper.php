@@ -557,9 +557,10 @@ final class PobPlanMapper
         // A unique pair of gloves on the base a Martial Artist's gloves turn into.
         $wornAs = $isUnique && $isTransformed ? $item->baseType : null;
         $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id'], $wornAs) : null;
-        $raised = $this->magnitudes($item)->ofImplicits();
         $uniqueRecords = $definition === null ? [] : $this->icons->uniqueModRecords($definition);
-        $asRolled = static fn (string $line): string => $raised->rolledLine($line, $uniqueRecords);
+        $raised = $this->magnitudes($item, $uniqueRecords);
+        $uniqueImplicits = array_values(array_filter(array_column($definition['implicits'] ?? [], 'id'), is_string(...)));
+        $asRolled = static fn (string $line): string => $raised->rolledLine($line, $uniqueRecords, $uniqueImplicits);
         $mods = array_map($asRolled, $item->mods);
         // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant) as its
         // definition's options, so the planner shows the lines the build has.
@@ -569,7 +570,7 @@ final class PobPlanMapper
         $onBase = $base !== null && $base['type'] === 'base';
         $baseVariant = $onBase ? $this->icons->baseRowShown($base['id'], $item->implicitMods(), $item->baseId, $item->baseRequirements) : null;
         $rolled = $onBase ? $this->icons->baseImplicits($base['id'], $baseVariant) : null;
-        $implicits = $rolled === null ? [] : $this->uniqueMatcher->implicits($rolled['ids'], $rolled['records'], array_map(static fn (string $line): string => $raised->rolledLine($line, $rolled['records']), $item->implicitMods()));
+        $implicits = $rolled === null ? [] : $this->uniqueMatcher->implicits($rolled['ids'], $rolled['records'], array_map(static fn (string $line): string => $raised->rolledLine($line, $rolled['records'], $rolled['ids']), $item->implicitMods()));
         // A line no mod of its definition shows (a corrupted roll, a unique with no
         // definition) stays on the item as text.
         $uniqueMods = $definition !== null
@@ -740,7 +741,7 @@ final class PobPlanMapper
             $item->itemLevel,
             $item->affixes,
             $item->baseType,
-            $this->magnitudes($item),
+            $this->magnitudes($item, []),
         );
 
         return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];
@@ -764,8 +765,12 @@ final class PobPlanMapper
         return $byLine;
     }
 
-    /** What raises the rolls an item's lines show: its own modifiers of modifiers and its Catalyst. */
-    private function magnitudes(EquippedItem $item): ModMagnitudes
+    /**
+     * What raises the rolls an item's lines show: its own modifiers of modifiers and its Catalyst.
+     *
+     * @param  array<string, array<string, mixed>>  $uniqueRecords  the mods of its unique
+     */
+    private function magnitudes(EquippedItem $item, array $uniqueRecords): ModMagnitudes
     {
         if (! $item->magnitudesApplied) {
             return ModMagnitudes::none();
@@ -774,7 +779,7 @@ final class PobPlanMapper
         $enchants = $this->icons->enchants();
         $type = $item->qualityKind === null ? null : $enchants->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
 
-        return ModMagnitudes::of($item->explicitMods(), $enchants->qualityTypes()[$type ?? '']['tags'] ?? [], $item->quality ?? 0, $item->taggedLines);
+        return ModMagnitudes::of($item->mods, [...$uniqueRecords, ...$this->mods->raising()], $enchants->qualityTypes()[$type ?? ''] ?? null, $item->quality ?? 0, $item->taggedLines);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace App\Support\Planner\PobExport;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Support\Planner\ItemLines;
+use App\Support\Planner\Matching\ModMagnitudes;
 use App\Support\Planner\ModMarks;
 use App\Support\Planner\PlanItemSchema;
 use Illuminate\Support\Str;
@@ -458,7 +459,9 @@ final readonly class PobItemText
     }
 
     /**
-     * Words a unique's modifier with the marks the item has on it.
+     * Words a unique's modifier with the marks the item has on it. One that raises the others
+     * gets a place in its range, which tells Path of Building to raise them, and a desecrated
+     * one its mark, which is what it knows it by.
      *
      * @param  list<array<string, mixed>>  $uniqueMods
      * @return \Closure(string, array<string, mixed>, string): string
@@ -467,7 +470,11 @@ final readonly class PobItemText
     {
         $byId = array_column($uniqueMods, null, 'id');
 
-        return static fn (string $line, array $mod, string $id): string => self::tagged(self::marks($byId[$id] ?? []).$line, $mod);
+        return static fn (string $line, array $mod, string $id): string => self::tagged(
+            self::marks([...$byId[$id] ?? [], ...(in_array('unveiled_mod', $mod['tagIds'] ?? [], true) ? ['desecrated' => true] : [])])
+                .(ModMagnitudes::raisingRoll($mod) === null || preg_match('/\(-?[\d.]+-[\d.]+\)/', $line) === 1 ? '' : self::UNKNOWN_ROLL).$line,
+            $mod,
+        );
     }
 
     /**

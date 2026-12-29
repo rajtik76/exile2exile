@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Pob;
 
 use App\Support\Planner\Matching\ModLineText;
+use App\Support\Planner\Matching\ModMagnitudes;
 use Closure;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -82,6 +83,9 @@ final class ModCatalogue
     /** @var list<Bone>|false|null false where the data has no bones, null before the first read */
     private array|false|null $bones = null;
 
+    /** @var list<array<string, mixed>>|null */
+    private ?array $raising = null;
+
     /**
      * The mod list is parsed from a 1.6 MB GGPK file. When a cache is given (the
      * container binding passes one, keyed by the data version) the parsed list is
@@ -100,6 +104,17 @@ final class ModCatalogue
     public function warm(): void
     {
         $this->all();
+    }
+
+    /**
+     * The affixes that raise an item's other mods ("increased Explicit Resistance Modifier
+     * magnitudes").
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function raising(): array
+    {
+        return $this->raising ??= array_values(array_filter($this->all(), static fn (array $mod): bool => ModMagnitudes::raisingRoll($mod) !== null));
     }
 
     /**

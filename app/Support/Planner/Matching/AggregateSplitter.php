@@ -110,7 +110,7 @@ final class AggregateSplitter
             }
 
             foreach ($candidate['rolls'] as $index => $roll) {
-                $ceilings[$index] = max($ceilings[$index] ?? 0, ModMagnitudes::raised($roll['max'], $candidate['scale'] ?? 1.0, ModMagnitudes::decimals($roll)));
+                $ceilings[$index] = max($ceilings[$index] ?? 0, ModMagnitudes::raised($roll['max'], $candidate['scale'] ?? 1.0, RollUnit::of($roll)));
             }
 
             $isRaised = $isRaised || ($candidate['scale'] ?? 1.0) !== 1.0;
@@ -133,7 +133,7 @@ final class AggregateSplitter
     private static function rollOf(array $candidate, int $index, int|float $value): int|float|null
     {
         $range = $candidate['rolls'][$index];
-        $roll = ModMagnitudes::roll($value, $candidate['scale'] ?? 1.0, ModMagnitudes::decimals($range));
+        $roll = ModMagnitudes::roll($value, $candidate['scale'] ?? 1.0, RollUnit::of($range), $range);
 
         return $roll !== null && $roll >= $range['min'] && $roll <= $range['max'] ? $roll : null;
     }
@@ -213,12 +213,12 @@ final class AggregateSplitter
             return $low > $high ? null : [$high, $total - $high];
         }
 
-        $decimals = max(ModMagnitudes::decimals($first), ModMagnitudes::decimals($second));
-        $steps = (int) round(($first['max'] - $first['min']) * 10 ** $decimals);
+        [$firstUnit, $secondUnit] = [RollUnit::of($first), RollUnit::of($second)];
+        $steps = (int) round(($first['max'] - $first['min']) / $firstUnit->step());
 
         for ($step = 0; $step <= $steps; $step++) {
-            $roll = $decimals === 0 ? $first['max'] - $step : round($first['max'] - $step / 10 ** $decimals, $decimals);
-            $rest = ModMagnitudes::roll(self::less($total, ModMagnitudes::raised($roll, $firstScale, $decimals)), $secondScale, $decimals);
+            $roll = self::less($first['max'], $step * $firstUnit->step());
+            $rest = ModMagnitudes::roll(self::less($total, ModMagnitudes::raised($roll, $firstScale, $firstUnit)), $secondScale, $secondUnit, $second);
 
             if ($rest !== null && $rest >= $second['min'] && $rest <= $second['max']) {
                 return [$roll, $rest];
@@ -333,7 +333,7 @@ final class AggregateSplitter
                 // tiers. Either side of the line may also be the hybrid's part alone: a
                 // hybrid-only wording (light radius) has no pure primary to add.
                 for ($primary = $primaryRoll['min']; $primary <= $primaryRoll['max']; $primary++) {
-                    $primaryShown = ModMagnitudes::raised($primary, $scale, ModMagnitudes::decimals($primaryRoll));
+                    $primaryShown = ModMagnitudes::raised($primary, $scale, RollUnit::of($primaryRoll));
                     $purePrimary = $primaryShown === $total ? null : $this->pureTier($pool, $template, $total - $primaryShown);
 
                     if ($primaryShown !== $total && $purePrimary === null) {
@@ -343,7 +343,7 @@ final class AggregateSplitter
                     for ($companion = $companionRoll['min']; $companion <= $companionRoll['max']; $companion++) {
                         // The companion line may be the hybrid's part alone (no pure
                         // companion mod at all) or the hybrid's part plus its own pure.
-                        $companionShown = ModMagnitudes::raised($companion, $scale, ModMagnitudes::decimals($companionRoll));
+                        $companionShown = ModMagnitudes::raised($companion, $scale, RollUnit::of($companionRoll));
                         $pureCompanion = $companionShown === $companionTotal || count($lines) > 1
                             ? null
                             : $this->pureTier($pool, $companionTemplate, $companionTotal - $companionShown);
@@ -411,7 +411,7 @@ final class AggregateSplitter
 
         foreach ($context->stats as $stat) {
             $placed = array_find($candidates, static fn (array $candidate): bool => $candidate['id'] === $stat['modId']);
-            $shown = array_map(static fn (int|float $value, int $index): int|float => ModMagnitudes::raised($value, $placed['scale'] ?? 1.0, isset($placed['rolls'][$index]) ? ModMagnitudes::decimals($placed['rolls'][$index]) : 0), $stat['values'], array_keys($stat['values']));
+            $shown = array_map(static fn (int|float $value, int $index): int|float => ModMagnitudes::raised($value, $placed['scale'] ?? 1.0, RollUnit::of($placed['rolls'][$index] ?? [])), $stat['values'], array_keys($stat['values']));
 
             if ($this->modTemplate($candidates, $stat['modId']) === $companionTemplate && $shown === [$companionTotal]) {
                 $counts[$this->modType($candidates, $stat['modId'])]--;

@@ -582,6 +582,13 @@ it('takes a Catalyst and a modifier of modifiers off together', function () {
         ->and(array_values(array_filter($ring['stats'], static fn (array $stat): bool => str_contains($stat['text'], 'Cold')))[0])->toMatchArray(['text' => '+30% to Cold Resistance', 'values' => [30]]);
 });
 
+it('finds a leech behind the hundredths a Catalyst raised', function () {
+    $ring = sectionWithItem('Ring 1', "Rarity: RARE\nHonour Knuckle\nSapphire Ring\nCatalyst: Flesh\nCatalystQuality: 20\nItem Level: 82\nImplicits: 0\nLeech 8.53% of Physical Attack Damage as Life")['items']['slots']['ring1'];
+
+    expect($ring['stats'][0])->toMatchArray(['text' => 'Leech 7.11% of Physical Attack Damage as Life', 'values' => [7.11]])
+        ->and($ring['stats'][0]['modId'])->not->toBeNull();
+});
+
 it('leaves the Catalyst to Path of Building on lines with tags', function () {
     $ring = sectionWithItem('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nCatalyst: Tul's\nCatalystQuality: 20\nItem Level: 82\nImplicits: 0\n{tags:cold,resistance}+52% to Cold Resistance\n29% increased Explicit Resistance Modifier magnitudes")['items']['slots']['ring1'];
 
