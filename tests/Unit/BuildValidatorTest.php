@@ -126,6 +126,13 @@ it('tells the passives quests grant from those on the tree', function () {
         ->and($validity->snapshot?->questRewards)->toBe([34570]);
 });
 
+it('keeps a quest passive whose picked option the tree does not know, without the option', function () {
+    $snapshot = new BuildSnapshot(...[...get_object_vars(snapshotWith([34570])), 'variantChoices' => [34570 => 99]]);
+
+    expect($snapshot->withQuestRewards([34570 => true])->questRewards)->toBe([34570])
+        ->and($snapshot->withQuestRewards([34570 => true, 99 => true])->questRewards)->toBe([99]);
+});
+
 it('still rejects an unknown node beside a quest passive', function () {
     $validator = new BuildValidator(
         decoderReturning(snapshotWith([1, 2, 34570])),

@@ -111,7 +111,7 @@ final readonly class BuildSnapshot
 
         return new self(...[
             ...get_object_vars($this),
-            'questRewards' => array_values(array_map(fn (int $id): int => $this->variantChoices[$id] ?? $id, $granted)),
+            'questRewards' => array_values(array_map(fn (int $id): int => isset($nodeIds[$this->variantChoices[$id] ?? 0]) ? $this->variantChoices[$id] : $id, $granted)),
             'passiveNodes' => array_values(array_filter(
                 $this->passiveNodes,
                 static fn (int $id): bool => ! isset($nodeIds[$id]),
