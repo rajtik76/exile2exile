@@ -8,7 +8,6 @@ use App\Pob\PobExportCode;
 use App\Pob\PobImport;
 use App\Pob\Validation\BuildValidator;
 use App\Support\Planner\PlanSchema;
-use App\Support\Planner\PobExport\PobBuildXml;
 use App\Support\Planner\PobExport\PobExport;
 use App\Support\Planner\PobExport\PobExporter;
 use App\Support\Planner\PobPlanMapper;
@@ -123,8 +122,22 @@ test('loadout titles stay distinct and carry no identifier of Path of Building',
     }
 });
 
-test('the number of every class in the catalogue is known', function () {
-    expect(array_diff(array_column(app(ClassCatalog::class)->classes(), 'name'), array_keys(PobBuildXml::CLASS_NUMBERS)))->toBe([]);
+test('every class goes by GGG\'s own number', function () {
+    foreach (app(ClassCatalog::class)->classes() as $class) {
+        $spec = exportedXml(exportPlan(singlePlan(class: $class['name']))->code)->Tree->Spec;
+
+        expect((string) $spec['classInternalId'])->toBe((string) $class['integerId']);
+    }
+
+    expect((string) exportedXml(exportPlan(singlePlan(class: 'Druid'))->code)->Tree->Spec['classId'])->toBe('11');
+});
+
+test('a gem goes by the whole id of its item, wherever GGG keeps it', function () {
+    $gems = [['type' => 'gem', 'id' => 'SkillGemParry'], ['type' => 'gem', 'id' => 'SkillGemStaffUnleash'], ['type' => 'gem', 'id' => 'SkillGemIceNova']];
+    $xml = exportedXml(exportPlan(singlePlan(['gems' => ['groups' => [['id' => 'g', 'gems' => $gems]]]]))->code);
+
+    expect(array_map(static fn (SimpleXMLElement $gem): string => (string) $gem['gemId'], iterator_to_array($xml->Skills->SkillSet->Skill->Gem, false)))
+        ->toBe(['Metadata/Items/Gem/SkillGemParry', 'Metadata/items/Gems/SkillGemStaffUnleash', 'Metadata/Items/Gems/SkillGemIceNova']);
 });
 
 test('texts without a place of their own go to the notes', function () {

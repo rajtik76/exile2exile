@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Support\Planner\PobExport;
 
 use App\Tree\TreeAllocation;
-use LogicException;
 use XMLWriter;
 
 /**
@@ -24,23 +23,6 @@ use XMLWriter;
  */
 final class PobBuildXml
 {
-    /**
-     * GGG's own number of each class (`Characters.IntegerId`), which PoB names a tree's class
-     * by. The class catalogue numbers them by their order instead.
-     */
-    public const array CLASS_NUMBERS = [
-        'Witch' => 1,
-        'Ranger' => 2,
-        'Duelist' => 3,
-        'Shadow' => 4,
-        'Warrior' => 6,
-        'Sorceress' => 7,
-        'Huntress' => 8,
-        'Mercenary' => 9,
-        'Monk' => 10,
-        'Druid' => 11,
-    ];
-
     private const string TARGET_VERSION = '0_1';
 
     /** @var array<string, int> item text => its id */
@@ -50,12 +32,14 @@ final class PobBuildXml
     private array $loadouts = [];
 
     /**
+     * @param  int  $classNumber  GGG's own, by which PoB knows a tree's class
      * @param  array{name: string, internalId: string}|null  $ascendancy
      * @param  string  $treeVersion  as PoB names it ("1_0")
      * @param  ?int  $level  the character's; null has PoB estimate it from the points spent
      */
     public function __construct(
         private readonly string $className,
+        private readonly int $classNumber,
         private readonly ?array $ascendancy,
         private readonly string $treeVersion,
         private readonly ?int $level,
@@ -196,17 +180,15 @@ final class PobBuildXml
      */
     private function writeTree(XMLWriter $xml, array $loadout): void
     {
-        $class = self::CLASS_NUMBERS[$this->className]
-            ?? throw new LogicException("Path of Building's number of the class \"{$this->className}\" is not known.");
         $allocation = $loadout['allocation'];
 
         $xml->startElement('Spec');
         self::attributes($xml, [
             'title' => $loadout['title'],
             'treeVersion' => $this->treeVersion,
-            'classId' => $class,
+            'classId' => $this->classNumber,
             'ascendClassId' => 0,
-            'classInternalId' => $class,
+            'classInternalId' => $this->classNumber,
             'ascendancyInternalId' => $this->ascendancy['internalId'] ?? '',
             'nodes' => implode(',', $allocation->allocated),
             'masteryEffects' => '',

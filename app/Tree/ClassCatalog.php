@@ -11,10 +11,11 @@ use RuntimeException;
 /**
  * The playable classes and their ascendancies, read from the `classes.json`
  * tree-extractor writes next to the tree. The one server-side source for class
- * and ascendancy names: nothing else lists them.
+ * and ascendancy names: nothing else lists them. `id` is the class's place in the tree,
+ * `integerId` GGG's own number, which older extracts lack.
  *
  * @phpstan-type CatalogAscendancy array{id: string, name: string, internalId: string, replaces?: string, portrait: string}
- * @phpstan-type CatalogClass array{id: int, name: string, portrait: string, ascendancies: list<CatalogAscendancy>}
+ * @phpstan-type CatalogClass array{id: int, integerId?: int, name: string, portrait: string, ascendancies: list<CatalogAscendancy>}
  */
 final class ClassCatalog
 {

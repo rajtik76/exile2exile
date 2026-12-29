@@ -28,7 +28,7 @@ use RuntimeException;
  */
 final class PobExporter
 {
-    /** Where GGG keeps most gems. PoB finds one a player can cut by its name where this is not its path. */
+    /** The path most gems are under, for one the data no longer has: PoB then finds it by its name. */
     private const string GEM_PATH = 'Metadata/Items/Gems/';
 
     /** @var list<string> */
@@ -112,12 +112,15 @@ final class PobExporter
 
     private function build(?string $className, ?string $ascendId, ?int $level, string $notes): PobBuildXml
     {
-        $class = $this->classes->find($className)['name']
+        $class = $this->classes->find($className)
             ?? throw new InvalidArgumentException('Pick a class before exporting the build.');
         $era = $this->eras->current()
             ?? throw new RuntimeException('The live game data belongs to no configured era; map its patch prefix in poe.eras.');
 
-        return new PobBuildXml($class, $this->classes->ascendancy($class, $ascendId), str_replace('.', '_', $era), $level, $notes);
+        $number = $class['integerId']
+            ?? throw new RuntimeException('The class catalog has no `integerId`: extract the tree again.');
+
+        return new PobBuildXml($class['name'], $number, $this->classes->ascendancy($class['name'], $ascendId), str_replace('.', '_', $era), $level, $notes);
     }
 
     /**
