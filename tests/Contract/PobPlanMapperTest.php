@@ -545,6 +545,55 @@ it('keeps the levels of the skills an item grants', function () {
         ->and(app(PlanItemRules::class)->errors('weapon1', $staff))->toBe([]);
 });
 
+/** The belt of issue #31, its lines raised by its own modifier or as rolled. */
+function resistanceBelt(string $lines): array
+{
+    return sectionWithItem('Belt', "Rarity: RARE\nViper Cord\nUtility Belt\n{$lines}")['items']['slots']['belt'];
+}
+
+it('finds the rolls behind resistances raised by a modifier of modifiers', function () {
+    $belt = resistanceBelt("Item Level: 82\nImplicits: 0\n+121 to maximum Life\n+52% to Cold Resistance\n+45% to Lightning Resistance\n{desecrated}+28% to Fire Resistance\n{crafted}29% increased Explicit Resistance Modifier magnitudes");
+    $stats = array_column($belt['stats'], null, 'modId');
+
+    expect(array_map(static fn (array $stat): array => $stat['values'], $stats))->toEqual([
+        'IncreasedLife8' => [121],
+        'ColdResist8' => [41],
+        'LightningResist6' => [35],
+        'FireResist4' => [22],
+        'AlloyEffectOfResistanceMods1' => [29],
+    ])
+        ->and($stats['ColdResist8']['text'])->toBe('+41% to Cold Resistance')
+        ->and($stats['FireResist4'])->toMatchArray(['desecrated' => true])->not->toHaveKey('shown')
+        ->and($stats['AlloyEffectOfResistanceMods1'])->toMatchArray(['crafted' => true])
+        ->and(app(PlanItemRules::class)->errors('belt', $belt))->toBe([]);
+});
+
+it('takes a Catalyst and a modifier of modifiers off together', function () {
+    $ring = sectionWithItem('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nCatalyst: Tul's\nCatalystQuality: 20\nItem Level: 82\nImplicits: 0\n+44% to Cold Resistance\n+45% to Lightning Resistance\n29% increased Explicit Resistance Modifier magnitudes")['items']['slots']['ring1'];
+    $values = array_column($ring['stats'], 'values', 'modId');
+
+    expect($values)->toMatchArray(['LightningResist6' => [35]])
+        ->and(array_values(array_filter($ring['stats'], static fn (array $stat): bool => str_contains($stat['text'], 'Cold')))[0])->toMatchArray(['text' => '+30% to Cold Resistance', 'values' => [30]]);
+});
+
+it('leaves the Catalyst to Path of Building on lines with tags', function () {
+    $ring = sectionWithItem('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nCatalyst: Tul's\nCatalystQuality: 20\nItem Level: 82\nImplicits: 0\n{tags:cold,resistance}+52% to Cold Resistance\n29% increased Explicit Resistance Modifier magnitudes")['items']['slots']['ring1'];
+
+    expect(array_column($ring['stats'], 'values', 'modId'))->toMatchArray(['ColdResist8' => [41]]);
+});
+
+it('leaves a raised line no roll explains as text', function () {
+    $ring = sectionWithItem('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nItem Level: 82\nImplicits: 0\n+44% to Cold Resistance\n29% increased Explicit Resistance Modifier magnitudes")['items']['slots']['ring1'];
+
+    expect(array_column($ring['stats'], 'modId', 'text'))->toBe(['29% increased Explicit Resistance Modifier magnitudes' => 'AlloyEffectOfResistanceMods1', '+44% to Cold Resistance' => null]);
+});
+
+it('keeps the rolls of an item Path of Building raises itself', function () {
+    $belt = resistanceBelt("Crafted: true\nPrefix: {crafted}{range:0.9}AlloyEffectOfResistanceMods1\nSuffix: {range:0}ColdResist8\nItem Level: 82\nImplicits: 0\n{suffix}+41% to Cold Resistance\n{prefix}{crafted}29% increased Explicit Resistance Modifier magnitudes");
+
+    expect(array_column($belt['stats'], 'values', 'modId'))->toEqual(['AlloyEffectOfResistanceMods1' => [29], 'ColdResist8' => [41]]);
+});
+
 it('reads which base of a shared name an item is on', function (string $line, ?string $row) {
     $body = sectionWithItem('Body Armour', "Rarity: NORMAL\nRuneforged Grasping Mail\n{$line}\nImplicits: 0")['items']['slots']['body'];
 

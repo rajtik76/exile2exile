@@ -25,6 +25,8 @@ final readonly class EquippedItem
      * @param  ?int  $socketCount  How many rune sockets it has where its runes are not named (the game's text), null where they are.
      * @param  ?string  $baseId  Which of the bases of its name it is, the end of GGG's id of it; null where the text does not say.
      * @param  array{str: int, dex: int, int: int}|null  $baseRequirements  The attributes the text says its base requires.
+     * @param  bool  $magnitudesApplied  Whether its lines show their rolls raised by its modifiers of modifiers ("increased Explicit Resistance Modifier magnitudes").
+     * @param  bool  $catalystApplied  Whether its lines show their rolls raised by its Catalyst's quality too.
      */
     public function __construct(
         public string $slot,
@@ -59,6 +61,8 @@ final readonly class EquippedItem
         public array $marks = [],
         public ?string $baseId = null,
         public ?array $baseRequirements = null,
+        public bool $magnitudesApplied = false,
+        public bool $catalystApplied = false,
     ) {}
 
     /**

@@ -16,9 +16,9 @@ final class MatchContext
     /**
      * The literal rendered line(s) are kept alongside the matched id/values, so the
      * caller can freeze a full snapshot instead of a live reference (see
-     * {@see ModCatalogue::modSnapshot}).
+     * {@see ModCatalogue::modSnapshot}). `shown` is the item's wording, `text` that of the roll.
      *
-     * @var list<array{modId: string, values: list<int|float>, text: string}>
+     * @var list<array{modId: string, values: list<int|float>, text: string, shown?: string}>
      */
     public array $stats = [];
 

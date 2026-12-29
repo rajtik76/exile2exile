@@ -121,6 +121,9 @@ final readonly class GameItemText
         // A Catalyst's quality names what it raises: "Quality (Mana Modifiers): +20%".
         $quality = preg_match('/^(Quality(?: \(.+\))?):(.*)$/m', implode("\n", $lines), $match) === 1 ? $match : null;
 
+        // The advanced form gives the rolls: a header over each modifier, or a range after its value.
+        $showsRaised = ! array_any($lines, static fn (string $line): bool => str_starts_with($line, '{ ') || preg_match('/\d\(-?[\d.]+--?[\d.]+\)/', $line) === 1);
+
         return new EquippedItem(
             slot: '',
             rarity: $rarity,
@@ -143,6 +146,8 @@ final readonly class GameItemText
             mirrored: in_array('Mirrored', $lines, true),
             qualityKind: ($quality[1] ?? 'Quality') === 'Quality' ? null : $quality[1],
             marks: $marks,
+            magnitudesApplied: $showsRaised,
+            catalystApplied: $showsRaised,
         );
     }
 

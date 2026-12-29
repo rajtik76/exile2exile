@@ -109,7 +109,7 @@ final class AggregateSplitter
             }
 
             foreach ($candidate['rolls'] as $index => $roll) {
-                $ceilings[$index] = max($ceilings[$index] ?? 0, $roll['max']);
+                $ceilings[$index] = max($ceilings[$index] ?? 0, ModMagnitudes::raised($roll['max'], $candidate['scale'] ?? 1.0));
             }
         }
 
@@ -154,22 +154,46 @@ final class AggregateSplitter
                 $secondValues = [];
 
                 foreach ($values as $index => $total) {
-                    // The window of first-tier parts that leave the remainder inside
-                    // the second tier's roll; empty when the pair can't sum to the line.
-                    $low = max($first['rolls'][$index]['min'], $total - $second['rolls'][$index]['max']);
-                    $high = min($first['rolls'][$index]['max'], $total - $second['rolls'][$index]['min']);
+                    $parts = self::parts($total, $first['rolls'][$index], $second['rolls'][$index], $first['scale'] ?? 1.0, $second['scale'] ?? 1.0);
 
-                    if ($low > $high) {
+                    if ($parts === null) {
                         continue 2;
                     }
 
-                    $firstValues[] = $high;
-                    $secondValues[] = $total - $high;
+                    [$firstValues[], $secondValues[]] = $parts;
                 }
 
                 if ($this->applyPurePair($first, $firstValues, $second, $secondValues, $limits, $context)) {
                     return true;
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The rolls of two affixes that show as the total together, the first as high as it can
+     * be; null when the pair can't sum to it. The game raises each before it adds them.
+     *
+     * @param  array{min: int|float, max: int|float, ...}  $first
+     * @param  array{min: int|float, max: int|float, ...}  $second
+     * @return array{int|float, int|float}|null
+     */
+    private static function parts(int|float $total, array $first, array $second, float $firstScale, float $secondScale): ?array
+    {
+        if ($firstScale === 1.0 && $secondScale === 1.0) {
+            $low = max($first['min'], $total - $second['max']);
+            $high = min($first['max'], $total - $second['min']);
+
+            return $low > $high ? null : [$high, $total - $high];
+        }
+
+        for ($roll = $first['max']; $roll >= $first['min']; $roll--) {
+            $rest = ModMagnitudes::roll($total - ModMagnitudes::raised($roll, $firstScale), $secondScale);
+
+            if ($rest !== null && $rest >= $second['min'] && $rest <= $second['max']) {
+                return [$roll, $rest];
             }
         }
 
@@ -271,6 +295,7 @@ final class AggregateSplitter
 
             $primaryRoll = $hybrid['rolls'][$primaryIndex];
             $companionRoll = $hybrid['rolls'][$companionIndex];
+            $scale = $hybrid['scale'] ?? 1.0;
             // Where several lines have the companion's wording, one of them is the hybrid's
             // part alone: a pure under it would clash with the other line's own.
             $lines = $aggregates[$companionTemplate];
@@ -280,20 +305,22 @@ final class AggregateSplitter
                 // tiers. Either side of the line may also be the hybrid's part alone: a
                 // hybrid-only wording (light radius) has no pure primary to add.
                 for ($primary = $primaryRoll['min']; $primary <= $primaryRoll['max']; $primary++) {
-                    $purePrimary = $primary === $total ? null : $this->pureTier($pool, $template, $total - $primary);
+                    $primaryShown = ModMagnitudes::raised($primary, $scale);
+                    $purePrimary = $primaryShown === $total ? null : $this->pureTier($pool, $template, $total - $primaryShown);
 
-                    if ($primary !== $total && $purePrimary === null) {
+                    if ($primaryShown !== $total && $purePrimary === null) {
                         continue;
                     }
 
                     for ($companion = $companionRoll['min']; $companion <= $companionRoll['max']; $companion++) {
                         // The companion line may be the hybrid's part alone (no pure
                         // companion mod at all) or the hybrid's part plus its own pure.
-                        $pureCompanion = $companion === $companionTotal || count($lines) > 1
+                        $companionShown = ModMagnitudes::raised($companion, $scale);
+                        $pureCompanion = $companionShown === $companionTotal || count($lines) > 1
                             ? null
-                            : $this->pureTier($pool, $companionTemplate, $companionTotal - $companion);
+                            : $this->pureTier($pool, $companionTemplate, $companionTotal - $companionShown);
 
-                        if ($companion !== $companionTotal && $pureCompanion === null) {
+                        if ($companionShown !== $companionTotal && $pureCompanion === null) {
                             continue;
                         }
 
@@ -303,13 +330,13 @@ final class AggregateSplitter
                         ];
 
                         if ($purePrimary !== null) {
-                            $primaryValues = [$total - $primary];
-                            $additions[] = ['modId' => $purePrimary, 'values' => $primaryValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $purePrimary), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $purePrimary), $primaryValues)];
+                            $primaryValues = [$purePrimary['roll']];
+                            $additions[] = ['modId' => $purePrimary['id'], 'values' => $primaryValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $purePrimary['id']), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $purePrimary['id']), $primaryValues)];
                         }
 
                         if ($pureCompanion !== null) {
-                            $companionValues = [$companionTotal - $companion];
-                            $additions[] = ['modId' => $pureCompanion, 'values' => $companionValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $pureCompanion), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $pureCompanion), $companionValues)];
+                            $companionValues = [$pureCompanion['roll']];
+                            $additions[] = ['modId' => $pureCompanion['id'], 'values' => $companionValues, 'type' => $hybrid['type'], 'families' => $this->familiesOf($candidates, $pureCompanion['id']), 'text' => ModLineText::render($this->statTemplatesOf($candidates, $pureCompanion['id']), $companionValues)];
                         }
 
                         if ($this->applySplit($companionTemplate, $companionTotal, $additions, $limits, $candidates, $context)) {
@@ -357,7 +384,10 @@ final class AggregateSplitter
         $families = [];
 
         foreach ($context->stats as $stat) {
-            if ($this->modTemplate($candidates, $stat['modId']) === $companionTemplate && $stat['values'] === [$companionTotal]) {
+            $scale = array_find($candidates, static fn (array $candidate): bool => $candidate['id'] === $stat['modId'])['scale'] ?? 1.0;
+            $shown = array_map(static fn (int|float $value): int|float => ModMagnitudes::raised($value, $scale), $stat['values']);
+
+            if ($this->modTemplate($candidates, $stat['modId']) === $companionTemplate && $shown === [$companionTotal]) {
                 $counts[$this->modType($candidates, $stat['modId'])]--;
 
                 continue;
@@ -392,23 +422,27 @@ final class AggregateSplitter
     }
 
     /**
-     * The id of a pure (one-stat) affix of a template whose tier range contains a value, or
-     * null when no tier fits (or the value is non-positive).
+     * The pure (one-stat) affix of a template a roll of which shows as a value, or null when
+     * no tier fits (or the value is non-positive).
      *
      * @param  list<AffixCandidate>  $candidates
+     * @return array{id: string, roll: int|float}|null
      */
-    private function pureTier(array $candidates, string $template, int|float $value): ?string
+    private function pureTier(array $candidates, string $template, int|float $value): ?array
     {
         if ($value <= 0) {
             return null;
         }
 
         foreach ($candidates as $candidate) {
-            if ($candidate['statCount'] === 1
-                && $candidate['template'] === $template
-                && $value >= $candidate['rolls'][0]['min']
-                && $value <= $candidate['rolls'][0]['max']) {
-                return $candidate['id'];
+            if ($candidate['statCount'] !== 1 || $candidate['template'] !== $template) {
+                continue;
+            }
+
+            $roll = ModMagnitudes::roll($value, $candidate['scale'] ?? 1.0);
+
+            if ($roll !== null && $roll >= $candidate['rolls'][0]['min'] && $roll <= $candidate['rolls'][0]['max']) {
+                return ['id' => $candidate['id'], 'roll' => $roll];
             }
         }
 

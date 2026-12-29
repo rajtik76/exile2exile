@@ -19,7 +19,7 @@ use App\Pob\ModCatalogue;
  * already-produced result. Lines that don't resolve (unknown wording, out-of-range
  * rolls, a hybrid whose lines don't all fit) are reported back as dropped.
  *
- * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, stats?: list<string>, spawnLevel?: int, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
+ * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, stats?: list<string>, spawnLevel?: int, scale?: float, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
  */
 final readonly class AffixMatcher
 {
@@ -54,15 +54,16 @@ final readonly class AffixMatcher
      * @param  ?int  $itemLevel  the item's level, by which a summed line is told from a tier above it
      * @param  list<array{id: string, positions: list<float>}>  $affixes  the affixes the item names itself, placed first
      * @param  ?string  $base  the item's base by name
-     * @return array{stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
+     * @param  ?ModMagnitudes  $magnitudes  what raises the rolls the lines show; null where they show them as rolled
+     * @return array{stats: list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>}
      */
-    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, bool $catalyst, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null, ?ModMagnitudes $magnitudes = null): array
     {
         if ($limits['prefix'] + $limits['suffix'] === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines];
         }
 
-        $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity, $base);
+        $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity, $base, $magnitudes ?? ModMagnitudes::none());
         $limits = $this->raisedLimits($limits, $lines, $candidates);
         [$placed, $lines] = $this->named->place($lines, $affixes, array_column($candidates, 'id'), $limits);
 
@@ -160,14 +161,18 @@ final readonly class AffixMatcher
 
     /**
      * Every placed affix as a full snapshot, taken while the catalogue lookup is still
-     * cheap and certain - nothing downstream ever resolves a modId again.
+     * cheap and certain - nothing downstream ever resolves a modId again. `shown` is the
+     * wording it was read off, where that is not the one of its roll.
      *
-     * @return list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
+     * @return list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
      */
     private function snapshots(MatchContext $context): array
     {
         return array_map(
-            fn (array $stat): array => $this->mods->modSnapshot($stat['modId'], $stat['values'], $stat['text']),
+            fn (array $stat): array => [
+                ...$this->mods->modSnapshot($stat['modId'], $stat['values'], $stat['text']),
+                ...(isset($stat['shown']) && $stat['shown'] !== $stat['text'] ? ['shown' => $stat['shown']] : []),
+            ],
             $context->stats,
         );
     }
@@ -177,7 +182,7 @@ final readonly class AffixMatcher
      * a line only a tier above the item's level fits is placed last, as two mods of its
      * level where two add up to it. Returns the item and the lines left over.
      *
-     * @param  list<array{statCount: int, lines: list<string>, options: array<string, array{id: string, values: list<int|float>, families: list<string>, text: string}>}>  $pending
+     * @param  list<array{statCount: int, lines: list<string>, options: array<string, array{id: string, values: list<int|float>, families: list<string>, text: string, shown: string}>}>  $pending
      * @param  list<string>  $unmatched
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
@@ -227,7 +232,7 @@ final readonly class AffixMatcher
      * generation type with a free slot and no family clash wins. Returns whether the
      * line was placed.
      *
-     * @param  array<string, array{id: string, values: list<int|float>, families: list<string>, text: string}>  $options
+     * @param  array<string, array{id: string, values: list<int|float>, families: list<string>, text: string, shown: string}>  $options
      * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
      */
     private function assignOptions(array $options, array $limits, MatchContext $context): bool
@@ -237,7 +242,7 @@ final readonly class AffixMatcher
                 && array_intersect($option['families'], $context->families) === []) {
                 $context->counts[$type]++;
                 $context->families = [...$context->families, ...$option['families']];
-                $context->stats[] = ['modId' => $option['id'], 'values' => $option['values'], 'text' => $option['text']];
+                $context->stats[] = ['modId' => $option['id'], 'values' => $option['values'], 'text' => $option['text'], 'shown' => $option['shown']];
 
                 return true;
             }
@@ -275,7 +280,7 @@ final readonly class AffixMatcher
      * @param  list<string>  $augmentTags
      * @return list<AffixCandidate>
      */
-    private function candidates(int|string $domain, array $tags, ?string $itemClass, array $augmentTags, ?string $rarity, ?string $base): array
+    private function candidates(int|string $domain, array $tags, ?string $itemClass, array $augmentTags, ?string $rarity, ?string $base, ModMagnitudes $magnitudes): array
     {
         $candidates = [];
 
@@ -297,6 +302,8 @@ final readonly class AffixMatcher
                     'spawnLevel' => $tier['spawnLevel'],
                     'rolls' => $tier['rolls'],
                     'families' => $tier['families'],
+                    // How many times its rolls the item shows.
+                    'scale' => $magnitudes->isNone() ? 1.0 : $magnitudes->scaleOf($this->mods->resolve($tier['id']) ?? []),
                     'crafted' => $tier['desecrated'] || $tier['essence'] || $tier['genesis'] || $tier['emotion'] || $tier['influence'],
                 ];
             }
@@ -318,7 +325,7 @@ final readonly class AffixMatcher
      *
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
-     * @return array{statCount: int, lines: list<string>, options: array<string, array{id: string, values: list<int|float>, families: list<string>, text: string}>}|null
+     * @return array{statCount: int, lines: list<string>, options: array<string, array{id: string, values: list<int|float>, families: list<string>, text: string, shown: string}>}|null
      */
     private function matchOptions(array $lines, int $index, array $candidates, bool $quality = false): ?array
     {
@@ -331,12 +338,26 @@ final readonly class AffixMatcher
                 continue;
             }
 
-            $window = array_slice($lines, $index, $statCount);
-            $ordered = self::alignWindow($window, $candidate['statTemplates']);
+            $shown = array_slice($lines, $index, $statCount);
+            $order = self::alignWindow($shown, $candidate['statTemplates']);
+            $scale = $candidate['scale'] ?? 1.0;
 
-            if ($ordered === null) {
+            // Quality of an unknown amount over a known scale leaves the roll a guess.
+            if ($order === null || ($quality && $scale !== 1.0)) {
                 continue;
             }
+
+            $window = $shown;
+
+            foreach ($scale === 1.0 ? [] : $order as $stat => $position) {
+                $window[$position] = ModMagnitudes::unscaled($shown[$position], $scale, $candidate['stats'][$stat] ?? '');
+            }
+
+            if (in_array(null, $window, true)) {
+                continue;
+            }
+
+            $ordered = array_map(static fn (int $position): string => $window[$position], $order);
 
             $values = self::canonicalValues($candidate['rolls'], ModLineText::rolledNumbers(implode("\n", $ordered), $candidate['stats'] ?? [], count($candidate['rolls'])), $quality);
 
@@ -351,6 +372,7 @@ final readonly class AffixMatcher
                     // The window's own on-screen order, not the candidate's stat order -
                     // the frozen snapshot keeps exactly what the author saw rendered.
                     'text' => implode("\n", $window),
+                    'shown' => implode("\n", $shown),
                 ];
             }
         }
@@ -386,6 +408,7 @@ final readonly class AffixMatcher
                     'values' => $match['values'],
                     'families' => $match['families'],
                     'text' => $match['text'],
+                    'shown' => $match['shown'],
                 ],
                 $options,
             ),
@@ -393,13 +416,13 @@ final readonly class AffixMatcher
     }
 
     /**
-     * Reorder a window of rendered lines into the candidate's own stat order, matching
+     * Where in a window of rendered lines each of the candidate's stats is, matching
      * by number-free template, or null when the window doesn't cover the candidate's
      * stats exactly. A one-stat candidate reduces to a plain template comparison.
      *
      * @param  list<string>  $window
      * @param  list<string>  $statTemplates
-     * @return list<string>|null
+     * @return list<int>|null
      */
     private static function alignWindow(array $window, array $statTemplates): ?array
     {
@@ -413,7 +436,7 @@ final readonly class AffixMatcher
             }
 
             $used[$found] = true;
-            $ordered[] = $window[$found];
+            $ordered[] = $found;
         }
 
         return $ordered;

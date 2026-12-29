@@ -191,6 +191,45 @@ describe('AggregateSplitter', function () {
     });
 });
 
+describe('AggregateSplitter on raised lines', function () {
+    $affix = static fn (string $id, array $stats, array $rolls, float $scale, string $type = 'prefix'): array => [
+        'id' => $id, 'type' => $type, 'statCount' => count($stats), 'template' => implode("\n", $stats), 'statTemplates' => $stats,
+        'rolls' => array_map(static fn (array $roll): array => ['stat' => $id, 'min' => $roll[0], 'max' => $roll[1]], $rolls),
+        'families' => [$id], 'crafted' => false, 'scale' => $scale,
+    ];
+
+    it('raises each part before it adds them', function () use ($affix) {
+        $candidates = [$affix('Natural', ['+#% to Cold Resistance'], [[18, 20]], 1.29), $affix('Desecrated', ['+#% to Cold Resistance'], [[21, 23]], 1.29, 'suffix')];
+        $context = new MatchContext;
+
+        expect(new AggregateSplitter()->decompose(['+53% to Cold Resistance'], ['+53% to Cold Resistance'], $candidates, RARE_LIMITS, $context))->toBe([])
+            ->and(array_column($context->stats, 'values', 'modId'))->toBe(['Natural' => [20], 'Desecrated' => [22]]);
+    });
+
+    it('raises a hybrid alone, not the pure mod that shares its wording', function () use ($affix) {
+        $candidates = [
+            $affix('Physical', ['#% increased Physical Damage'], [[100, 110]], 1.15),
+            $affix('Hybrid', ['#% increased Physical Damage', '+# to Accuracy Rating'], [[40, 40], [100, 100]], 1.15),
+            $affix('Accuracy', ['+# to Accuracy Rating'], [[200, 320]], 1.0, 'suffix'),
+        ];
+        // 110 and 40 raised are 126 and 46; the accuracy is 115 raised and 200 as rolled.
+        $lines = ['172% increased Physical Damage', '+315 to Accuracy Rating'];
+        $context = new MatchContext;
+        $context->stats = [['modId' => 'Accuracy', 'values' => [315], 'text' => $lines[1]]];
+        $context->counts['suffix'] = 1;
+        $context->families = ['Accuracy'];
+
+        expect(new AggregateSplitter()->decompose([$lines[0]], $lines, $candidates, RARE_LIMITS, $context))->toBe([])
+            ->and(array_column($context->stats, 'values', 'modId'))->toBe(['Hybrid' => [40, 100], 'Physical' => [110], 'Accuracy' => [200]]);
+    });
+
+    it('returns every line it cannot split as shown', function () use ($affix) {
+        $lines = ['+53% to Cold Resistance', '+68% to Cold Resistance'];
+
+        expect(new AggregateSplitter()->decompose($lines, $lines, [$affix('Natural', ['+#% to Cold Resistance'], [[18, 20]], 1.29)], RARE_LIMITS, new MatchContext))->toBe($lines);
+    });
+});
+
 describe('AffixMatcher', function () {
     beforeEach(function () {
         $default = [['tag' => 'default', 'weight' => 1000]];

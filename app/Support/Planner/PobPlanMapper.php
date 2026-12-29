@@ -13,6 +13,7 @@ use App\Pob\Uniques\UniquePicks;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\Matching\EnchantMatcher;
 use App\Support\Planner\Matching\ModLineText;
+use App\Support\Planner\Matching\ModMagnitudes;
 use App\Support\Planner\Matching\UniqueModMatcher;
 use App\Tree\ClassCatalog;
 use App\Tree\RingSlots;
@@ -576,7 +577,10 @@ final class PobPlanMapper
         $stats = [
             ...array_map(
                 static function (array $stat) use (&$marks): array {
-                    return [...$stat, ...ModMarks::takeOfLines($marks, explode("\n", $stat['text']))];
+                    $shown = $stat['shown'] ?? $stat['text'];
+                    unset($stat['shown']);
+
+                    return [...$stat, ...ModMarks::takeOfLines($marks, explode("\n", $shown))];
                 },
                 $isUnique ? $this->plainTextStats($uniqueMods['unmatched']) : $this->matchMods($item, $rarity, $slotKey, $sockets),
             ),
@@ -712,7 +716,7 @@ final class PobPlanMapper
      * lost - only genuinely blank input produces an empty list.
      *
      * @param  list<array{type: string, id: string}|null>  $sockets  its runes, which give it tags
-     * @return list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
+     * @return list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
      */
     private function matchMods(EquippedItem $item, string $rarity, string $slotKey, array $sockets): array
     {
@@ -731,9 +735,19 @@ final class PobPlanMapper
             $item->itemLevel,
             $item->affixes,
             $item->baseType,
+            $item->magnitudesApplied ? $this->magnitudes($item) : null,
         );
 
         return [...$result['stats'], ...$this->plainTextStats($result['dropped'])];
+    }
+
+    /** What raises the rolls an item's lines show: its own modifiers of modifiers and its Catalyst, where the lines have its quality in them. */
+    private function magnitudes(EquippedItem $item): ModMagnitudes
+    {
+        $enchants = $this->icons->enchants();
+        $type = $item->qualityKind === null || ! $item->catalystApplied ? null : $enchants->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
+
+        return ModMagnitudes::of($item->explicitMods(), $enchants->qualityTypes()[$type ?? '']['tags'] ?? [], $item->quality ?? 0);
     }
 
     /**

@@ -678,6 +678,9 @@ final class PobImport implements BuildDecoder
             static fn (string $line): bool => ! in_array($line, $flagLines, true),
         ));
 
+        // PoB raises the lines of an item it knows the rolls of itself.
+        $showsRaised = ! in_array('Crafted: true', $lines, true) && ! array_any($modLines, static fn (string $line): bool => str_contains($line, '{range:'));
+
         return new EquippedItem(
             slot: $slot,
             rarity: $rarity,
@@ -712,6 +715,9 @@ final class PobImport implements BuildDecoder
             marks: $marks,
             baseId: $baseId === null ? null : $this->lastSegment($baseId),
             baseRequirements: $this->baseRequirements($lines),
+            magnitudesApplied: $showsRaised,
+            // A Catalyst's quality it adds itself to every line whose tags it is given.
+            catalystApplied: $showsRaised && ! array_any($modLines, static fn (string $line): bool => str_contains($line, '{tags:')),
         );
     }
 
