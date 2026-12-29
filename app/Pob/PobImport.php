@@ -627,7 +627,7 @@ final class PobImport implements BuildDecoder
         $modLines = $modStart === null ? [] : array_slice($lines, $modStart);
         $droppedInImplicitRange = 0;
         $rawModLines = [];
-        $taggedLines = [];
+        $lineTags = [];
         $enchants = [];
         $marks = [];
         $rolled = new RangedModLine($this->icons()->statLineFormats());
@@ -662,8 +662,10 @@ final class PobImport implements BuildDecoder
 
             $rawModLines[] = $text;
 
-            if (str_contains($line, '{tags:')) {
-                $taggedLines[] = $text;
+            $of = $this->tagsOf($line);
+
+            if ($of !== null) {
+                $lineTags[$text] = $of;
             }
 
             if ($i >= $implicitsCount) {
@@ -721,7 +723,7 @@ final class PobImport implements BuildDecoder
             baseId: $baseId === null ? null : $this->lastSegment($baseId),
             baseRequirements: $this->baseRequirements($lines),
             magnitudesApplied: $showsRaised,
-            taggedLines: $taggedLines,
+            lineTags: $lineTags,
         );
     }
 
@@ -777,6 +779,20 @@ final class PobImport implements BuildDecoder
         }
 
         return str_contains($match[1], "{{$tag}}");
+    }
+
+    /**
+     * The tags of the modifier a line is of and whether that is a prefix or a suffix, null
+     * where the line has neither.
+     *
+     * @return array{tags: list<string>, type: 'prefix'|'suffix'|null}|null
+     */
+    private function tagsOf(string $line): ?array
+    {
+        $tags = preg_match('/\{tags:([^}]*)\}/', $line, $match) === 1 ? array_values(array_filter(explode(',', $match[1]))) : [];
+        $type = array_find(['prefix', 'suffix'], fn (string $type): bool => $this->hasTag($line, $type));
+
+        return $tags === [] && $type === null ? null : ['tags' => $tags, 'type' => $type];
     }
 
     /**

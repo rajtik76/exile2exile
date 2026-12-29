@@ -329,17 +329,43 @@ it('keeps the raised lines of an amulet whose export leaves out its quality', fu
         ->and($modIds['+40 to maximum Life'])->not->toBeNull();
 });
 
-it('adds the Catalyst to a line past every tier that the export words without it', function (string $crafted, string $tags) {
-    $amulet = sectionWithItem('Amulet', "Rarity: RARE\nPain Loop\nStellar Amulet\n{$crafted}Catalyst: Sibilant\nCatalystQuality: 40\nItem Level: 82\nImplicits: 0\n{$tags}{fractured}+4 to Level of all Spell Skills\n+400 to maximum Life\nSanctified");
+it('raises a line past every tier as Path of Building does, by the tags it has', function (string $header, string $tags, string $shown) {
+    $amulet = sectionWithItem('Amulet', "Rarity: RARE\nPain Loop\nStellar Amulet\n{$header}Catalyst: Sibilant\nCatalystQuality: 40\nItem Level: 82\nImplicits: 0\n{$tags}{fractured}+4 to Level of all Spell Skills\n{tags:resource,life}+400 to maximum Life\nSanctified");
     $stats = array_column($amulet['items']['slots']['amulet']['stats'], null, 'text');
 
     // 4 raised by 40% is 5.6, and the Catalyst does not raise life.
-    expect($stats)->toHaveKeys(['+5 to Level of all Spell Skills', '+400 to maximum Life'])
-        ->and($stats['+5 to Level of all Spell Skills'])->toMatchArray(['modId' => null, 'values' => [5], 'fractured' => true]);
+    expect($stats)->toHaveKeys([$shown, '+400 to maximum Life'])
+        ->and($stats[$shown])->toMatchArray(['modId' => null, 'fractured' => true]);
 })->with([
-    'a tagged line' => ['', '{tags:caster,gem}'],
-    'an item of known rolls' => ["Crafted: true\n", ''],
+    'tagged' => ['', '{tags:caster,gem}', '+5 to Level of all Spell Skills'],
+    'tagged on an item of known rolls' => ["Crafted: true\n", '{tags:caster,gem}', '+5 to Level of all Spell Skills'],
 ]);
+
+it('takes a line without tags as raised already, as Path of Building shows it', function () {
+    $amulet = sectionWithItem('Amulet', "Rarity: RARE\nPain Loop\nStellar Amulet\nCrafted: true\nCatalyst: Sibilant\nCatalystQuality: 40\nItem Level: 82\nImplicits: 0\n+4 to Level of all Spell Skills");
+
+    // A roll of 3 raised by 40% shows as 4.
+    expect($amulet['items']['slots']['amulet']['stats'][0])->toMatchArray(['modId' => 'GlobalSpellGemsLevel3', 'values' => [3]]);
+});
+
+it('raises a line past every tier by the affix the export says it is of', function (string $line, string $shown) {
+    $jewel = sectionWithItem('Ring 1', "Rarity: RARE\nOblivion Creed\nSapphire\nCrafted: true\nItem Level: 82\nImplicits: 0\n{suffix}50% increased Effect of Prefixes\n{$line}\nSanctified");
+
+    expect(array_column($jewel['items']['slots']['ring1']['stats'], 'text'))->toContain($shown);
+})->with([
+    'a prefix' => ['{prefix}{custom}20% increased Spell Damage', '30% increased Spell Damage'],
+    'a suffix worded as a prefix' => ['{suffix}{custom}20% increased Spell Damage', '20% increased Spell Damage'],
+    'a line only a modifier of two has' => ['{prefix}{custom}20% increased Totem Damage', '30% increased Totem Damage'],
+]);
+
+it('leaves the lines of a jewel known by its text as they are', function () {
+    $jewel = app(PobPlanMapper::class)->treeJewelItem([
+        'name' => 'Oblivion Creed', 'rarity' => 'RARE', 'baseType' => 'Sapphire',
+        'mods' => ['50% increased Effect of Prefixes', '18% increased Spell Damage'],
+    ]);
+
+    expect(array_column($jewel['stats'], 'text'))->toContain('18% increased Spell Damage');
+});
 
 it('matches flask mods across per-minute renders and the instant-recovery hybrid', function () {
     $catalogue = new ModCatalogue;

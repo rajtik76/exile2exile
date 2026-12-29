@@ -29,15 +29,16 @@ final readonly class ModMagnitudes
      * @param  list<Raise>  $raises
      * @param  list<string>  $taggedLines
      */
-    private function __construct(private array $raises, private array $taggedLines = []) {}
+    private function __construct(private array $raises, private array $taggedLines = [], private bool $areRolled = false) {}
 
     /**
      * @param  list<string>  $lines  the item's lines
      * @param  iterable<array<string, mixed>>  $mods  the mods it may have that raise others
      * @param  array{tags: list<string>, implicits: bool, explicits: bool, ...}|null  $qualityType  what its Catalyst raises (item-extractor's `qualityTypes`)
      * @param  list<string>  $taggedLines  the lines without its quality in them, which Path of Building adds by their tags
+     * @param  bool  $areRolled  whether those lines are without what its modifiers raise too
      */
-    public static function of(array $lines, iterable $mods, ?array $qualityType = null, int $quality = 0, array $taggedLines = []): self
+    public static function of(array $lines, iterable $mods, ?array $qualityType = null, int $quality = 0, array $taggedLines = [], bool $areRolled = false): self
     {
         $byTemplate = [];
 
@@ -60,7 +61,7 @@ final readonly class ModMagnitudes
             }
         }
 
-        return new self($raises, $taggedLines);
+        return new self($raises, $taggedLines, $areRolled);
     }
 
     public static function none(): self
@@ -95,8 +96,8 @@ final readonly class ModMagnitudes
         }
 
         $type = $mod['generationType'] ?? ucfirst($mod['type'] ?? '');
-        $applied = array_filter($this->raises, static fn (array $raise): bool => $raise[$isImplicit ? 'implicits' : 'explicits']
-            && ! ($isTagged && isset($raise['isCatalyst']))
+        $applied = array_filter($this->raises, fn (array $raise): bool => $raise[$isImplicit ? 'implicits' : 'explicits']
+            && ! ($isTagged && ($this->areRolled || isset($raise['isCatalyst'])))
             && ($raise['generationType'] ?? $type) === $type
             && ($raise['tags'] === [] || array_intersect($raise['tags'], $mod['tagIds'] ?? []) !== []));
 

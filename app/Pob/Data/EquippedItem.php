@@ -26,7 +26,7 @@ final readonly class EquippedItem
      * @param  ?string  $baseId  Which of the bases of its name it is, the end of GGG's id of it; null where the text does not say.
      * @param  array{str: int, dex: int, int: int}|null  $baseRequirements  The attributes the text says its base requires.
      * @param  bool  $magnitudesApplied  Whether its lines show their rolls raised by its modifiers of modifiers ("increased Explicit Resistance Modifier magnitudes").
-     * @param  list<string>  $taggedLines  Its lines without its Catalyst's quality in them: Path of Building adds that by the tags it gives them.
+     * @param  array<string, array{tags: list<string>, type: 'prefix'|'suffix'|null}>|null  $lineTags  What its text says each line is of, by the line: the modifier's tags, by which a Catalyst raises it, and whether it is a prefix or a suffix. Only of lines it says it of; null for a text that says it of none.
      */
     public function __construct(
         public string $slot,
@@ -62,8 +62,20 @@ final readonly class EquippedItem
         public ?string $baseId = null,
         public ?array $baseRequirements = null,
         public bool $magnitudesApplied = false,
-        public array $taggedLines = [],
+        public ?array $lineTags = null,
     ) {}
+
+    /**
+     * Its lines that something still raises, as its text says what they are of: by its
+     * Catalyst one with tags, and on an item of known rolls by its other modifiers too.
+     * Path of Building shows any other line as it is written.
+     *
+     * @return list<string>
+     */
+    public function unraisedLines(): array
+    {
+        return array_keys(array_filter($this->lineTags ?? [], fn (array $of): bool => ! $this->magnitudesApplied || $of['tags'] !== []));
+    }
 
     /**
      * @return list<string>

@@ -210,6 +210,34 @@ it('reads where each mod of an advanced copy comes from off its header', functio
         ->and($response->json('dropped'))->toBe([]);
 });
 
+it('raises a line of an advanced copy past every tier by the tags of its header', function () {
+    $stats = pasteItem(implode("\n", [
+        'Item Class: Amulets', 'Rarity: Rare', 'Vengeance Rosary', 'Lunar Amulet',
+        '--------', 'Quality (Attribute Modifiers): +20% (augmented)',
+        '--------', 'Item Level: 70',
+        '--------',
+        '{ Prefix Modifier "Gentian" (Tier: 6) — Mana }',
+        '+400(90-104) to maximum Mana',
+        '{ Suffix Modifier "of the Brute" (Tier: 8) — Attribute — 20% Increased }',
+        '+100(5-8) to Strength',
+        '--------', 'Sanctified',
+    ]), 'amulet')->assertOk()->json('item.stats');
+
+    expect(array_column($stats, 'text'))->toEqualCanonicalizing(['+400 to maximum Mana', '+120 to Strength']);
+});
+
+it('reads an implicit of an advanced copy as rolled, not as its Catalyst raised it', function () {
+    $implicits = pasteItem(implode("\n", [
+        'Item Class: Amulets', 'Rarity: Rare', 'Vengeance Rosary', 'Amber Amulet',
+        '--------', 'Quality (Attribute Modifiers): +20% (augmented)',
+        '--------', 'Item Level: 70',
+        '--------', '{ Implicit Modifier — Attribute — 20% Increased }', '+15(10-15) to Strength',
+        '--------', '{ Prefix Modifier "Gentian" (Tier: 6) — Mana }', '+98(90-104) to maximum Mana',
+    ]), 'amulet')->assertOk()->json('item.implicits');
+
+    expect($implicits[0]['values'])->toBe([15]);
+});
+
 it('reads the marks of a modifier off its header and off its line', function () {
     $paste = fn (string ...$mods): array => pasteItem(implode("\n", ['Item Class: Helmets', 'Rarity: Rare', 'Dread Crown', 'Gold Circlet', '--------', 'Item Level: 80', '--------', ...$mods]), 'helmet')->assertOk()->json('item.stats');
 

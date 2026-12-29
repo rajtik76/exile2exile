@@ -113,7 +113,8 @@ final readonly class AffixMatcher
     }
 
     /**
-     * The affix each line is worded as, by the line; none for a line no affix has.
+     * An affix each line is worded as, by the line, one of that line alone before one of
+     * more; none for a line no affix has.
      *
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
@@ -124,7 +125,9 @@ final readonly class AffixMatcher
         $ids = [];
 
         foreach ($lines as $line) {
-            $candidate = array_find($candidates, static fn (array $candidate): bool => $candidate['statTemplates'] === [ModLineText::template($line)]);
+            $template = ModLineText::template($line);
+            $candidate = array_find($candidates, static fn (array $candidate): bool => $candidate['statTemplates'] === [$template])
+                ?? array_find($candidates, static fn (array $candidate): bool => in_array($template, $candidate['statTemplates'], true));
 
             if ($candidate !== null) {
                 $ids[$line] = $candidate['id'];

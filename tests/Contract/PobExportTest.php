@@ -5,13 +5,17 @@ declare(strict_types=1);
 use App\Models\BuildPlan;
 use App\Models\SharedTree;
 use App\Pob\IconResolver;
+use App\Pob\ModCatalogue;
 use App\Pob\PobExportCode;
 use App\Pob\PobImport;
 use App\Pob\Validation\BuildValidator;
+use App\Support\Markdown\RolledMods;
+use App\Support\Planner\ItemLines;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobExport\PobExport;
 use App\Support\Planner\PobExport\PobExporter;
 use App\Support\Planner\PobPlanMapper;
+use App\Support\Planner\ShownItemLines;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeSnapshot;
 use Illuminate\Support\Str;
@@ -326,3 +330,31 @@ test('a skill an item grants keeps the level the plan has of it', function (arra
     ],
     'the item level\'s, where neither has one' => [[], [], ['Unleash' => 18, 'Eternal Screams' => 18]],
 ]);
+
+it('keeps a line its Catalyst raised past every tier the same however often it is exported', function () {
+    $item = "Rarity: RARE\nPain Loop\nStellar Amulet\nCrafted: true\nCatalyst: Sibilant\nCatalystQuality: 40\nItem Level: 82\nImplicits: 0\n{tags:resource,life}{prefix}+40 to maximum Life\n{tags:caster,gem}{suffix}{custom}+4 to Level of all Spell Skills\nSanctified";
+    $xml = '<PathOfBuilding2><Build level="80" className="Witch" /><Tree activeSpec="1"><Spec classId="1" treeVersion="1_0" nodes="" /></Tree><Skills />'
+        ."<Items activeItemSet=\"1\"><Item id=\"1\">{$item}</Item><ItemSet id=\"1\"><Slot name=\"Amulet\" itemId=\"1\" /></ItemSet></Items></PathOfBuilding2>";
+    $plan = PlanSchema::canonicalize(app(PobPlanMapper::class)->map(app(PobImport::class)->fromXml($xml)));
+    $lines = static fn (array $plan): array => array_column($plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['amulet']['stats'], 'text');
+    $again = planOfCode(exportPlan($plan)->code);
+
+    expect($lines($plan))->toContain('+5 to Level of all Spell Skills')
+        ->and($lines($again))->toEqualCanonicalizing($lines($plan))
+        ->and($lines(planOfCode(exportPlan($again)->code)))->toEqualCanonicalizing($lines($plan));
+});
+
+it('does not raise a line kept as text again where it fits the range of an affix by then', function () {
+    $jewel = "Rarity: RARE\nOblivion Creed\nSapphire\nCrafted: true\nItem Level: 73\nImplicits: 0\n{suffix}58% increased Effect of Prefixes\n{tags:energy_shield,caster}{prefix}{desecrated}{custom}9% increased maximum Energy Shield";
+    $xml = '<PathOfBuilding2><Build level="80" className="Witch" /><Tree activeSpec="1"><Spec classId="1" treeVersion="1_0" nodes="" /></Tree><Skills />'
+        ."<Items activeItemSet=\"1\"><Item id=\"1\">{$jewel}</Item><ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\" /></ItemSet></Items></PathOfBuilding2>";
+    $plan = PlanSchema::canonicalize(app(PobPlanMapper::class)->map(app(PobImport::class)->fromXml($xml)));
+    $shown = static function (array $plan): array {
+        $item = $plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['ring1'];
+
+        return new ShownItemLines(app(IconResolver::class), app(ModCatalogue::class), new ItemLines(app(IconResolver::class), RolledMods::of([['ring1' => $item]], app(IconResolver::class))))->stats($item);
+    };
+
+    expect($shown($plan))->toContain('14% increased maximum Energy Shield')
+        ->and($shown(planOfCode(exportPlan($plan)->code)))->toEqualCanonicalizing($shown($plan));
+});

@@ -70,6 +70,7 @@ final readonly class GameItemText
         $enchants = [];
         $explicits = null;
         $marks = [];
+        $lineTags = null;
         $afterItemLevel = false;
 
         foreach ($sections as $section) {
@@ -85,11 +86,13 @@ final readonly class GameItemText
 
             $own = [];
             $headed = null;
+            $headerTags = null;
             $headerMarks = [];
 
             foreach (self::withoutReminders($section) as $line) {
                 if (str_starts_with($line, '{')) {
                     $headed = self::headerSource($line);
+                    $headerTags = self::headerTags($line);
                     $headerMarks = array_values(array_filter(ModMarks::KINDS, static fn (string $kind): bool => str_contains($line, ucfirst($kind).' ')));
                 }
 
@@ -101,6 +104,10 @@ final readonly class GameItemText
 
                 [$text, $source] = $mod;
                 $source ??= $headed;
+
+                if ($headerTags !== null) {
+                    $lineTags[$text] = $headerTags;
+                }
 
                 if ($source === 'implicit') {
                     $implicits[] = $text;
@@ -147,6 +154,7 @@ final readonly class GameItemText
             qualityKind: ($quality[1] ?? 'Quality') === 'Quality' ? null : $quality[1],
             marks: $marks,
             magnitudesApplied: $showsRaised,
+            lineTags: $lineTags,
         );
     }
 
@@ -213,6 +221,20 @@ final readonly class GameItemText
             // A prefix, a suffix or a unique's own, crafted, fractured or desecrated ones too.
             default => self::EXPLICIT,
         };
+    }
+
+    /**
+     * The tags an advanced form's header gives its modifier, worded as Path of Building does
+     * ("Energy Shield" is energy_shield), and whether that is a prefix or a suffix.
+     *
+     * @return array{tags: list<string>, type: 'prefix'|'suffix'|null}
+     */
+    private static function headerTags(string $line): array
+    {
+        $tags = preg_match('/ — ([^—%}]+?) (?:—|})/u', $line, $match) === 1 ? array_map(static fn (string $tag): string => str_replace(' ', '_', strtolower($tag)), explode(', ', $match[1])) : [];
+        $type = preg_match('/(Prefix|Suffix) Modifier/', $line, $match) === 1 ? strtolower($match[1]) : null;
+
+        return ['tags' => $tags, 'type' => $type];
     }
 
     /**

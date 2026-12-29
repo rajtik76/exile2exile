@@ -752,17 +752,22 @@ final class PobPlanMapper
     }
 
     /**
-     * A line kept as text as the item shows it: nothing raises a text later, where Path of
-     * Building raises the lines of an item it knows the rolls of, and by its Catalyst the
-     * tagged ones of any.
+     * A line kept as text as the item shows it, since nothing raises a text later. Raised as
+     * Path of Building does it, by the tags and the affix type its text gives the line alone:
+     * by the Catalyst where it is tagged, by other modifiers on an item of known rolls. The
+     * affix worded so only tells its rolls from the numbers of its wording.
      */
     private function asShown(string $line, ?string $modId, EquippedItem $item): string
     {
-        $isShown = $item->magnitudesApplied && ! in_array($line, $item->taggedLines, true);
-        $mod = $modId === null || $isShown ? null : $this->mods->resolve($modId);
+        $of = in_array($line, $item->unraisedLines(), true) ? $item->lineTags[$line] ?? null : null;
+        $mod = $modId === null || $of === null ? null : $this->mods->resolve($modId);
 
-        return $mod === null ? $line : ModMagnitudes::of($item->magnitudesApplied ? [] : $item->mods, $this->mods->raising(), $this->catalyst($item), $item->quality ?? 0)
-            ->raisedLine($line, ['rolls' => $mod['rawRolls'] ?? $mod['rolls']] + $mod);
+        if ($mod === null) {
+            return $line;
+        }
+
+        return ModMagnitudes::of($item->magnitudesApplied ? [] : $item->mods, $this->mods->raising(), $this->catalyst($item), $item->quality ?? 0)
+            ->raisedLine($line, ['rolls' => $mod['rawRolls'] ?? $mod['rolls'], 'tagIds' => $of['tags'], 'generationType' => ucfirst($of['type'] ?? '')] + $mod);
     }
 
     /**
@@ -806,11 +811,11 @@ final class PobPlanMapper
      */
     private function magnitudes(EquippedItem $item, array $uniqueRecords): ModMagnitudes
     {
-        if (! $item->magnitudesApplied) {
+        if (! $item->magnitudesApplied && $item->lineTags === null) {
             return ModMagnitudes::none();
         }
 
-        return ModMagnitudes::of($item->mods, [...$uniqueRecords, ...$this->mods->raising()], $this->catalyst($item), $item->quality ?? 0, $item->taggedLines);
+        return ModMagnitudes::of($item->mods, [...$uniqueRecords, ...$this->mods->raising()], $this->catalyst($item), $item->quality ?? 0, $item->unraisedLines(), areRolled: ! $item->magnitudesApplied);
     }
 
     /**
