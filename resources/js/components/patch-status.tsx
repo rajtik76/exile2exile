@@ -64,18 +64,18 @@ function Reading({
 }) {
     return (
         <div className="flex min-w-0 flex-col">
-            <span className="flex items-center gap-2 font-label text-[15px] tracking-[0.06em] text-pewter-300">
+            <span className="flex items-center gap-2 font-display text-[15px] leading-snug text-mist">
                 {label}
             </span>
             <span
-                className={`font-display text-[22px] leading-[1.25] tabular-nums ${behind ? 'text-ember-300' : 'text-paper'}`}
+                className={`font-display text-[26px] leading-[1.25] tabular-nums ${behind ? 'text-ember-300' : 'text-[#fbe6cb]'}`}
                 title={title}
             >
                 {value}
             </span>
             {note && (
                 <span
-                    className="font-display text-base text-mist tabular-nums"
+                    className="font-display text-[15px] leading-snug text-mist tabular-nums"
                     title={noteTitle}
                 >
                     {note}
@@ -153,8 +153,8 @@ export function PatchStatusWidget() {
 
     return (
         <div className="w-fit max-w-full">
-            <div className="flex divide-x divide-pewter-700 pb-3">
-                <div className="pr-6">
+            <div className="flex gap-7">
+                <div>
                     <Reading
                         label="Wraeclast"
                         value={status?.version ?? '-'}
@@ -168,7 +168,11 @@ export function PatchStatusWidget() {
                         }
                     />
                 </div>
-                <div className="pl-6">
+                <span
+                    aria-hidden
+                    className="w-px bg-linear-to-b from-transparent via-pewter-700 to-transparent"
+                />
+                <div>
                     <Reading
                         label="This site"
                         value={dataVersion ?? '-'}
@@ -179,7 +183,7 @@ export function PatchStatusWidget() {
                 </div>
             </div>
 
-            <div className="flex flex-col gap-1 border-t border-pewter-900 pt-2.5">
+            <div className="mt-3 flex flex-col gap-1">
                 {progress && <DataProgressLine progress={progress} />}
 
                 <div className="flex items-center gap-2 font-display text-base text-mist tabular-nums">

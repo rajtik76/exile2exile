@@ -1010,6 +1010,22 @@
     }
 }
 
+/* The masthead's link to the section the visitor is in: a glow on the rule under it. */
+.nav-current[aria-current]::after {
+    content: '';
+    position: absolute;
+    right: -14px;
+    bottom: 3px;
+    left: -14px;
+    height: 4px;
+    background: radial-gradient(
+        closest-side,
+        #ffe0bd,
+        var(--color-ember-500) 25%,
+        transparent
+    );
+}
+
 /* The portrait of the open class in the build planner's gallery: it dissolves on the side of
    the classes, under its figure and, on a desktop, where the page ends. */
 .class-gallery-art {

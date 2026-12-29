@@ -1,10 +1,11 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { ArrowUpRight } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Logo, PAGE_BG } from '@/components/brand';
 import { PageBoundary } from '@/components/ErrorBoundary';
 import { BAR_GUTTER, ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
+import { useDismiss } from '@/hooks/use-dismiss';
 import { reportedPage, ReportedPageContext } from '@/lib/errorReport';
 import { home, news } from '@/routes';
 import planner from '@/routes/planner';
@@ -68,11 +69,22 @@ const WIDTH_CAP =
     'mx-auto w-full max-w-[1440px] min-[1441px]:[mask-image:linear-gradient(90deg,transparent,black_2.5%,black_97.5%,transparent)]';
 
 /** The tool/section links shared by the desktop nav and the mobile menu. */
-const NAV_LINKS: { href: string; label: string; spa?: boolean }[] = [
-    { href: '/tree', label: 'Tree', spa: true },
-    { href: planner.create.url(), label: 'Builds', spa: true },
-    { href: '/patch-webhook', label: 'Patches', spa: true },
+const NAV_LINKS: { href: string; label: string; pages: RegExp }[] = [
+    { href: '/tree', label: 'Tree', pages: /^\/(tree|t)(\/|$)/ },
+    {
+        href: planner.create.url(),
+        label: 'Builds',
+        pages: /^\/build-planner(\/|$)/,
+    },
+    { href: '/patch-webhook', label: 'Patches', pages: /^\/patch-webhook$/ },
 ];
+
+/** Tells the link of the section the visitor is in. */
+function useIsCurrent(): (pages: RegExp) => boolean {
+    const path = usePage().url.split(/[?#]/)[0];
+
+    return (pages) => pages.test(path);
+}
 
 /** The public repositories behind the project, listed in the GitHub menu. */
 const GITHUB_LINKS: { href: string; label: string; kind: string }[] = [
@@ -88,139 +100,71 @@ const GITHUB_LINKS: { href: string; label: string; kind: string }[] = [
     },
 ];
 
-/**
- * Desktop "GitHub" nav entry: a button that unfolds a small panel with one row
- * per public repository. Closes on outside click, Escape, or following a link.
- */
+/** The public repositories as rows of a menu: each by name, over what it is. */
+function RepositoryLinks({
+    className,
+    onFollow,
+}: {
+    className: string;
+    onFollow: () => void;
+}) {
+    return GITHUB_LINKS.map((link) => (
+        <a
+            key={link.href}
+            href={link.href}
+            target="_blank"
+            rel="noreferrer"
+            onClick={onFollow}
+            className={`group flex items-center gap-3.5 py-[11px] text-paper outline-none not-first:border-t not-first:border-pewter-900 hover:bg-linear-to-r hover:from-transparent hover:via-[#33200f]/70 hover:to-[#4a2c12]/80 hover:text-ember-400 focus-visible:bg-linear-to-r focus-visible:from-transparent focus-visible:via-[#33200f]/70 focus-visible:to-[#4a2c12]/80 focus-visible:text-ember-400 ${className}`}
+        >
+            <span className="flex-1">
+                <span className="block text-[19px] leading-[1.2]">
+                    {link.label}
+                </span>
+                <span className="mt-0.5 block text-[15px] leading-snug text-mist group-hover:text-[#d3a982] group-focus-visible:text-[#d3a982]">
+                    {link.kind}
+                </span>
+            </span>
+            <ArrowUpRight
+                size={16}
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+                className="shrink-0 opacity-80"
+            />
+        </a>
+    ));
+}
+
+/** Desktop "GitHub" nav entry: a button over a menu of the public repositories. */
 function GitHubMenu() {
     const [open, setOpen] = useState(false);
-    const rootRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (!open) {
-            return;
-        }
-
-        const onPointerDown = (event: PointerEvent) => {
-            if (!rootRef.current?.contains(event.target as Node)) {
-                setOpen(false);
-            }
-        };
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
-                setOpen(false);
-            }
-        };
-
-        document.addEventListener('pointerdown', onPointerDown);
-        document.addEventListener('keydown', onKeyDown);
-
-        return () => {
-            document.removeEventListener('pointerdown', onPointerDown);
-            document.removeEventListener('keydown', onKeyDown);
-        };
-    }, [open]);
+    const rootRef = useDismiss<HTMLDivElement>(open, () => setOpen(false));
 
     return (
-        <div ref={rootRef} className="relative">
+        <div ref={rootRef} className="relative flex self-stretch">
             <button
                 type="button"
                 onClick={() => setOpen((value) => !value)}
-                aria-haspopup="menu"
                 aria-expanded={open}
-                className="flex items-center gap-[0.3em] py-[0.6em] transition-colors duration-[120ms] hover:text-ember-300"
+                className="flex cursor-pointer items-center gap-[0.35em] transition-colors duration-[120ms] hover:text-ember-300 aria-expanded:text-ember-300"
             >
                 GitHub
-                <svg
-                    viewBox="0 0 10 6"
+                <ChevronDown
                     aria-hidden
-                    className={`size-[0.45em] transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-                >
-                    <path
-                        d="M1 1l4 4 4-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    />
-                </svg>
+                    strokeWidth={2.5}
+                    className={`size-4 text-ember-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+                />
             </button>
 
             {open && (
-                <div
-                    role="menu"
-                    className="dialog absolute top-full right-0 mt-2 w-72 font-ui"
-                >
-                    <p className="flex items-center gap-2.5 border-b border-line px-4 pt-3 pb-2.5 font-label text-[15px] tracking-[0.06em] text-pewter-300 before:size-1.5 before:rotate-45 before:bg-pewter-500 before:content-['']">
-                        Open source
-                    </p>
-                    {GITHUB_LINKS.map((link) => (
-                        <a
-                            key={link.href}
-                            role="menuitem"
-                            href={link.href}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={() => setOpen(false)}
-                            className="group flex items-start gap-3 border-b border-line px-4 py-3 transition-colors duration-[120ms] last:border-b-0 hover:bg-stone-800 focus-visible:bg-stone-800 focus-visible:outline-none"
-                        >
-                            <span className="flex flex-1 flex-col gap-0.5">
-                                <span className="text-[15px] font-medium text-paper transition-colors duration-[120ms] group-hover:text-ember-500">
-                                    {link.label}
-                                </span>
-                                <span className="text-[13px] leading-snug text-slate">
-                                    {link.kind}
-                                </span>
-                            </span>
-                            <ArrowUpRight
-                                size={16}
-                                strokeWidth={ICON_STROKE}
-                                aria-hidden="true"
-                                className="mt-0.5 text-mist transition-colors duration-[120ms] group-hover:text-ember-500"
-                            />
-                        </a>
-                    ))}
+                <div className="sheet absolute top-full right-0 mt-2 w-[340px] py-1.5">
+                    <RepositoryLinks
+                        className="px-[18px]"
+                        onFollow={() => setOpen(false)}
+                    />
                 </div>
             )}
         </div>
-    );
-}
-
-/** A single nav entry, rendered as an Inertia <Link>, internal or external anchor. */
-function NavItem({
-    href,
-    label,
-    spa = false,
-    className = '',
-    onClick,
-}: {
-    href: string;
-    label: string;
-    spa?: boolean;
-    className?: string;
-    onClick?: () => void;
-}) {
-    const base = `transition-colors duration-[120ms] hover:text-ember-300 ${className}`;
-    const external = href.startsWith('http');
-
-    if (spa) {
-        return (
-            <Link href={href} className={base} onClick={onClick}>
-                {label}
-            </Link>
-        );
-    }
-
-    return (
-        <a
-            href={href}
-            className={base}
-            onClick={onClick}
-            {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
-        >
-            {label}
-        </a>
     );
 }
 
@@ -254,7 +198,12 @@ function MenuToggle({ open, onClick }: { open: boolean; onClick: () => void }) {
 
 /** Hairline between two masthead nav entries. */
 function NavDivider() {
-    return <span aria-hidden className="h-[1em] w-px bg-[#82776c]" />;
+    return (
+        <span
+            aria-hidden
+            className="h-5 w-px bg-linear-to-b from-transparent via-[#82776c] to-transparent"
+        />
+    );
 }
 
 /** The pewter rule: a 2px metal line that fades out at both ends. */
@@ -264,13 +213,18 @@ function PewterRule({ className = '' }: { className?: string }) {
 
 function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
     const [menuOpen, setMenuOpen] = useState(false);
+    const closeMenu = () => setMenuOpen(false);
+    const rootRef = useDismiss<HTMLElement>(menuOpen, closeMenu);
+    const isCurrent = useIsCurrent();
 
     // Close the mobile menu whenever a navigation starts (link followed).
     useEffect(() => router.on('start', () => setMenuOpen(false)), []);
 
     return (
         <header
-            className={`relative z-40 font-display text-paper ${capped ? 'mx-auto w-full max-w-[1440px]' : ''}`}
+            ref={rootRef}
+            // An open menu goes over the notch of the page (z-41) too.
+            className={`relative z-40 font-display text-paper has-[[aria-expanded=true]]:z-[42] ${capped ? 'mx-auto w-full max-w-[1440px]' : ''}`}
         >
             {/* A layer of its own: a mask on the header would cut its menus off. */}
             <div
@@ -296,11 +250,17 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
                 {/* desktop nav: tool links from sm up */}
                 <nav
                     aria-label="Main"
-                    className="ml-auto hidden items-center gap-[1em] text-[clamp(18px,1.65vw,26px)] sm:flex"
+                    className="ml-auto hidden items-center gap-[1.15em] self-stretch text-[clamp(18px,1.52vw,22px)] sm:flex"
                 >
-                    {NAV_LINKS.map((link) => (
-                        <Fragment key={link.href}>
-                            <NavItem {...link} className="py-[0.6em]" />
+                    {NAV_LINKS.map(({ href, label, pages }) => (
+                        <Fragment key={href}>
+                            <Link
+                                href={href}
+                                aria-current={isCurrent(pages) || undefined}
+                                className="nav-current relative flex items-center self-stretch transition-colors duration-[120ms] hover:text-ember-300 aria-[current]:text-ember-400"
+                            >
+                                {label}
+                            </Link>
                             <NavDivider />
                         </Fragment>
                     ))}
@@ -316,28 +276,31 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
 
             <PewterRule className="absolute inset-x-[1.5%] bottom-0" />
 
-            {/* mobile menu panel: links, collapses on sm up */}
+            {/* mobile menu panel over the page: the tools, then the two public repos */}
             {menuOpen && (
-                <nav aria-label="Main" className="bg-ink text-lg sm:hidden">
-                    <div className="flex flex-col gap-1 px-(--page-gutter) py-3">
-                        {NAV_LINKS.map((link) => (
-                            <NavItem
-                                key={link.href}
-                                {...link}
-                                onClick={() => setMenuOpen(false)}
-                                className="rounded-[2px] px-2 py-2.5 hover:bg-stone-800"
-                            />
-                        ))}
-                        {/* the two public repos, flat - no dropdown on mobile */}
-                        {GITHUB_LINKS.map((link) => (
-                            <NavItem
-                                key={link.href}
-                                href={link.href}
-                                label={`GitHub · ${link.label}`}
-                                onClick={() => setMenuOpen(false)}
-                                className="rounded-[2px] px-2 py-2.5 hover:bg-stone-800"
-                            />
-                        ))}
+                <nav
+                    aria-label="Main"
+                    className="sheet absolute inset-x-0 top-full max-h-[calc(100dvh-var(--masthead-h))] overflow-y-auto pt-2 pb-5 sm:hidden"
+                >
+                    {NAV_LINKS.map(({ href, label, pages }) => (
+                        <Link
+                            key={href}
+                            href={href}
+                            aria-current={isCurrent(pages) || undefined}
+                            onClick={closeMenu}
+                            className="mx-(--page-gutter) block border-b border-pewter-900 py-3 text-[22px] leading-snug transition-colors duration-[120ms] hover:text-ember-300 aria-[current]:mx-0 aria-[current]:bg-linear-to-r aria-[current]:from-transparent aria-[current]:via-[#33200f]/70 aria-[current]:to-[#4a2c12]/80 aria-[current]:px-(--page-gutter) aria-[current]:text-ember-400"
+                        >
+                            {label}
+                        </Link>
+                    ))}
+                    <div className="px-(--page-gutter) pt-[22px]">
+                        <RuledLabel>GitHub</RuledLabel>
+                    </div>
+                    <div>
+                        <RepositoryLinks
+                            className="px-(--page-gutter)"
+                            onFollow={closeMenu}
+                        />
                     </div>
                 </nav>
             )}
@@ -345,11 +308,15 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
     );
 }
 
-/** Column heading: same treatment for every footer group. */
-function FooterHeading({ children }: { children: React.ReactNode }) {
+/** The label of a group, over a line that fades out. */
+function RuledLabel({ children }: { children: React.ReactNode }) {
     return (
-        <h2 className="mb-[0.7em] font-label text-[17px] tracking-[0.06em] text-pewter-300">
+        <h2 className="mb-3.5 flex items-center gap-3.5 font-label text-[17px] leading-none tracking-[0.16em] whitespace-nowrap text-[#f0d9b8] lowercase">
             {children}
+            <span
+                aria-hidden
+                className="h-px flex-1 bg-linear-to-r from-pewter-500 to-transparent"
+            />
         </h2>
     );
 }
@@ -364,9 +331,10 @@ function FooterLink({
     href: string;
     external?: boolean;
     spa?: boolean;
-    children: React.ReactNode;
+    children: string;
 }) {
-    const className = 'transition-colors duration-[120ms] hover:text-ember-300';
+    const className =
+        'text-[18px] leading-tight text-[#fbe6cb] transition-colors duration-[120ms] hover:text-ember-300';
 
     if (external) {
         return (
@@ -376,7 +344,17 @@ function FooterLink({
                 rel="noreferrer"
                 className={className}
             >
-                {children}
+                {/* The arrow never stands on a line of its own. */}
+                {children.replace(/\S+$/, '')}
+                <span className="whitespace-nowrap">
+                    {children.match(/\S+$/)?.[0]}{' '}
+                    <ArrowUpRight
+                        size={14}
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                        className="inline text-mist"
+                    />
+                </span>
             </a>
         );
     }
@@ -406,8 +384,8 @@ function FooterColumn({
 }) {
     return (
         <nav aria-label={title}>
-            <FooterHeading>{title}</FooterHeading>
-            <ul className="flex flex-col gap-[0.5em]">{children}</ul>
+            <RuledLabel>{title}</RuledLabel>
+            <ul className="flex flex-col gap-2.5">{children}</ul>
         </nav>
     );
 }
@@ -422,10 +400,14 @@ function Footer({ capped }: { capped: boolean }) {
                 className={`relative z-10 bg-void font-body text-base leading-normal text-slate ${capped ? WIDTH_CAP : ''}`}
             >
                 <div
-                    className={`pt-[clamp(36px,4vw,64px)] pb-[34px] ${capped ? 'page-width' : BAR_GUTTER}`}
+                    className={`pt-9 pb-[30px] min-[821px]:pt-[54px] ${capped ? 'page-width' : BAR_GUTTER}`}
                 >
-                    <div className="grid grid-cols-2 gap-x-12 gap-y-8 min-[821px]:grid-cols-[1.4fr_repeat(3,1fr)]">
-                        <div className="col-span-2 min-[821px]:col-span-1">
+                    <div className="grid grid-cols-2 gap-x-7 gap-y-[30px] min-[821px]:grid-cols-[1.45fr_repeat(3,1fr)] lg:gap-x-[52px]">
+                        <div className="relative col-span-2 min-[821px]:col-span-1 min-[821px]:pr-5">
+                            <span
+                                aria-hidden
+                                className="absolute inset-y-0 -right-2 hidden w-px bg-linear-to-b from-transparent via-pewter-700 to-transparent min-[821px]:block"
+                            />
                             <Link
                                 href="/"
                                 aria-label="Exile to Exile home"
@@ -433,13 +415,11 @@ function Footer({ capped }: { capped: boolean }) {
                             >
                                 <Logo />
                             </Link>
-                            <p className="mt-[0.7em] max-w-[20em] text-[17px] text-bone">
+                            <p className="mt-3 mb-6 max-w-[21em] text-[17px] text-[#d9cdbd] min-[821px]:text-[18px]">
                                 A few tools I made for Path of Exile&nbsp;2 and
                                 put online for anyone to use.
                             </p>
-                            <div className="mt-4">
-                                <PatchStatusWidget />
-                            </div>
+                            <PatchStatusWidget />
                         </div>
 
                         <FooterColumn title="Tools">
@@ -513,10 +493,14 @@ function Footer({ capped }: { capped: boolean }) {
                         </FooterColumn>
                     </div>
 
-                    <div className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-3.5 border-t border-line pt-[22px] text-sm text-mist">
+                    <div
+                        aria-hidden
+                        className="mt-[46px] h-px bg-linear-to-r from-transparent via-pewter-700 to-transparent"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3.5 pt-5 text-[15px] text-mist">
                         <a
                             href="https://rajtik.com"
-                            className="inline-flex items-center gap-2.5 transition-colors duration-[120ms] hover:text-ember-300"
+                            className="inline-flex items-center gap-2.5 text-base transition-colors duration-[120ms] hover:text-ember-300"
                         >
                             Made by
                             <img
@@ -525,7 +509,7 @@ function Footer({ capped }: { capped: boolean }) {
                                 className="h-5 w-auto"
                             />
                         </a>
-                        <p className="max-w-[46em]">
+                        <p className="max-w-[44em]">
                             Not affiliated with Grinding Gear Games. Path of
                             Exile&nbsp;2 and all related assets are trademarks
                             of Grinding Gear Games, used here for identification

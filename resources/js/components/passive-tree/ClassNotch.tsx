@@ -1,10 +1,11 @@
 import type { AscendancyDef, ClassDef } from '@poe2-toolkit/tree-core';
 import { Check, Lock } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ClassPortrait } from '@/components/build/classPortrait';
 import { MEDALLION } from '@/components/passive-tree/chrome';
 import Notch from '@/components/ui/Notch';
+import { useDismiss } from '@/hooks/use-dismiss';
 import { classPortraitUrl, useClassCatalog } from '@/lib/classCatalog';
 import { cn } from '@/lib/utils';
 
@@ -40,8 +41,8 @@ export default function ClassNotch({
     isLocked: boolean;
     onPick: (classId: number, ascendancy: string | null) => void;
 }) {
-    const rootRef = useRef<HTMLDivElement>(null);
     const [isOpen, setIsOpen] = useState(false);
+    const rootRef = useDismiss<HTMLDivElement>(isOpen, () => setIsOpen(false));
     const [shownId, setShownId] = useState<number | null>(null);
     const active = classes.find((cls) => cls.id === classId);
     // A tree whose class is not known any more has none to start from.
@@ -51,31 +52,6 @@ export default function ClassNotch({
         active?.ascendancies.find((asc) => asc.id === ascendancy)?.name ??
         active?.name ??
         'Choose a class';
-
-    useEffect(() => {
-        if (!isOpen) {
-            return;
-        }
-
-        const onPointerDown = (event: PointerEvent): void => {
-            if (!rootRef.current?.contains(event.target as Node)) {
-                setIsOpen(false);
-            }
-        };
-        const onKeyDown = (event: KeyboardEvent): void => {
-            if (event.key === 'Escape') {
-                setIsOpen(false);
-            }
-        };
-
-        document.addEventListener('pointerdown', onPointerDown);
-        document.addEventListener('keydown', onKeyDown);
-
-        return () => {
-            document.removeEventListener('pointerdown', onPointerDown);
-            document.removeEventListener('keydown', onKeyDown);
-        };
-    }, [isOpen]);
 
     if (classes.length === 0) {
         return null;
