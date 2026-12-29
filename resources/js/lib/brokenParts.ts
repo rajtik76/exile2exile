@@ -1,5 +1,9 @@
 import { useContext, useEffect } from 'react';
-import { reportError, ReportedPageContext } from '@/lib/errorReport';
+import {
+    reportCaught,
+    reportError,
+    ReportedPageContext,
+} from '@/lib/errorReport';
 
 /** What came of drawing parts together: the result, and the error of each part left out of it. */
 export interface DrawnParts<T> {
@@ -64,7 +68,7 @@ export function attempt<T>(compute: () => T, fallback: T): T {
     try {
         return compute();
     } catch (error) {
-        console.error(error);
+        reportCaught('computed part', error);
 
         return fallback;
     }

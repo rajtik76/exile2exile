@@ -17,6 +17,7 @@ import { isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
 import type { Bone, ModSource } from '@poe2-toolkit/mod-extractor/rolls';
 import { augmentsFromLines } from '@poe2-toolkit/tooltip-core';
 import type { ItemInstanceData } from '@poe2-toolkit/tooltip-core';
+import { reportCaught } from '@/lib/errorReport';
 import type { QualityTypes } from '@/lib/itemTooltip';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import { equipmentData, itemInstance } from '@/lib/paperdoll';
@@ -212,7 +213,9 @@ export function socketFillings(
 
     try {
         return augmentsFromLines(data, instance, lines);
-    } catch {
+    } catch (error) {
+        reportCaught('runes of a pasted item', error);
+
         return null;
     }
 }

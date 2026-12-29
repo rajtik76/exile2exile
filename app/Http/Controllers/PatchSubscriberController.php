@@ -9,6 +9,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -91,7 +92,9 @@ class PatchSubscriberController extends Controller
                     'X-Poe2-Signature' => 'sha256='.hash_hmac('sha256', $body, $subscriber->secret),
                 ])
                 ->post($subscriber->url);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::info('A patch webhook did not answer its verification.', ['error' => $e::class]);
+
             return false;
         }
 

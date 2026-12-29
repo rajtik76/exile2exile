@@ -13,6 +13,7 @@ use App\Filter\Neversink\NeversinkStyle;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -32,12 +33,14 @@ class SyncNeversinkFilters extends Command
             $tag = $source->latestTag();
         } catch (Throwable $e) {
             $this->error("Could not look up the latest NeverSink release: {$e->getMessage()}");
+            Log::warning('The latest NeverSink release could not be looked up.', ['error' => $e->getMessage()]);
 
             return self::FAILURE;
         }
 
         if (! NeversinkReleases::isValidTag($tag)) {
             $this->error("Refusing the NeverSink release tag \"{$tag}\".");
+            Log::error("The NeverSink release tag \"{$tag}\" is not one the site can use.");
 
             return self::FAILURE;
         }
@@ -50,14 +53,23 @@ class SyncNeversinkFilters extends Command
             return self::SUCCESS;
         }
 
+        $isDownloaded = false;
         $archive = tempnam(sys_get_temp_dir(), 'neversink-').'.tar.gz';
 
         try {
             $source->downloadArchive($tag, $archive);
+            $isDownloaded = true;
             $staging = $releases->stage($tag, $archive);
         } catch (Throwable $e) {
             $releases->discard($tag);
             $this->error("Could not fetch NeverSink {$tag}: {$e->getMessage()}");
+
+            // GitHub being down is expected, an archive that cannot be unpacked is not.
+            if ($isDownloaded) {
+                report($e);
+            } else {
+                Log::warning("NeverSink {$tag} could not be downloaded.", ['error' => $e->getMessage()]);
+            }
 
             return self::FAILURE;
         } finally {

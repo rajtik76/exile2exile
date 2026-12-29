@@ -19,6 +19,7 @@ import type {
     TooltipQualityType,
     TooltipRarity,
 } from '@poe2-toolkit/tooltip-core';
+import { reportCaught } from '@/lib/errorReport';
 import type { ModInfo, ModMap } from '@/lib/modLines';
 import { marksOf } from '@/lib/modMarks';
 import { refKey } from '@/lib/planReferences';
@@ -538,7 +539,9 @@ export function weaponLines(
         properties = itemProperties(
             withRawValues(withQualityType(source, null), descriptions),
         );
-    } catch {
+    } catch (error) {
+        reportCaught('weapon lines of an item', error);
+
         return [];
     }
 

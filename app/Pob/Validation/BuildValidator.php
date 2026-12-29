@@ -8,6 +8,8 @@ use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\Loadout;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\Reference\BuildReference;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -32,7 +34,14 @@ final readonly class BuildValidator
     {
         try {
             $snapshot = $this->decoder->import($code);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            // The importer refuses a bad code this way; anything else is a fault of its own.
+            if ($e instanceof InvalidArgumentException) {
+                Log::info('A Path of Building code was refused.', ['reason' => $e->getMessage()]);
+            } else {
+                report($e);
+            }
+
             return BuildValidity::invalid([
                 'This build could not be read - its data is corrupt or unsupported.',
             ]);

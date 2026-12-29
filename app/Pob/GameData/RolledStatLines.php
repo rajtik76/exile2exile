@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Pob\GameData;
 
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 use Throwable;
@@ -45,7 +44,7 @@ final readonly class RolledStatLines
         try {
             $lines = $this->store->remembered('stat_lines.'.hash('sha256', $input), fn (): array => $this->run($input, count($mods)), self::CACHE_SECONDS);
         } catch (Throwable $e) {
-            Log::warning('Rolled mod values could not be worded.', ['error' => $e->getMessage()]);
+            report(new RuntimeException('Rolled mod values could not be worded.', previous: $e));
 
             return [];
         }

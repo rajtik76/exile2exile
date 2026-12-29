@@ -26,6 +26,7 @@ import { useWidth } from '@/hooks/use-width';
 import { ascendancyGroups } from '@/lib/ascendancySkills';
 import type { Ascendancy } from '@/lib/ascendancySkills';
 import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
+import { reportCaught } from '@/lib/errorReport';
 import {
     excludedSkillIds,
     gemGroupId,
@@ -379,13 +380,18 @@ export default function PlannerGems({
         try {
             return build(gemValues(gem));
         } catch (error) {
-            console.error(error);
+            reportCaught(`tooltip of the gem ${gem.id}`, error);
         }
 
         // A level the gem's data does not have: its whole range instead.
         try {
             return build();
-        } catch {
+        } catch (error) {
+            reportCaught(
+                `tooltip of the gem ${gem.id} without its level`,
+                error,
+            );
+
             return null;
         }
     }

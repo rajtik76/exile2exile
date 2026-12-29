@@ -19,6 +19,8 @@ import {
     resolveClassId,
 } from '@/lib/classCatalog';
 
+vi.mock('@/lib/errorReport', () => ({ reportCaught: vi.fn() }));
+
 const tree = {
     classes: [
         { id: 0, name: 'Witch', ascendancies: [] },

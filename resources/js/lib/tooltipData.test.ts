@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
+vi.mock('@/lib/errorReport', () => ({ reportCaught: vi.fn() }));
+
 afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

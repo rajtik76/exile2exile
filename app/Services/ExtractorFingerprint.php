@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -23,13 +24,13 @@ class ExtractorFingerprint
                 ->throw()
                 ->output());
         } catch (Throwable $e) {
-            Log::warning('The extractor fingerprint could not be read.', ['error' => $e->getMessage()]);
+            report(new RuntimeException('The extractor fingerprint could not be read.', previous: $e));
 
             return null;
         }
 
         if (preg_match('/^[0-9a-f]{12}$/', $fingerprint) !== 1) {
-            Log::warning('The extractor fingerprint is malformed.', ['output' => $fingerprint]);
+            Log::error('The extractor fingerprint is malformed.', ['output' => $fingerprint]);
 
             return null;
         }

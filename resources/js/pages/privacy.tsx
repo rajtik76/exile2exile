@@ -119,9 +119,10 @@ export default function Privacy() {
                     row.
                 </p>
                 <p>
-                    <strong>Server logs</strong> are limited by size, not by
+                    <strong>Request logs</strong> are limited by size, not by
                     date: new entries overwrite the oldest, usually within days,
-                    and every update of the site clears them.
+                    and every update of the site clears them. The site's own log
+                    of what went wrong is kept for 30 days.
                 </p>
                 <p>
                     <strong>Analytics</strong> are deleted after 12 months.

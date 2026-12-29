@@ -4,6 +4,7 @@ import { centreSprites as hubSprites } from '@poe2-toolkit/tree-react';
 import type { CentreSprites } from '@poe2-toolkit/tree-react';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
+import { reportCaught } from '@/lib/errorReport';
 import { TREE_BASE, treeAssetUrl } from '@/lib/tree-scene';
 
 /**
@@ -39,6 +40,7 @@ export function loadClassCatalog(): Promise<CatalogClass[]> {
         .then((classes) => (catalog = classes))
         .catch((error: unknown) => {
             catalogPromise = null;
+            reportCaught('loading the class catalog', error);
 
             throw error;
         });

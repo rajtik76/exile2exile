@@ -40,6 +40,7 @@ class AttachGameData extends Command
             $releases->linkEraIcons();
         } catch (RuntimeException $e) {
             $this->warn($e->getMessage());
+            report($e);
         }
 
         $links = [

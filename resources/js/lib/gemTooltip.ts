@@ -2,6 +2,7 @@ import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { GemLink, TooltipData } from '@poe2-toolkit/tooltip-core';
 import type { GemPopup } from '@poe2-toolkit/tooltip-react';
 import { useCallback, useEffect, useState } from 'react';
+import { reportCaught } from '@/lib/errorReport';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import { fetchReferences } from '@/lib/resolveReferences';
@@ -99,7 +100,9 @@ export function useGemTooltip(
                     ),
                     artUrl: tooltipArtUrl,
                 };
-            } catch {
+            } catch (error) {
+                reportCaught(`tooltip of the gem ${gem.key}`, error);
+
                 return null;
             }
         },

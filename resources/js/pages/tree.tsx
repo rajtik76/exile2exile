@@ -18,6 +18,7 @@ import DraftChoice from '@/components/planner/DraftChoice';
 import { ModsProvider } from '@/components/planner/ModsContext';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { useTreeJewels } from '@/components/planner/useTreeJewels';
+import { reportCaught } from '@/lib/errorReport';
 import { namedByItems, treeItems } from '@/lib/planItems';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { migrateTree } from '@/lib/treeMigration';
@@ -130,6 +131,8 @@ function ConvertedTree({
                 }
             })
             .catch((err: unknown) => {
+                reportCaught('loading the tree of an older era', err);
+
                 if (!cancelled) {
                     setPreviousError(
                         err instanceof Error

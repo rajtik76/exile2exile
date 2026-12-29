@@ -7,6 +7,7 @@ import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
 import type { AscendancySkill } from '@poe2-toolkit/tree-core';
 import { useEffect, useState } from 'react';
 import { withAssetVersion } from '@/lib/assetVersion';
+import { reportCaught } from '@/lib/errorReport';
 import type { QualityTypes } from '@/lib/itemTooltip';
 import type { UniqueModRecord } from '@/lib/planReferences';
 import type { GrantedSkillSockets, KalguuranLimits } from '@/lib/skillSlots';
@@ -58,6 +59,7 @@ function sharedTreeJson<T>(file: string): {
             .then((value) => (loaded = value))
             .catch((error: unknown) => {
                 pending = null;
+                reportCaught(`loading ${file}`, error);
 
                 throw error;
             });

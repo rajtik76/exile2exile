@@ -103,3 +103,17 @@ test('a page is named without its query, with the patch it is drawn on', async (
         }).patch,
     ).toBe('0.5.5.10');
 });
+
+test('an error the page got over goes out, a lost connection does not', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { reportCaught } = await load();
+
+    reportCaught('pasting an item', new TypeError('Failed to fetch'));
+    reportCaught('pasting an item', new DOMException('stop', 'AbortError'));
+    expect(bodies()).toEqual([]);
+
+    reportCaught('pasting an item', new TypeError('x is undefined'));
+    expect(bodies()).toMatchObject([
+        { part: 'pasting an item', message: 'TypeError: x is undefined' },
+    ]);
+});

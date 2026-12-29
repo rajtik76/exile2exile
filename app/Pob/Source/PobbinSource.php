@@ -6,7 +6,9 @@ namespace App\Pob\Source;
 
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\PobImport;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
 /**
@@ -38,12 +40,20 @@ final class PobbinSource extends PobCodeSource
 
         // No redirect-following: pobb.in is the only host we ever talk to, and a 3xx must
         // not be able to bounce this fetch at an internal address (SSRF).
-        $response = $this->http->acceptJson()
-            ->timeout(10)
-            ->withoutRedirecting()
-            ->get("https://pobb.in/{$matches[1]}/raw");
+        try {
+            $response = $this->http->acceptJson()
+                ->timeout(10)
+                ->withoutRedirecting()
+                ->get("https://pobb.in/{$matches[1]}/raw");
+        } catch (ConnectionException $e) {
+            Log::warning('pobb.in did not answer.', ['error' => $e->getMessage()]);
+
+            throw new InvalidArgumentException('This pobb.in link could not be fetched.', previous: $e);
+        }
 
         if (! $response->successful()) {
+            Log::log($response->notFound() ? 'info' : 'warning', 'pobb.in refused a build.', ['status' => $response->status()]);
+
             throw new InvalidArgumentException('This pobb.in link could not be fetched.');
         }
 

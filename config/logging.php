@@ -51,8 +51,10 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single')),
-            'ignore_exceptions' => false,
+            // Production keeps a file per day and tells the error tracker what is logged as an error.
+            'channels' => explode(',', (string) env('LOG_STACK', env('APP_ENV') === 'production' ? 'daily,sentry' : 'single')),
+            // A log that cannot be written must not break the request it is about.
+            'ignore_exceptions' => true,
         ],
 
         'single' => [
@@ -66,8 +68,17 @@ return [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
-            'days' => env('LOG_DAILY_DAYS', 14),
+            'days' => env('LOG_DAILY_DAYS', 30),
+            // The boot of a container writes as root, everything else as www-data.
+            'permission' => 0666,
             'replace_placeholders' => true,
+        ],
+
+        // Errors told in words to the error tracker. Exceptions get there by themselves.
+        'sentry' => [
+            'driver' => 'sentry',
+            'level' => 'error',
+            'report_exceptions' => false,
         ],
 
         'slack' => [

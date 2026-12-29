@@ -6,7 +6,6 @@ use App\Pob\Uniques\PobUniqueStore;
 use App\Support\GameEra;
 use App\Support\TreeDataVersion;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 use Throwable;
@@ -398,7 +397,7 @@ class GameDataReleases
         try {
             $this->linkEraIcons();
         } catch (Throwable $e) {
-            Log::error("Icons of archived release {$outgoing} were not published: {$e->getMessage()}");
+            report(new RuntimeException("Icons of archived release {$outgoing} were not published.", previous: $e));
         }
     }
 
@@ -411,7 +410,7 @@ class GameDataReleases
         try {
             $this->trees->capture($this->releasePath($release).'/public/tree/current');
         } catch (Throwable $e) {
-            Log::error("Passive tree of release {$release} was not snapshotted: {$e->getMessage()}");
+            report(new RuntimeException("Passive tree of release {$release} was not snapshotted.", previous: $e));
         }
     }
 

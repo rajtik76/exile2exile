@@ -95,3 +95,26 @@ export function reportError(
         // Nowhere left to say it: the console has the error already.
     });
 }
+
+/** What `fetch` rejects with when there is no connection, as the browsers word it. */
+const NO_CONNECTION =
+    /failed to fetch|networkerror|load failed|network connection/i;
+
+/**
+ * Reports an error the page got over by itself: the visitor sees less, or a message, and
+ * nobody would know why. A lost connection or a cancelled request is no fault of the site.
+ */
+export function reportCaught(part: string, error: unknown): void {
+    console.error(error);
+
+    // An abort is a DOMException, not everywhere an Error.
+    const { name, message } = isRecord(error)
+        ? { name: String(error.name), message: String(error.message) }
+        : { name: '', message: '' };
+
+    if (name === 'AbortError' || NO_CONNECTION.test(message)) {
+        return;
+    }
+
+    reportError({ component: null, path: null, patch: null }, part, error);
+}

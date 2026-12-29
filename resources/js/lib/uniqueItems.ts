@@ -25,6 +25,7 @@ import type {
     TooltipAugment,
     TooltipItem,
 } from '@poe2-toolkit/tooltip-core';
+import { reportCaught } from '@/lib/errorReport';
 import { itemEnchants } from '@/lib/itemTooltip';
 import { marksOf } from '@/lib/modMarks';
 import type {
@@ -173,7 +174,9 @@ export function uniqueInstance(
             definition.unique,
             validPicks(definition, item.picks),
         );
-    } catch {
+    } catch (error) {
+        reportCaught(`unique ${definition.unique}`, error);
+
         return null;
     }
 

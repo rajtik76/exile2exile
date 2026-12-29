@@ -67,7 +67,7 @@ class SyncPobUniques extends Command
         // of the failed one are kept from the last snapshot below.
         foreach ($failures as $index => $e) {
             $this->error("  Failed to sync \"{$files[$index]['name']}\": {$e->getMessage()}");
-            report($e);
+            $this->record("PoB uniques of \"{$files[$index]['name']}\" were not synced.", $e);
         }
 
         $failed = count($failures);
@@ -220,9 +220,19 @@ class SyncPobUniques extends Command
             return "{$repo}@{$source->resolveRef()}";
         } catch (Throwable $e) {
             $this->warn("  Could not resolve \"{$ref}\" to a commit sha: {$e->getMessage()}");
-            report($e);
+            $this->record("The commit of the PoB uniques at \"{$ref}\" was not found out.", $e);
 
             return "{$repo}@{$ref}";
+        }
+    }
+
+    /** GitHub being down is expected and only logged, anything else is reported. */
+    private function record(string $message, Throwable $e): void
+    {
+        if (PobUniquesGithubSource::isOutage($e)) {
+            Log::warning($message, ['error' => $e->getMessage()]);
+        } else {
+            report($e);
         }
     }
 }

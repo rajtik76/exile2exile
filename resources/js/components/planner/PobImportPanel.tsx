@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import ImportForm from '@/components/ImportForm';
 import { track } from '@/lib/analytics';
 import { xsrfToken } from '@/lib/csrf';
+import { reportCaught } from '@/lib/errorReport';
 import { isPobbinLink } from '@/lib/pobCode';
 import planner from '@/routes/planner';
 import type { ImportReport, PlanData } from '@/types/planner';
@@ -117,10 +118,12 @@ export default function PobImportPanel({
                 },
                 body.ascendancyName ?? null,
             );
-        } catch {
+        } catch (error) {
             if (signal.aborted) {
                 return;
             }
+
+            reportCaught('importing from Path of Building', error);
 
             report('network');
             setError('The import could not be reached. Try again.');

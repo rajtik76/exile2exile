@@ -3,6 +3,7 @@
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\StatsBasicAuth;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -41,6 +42,10 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
+
+        // A fault every visit runs into says all there is to it in a few reports.
+        $exceptions->throttle(static fn (Throwable $e): Limit => Limit::perMinutes(10, 10)
+            ->by($e::class.$e->getFile().$e->getLine().$e->getMessage()));
 
         // Precognitive live-validation requests and the editor's own JSON calls (the
         // build import, an item pasted from the game) need their validation errors as

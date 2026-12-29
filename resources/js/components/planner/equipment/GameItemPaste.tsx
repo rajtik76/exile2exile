@@ -4,6 +4,7 @@ import { useReferences } from '@/components/planner/ReferencesContext';
 import Button from '@/components/ui/button';
 import { TextArea } from '@/components/ui/field';
 import { xsrfToken } from '@/lib/csrf';
+import { reportCaught } from '@/lib/errorReport';
 import {
     itemProblems,
     problemMessages,
@@ -209,7 +210,8 @@ export default function GameItemPaste({
             } else {
                 setRuneChoice({ pasted, fillings });
             }
-        } catch {
+        } catch (error) {
+            reportCaught('pasting an item', error);
             setErrors(['The server could not be reached. Try again.']);
         } finally {
             setBusy(false);

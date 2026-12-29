@@ -39,6 +39,7 @@ import {
     findAscendancy,
     useClassCatalog,
 } from '@/lib/classCatalog';
+import { reportCaught } from '@/lib/errorReport';
 import { useLoadedGameData } from '@/lib/gameEra';
 import { savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
@@ -153,6 +154,8 @@ function ConvertedPlan({
                 }
             })
             .catch((err: unknown) => {
+                reportCaught('loading the tree of an older era', err);
+
                 if (!cancelled) {
                     setPreviousError(
                         err instanceof Error

@@ -1,6 +1,7 @@
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { reportCaught } from '@/lib/errorReport';
 import {
     loadTreeData,
     loadTreeIcons,
@@ -59,6 +60,8 @@ export function useTreeData({
                 }
             })
             .catch((err: unknown) => {
+                reportCaught('loading the passive tree', err);
+
                 if (!cancelled) {
                     setError(
                         err instanceof Error
@@ -78,7 +81,8 @@ export function useTreeData({
                         setResources(loaded);
                     }
                 })
-                .catch(() => {
+                .catch((err: unknown) => {
+                    reportCaught('loading the art of the passive tree', err);
                     // Falls back to the vector render if the atlases fail to load.
                 });
         }
