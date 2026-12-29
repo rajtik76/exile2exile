@@ -48,6 +48,7 @@ export default function SectionEditor({
 
     return (
         <Panel
+            section={sectionKey}
             title={meta.label}
             collapsible
             overflowVisible

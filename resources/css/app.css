@@ -314,6 +314,8 @@
     --masthead-h: clamp(56px, 4.7vw, 82px);
     /* The side padding of the content, the same in the masthead and the footer. */
     --page-gutter: 16px;
+    /* The navigator of a build's sections, along the bottom of a narrow window. */
+    --section-bar-h: calc(60px + env(safe-area-inset-bottom));
     --rule-pewter: linear-gradient(
         90deg,
         transparent,
@@ -353,6 +355,20 @@
     :root {
         --page-gutter: 48px;
     }
+}
+
+/* The navigator of a build's sections along the bottom of a narrow window, and its room there. */
+@utility section-bar {
+    @media (width < 64rem) {
+        height: var(--section-bar-h);
+        padding-bottom: env(safe-area-inset-bottom);
+        background: #080e14f5;
+        box-shadow: 0 -14px 30px -10px #000;
+    }
+}
+
+@utility section-bar-room {
+    height: var(--section-bar-h);
 }
 
 /* The width of a page: its masthead, content and footer. The tree pages fill the window. */

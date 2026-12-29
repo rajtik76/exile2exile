@@ -20,8 +20,8 @@ import PobImportPanel from '@/components/planner/PobImportPanel';
 import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import SaveProblems from '@/components/planner/SaveProblems';
-import ScrollToTop from '@/components/planner/ScrollToTop';
 import SectionEditor from '@/components/planner/SectionEditor';
+import SectionNav from '@/components/planner/SectionNav';
 import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
 import SavedLinks from '@/components/SavedLinks';
 import Button from '@/components/ui/button';
@@ -365,7 +365,7 @@ function PlannerEdit({
     // What a PoB import couldn't map, kept until the author dismisses it.
     const [importReport, setImportReport] = useState<ImportReport | null>(null);
     // Whether the passive tree is currently fullscreen: its layer then goes over the
-    // phase switcher (z-41) and the masthead, and ScrollToTop is away (see
+    // phase switcher (z-41) and the masthead, and SectionNav is away (see
     // `PlannerTree`'s `onFullscreenChange`).
     const [treeFullscreen, setTreeFullscreen] = useState(false);
 
@@ -1054,7 +1054,9 @@ function PlannerEdit({
                             </>
                         )}
 
-                        {!treeFullscreen && <ScrollToTop />}
+                        {build.className && !treeFullscreen && (
+                            <SectionNav sections={['name', ...SECTION_KEYS]} />
+                        )}
                     </div>
                 </ModsProvider>
             </ReferencesProvider>

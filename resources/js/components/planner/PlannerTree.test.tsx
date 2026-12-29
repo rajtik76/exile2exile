@@ -14,7 +14,7 @@ import type { TreeAllocation } from '@/types/tree';
 /**
  * Two invariants live here.
  *
- * 1. `onFullscreenChange` passthrough: the page hides its own `ScrollToTop` waypoint
+ * 1. `onFullscreenChange` passthrough: the page hides its own `SectionNav` waypoint
  *    while the tree is fullscreen (see `PassiveTreeView`'s unmount-cleanup fix and
  *    this prop's own doc comment) - that only works if `PlannerTree` forwards the
  *    callback instead of swallowing it.

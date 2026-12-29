@@ -77,6 +77,7 @@ export default function FilterPanel({
 
     return (
         <Panel
+            section="filter"
             title="Loot filter"
             collapsible
             overflowVisible

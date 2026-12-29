@@ -30,7 +30,7 @@ interface PlannerTreeProps {
      * to sit above the class-portrait backdrop) - that context traps the tree's
      * fullscreen stage's `z-[120]` inside it no matter how high the number is.
      * The page raises the context itself for the duration, over its phase
-     * switcher, and hides `ScrollToTop`: there's nothing to scroll to while the
+     * switcher, and hides `SectionNav`: there's nothing to scroll to while the
      * tree fills the screen (see `pages/planner/show.tsx` / `edit.tsx`).
      */
     onFullscreenChange?: (fullscreen: boolean) => void;

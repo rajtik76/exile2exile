@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { OPEN_SECTION, sectionId } from '@/lib/pageSections';
+import type { PageSection } from '@/lib/pageSections';
 import { cn } from '@/lib/utils';
 
 const ASIDE_GRID =
@@ -13,6 +15,7 @@ const ASIDE_HEAD = 'lg:mr-[312px] xl:mr-96';
  * the content on a wide screen, under it on a narrower one.
  */
 export function Panel({
+    section,
     title,
     action,
     children,
@@ -23,6 +26,8 @@ export function Panel({
     defaultCollapsed = false,
     overflowVisible = false,
 }: {
+    /** What the page's navigator knows it by; a jump to it unfolds it. */
+    section?: PageSection;
     title?: React.ReactNode;
     action?: React.ReactNode;
     children: React.ReactNode;
@@ -40,9 +45,23 @@ export function Panel({
     overflowVisible?: boolean;
 }) {
     const [collapsed, setCollapsed] = useState(defaultCollapsed);
+    const ref = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        const element = ref.current;
+        const open = () => setCollapsed(false);
+
+        element?.addEventListener(OPEN_SECTION, open);
+
+        return () => element?.removeEventListener(OPEN_SECTION, open);
+    }, []);
 
     return (
-        <section className={cn('relative flex flex-col', className)}>
+        <section
+            ref={ref}
+            id={section && sectionId(section)}
+            className={cn('relative flex flex-col', className)}
+        >
             {title && (
                 <div
                     className={cn(

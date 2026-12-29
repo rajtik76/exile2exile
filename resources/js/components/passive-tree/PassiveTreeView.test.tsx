@@ -230,7 +230,7 @@ test('a mobile tap-away dismisses the read-only detail tooltip', () => {
  * windowed and fullscreen, tore the whole stage (including the PixiJS canvas
  * `TreeView` wraps) down and rebuilt it on every toggle, silently resetting
  * pan/zoom and reinitialising WebGL for nothing. The actual fix lives with the
- * page instead (it hides its own `ScrollToTop` while the tree is fullscreen -
+ * page instead (it hides its own `SectionNav` while the tree is fullscreen -
  * see `PlannerTree`'s `onFullscreenChange` doc), so this component never
  * needs to move its own DOM.
  */
@@ -282,7 +282,7 @@ test('entering fullscreen swaps the stage class without remounting the canvas', 
 
 /**
  * Regression coverage for a bug where a caller hiding its own UI while the
- * tree is fullscreen (`ScrollToTop`, via `onFullscreenChange`) could get stuck
+ * tree is fullscreen (`SectionNav`, via `onFullscreenChange`) could get stuck
  * that way forever: if this component unmounts - or remounts under a fresh
  * `key`, e.g. the page switching phase tabs behind the overlay - while still
  * fullscreen, nothing ever told the caller fullscreen ended, since the only

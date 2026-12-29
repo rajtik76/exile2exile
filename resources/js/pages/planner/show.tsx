@@ -23,7 +23,7 @@ import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
 import QuestRewards from '@/components/planner/QuestRewards';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import RichText from '@/components/planner/RichText';
-import ScrollToTop from '@/components/planner/ScrollToTop';
+import SectionNav from '@/components/planner/SectionNav';
 import { SocketedSupportsProvider } from '@/components/planner/SocketedSupportsContext';
 import TreeJewelList, {
     filledSockets,
@@ -122,7 +122,7 @@ export default function PlannerShow({
         });
 
     // Whether the passive tree is currently fullscreen: its layer then goes over the
-    // phase switcher (z-41) and the masthead, and ScrollToTop is away (see
+    // phase switcher (z-41) and the masthead, and the navigator is away (see
     // `PlannerTree`'s `onFullscreenChange`).
     const [treeFullscreen, setTreeFullscreen] = useState(false);
 
@@ -348,7 +348,19 @@ export default function PlannerShow({
                                 </Link>
                             </div>
 
-                            {!treeFullscreen && <ScrollToTop />}
+                            {!treeFullscreen && (
+                                <SectionNav
+                                    sections={
+                                        archive
+                                            ? ['name', ...SECTION_KEYS]
+                                            : [
+                                                  'name',
+                                                  'filter',
+                                                  ...SECTION_KEYS,
+                                              ]
+                                    }
+                                />
+                            )}
                         </div>
                     </ModsProvider>
                 </ReferencesProvider>
@@ -454,6 +466,7 @@ function ReadSection({
 
     return (
         <Panel
+            section={sectionKey}
             title={meta.label}
             collapsible
             overflowVisible

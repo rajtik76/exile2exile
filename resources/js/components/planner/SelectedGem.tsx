@@ -146,7 +146,7 @@ export default function SelectedGem({
             ref={barRef}
             role="group"
             aria-label={`Selected gem: ${name}`}
-            className="sheet sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-x-4 gap-y-3 py-3.5 pr-4 pl-[18px] xl:gap-x-5"
+            className="sheet sticky bottom-2 z-10 flex w-full flex-wrap items-center gap-x-4 gap-y-3 py-3.5 pr-4 pl-[18px] max-lg:bottom-[calc(var(--section-bar-h)+8px)] xl:gap-x-5"
         >
             {icon && (
                 <img
