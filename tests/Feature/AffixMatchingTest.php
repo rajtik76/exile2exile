@@ -236,6 +236,18 @@ describe('AggregateSplitter on raised lines', function () {
             ->and(array_column($context->stats, 'values', 'modId'))->toBe(['Hybrid' => [40, 100], 'Physical' => [110], 'Accuracy' => [200]]);
     });
 
+    it('counts one of two same lines as the part of a hybrid, not both', function () use ($affix) {
+        $candidates = [
+            $affix('Physical', ['#% increased Physical Damage'], [[100, 110]], 1.0),
+            $affix('Hybrid', ['#% increased Physical Damage', '+# to Accuracy Rating'], [[40, 40], [100, 100]], 1.0),
+        ];
+        $lines = ['150% increased Physical Damage', '+100 to Accuracy Rating', '+100 to Accuracy Rating'];
+        $context = new MatchContext;
+
+        expect(new AggregateSplitter()->decompose($lines, $lines, $candidates, RARE_LIMITS, $context))->toBe(['+100 to Accuracy Rating'])
+            ->and(array_column($context->stats, 'values', 'modId'))->toBe(['Hybrid' => [40, 100], 'Physical' => [110]]);
+    });
+
     it('splits a sum below the best tier that no single roll shows as', function () use ($affix) {
         $candidates = [$affix('Natural', ['+#% to Cold Resistance'], [[16, 17]], 1.29), $affix('Best', ['+#% to Cold Resistance'], [[41, 45]], 1.29), $affix('Desecrated', ['+#% to Cold Resistance'], [[18, 19]], 1.29, 'suffix')];
         $context = new MatchContext;
@@ -315,6 +327,30 @@ describe('AffixMatcher', function () {
             affixSnapshot('FireResist1', [8], '+8% to Fire Resistance', 'of the Kiln', 'suffix', 'FireResist', 1, [['stat' => 'fire_resist', 'min' => 5, 'max' => 10]]),
         ])
             ->and($result['dropped'])->toBe(['+15% to Fire Resistance']);
+    });
+
+    it('keeps the second of two same lines where a split takes the first for its hybrid', function () {
+        $prefix = static fn (string $id, string $family, int $level, array $stats, array $rolls): array => [
+            'id' => $id, 'name' => $id, 'domain' => 'Item', 'group' => $family, 'type' => 'prefix', 'tier' => 1, 'level' => $level, 'stats' => $stats,
+            'rolls' => array_map(static fn (array $roll, string $stat): array => ['stat' => $stat, 'min' => $roll[0], 'max' => $roll[1]], $rolls, $stats),
+            'families' => [$family], 'spawnWeights' => [['tag' => 'default', 'weight' => 1000]],
+        ];
+        fakeGameData(['resources/poe2/ggpk/mods.json' => [
+            $prefix('Life', 'Life', 1, ['+# to maximum Life'], [[20, 40]]),
+            $prefix('ArmourLow', 'Armour', 1, ['#% increased Armour'], [[20, 40]]),
+            $prefix('ArmourHigh', 'Armour', 80, ['#% increased Armour'], [[60, 70]]),
+            $prefix('ArmourLife', 'ArmourLife', 1, ['#% increased Armour', '+# to maximum Life'], [[25, 25], [36, 36]]),
+        ]]);
+
+        // Only a tier above the item's level has the armour, so it is split, after the first
+        // life line is placed and the second is left over by its family.
+        $result = new AffixMatcher(new ModCatalogue)->match(
+            ['+36 to maximum Life', '+36 to maximum Life', '65% increased Armour'],
+            'Item', ['default'], null, RARE_LIMITS, itemLevel: 50,
+        );
+
+        expect(array_column($result['stats'], 'values', 'modId'))->toBe(['ArmourLife' => [25, 36], 'ArmourLow' => [40], 'Life' => [36]])
+            ->and($result['dropped'])->toBe([]);
     });
 
     it('leaves a value over every tier to the item as text, not lowered to the top one', function () {

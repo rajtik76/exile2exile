@@ -30,9 +30,9 @@ final class MatchContext
 
     /**
      * The lines a split explained whole beside its own, by wording and value: each still has
-     * its turn, in a later split too, and would count twice.
+     * its turn, in a later split too, and would count twice. Gone once that turn comes.
      *
-     * @var list<array{string, int|float}>
+     * @var array<int, array{string, int|float}>
      */
     public array $explained = [];
 

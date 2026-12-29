@@ -43,30 +43,32 @@ final class AggregateSplitter
         // Energy Shield" can fully account for a same-pass "+61 to Stun Threshold"
         // line. That companion line is recorded in the context so its own turn doesn't
         // re-report it as still unmatched: its value already lives in $context->stats
-        // via the hybrid, so re-adding it would be double-counted.
+        // via the hybrid, so re-adding it would be double-counted. A record stands for one
+        // line: another of the same wording and value is a mod of its own.
         foreach ($unmatched as $line) {
             $template = ModLineText::template($line);
             $values = ModLineText::numbers($line);
 
-            if (count($values) === 1 && in_array([$template, $values[0]], $context->explained, true)) {
+            $explained = count($values) === 1 ? array_search([$template, $values[0]], $context->explained, true) : false;
+
+            if ($explained !== false) {
+                unset($context->explained[$explained]);
+
                 continue;
             }
 
             $pools = array_filter($allPools, fn (array $pool): bool => $values !== [] && $this->exceedsPureCeiling($pool, $template, $values));
-            $consumedCompanion = null;
             $split = null;
 
             foreach ($pools as $pool) {
                 $split ??= (count($values) === 1
-                    ? $this->splitAggregate($template, $values[0], $aggregates, $pool, $candidates, $limits, $context, $consumedCompanion)
+                    ? $this->splitAggregate($template, $values[0], $aggregates, $pool, $candidates, $limits, $context)
                     : null)
                     ?? $this->splitPurePair($template, $values, $pool, $limits, $context);
             }
 
             if ($split === null) {
                 $stillUnmatched[] = $line;
-            } elseif ($consumedCompanion !== null) {
-                $context->explained[] = $consumedCompanion;
             }
         }
 
@@ -295,11 +297,8 @@ final class AggregateSplitter
      * @param  list<AffixCandidate>  $pool  the affixes the parts are picked among
      * @param  list<AffixCandidate>  $candidates  every affix of the base, which the mods matched so far are of
      * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes the item takes
-     * @param  array{string, int|float}|null  $consumedCompanion  the companion line the split explains whole
-     *
-     * @param-out array{string, int|float}|null $consumedCompanion
      */
-    private function splitAggregate(string $template, int|float $total, array $aggregates, array $pool, array $candidates, array $limits, MatchContext $context, ?array &$consumedCompanion = null): ?bool
+    private function splitAggregate(string $template, int|float $total, array $aggregates, array $pool, array $candidates, array $limits, MatchContext $context): ?bool
     {
         foreach ($pool as $hybrid) {
             if ($hybrid['statCount'] !== 2 || ! in_array($template, $hybrid['statTemplates'], true)) {
@@ -366,8 +365,6 @@ final class AggregateSplitter
                         }
 
                         if ($this->applySplit($companionTemplate, $companionTotal, $additions, $limits, $candidates, $context)) {
-                            $consumedCompanion = [$companionTemplate, $companionTotal];
-
                             return true;
                         }
                     }
@@ -392,8 +389,8 @@ final class AggregateSplitter
     /**
      * Commit a decomposition: drop the companion template's original single match, add the
      * pure + hybrid + companion-pure mods, and update counts/families - but only if the
-     * result still fits the per-type cap and every family stays unique. Returns whether it
-     * was applied.
+     * result still fits the per-type cap and every family stays unique. A companion line that
+     * had no match yet is recorded as explained. Returns whether it was applied.
      *
      * @param  list<array{modId: string, values: list<int|float>, type: string, families: list<string>, text: string}>  $additions
      * @param  list<AffixCandidate>  $candidates
@@ -432,6 +429,10 @@ final class AggregateSplitter
 
         if (count($families) !== count(array_unique($families))) {
             return false;
+        }
+
+        if (count($keptStats) === count($context->stats)) {
+            $context->explained[] = [$companionTemplate, $companionTotal];
         }
 
         foreach ($additions as $addition) {
