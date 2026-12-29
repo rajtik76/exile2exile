@@ -388,7 +388,7 @@ final class PobImport implements BuildDecoder
 
         $itemsById = [];
 
-        foreach ($root->Items->Item as $item) {
+        foreach ($root->Items->Item ?? [] as $item) {
             $itemsById[(int) ($item['id'] ?? 0)] = (string) $item;
         }
 
@@ -436,7 +436,7 @@ final class PobImport implements BuildDecoder
     {
         $active = (int) ($root->Skills['activeSkillSet'] ?? 1);
 
-        foreach ($root->Skills->SkillSet as $candidate) {
+        foreach ($root->Skills->SkillSet ?? [] as $candidate) {
             if ((int) ($candidate['id'] ?? 0) === $active) {
                 return $candidate;
             }
@@ -537,7 +537,7 @@ final class PobImport implements BuildDecoder
 
         $itemsById = [];
 
-        foreach ($root->Items->Item as $item) {
+        foreach ($root->Items->Item ?? [] as $item) {
             $itemsById[(int) ($item['id'] ?? 0)] = (string) $item;
         }
 
@@ -564,7 +564,7 @@ final class PobImport implements BuildDecoder
     {
         $active = (int) ($root->Items['activeItemSet'] ?? 1);
 
-        foreach ($root->Items->ItemSet as $candidate) {
+        foreach ($root->Items->ItemSet ?? [] as $candidate) {
             if ((int) ($candidate['id'] ?? 0) === $active) {
                 return $candidate;
             }

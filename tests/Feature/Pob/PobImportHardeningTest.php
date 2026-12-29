@@ -32,6 +32,21 @@ it('fails gracefully on an export with no passive-tree spec', function () {
     expect(fn () => $import->fromXml($xml))->toThrow(InvalidArgumentException::class);
 });
 
+it('reads an export of a passive tree alone', function () {
+    $xml = '<?xml version="1.0"?><PathOfBuilding2>'
+        .'<Build level="1" className="Warrior"/>'
+        .'<Tree activeSpec="1"><Spec classId="0" treeVersion="x" nodes="10,20">'
+        .'<Sockets><Socket nodeId="20" itemId="1"/></Sockets></Spec></Tree>'
+        .'</PathOfBuilding2>';
+
+    $snapshot = (new PobImport)->fromXml($xml);
+
+    expect($snapshot->passiveNodes)->toBe([10, 20])
+        ->and($snapshot->items)->toBe([])
+        ->and($snapshot->skillGroups)->toBe([])
+        ->and($snapshot->jewels)->toBe([]);
+});
+
 it('drops item flag lines (Corrupted, Mirrored) from the parsed mods', function () {
     $import = new PobImport;
     $xml = '<?xml version="1.0"?><PathOfBuilding2>'
