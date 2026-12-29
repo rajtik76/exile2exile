@@ -1,5 +1,5 @@
 import { EDITOR_ROW, MOD_COLOR } from '@/components/planner/equipment/style';
-import Button from '@/components/ui/button';
+import CloseButton from '@/components/planner/ui/CloseButton';
 
 /** A line an item has only as text, which the author can take off but not change. */
 export default function TextStatRow({
@@ -17,14 +17,7 @@ export default function TextStatRow({
             >
                 {text}
             </p>
-            <Button
-                icon
-                variant="danger"
-                title="Remove modifier"
-                onClick={onRemove}
-            >
-                ✕
-            </Button>
+            <CloseButton label="Remove modifier" onClick={onRemove} />
         </div>
     );
 }

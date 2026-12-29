@@ -8,6 +8,7 @@ import {
 } from '@/components/planner/equipment/style';
 import ModPicker from '@/components/planner/ModPicker';
 import type { ModPickerItem } from '@/components/planner/ModPicker';
+import CloseButton from '@/components/planner/ui/CloseButton';
 import Button from '@/components/ui/button';
 import { MOD_MARKS } from '@/lib/modMarks';
 import type { ItemMod } from '@/types/planner';
@@ -105,14 +106,7 @@ export default function ModRow({
                     >
                         Change
                     </Button>
-                    <Button
-                        icon
-                        variant="danger"
-                        title="Remove modifier"
-                        onClick={onRemove}
-                    >
-                        ✕
-                    </Button>
+                    <CloseButton label="Remove modifier" onClick={onRemove} />
                 </div>
             </div>
 

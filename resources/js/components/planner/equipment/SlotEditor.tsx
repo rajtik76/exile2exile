@@ -1,4 +1,5 @@
 import { TooltipText } from '@poe2-toolkit/tooltip-react';
+import { Pencil } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { SocketCluster } from '@/components/build/ItemDisplay';
 import AddButton from '@/components/planner/AddButton';
@@ -31,7 +32,8 @@ import {
 import ModRow from '@/components/planner/equipment/ModRow';
 import Socket from '@/components/planner/equipment/Socket';
 import {
-    EDITOR_ROW,
+    EDITOR_ADD,
+    EDITOR_LABEL,
     MOD_TYPE_STYLE,
 } from '@/components/planner/equipment/style';
 import TextStatRow from '@/components/planner/equipment/TextStatRow';
@@ -42,8 +44,8 @@ import type { ModPickerItem } from '@/components/planner/ModPicker';
 import { useMods } from '@/components/planner/ModsContext';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
+import CloseButton from '@/components/planner/ui/CloseButton';
 import { Modal } from '@/components/planner/ui/Overlay';
-import { LABEL_CLASS } from '@/components/planner/ui/Text';
 import Button from '@/components/ui/button';
 import {
     INPUT_CLASS,
@@ -72,6 +74,7 @@ import {
     useTooltipData,
 } from '@/lib/tooltipData';
 import { enchantRows, transformedBases, uniqueRows } from '@/lib/uniqueItems';
+import { cn } from '@/lib/utils';
 import {
     JEWEL_SLOT,
     MAX_ITEM_LEVEL,
@@ -86,9 +89,9 @@ import type {
     UniqueModValue,
 } from '@/types/planner';
 
-const NUMBER_INPUT = INPUT_CLASS;
+const FIELD_LABEL = 'block font-display text-[15px] leading-tight text-mist';
 
-const SECTION_LABEL = `${LABEL_CLASS} mb-1.5`;
+const FIELD_INPUT = `${INPUT_CLASS} text-[20px]`;
 
 /** The game's own Corrupted red - matches the tooltip's footer line. */
 const CORRUPTED_COLOR = '#d20000';
@@ -132,6 +135,8 @@ export default function SlotEditor({
 }) {
     const { map, addReference } = useReferences();
     const [pickerOpen, setPickerOpen] = useState(!item.base);
+    const [isPasting, setIsPasting] = useState(false);
+    const canPaste = !slot.basesOnly && !slot.noPaste;
     const [modPickerOpen, setModPickerOpen] = useState(false);
     const [enchantPickerOpen, setEnchantPickerOpen] = useState(false);
     const [socketPicker, setSocketPicker] = useState<number | null>(null);
@@ -494,90 +499,79 @@ export default function SlotEditor({
     }
 
     return (
-        <Modal onClose={requestClose} fullScreenMobile>
-            <div className="flex min-h-[inherit] flex-col">
-                {/* On mobile (where the modal is a full-screen sheet and the form one
-                    long scroll) the top and bottom bars stick, keeping the slot name
-                    and the Done/Clear actions reachable without scroll-hunting. On
-                    sm+ they scroll with the card as before. */}
-                <div className="z-20 flex items-center gap-3 border-b border-pewter-900 bg-[var(--pl-panel)] px-4 py-3 max-sm:sticky max-sm:top-0">
-                    {/* Below sm the full art column (a fixed 11rem wide) has nowhere to
-                        go next to the form - it's hidden there (see the row below), so
-                        its only trace on mobile is this header thumbnail instead. */}
-                    {reference?.icon && (
-                        <img
-                            src={reference.icon}
-                            alt=""
-                            className="size-9 shrink-0 rounded-[var(--pl-radius)] border bg-[var(--pl-input-bg)] object-contain p-0.5 sm:hidden"
-                            style={{ borderColor: `${rarityColor}aa` }}
-                        />
-                    )}
-                    <h3 className="font-display text-[24px] leading-[1.15] text-[var(--pl-heading)] [word-spacing:-0.1em]">
-                        {slot.label}
-                    </h3>
-                    <Button
-                        icon
-                        variant="ghost"
-                        onClick={requestClose}
-                        title="Close editor"
-                        className="ml-auto"
-                    >
-                        ✕
-                    </Button>
+        <Modal
+            onClose={requestClose}
+            fullScreenMobile
+            className="sm:max-w-[900px]"
+        >
+            <div className="flex min-h-[inherit] sm:min-h-[min(640px,80dvh)]">
+                {/* The item itself, as tall as the window; below sm there is no room beside
+                    the form, so it stands small in the head instead. */}
+                <div
+                    className="hidden w-48 shrink-0 sm:block md:w-[270px]"
+                    style={{
+                        // The item stands in a glow of its rarity.
+                        backgroundImage: `radial-gradient(ellipse 78% 47% at 50% 48%, ${rarityColor}40, transparent)`,
+                    }}
+                >
+                    <div className="sticky top-0 flex h-full max-h-dvh items-center justify-center p-6">
+                        {reference?.icon ? (
+                            <ItemArt
+                                key={reference.icon}
+                                src={reference.icon}
+                            />
+                        ) : (
+                            <span className="flex flex-col items-center gap-2 px-3 text-center">
+                                <span
+                                    aria-hidden
+                                    className="font-display text-6xl leading-none text-pewter-700"
+                                >
+                                    ?
+                                </span>
+                                <span className="pl-text-xs text-[var(--pl-faint)]">
+                                    Choose an item
+                                </span>
+                            </span>
+                        )}
+
+                        {item.sockets.length > 0 && (
+                            <SocketCluster
+                                runes={runes}
+                                emptySockets={
+                                    item.sockets.filter(
+                                        (socket) => socket === null,
+                                    ).length
+                                }
+                                onRuneActiveChange={() => {}}
+                                padClassName="p-[14%]"
+                            />
+                        )}
+                    </div>
                 </div>
 
-                <div className="flex flex-col gap-4 p-4 sm:flex-row">
-                    {/* Left: the item's art, which fills the column. Hidden below sm -
-                        the fixed-width column has no room next to the form on a phone,
-                        so a small thumbnail moves into the header above instead. */}
-                    <div className="hidden w-44 shrink-0 flex-col gap-2 sm:flex">
-                        <div
-                            className="relative flex flex-1 items-center justify-center rounded-[var(--pl-radius)] border bg-[var(--pl-input-bg)] p-2"
-                            style={{
-                                borderColor: `${rarityColor}aa`,
-                                // The item stands in a glow of its rarity.
-                                backgroundImage: `radial-gradient(circle 9rem at center, ${rarityColor}40, transparent)`,
-                                minHeight: '12rem',
-                            }}
-                        >
-                            {reference?.icon ? (
-                                <img
-                                    src={reference.icon}
-                                    alt=""
-                                    className="max-h-full max-w-full object-contain"
-                                />
-                            ) : (
-                                <span className="flex flex-col items-center gap-2 px-3 text-center">
-                                    <span
-                                        aria-hidden
-                                        className="font-display text-6xl leading-none text-pewter-700"
-                                    >
-                                        ?
-                                    </span>
-                                    <span className="pl-text-xs text-[var(--pl-faint)]">
-                                        Choose an item
-                                    </span>
-                                </span>
-                            )}
-
-                            {item.sockets.length > 0 && (
-                                <SocketCluster
-                                    runes={runes}
-                                    emptySockets={
-                                        item.sockets.filter(
-                                            (socket) => socket === null,
-                                        ).length
-                                    }
-                                    onRuneActiveChange={() => {}}
-                                    padClassName="p-[10%]"
-                                />
-                            )}
-                        </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                    {/* On a phone, where the form is one long scroll, the head and the foot
+                        stay in reach. */}
+                    <div className="z-20 flex items-center gap-3 px-4 pt-5 pb-2 max-sm:sticky max-sm:top-0 max-sm:bg-ink sm:pt-6 sm:pr-8 sm:pl-3.5">
+                        {reference?.icon && (
+                            <img
+                                src={reference.icon}
+                                alt=""
+                                className="size-10 shrink-0 object-contain sm:hidden"
+                            />
+                        )}
+                        <h3 className={`flex-1 ${EDITOR_LABEL}`}>
+                            {slot.label}
+                        </h3>
+                        <CloseButton
+                            label="Close editor"
+                            onClick={requestClose}
+                        />
                     </div>
 
                     {/* Right: item-tooltip-style layout - base picker, name, requirements,
                     implicits, mods, runes. */}
-                    <div className="flex min-w-0 flex-1 flex-col gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col px-4 pb-4 sm:pr-8 sm:pl-3.5">
                         {/* A native <fieldset disabled> locks every control it contains in
                         one place - no per-control `disabled` prop to remember to thread.
                         It stops at the unique-mods section below on purpose: those inputs
@@ -626,44 +620,66 @@ export default function SlotEditor({
                                 )}
 
                                 {item.base && (
-                                    <div className="flex items-center gap-1.5">
+                                    <div className="flex flex-wrap items-baseline gap-x-[18px] gap-y-1">
                                         <span
-                                            className="min-w-0 flex-1 truncate font-display text-[24px] leading-[1.2]"
+                                            className="min-w-0 font-display text-[32px] leading-[1.1] [overflow-wrap:anywhere] sm:text-[42px]"
                                             style={{ color: rarityColor }}
                                         >
                                             {reference?.name ?? item.base.id}
                                         </span>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
+                                        <button
+                                            type="button"
                                             onClick={() =>
                                                 setPickerOpen((open) => !open)
                                             }
+                                            className="inline-flex cursor-pointer items-center gap-1.5 font-display text-[17px] text-mist transition-colors duration-[120ms] outline-none hover:text-ember-300 focus-visible:text-ember-300 disabled:cursor-not-allowed disabled:opacity-45"
                                         >
+                                            <Pencil
+                                                aria-hidden
+                                                className="size-3.5"
+                                            />
                                             Change
-                                        </Button>
+                                        </button>
+                                        {canPaste && !isPasting && (
+                                            <PasteButton
+                                                className="ml-auto"
+                                                onClick={() =>
+                                                    setIsPasting(true)
+                                                }
+                                            />
+                                        )}
                                     </div>
                                 )}
                             </div>
 
-                            {!slot.basesOnly && !slot.noPaste && (
-                                <GameItemPaste
-                                    slotKey={slot.key}
-                                    onPasted={(pasted) => {
-                                        commit({
-                                            ...pasted,
-                                            priority: item.priority,
-                                        });
-                                        setPickerOpen(false);
-                                    }}
+                            {canPaste && !item.base && !isPasting && (
+                                <PasteButton
+                                    className="mt-3 self-start"
+                                    onClick={() => setIsPasting(true)}
                                 />
+                            )}
+                            {isPasting && (
+                                <div className="mt-4">
+                                    <GameItemPaste
+                                        slotKey={slot.key}
+                                        onPasted={(pasted) => {
+                                            commit({
+                                                ...pasted,
+                                                priority: item.priority,
+                                            });
+                                            setPickerOpen(false);
+                                            setIsPasting(false);
+                                        }}
+                                        onClose={() => setIsPasting(false)}
+                                    />
+                                </div>
                             )}
 
                             {/* A jewel in a jewel socket keeps its base, affixes and corruption alone. */}
                             {slot.basesOnly &&
                                 item.base &&
                                 (canBeCorrupted || item.corrupted) && (
-                                    <div className="flex">
+                                    <div className="mt-4 flex">
                                         <FlagToggle
                                             label="Corrupted"
                                             color={CORRUPTED_COLOR}
@@ -673,9 +689,11 @@ export default function SlotEditor({
                                     </div>
                                 )}
                             {!slot.basesOnly && (
-                                <div className="flex flex-wrap items-end gap-x-3 gap-y-2 sm:flex-nowrap">
-                                    <label className="min-w-0 flex-1">
-                                        <p className={SECTION_LABEL}>Name</p>
+                                <div className="mt-5 flex flex-wrap items-end gap-x-[26px] gap-y-3">
+                                    <label className="min-w-0 flex-1 basis-full sm:basis-52">
+                                        <span className={FIELD_LABEL}>
+                                            Name
+                                        </span>
                                         <TextInput
                                             value={item.name}
                                             onChange={(event) =>
@@ -683,23 +701,65 @@ export default function SlotEditor({
                                             }
                                             maxLength={MAX_ITEM_NAME_LENGTH}
                                             placeholder="Optional custom name…"
-                                            className="w-full"
+                                            className="text-[20px]"
                                         />
                                     </label>
                                     <label className="w-20 shrink-0">
-                                        <p
-                                            className={SECTION_LABEL}
-                                            title="Item Level"
-                                        >
-                                            Item lvl
-                                        </p>
+                                        <span className={FIELD_LABEL}>
+                                            Item level
+                                        </span>
                                         <NumberField
                                             value={item.itemLevel ?? 0}
                                             onChange={setItemLevel}
-                                            className={NUMBER_INPUT}
+                                            className={FIELD_INPUT}
                                         />
                                     </label>
-                                    <div className="flex shrink-0 flex-wrap gap-1 pb-1 max-sm:-ml-1.5 max-sm:w-full">
+                                    {PROP_FIELDS.map((field) => (
+                                        <label
+                                            key={field.key}
+                                            className="w-[70px] shrink-0"
+                                        >
+                                            <span className={FIELD_LABEL}>
+                                                {field.label}
+                                            </span>
+                                            <NumberField
+                                                value={item.props[field.key]}
+                                                onChange={(value) =>
+                                                    setProp(field.key, value)
+                                                }
+                                                className={FIELD_INPUT}
+                                            />
+                                        </label>
+                                    ))}
+                                    {catalysts.length > 0 && (
+                                        <label className="min-w-40 flex-1 sm:flex-none">
+                                            <span className={FIELD_LABEL}>
+                                                Catalyst
+                                            </span>
+                                            <SelectInput
+                                                value={item.qualityType ?? ''}
+                                                onChange={(event) =>
+                                                    setCatalyst(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                className="text-[20px]"
+                                            >
+                                                <option value="">None</option>
+                                                {catalysts.map(
+                                                    ([key, type]) => (
+                                                        <option
+                                                            key={key}
+                                                            value={key}
+                                                        >
+                                                            {type.catalyst}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </SelectInput>
+                                        </label>
+                                    )}
+                                    <div className="-ml-4 flex basis-full flex-wrap gap-y-1 overflow-x-clip [&>*]:border-l [&>*]:border-pewter-700 [&>*:first-child]:border-transparent">
                                         {/* A stored flag the base cannot have stays shown, to turn off. */}
                                         {(canBeCorrupted || item.corrupted) && (
                                             <FlagToggle
@@ -747,8 +807,10 @@ export default function SlotEditor({
                             )}
 
                             {!isUnique && item.base && (
-                                <div className="flex items-center gap-2">
-                                    <p className={LABEL_CLASS}>Rarity</p>
+                                <div className="mt-4 flex items-center gap-2">
+                                    <p className={`${FIELD_LABEL} pr-1`}>
+                                        Rarity
+                                    </p>
                                     <div className="flex gap-1">
                                         {AFFIX_RARITIES.map((option) => {
                                             const below =
@@ -795,8 +857,8 @@ export default function SlotEditor({
                             )}
 
                             {isUnique && wornBases.length > 0 && (
-                                <label className="flex min-w-0 flex-col">
-                                    <span className={SECTION_LABEL}>
+                                <label className="mt-4 flex min-w-0 flex-col">
+                                    <span className={FIELD_LABEL}>
                                         Way of the Stonefist
                                     </span>
                                     <SelectInput
@@ -825,8 +887,8 @@ export default function SlotEditor({
                             )}
 
                             {!isUnique && baseRows.length > 1 && (
-                                <label className="flex min-w-0 flex-col">
-                                    <span className={SECTION_LABEL}>
+                                <label className="mt-4 flex min-w-0 flex-col">
+                                    <span className={FIELD_LABEL}>
                                         Base variant
                                     </span>
                                     <SelectInput
@@ -860,7 +922,6 @@ export default function SlotEditor({
                             show in the game's augmented blue. */}
                             {weaponLines.length > 0 && (
                                 <>
-                                    <div className="h-px rule-pewter" />
                                     <EditorSection label="Weapon">
                                         <div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
                                             {weaponLines.map((line) => (
@@ -888,79 +949,11 @@ export default function SlotEditor({
                                 </>
                             )}
 
-                            {!slot.basesOnly && (
-                                <div className="h-px rule-pewter" />
-                            )}
-
-                            {!slot.basesOnly && (
-                                <EditorSection
-                                    label="Properties"
-                                    defaultOpen={wide}
-                                >
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                        {PROP_FIELDS.map((field) => (
-                                            <label
-                                                key={field.key}
-                                                className="flex min-w-0 items-center gap-1.5"
-                                            >
-                                                <span className="shrink-0 basis-24 text-bone">
-                                                    {field.label}
-                                                </span>
-                                                <NumberField
-                                                    value={
-                                                        item.props[field.key]
-                                                    }
-                                                    onChange={(value) =>
-                                                        setProp(
-                                                            field.key,
-                                                            value,
-                                                        )
-                                                    }
-                                                    className={`${NUMBER_INPUT} min-w-0`}
-                                                />
-                                            </label>
-                                        ))}
-                                        {catalysts.length > 0 && (
-                                            <label className="flex min-w-0 items-center gap-1.5">
-                                                <span className="shrink-0 text-bone">
-                                                    Catalyst
-                                                </span>
-                                                <SelectInput
-                                                    value={
-                                                        item.qualityType ?? ''
-                                                    }
-                                                    onChange={(event) =>
-                                                        setCatalyst(
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                >
-                                                    <option value="">
-                                                        None
-                                                    </option>
-                                                    {catalysts.map(
-                                                        ([key, type]) => (
-                                                            <option
-                                                                key={key}
-                                                                value={key}
-                                                            >
-                                                                {type.catalyst}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </SelectInput>
-                                            </label>
-                                        )}
-                                    </div>
-                                </EditorSection>
-                            )}
-
                             {/* A base's own fixed implicit lines are read-only GGPK data - a
                             unique's implicits/mods below are its own, editable, synced
                             values instead (see UniqueModRow). */}
                             {!isUnique && implicits.length > 0 && (
                                 <>
-                                    <div className="h-px rule-pewter" />
                                     <EditorSection
                                         label="Implicit"
                                         defaultOpen={wide}
@@ -982,9 +975,8 @@ export default function SlotEditor({
 
                         {(enchants.length > 0 || takesEnchants) && (
                             <>
-                                <div className="h-px rule-pewter" />
                                 <EditorSection label="Enchantments">
-                                    <div className="flex flex-col gap-1.5">
+                                    <div className="flex flex-col">
                                         {enchants.map((row) => (
                                             <div
                                                 key={row.key}
@@ -1021,10 +1013,8 @@ export default function SlotEditor({
                                                         }
                                                     />
                                                 </div>
-                                                <Button
-                                                    icon
-                                                    variant="danger"
-                                                    title="Remove enchantment"
+                                                <CloseButton
+                                                    label="Remove enchantment"
                                                     disabled={hasInvalidInput}
                                                     onClick={() =>
                                                         setEnchants(
@@ -1038,14 +1028,13 @@ export default function SlotEditor({
                                                             ),
                                                         )
                                                     }
-                                                >
-                                                    ✕
-                                                </Button>
+                                                />
                                             </div>
                                         ))}
                                         {takesEnchants && (
                                             <div className="relative">
                                                 <AddButton
+                                                    className={EDITOR_ADD}
                                                     leadingPlus
                                                     onClick={() =>
                                                         setEnchantPickerOpen(
@@ -1097,7 +1086,6 @@ export default function SlotEditor({
                                 (reference?.definition?.choices?.length ?? 0) >
                                     0) && (
                                 <>
-                                    <div className="h-px rule-pewter" />
                                     <EditorSection label="Modifiers">
                                         {reference?.definition?.choices
                                             ?.length ? (
@@ -1111,7 +1099,7 @@ export default function SlotEditor({
                                                 />
                                             </div>
                                         ) : null}
-                                        <div className="flex flex-col gap-1.5">
+                                        <div className="flex flex-col">
                                             {uniqueModRows.map((row) => (
                                                 <UniqueModRow
                                                     key={row.key}
@@ -1171,12 +1159,11 @@ export default function SlotEditor({
                         >
                             {showMods && (
                                 <>
-                                    <div className="h-px rule-pewter" />
                                     <EditorSection
                                         label="Modifiers"
                                         meta={`${modCounts.prefix}/${affixCaps.prefixes} prefix · ${modCounts.suffix}/${affixCaps.suffixes} suffix${affixCaps.total === undefined ? '' : ` · ${affixCaps.total} at most`}`}
                                     >
-                                        <div className="flex flex-col gap-1.5">
+                                        <div className="flex flex-col">
                                             {item.stats.map((stat, index) => {
                                                 // A rule splits the prefix block from the
                                                 // suffix block (stats are sorted that way).
@@ -1285,6 +1272,7 @@ export default function SlotEditor({
                                             {fullTypesInUse().length < 2 && (
                                                 <div className="relative">
                                                     <AddButton
+                                                        className={EDITOR_ADD}
                                                         leadingPlus
                                                         onClick={() =>
                                                             setModPickerOpen(
@@ -1330,7 +1318,6 @@ export default function SlotEditor({
                             {!slot.basesOnly &&
                                 (maxSockets > 0 || item.sockets.length > 0) && (
                                     <>
-                                        <div className="h-px rule-pewter" />
                                         <EditorSection
                                             label="Rune sockets"
                                             meta={`${item.sockets.length}/${maxSockets}`}
@@ -1338,7 +1325,7 @@ export default function SlotEditor({
                                                 wide || item.sockets.length > 0
                                             }
                                         >
-                                            <div className="flex flex-col gap-1.5">
+                                            <div className="flex flex-col">
                                                 {item.sockets.map(
                                                     (socket, index) => (
                                                         <Socket
@@ -1392,8 +1379,8 @@ export default function SlotEditor({
                                                 {item.sockets.length <
                                                     maxSockets && (
                                                     <AddButton
+                                                        className={EDITOR_ADD}
                                                         leadingPlus
-                                                        className="self-start"
                                                         onClick={() =>
                                                             commit({
                                                                 ...item,
@@ -1404,7 +1391,7 @@ export default function SlotEditor({
                                                             })
                                                         }
                                                     >
-                                                        Socket
+                                                        Add socket
                                                     </AddButton>
                                                 )}
                                             </div>
@@ -1414,13 +1401,12 @@ export default function SlotEditor({
 
                             {jewelRows > 0 && (
                                 <>
-                                    <div className="h-px rule-pewter" />
                                     <EditorSection
                                         label="Jewel sockets"
                                         meta={`${(item.jewels ?? []).filter(Boolean).length}/${jewelSockets}`}
                                         defaultOpen
                                     >
-                                        <div className="flex flex-col gap-1.5">
+                                        <div className="flex flex-col">
                                             {Array.from(
                                                 { length: jewelRows },
                                                 (_, index) => {
@@ -1431,7 +1417,7 @@ export default function SlotEditor({
                                                     return (
                                                         <div
                                                             key={index}
-                                                            className={`flex items-center justify-between gap-2 ${EDITOR_ROW}`}
+                                                            className="flex items-center justify-between gap-2 border-b border-pewter-900 py-2"
                                                         >
                                                             <span
                                                                 className="pl-text-sm"
@@ -1498,37 +1484,41 @@ export default function SlotEditor({
                             )}
                         </fieldset>
                     </div>
-                </div>
 
-                {(errors.length > 0 || hasInvalidInput) && (
-                    <ul
-                        role="alert"
-                        className="pl-text-xs border-t border-[#7a2a25] bg-[var(--pl-danger-soft)] px-4 py-2 text-[var(--pl-danger-lit)]"
-                    >
-                        {hasInvalidInput && (
-                            <li>
-                                Fix the highlighted modifier value before
-                                continuing.
-                            </li>
-                        )}
-                        {errors.map((message, index) => (
-                            <li key={index}>{message}</li>
-                        ))}
-                    </ul>
-                )}
+                    {(errors.length > 0 || hasInvalidInput) && (
+                        <ul
+                            role="alert"
+                            className="notice notice-bad mx-4 px-4 py-2.5 text-[16px] text-[var(--pl-danger-lit)] sm:mr-8 sm:ml-3.5"
+                        >
+                            {hasInvalidInput && (
+                                <li>
+                                    Fix the highlighted modifier value before
+                                    continuing.
+                                </li>
+                            )}
+                            {errors.map((message, index) => (
+                                <li key={index}>{message}</li>
+                            ))}
+                        </ul>
+                    )}
 
-                <div className="z-20 mt-auto flex items-center justify-between border-t border-pewter-900 bg-ink px-4 py-3 max-sm:sticky max-sm:bottom-0">
-                    <Button variant="danger" size="sm" onClick={onClear}>
-                        Clear slot
-                    </Button>
-                    <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={onClose}
-                        disabled={doneDisabled}
-                    >
-                        Done
-                    </Button>
+                    <div className="z-20 mt-auto flex items-center justify-between px-4 py-3 max-sm:sticky max-sm:bottom-0 max-sm:bg-ink sm:pr-8 sm:pb-6 sm:pl-3.5">
+                        <Button
+                            variant="danger"
+                            className="px-0"
+                            onClick={onClear}
+                        >
+                            Clear slot
+                        </Button>
+                        <Button
+                            variant="primary"
+                            size="tall"
+                            onClick={onClose}
+                            disabled={doneDisabled}
+                        >
+                            Done
+                        </Button>
+                    </div>
                 </div>
             </div>
 
@@ -1547,5 +1537,38 @@ export default function SlotEditor({
                 />
             )}
         </Modal>
+    );
+}
+
+/** The item's art, as large as its window lets it, but never much past its own pixels. */
+function ItemArt({ src }: { src: string }) {
+    const [ownWidth, setOwnWidth] = useState<number | null>(null);
+
+    return (
+        <img
+            src={src}
+            alt=""
+            onLoad={(event) => setOwnWidth(event.currentTarget.naturalWidth)}
+            style={ownWidth ? { maxWidth: ownWidth * 1.8 } : undefined}
+            className="max-h-[760px] w-full object-contain drop-shadow-[0_12px_24px_#000]"
+        />
+    );
+}
+
+function PasteButton({
+    className,
+    onClick,
+}: {
+    className: string;
+    onClick: () => void;
+}) {
+    return (
+        <AddButton
+            leadingPlus
+            className={cn(EDITOR_ADD, 'h-auto', className)}
+            onClick={onClick}
+        >
+            Paste from game
+        </AddButton>
     );
 }

@@ -366,12 +366,12 @@ test('a non-weapon base shows no weapon-stat section', () => {
     expect(screen.queryByText('Critical Hit Chance')).toBeNull();
 });
 
-test('the Item lvl field commits a clamped item level, and clearing it unsets it', () => {
+test('the Item level field commits a clamped item level, and clearing it unsets it', () => {
     const onChange = vi.fn();
     renderEditor(itemWith(), { onChange });
 
     const input = screen
-        .getByText('Item lvl')
+        .getByText('Item level')
         .closest('label')!
         .querySelector('input') as HTMLInputElement;
 
@@ -387,12 +387,12 @@ test('the Item lvl field commits a clamped item level, and clearing it unsets it
     );
 });
 
-test('clearing the Item lvl field stores null, not 0', () => {
+test('clearing the Item level field stores null, not 0', () => {
     const onChange = vi.fn();
     renderEditor(itemWith({ itemLevel: 82 }), { onChange });
 
     const input = screen
-        .getByText('Item lvl')
+        .getByText('Item level')
         .closest('label')!
         .querySelector('input') as HTMLInputElement;
 

@@ -108,7 +108,7 @@ function UniqueModValueInput({
                 }}
                 className={cn(
                     INPUT_CLASS,
-                    'inline-block w-14 border-pewter-500 px-1 py-0 text-center text-lg',
+                    'inline-block w-12 border-ember-400 px-1 py-0 text-center text-[18px]',
                     invalid && 'field-line-bad text-blood-lit',
                 )}
             />

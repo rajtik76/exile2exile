@@ -1,12 +1,12 @@
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { EDITOR_LABEL } from '@/components/planner/equipment/style';
+import { cn } from '@/lib/utils';
 
 /**
- * One collapsible section of the slot editor. The header is the section label
- * (brighter than the plain field labels) plus an optional
- * right-aligned meta hint that stays visible while collapsed (e.g. the affix
- * counts), so a folded section still says what it holds. Sections default open
- * on desktop; the editor passes `defaultOpen={false}` for secondary sections on
- * mobile, where the full form would otherwise be one long scroll.
+ * One section of the slot editor, under its label and a line that fades out. A click on
+ * the label folds it, with its count (`meta`) still showing. On a phone the editor folds
+ * the secondary ones by itself (`defaultOpen`), as the full form is one long scroll there.
  */
 export default function EditorSection({
     label,
@@ -22,28 +22,40 @@ export default function EditorSection({
     const [open, setOpen] = useState(defaultOpen);
 
     return (
-        <div>
+        <div className="mt-6">
             <button
                 type="button"
                 onClick={() => setOpen((current) => !current)}
                 aria-expanded={open}
-                className="mb-1.5 flex w-full items-center justify-between gap-2 text-left"
+                className="group mb-2 flex w-full cursor-pointer items-center gap-4 text-left outline-none"
             >
-                <span className="flex items-center gap-2 font-label text-lg tracking-[0.06em] text-paper">
-                    <span
-                        aria-hidden
-                        className="inline-block w-2 text-pewter-300 transition-transform"
-                        style={{
-                            transform: open ? 'rotate(90deg)' : undefined,
-                        }}
-                    >
-                        ▸
-                    </span>
+                <span
+                    className={cn(
+                        EDITOR_LABEL,
+                        'transition-colors duration-[120ms] group-focus-visible:text-ember-300',
+                    )}
+                >
                     {label}
                 </span>
+                <span
+                    aria-hidden
+                    className="h-px min-w-4 flex-1 bg-linear-to-r from-pewter-500 to-transparent"
+                />
                 {meta !== undefined && (
-                    <span className="pl-text-sm text-pewter-300">{meta}</span>
+                    <span className="font-display text-[16px] text-mist">
+                        {meta}
+                    </span>
                 )}
+                {/* Out of the way until it is reached for, where there is a pointer to reach with. */}
+                <ChevronDown
+                    aria-hidden
+                    className={cn(
+                        'size-4 shrink-0 text-pewter-300 transition-transform group-hover:text-ember-300',
+                        open
+                            ? '[@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover:block [@media(hover:hover)]:group-focus-visible:block'
+                            : '-rotate-90',
+                    )}
+                />
             </button>
             {open && children}
         </div>

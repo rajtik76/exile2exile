@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import AddButton from '@/components/planner/AddButton';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import Button from '@/components/ui/button';
@@ -54,16 +53,17 @@ interface RuneChoice {
 export default function GameItemPaste({
     slotKey,
     onPasted,
+    onClose,
 }: {
     slotKey: string;
     onPasted: (item: ItemPlan) => void;
+    onClose: () => void;
 }) {
     const { map, addReference } = useReferences();
     const { map: mods, addMod } = useMods();
     const descriptions = useStatDescriptions();
     const bones = useBones();
     const qualityTypes = useQualityTypes();
-    const [open, setOpen] = useState(false);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
@@ -132,8 +132,6 @@ export default function GameItemPaste({
         }
 
         onPasted(item);
-        setOpen(false);
-        setText('');
     }
 
     async function submit(): Promise<void> {
@@ -218,14 +216,6 @@ export default function GameItemPaste({
         }
     }
 
-    if (!open) {
-        return (
-            <AddButton leadingPlus onClick={() => setOpen(true)}>
-                Paste from game
-            </AddButton>
-        );
-    }
-
     return (
         <div className="flex flex-col gap-2">
             <TextArea
@@ -268,14 +258,7 @@ export default function GameItemPaste({
                 </ul>
             )}
             <div className="flex justify-end gap-2">
-                <Button
-                    size="sm"
-                    onClick={() => {
-                        setOpen(false);
-                        setErrors([]);
-                        setRuneChoice(null);
-                    }}
-                >
+                <Button size="sm" onClick={onClose}>
                     Cancel
                 </Button>
                 <Button

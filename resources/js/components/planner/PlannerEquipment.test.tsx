@@ -298,10 +298,10 @@ test('the editor closes on a legal item', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Test Cuirass' }));
-    expect(screen.getByText('Properties')).toBeTruthy();
+    expect(screen.getByText('Item level')).toBeTruthy();
 
     fireEvent.click(screen.getByText('Done'));
-    expect(screen.queryByText('Properties')).toBeNull();
+    expect(screen.queryByText('Item level')).toBeNull();
 });
 
 test('a unique whose base is not known yet is listed as not shown', () => {

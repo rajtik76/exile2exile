@@ -1,7 +1,7 @@
 import { SocketIcon } from '@/components/build/ItemDisplay';
-import { EDITOR_ROW } from '@/components/planner/equipment/style';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
+import CloseButton from '@/components/planner/ui/CloseButton';
 import Button from '@/components/ui/button';
 import { refKey } from '@/lib/planReferences';
 import type { RuneRef } from '@/types/planner';
@@ -29,9 +29,9 @@ export default function Socket({
     // right beside the row.
     return (
         <div className="relative">
-            <div className={`flex items-center gap-2 ${EDITOR_ROW}`}>
+            <div className="flex items-center gap-3.5 border-b border-pewter-900 py-[7px]">
                 {/* The rune's own art (soul-core icon); an empty ring for a blank socket. */}
-                <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--pl-radius)] bg-[var(--pl-input-bg)]">
+                <span className="flex size-[38px] shrink-0 items-center justify-center overflow-hidden">
                     {reference?.icon ? (
                         <img
                             src={reference.icon}
@@ -44,7 +44,7 @@ export default function Socket({
                     )}
                 </span>
 
-                <span className="min-w-0 flex-1 truncate text-[17px] text-paper">
+                <span className="min-w-0 flex-1 truncate font-display text-[18px] text-[#fbe6cb]">
                     {reference?.name ?? (
                         <span className="text-[var(--pl-muted)]">
                             Empty socket
@@ -55,14 +55,7 @@ export default function Socket({
                 <Button variant="ghost" size="sm" onClick={onOpen}>
                     {rune ? 'Change' : 'Pick rune'}
                 </Button>
-                <Button
-                    icon
-                    variant="danger"
-                    title="Remove socket"
-                    onClick={onRemove}
-                >
-                    ✕
-                </Button>
+                <CloseButton label="Remove socket" onClick={onRemove} />
             </div>
 
             {pickerOpen && (
