@@ -189,4 +189,13 @@ describe('raw rolls', () => {
 
         expect(mods[0].rawRolls).toEqual([{ stat: 'a', min: 1, max: 1, described: false }]);
     });
+
+    it('say which other mods one raises', () => {
+        const raises = { tags: ['resistance'], implicits: false, explicits: true };
+        const { mods } = buildModCatalogue({
+            Raising: { domainId: 1, generationType: 'Prefix', stats: ['a'], rolls: [{ stat: 'a', min: 20, max: 30, displayMin: 20, displayMax: 30, scalable: false, raises }] },
+        });
+
+        expect(mods[0].rawRolls).toEqual([{ stat: 'a', min: 20, max: 30, scalable: false, raises }]);
+    });
 });

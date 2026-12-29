@@ -255,16 +255,19 @@ export function toDisplayRolls(rolls) {
 /**
  * A mod's rolls on the raw stat scale, with what else tooltip-core and item-core read of one: `scalable` where it is false
  * (a value no quality raises), `described` where it is false (a stat with no line), `passive` where the value is a
- * passive's skill id.
+ * passive's skill id, `raises` which other mods of the item the value raises,
+ * `unit` how its line shows it.
  */
 function rawRollsOf(mod) {
-    return (mod.rolls ?? []).map(({ stat, min, max, scalable, described, passive }) => ({
+    return (mod.rolls ?? []).map(({ stat, min, max, scalable, described, passive, raises, unit }) => ({
         stat,
         min,
         max,
         ...(scalable === false ? { scalable } : {}),
         ...(described === false ? { described } : {}),
         ...(passive === true ? { passive } : {}),
+        ...(raises ? { raises } : {}),
+        ...(unit !== undefined ? { unit } : {}),
     }));
 }
 
