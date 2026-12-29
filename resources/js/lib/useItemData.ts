@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRequestOnce } from '@/hooks/use-request-once';
 import { xsrfToken } from '@/lib/csrf';
 import type { ModInfo, ModMap } from '@/lib/modLines';
+import { namedByItems, treeItems } from '@/lib/planItems';
 import { refKey } from '@/lib/planReferences';
 import type {
     PlanReference,
@@ -10,6 +11,7 @@ import type {
 } from '@/lib/planReferences';
 import { resolve as resolveModsRoute } from '@/routes/planner/mods';
 import { resolve as resolveReferencesRoute } from '@/routes/planner/references';
+import type { TreeAllocation } from '@/types/tree';
 
 /** A JSON answer to a JSON request; rejects for any but a successful one. */
 async function postJson<T>(url: string, body: unknown): Promise<T> {
@@ -140,4 +142,24 @@ export function useItemData(
         resolveMods,
         reset,
     };
+}
+
+/**
+ * {@link useItemData} for the jewels of one tree: they name bases and mods, which a saved
+ * tree or a draft holds by id alone.
+ */
+export function useJewelItemData(
+    jewels: TreeAllocation['jewels'] | undefined,
+): ReturnType<typeof useItemData> {
+    const itemData = useItemData();
+    const { resolveReferences, resolveMods } = itemData;
+
+    useEffect(() => {
+        const { references, modIds } = namedByItems(treeItems(jewels));
+
+        resolveReferences(references);
+        resolveMods(modIds);
+    }, [jewels, resolveReferences, resolveMods]);
+
+    return itemData;
 }

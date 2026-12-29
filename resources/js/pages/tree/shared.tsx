@@ -5,12 +5,15 @@ import { gameVersionLabel, TreeVersion } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import { BAR_GUTTER } from '@/components/passive-tree/chrome';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
+import { ModsProvider } from '@/components/planner/ModsContext';
+import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import PobExportDialog from '@/components/PobExportDialog';
 import Button, { buttonClass } from '@/components/ui/button';
 import Notch from '@/components/ui/Notch';
 import { resolveClassId } from '@/lib/classCatalog';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
+import { useJewelItemData } from '@/lib/useItemData';
 import { useTreeData } from '@/lib/useTreeData';
 import { tree } from '@/routes';
 import shared from '@/routes/shared';
@@ -79,6 +82,11 @@ function SharedTreeView({
         );
     }, [data, classId, build.ascendId]);
 
+    // An archived tree's jewels are of its era: today's data would word them wrong.
+    const { refMap, modMap } = useJewelItemData(
+        archive ? undefined : build.jewels,
+    );
+
     const allocation: BuildAllocation = useMemo(
         () => ({
             classId: classId ?? undefined,
@@ -118,38 +126,42 @@ function SharedTreeView({
 
                 <div className="min-h-0 flex-1">
                     <PartBoundary part="passive tree" className="m-4">
-                        <PassiveTreeView
-                            editable={false}
-                            classId={classId}
-                            ascendancy={build.ascendId ?? null}
-                            allocation={allocation}
-                            questRewards={build.questRewards}
-                            showSearch
-                            showPointsCounter
-                            frameToken={data ? 1 : 0}
-                            notched
-                            actions={
-                                <>
-                                    {archive === null && (
-                                        <PobExportButton slug={slug} />
-                                    )}
-                                    {meta?.alternateJson && (
-                                        <JsonCopyButton
-                                            url={meta.alternateJson}
-                                        />
-                                    )}
-                                </>
-                            }
-                            banner={
-                                archive && (
-                                    <ArchiveNotice
-                                        archive={archive}
-                                        slug={slug}
-                                    />
-                                )
-                            }
-                            className="h-full"
-                        />
+                        <ReferencesProvider map={refMap}>
+                            <ModsProvider map={modMap}>
+                                <PassiveTreeView
+                                    editable={false}
+                                    classId={classId}
+                                    ascendancy={build.ascendId ?? null}
+                                    allocation={allocation}
+                                    questRewards={build.questRewards}
+                                    showSearch
+                                    showPointsCounter
+                                    frameToken={data ? 1 : 0}
+                                    notched
+                                    actions={
+                                        <>
+                                            {archive === null && (
+                                                <PobExportButton slug={slug} />
+                                            )}
+                                            {meta?.alternateJson && (
+                                                <JsonCopyButton
+                                                    url={meta.alternateJson}
+                                                />
+                                            )}
+                                        </>
+                                    }
+                                    banner={
+                                        archive && (
+                                            <ArchiveNotice
+                                                archive={archive}
+                                                slug={slug}
+                                            />
+                                        )
+                                    }
+                                    className="h-full"
+                                />
+                            </ModsProvider>
+                        </ReferencesProvider>
                     </PartBoundary>
                 </div>
             </div>

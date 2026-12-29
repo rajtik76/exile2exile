@@ -5,7 +5,7 @@ import { itemIcon } from '@/components/planner/equipment/displayItem';
 import type { QualityTypes } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
 import { equipmentData, itemInstance } from '@/lib/paperdoll';
-import { itemReferences } from '@/lib/planItems';
+import { areReferencesLoaded } from '@/lib/planItems';
 import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import type { ItemPlan } from '@/types/planner';
@@ -18,7 +18,7 @@ export interface JewelTexts {
     qualityTypes: QualityTypes | null;
 }
 
-/** Whether everything the item names is in the map, which a page fills by requests, and its texts are there. */
+/** Whether everything the item names and the texts of its lines are there. */
 const isLoaded = (
     item: ItemPlan,
     map: ReferenceMap,
@@ -27,7 +27,7 @@ const isLoaded = (
     tooltips !== null &&
     descriptions !== null &&
     (!item.qualityType || qualityTypes !== null) &&
-    itemReferences(item).every(({ type, id }) => map[refKey(type, id)]);
+    areReferencesLoaded(item, map);
 
 /** Why an item cannot go in the tree yet: its data is still on the way. */
 export function loadingErrors(

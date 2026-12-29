@@ -1,7 +1,7 @@
 import { attempt } from '@/lib/brokenParts';
 import { enchantRefs } from '@/lib/itemTooltip';
-import { collectTokens } from '@/lib/planReferences';
-import type { RefType } from '@/lib/planReferences';
+import { collectTokens, refKey } from '@/lib/planReferences';
+import type { ReferenceMap, RefType } from '@/lib/planReferences';
 import { SECTION_KEYS } from '@/types/planner';
 import type { ItemPlan, PlanSection } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
@@ -33,6 +33,14 @@ export function itemReferences(
         ...(item.jewels ?? []).flatMap((jewel) => (jewel ? [jewel.base] : [])),
         ...enchantRefs(item),
     ];
+}
+
+/** Whether everything the item names is in the map, which a page fills by requests. */
+export function areReferencesLoaded(
+    item: ItemPlan,
+    map: ReferenceMap,
+): boolean {
+    return itemReferences(item).every(({ type, id }) => map[refKey(type, id)]);
 }
 
 /** The ids of an item's catalogue mods, its jewels' too. */

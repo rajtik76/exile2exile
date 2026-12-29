@@ -19,12 +19,11 @@ import { ModsProvider } from '@/components/planner/ModsContext';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { useTreeJewels } from '@/components/planner/useTreeJewels';
 import { reportCaught } from '@/lib/errorReport';
-import { namedByItems, treeItems } from '@/lib/planItems';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { migrateTree } from '@/lib/treeMigration';
 import type { TreeMigration } from '@/lib/treeMigration';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
-import { useItemData } from '@/lib/useItemData';
+import { useJewelItemData } from '@/lib/useItemData';
 import { usePlannerState } from '@/lib/usePlannerState';
 import { useSavedCopy } from '@/lib/useSavedCopy';
 import { useTreeData } from '@/lib/useTreeData';
@@ -206,25 +205,9 @@ function TreeEditor({
     });
     const [fullscreen, setFullscreen] = useState(false);
 
-    // The jewels made in the editor name bases and mods, which a saved tree or a draft holds
-    // by id alone.
-    const {
-        refMap,
-        modMap,
-        addReference,
-        addMod,
-        resolveReferences,
-        resolveMods,
-    } = useItemData();
     const allocation = planner.allocation;
     const jewels = allocation?.jewels as TreeAllocation['jewels'] | undefined;
-
-    useEffect(() => {
-        const { references, modIds } = namedByItems(treeItems(jewels));
-
-        resolveReferences(references);
-        resolveMods(modIds);
-    }, [jewels, resolveReferences, resolveMods]);
+    const { refMap, modMap, addReference, addMod } = useJewelItemData(jewels);
 
     const { jewelEditing, jewelEditor } = useTreeJewels({
         data,
@@ -236,88 +219,86 @@ function TreeEditor({
     });
 
     return (
-        <>
-            <Head title="Passive tree" />
+        <ReferencesProvider map={refMap} addReference={addReference}>
+            <ModsProvider map={modMap} addMod={addMod}>
+                <Head title="Passive tree" />
 
-            {planner.decision && (
-                <DraftChoice noun="tree" decision={planner.decision} />
-            )}
-
-            <div className="relative flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
-                {!fullscreen && (
-                    <ClassNotch
-                        classes={planner.classes}
-                        classId={planner.classId}
-                        ascendancy={planner.ascendancy}
-                        isLocked={planner.imported}
-                        onPick={planner.selectBuild}
-                    />
+                {planner.decision && (
+                    <DraftChoice noun="tree" decision={planner.decision} />
                 )}
-                <TreeVersion />
 
-                <LazyMount
-                    className="min-h-0 flex-1"
-                    fallback={
-                        <div className="grid h-full place-items-center">
-                            <div className="h-full w-full animate-pulse bg-stone-900" />
-                        </div>
-                    }
-                >
-                    <PartBoundary
-                        part="passive tree"
-                        resetKey={planner.allocation}
-                        className="m-4"
-                    >
-                        <PassiveTreeView
-                            editable
+                <div className="relative flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
+                    {!fullscreen && (
+                        <ClassNotch
+                            classes={planner.classes}
                             classId={planner.classId}
                             ascendancy={planner.ascendancy}
-                            allocation={planner.allocation}
-                            showSearch
-                            showPointsCounter
-                            onAllocationChange={planner.applyAllocation}
-                            questRewards={planner.allocation?.questRewards}
-                            onQuestRewardsChange={planner.applyQuestRewards}
-                            jewelEditing={jewelEditing}
-                            onClearBuild={planner.clearBuild}
-                            onFullscreenChange={setFullscreen}
-                            notched
-                            actions={
-                                mode === 'edit' && slug && editToken ? (
-                                    <SavedTreeActions
-                                        planner={planner}
-                                        slug={slug}
-                                        token={editToken}
-                                    />
-                                ) : (
-                                    <NewTreeActions planner={planner} />
-                                )
-                            }
-                            banner={
-                                <>
-                                    {notice}
-                                    {planner.saveError && (
-                                        <p
-                                            role="alert"
-                                            className={`notice notice-bad relative py-2.5 text-[17px] text-blood-lit ${BAR_GUTTER}`}
-                                        >
-                                            {planner.saveError}
-                                        </p>
-                                    )}
-                                </>
-                            }
-                            frameToken={planner.frameToken}
-                            className="h-full"
+                            isLocked={planner.imported}
+                            onPick={planner.selectBuild}
                         />
-                    </PartBoundary>
-                </LazyMount>
-            </div>
+                    )}
+                    <TreeVersion />
 
-            <ReferencesProvider map={refMap} addReference={addReference}>
-                <ModsProvider map={modMap} addMod={addMod}>
-                    {jewelEditor}
-                </ModsProvider>
-            </ReferencesProvider>
-        </>
+                    <LazyMount
+                        className="min-h-0 flex-1"
+                        fallback={
+                            <div className="grid h-full place-items-center">
+                                <div className="h-full w-full animate-pulse bg-stone-900" />
+                            </div>
+                        }
+                    >
+                        <PartBoundary
+                            part="passive tree"
+                            resetKey={planner.allocation}
+                            className="m-4"
+                        >
+                            <PassiveTreeView
+                                editable
+                                classId={planner.classId}
+                                ascendancy={planner.ascendancy}
+                                allocation={planner.allocation}
+                                showSearch
+                                showPointsCounter
+                                onAllocationChange={planner.applyAllocation}
+                                questRewards={planner.allocation?.questRewards}
+                                onQuestRewardsChange={planner.applyQuestRewards}
+                                jewelEditing={jewelEditing}
+                                onClearBuild={planner.clearBuild}
+                                onFullscreenChange={setFullscreen}
+                                notched
+                                actions={
+                                    mode === 'edit' && slug && editToken ? (
+                                        <SavedTreeActions
+                                            planner={planner}
+                                            slug={slug}
+                                            token={editToken}
+                                        />
+                                    ) : (
+                                        <NewTreeActions planner={planner} />
+                                    )
+                                }
+                                banner={
+                                    <>
+                                        {notice}
+                                        {planner.saveError && (
+                                            <p
+                                                role="alert"
+                                                className={`notice notice-bad relative py-2.5 text-[17px] text-blood-lit ${BAR_GUTTER}`}
+                                            >
+                                                {planner.saveError}
+                                            </p>
+                                        )}
+                                    </>
+                                }
+                                frameToken={planner.frameToken}
+                                className="h-full"
+                            />
+                        </PartBoundary>
+                    </LazyMount>
+                </div>
+
+                {jewelEditor}
+            </ModsProvider>
+        </ReferencesProvider>
     );
 }

@@ -94,9 +94,12 @@ function JewelIcons({ allocation, build, onChange }: TreeJewelListProps) {
                                             )) ??
                                         undefined
                                     }
-                                    details={
+                                    details={(advanced) => (
                                         <>
-                                            <JewelDetails jewel={jewel} />
+                                            <JewelDetails
+                                                jewel={jewel}
+                                                advanced={advanced}
+                                            />
                                             {/* A tap opens the tooltip, so editing is offered in it. */}
                                             {editable && coarsePointer && (
                                                 <div className="mt-3 flex justify-center">
@@ -106,7 +109,7 @@ function JewelIcons({ allocation, build, onChange }: TreeJewelListProps) {
                                                 </div>
                                             )}
                                         </>
-                                    }
+                                    )}
                                     disabled={jewelEditor !== null}
                                     tabStop={!editable}
                                     className="block"

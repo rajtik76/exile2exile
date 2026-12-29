@@ -11,14 +11,25 @@ import type {
 import { iconKeyFor, questRewardIconKeyFor } from '@poe2-toolkit/tree-react';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { X } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+    lazy,
+    Suspense,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { SocketIcon } from '@/components/build/ItemDisplay';
 import { ModLines, SpriteIcon } from '@/components/build/tooltip';
 import type { ReferenceSprite } from '@/lib/planReferences';
 import { tooltipArtUrl } from '@/lib/tooltipData';
 import { atlasSprite } from '@/lib/tree-atlases';
+import type { TreeJewel } from '@/types/tree';
 import { placeTooltip } from './tooltipPlacement';
+
+// The item's data code is large, and a tree page needs it only once a jewel is shown.
+const JewelCard = lazy(() => import('./JewelCard'));
 
 type AttributePick = 'any' | 'str' | 'dex' | 'int';
 
@@ -199,7 +210,7 @@ export function NodeTooltip({
     pointer: { x: number; y: number };
     stage: HTMLElement | null;
     allocated: boolean;
-    jewel?: JewelInfo;
+    jewel?: TreeJewel;
     anchor?: { x: number; y: number };
     pick?: NodePick;
     /** The cursor tooltip's Alt-hold and pin (tooltip-react's `useTooltipPin`). */
@@ -290,7 +301,7 @@ export function NodeTooltip({
 
     const plannerParts = (
         <>
-            {jewel && <JewelDetails jewel={jewel} />}
+            {jewel && <JewelDetails jewel={jewel} advanced={pin?.frozen} />}
 
             {pick ? (
                 <div className="mt-3 text-center">
@@ -389,8 +400,37 @@ export function NodeTooltip({
     );
 }
 
-/** The jewel a socket holds, under the socket's own lines: its art, name, base and modifiers. */
-export function JewelDetails({ jewel }: { jewel: JewelInfo }) {
+/**
+ * The jewel a socket holds, under the socket's own lines: the tooltip of its item, or its
+ * text alone where the item is not known.
+ */
+export function JewelDetails({
+    jewel,
+    advanced = false,
+}: {
+    jewel: TreeJewel;
+    /** The game's advanced view (Alt held). */
+    advanced?: boolean;
+}) {
+    const text = <JewelText jewel={jewel} />;
+
+    return jewel.item ? (
+        <div className="mt-1.5">
+            <Suspense fallback={text}>
+                <JewelCard
+                    item={jewel.item}
+                    advanced={advanced}
+                    fallback={text}
+                />
+            </Suspense>
+        </div>
+    ) : (
+        text
+    );
+}
+
+/** A jewel known by its text: its art, name, base and modifiers. */
+function JewelText({ jewel }: { jewel: JewelInfo }) {
     return (
         <div className="mt-1.5 text-center">
             {jewel.icon && (

@@ -183,7 +183,7 @@ export default function ReferenceTooltip({
     /** A rune socketed in an item, with the item's slots or `true` for all of them: drawn as the game shows it there. */
     socketed?: boolean | AugmentSocket;
     /** Drawn in the tooltip under its own lines: the jewel of a socket. */
-    details?: React.ReactNode;
+    details?: (advanced: boolean) => React.ReactNode;
     /** False where the trigger holds a button, which takes the focus itself. */
     tabStop?: boolean;
 }) {
@@ -421,7 +421,7 @@ export default function ReferenceTooltip({
                                       }
                             }
                         >
-                            {details}
+                            {details?.(advanced)}
                         </TooltipView>
 
                         {/* A second panel below the card: a wireframe mini-map of the

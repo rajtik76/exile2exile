@@ -59,6 +59,10 @@ vi.mock('@/lib/tooltipData', async () => {
     const header = { left: 'L', middle: 'M', right: 'R' };
     const data = {
         ...fixture.ITEM_TOOLTIP_DATA,
+        strings: {
+            ...fixture.ITEM_TOOLTIP_DATA.strings,
+            ItemDescriptionPassiveJewel: 'Place into a Jewel Socket.',
+        },
         art: {
             ...fixture.ITEM_TOOLTIP_DATA.art,
             passive: {
@@ -77,6 +81,7 @@ vi.mock('@/lib/tooltipData', async () => {
         useTooltipData: () => data,
         useStatDescriptions: () => fixture.NO_STAT_DESCRIPTIONS,
         useBones: () => null,
+        useModLadders: () => null,
         useQualityTypes: () => null,
         useGemScalings: () => null,
     };
@@ -216,11 +221,29 @@ test('a tap opens the tooltip, which offers the editor', async () => {
 
     fireEvent.mouseEnter(icon);
     fireEvent.click(icon);
-    expect(screen.getByText('% increased Fire Damage')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change jewel' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Change jewel' }));
 
     expect(await screen.findByRole('button', { name: 'Done' })).toBeTruthy();
     expect(screen.queryByText('Tree location')).toBeNull();
+});
+
+test("a jewel's tooltip is its item's own", async () => {
+    renderList(allocation([700], { 700: jewel('Rift Prism') }));
+
+    fireEvent.mouseMove(screen.getByText('Rift Prism'));
+
+    // A line only the game's tooltip of the item has.
+    expect(await screen.findByText('Place into a Jewel Socket.')).toBeTruthy();
+});
+
+test('a jewel known by its text alone shows its lines', () => {
+    renderList(
+        allocation([700], { 700: { ...jewel('Rift Prism'), item: undefined } }),
+    );
+    fireEvent.mouseMove(screen.getByText('Rift Prism'));
+
+    expect(screen.getByText('% increased Fire Damage')).toBeTruthy();
 });
