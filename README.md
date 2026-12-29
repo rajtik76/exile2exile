@@ -60,11 +60,11 @@ Building pairs them: by the same name or the same `{1}` mark. The tree page take
 
 ### Path of Building export
 
-A build or a tree goes the other way too: "Export to PoB" gives a code to paste into
-Path of Building 2. Authors have it in both editors, readers on every shared build
-and tree of the current game version. Every phase becomes a loadout of its name;
-notes, the gearing order and the order of notables go to the Notes. What Path of
-Building gets otherwise than the plan has it is listed beside the code.
+A build or a tree goes the other way too: "PoB code" gives a code to paste into Path
+of Building 2. Authors have it in both editors, readers on every shared build and
+tree of the current game version. Every phase becomes a loadout of its name; notes,
+the gearing order and the order of notables go to the Notes. What Path of Building
+gets otherwise than the plan has it is listed beside the code.
 
 ### Loot filter
 

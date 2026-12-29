@@ -47,7 +47,7 @@ export function NewTreeActions({ planner }: { planner: PlannerState }) {
                         label="More for this tree"
                         actions={[
                             {
-                                label: 'Export to PoB',
+                                label: 'PoB code',
                                 run: () => setIsExporting(true),
                             },
                         ]}
@@ -164,7 +164,7 @@ export function SavedTreeActions({
                     ...(planner.snapshot
                         ? [
                               {
-                                  label: 'Export to PoB',
+                                  label: 'PoB code',
                                   run: () => setIsExporting(true),
                               },
                           ]

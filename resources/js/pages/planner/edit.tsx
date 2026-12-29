@@ -14,7 +14,7 @@ import PlanHeader, { PlanNameField } from '@/components/planner/PlanHeader';
 import PlannerEquipment from '@/components/planner/PlannerEquipment';
 import PlannerGems from '@/components/planner/PlannerGems';
 import PlannerTree from '@/components/planner/PlannerTree';
-import PlanTools, { TOOLS_CLASS } from '@/components/planner/PlanTools';
+import PlanTools from '@/components/planner/PlanTools';
 import PobExportTool from '@/components/planner/PobExportTool';
 import PobImportPanel from '@/components/planner/PobImportPanel';
 import PortraitBackdrop from '@/components/planner/PortraitBackdrop';
@@ -46,6 +46,7 @@ import type { SavedPage } from '@/lib/localDraft';
 import type { ModMap } from '@/lib/modLines';
 import { usePhaseEquipment } from '@/lib/phaseEquipment';
 import type { StoredPhaseEquipment } from '@/lib/phaseEquipment';
+import { hasPlannedContent } from '@/lib/planContent';
 import { namedByPhase } from '@/lib/planItems';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
@@ -760,6 +761,7 @@ function PlannerEdit({
                 body: { ...data, gamePatch, phase: activeTabId },
             }}
             hasPhases={mode === 'phases'}
+            isEmpty={!hasPlannedContent(data)}
         />
     );
 
@@ -877,7 +879,7 @@ function PlannerEdit({
                                                 variant="primary"
                                                 disabled={form.processing}
                                                 size="tall"
-                                                className="max-lg:flex-[1.5]"
+                                                className="max-lg:grow"
                                             >
                                                 {form.processing
                                                     ? 'Saving…'
@@ -885,28 +887,23 @@ function PlannerEdit({
                                                       ? 'Save & get link'
                                                       : 'Save changes'}
                                             </Button>
+                                            {exportTool}
                                             <Button
-                                                variant="outline"
                                                 onClick={clearBuild}
                                                 size="tall"
-                                                className="max-lg:flex-1"
+                                                className="px-0 [text-shadow:0_1px_8px_#05080c] max-lg:grow"
                                             >
                                                 New build
                                             </Button>
                                         </>
                                     }
                                     tools={
-                                        slug && editToken ? (
+                                        slug &&
+                                        editToken && (
                                             <PlanTools
                                                 slug={slug}
                                                 token={editToken}
-                                            >
-                                                {exportTool}
-                                            </PlanTools>
-                                        ) : (
-                                            <div className={TOOLS_CLASS}>
-                                                {exportTool}
-                                            </div>
+                                            />
                                         )
                                     }
                                 >

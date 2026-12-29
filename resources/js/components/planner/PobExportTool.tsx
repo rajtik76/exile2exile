@@ -1,26 +1,45 @@
 import { useState } from 'react';
 import PobExportDialog from '@/components/PobExportDialog';
+import Button from '@/components/ui/button';
 import type { PobExportSource } from '@/lib/pobExport';
 
-/** The word that opens the export of a build, in the quiet row of its header. */
+/** The button that opens the export of a build, among the actions of its header. */
 export default function PobExportTool({
     source,
     hasPhases,
+    isEmpty = false,
 }: {
     source: PobExportSource;
     hasPhases: boolean;
+    /** Nothing is planned yet, so there is nothing to export. */
+    isEmpty?: boolean;
 }) {
     const [isOpen, setIsOpen] = useState(false);
 
     return (
         <>
-            <button
-                type="button"
+            <Button
+                variant="outline"
+                size="tall"
+                className="max-lg:grow"
+                disabled={isEmpty}
+                title={isEmpty ? 'Nothing to export yet' : undefined}
                 onClick={() => setIsOpen(true)}
-                className="cursor-pointer text-ember-300 transition-colors duration-[120ms] outline-none hover:text-ember-400 focus-visible:text-ember-400"
             >
-                Export to PoB
-            </button>
+                <svg
+                    aria-hidden
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="size-[0.9em] shrink-0"
+                >
+                    <path d="M8 10 V2 M5 5 L8 2 L11 5 M2.5 9 V13.5 H13.5 V9" />
+                </svg>
+                PoB code
+            </Button>
             {isOpen && (
                 <PobExportDialog
                     noun="build"

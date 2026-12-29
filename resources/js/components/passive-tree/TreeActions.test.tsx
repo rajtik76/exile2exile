@@ -126,7 +126,7 @@ test('a tree with something in it is exported, an empty one has no export', asyn
             planner={planner({ snapshot } as unknown as PlannerState)}
         />,
     );
-    pick('Export to PoB');
+    pick('PoB code');
     await screen.findByDisplayValue('eNrt');
     expect(fetched.mock.calls[0][0]).toBe('/tree/export');
     expect(fetched.mock.calls[0][1].body).toBe(JSON.stringify(snapshot));

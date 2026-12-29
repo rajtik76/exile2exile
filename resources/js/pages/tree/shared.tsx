@@ -167,7 +167,7 @@ export function PobExportButton({ slug }: { slug: string }) {
                 onClick={() => setIsOpen(true)}
                 className="flex-1 @4xl:flex-none @4xl:px-3.5 @6xl:px-5"
             >
-                Export to PoB
+                PoB code
             </Button>
             {isOpen && (
                 <PobExportDialog

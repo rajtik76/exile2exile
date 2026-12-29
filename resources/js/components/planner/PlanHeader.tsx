@@ -109,7 +109,9 @@ export default function PlanHeader({
                     </div>
                 )}
                 {actions && (
-                    <div className="mt-5 flex gap-3 lg:mt-6">{actions}</div>
+                    <div className="mt-5 flex flex-wrap gap-3 lg:mt-6 lg:max-w-[min(640px,48vw)]">
+                        {actions}
+                    </div>
                 )}
                 {tools}
             </header>
