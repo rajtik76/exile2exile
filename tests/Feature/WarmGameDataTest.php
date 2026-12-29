@@ -68,10 +68,13 @@ test('the warm-up command refuses a missing release directory', function () {
     $this->artisan('poe2:warm-game-data', ['--root' => '/nonexistent/release'])->assertFailed();
 });
 
-/** Runs `$read` with room for a request of some 4 MB more than is in use, then puts the limit back. */
+/**
+ * Runs `$read` with room for some 32 MB more than is in use, then puts the limit back. PHP
+ * may take 5 MB at once as it grows its table of classes, so a tighter limit kills the process.
+ */
 function withLittleMemory(Closure $read): mixed
 {
-    $limit = ini_set('memory_limit', (string) (memory_get_usage(true) + 4 * 1024 * 1024));
+    $limit = ini_set('memory_limit', (string) (memory_get_usage(true) + 32 * 1024 * 1024));
 
     try {
         return $read();
@@ -85,7 +88,7 @@ test('a request that finds the cache gone and has no memory to build it leaves t
     Log::spy();
     fakeGameData(files: [
         'resources/poe2/ggpk/gems.json' => ['SkillGemAlpha' => ['name' => 'Alpha', 'kind' => 'active']],
-        'resources/poe2/ggpk/gem_scaling.json' => ['SkillGemAlpha' => ['name' => str_repeat('a', 2 * 1024 * 1024), 'levels' => []]],
+        'resources/poe2/ggpk/gem_scaling.json' => ['SkillGemAlpha' => ['name' => str_repeat('a', 8 * 1024 * 1024), 'levels' => []]],
         'resources/poe2/ggpk/gem_requirements.json' => [],
     ]);
     $resolver = fn (): IconResolver => new IconResolver(app(Repository::class), TreeDataVersion::cacheStamp());
