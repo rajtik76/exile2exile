@@ -76,11 +76,14 @@ export type ItemModSource = (
     | { text: string }
 ) & { marks?: ModMarks };
 
-/** The tooltip mod of a line known only as text: nothing to roll, it shows as written. */
-function textMod(text: string): TooltipMod {
+/**
+ * The tooltip mod of a line known only as text: nothing to roll, it shows as written. The
+ * advanced view groups it by its type: a unique's own mods, or no group for one not known.
+ */
+function textMod(text: string, generationType: string): TooltipMod {
     return {
         name: null,
-        generationType: 'Unique',
+        generationType,
         level: 0,
         stats: text.split('\n'),
         rolls: [],
@@ -100,6 +103,10 @@ function poolOf({
         ...(spawnWeights ? { spawnWeights } : {}),
     };
 }
+
+/** The type of a mod known only as text, by the item it is on. */
+const textModType = (rarity: TooltipRarity | undefined): string =>
+    rarity === 'unique' ? 'Unique' : '';
 
 /** A catalogue mod as tooltip-core reads one: its raw rolls, its keyword-linked lines and its pool. */
 export function tooltipMod(mod: ModInfo): TooltipMod {
@@ -273,7 +280,7 @@ export function itemTooltipSource({
     const keyed = (source: ItemModSource): Exclude<ModEntry, string> => {
         if (!('id' in source)) {
             const key = `text:${source.text}`;
-            mods[key] = textMod(source.text);
+            mods[key] = textMod(source.text, textModType(rarity));
 
             return { id: key };
         }
@@ -341,7 +348,10 @@ export function withTextLines(
         mods: {
             ...source.mods,
             ...Object.fromEntries(
-                lines.map(({ text }) => [`text:${text}`, textMod(text)]),
+                lines.map(({ text }) => [
+                    `text:${text}`,
+                    textMod(text, textModType(source.rarity)),
+                ]),
             ),
         },
         explicits: [...(source.explicits ?? []), ...entries],
@@ -540,7 +550,10 @@ export function withRawValues(
 
         // By the mod, not by the line: mods of two pools can read the same.
         const key = `text:${id}`;
-        mods[key] = { ...textMod(shown.text), ...poolOf(mods[id]) };
+        mods[key] = {
+            ...textMod(shown.text, mods[id].generationType),
+            ...poolOf(mods[id]),
+        };
 
         return Object.keys(marks).length > 0 ? { ...marks, id: key } : key;
     });

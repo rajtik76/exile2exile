@@ -15,6 +15,7 @@ import {
     withQualityType,
     withRawValues,
 } from '@/lib/itemTooltip';
+import type { ItemModSource } from '@/lib/itemTooltip';
 import type { ModInfo } from '@/lib/modLines';
 
 function mod(overrides: Partial<ModInfo>): ModInfo {
@@ -345,6 +346,52 @@ test('lines that read the same keep their own desecrated mark', () => {
     ]) {
         expect(bandsOf(mods, 99).bands).toEqual(['Purple', 'Green']);
     }
+});
+
+test('the advanced view labels a mod shown as text by its own type, one not known only on a unique', () => {
+    const labelsOf = (rarity: 'rare' | 'unique', explicits: ItemModSource[]) =>
+        buildTooltip(
+            {
+                kind: 'item',
+                ...withRawValues(
+                    itemTooltipSource({
+                        name: 'Vaal Cuirass',
+                        item: UNKNOWN_ITEM,
+                        rarity,
+                        implicits: [],
+                        explicits,
+                    }),
+                    DESCRIPTIONS,
+                ),
+                descriptions: DESCRIPTIONS,
+                advanced: true,
+            },
+            {
+                ...ITEM_TOOLTIP_DATA,
+                strings: {
+                    ...ITEM_TOOLTIP_DATA.strings,
+                    UnifiedCraftingCategoryImplicit: 'Implicit',
+                    UnifiedCraftingCategoryPrefix: 'Prefix',
+                    UnifiedCraftingCategorySuffix: 'Suffix',
+                    ItemDisplayStringUnique: 'Unique',
+                },
+            },
+        )
+            .sections.flat(2)
+            .flatMap((span) => (span.edge && span.text ? [span.text] : []));
+    const pastRange = planModSources(
+        [planned(life, '+99 to maximum Life', [99])],
+        { Life1: life },
+    );
+
+    expect(labelsOf('rare', pastRange)).toEqual([
+        life.type === 'prefix' ? 'Prefix' : 'Suffix',
+    ]);
+    expect(labelsOf('rare', textSources(['Odd line']))).toEqual([]);
+    expect(labelsOf('unique', textSources(['Odd line']))).toEqual([
+        'Unique',
+        'U',
+    ]);
 });
 
 test('only Fists of Stone go by the level of who wears them', () => {
