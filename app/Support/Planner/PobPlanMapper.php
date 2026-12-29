@@ -558,11 +558,18 @@ final class PobPlanMapper
         // A unique pair of gloves on the base a Martial Artist's gloves turn into.
         $wornAs = $isUnique && $isTransformed ? $item->baseType : null;
         $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id'], $wornAs) : null;
-        $uniqueRecords = $definition === null ? [] : $this->icons->uniqueModRecords($definition);
+        $vaalLines = $definition !== null && $this->icons->takesVaalMods($base['id']) ? $item->vaalLines : [];
+        $uniqueRecords = $definition === null ? [] : [...$this->icons->uniqueModRecords($definition), ...($vaalLines === [] ? [] : $this->icons->vaalMods($wornAs !== null))];
         $raised = $this->magnitudes($item, $uniqueRecords);
         $uniqueImplicits = array_values(array_filter(array_column($definition['implicits'] ?? [], 'id'), is_string(...)));
         $asRolled = static fn (string $line): string => $raised->rolledLine($line, $uniqueRecords, $uniqueImplicits);
-        $mods = array_map($asRolled, $item->mods);
+        // What a Vaal Cultivation Orb put on it, told by its text: its own modifiers are read off the rest.
+        ['mods' => $vaal, 'lines' => $mods] = $this->uniqueMatcher->vaalMods(
+            $base['id'] ?? '',
+            array_map($asRolled, $item->mods),
+            array_combine(array_map($asRolled, array_keys($vaalLines)), $vaalLines),
+            $wornAs,
+        );
         // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant) as its
         // definition's options, so the planner shows the lines the build has.
         $picks = $definition !== null
@@ -575,8 +582,15 @@ final class PobPlanMapper
         // A line no mod of its definition shows (a corrupted roll, a unique with no
         // definition) stays on the item as text.
         $uniqueMods = $definition !== null
-            ? $this->uniqueMatcher->match($base['id'], $picks, $mods, clamp: false, marks: self::marksOf($item->marks, $asRolled), wornAs: $wornAs)
+            ? $this->uniqueMatcher->match($base['id'], $picks, $mods, clamp: false, marks: self::marksOf($item->marks, $asRolled), wornAs: $wornAs, vaal: $vaal)
             : ['mods' => [], 'unmatched' => $item->mods, 'absent' => []];
+        // A Martial Artist's gloves have the lines of another definition, by other ids: what they
+        // lack is told where a Vaal Cultivation Orb replaced it.
+        $absent = match (true) {
+            $wornAs === null => $uniqueMods['absent'],
+            $vaal === [] => [],
+            default => array_values(array_filter(array_map(static fn (string $id): ?string => $uniqueRecords[$id]['transformedFrom'] ?? null, $uniqueMods['absent']))),
+        };
         // What the data does not know of them stays on the item as text too.
         $enchants = $this->enchantMatcher->match($item->enchants, $this->icons->itemTags($item->baseType));
         $marks = $isUnique ? self::marksOf($item->marks, $asRolled) : $item->marks;
@@ -601,8 +615,7 @@ final class PobPlanMapper
             'baseVariant' => $baseVariant,
             ...($onBase && ($skill = $this->chosenSkill($base['id'], $baseVariant, $item->mods)) !== null ? ['grantedSkill' => $skill] : []),
             ...($base !== null && ($levels = $this->grantedLevels($item->mods)) !== [] ? ['grantedLevels' => $levels] : []),
-            // A Martial Artist's gloves have the lines of another definition, by other ids.
-            ...($uniqueMods['absent'] !== [] && $wornAs === null ? ['absentLines' => $uniqueMods['absent']] : []),
+            ...($absent !== [] ? ['absentLines' => $absent] : []),
             // Its base's implicits as rolled; a unique's are among its own mods.
             'implicits' => $implicits,
             // A unique's own name equals the reference it resolves through (the game's
@@ -629,7 +642,7 @@ final class PobPlanMapper
             'mirrored' => $item->mirrored,
             'foil' => $item->foil,
             'qualityType' => $item->qualityKind === null ? null : $this->icons->enchants()->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType)),
-            'uniqueMods' => $wornAs === null
+            'uniqueMods' => $absent !== [] || $wornAs === null
                 ? array_values(array_filter($uniqueMods['mods'], static fn (array $mod): bool => ! in_array($mod['id'], $uniqueMods['absent'], true)))
                 : $uniqueMods['mods'],
             'picks' => $picks,

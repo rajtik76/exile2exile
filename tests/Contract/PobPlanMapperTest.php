@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Pob\Data\BuildSnapshot;
+use App\Pob\Data\EquippedItem;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\PobImport;
@@ -951,3 +953,15 @@ test('an item is told without the lines of its unique it does not have', functio
     expect(implode("\n", TreeJewelText::lines($item, $icons)))->toContain('to Chaos Resistance')
         ->and(implode("\n", TreeJewelText::lines([...$item, 'absentLines' => ['UniqueChaosResist15']], $icons)))->not->toContain('to Chaos Resistance');
 });
+
+it('keeps a tree jewel whose option a Vaal modifier replaced, and leaves one of an unknown line as text', function (array $lines, array $vaal, ?array $ids) {
+    $jewel = new EquippedItem(slot: 'Jewel', rarity: 'UNIQUE', name: 'Flesh Crucible', baseType: 'Diamond', itemLevel: 82, implicitsCount: 0, mods: $lines, corrupted: true, vaalLines: $vaal);
+    $snapshot = new BuildSnapshot(level: 1, class: '', ascendancy: null, classId: 0, treeVersion: '', passiveNodes: [], skillGroups: [], items: [], jewelItems: [0 => $jewel]);
+    $item = app(PobPlanMapper::class)->treeJewels($snapshot)[0]['item'] ?? null;
+
+    expect($item === null ? null : array_column($item['uniqueMods'], 'id'))->toBe($ids);
+})->with([
+    'replaced' => [['20% less Damage', 'Whispers of Doom'], ['20% less Damage' => '(10-20)% less Damage'], ['UniqueMutatedVaalVivisectionPriceDamage']],
+    'its own' => [['20% less Damage', 'Whispers of Doom'], [], ['UniqueVivisectionPriceDamage1']],
+    'an unknown keystone beside it' => [['20% less Damage', 'Not A Keystone'], ['20% less Damage' => '(10-20)% less Damage'], null],
+]);

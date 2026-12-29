@@ -163,7 +163,7 @@ class PlannerReferenceController extends Controller
     {
         $validated = $request->validate([
             'refs' => ['array', 'max:'.self::MAX_RESOLVED],
-            'refs.*.type' => ['required', 'string', 'in:gem,rune,unique,base,notable,enchant,passive'],
+            'refs.*.type' => ['required', 'string', 'in:gem,rune,unique,base,notable,enchant,vaalMod,passive'],
             'refs.*.id' => ['required', 'string', 'max:120'],
         ]);
 

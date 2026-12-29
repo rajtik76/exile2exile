@@ -27,6 +27,7 @@ final readonly class EquippedItem
      * @param  array{str: int, dex: int, int: int}|null  $baseRequirements  The attributes the text says its base requires.
      * @param  bool  $magnitudesApplied  Whether its lines show their rolls raised by its modifiers of modifiers ("increased Explicit Resistance Modifier magnitudes").
      * @param  array<string, array{tags: list<string>, type: 'prefix'|'suffix'|null}>|null  $lineTags  What its text says each line is of, by the line: the modifier's tags, by which a Catalyst raises it, and whether it is a prefix or a suffix. Only of lines it says it of; null for a text that says it of none.
+     * @param  array<string, string>  $vaalLines  Its lines the text says a Vaal Cultivation Orb put on it, by the line, each with the ranges it is written with where the text gives them.
      */
     public function __construct(
         public string $slot,
@@ -63,6 +64,7 @@ final readonly class EquippedItem
         public ?array $baseRequirements = null,
         public bool $magnitudesApplied = false,
         public ?array $lineTags = null,
+        public array $vaalLines = [],
     ) {}
 
     /**

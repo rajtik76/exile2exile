@@ -17,6 +17,7 @@ import {
     useQualityTypes,
     useStatDescriptions,
 } from '@/lib/tooltipData';
+import { itemReference } from '@/lib/uniqueItems';
 import { paste } from '@/routes/planner/items';
 import type { ItemPlan } from '@/types/planner';
 
@@ -121,7 +122,7 @@ export default function GameItemPaste({
                 ? ['This item cannot be checked against the game data.']
                 : []),
             ...problemMessages(problems ?? [], {
-                ...Object.values(pasted.references)[0]?.uniqueMods,
+                ...itemReference(item, pasted.references)?.uniqueMods,
                 ...allMods,
             }),
         ];

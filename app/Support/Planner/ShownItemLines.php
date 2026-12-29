@@ -70,11 +70,12 @@ final readonly class ShownItemLines
     private function magnitudes(array $item): ModMagnitudes
     {
         $isUnique = ($item['base']['type'] ?? null) === 'unique';
+        $definition = $this->icons->itemDefinition($item);
         $lines = array_merge([], ...array_map(static fn (array $stat): array => explode("\n", $stat['text']), $item['stats']));
 
         return ModMagnitudes::of(
             $isUnique ? [...$lines, ...$this->lines->uniqueExplicits($item)] : $lines,
-            [...($isUnique ? $this->icons->resolveReference('unique', $item['base']['id'])['uniqueMods'] ?? [] : []), ...$this->mods->raising()],
+            [...($definition === null ? [] : $this->icons->uniqueModRecords($definition)), ...$this->mods->raising()],
             $this->icons->enchants()->qualityTypes()[$item['qualityType'] ?? ''] ?? null,
             $item['props']['quality'] ?? 0,
         );

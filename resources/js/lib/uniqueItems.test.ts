@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import { CARESS } from '@/components/planner/transformedGloves.fixture';
+import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import {
+    itemReference,
     rawValues,
     shownValues,
     transformedBases,
@@ -160,4 +162,91 @@ test('a unique is without the lines of its definition the item lacks', () => {
 
     expect(uniqueRows(fixedVest([40]), FIXED)).toHaveLength(1);
     expect(uniqueRows(item, FIXED)).toEqual([]);
+});
+
+/** A mod of one roll, as the server resolves it for a unique. */
+function rolled(text: string, min: number, max: number, tagIds: string[] = []) {
+    return {
+        name: null,
+        generationType: 'Unique',
+        level: 1,
+        stats: [text],
+        rolls: [{ stat: text, min, max }],
+        tagIds,
+    };
+}
+
+/** A Vaal unique of three modifiers, and what a Vaal Cultivation Orb may put on it. */
+const TETHER: PlanReference = {
+    ...FIXED,
+    id: 'Tether',
+    name: 'Tether',
+    definition: {
+        unique: 'Tether',
+        base: 'Strider Vest',
+        explicits: [{ id: 'Life' }, { id: 'Mana' }, { id: 'Spirit' }],
+    },
+    uniqueMods: {
+        Life: rolled('+(10-20) to maximum Life', 10, 20),
+        Mana: rolled('+(10-20) to maximum Mana', 10, 20),
+        Spirit: rolled('+(10-20) to Spirit', 10, 20),
+    },
+};
+const TETHER_MAP = {
+    [refKey('unique', 'Tether')]: TETHER,
+    ...Object.fromEntries(
+        ['UniqueMutatedVaalArmour', 'UniqueMutatedVaalEvasion'].map((id) => [
+            refKey('vaalMod', id),
+            {
+                type: 'vaalMod' as const,
+                id,
+                name: id,
+                vaalMod: rolled(`+(50-60) to ${id}`, 50, 60, [
+                    'mutatedunique_vaal',
+                ]),
+            },
+        ]),
+    ),
+};
+
+function tether(ids: string[], absentLines: string[]): ItemPlan {
+    return {
+        ...fixedVest([]),
+        base: { type: 'unique', id: 'Tether' },
+        corrupted: true,
+        absentLines,
+        uniqueMods: ids.map((id) => ({
+            id,
+            values: [id.includes('Vaal') ? 55 : 15],
+        })),
+    };
+}
+
+test.each([
+    [['UniqueMutatedVaalArmour', 'Mana', 'Spirit'], ['Life']],
+    [['Life', 'UniqueMutatedVaalArmour', 'Spirit'], ['Mana']],
+    [
+        ['UniqueMutatedVaalArmour', 'UniqueMutatedVaalEvasion', 'Spirit'],
+        ['Life', 'Mana'],
+    ],
+])('Vaal modifiers are where the item has them: %j', (ids, absentLines) => {
+    const item = tether(ids, absentLines);
+    const reference = itemReference(item, TETHER_MAP);
+    const instance = uniqueInstance(item, uniqueData(reference, {}, item)!);
+
+    expect(instance?.explicits).toEqual(item.uniqueMods);
+    expect(uniqueRows(item, reference).map((row) => row.id)).toEqual(ids);
+});
+
+test('a Vaal modifier not loaded yet leaves the rest of its unique', () => {
+    const item = tether(
+        ['UniqueMutatedVaalArmour', 'Mana', 'Spirit'],
+        ['Life'],
+    );
+
+    expect(
+        uniqueInstance(item, uniqueData(TETHER, {}, item)!)?.explicits?.map(
+            ({ id }) => id,
+        ),
+    ).toEqual(['Mana', 'Spirit']);
 });

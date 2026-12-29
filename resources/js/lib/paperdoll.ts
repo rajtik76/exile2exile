@@ -40,7 +40,7 @@ import type {
     ReferenceItemBase,
     ReferenceMap,
 } from '@/lib/planReferences';
-import { uniqueData, uniqueInstance } from '@/lib/uniqueItems';
+import { itemReference, uniqueData, uniqueInstance } from '@/lib/uniqueItems';
 import type { ItemPlan, JewelPlan } from '@/types/planner';
 
 /**
@@ -142,9 +142,7 @@ export function instanceNames(
     item: ItemPlan,
     map: ReferenceMap,
 ): { base: string; unique?: string; reference: PlanReference } | null {
-    const reference = item.base
-        ? map[refKey(item.base.type, item.base.id)]
-        : undefined;
+    const reference = itemReference(item, map);
 
     if (!reference || !item.base) {
         return null;
@@ -320,7 +318,7 @@ function ownInstance(
         const data = uniqueData(
             names.reference,
             equipmentData([item], map, mods).augments,
-            item.absentLines,
+            item,
         );
         const instance = data ? uniqueInstance(item, data, sockets) : null;
 

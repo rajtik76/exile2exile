@@ -172,7 +172,11 @@ export function itemProblems(
         return problems;
     } catch (error) {
         if (error instanceof ItemPartsError) {
-            return error.problems;
+            // A real item from before a change of its unique lacks more than was replaced.
+            return error.problems.filter(
+                ({ problem }) =>
+                    problem !== 'missing' || !item.absentLines?.length,
+            );
         }
 
         throw error;
@@ -246,6 +250,7 @@ const PROBLEMS: Record<string, string> = {
     'not-rare': 'needs a rare item',
     'not-unique': 'needs a unique item',
     'not-corrupted': 'needs a corrupted item',
+    missing: 'is missing from this unique',
     'not-enchant': 'is no enchantment',
     'not-fracturable': 'cannot be fractured',
     'not-explicit': 'cannot be marked',

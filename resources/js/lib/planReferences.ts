@@ -38,7 +38,9 @@ export type RefType =
     | 'base'
     // What an item's enchantments name: the mod, and the passive one instils.
     | 'enchant'
-    | 'passive';
+    | 'passive'
+    // What a Vaal Cultivation Orb put on a unique.
+    | 'vaalMod';
 
 export interface PlanReference {
     type: RefType;
@@ -75,6 +77,8 @@ export interface PlanReference {
     passives?: Record<number, TooltipPassive>;
     /** An enchantment's mod, as mod-extractor writes it. */
     enchant?: UniqueModRecord;
+    /** A Vaal modifier's mod, as mod-extractor writes it. */
+    vaalMod?: UniqueModRecord;
     /** The gems a unique's definition's skill lines name, by gem-extractor's key. */
     gems?: Record<string, TooltipSkillGem>;
     /** The bases a unique's options put it on (its definition's first), as tooltip-core and item-core read them. */
@@ -145,7 +149,7 @@ export interface PlanReference {
 /** What item-core and the paper doll read of a base beside its tooltip, as the server's `ItemCatalog::coreFields` gives it. */
 export type ReferenceItemBase = Omit<
     CoreBase & DollItem,
-    'implicits' | 'icon' | 'twoHanded'
+    'implicits' | 'icon' | 'twoHanded' | 'origin'
 > & {
     twoHanded: boolean;
     rarities: ItemRarity[] | null;

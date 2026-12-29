@@ -55,10 +55,10 @@ final class TreeJewelText
             return [];
         }
 
-        $unique = ($item['base']['type'] ?? null) === 'unique' ? $icons->resolveReference('unique', $item['base']['id']) : null;
+        $definition = $icons->itemDefinition($item);
+        $mods = $definition === null ? [] : $icons->uniqueModRecords($definition);
         $rolled = RolledMods::of([['jewel' => $item]], $icons);
         $modLines = static fn (array $line, array $mod): array => isset($line['shown']) ? [$line['shown']] : $rolled->lines($line, $mod, $item);
-        [$definition, $mods] = [$unique['definition'] ?? null, $unique['uniqueMods'] ?? []];
 
         // No jewel grants a skill: no gem to name.
         return array_merge([], ...array_map(static fn (string $lines): array => explode("\n", $lines), [

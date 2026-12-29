@@ -20,6 +20,7 @@ import type {
     UniqueDefinition,
     UniqueModLine as DefinitionLine,
 } from '@poe2-toolkit/item-core';
+import { isVaalUnique } from '@poe2-toolkit/mod-extractor/rolls';
 import type {
     ItemInstanceData,
     TooltipAugment,
@@ -28,6 +29,7 @@ import type {
 import { reportCaught } from '@/lib/errorReport';
 import { itemEnchants } from '@/lib/itemTooltip';
 import { marksOf } from '@/lib/modMarks';
+import { refKey } from '@/lib/planReferences';
 import type {
     PlanReference,
     ReferenceMap,
@@ -45,6 +47,74 @@ export type UniqueData = ItemInstanceData & {
 
 /** Matches a `(min-max)` range, decimal-capable. */
 const RANGE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
+
+/** How the id of every Vaal modifier reads: what a page asks for them by, before it has the data. */
+const VAAL_ID = 'UniqueMutatedVaal';
+
+/** The ids of the modifiers a Vaal Cultivation Orb put on an item. */
+export function vaalModIds(item: Pick<ItemPlan, 'uniqueMods'>): string[] {
+    return item.uniqueMods.flatMap(({ id }) =>
+        id.includes(VAAL_ID) ? [id] : [],
+    );
+}
+
+/** An item's base or unique by the map, a unique's with the Vaal modifiers the item has among its mods. */
+export function itemReference(
+    item: ItemPlan,
+    map: ReferenceMap,
+): PlanReference | undefined {
+    const reference = item.base
+        ? map[refKey(item.base.type, item.base.id)]
+        : undefined;
+    const vaal = vaalModIds(item).flatMap((id) => {
+        const mod = map[refKey('vaalMod', id)]?.vaalMod;
+
+        return mod ? [[id, mod] as const] : [];
+    });
+
+    return reference && vaal.length > 0
+        ? {
+              ...reference,
+              uniqueMods: {
+                  ...reference.uniqueMods,
+                  ...Object.fromEntries(vaal),
+              },
+          }
+        : reference;
+}
+
+/**
+ * A definition's explicits with the Vaal modifiers of the item among them, each after the
+ * modifier the plan has before it.
+ */
+function withVaalLines(
+    explicits: readonly DefinitionLine[],
+    itemMods: readonly ItemMod[],
+    mods: Readonly<Record<string, UniqueModRecord>>,
+): DefinitionLine[] {
+    const lines = [...explicits];
+
+    itemMods.forEach(({ id }, index) => {
+        const mod = mods[id];
+
+        if (
+            !mod ||
+            !isVaalUnique(mod) ||
+            lines.some((line) => line.id === id)
+        ) {
+            return;
+        }
+
+        const previous = itemMods[index - 1]?.id;
+        const after = lines.findLastIndex(
+            (line) => previous !== undefined && line.id === previous,
+        );
+
+        lines.splice(after + 1, 0, { id });
+    });
+
+    return lines;
+}
 
 /** The picks its definition offers: each kept where its choice has that option. */
 export function validPicks(
@@ -70,13 +140,17 @@ export function validPicks(
 /**
  * The data of a unique reference: the bases its options put it on, its own entry (its
  * flavour), the mods its definition names, the gems its skill lines name, the definition
- * itself without the lines the item lacks (`absentLines`), and the augments in its sockets.
+ * itself without the lines the item lacks (`absentLines`) and with those of its Vaal modifiers,
+ * and the augments in its sockets.
  * Null for a unique without a definition.
  */
 export function uniqueData(
     reference: PlanReference | undefined,
     augments: Record<string, TooltipAugment & Partial<CoreAugment>> = {},
-    absentLines: readonly string[] = [],
+    {
+        absentLines = [],
+        uniqueMods = [],
+    }: Partial<Pick<ItemPlan, 'absentLines' | 'uniqueMods'>> = {},
 ): UniqueData | null {
     const whole = reference?.definition;
 
@@ -86,15 +160,23 @@ export function uniqueData(
 
     const present = (line: DefinitionLine) =>
         !absentLines.includes(line.id ?? line.text ?? '');
+    const mods = reference.uniqueMods ?? {};
+    const hasVaal = uniqueMods.some(
+        ({ id }) => mods[id] && isVaalUnique(mods[id]),
+    );
     const definition =
-        absentLines.length === 0
+        absentLines.length === 0 && !hasVaal
             ? whole
             : {
                   ...whole,
                   ...(whole.implicits
                       ? { implicits: whole.implicits.filter(present) }
                       : {}),
-                  explicits: whole.explicits.filter(present),
+                  explicits: withVaalLines(
+                      whole.explicits.filter(present),
+                      uniqueMods,
+                      mods,
+                  ),
               };
 
     const items = { ...(reference.baseItems ?? {}) } as Record<
@@ -117,7 +199,7 @@ export function uniqueData(
         items,
         // An augment from data without its slots goes in no socket: item-core says so.
         augments: augments as Record<string, TooltipAugment & CoreAugment>,
-        mods: reference.uniqueMods ?? {},
+        mods,
         gems: reference.gems ?? {},
         passives: reference.passives ?? {},
         uniques: [definition],
@@ -464,7 +546,7 @@ export function uniqueRows(
     item: ItemPlan,
     reference: PlanReference | undefined,
 ): UniqueRow[] {
-    const data = uniqueData(reference, {}, item.absentLines);
+    const data = uniqueData(reference, {}, item);
     const instance = data ? uniqueInstance(item, data) : null;
 
     if (!data || !instance) {

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\Matching;
 
+use App\Pob\Data\EquippedItem;
 use App\Pob\GameData\PickedRollLines;
 use App\Pob\GameData\RolledStatLines;
 use App\Pob\GameData\UniqueCatalog;
+use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\UniqueModLine;
 use App\Support\Planner\ModMarks;
@@ -26,6 +28,7 @@ use App\Support\Planner\PlanItemSchema;
  * minute).
  *
  * @phpstan-type ModRoll array{min: int|float, max: int|float, displayMin: int|float|null, displayMax: int|float|null}
+ * @phpstan-type VaalMod array{id: string, values: list<int|float>, preceding: list<string>}
  * @phpstan-type MatchedMod array{id: string, record: array<string, mixed>, rolls: list<ModRoll>, values: list<int|float>, shown: list<int>, lines: list<string>}
  */
 final readonly class UniqueModMatcher
@@ -39,9 +42,10 @@ final readonly class UniqueModMatcher
      *                       an older version) or kept as shown (a real item's)
      * @param  ?string  $wornAs  the base a Martial Artist's gloves turned into, null for an item on its own
      * @param  array<string, list<list<string>>>  $marks  the marks the item's text gives its lines (see {@see ModMarks})
+     * @param  list<VaalMod>  $vaal  the item's Vaal modifiers, whose lines are not among `$rawLines` (see {@see vaalMods})
      * @return array{mods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, unmatched: list<string>, absent: list<string>}
      */
-    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = [], ?string $wornAs = null): array
+    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = [], ?string $wornAs = null, array $vaal = []): array
     {
         $definition = $this->icons->uniqueDefinition($unique, $wornAs);
 
@@ -59,14 +63,104 @@ final readonly class UniqueModMatcher
         // lines: a plan keeps values by the mod's id, so one's would be the other's too.
         $times = array_count_values(array_filter(array_column($modLines, 'id'), is_string(...)));
 
+        $own = array_values(array_filter($result['mods'], static fn (array $mod): bool => $times[$mod['id']] === 1));
+
         return [
-            'mods' => array_map(static function (array $mod) use (&$marks): array {
+            'mods' => self::withVaal(array_map(static function (array $mod) use (&$marks): array {
                 return ['id' => $mod['id'], 'values' => $mod['values'], ...ModMarks::takeOfLines($marks, $mod['lines'])];
-            }, array_values(array_filter($result['mods'], static fn (array $mod): bool => $times[$mod['id']] === 1))),
+            }, $own), array_column($own, 'lines'), $vaal),
             'unmatched' => $result['unmatched'],
             // An item none of whose lines are the unique's says nothing of which it lacks.
-            'absent' => count($result['unmatched']) === count($lines) ? [] : $result['absent'],
+            'absent' => count($result['unmatched']) === count($lines) && $vaal === [] ? [] : $result['absent'],
         ];
+    }
+
+    /**
+     * A unique's own mods with its Vaal ones among them, each after the mod whose line is the
+     * nearest above its own.
+     *
+     * @param  list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>  $mods
+     * @param  list<list<string>>  $lines  the lines each of them was read off
+     * @param  list<VaalMod>  $vaal
+     * @return list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>
+     */
+    private static function withVaal(array $mods, array $lines, array $vaal): array
+    {
+        foreach ($vaal as ['id' => $id, 'values' => $values, 'preceding' => $preceding]) {
+            $places = array_filter(array_map(static fn (array $of): ?int => array_find_key(array_reverse($preceding, true), static fn (string $line): bool => in_array($line, $of, true)), $lines), is_int(...));
+            $at = $places === [] ? 0 : array_search(max($places), $places, true) + 1;
+
+            array_splice($mods, $at, 0, [['id' => $id, 'values' => $values]]);
+            array_splice($lines, $at, 0, [["vaal:{$id}"]]);
+        }
+
+        return $mods;
+    }
+
+    /**
+     * The modifiers a Vaal Cultivation Orb put on an item, by the lines its text says are
+     * theirs, and the item's other lines. Several are worded alike: the one with the ranges
+     * the text gives, else the first whose range the line is in. A line none is worded as is
+     * left among the others, as is one an option of the unique's own brings.
+     *
+     * @param  list<string>  $rawLines
+     * @param  array<string, string>  $vaalLines  see {@see EquippedItem::$vaalLines}
+     * @return array{mods: list<VaalMod>, lines: list<string>}
+     */
+    public function vaalMods(string $unique, array $rawLines, array $vaalLines, ?string $wornAs = null): array
+    {
+        $marked = array_filter($rawLines, static fn (string $line): bool => isset($vaalLines[$line]));
+
+        if ($marked === []) {
+            return ['mods' => [], 'lines' => $rawLines];
+        }
+
+        $records = array_diff_key($this->icons->vaalMods($wornAs !== null), array_flip(UniqueModCatalog::idsOf($this->icons->uniqueDefinition($unique, $wornAs) ?? [])));
+        // One of more lines first: a line of it may be all another has.
+        uasort($records, static fn (array $a, array $b): int => count(self::statLines($b)) <=> count(self::statLines($a)));
+        $found = [];
+
+        foreach (['written', 'inRange', 'worded'] as $by) {
+            foreach ($records as $id => $record) {
+                if ($marked === [] || isset($found[$id])) {
+                    continue;
+                }
+
+                // Path of Building may word a roll of either sign the other way around.
+                $isWritten = array_all(self::statLines($record), static fn (string $line): bool => array_intersect([$line, strtr($line, UniqueModLine::ANTONYMS)], $vaalLines) !== []);
+                $result = $by === 'written' && ! $isWritten ? null : $this->matchLines([['id' => $id]], [$id => $record], $marked, clamp: false);
+                $mod = $result['mods'][0] ?? null;
+
+                if ($mod === null || ! $mod['shown'] || count($mod['lines']) !== count(self::statLines($record))
+                    || ($by !== 'worded' && ! array_all(self::rolls($record, null), static fn (array $roll, int $index): bool => self::within($roll, $mod['values'][$index])))) {
+                    continue;
+                }
+
+                $lines = [];
+
+                foreach ($mod['lines'] as $line) {
+                    $lines[] = $index = (int) array_search($line, $marked, true);
+                    unset($marked[$index]);
+                }
+
+                $found[$id] = ['at' => min([PHP_INT_MAX, ...$lines]), 'lines' => $lines, 'values' => $mod['values']];
+            }
+        }
+
+        uasort($found, static fn (array $a, array $b): int => $a['at'] <=> $b['at']);
+        $own = array_diff_key($rawLines, array_flip(array_merge([], ...array_column($found, 'lines'))));
+        $mods = [];
+        $earlier = [];
+
+        foreach ($found as $id => $mod) {
+            // The Vaal ones above it count too, by a name no line has.
+            $above = $earlier + array_filter($own, static fn (int $index): bool => $index < $mod['at'], ARRAY_FILTER_USE_KEY);
+            ksort($above);
+            $mods[] = ['id' => (string) $id, 'values' => $mod['values'], 'preceding' => array_values($above)];
+            $earlier[$mod['at']] = "vaal:{$id}";
+        }
+
+        return ['mods' => $mods, 'lines' => array_values($own)];
     }
 
     /**
@@ -435,7 +529,8 @@ final readonly class UniqueModMatcher
     }
 
     /**
-     * Whether a unique has a line by the first option of a choice none was picked for.
+     * Whether a unique has a line by the first option of a choice none was picked for. One a
+     * Vaal modifier replaced is none it has.
      *
      * @param  array<string, mixed>  $item  see {@see PlanItemSchema::canonicalItem()}
      */
@@ -443,10 +538,18 @@ final readonly class UniqueModMatcher
     {
         $definition = ($item['base']['type'] ?? null) === 'unique' ? $this->icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null) : null;
 
-        return $definition !== null && array_any(
+        if ($definition === null) {
+            return false;
+        }
+
+        $open = array_filter(
             [...UniqueCatalog::activeLines($definition, 'implicits', $item['picks']), ...UniqueCatalog::activeLines($definition, 'explicits', $item['picks'])],
             static fn (array $line): bool => array_diff_key($line['when'] ?? [], $item['picks']) !== [],
         );
+        $absent = $item['absentLines'] ?? [];
+        $vaal = array_diff(UniqueModCatalog::idsOf($this->icons->itemDefinition($item) ?? []), UniqueModCatalog::idsOf($definition));
+
+        return count($open) > count($vaal) || array_any($open, static fn (array $line): bool => ! in_array(UniqueCatalog::lineKey($line), $absent, true));
     }
 
     /**

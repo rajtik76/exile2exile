@@ -94,11 +94,11 @@ final readonly class ItemLines
     private function uniqueLines(array $item, string $kind, ?Closure $word): array
     {
         $unique = $this->icons->resolveReference('unique', $item['base']['id']);
-        $definition = $unique === null ? null : $this->icons->uniqueDefinition($unique['id'], $item['wornAs'] ?? null);
+        $definition = $unique === null ? null : $this->icons->itemDefinition($item);
 
         return UniqueLines::text(
             $definition,
-            $unique['uniqueMods'] ?? [],
+            $definition === null ? [] : $this->icons->uniqueModRecords($definition),
             $unique['gems'] ?? [],
             $kind,
             $item['picks'],

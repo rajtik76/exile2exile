@@ -71,6 +71,7 @@ final readonly class GameItemText
         $explicits = null;
         $marks = [];
         $lineTags = null;
+        $vaalLines = [];
         $afterItemLevel = false;
 
         foreach ($sections as $section) {
@@ -88,11 +89,13 @@ final readonly class GameItemText
             $headed = null;
             $headerTags = null;
             $headerMarks = [];
+            $isVaal = false;
 
             foreach (self::withoutReminders($section) as $line) {
                 if (str_starts_with($line, '{')) {
                     $headed = self::headerSource($line);
                     $headerTags = self::headerTags($line);
+                    $isVaal = str_contains($line, 'Vaal Unique Modifier');
                     $headerMarks = array_values(array_filter(ModMarks::KINDS, static fn (string $kind): bool => str_contains($line, ucfirst($kind).' ')));
                 }
 
@@ -107,6 +110,10 @@ final readonly class GameItemText
 
                 if ($headerTags !== null) {
                     $lineTags[$text] = $headerTags;
+                }
+
+                if ($isVaal) {
+                    $vaalLines[$text] = self::rangedLine($line);
                 }
 
                 if ($source === 'implicit') {
@@ -155,6 +162,7 @@ final readonly class GameItemText
             marks: $marks,
             magnitudesApplied: $showsRaised,
             lineTags: $lineTags,
+            vaalLines: $vaalLines,
         );
     }
 
@@ -208,6 +216,12 @@ final readonly class GameItemText
         $line = (string) preg_replace('/(\d+(?:\.\d+)?)\(-?\d+(?:\.\d+)?(?:--?\d+(?:\.\d+)?)?\)/', '$1', $line);
 
         return $line === '' ? null : [$line, $source];
+    }
+
+    /** A line of the advanced form with its ranges alone: "+92(66-100)" is "+(66-100)". */
+    private static function rangedLine(string $line): string
+    {
+        return (string) preg_replace('/\d+(?:\.\d+)?(?=\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\))/', '', $line);
     }
 
     /**

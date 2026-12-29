@@ -6,6 +6,7 @@ namespace App\Support\Planner;
 
 use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\UniqueCatalog;
+use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
@@ -351,7 +352,7 @@ final readonly class PlanItemRules
         }
 
         $wornAs = is_string($item['wornAs'] ?? null) && $item['wornAs'] !== '' ? $item['wornAs'] : null;
-        $definition = $this->icons->uniqueDefinition($base['id'], $wornAs);
+        $definition = $this->icons->itemDefinition($item);
         $uniqueMods = is_array($item['uniqueMods'] ?? null) ? array_values($item['uniqueMods']) : [];
         $picks = is_array($item['picks'] ?? null) ? $item['picks'] : [];
 
@@ -378,6 +379,17 @@ final readonly class PlanItemRules
             if (isset($line['id'], $records[$line['id']])) {
                 $lines[$line['id']] = true;
             }
+        }
+
+        // An option of the unique's own may bring one (The Adorned's), which is none of the item's.
+        $vaal = array_diff(UniqueModCatalog::idsOf($definition), UniqueModCatalog::idsOf($this->icons->uniqueDefinition($base['id'], $wornAs) ?? []));
+
+        if ($vaal !== [] && empty($item['corrupted'])) {
+            return ['Only a corrupted unique item has Vaal modifiers.'];
+        }
+
+        if (count($vaal) > UniqueModCatalog::MAX_VAAL) {
+            return ['A unique item has at most '.UniqueModCatalog::MAX_VAAL.' Vaal modifiers.'];
         }
 
         $errors = [];

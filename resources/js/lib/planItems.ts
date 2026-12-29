@@ -2,6 +2,7 @@ import { attempt } from '@/lib/brokenParts';
 import { enchantRefs } from '@/lib/itemTooltip';
 import { collectTokens, refKey } from '@/lib/planReferences';
 import type { ReferenceMap, RefType } from '@/lib/planReferences';
+import { vaalModIds } from '@/lib/uniqueItems';
 import { SECTION_KEYS } from '@/types/planner';
 import type { ItemPlan, PlanSection } from '@/types/planner';
 import type { TreeJewel } from '@/types/tree';
@@ -23,7 +24,7 @@ export function phaseItems(section: PlanSection): ItemPlan[] {
     ];
 }
 
-/** What an item names: its base, runes, jewels and enchantments. */
+/** What an item names: its base, runes, jewels, enchantments and Vaal modifiers. */
 export function itemReferences(
     item: ItemPlan,
 ): { type: RefType; id: string }[] {
@@ -32,6 +33,7 @@ export function itemReferences(
         ...item.sockets.filter((socket) => socket !== null),
         ...(item.jewels ?? []).flatMap((jewel) => (jewel ? [jewel.base] : [])),
         ...enchantRefs(item),
+        ...vaalModIds(item).map((id) => ({ type: 'vaalMod' as const, id })),
     ];
 }
 

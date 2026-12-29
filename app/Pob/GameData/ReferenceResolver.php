@@ -155,7 +155,8 @@ final readonly class ReferenceResolver
     /**
      * Resolve a single reference token (type + id) to its display data, or null when
      * the id is unknown or the type is unsupported. An `enchant` (by mod id) and the
-     * `passive` one instils (by skill id) are what an item's enchantments name.
+     * `passive` one instils (by skill id) are what an item's enchantments name, a `vaalMod`
+     * (by mod id) what a Vaal Cultivation Orb put on a unique.
      *
      * @return ReferenceEntry|null
      */
@@ -173,6 +174,9 @@ final readonly class ReferenceResolver
                 : null,
             'enchant' => ($record = $this->enchants->record($id)) !== null
                 ? self::plainReference('enchant', $id, implode("\n", $record['stats'])) + ['enchant' => $record]
+                : null,
+            'vaalMod' => UniqueModCatalog::isVaal($record = $this->uniqueMods->mods([$id])[$id] ?? [])
+                ? self::plainReference('vaalMod', $id, implode("\n", $record['stats'])) + ['vaalMod' => $record]
                 : null,
             'passive' => ($name = $this->enchants->passive((int) $id)) !== null
                 ? self::plainReference('passive', $id, $name)

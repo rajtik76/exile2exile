@@ -10,6 +10,7 @@ use App\Pob\Data\Gem;
 use App\Pob\Data\GemGroup;
 use App\Pob\Data\Loadout;
 use App\Pob\Decoding\BuildDecoder;
+use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\Uniques\PobItemVariants;
 use App\Pob\Uniques\TaggedLine;
 use App\Support\Planner\ModMarks;
@@ -628,6 +629,7 @@ final class PobImport implements BuildDecoder
         $droppedInImplicitRange = 0;
         $rawModLines = [];
         $lineTags = [];
+        $vaalLines = [];
         $enchants = [];
         $marks = [];
         $rolled = new RangedModLine($this->icons()->statLineFormats());
@@ -666,6 +668,10 @@ final class PobImport implements BuildDecoder
 
             if ($of !== null) {
                 $lineTags[$text] = $of;
+            }
+
+            if ($this->hasTag($line, 'mutated') || in_array(UniqueModCatalog::VAAL_TAG, $of['tags'] ?? [], true)) {
+                $vaalLines[$text] = $this->stripModTags($line);
             }
 
             if ($i >= $implicitsCount) {
@@ -724,6 +730,7 @@ final class PobImport implements BuildDecoder
             baseRequirements: $this->baseRequirements($lines),
             magnitudesApplied: $showsRaised,
             lineTags: $lineTags,
+            vaalLines: $vaalLines,
         );
     }
 

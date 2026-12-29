@@ -74,7 +74,12 @@ import {
     useStatDescriptions,
     useTooltipData,
 } from '@/lib/tooltipData';
-import { enchantRows, transformedBases, uniqueRows } from '@/lib/uniqueItems';
+import {
+    enchantRows,
+    itemReference,
+    transformedBases,
+    uniqueRows,
+} from '@/lib/uniqueItems';
 import { cn } from '@/lib/utils';
 import {
     JEWEL_SLOT,
@@ -186,9 +191,7 @@ export default function SlotEditor({
             window.matchMedia('(min-width: 640px)').matches,
     );
 
-    const reference = item.base
-        ? map[refKey(item.base.type, item.base.id)]
-        : undefined;
+    const reference = itemReference(item, map);
     const { map: mods } = useMods();
     const descriptions = useStatDescriptions();
     const bones = useBones();

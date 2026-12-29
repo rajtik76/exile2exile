@@ -6,6 +6,7 @@ namespace App\Support\Planner;
 
 use App\Pob\GameData\EnchantCatalog;
 use App\Pob\GameData\GemCatalog;
+use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 
@@ -154,6 +155,13 @@ final class PlanReferences
                     if (in_array($enchant['id'], EnchantCatalog::INSTILLED, true) && is_int($enchant['values'][0] ?? null)) {
                         $refs[] = ['type' => 'passive', 'id' => (string) $enchant['values'][0]];
                     }
+                }
+            }
+
+            // A Vaal modifier is none of its unique's own, whose reference brings those.
+            foreach (is_array($slot['uniqueMods'] ?? null) ? $slot['uniqueMods'] : [] as $mod) {
+                if (is_array($mod) && is_string($mod['id'] ?? null) && str_contains($mod['id'], UniqueModCatalog::VAAL_ID)) {
+                    $refs[] = ['type' => 'vaalMod', 'id' => $mod['id']];
                 }
             }
 

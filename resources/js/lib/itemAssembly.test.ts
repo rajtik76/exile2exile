@@ -295,3 +295,84 @@ test('gloves on Fists of Stone are checked by their transformed mods', () => {
     expect(gloves('HandWrapsSpeed', 'Fists of Stone')).toEqual([]);
     expect(gloves('Speed')).toEqual([]);
 });
+
+test.each([
+    ['one on a corrupted Vaal unique', 'Vaal', true, ['Life'], []],
+    [
+        'one on an item not corrupted',
+        'Vaal',
+        false,
+        ['Life'],
+        ['not-corrupted'],
+    ],
+    [
+        'one on a unique of another origin',
+        'Ezomyte',
+        true,
+        ['Life'],
+        ['not-in-definition'],
+    ],
+    // A real item from before a change of its unique.
+    ['one with two of its own gone', 'Vaal', true, ['Life', 'Mana'], []],
+])(
+    'a Vaal modifier is checked by the game: %s',
+    (_, origin, corrupted, absentLines, problems) => {
+        const mod = (stat: string, tagIds: string[] = []) => ({
+            name: null,
+            generationType: 'Unique',
+            level: 1,
+            stats: [`+(10-20) to ${stat}`],
+            rolls: [{ stat, min: 10, max: 20 }],
+            tagIds,
+        });
+        const base = { ...VEST.item!, tags: ['default'] };
+        const own = ['Life', 'Mana', 'Spirit'];
+        const map: ReferenceMap = {
+            [refKey('unique', 'Tether')]: {
+                ...VEST,
+                type: 'unique',
+                id: 'Tether',
+                name: 'Tether',
+                baseType: 'Plate Vest',
+                baseItems: { 'Plate Vest': base },
+                uniqueItem: {
+                    ...base,
+                    origin: { id: origin, format: `${origin} {0}` },
+                },
+                definition: {
+                    unique: 'Tether',
+                    base: 'Plate Vest',
+                    explicits: own.map((id) => ({ id })),
+                },
+                uniqueMods: Object.fromEntries(own.map((id) => [id, mod(id)])),
+            },
+            [refKey('vaalMod', 'UniqueMutatedVaalArmour')]: {
+                type: 'vaalMod',
+                id: 'UniqueMutatedVaalArmour',
+                name: '',
+                vaalMod: mod('Armour', ['mutatedunique_vaal']),
+            },
+        };
+
+        expect(
+            itemProblems(
+                {
+                    ...vest('unique', []),
+                    base: { type: 'unique', id: 'Tether' },
+                    corrupted,
+                    absentLines,
+                    uniqueMods: [
+                        { id: 'UniqueMutatedVaalArmour', values: [15] },
+                        ...own
+                            .filter((id) => !absentLines.includes(id))
+                            .map((id) => ({ id, values: [15] })),
+                    ],
+                },
+                map,
+                {},
+                null,
+                null,
+            )?.map(({ problem }) => problem),
+        ).toEqual(problems);
+    },
+);

@@ -298,6 +298,8 @@ function bandsOf(mods: ModInfo[], shown: number) {
                     desecratedBand: 'Green',
                     breachBand: 'Purple',
                     modBand: 'Dark',
+                    vaalSymbol: 'Mask',
+                    hinekorasLock: 'Eye',
                 },
             },
         },

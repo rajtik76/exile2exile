@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\PobExport;
 
+use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
+use App\Pob\Uniques\UniqueModLine;
 use App\Support\Planner\ItemLines;
 use App\Support\Planner\Matching\ModMagnitudes;
 use App\Support\Planner\ModMarks;
@@ -52,7 +54,7 @@ final readonly class PobItemText
         $enchants = array_map(static fn (string $line): string => "{enchant}{$line}", $this->lines->enchants($item, self::tagged(...)));
         $withLevel = fn (string $line): string => $this->withSkillLevel($line, $item, $characterLevel);
         $implicits = array_map($withLevel, $this->lines->implicits($item, self::tagged(...)));
-        $explicits = array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item['uniqueMods'])));
+        $explicits = array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item)));
         array_push($implicits, ...$this->grantedByBase($item, $base, [...$implicits, ...$explicits], $characterLevel, $skills));
 
         return implode("\n", [
@@ -438,7 +440,7 @@ final readonly class PobItemText
     {
         $line = (string) preg_replace('/^((?:\{[^}]*\})*)\+(?=\d+% to Maximum Quality$)/', '$1', $line);
 
-        return preg_match('/\(-?[\d.]+-[\d.]+\)/', $line) === 1 ? self::UNKNOWN_ROLL.$line : $line;
+        return preg_match('/\(-?[\d.]+-[\d.]+\)/', $line) === 1 && ! str_contains($line, '{range:') ? self::UNKNOWN_ROLL.$line : $line;
     }
 
     /**
@@ -461,20 +463,45 @@ final readonly class PobItemText
     /**
      * Words a unique's modifier with the marks the item has on it. One that raises the others
      * gets a place in its range, which tells Path of Building to raise them, and a desecrated
-     * one its mark, which is what it knows it by.
+     * one its mark, which is what it knows it by. A Vaal one has its own mark, and its range:
+     * several are worded alike.
      *
-     * @param  list<array<string, mixed>>  $uniqueMods
+     * @param  array<string, mixed>  $item
      * @return \Closure(string, array<string, mixed>, string): string
      */
-    private function markedAs(array $uniqueMods): \Closure
+    private function markedAs(array $item): \Closure
     {
-        $byId = array_column($uniqueMods, null, 'id');
+        $byId = array_column($item['uniqueMods'], null, 'id');
+        $isWorn = isset($item['wornAs']);
 
-        return static fn (string $line, array $mod, string $id): string => self::tagged(
+        return fn (string $line, array $mod, string $id): string => UniqueModCatalog::isVaal($mod) ? self::tagged('{mutated}'.self::ranged($line, $this->icons->vaalMods($isWorn)[$id]['stats'] ?? []), $mod) : self::tagged(
             self::marks([...$byId[$id] ?? [], ...(in_array('unveiled_mod', $mod['tagIds'] ?? [], true) ? ['desecrated' => true] : [])])
                 .(ModMagnitudes::raisingRoll($mod) === null || preg_match('/\(-?[\d.]+-[\d.]+\)/', $line) === 1 ? '' : self::UNKNOWN_ROLL).$line,
             $mod,
         );
+    }
+
+    /**
+     * A rolled line as its range and where in it the roll is; as it is where Path of Building
+     * has no way to write it so: a roll past its range, or two in one line.
+     *
+     * @param  list<string>  $stats  the lines of its mod with their ranges
+     */
+    private static function ranged(string $line, array $stats): string
+    {
+        foreach (explode("\n", implode("\n", $stats)) as $stat) {
+            $template = UniqueModLine::parse($stat);
+            $shown = count($template->rolls) === 1 ? $template->matchConcrete($line) : null;
+
+            if ($shown !== null) {
+                ['min' => $min, 'max' => $max] = $template->rolls[0];
+                $position = ($shown[0] - $min) / ($max - $min);
+
+                return $position < 0 || $position > 1 ? $line : '{range:'.round($position, 6)."}{$stat}";
+            }
+        }
+
+        return $line;
     }
 
     /**

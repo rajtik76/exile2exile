@@ -438,8 +438,8 @@ final class PlanConversion
         }
 
         $picks = UniquePicks::valid(is_array($item['picks'] ?? null) ? $item['picks'] : [], $definition);
-        $live = self::uniqueRolls($this->icons, $definition, $picks);
-        $previous = self::uniqueRolls($this->from->icons, $this->from->icons->uniqueDefinition($key, $wornAs) ?? [], $picks);
+        $live = self::uniqueRolls($this->icons, $this->icons->itemDefinition($item) ?? [], $picks);
+        $previous = self::uniqueRolls($this->from->icons, $this->from->icons->itemDefinition($item) ?? [], $picks);
 
         $kept = [];
 

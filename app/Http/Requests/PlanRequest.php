@@ -309,8 +309,7 @@ abstract class PlanRequest extends FormRequest
         $stats = [];
 
         foreach ($slots as $item) {
-            $base = is_array($item) ? ($item['base'] ?? null) : null;
-            $definition = is_array($base) && ($base['type'] ?? null) === 'unique' && is_string($base['id'] ?? null) ? $icons->uniqueDefinition($base['id'], is_string($item['wornAs'] ?? null) ? $item['wornAs'] : null) : null;
+            $definition = is_array($item) ? $icons->itemDefinition($item) : null;
 
             if ($definition === null) {
                 continue;

@@ -12,6 +12,15 @@ namespace App\Pob\GameData;
  */
 final class UniqueModCatalog
 {
+    /** How the id of every Vaal modifier reads: what a page asks for them by, without the data. */
+    public const string VAAL_ID = 'UniqueMutatedVaal';
+
+    /** How many of a unique's modifiers a Vaal Cultivation Orb replaces at most. */
+    public const int MAX_VAAL = 2;
+
+    /** The tag of a Vaal modifier (mod-extractor's `isVaalUnique`). */
+    public const string VAAL_TAG = 'mutatedunique_vaal';
+
     /**
      * Every mod, kept for the callers without a cache: each lookup would decode the files again.
      *
@@ -21,6 +30,9 @@ final class UniqueModCatalog
 
     /** @var array<string, string>|null */
     private ?array $transformed = null;
+
+    /** @var array<string, array<string, mixed>>|null */
+    private ?array $vaal = null;
 
     public function __construct(private readonly GameDataStore $store, private readonly StatLineFormats $formats) {}
 
@@ -87,6 +99,79 @@ final class UniqueModCatalog
             array_map(static fn (array $mod): ?string => $mod['transformedFrom'] ?? null, $this->store->load('ggpk/unique_mods.json')),
             is_string(...),
         )));
+    }
+
+    /**
+     * The modifiers a Vaal Cultivation Orb puts on a unique, by id: those of Fists of Stone,
+     * or those of any other item. Their lines have every range written, as a text gives them:
+     * the data words a roll of -30 to 30 by its highest value alone.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function vaal(bool $isTransformed): array
+    {
+        $this->vaal ??= $this->store->remembered('vaal_mods', fn (): array => array_map(
+            fn (array $mod): array => $this->withRollOrder(['stats' => self::rangedStats($mod)] + $mod),
+            array_filter($this->store->load('ggpk/unique_mods.json'), self::isVaal(...)),
+        ));
+
+        return array_filter($this->vaal, static fn (array $mod): bool => is_string($mod['transformedFrom'] ?? null) === $isTransformed);
+    }
+
+    /**
+     * @param  array<string, mixed>  $mod
+     * @return list<string>
+     */
+    private static function rangedStats(array $mod): array
+    {
+        $roll = count($mod['rolls']) === 1 ? $mod['rolls'][0] : null;
+
+        if (! isset($roll['displayMin'], $roll['displayMax']) || $roll['displayMin'] >= 0 || $roll['displayMax'] <= 0) {
+            return $mod['stats'];
+        }
+
+        return array_values(array_map(static fn (string $line): string => str_contains($line, '(') ? $line : (string) preg_replace('/\d+(?:\.\d+)?/', "({$roll['displayMin']}-{$roll['displayMax']})", $line, 1), $mod['stats']));
+    }
+
+    /**
+     * @param  array<string, mixed>  $mod
+     */
+    public static function isVaal(array $mod): bool
+    {
+        return in_array(self::VAAL_TAG, $mod['tagIds'] ?? [], true);
+    }
+
+    /**
+     * A definition with the Vaal modifiers an item of it has among its lines, each after the
+     * item's own modifier it follows. Those it replaced are the item's absent lines.
+     *
+     * @param  array<string, mixed>  $definition
+     * @param  array<array-key, mixed>  $itemMods  the item's `uniqueMods`, as stored or as posted
+     * @return array<string, mixed>
+     */
+    public function withVaal(array $definition, array $itemMods): array
+    {
+        $own = array_flip(self::idsOf($definition));
+        $explicits = array_values($definition['explicits'] ?? []);
+        $previous = null;
+
+        foreach ($itemMods as $mod) {
+            $id = is_array($mod) && is_string($mod['id'] ?? null) ? $mod['id'] : '';
+
+            if (! isset($own[$id])) {
+                if (! str_contains($id, self::VAAL_ID) || ! self::isVaal($this->mods([$id])[$id] ?? [])) {
+                    continue;
+                }
+
+                $after = $previous === null ? null : array_find_key(array_reverse($explicits, true), static fn (array $line): bool => ($line['id'] ?? null) === $previous);
+                array_splice($explicits, $after === null ? 0 : $after + 1, 0, [['id' => $id]]);
+                $own[$id] = true;
+            }
+
+            $previous = $id;
+        }
+
+        return ['explicits' => $explicits] + $definition;
     }
 
     /**

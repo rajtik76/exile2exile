@@ -6,7 +6,12 @@ import type { MagicCaps } from '@/lib/itemRarity';
 import { marksOf } from '@/lib/modMarks';
 import { jewelItem } from '@/lib/paperdoll';
 import type { PlanReference } from '@/lib/planReferences';
-import { uniqueData, validPicks, wornDefinition } from '@/lib/uniqueItems';
+import {
+    uniqueData,
+    vaalModIds,
+    validPicks,
+    wornDefinition,
+} from '@/lib/uniqueItems';
 import type { ItemMod, ItemPlan, ItemProps, JewelPlan } from '@/types/planner';
 
 /**
@@ -100,10 +105,15 @@ export function withUniqueModValues(
     id: string,
     values: number[],
 ): ItemPlan {
-    const own = item.uniqueMods.find((mod) => mod.id === id);
-    const rest = item.uniqueMods.filter((mod) => mod.id !== id);
-
-    return { ...item, uniqueMods: [...rest, { ...own, id, values }] };
+    // In its place: a Vaal modifier goes after the one before it.
+    return {
+        ...item,
+        uniqueMods: item.uniqueMods.some((mod) => mod.id === id)
+            ? item.uniqueMods.map((mod) =>
+                  mod.id === id ? { ...mod, values } : mod,
+              )
+            : [...item.uniqueMods, { id, values }],
+    };
 }
 
 /**
@@ -172,6 +182,10 @@ export function withPicks(
     return withOwnMods(
         { ...item, picks: validPicks(definition, picks) },
         reference,
+        // No option of the unique's own: they stay with any.
+        vaalModIds(item).filter(
+            (id) => !definition.explicits.some((line) => line.id === id),
+        ),
     );
 }
 
@@ -188,6 +202,7 @@ export function withWornAs(
 function withOwnMods(
     item: ItemPlan,
     reference: PlanReference | undefined,
+    others: readonly string[] = [],
 ): ItemPlan {
     if (!reference?.definition) {
         return item;
@@ -196,11 +211,12 @@ function withOwnMods(
     const data = uniqueData(reference);
     const definition = data ? wornDefinition(item, data) : reference.definition;
     const lines = uniqueLines(definition, validPicks(definition, item.picks));
-    const kept = new Set(
-        [...lines.implicits, ...lines.explicits].flatMap((line) =>
+    const kept = new Set([
+        ...others,
+        ...[...lines.implicits, ...lines.explicits].flatMap((line) =>
             line.id ? [line.id] : [],
         ),
-    );
+    ]);
 
     return {
         ...item,

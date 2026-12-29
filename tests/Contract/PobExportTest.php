@@ -358,3 +358,36 @@ it('does not raise a line kept as text again where it fits the range of an affix
     expect($shown($plan))->toContain('14% increased maximum Energy Shield')
         ->and($shown(planOfCode(exportPlan($plan)->code)))->toEqualCanonicalizing($shown($plan));
 });
+
+it('marks a Vaal modifier of a unique and keeps which one it is', function (array $explicits, array $exported, array $ids) {
+    $body = implode("\n", ["Rarity: UNIQUE\nAtziri&apos;s Splendour\nSacrificial Regalia\nItem Level: 82\nImplicits: 0", ...$explicits, 'Corrupted']);
+    $xml = '<PathOfBuilding2><Build level="80" className="Witch" /><Tree activeSpec="1"><Spec classId="1" treeVersion="1_0" nodes="" /></Tree><Skills />'
+        ."<Items activeItemSet=\"1\"><Item id=\"1\">{$body}</Item><ItemSet id=\"1\"><Slot name=\"Body Armour\" itemId=\"1\" /></ItemSet></Items></PathOfBuilding2>";
+    $plan = PlanSchema::canonicalize(app(PobPlanMapper::class)->map(app(PobImport::class)->fromXml($xml)));
+    $export = exportPlan($plan);
+    $code = html_entity_decode(app(PobImport::class)->decode($export->code));
+
+    expect(array_values(array_filter(array_column($plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['body']['uniqueMods'], 'id'), static fn (string $id): bool => str_contains($id, 'MutatedVaal'))))->toBe($ids);
+
+    foreach ($exported as $line) {
+        expect($code)->toContain($line);
+    }
+
+    expect(planOfCode($export->code)['sections'])->toBe($plan['sections']);
+})->with([
+    'a range others share values with, a second one after an own modifier' => [
+        ['{tags:mutatedunique_vaal}{range:0.705882}+(66-100) to maximum Energy Shield', '{range:0.66}(200-300)% increased Energy Shield', '{tags:mutatedunique_vaal}{range:0.8}(10-20)% increased Cost Efficiency'],
+        ['{mutated}{range:0.705882}+(66-100) to maximum Energy Shield', '{mutated}{range:0.8}(10-20)% increased Cost Efficiency'],
+        ['UniqueMutatedVaalAtziriSplendourEnergyShield1', 'UniqueMutatedVaalSkillCostEfficiency2'],
+    ],
+    'a roll of either sign' => [
+        ['{range:0.66}(200-300)% increased Energy Shield', '{mutated}{range:0.75}(-30-30)% reduced Cost Efficiency'],
+        ['{mutated}{range:0.25}(-30-30)% increased Cost Efficiency'],
+        ['UniqueMutatedVaalSkillCostEfficiency1'],
+    ],
+    'a roll past its range' => [
+        ['{range:0.66}(200-300)% increased Energy Shield', '{mutated}+900 to Armour'],
+        ['{mutated}+900 to Armour'],
+        ['UniqueMutatedVaalLocalPhysicalDamageReductionRating'],
+    ],
+]);

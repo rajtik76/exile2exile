@@ -30,6 +30,7 @@ import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import {
     GRANTS_SKILL,
+    itemReference,
     pickedLine,
     uniqueData,
     uniqueInstance,
@@ -233,7 +234,7 @@ function uniqueTooltip(
         }
     }
 
-    const data = uniqueData(reference, augments, item?.absentLines);
+    const data = uniqueData(reference, augments, item ?? {});
     const planned = item ?? {
         ...emptyItem(),
         base: reference ? { type: 'unique' as const, id: reference.id } : null,
@@ -354,9 +355,7 @@ export function toDisplayItem(
     map: ReferenceMap,
     mods: ModMap,
 ): Item {
-    const baseRef = item.base
-        ? map[refKey(item.base.type, item.base.id)]
-        : undefined;
+    const baseRef = itemReference(item, map);
     const runes = resolveRunes(item.sockets, map, dollBase(baseRef, null));
     const augments = runes.flatMap((rune) =>
         rune.reference?.augment ? [{ augment: rune.reference.augment }] : [],

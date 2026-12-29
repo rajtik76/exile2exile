@@ -541,6 +541,55 @@ final readonly class IconResolver
             : $definition;
     }
 
+    /**
+     * The definition an item is read by: its unique's as it is worn, with the Vaal modifiers
+     * the item has (see {@see UniqueModCatalog::withVaal}); null for an item of none.
+     *
+     * @param  array<array-key, mixed>  $item  as stored or as posted
+     * @return array<string, mixed>|null
+     */
+    public function itemDefinition(array $item): ?array
+    {
+        $base = is_array($item['base'] ?? null) ? $item['base'] : [];
+
+        if (($base['type'] ?? null) !== 'unique' || ! is_string($base['id'] ?? null)) {
+            return null;
+        }
+
+        $wornAs = is_string($item['wornAs'] ?? null) && $item['wornAs'] !== '' ? $item['wornAs'] : null;
+        $definition = $this->uniqueDefinition($base['id'], $wornAs);
+
+        if ($definition === null || ! $this->takesVaalMods($base['id'])) {
+            return $definition;
+        }
+
+        // Of transformed gloves, the lines the item lacks go by the ids of its own definition.
+        $absent = $wornAs !== null && is_array($item['absentLines'] ?? null) ? $item['absentLines'] : [];
+        $records = $absent === [] ? [] : $this->uniqueModRecords($definition);
+        $definition['explicits'] = array_values(array_filter(
+            $definition['explicits'] ?? [],
+            static fn (array $line): bool => ! in_array($records[$line['id'] ?? '']['transformedFrom'] ?? null, $absent, true),
+        ));
+
+        return $this->uniqueMods->withVaal($definition, is_array($item['uniqueMods'] ?? null) ? $item['uniqueMods'] : []);
+    }
+
+    /** Whether a Vaal Cultivation Orb changes the unique: one of the Vaal. */
+    public function takesVaalMods(string $unique): bool
+    {
+        return ($this->items->tooltipItem($unique)['origin']['id'] ?? null) === 'Vaal';
+    }
+
+    /**
+     * The Vaal modifiers by id (see {@see UniqueModCatalog::vaal}).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function vaalMods(bool $isTransformed): array
+    {
+        return $this->uniqueMods->vaal($isTransformed);
+    }
+
     /** Whether a base is Fists of Stone or its Runeforged one (see {@see TransformedGloves}). */
     public function isTransformedBase(?string $baseType): bool
     {

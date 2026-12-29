@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { emptyItem } from '@/components/planner/equipment/displayItem';
 import { CARESS } from '@/components/planner/transformedGloves.fixture';
+import { UNKNOWN_ITEM } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import type { ItemMod, ItemPlan } from '@/types/planner';
 import {
@@ -195,8 +196,51 @@ test('setting a unique-mod value replaces its prior roll only', function () {
     );
 
     expect(next.uniqueMods).toEqual([
-        { id: 'UniqueMana1', values: [40] },
         { id: 'UniqueLife1', values: [95] },
+        { id: 'UniqueMana1', values: [40] },
+    ]);
+});
+
+test('a Vaal modifier stays with any option of its unique', function () {
+    const reference = {
+        type: 'unique',
+        id: 'Flesh',
+        name: 'Flesh',
+        baseType: 'Diamond',
+        item: UNKNOWN_ITEM,
+        baseItems: { Diamond: UNKNOWN_ITEM },
+        definition: {
+            unique: 'Flesh',
+            base: 'Diamond',
+            explicits: [
+                { id: 'Red', when: { colour: ['red'] } },
+                { id: 'Blue', when: { colour: ['blue'] } },
+            ],
+            choices: [
+                {
+                    id: 'colour',
+                    label: 'Colour',
+                    options: [
+                        { id: 'red', label: 'Red' },
+                        { id: 'blue', label: 'Blue' },
+                    ],
+                },
+            ],
+        },
+    } as unknown as PlanReference;
+    const next = withPicks(
+        item({
+            uniqueMods: [
+                { id: 'Red', values: [1] },
+                { id: 'UniqueMutatedVaalPrice', values: [2] },
+            ],
+        }),
+        { colour: 'blue' },
+        reference,
+    );
+
+    expect(next.uniqueMods).toEqual([
+        { id: 'UniqueMutatedVaalPrice', values: [2] },
     ]);
 });
 
