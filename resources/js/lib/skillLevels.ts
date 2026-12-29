@@ -126,16 +126,24 @@ export function passiveLevelLines(
 ): string[] {
     const active = activeNodes(allocation, weaponSet);
     const instilled = items.flatMap(({ enchants = [] }) =>
-        enchants.flatMap(({ id, values }) => (id === INSTILLED ? values : [])),
+        enchants.flatMap(({ id, values }) =>
+            id.startsWith(INSTILLED) ? values : [],
+        ),
     );
-    const allocatedByJewels = new Set(jewelLines({ allocation }, weaponSet));
+    // An older plan has what its amulet is instilled with as text.
+    const lines = new Set([
+        ...jewelLines({ allocation }, weaponSet),
+        ...items.flatMap(({ stats }) =>
+            stats.flatMap(({ text }) => text.split('\n')),
+        ),
+    ]);
 
     return passives
         .filter(
             ({ skill, name }) =>
                 active.has(skill) ||
                 instilled.includes(skill) ||
-                allocatedByJewels.has(`Allocates ${name}`),
+                lines.has(`Allocates ${name}`),
         )
         .flatMap(({ skill, stats, options }) => {
             const pick = allocation?.variantChoices?.[skill];

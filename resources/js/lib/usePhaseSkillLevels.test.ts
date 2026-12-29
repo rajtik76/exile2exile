@@ -70,6 +70,28 @@ test('reads the levels off the lines the items show', () => {
     ]);
 });
 
+test('an item with a rune, an enchantment and a jewel the data lacks still adds its levels', () => {
+    const phase = section(20);
+    const { amulet } = phase.items.slots ?? {};
+
+    phase.items.slots = {
+        amulet: {
+            ...amulet,
+            sockets: [{ type: 'rune', id: 'Gone' }],
+            enchants: [{ id: 'Gone', values: [1] }],
+            jewels: [
+                {
+                    base: { type: 'base', id: 'Gone' },
+                    rarity: 'normal',
+                    stats: [],
+                },
+            ],
+        },
+    };
+
+    expect(levels(phase)).toEqual([{ levels: 3, of: 'Spell' }]);
+});
+
 test('loads no data for a phase whose gems have no level', () => {
     requested.mockClear();
 

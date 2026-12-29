@@ -97,7 +97,8 @@ test('a support, a gem without a level and a skill of a single one get none', ()
     expect(added(lines, {}, gem({}, 1))).toBe(0);
 });
 
-const item = (values: Partial<ItemPlan> = {}) => values as ItemPlan;
+const item = (values: Partial<ItemPlan> = {}) =>
+    ({ stats: [], ...values }) as unknown as ItemPlan;
 
 test('the first set with a weapon counts, the weapons of the others do not', () => {
     const [wand, bow, ring] = [item(), item(), item()];
@@ -155,6 +156,26 @@ test('a passive counts once, a variant one by its pick', () => {
             1,
         ),
     ).toEqual(['cold', 'dexterity']);
+});
+
+test.each([
+    [
+        'the second one instilled',
+        {
+            enchants: [
+                { id: 'GrantedPassive', values: [7] },
+                { id: 'GrantedPassive2', values: [1] },
+            ],
+        },
+    ],
+    [
+        'one instilled an older plan has as text',
+        { stats: [{ text: 'Allocates Blizzard' }] as ItemPlan['stats'] },
+    ],
+])('a passive counts from an amulet: %s', (_, values) => {
+    expect(
+        passiveLevelLines(PASSIVES, allocation({}), [item(values)], 1),
+    ).toEqual(['cold']);
 });
 
 test('what the other weapon set or an empty socket holds does not count', () => {

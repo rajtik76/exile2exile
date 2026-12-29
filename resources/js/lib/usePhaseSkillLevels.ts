@@ -7,7 +7,6 @@ import { attempt } from '@/lib/brokenParts';
 import { itemInput } from '@/lib/itemTooltip';
 import type { QualityTypes } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
-import { areReferencesLoaded } from '@/lib/planItems';
 import type { ReferenceMap } from '@/lib/planReferences';
 import {
     countedItems,
@@ -32,7 +31,7 @@ const NO_ITEMS: readonly ItemPlan[] = [];
 /**
  * What an item adds, read off its tooltip, which has its lines as the game shows them: its
  * runes and enchantments with them, its rolls raised by its quality and its other mods.
- * Nothing until all it names has loaded.
+ * What it names and the page does not have, not loaded yet or unknown to the data, adds none.
  */
 export function itemLevelBonuses(
     item: ItemPlan,
@@ -48,10 +47,6 @@ export function itemLevelBonuses(
         qualityTypes: QualityTypes | null;
     },
 ): SkillLevelBonus[] {
-    if (!areReferencesLoaded(item, references)) {
-        return [];
-    }
-
     // The slot only labels an item without a base.
     const { tooltip } = toDisplayItem(
         EQUIPMENT_SLOTS[0],
