@@ -809,6 +809,15 @@ test('a click takes a quest reward and gives it back', () => {
     expect(giving.onQuestRewardsChange).toHaveBeenCalledWith([42]);
 });
 
+test('a double click on a quest reward takes it once', () => {
+    coarsePointer = false;
+    const { onQuestRewardsChange, click } = renderRewards([]);
+
+    click(40);
+    click(40);
+    expect(onQuestRewardsChange).toHaveBeenCalledOnce();
+});
+
 test('a click on a quest reward with options offers them', () => {
     coarsePointer = false;
     const { onQuestRewardsChange, click } = renderRewards([40, 42]);

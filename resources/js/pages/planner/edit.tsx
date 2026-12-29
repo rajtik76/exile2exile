@@ -61,7 +61,7 @@ import {
     moveTab,
     namedPhaseTab,
     removeTab,
-    sameTreeAllocation,
+    samePhaseTree,
     sectionFor,
     SECTION_KEYS,
     SINGLE_KEY,
@@ -397,9 +397,9 @@ function PlannerEdit({
     // tree edit). Until then the server's answer on the third set and ring holds only
     // while the phase's tree is still the saved one - a restored draft or an import may
     // have changed it, and gear already planned shows either way.
-    const savedTree = sameTreeAllocation(
-        currentSection.tree.allocation,
-        sectionFor(plan, sectionKey).tree.allocation,
+    const savedTree = samePhaseTree(
+        currentSection.tree,
+        sectionFor(plan, sectionKey).tree,
     );
     const storedThirdSet = savedTree && thirdWeaponSets.includes(sectionKey);
     const storedThirdRing = savedTree && thirdRings.includes(sectionKey);

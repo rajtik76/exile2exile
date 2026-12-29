@@ -154,6 +154,21 @@ describe('quest rewards', () => {
         });
     });
 
+    it('outlive a node edit reported by an older render', () => {
+        const { result } = renderHook(() => usePlannerState(makeTreeData()));
+
+        act(() => result.current.applyQuestRewards([40]));
+        const lateEdit = result.current.applyAllocation;
+
+        act(() => result.current.applyQuestRewards([40, 42]));
+        act(() => lateEdit({ classId: 0, allocated: [100] }));
+
+        expect(result.current.snapshot).toMatchObject({
+            allocated: [100],
+            questRewards: [40, 42],
+        });
+    });
+
     it('a draft from before them equals its saved copy', () => {
         const build = makeSnapshot({
             className: 'Warrior',

@@ -354,26 +354,27 @@ export function clearDraft(key: string): void {
     removeStored(key);
 }
 
+type PhaseTree = Pick<PlanSection['tree'], 'allocation' | 'questRewards'>;
+
 /**
- * Whether two tree allocations hold the same nodes and variant picks - what decides
- * the weapon sets a phase has, whatever order the nodes were taken in.
+ * Whether two phases' trees hold the same nodes, variant picks and quest rewards - what
+ * decides the gear a phase can use, whatever order they were taken in.
  */
-export function sameTreeAllocation(
-    a: TreeAllocation | undefined,
-    b: TreeAllocation | undefined,
-): boolean {
-    const nodes = (allocation: TreeAllocation | undefined) =>
-        JSON.stringify(
-            [...(allocation?.allocated ?? [])].sort((x, y) => x - y),
-        );
-    const picks = (allocation: TreeAllocation | undefined) =>
+export function samePhaseTree(a: PhaseTree, b: PhaseTree): boolean {
+    const sorted = (ids: number[] = []) =>
+        JSON.stringify([...ids].sort((x, y) => x - y));
+    const picks = ({ allocation }: PhaseTree) =>
         JSON.stringify(
             Object.entries(allocation?.variantChoices ?? {}).sort(
                 ([x], [y]) => Number(x) - Number(y),
             ),
         );
 
-    return nodes(a) === nodes(b) && picks(a) === picks(b);
+    return (
+        sorted(a.allocation?.allocated) === sorted(b.allocation?.allocated) &&
+        picks(a) === picks(b) &&
+        sorted(a.questRewards) === sorted(b.questRewards)
+    );
 }
 
 export { SECTION_KEYS, SINGLE_KEY };

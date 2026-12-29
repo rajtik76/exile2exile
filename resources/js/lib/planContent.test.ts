@@ -36,6 +36,13 @@ test('one passive in any phase counts', () => {
     );
 });
 
+test('a quest reward alone counts', () => {
+    const section = emptySection();
+    section.tree.questRewards = [40];
+
+    expect(hasPlannedContent(plan({ sections: { act1: section } }))).toBe(true);
+});
+
 test('a skill or a note counts', () => {
     const skill = emptySection();
     skill.gems.groups = [{ id: 'g', gems: [{ id: 'x' } as never] }];

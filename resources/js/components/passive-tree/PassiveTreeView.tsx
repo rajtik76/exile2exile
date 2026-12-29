@@ -351,6 +351,20 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     }, [fullscreen]);
 
     const lastClickRef = useRef<{ skill: number; time: number } | null>(null);
+
+    /** Whether this is the second half of a double click, which must not undo the first. */
+    const isRepeatedClick = (skill: number): boolean => {
+        const last = lastClickRef.current;
+        const now = Date.now();
+
+        if (last?.skill === skill && now - last.time < 320) {
+            return true;
+        }
+
+        lastClickRef.current = { skill, time: now };
+
+        return false;
+    };
     const pendingAttrRef = useRef<{
         skill: number;
         screen: { x: number; y: number };
@@ -807,17 +821,10 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         }
 
         if (!hasPicker(node)) {
-            const now = Date.now();
-
-            if (
-                lastClickRef.current &&
-                lastClickRef.current.skill === skill &&
-                now - lastClickRef.current.time < 320
-            ) {
+            if (isRepeatedClick(skill)) {
                 return;
             }
 
-            lastClickRef.current = { skill, time: now };
             setPicker(null);
             toggleNode(skill);
 
@@ -954,7 +961,10 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             setPicker({ skill, screen });
         } else {
             setPicker(null);
-            toggleQuestReward(skill);
+
+            if (!isRepeatedClick(skill)) {
+                toggleQuestReward(skill);
+            }
         }
     };
 

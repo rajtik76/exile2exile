@@ -463,25 +463,28 @@ export function usePlannerState(
         });
     };
 
+    // The canvas may report a node edit late, from a render older than the last reward taken.
     const applyAllocation = (next: BuildAllocation) =>
-        setAllocation({
+        setAllocation((current) => ({
             ...next,
-            ...keptRewards,
-        });
+            questRewards: current?.questRewards?.length
+                ? current.questRewards
+                : undefined,
+        }));
 
     const applyQuestRewards = (questRewards: number[]) => {
         if (classId === null) {
             return;
         }
 
-        setAllocation({
-            ...(allocation ?? {
+        setAllocation((current) => ({
+            ...(current ?? {
                 ...freshAllocation(classId),
                 ascendId: ascendancy ?? undefined,
                 treeVersion: TREE_VERSION,
             }),
             questRewards,
-        });
+        }));
     };
 
     const loadBuild = (onLoaded?: () => void) => {

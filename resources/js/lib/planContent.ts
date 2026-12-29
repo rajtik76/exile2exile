@@ -10,13 +10,14 @@ function hasSectionContent({ items, gems, tree }: PlanSection): boolean {
         (gems.groups ?? []).some((group) => group.gems.length > 0) ||
         allocated.length > 0 ||
         Object.keys(jewels).length > 0 ||
+        (tree.questRewards ?? []).length > 0 ||
         [items, gems, tree].some(
             (group) => group.notes.trim() !== '' || group.entries.length > 0,
         )
     );
 }
 
-/** Whether any phase the plan shows holds something: an item, a skill, a passive or a text. */
+/** Whether any phase the plan shows holds something: an item, a skill, a passive, a quest reward or a text. */
 export function hasPlannedContent(plan: PlanData): boolean {
     const keys =
         plan.mode === 'single'

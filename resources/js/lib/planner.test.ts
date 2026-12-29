@@ -17,7 +17,7 @@ import {
     reindex,
     removeTab,
     saveDraft,
-    sameTreeAllocation,
+    samePhaseTree,
     sectionFor,
     SINGLE_KEY,
 } from '@/lib/planner';
@@ -428,27 +428,35 @@ describe('drafts', () => {
     });
 });
 
-describe('sameTreeAllocation', () => {
-    const tree = (allocated: number[], variantChoices = {}) => ({
-        ...emptyAllocation(),
-        allocated,
-        variantChoices,
+describe('samePhaseTree', () => {
+    const tree = (
+        allocated: number[],
+        variantChoices = {},
+        questRewards?: number[],
+    ) => ({
+        allocation: { ...emptyAllocation(), allocated, variantChoices },
+        questRewards,
     });
 
     it('matches the same nodes and picks taken in any order', () => {
         expect(
-            sameTreeAllocation(
-                tree([3, 1, 2], { 7: 70 }),
-                tree([1, 2, 3], { 7: 70 }),
+            samePhaseTree(
+                tree([3, 1, 2], { 7: 70 }, [42, 40]),
+                tree([1, 2, 3], { 7: 70 }, [40, 42]),
             ),
         ).toBe(true);
     });
 
     it('tells apart a different node, a different pick and a missing tree', () => {
-        expect(sameTreeAllocation(tree([1, 2]), tree([1, 3]))).toBe(false);
-        expect(
-            sameTreeAllocation(tree([1], { 7: 70 }), tree([1], { 7: 71 })),
-        ).toBe(false);
-        expect(sameTreeAllocation(tree([1]), undefined)).toBe(false);
+        expect(samePhaseTree(tree([1, 2]), tree([1, 3]))).toBe(false);
+        expect(samePhaseTree(tree([1], { 7: 70 }), tree([1], { 7: 71 }))).toBe(
+            false,
+        );
+        expect(samePhaseTree(tree([1]), {})).toBe(false);
+    });
+
+    it('tells apart other quest rewards, none being the same as a missing list', () => {
+        expect(samePhaseTree(tree([1], {}, [40]), tree([1]))).toBe(false);
+        expect(samePhaseTree(tree([1], {}, []), tree([1]))).toBe(true);
     });
 });
