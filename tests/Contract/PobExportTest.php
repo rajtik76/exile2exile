@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\BuildPlan;
 use App\Models\SharedTree;
+use App\Pob\IconResolver;
 use App\Pob\PobExportCode;
 use App\Pob\PobImport;
 use App\Pob\Validation\BuildValidator;
@@ -160,6 +161,46 @@ test('a gem without a level gets the highest the character can use, and the auth
     expect((int) exportedXml($export->code)->Skills->SkillSet->Skill->Gem['level'])->toBe($level)
         ->and($export->leftOut)->toBe(['1 gem has no level in the plan; Path of Building gets the highest the character can use']);
 })->with([[7, 3], [null, 20]]);
+
+test('a gem no level of which the character can use yet gets its lowest', function () {
+    $xml = exportedXml(exportPlan(singlePlan(['gems' => [
+        'characterLevel' => 1,
+        'groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemPinnacleOfPower']]]],
+    ]]))->code);
+
+    expect((int) $xml->Skills->SkillSet->Skill->Gem['level'])->toBe(20);
+});
+
+/** The export of a plan with one item, a normal one on the row of its base's name. */
+function exportOnRow(string $slot, string $base, ?string $row): PobExport
+{
+    return exportPlan(singlePlan(['items' => ['slots' => [$slot => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => $base], 'baseVariant' => $row]]]]));
+}
+
+test('an item says what its base requires where others of the name require something else', function (string $slot, string $base, ?string $row, ?string $line) {
+    $export = exportOnRow($slot, $base, $row);
+    preg_match('/^Requires: .+$/m', (string) exportedXml($export->code)->Items->Item, $match);
+
+    expect($match[0] ?? null)->toBe($line)
+        ->and($export->leftOut)->toBe([])
+        ->and(planOfCode($export->code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots'][$slot]['stats'])->toBe([]);
+})->with([
+    ['body', 'Runeforged Grasping Mail', 'FourBodyStrDexInt3Verisium2', 'Requires: Level 65, 61 Dex, 61 Int'],
+    ['body', 'Runeforged Grasping Mail', null, 'Requires: Level 65, 61 Str, 61 Dex'],
+    ['boots', 'Studded Boots', null, 'Requires: Level 28, 39 Dex'],
+    ['helmet', 'Rusted Greathelm', null, null],
+]);
+
+test('a base of a shared name has its own implicits alone', function () {
+    expect((string) exportedXml(exportOnRow('helmet', 'Golden Visage', 'FourHelmetDemigod')->code)->Items->Item)->toContain('Implicits: 0');
+});
+
+test('a base Path of Building cannot tell from another of its name is named', function () {
+    $rows = array_column(app(IconResolver::class)->baseRows('Runeforged Shortsword'), 'id');
+
+    expect(exportOnRow('weapon1', 'Runeforged Shortsword', $rows[0])->leftOut)->toBe([])
+        ->and(exportOnRow('weapon1', 'Runeforged Shortsword', $rows[1])->leftOut)->toHaveCount(1);
+});
 
 test('an item without a base is left out and named', function () {
     $export = exportPlan(singlePlan(['items' => ['slots' => ['helmet' => ['rarity' => 'rare', 'stats' => [['modId' => null, 'text' => '+10 to maximum Life', 'values' => [10]]]]]]]));

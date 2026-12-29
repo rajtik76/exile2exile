@@ -53,6 +53,7 @@ final readonly class PobItemText
 
         return implode("\n", [
             ...$this->header($item, $base),
+            ...$this->requirements($item, $base),
             ...$this->defences($item['props']),
             ...$this->affixes($item),
             ...$this->quality($item, $base),
@@ -156,6 +157,72 @@ final readonly class PobItemText
             'NORMAL', 'MAGIC' => [str_contains($name, $base) ? $name : $base],
             default => [$name === '' ? self::UNNAMED : $name, $base],
         };
+    }
+
+    /**
+     * The row of its base's name the item is on, where it says one.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function row(array $item): ?string
+    {
+        return $item['base']['type'] === 'unique'
+            ? $this->icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null)['baseVariant'] ?? null
+            : $item['baseVariant'];
+    }
+
+    /**
+     * What the item's base requires, where bases of one name differ in it: PoB tells them
+     * apart by that (`ItemClass:ResolveBaseCandidate`), as the plan's data has no whole id of
+     * a base to write as its `Base Type Id`.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function requirements(array $item, string $base): array
+    {
+        $rows = $this->icons->baseRows($base);
+        $id = $this->row($item) ?? ($item['base']['type'] === 'base' ? $rows[0]['id'] ?? null : null);
+        $row = array_find($rows, static fn (array $candidate): bool => $candidate['id'] === $id);
+
+        if ($row === null || ! array_any($rows, static fn (array $other): bool => $other['req'] !== $row['req'])) {
+            return [];
+        }
+
+        $attributes = array_filter($row['req']);
+
+        return ['Requires: '.implode(', ', [
+            'Level '.max(1, $row['dropLevel']),
+            ...array_map(static fn (string $attribute, int $value): string => "{$value} ".ucfirst($attribute), array_keys($attributes), $attributes),
+        ])];
+    }
+
+    /**
+     * The item's base where the plan picks one of several of its name that Path of Building
+     * cannot tell from an earlier one, which it then takes.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    public function untoldBase(array $item): ?string
+    {
+        $base = $this->baseType($item);
+        $id = $base === null ? null : $this->row($item);
+
+        if ($id === null) {
+            return null;
+        }
+
+        $mods = $this->icons->baseImplicits($base, $id)['records'];
+        $shown = static fn (array $row): array => [
+            $row['req'],
+            array_merge([], ...array_map(static fn (string $mod): array => $mods[$mod]['stats'] ?? [], $row['implicits'])),
+            array_column($row['grantedSkills'], 'name'),
+        ];
+        $rows = $this->icons->baseRows($base);
+        $row = array_find($rows, static fn (array $candidate): bool => $candidate['id'] === $id);
+        $taken = $row === null ? null : array_find($rows, static fn (array $candidate): bool => $shown($candidate) === $shown($row));
+
+        return $taken === $row ? null : $base;
     }
 
     /**
@@ -278,12 +345,9 @@ final readonly class PobItemText
      */
     private function grantedByBase(array $item, string $base, array $lines, ?int $characterLevel, array $skills): array
     {
-        $row = $item['base']['type'] === 'unique'
-            ? $this->icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null)['baseVariant'] ?? null
-            : $item['baseVariant'];
         $granted = [];
 
-        foreach ($this->granted($base, $row, $skills) as $skill) {
+        foreach ($this->granted($base, $this->row($item), $skills) as $skill) {
             $isNamed = array_any($lines, static fn (string $line): bool => str_contains($line, 'Grants Skill: ') && str_ends_with($line, $skill['name']));
 
             // An off-hand sword's Parry is of the pair it is in: PoB gives it by itself.

@@ -63,6 +63,11 @@ final readonly class ItemLines
 
         ['ids' => $ids, 'records' => $records] = $this->icons->baseImplicits($item['base']['id'], $item['baseVariant']);
 
+        // A row of the name with none of its own, where the name's first has some.
+        if ($ids === [] && $item['baseVariant'] !== null) {
+            return [];
+        }
+
         if ($ids === [] || array_diff_key(array_flip($ids), $records) !== []) {
             return $this->icons->resolveReference('base', $item['base']['id'])['implicits'] ?? [];
         }

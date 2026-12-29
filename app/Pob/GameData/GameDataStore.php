@@ -44,9 +44,9 @@ final readonly class GameDataStore
      * tooltip gem entry carries `type`, `origins`, `maxSupportSockets` and `socketArt`. v35: and
      * `ascendancies`. v38: and `minLevel`, `maxLevel` and `maxQuality`; the tooltip item carries `canBeTwiceCorrupted`. v39: and
      * `canBeFractured`, `limit` and `origin`; notables carry `passive`; implicits' mods `tagIds` and
-     * their rolls' flags, items `unmodifiable`.
+     * their rolls' flags, items `unmodifiable`. v41: a base's rows their own `dropLevel`.
      */
-    public const string CACHE_SCHEMA = 'v40';
+    public const string CACHE_SCHEMA = 'v41';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

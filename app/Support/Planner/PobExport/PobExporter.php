@@ -252,6 +252,10 @@ final class PobExporter
                 $this->leaveOut($phase, "{$names[$slot]}: which skill the {$base} grants");
             }
 
+            if (($base = $texts->untoldBase($item)) !== null) {
+                $this->leaveOut($phase, "{$names[$slot]}: which {$base} it is; Path of Building takes the first of that name");
+            }
+
             foreach (PobItemText::skillsIn($text) as $skill) {
                 $gemId = $this->icons->skillGemKey($skill);
 

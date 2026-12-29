@@ -30,7 +30,7 @@ final readonly class GemLevels
             ARRAY_FILTER_USE_BOTH,
         );
 
-        return max($least, ...array_keys($usable));
+        return max([$least, ...array_keys($usable)]);
     }
 
     /** The same of the skill an item's "Grants Skill" line names; null for one of a single level. */

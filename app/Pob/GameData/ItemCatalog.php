@@ -12,7 +12,7 @@ namespace App\Pob\GameData;
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float, scalable?: false, described?: false}>, tagIds?: list<string>, transformedFrom?: ?string}
  * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, canBeCorrupted?: ?bool, canBeTwiceCorrupted?: ?bool, canBeFractured?: ?bool, unmodifiable?: ?bool, limit?: ?int, origin?: array{id: string, format: string}|null, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
  * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, canBeCorrupted: ?bool, canBeTwiceCorrupted: ?bool, canBeFractured: ?bool, unmodifiable: ?bool, limit: ?int, origin: array{id: string, format: string}|null, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
- * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, core: CoreFields}
+ * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, core: CoreFields}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>, variants: list<?string>}
  */
 final class ItemCatalog
@@ -491,7 +491,7 @@ final class ItemCatalog
                 'armour' => $row['armour'],
                 'weapon' => $row['weapon'],
                 'spirit' => $row['spirit'],
-                'dropLevel' => $tooltip['dropLevel'],
+                'dropLevel' => $row['dropLevel'],
                 'flavourText' => null,
                 'implicits' => $row['implicits'],
                 'flask' => $tooltip['flask'],
@@ -1001,7 +1001,7 @@ final class ItemCatalog
     /**
      * One row of a base's name as the index keeps it: its id, whether only a unique is on
      * it, its art (a PNG path), and what it has of its own (implicits by `Mods.Id`, granted
-     * skills, tags, requirements, defences, weapon, Spirit, slot fields).
+     * skills, tags, drop level, requirements, defences, weapon, Spirit, slot fields).
      *
      * @param  array<string, mixed>  $row
      * @param  array<string, ImplicitMod>  $implicitMods
@@ -1025,6 +1025,7 @@ final class ItemCatalog
             'armour' => self::armourOf($row),
             'weapon' => self::weaponOf($row),
             'spirit' => is_numeric($row['spirit'] ?? 0) ? (int) ($row['spirit'] ?? 0) : 0,
+            'dropLevel' => is_numeric($row['dropLevel'] ?? null) ? (int) $row['dropLevel'] : 0,
             'core' => self::coreFields($row, $class, (bool) ($row['twoHanded'] ?? false)),
         ];
     }
