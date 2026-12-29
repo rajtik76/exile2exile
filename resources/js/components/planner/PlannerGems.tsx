@@ -799,9 +799,18 @@ function panelScene({
 /** How far the name and what gives the skill sit from the middle of the row's head, in reference pixels. */
 const ORIGIN_OFFSET = 14;
 
-/** An expanded row's name with what gives the skill under it, its level in the same line. */
-function withOrigin(
-    { name, level }: SceneRow,
+/** The room the level's number has in the line of what gives the skill, an em and an en wide. */
+const NUMBER_ROOM = '\u2003\u2002';
+
+/** Where the middle of that room is from the line's start, past "Level", in reference pixels. */
+const NUMBER_OFFSET = 60;
+
+/**
+ * An expanded row's name with what gives the skill under it, its level in the same line:
+ * the number a text of its own, which the window draws blue where something changes it.
+ */
+export function withOrigin(
+    { name, level }: Pick<SceneRow, 'name' | 'level'>,
     origin: string,
 ): Partial<Pick<SceneRow, 'name' | 'level'>> {
     if (name === null) {
@@ -815,13 +824,17 @@ function withOrigin(
         level: {
             label: {
                 text: level
-                    ? `Level ${level.value.text}, from ${origin}`
+                    ? `Level${NUMBER_ROOM}from ${origin}`
                     : `From ${origin}`,
                 at: under,
                 align: 'left',
             },
-            value: { text: '', at: under, align: 'left' },
-            changed: false,
+            value: {
+                text: level?.value.text ?? '',
+                at: { ...under, x: under.x + NUMBER_OFFSET },
+                align: 'middle',
+            },
+            changed: level?.changed ?? false,
         },
     };
 }

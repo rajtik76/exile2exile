@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import PlannerGems from '@/components/planner/PlannerGems';
+import PlannerGems, { withOrigin } from '@/components/planner/PlannerGems';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
@@ -79,3 +79,25 @@ test('a gem that cannot be drawn is named, and the others stay', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
+
+test.each([true, false])(
+    'the level beside what gives the skill stays marked as changed: %s',
+    (changed) => {
+        const at = { x: 10, y: 40 };
+        const { level } = withOrigin(
+            {
+                name: { text: 'Elemental Storm', at, align: 'left' },
+                level: {
+                    label: { text: 'Level:', at, align: 'left' },
+                    value: { text: '30', at, align: 'middle' },
+                    changed,
+                },
+            },
+            'Stormweaver',
+        );
+
+        expect(level?.changed).toBe(changed);
+        expect(level?.value.text).toBe('30');
+        expect(level?.label.text).toMatch(/^Level\s+from Stormweaver$/);
+    },
+);
