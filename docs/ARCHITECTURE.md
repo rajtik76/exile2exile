@@ -75,4 +75,4 @@ Four suites with different contracts (see "Running tests" in the README):
 
 JS logic in `resources/js/lib` is covered by vitest. Quality gates: pint,
 phpstan (level 7), rector, eslint, prettier and tsc, wired into the pre-push
-hook and CI (`composer ci:check`).
+hook (pushes to `main` only) and CI (`composer ci:check`).

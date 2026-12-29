@@ -2,7 +2,7 @@
 #
 # Shared pre-push gate: `composer ci:check` (static checks, vitest, Unit, Feature
 # and Browser suites), kept out of pre-commit so committing stays fast. Runs for
-# everyone.
+# everyone, but only when the push updates main; other branches go out unchecked.
 #
 # The Contract suite needs the real GGPK extract, so it is an owner-local check
 # (NOT tracked): .git/hooks/pre-push.local, invoked below when present.
@@ -10,6 +10,19 @@
 # Enable once per clone:  git config core.hooksPath .githooks
 #
 set -euo pipefail
+
+# Git feeds one line per pushed ref: <local ref> <local sha> <remote ref> <remote sha>.
+pushes_main=false
+while read -r _ _ remote_ref _; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    pushes_main=true
+  fi
+done
+
+if [ "$pushes_main" = false ]; then
+  echo "▶ main is not being pushed, skipping checks and tests"
+  exit 0
+fi
 
 # Own Playwright state file, so a hook run can't delete the one a manual test run reads.
 PEST_BROWSER_STATE_FILE="$(mktemp -d)/playwright-server.json"
