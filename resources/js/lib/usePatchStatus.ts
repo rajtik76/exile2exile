@@ -158,6 +158,14 @@ export function useDataVersion(): string | null {
     return (usePage().props.dataVersion as string | null | undefined) ?? null;
 }
 
+/** The release of the site, or the commit it runs until that has one (see SiteRelease). */
+export type SiteReleaseProp = { label: string; url: string } | null;
+
+/** The release the site runs, part of the poll {@link usePatchStatus} runs; null where not known. */
+export function useSiteRelease(): SiteReleaseProp {
+    return (usePage().props.siteRelease as SiteReleaseProp | undefined) ?? null;
+}
+
 /**
  * The refresh of the game data, in words that stay fresh; it is part of the poll
  * {@link usePatchStatus} runs, so a surface reads both.
@@ -191,7 +199,7 @@ function useNow(): number {
 
 /**
  * Headless patch status: reads the shared props, polls the latest-version status
- * every 60s (partial reload of just `patch` and `dataProgress`), and ticks the relative-time
+ * every 60s (partial reload of just `patch`, `dataProgress` and `siteRelease`), and ticks the relative-time
  * read-out between polls. Returns the computed data only - each surface (footer,
  * patch-webhook page) styles it itself. Null before the first patch poll.
  *
@@ -204,7 +212,7 @@ export function usePatchStatus(): PatchStatus | null {
     const dataVersion = useDataVersion();
     const now = useNow();
 
-    usePoll(60_000, { only: ['patch', 'dataProgress'] });
+    usePoll(60_000, { only: ['patch', 'dataProgress', 'siteRelease'] });
 
     const patch = props.patch as PatchProp;
 

@@ -22,6 +22,12 @@ Schedule::call(fn (Deployments $deployments) => $deployments->beat())
     ->everyMinute()
     ->name('deployment-beat');
 
+// Find the release tag of the deployed commit for the footer; does nothing once it is known.
+// During a deploy two containers run, each with a commit of its own, so not on one server only.
+Schedule::command('site:look-up-release')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
 // Drop subscribers that never verified their endpoint within the grace window.
 Schedule::command('poe2:prune-patch-subscribers')
     ->daily()

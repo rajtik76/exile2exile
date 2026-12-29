@@ -361,6 +361,10 @@ files), the `GameEra` support class (the `poe.eras` map), the token-gated
 - in Coolify the commit in `SOURCE_COMMIT`, which it sets by itself, and rolling updates
   with a health check on the web app.
 
+The footer shows which release the site runs. A release is a git tag made after the push, so
+`site:look-up-release` asks GitHub for the tag of `SOURCE_COMMIT` every five minutes until it
+finds one; until then the footer shows the commit.
+
 ## Migrations and database backups
 
 The container migrates the database while it starts

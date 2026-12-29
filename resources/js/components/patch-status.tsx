@@ -3,6 +3,7 @@ import {
     useDataProgress,
     useDataVersion,
     usePatchStatus,
+    useSiteRelease,
 } from '@/lib/usePatchStatus';
 import type { DataProgress, PatchStatus } from '@/lib/usePatchStatus';
 
@@ -139,7 +140,7 @@ function DataProgressLine({ progress }: { progress: DataProgress }) {
  * site's own data is built from, over a line that says whether they match. Release
  * age and last-checked time stay fresh through the hook's poll; the data version is
  * request-only. While the site's data is being refreshed, and for a while after,
- * another line says how far that is.
+ * another line says how far that is. The last line is the release the site runs.
  *
  * Before the first patch poll the game's version is a dash and the state stays
  * neutral - there is no latest patch to compare the data with yet.
@@ -149,6 +150,7 @@ export function PatchStatusWidget() {
     const dataVersion = useDataVersion();
     const sync = syncOf(status);
     const progress = useDataProgress();
+    const release = useSiteRelease();
     const localTime = useLocalTime();
 
     return (
@@ -202,6 +204,25 @@ export function PatchStatusWidget() {
                         <span>Waiting for the patch server</span>
                     )}
                 </div>
+
+                {release && (
+                    <div className="flex items-center gap-2 font-display text-base text-mist tabular-nums">
+                        <span className="flex text-pewter-500">
+                            <StateMark />
+                        </span>
+                        <span>
+                            Site version{' '}
+                            <a
+                                href={release.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-paper transition-colors hover:text-ember-300"
+                            >
+                                {release.label}
+                            </a>
+                        </span>
+                    </div>
+                )}
             </div>
         </div>
     );

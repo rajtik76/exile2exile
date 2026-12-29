@@ -93,6 +93,20 @@ test('the footer widget says how far the refresh of the data is, only while ther
     );
 });
 
+test('the footer widget links the release the site runs, where it is known', () => {
+    const { unmount } = render(<PatchStatusWidget />);
+    expect(screen.queryByText(/Site version/)).toBeNull();
+    unmount();
+
+    const url = 'https://github.com/owner/site/releases/tag/v1.23.0';
+    page.props = { siteRelease: { label: 'v1.23.0', url } };
+    render(<PatchStatusWidget />);
+
+    expect(
+        screen.getByRole('link', { name: 'v1.23.0' }).getAttribute('href'),
+    ).toBe(url);
+});
+
 test('hydrating a server render from an earlier minute corrects its times without a mismatch', async () => {
     page.props = {
         patch: PATCH,

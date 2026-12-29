@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Support\GameDataProgress;
 use App\Support\GameEra;
 use App\Support\Poe2PatchStatus;
+use App\Support\SiteRelease;
 use App\Support\TreeDataVersion;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -61,6 +62,8 @@ class HandleInertiaRequests extends Middleware
             'dataVersion' => app(TreeDataVersion::class)->current(),
             // The refresh of that data while one runs or has just ended, polled with `patch`.
             'dataProgress' => app(GameDataProgress::class)->current(),
+            // The release of the site itself, or its commit until it has one, polled with `patch` too.
+            'siteRelease' => app(SiteRelease::class)->current(),
             // The game era of that data (poe.eras). Editors send it back on save, so a
             // tab opened before a swap to a new era can't stamp an old-era build as new.
             'gameEra' => $era,
