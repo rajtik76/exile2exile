@@ -272,3 +272,46 @@ test('a tree is exported from the editor and by its slug', function () {
     expect($this->getJson(route('shared.pob', $tree))->assertOk()->json('code'))->toBe($fromEditor);
     $this->getJson(route('shared.pob', $old))->assertNotFound();
 });
+
+/** The levels an exported Screamcatcher grants its skills at. */
+function screamcatcherLevels(array $item, array $groups = []): array
+{
+    $export = exportPlan(singlePlan([
+        'items' => ['slots' => ['weapon1' => ['base' => ['type' => 'unique', 'id' => 'Screamcatcher'], 'itemLevel' => 82, ...$item]]],
+        'gems' => ['groups' => $groups],
+    ]));
+    preg_match_all('/Grants Skill: Level (\d+) (.+)/', (string) exportedXml($export->code)->Items->Item, $lines);
+
+    return array_combine($lines[2], array_map(intval(...), $lines[1]));
+}
+
+test('a skill an item grants keeps the level the plan has of it', function (array $item, array $groups, array $levels) {
+    expect(screamcatcherLevels($item, $groups))->toEqual($levels);
+})->with([
+    'the item\'s own' => [
+        ['grantedLevels' => ['SkillGemStaffUnleash' => 19, 'SkillGemEternalScreams' => 17]],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 12]]]],
+        ['Unleash' => 19, 'Eternal Screams' => 17],
+    ],
+    'its gem\'s, where the item has none' => [
+        [],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 19]]]],
+        ['Unleash' => 19, 'Eternal Screams' => 18],
+    ],
+    'the item level\'s over a gem\'s held to a lower character' => [
+        [],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 13]]]],
+        ['Unleash' => 18, 'Eternal Screams' => 18],
+    ],
+    'the item level\'s, once the author changed it' => [
+        ['itemLevel' => 40, 'grantedLevels' => []],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 19]]]],
+        ['Unleash' => 10, 'Eternal Screams' => 10],
+    ],
+    'the highest of its gem in two groups' => [
+        [],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 19]]], ['id' => 'g2', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 12]]]],
+        ['Unleash' => 19, 'Eternal Screams' => 18],
+    ],
+    'the item level\'s, where neither has one' => [[], [], ['Unleash' => 18, 'Eternal Screams' => 18]],
+]);

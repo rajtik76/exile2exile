@@ -36,8 +36,9 @@ final readonly class PobItemText
      * @param  ?int  $characterLevel  decides the level of the skills it grants
      * @param  list<string>  $skills  the gems of the plan's skills: which one a base of several grants
      * @param  ?string  $radius  the circle a tree jewel draws
+     * @param  array<string, int>  $skillLevels  the levels the plan's skills have, by gem
      */
-    public function of(array $item, ?int $characterLevel, array $skills = [], ?string $radius = null): ?string
+    public function of(array $item, ?int $characterLevel, array $skills = [], ?string $radius = null, array $skillLevels = []): ?string
     {
         $base = $this->baseType($item);
 
@@ -45,6 +46,8 @@ final readonly class PobItemText
             return null;
         }
 
+        // Only a plan from before items kept these levels needs its skills' own.
+        $item['skillLevels'] = isset($item['grantedLevels']) ? [] : $skillLevels;
         $enchants = array_map(static fn (string $line): string => "{enchant}{$line}", $this->lines->enchants($item, self::tagged(...)));
         $withLevel = fn (string $line): string => $this->withSkillLevel($line, $item, $characterLevel);
         $implicits = array_map($withLevel, $this->lines->implicits($item, self::tagged(...)));
@@ -410,8 +413,8 @@ final readonly class PobItemText
     }
 
     /**
-     * A granted skill's line with its level, which a plan does not store: the game gives the
-     * highest one the item's level allows.
+     * A granted skill's line with its level: the item's own, which a plan from before it
+     * was kept lacks, else the highest its item level allows.
      *
      * @param  array<string, mixed>  $item
      */
@@ -421,7 +424,7 @@ final readonly class PobItemText
             return $line;
         }
 
-        $level = $this->levels->ofGranted($match[2], $item['itemLevel'] ?? $characterLevel);
+        $level = $this->levels->ofGranted($match[2], $item['itemLevel'] ?? $characterLevel, $item['grantedLevels'] ?? [], $item['skillLevels']);
 
         return $level === null ? $line : "{$match[1]}Level {$level} {$match[2]}";
     }

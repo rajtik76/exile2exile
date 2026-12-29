@@ -233,12 +233,19 @@ final class PobExporter
     private function slots(PobBuildXml $xml, PobItemText $texts, array $slots, array $gems, ?string $phase): array
     {
         $characterLevel = $gems['characterLevel'];
-        $skills = array_column(array_filter(array_map(static fn (array $group): ?array => $group['gems'][0] ?? null, $gems['groups'])), 'id');
+        $active = array_filter(array_map(static fn (array $group): ?array => $group['gems'][0] ?? null, $gems['groups']));
+        $skills = array_column($active, 'id');
+        $skillLevels = [];
+
+        foreach ($active as $gem) {
+            $skillLevels[$gem['id']] = max($skillLevels[$gem['id']] ?? 0, $gem['level'] ?? 0);
+        }
+
         $names = array_flip(PobPlanMapper::SLOT_MAP);
         $equipped = [];
 
         foreach ($slots as $slot => $item) {
-            $text = $texts->of($item, $characterLevel, $skills);
+            $text = $texts->of($item, $characterLevel, $skills, skillLevels: $skillLevels);
 
             if ($text === null) {
                 $this->leaveOut($phase, "{$names[$slot]}: an item without a base");

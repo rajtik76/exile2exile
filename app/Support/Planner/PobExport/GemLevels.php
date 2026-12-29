@@ -33,13 +33,24 @@ final readonly class GemLevels
         return max([$least, ...array_keys($usable)]);
     }
 
-    /** The same of the skill an item's "Grants Skill" line names; null for one of a single level. */
-    public function ofGranted(string $skillName, ?int $characterLevel): ?int
+    /**
+     * The level of the skill an item's "Grants Skill" line names: the item's own, else the
+     * highest usable or its gem's in the plan if that is higher (a gem is held to the
+     * character's level, which may be below the item's); null for one of a single level.
+     *
+     * @param  array<string, int>  $own  the item's, by gem
+     * @param  array<string, int>  $planned  the plan's skills', by gem
+     */
+    public function ofGranted(string $skillName, ?int $characterLevel, array $own = [], array $planned = []): ?int
     {
         $gemId = $this->icons->skillGemKey($skillName);
 
+        if (isset($own[$gemId ?? ''])) {
+            return $own[$gemId];
+        }
+
         $limits = $gemId === null ? null : $this->icons->gemLimits($gemId);
 
-        return $limits === null || $limits['minLevel'] === $limits['level'] ? null : $this->usable($gemId, $characterLevel);
+        return $limits === null || $limits['minLevel'] === $limits['level'] ? null : max($this->usable($gemId, $characterLevel), $planned[$gemId] ?? 0);
     }
 }

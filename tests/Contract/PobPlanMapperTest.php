@@ -538,6 +538,13 @@ it('keeps the skill an item has of those its base grants one of', function () {
         ->and(app(PlanItemRules::class)->errors('amulet', $amulet))->toBe([]);
 });
 
+it('keeps the levels of the skills an item grants', function () {
+    $staff = sectionWithItem('Weapon 1', "Rarity: UNIQUE\nScreamcatcher\nRoaring Staff\nItem Level: 82\nImplicits: 2\nGrants Skill: Level 19 Unleash\nGrants Skill: Level 19 Eternal Screams\n+30 to Intelligence")['items']['slots']['weapon1'];
+
+    expect($staff['grantedLevels'])->toBe(['SkillGemStaffUnleash' => 19, 'SkillGemEternalScreams' => 19])
+        ->and(app(PlanItemRules::class)->errors('weapon1', $staff))->toBe([]);
+});
+
 it('reads which base of a shared name an item is on', function (string $line, ?string $row) {
     $body = sectionWithItem('Body Armour', "Rarity: NORMAL\nRuneforged Grasping Mail\n{$line}\nImplicits: 0")['items']['slots']['body'];
 

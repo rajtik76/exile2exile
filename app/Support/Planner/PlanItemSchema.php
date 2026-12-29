@@ -19,6 +19,11 @@ use App\Pob\ModCatalogue;
  */
 final class PlanItemSchema
 {
+    /** Most skills an item says the level of, and the highest level of one. */
+    public const int MAX_GRANTED_LEVELS = 8;
+
+    public const int MAX_GRANTED_LEVEL = 40;
+
     /** Most lines of its definition a unique is without, and the longest of them. */
     public const int MAX_ABSENT_LINES = 40;
 
@@ -121,7 +126,7 @@ final class PlanItemSchema
      * slots are dropped.
      *
      * @param  array<int|string, mixed>  $slots
-     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, grantedSkill?: string, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>, priority: int|null}>
+     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>, priority: int|null}>
      */
     public static function canonicalSlots(array $slots): array
     {
@@ -250,7 +255,7 @@ final class PlanItemSchema
      * no mod lines and no runes).
      *
      * @param  array<string, mixed>  $entry
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, grantedSkill?: string, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
      */
     public static function canonicalItem(array $entry): ?array
     {
@@ -307,6 +312,9 @@ final class PlanItemSchema
             'implicits' => ($base['type'] ?? null) === 'base' ? self::canonicalModValues($entry['implicits'] ?? null) : [],
             // The one of the skills its base grants that it has (an Absent Amulet's), by gem.
             ...(($base['type'] ?? null) === 'base' && is_string($entry['grantedSkill'] ?? null) && preg_match('/^[A-Za-z0-9_]{1,80}$/', $entry['grantedSkill']) === 1 ? ['grantedSkill' => $entry['grantedSkill']] : []),
+            // The levels of the skills it grants, by gem. Empty where its item level gives them;
+            // absent in a plan from before they were kept.
+            ...($base !== null && is_array($entry['grantedLevels'] ?? null) ? ['grantedLevels' => self::canonicalGrantedLevels($entry['grantedLevels'])] : []),
             // The lines of its definition a unique does not have (one from before a change of
             // it, a corrupted one), by {@see UniqueCatalog::lineKey}.
             ...(($base['type'] ?? null) === 'unique' && ($absent = self::canonicalAbsentLines($entry['absentLines'] ?? null)) !== [] ? ['absentLines' => $absent] : []),
@@ -338,6 +346,21 @@ final class PlanItemSchema
             'jewels' => self::canonicalJewels(is_array($entry['jewels'] ?? null) ? $entry['jewels'] : []),
             'priority' => $priority,
         ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $levels
+     * @return array<string, int>
+     */
+    private static function canonicalGrantedLevels(array $levels): array
+    {
+        $kept = array_filter(
+            $levels,
+            static fn (mixed $level, int|string $gem): bool => is_numeric($level) && $level >= 1 && $level <= self::MAX_GRANTED_LEVEL && preg_match('/^[A-Za-z]\w{0,79}$/', (string) $gem) === 1,
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        return array_map(intval(...), array_slice($kept, 0, self::MAX_GRANTED_LEVELS));
     }
 
     /**

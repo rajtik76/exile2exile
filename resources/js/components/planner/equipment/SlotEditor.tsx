@@ -427,6 +427,8 @@ export default function SlotEditor({
         commit({
             ...item,
             itemLevel: value === 0 ? null : Math.min(MAX_ITEM_LEVEL, value),
+            // They were the old level's: the new one gives them.
+            grantedLevels: [],
         });
     }
 

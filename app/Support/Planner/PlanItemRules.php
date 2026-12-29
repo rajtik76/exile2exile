@@ -50,6 +50,8 @@ final readonly class PlanItemRules
             "{$item}.enchants.*.values.*" => ['numeric', 'between:'.self::MOD_VALUE_BOUNDS],
             "{$item}.baseVariant" => ['nullable', 'string', 'max:80'],
             "{$item}.grantedSkill" => ['nullable', 'string', 'max:80'],
+            "{$item}.grantedLevels" => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_GRANTED_LEVELS],
+            "{$item}.grantedLevels.*" => ['integer', 'between:1,'.PlanItemSchema::MAX_GRANTED_LEVEL],
             "{$item}.absentLines" => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_ABSENT_LINES],
             "{$item}.absentLines.*" => ['string', 'max:'.PlanItemSchema::MAX_ABSENT_LINE],
             "{$item}.wornAs" => ['nullable', 'string', 'max:80'],

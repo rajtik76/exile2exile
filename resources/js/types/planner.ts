@@ -119,6 +119,8 @@ export interface ItemPlan {
     baseVariant?: string | null;
     /** The one of the several skills its base grants one of (an Absent Amulet) it has, by gem; absent where not known. */
     grantedSkill?: string;
+    /** The levels of the skills it grants, by gem; empty where its item level gives them, absent where not known. */
+    grantedLevels?: Record<string, number> | [];
     /** The lines of its definition a unique does not have, by mod id or by the line's text. */
     absentLines?: string[];
     /** A base item's implicits as rolled, by mod id at their raw values; one not here shows its range. */

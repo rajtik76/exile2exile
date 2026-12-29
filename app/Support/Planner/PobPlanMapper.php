@@ -544,7 +544,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, grantedSkill?: string, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -590,6 +590,7 @@ final class PobPlanMapper
             // resistances, a Shrine Sceptre's Purity); a unique's is its definition's.
             'baseVariant' => $baseVariant,
             ...($onBase && ($skill = $this->chosenSkill($base['id'], $baseVariant, $item->mods)) !== null ? ['grantedSkill' => $skill] : []),
+            ...($base !== null && ($levels = $this->grantedLevels($item->mods)) !== [] ? ['grantedLevels' => $levels] : []),
             // A Martial Artist's gloves have the lines of another definition, by other ids.
             ...($uniqueMods['absent'] !== [] && $wornAs === null ? ['absentLines' => $uniqueMods['absent']] : []),
             // Its base's implicits as rolled; a unique's are among its own mods.
@@ -656,6 +657,27 @@ final class PobPlanMapper
         }
 
         return null;
+    }
+
+    /**
+     * The levels an item's "Grants Skill" lines give, by the gem of the skill.
+     *
+     * @param  list<string>  $lines
+     * @return array<string, int>
+     */
+    private function grantedLevels(array $lines): array
+    {
+        $levels = [];
+
+        foreach ($lines as $line) {
+            $gem = preg_match('/^Grants Skill: Level (\d+) (.+)$/', $line, $match) === 1 ? $this->icons->skillGemKey($match[2]) : null;
+
+            if ($gem !== null) {
+                $levels[$gem] = (int) $match[1];
+            }
+        }
+
+        return $levels;
     }
 
     /**
