@@ -2,6 +2,11 @@ import { tree } from '@/routes';
 import planner from '@/routes/planner';
 import gemLevelsNarrow from '../../images/news/gem-levels-narrow.webp';
 import gemLevels from '../../images/news/gem-levels.webp';
+import newLookNarrow from '../../images/news/new-look-narrow.webp';
+import newLook from '../../images/news/new-look.webp';
+import pobPhasesIcon from '../../images/news/pob-phases-icon.webp';
+import pobPhasesNarrow from '../../images/news/pob-phases-narrow.webp';
+import pobPhases from '../../images/news/pob-phases.webp';
 import treeJewelsIcon from '../../images/news/tree-jewels-icon.webp';
 import treeJewelsNarrow from '../../images/news/tree-jewels-narrow.mp4';
 import treeJewelsNarrowStill from '../../images/news/tree-jewels-narrow.webp';
@@ -40,6 +45,38 @@ export interface NewsEntry {
  * changes and game data updates get no entry.
  */
 export const NEWS: NewsEntry[] = [
+    {
+        id: 'pob-phases',
+        date: '2026-12-29',
+        title: 'Every phase from Path of Building',
+        text: 'A Path of Building export with several loadouts now comes in whole. Each loadout becomes a phase of your build with its own tree, items and skills, paired the way Path of Building pairs them. Switch between the phases right under the menu, wherever you are on the page.',
+        media: {
+            alt: 'An imported build with its phases, Act 1 to Act 3, in the switcher under the menu',
+            wide: { image: pobPhases, width: 1751, height: 1095 },
+            narrow: { image: pobPhasesNarrow, width: 780, height: 1040 },
+        },
+        links: [{ href: planner.create.url(), label: 'Import a build' }],
+        notice: {
+            summary:
+                'Import a build with all its loadouts, each as a phase of its own.',
+            icon: pobPhasesIcon,
+        },
+    },
+    {
+        id: 'new-look',
+        date: '2026-12-29',
+        title: 'A new look for both planners',
+        text: 'The build planner opens with the portrait of your class, keeps your notes beside each section and has new windows for items and gems. The tree page has one bar of tools and a new way to pick your class and ascendancy. You can look through the classes there without losing your tree: it changes only when you pick an ascendancy, or none.',
+        media: {
+            alt: 'The new panel of the tree page, with the classes on one side and the ascendancies of the Sorceress on the other',
+            wide: { image: newLook, width: 1751, height: 1095 },
+            narrow: { image: newLookNarrow, width: 780, height: 1040 },
+        },
+        links: [
+            { href: tree.url(), label: 'Open the tree planner' },
+            { href: planner.create.url(), label: 'Open the build planner' },
+        ],
+    },
     {
         id: 'tree-jewels',
         date: '2026-12-27',
