@@ -15,6 +15,7 @@ import { lazy, Suspense, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { SocketIcon } from '@/components/build/ItemDisplay';
 import { ModLines, SpriteIcon } from '@/components/build/tooltip';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { useElementSize } from '@/hooks/use-element-size';
 import type { ReferenceSprite } from '@/lib/planReferences';
 import { tooltipArtUrl } from '@/lib/tooltipData';
@@ -364,7 +365,7 @@ export function NodeTooltip({
 
 /**
  * The jewel a socket holds, under the socket's own lines: the tooltip of its item, or its
- * text alone where the item is not known.
+ * text alone where the item is not known or its tooltip cannot be loaded or drawn.
  */
 export function JewelDetails({
     jewel,
@@ -378,13 +379,19 @@ export function JewelDetails({
 
     return jewel.item ? (
         <div className="mt-1.5">
-            <Suspense fallback={text}>
-                <JewelCard
-                    item={jewel.item}
-                    advanced={advanced}
-                    fallback={text}
-                />
-            </Suspense>
+            <ErrorBoundary
+                part="tooltip of a jewel in the tree"
+                resetKey={jewel.item}
+                fallback={() => text}
+            >
+                <Suspense fallback={text}>
+                    <JewelCard
+                        item={jewel.item}
+                        advanced={advanced}
+                        fallback={text}
+                    />
+                </Suspense>
+            </ErrorBoundary>
         </div>
     ) : (
         text

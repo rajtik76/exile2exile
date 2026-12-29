@@ -11,7 +11,7 @@ import type { ItemPlan } from '@/types/planner';
 
 /**
  * The game's tooltip of a jewel in the tree, with the marks of its modifiers. `fallback`
- * stands in where the page has no data of what the item names.
+ * stands in while the card's data loads and where the card cannot be built.
  */
 export default function JewelCard({
     item,
@@ -37,5 +37,9 @@ export default function JewelCard({
         }
     }, [item, map, mods]);
 
-    return shown ? <ItemCard item={shown} advanced={advanced} /> : fallback;
+    return shown ? (
+        <ItemCard item={shown} advanced={advanced} fallback={fallback} />
+    ) : (
+        fallback
+    );
 }

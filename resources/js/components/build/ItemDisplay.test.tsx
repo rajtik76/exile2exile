@@ -36,6 +36,19 @@ test('the card names the item while its tooltip data loads', () => {
     vi.unstubAllGlobals();
 });
 
+test('a caller with more to say than the name shows it while there is no tooltip', () => {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise(() => {})),
+    );
+
+    render(<ItemCard item={item()} fallback={<p>+20 to Armour</p>} />);
+
+    expect(screen.getByText('+20 to Armour')).toBeTruthy();
+    expect(screen.queryByText('Doom Shell')).toBeNull();
+    vi.unstubAllGlobals();
+});
+
 /**
  * A centre-column paper-doll slot (helmet, body armour, belt, the middle
  * charm) has no `align`, so its tooltip falls into HoverTooltip's own

@@ -2,6 +2,7 @@ import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { AugmentSocket } from '@poe2-toolkit/tooltip-core';
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useCharacterLevel } from '@/components/planner/CharacterLevelContext';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
 import { useGemTooltip } from '@/lib/gemTooltip';
@@ -362,12 +363,15 @@ export function ItemCard({
     item,
     pin,
     advanced = false,
+    fallback,
 }: {
     item: Item;
     /** The game's advanced view (Alt held): each mod apart, with its range and tier. */
     advanced?: boolean;
     /** The game's pin button (`useTooltipPin()`'s `pinned` and `toggle`); none without it. */
     pin?: { pinned: boolean; onToggle: () => void };
+    /** Shown while there is no tooltip to draw, in place of the item's name alone. */
+    fallback?: ReactNode;
 }) {
     const characterLevel = useCharacterLevel();
     const tooltipData = useTooltipData();
@@ -425,6 +429,10 @@ export function ItemCard({
                 gemTooltip={gemTooltip}
             />
         );
+    }
+
+    if (fallback !== undefined) {
+        return fallback;
     }
 
     return (
