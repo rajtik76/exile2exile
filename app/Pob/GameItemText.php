@@ -231,7 +231,7 @@ final readonly class GameItemText
      */
     private static function headerTags(string $line): array
     {
-        $tags = preg_match('/ — ([^—%}]+?) (?:—|})/u', $line, $match) === 1 ? array_map(static fn (string $tag): string => str_replace(' ', '_', strtolower($tag)), explode(', ', $match[1])) : [];
+        $tags = preg_match('/ — ([^—%}]+?)\s+(?:—|})/u', $line, $match) === 1 ? array_map(static fn (string $tag): string => str_replace(' ', '_', strtolower($tag)), explode(', ', $match[1])) : [];
         $type = preg_match('/(Prefix|Suffix) Modifier/', $line, $match) === 1 ? strtolower($match[1]) : null;
 
         return ['tags' => $tags, 'type' => $type];

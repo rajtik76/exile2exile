@@ -41,16 +41,14 @@ final class AggregateSplitter
         // A hybrid split fully explains a *different* unmatched line too (its companion
         // stat, alone or with a pure tier of its own) - e.g. splitting "111% increased Evasion and
         // Energy Shield" can fully account for a same-pass "+61 to Stun Threshold"
-        // line. That companion line is recorded here so its own turn through
-        // this loop doesn't re-report it as still unmatched: its value already lives
-        // in $context->stats via the hybrid, so re-adding it would be double-counted.
-        $consumed = [];
-
+        // line. That companion line is recorded in the context so its own turn doesn't
+        // re-report it as still unmatched: its value already lives in $context->stats
+        // via the hybrid, so re-adding it would be double-counted.
         foreach ($unmatched as $line) {
             $template = ModLineText::template($line);
             $values = ModLineText::numbers($line);
 
-            if (count($values) === 1 && in_array([$template, $values[0]], $consumed, true)) {
+            if (count($values) === 1 && in_array([$template, $values[0]], $context->explained, true)) {
                 continue;
             }
 
@@ -68,7 +66,7 @@ final class AggregateSplitter
             if ($split === null) {
                 $stillUnmatched[] = $line;
             } elseif ($consumedCompanion !== null) {
-                $consumed[] = $consumedCompanion;
+                $context->explained[] = $consumedCompanion;
             }
         }
 

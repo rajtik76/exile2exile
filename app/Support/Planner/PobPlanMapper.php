@@ -17,6 +17,7 @@ use App\Support\Planner\Matching\EnchantMatcher;
 use App\Support\Planner\Matching\ModLineText;
 use App\Support\Planner\Matching\ModMagnitudes;
 use App\Support\Planner\Matching\UniqueModMatcher;
+use App\Support\Planner\Matching\WordedTags;
 use App\Tree\ClassCatalog;
 use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
@@ -767,7 +768,7 @@ final class PobPlanMapper
         }
 
         return ModMagnitudes::of($item->magnitudesApplied ? [] : $item->mods, $this->mods->raising(), $this->catalyst($item), $item->quality ?? 0)
-            ->raisedLine($line, ['rolls' => $mod['rawRolls'] ?? $mod['rolls'], 'tagIds' => $of['tags'], 'generationType' => ucfirst($of['type'] ?? '')] + $mod);
+            ->raisedLine($line, ['rolls' => $mod['rawRolls'] ?? $mod['rolls'], 'tagIds' => WordedTags::withUnworded($of['tags']), 'generationType' => ucfirst($of['type'] ?? '')] + $mod);
     }
 
     /**

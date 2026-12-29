@@ -226,6 +226,23 @@ it('raises a line of an advanced copy past every tier by the tags of its header'
     expect(array_column($stats, 'text'))->toEqualCanonicalizing(['+400 to maximum Mana', '+120 to Strength']);
 });
 
+it('raises a line of an advanced copy by a tag the game does not word in its header', function (array $item, string $text) {
+    $stats = pasteItem(implode("\n", [...$item, '--------', 'Sanctified']), 'amulet')->assertOk()->json('item.stats');
+
+    expect(array_column($stats, 'text'))->toContain($text);
+})->with([
+    'defences by a Catalyst' => [[
+        'Item Class: Amulets', 'Rarity: Rare', 'Vengeance Rosary', 'Lunar Amulet',
+        '--------', 'Quality (Defence Modifiers): +20% (augmented)', '--------', 'Item Level: 80', '--------',
+        '{ Prefix Modifier "Incandescent" (Tier: 1) — Energy Shield — 20% Increased }', '+500(80-89) to maximum Energy Shield',
+    ], '+600 to maximum Energy Shield'],
+    'an attribute behind two spaces' => [[
+        'Item Class: Amulets', 'Rarity: Rare', 'Vengeance Rosary', 'Lunar Amulet',
+        '--------', 'Quality (Attribute Modifiers): +20% (augmented)', '--------', 'Item Level: 80', '--------',
+        '{ Suffix Modifier "of the Brute" (Tier: 8) — Attribute  — 20% Increased }', '+100(5-8) to Strength',
+    ], '+120 to Strength'],
+]);
+
 it('reads an implicit of an advanced copy as rolled, not as its Catalyst raised it', function () {
     $implicits = pasteItem(implode("\n", [
         'Item Class: Amulets', 'Rarity: Rare', 'Vengeance Rosary', 'Amber Amulet',

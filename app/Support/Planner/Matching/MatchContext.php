@@ -29,6 +29,14 @@ final class MatchContext
     public array $families = [];
 
     /**
+     * The lines a split explained whole beside its own, by wording and value: each still has
+     * its turn, in a later split too, and would count twice.
+     *
+     * @var list<array{string, int|float}>
+     */
+    public array $explained = [];
+
+    /**
      * Whether an item may have these many affixes: each type within its limit, and both
      * together within `total` where the item has one (a corrupted jewel).
      *

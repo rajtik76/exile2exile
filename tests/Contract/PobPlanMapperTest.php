@@ -358,6 +358,21 @@ it('raises a line past every tier by the affix the export says it is of', functi
     'a line only a modifier of two has' => ['{prefix}{custom}20% increased Totem Damage', '30% increased Totem Damage'],
 ]);
 
+it('raises a line past every tier by a tag the game keeps to itself', function (string $tags, string $shown) {
+    $ring = sectionWithItem('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nCrafted: true\nItem Level: 82\nImplicits: 0\n{suffix}{custom}20% increased Explicit Elemental Damage Modifier magnitudes\n{tags:{$tags}}{prefix}{custom}100% increased Fire Damage\nSanctified");
+
+    expect(array_column($ring['items']['slots']['ring1']['stats'], 'text'))->toContain($shown);
+})->with([
+    'elemental damage' => ['damage,elemental,fire', '120% increased Fire Damage'],
+    'elemental alone' => ['elemental,fire', '100% increased Fire Damage'],
+]);
+
+it('counts two summed lines of one hybrid once where only one of them is tagged', function () {
+    $boots = sectionWithItem('Boots', "Rarity: RARE\nPain Loop\nSilk Slippers\nCrafted: true\nItem Level: 82\nImplicits: 0\n{tags:defences,energy_shield}140% increased Energy Shield\n+440 to Stun Threshold");
+
+    expect(array_column($boots['items']['slots']['boots']['stats'], 'modId'))->toHaveCount(3)->not->toContain(null);
+});
+
 it('leaves the lines of a jewel known by its text as they are', function () {
     $jewel = app(PobPlanMapper::class)->treeJewelItem([
         'name' => 'Oblivion Creed', 'rarity' => 'RARE', 'baseType' => 'Sapphire',
