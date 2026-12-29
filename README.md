@@ -145,8 +145,9 @@ patch. The `poe2:sync-pob-uniques` command refreshes them daily from
 community-maintained data (MIT, see [`resources/pob-uniques`](resources/pob-uniques))
 into `storage/game-data/pob-uniques`, outside the GGPK releases so a
 new one never touches it - unique mods update on their own cadence, not the
-patch cycle. The few jewels that draw from a whole pool of modifiers, and the
-modifiers a Martial Artist's gloves turn into, do come from the GGPK. Full credits on the app's Credits & Licenses page.
+patch cycle. The few jewels that draw from a whole pool of modifiers, the
+modifiers a Martial Artist's gloves turn into, and the Vaal modifiers of corrupted
+uniques do come from the GGPK. Full credits on the app's Credits & Licenses page.
 
 ### From patch to production
 

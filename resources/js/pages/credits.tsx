@@ -5,7 +5,7 @@ export default function Credits() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Credits & Licenses" updated="2026-12-28">
+        <LegalPage backdrop title="Credits & Licenses" updated="2026-12-29">
             <LegalSection heading="Thanks">
                 <p>
                     {appName} stands on the work of the Path of Exile community.
@@ -116,9 +116,9 @@ export default function Credits() {
                 </p>
                 <p>
                     The exceptions are a few jewels that draw from a whole pool
-                    of modifiers, such as Megalomaniac, and the modifiers a
-                    Martial Artist's gloves turn into: those come from the game
-                    files.
+                    of modifiers, such as Megalomaniac, the modifiers a Martial
+                    Artist's gloves turn into, and the Vaal modifiers of
+                    corrupted uniques: those come from the game files.
                 </p>
                 <p>
                     Copyright &copy; 2016 David Gowor / Path of Building
