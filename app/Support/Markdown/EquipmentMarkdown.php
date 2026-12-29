@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support\Markdown;
 
-use App\Pob\GameData\EnchantCatalog;
-use App\Pob\GameData\UniqueLines;
 use App\Pob\IconResolver;
+use App\Support\Planner\ItemLines;
 use App\Support\Planner\ModMarks;
 use App\Support\Planner\PlanItemSchema;
 use Illuminate\Support\Str;
@@ -43,7 +42,7 @@ final readonly class EquipmentMarkdown
         'block' => 'Block chance',
     ];
 
-    public function __construct(private IconResolver $icons, private ReferenceText $references, private RolledMods $rolledMods) {}
+    public function __construct(private IconResolver $icons, private ReferenceText $references, private ItemLines $lines) {}
 
     /**
      * @param  array<string, array<string, mixed>>  $slots  see {@see PlanItemSchema::canonicalSlots()}
@@ -76,10 +75,8 @@ final readonly class EquipmentMarkdown
 
         $lines = [
             ...$this->properties($item),
-            ...array_map(static fn (string $line): string => "{$line} (enchantment)", $this->enchants($item)),
-            ...($isUnique ? $this->uniqueLines($item, $resolved) : [
-                ...array_map(static fn (string $line): string => "{$line} (implicit)", $this->baseImplicits($item, $resolved)),
-            ]),
+            ...array_map(static fn (string $line): string => "{$line} (enchantment)", $this->lines->enchants($item)),
+            ...($isUnique ? $this->uniqueLines($item) : self::implicit($this->lines->implicits($item))),
             ...array_map(self::stat(...), $item['stats']),
             ...$this->runes($item['sockets']),
             ...$this->jewels($item['jewels']),
@@ -124,64 +121,24 @@ final readonly class EquipmentMarkdown
      * @param  array<string, mixed>  $item
      * @return list<string>
      */
-    private function enchants(array $item): array
+    private function uniqueLines(array $item): array
     {
-        return array_merge([], ...array_map(function (array $enchant) use ($item): array {
-            $record = $this->icons->enchants()->record($enchant['id']);
-
-            if ($record === null) {
-                return [];
-            }
-
-            return in_array($enchant['id'], EnchantCatalog::INSTILLED, true)
-                ? ['Allocates '.($this->icons->enchants()->passive((int) ($enchant['values'][0] ?? 0)) ?? 'a notable')]
-                : $this->rolledMods->lines(['id' => $enchant['id']], $record, $item);
-        }, $item['enchants']));
-    }
-
-    /**
-     * The implicits of the base, or of the row of its name the item is (a Two-Stone Ring of
-     * its own resistances), at the values they rolled.
-     *
-     * @param  array<string, mixed>  $item
-     * @param  array<string, mixed>|null  $resolved
-     * @return list<string>
-     */
-    private function baseImplicits(array $item, ?array $resolved): array
-    {
-        ['ids' => $ids, 'records' => $records] = $item['base'] === null || $item['base']['type'] !== 'base'
-            ? ['ids' => [], 'records' => []]
-            : $this->icons->baseImplicits($item['base']['id'], $item['baseVariant']);
-
-        if ($ids === [] || array_diff_key(array_flip($ids), $records) !== []) {
-            return $resolved['implicits'] ?? [];
-        }
-
-        return array_merge([], ...array_map(
-            fn (string $id): array => $this->rolledMods->lines(['id' => $id], $records[$id], $item),
-            $ids,
-        ));
-    }
-
-    /**
-     * @param  array<string, mixed>  $item
-     * @param  array<string, mixed>|null  $resolved
-     * @return list<string>
-     */
-    private function uniqueLines(array $item, ?array $resolved): array
-    {
-        $modLines = fn (array $line, array $mod): array => $this->rolledMods->lines($line, $mod, $item);
-        $definition = $resolved === null ? null : $this->icons->uniqueDefinition($resolved['id'], $item['wornAs'] ?? null);
-        [$mods, $gems] = [$resolved['uniqueMods'] ?? [], $resolved['gems'] ?? []];
+        $definition = $item['base'] === null ? null : $this->icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null);
 
         return [
             ...self::picked($definition, $item['picks']),
-            ...array_map(
-                static fn (string $line): string => "{$line} (implicit)",
-                UniqueLines::text($definition, $mods, $gems, 'implicits', $item['picks'], $modLines),
-            ),
-            ...UniqueLines::text($definition, $mods, $gems, 'explicits', $item['picks'], $modLines),
+            ...self::implicit($this->lines->implicits($item)),
+            ...$this->lines->uniqueExplicits($item),
         ];
+    }
+
+    /**
+     * @param  list<string>  $lines
+     * @return list<string>
+     */
+    private static function implicit(array $lines): array
+    {
+        return array_map(static fn (string $line): string => "{$line} (implicit)", $lines);
     }
 
     /**

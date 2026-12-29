@@ -16,7 +16,7 @@ use App\Support\Planner\PlanReferences;
  *
  * @phpstan-type TooltipGem array<string, mixed>
  * @phpstan-type SkillGem array{name: string, skillName: ?string, icon: ?string, maxLevel: int}
- * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, offered: bool, variant: ?string, tooltip: TooltipGem}
+ * @phpstan-type GemEntry array{name: string, itemId: ?string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, offered: bool, variant: ?string, tooltip: TooltipGem}
  * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, storedUses?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float, qualityStats?: list<array{text: string, min: float, max: float}>, qualityRange?: list<string>}
  * @phpstan-type GemRangeValue array{from: float|int|null, to: float|int|null}
  * @phpstan-type GemStatRange array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>, attackDamage?: GemRangeValue|null}>, costs?: list<array{resource: string, from: float, to: float, text: string}>, cooldown?: GemRangeValue|null, storedUses?: GemRangeValue|null, reservation?: GemRangeValue|null, attackSpeed?: GemRangeValue|null, attackTime?: GemRangeValue|null, attackDamage?: GemRangeValue|null, spellCritChance?: GemRangeValue|null, attackCritChance?: GemRangeValue|null}
@@ -185,6 +185,15 @@ final class GemCatalog
     }
 
     /**
+     * GGG's whole id of the gem's item ("Metadata/Items/Gem/SkillGemParry"), of which the
+     * gem's own is the end; null for data that does not say.
+     */
+    public function itemId(string $gemId): ?string
+    {
+        return $this->gems()[$gemId]['itemId'] ?? null;
+    }
+
+    /**
      * The gem's gem-extractor entry as tooltip-core's gem tooltip reads it; null for an
      * unknown gem.
      *
@@ -350,6 +359,7 @@ final class GemCatalog
             foreach ($gems as $segment => $value) {
                 $index[(string) $segment] = [
                     'name' => (string) ($value['name'] ?? ''),
+                    'itemId' => is_string($value['itemId'] ?? null) ? $value['itemId'] : null,
                     'icon' => self::artPath($value['icon'] ?? null),
                     'itemArt' => self::artPath($value['itemArt'] ?? null),
                     'color' => (string) ($value['color'] ?? 'w'),

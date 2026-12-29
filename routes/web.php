@@ -3,6 +3,7 @@
 use App\Http\Controllers\FilterController;
 use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\PlannerReferenceController;
+use App\Http\Controllers\PobExportController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SharedTreeController;
 use App\Http\Controllers\StatsController;
@@ -62,6 +63,10 @@ Route::post('build-planner', [PlannerController::class, 'store'])
 Route::post('build-planner/import', [PlannerController::class, 'import'])
     ->middleware('throttle:10,1,planner-import')
     ->name('planner.import');
+// The plan in the editor, saved or not, as a Path of Building code.
+Route::post('build-planner/export', [PobExportController::class, 'planDraft'])
+    ->middleware('throttle:30,1,pob-export')
+    ->name('planner.export');
 // An item copied from the game, read into the planner's shape for a slot.
 Route::post('build-planner/items/paste', [PlannerController::class, 'pasteItem'])
     ->middleware('throttle:30,1,item-read')
@@ -92,6 +97,11 @@ Route::get('build-planner/{plan:slug}', [PlannerController::class, 'show'])
     ->middleware(NegotiateMarkdown::class)
     ->whereAlphaNumeric('slug')
     ->name('planner.show');
+// A guide as a Path of Building code, open on the phase in `?phase=`.
+Route::get('build-planner/{plan:slug}/pob', [PobExportController::class, 'plan'])
+    ->middleware('throttle:30,1,pob-export')
+    ->whereAlphaNumeric('plan')
+    ->name('planner.pob');
 Route::get('build-planner/{plan:slug}/edit', [PlannerController::class, 'edit'])
     ->whereAlphaNumeric('slug')
     ->name('planner.edit');
@@ -130,6 +140,10 @@ Route::get('tree', [TreeController::class, 'index'])->name('tree');
 // Decode a PoB code/pobb.in link into the renderer's allocation (class +
 // ascendancy + allocated node ids).
 Route::post('tree/allocation', [TreeController::class, 'allocation'])->name('tree.allocation');
+// The tree in the editor, saved or not, as a Path of Building code.
+Route::post('tree/export', [PobExportController::class, 'treeDraft'])
+    ->middleware('throttle:30,1,pob-export')
+    ->name('tree.export');
 // The item of a tree jewel stored as text alone, for the jewel editor to open on.
 Route::post('tree/jewel-item', [TreeController::class, 'jewelItem'])
     ->middleware('throttle:60,1,jewel-read')
@@ -157,6 +171,11 @@ Route::get('t/{sharedTree}', [SharedTreeController::class, 'show'])
     ->middleware(NegotiateMarkdown::class)
     ->whereAlphaNumeric('sharedTree')
     ->name('shared.show');
+// A shared tree as a Path of Building code.
+Route::get('t/{sharedTree}/pob', [PobExportController::class, 'tree'])
+    ->middleware('throttle:30,1,pob-export')
+    ->whereAlphaNumeric('sharedTree')
+    ->name('shared.pob');
 // The editor for a saved tree. Shows the unlock form until the session holds the
 // verified edit token; legacy token-less shares bounce back to the viewer.
 Route::get('t/{sharedTree}/edit', [SharedTreeController::class, 'edit'])

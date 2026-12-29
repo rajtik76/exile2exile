@@ -1,0 +1,271 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support\Planner\PobExport;
+
+use App\Tree\TreeAllocation;
+use LogicException;
+use XMLWriter;
+
+/**
+ * Path of Building's build file, as its `buildMode:SaveDB` (Modules/Build.lua) writes it, with
+ * only what cannot be worked out on loading: PoB calculates the stats itself and takes its
+ * defaults for the settings not here.
+ *
+ * Every loadout has a tree, an item set and a skill set of its own under one title, which is
+ * how `SyncLoadouts` pairs them. The single config set belongs to them all.
+ *
+ * A group's source is what grants its first gem's skill, null for one the player socketed.
+ *
+ * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int}
+ * @phpstan-type PobGroup array{gems: list<PobGem>, source: ?string, slot: ?string}
+ * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>}
+ */
+final class PobBuildXml
+{
+    /**
+     * GGG's own number of each class (`Characters.IntegerId`), which PoB names a tree's class
+     * by. The class catalogue numbers them by their order instead.
+     */
+    public const array CLASS_NUMBERS = [
+        'Witch' => 1,
+        'Ranger' => 2,
+        'Duelist' => 3,
+        'Shadow' => 4,
+        'Warrior' => 6,
+        'Sorceress' => 7,
+        'Huntress' => 8,
+        'Mercenary' => 9,
+        'Monk' => 10,
+        'Druid' => 11,
+    ];
+
+    private const string TARGET_VERSION = '0_1';
+
+    /** @var array<string, int> item text => its id */
+    private array $items = [];
+
+    /** @var list<PobLoadout> */
+    private array $loadouts = [];
+
+    /**
+     * @param  array{name: string, internalId: string}|null  $ascendancy
+     * @param  string  $treeVersion  as PoB names it ("1_0")
+     * @param  ?int  $level  the character's; null has PoB estimate it from the points spent
+     */
+    public function __construct(
+        private readonly string $className,
+        private readonly ?array $ascendancy,
+        private readonly string $treeVersion,
+        private readonly ?int $level,
+        private readonly string $notes,
+    ) {}
+
+    /** The id of an item by its text; the same item in more sets is one, as in PoB. */
+    public function item(string $text): int
+    {
+        return $this->items[$text] ??= count($this->items) + 1;
+    }
+
+    /**
+     * @param  ?string  $title  null for a build of one loadout
+     * @param  array<int, int>  $jewels  tree socket => item id
+     * @param  array<string, int>  $slots  PoB's slot => item id
+     * @param  list<PobGroup>  $groups
+     */
+    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups): void
+    {
+        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups];
+    }
+
+    /**
+     * @param  int  $active  the index of the loadout PoB opens on
+     */
+    public function toXml(int $active): string
+    {
+        $xml = new XMLWriter;
+        $xml->openMemory();
+        $xml->startDocument('1.0', 'UTF-8');
+        $xml->startElement('PathOfBuilding2');
+
+        self::element($xml, 'Build', [
+            'ascendClassName' => $this->ascendancy['name'] ?? 'None',
+            'characterLevelAutoMode' => $this->level === null ? 'true' : 'false',
+            'className' => $this->className,
+            'level' => $this->level,
+            'mainSocketGroup' => 1,
+            'targetVersion' => self::TARGET_VERSION,
+            'viewMode' => 'TREE',
+        ]);
+
+        $xml->startElement('Config');
+        $xml->writeAttribute('activeConfigSet', '1');
+        self::element($xml, 'ConfigSet', ['id' => 1, 'title' => 'Default']);
+        $xml->endElement();
+
+        $this->writeItems($xml, $active);
+        $xml->writeElement('Notes', self::printable($this->notes));
+        $this->writeSkills($xml, $active);
+        $this->writeTrees($xml, $active);
+
+        $xml->endElement();
+        $xml->endDocument();
+
+        return $xml->outputMemory();
+    }
+
+    private function writeItems(XMLWriter $xml, int $active): void
+    {
+        $xml->startElement('Items');
+        $xml->writeAttribute('activeItemSet', (string) ($active + 1));
+
+        foreach ($this->items as $text => $id) {
+            $xml->startElement('Item');
+            $xml->writeAttribute('id', (string) $id);
+            $xml->text(self::printable((string) $text));
+            $xml->endElement();
+        }
+
+        foreach ($this->loadouts as $index => $loadout) {
+            $xml->startElement('ItemSet');
+            self::attributes($xml, ['id' => $index + 1, 'title' => $loadout['title'], 'weaponSet' => 1]);
+
+            foreach ($loadout['slots'] as $slot => $id) {
+                // On, as in the exports of real characters (poe.ninja).
+                self::element($xml, 'Slot', ['name' => $slot, 'itemId' => $id, 'active' => preg_match('/^(Flask|Charm) \d$/', $slot) === 1 ? 'true' : null]);
+            }
+
+            $xml->endElement();
+        }
+
+        $xml->endElement();
+    }
+
+    private function writeSkills(XMLWriter $xml, int $active): void
+    {
+        $xml->startElement('Skills');
+        $xml->writeAttribute('activeSkillSet', (string) ($active + 1));
+
+        foreach ($this->loadouts as $index => $loadout) {
+            $xml->startElement('SkillSet');
+            self::attributes($xml, ['id' => $index + 1, 'title' => $loadout['title']]);
+
+            foreach ($loadout['groups'] as $group) {
+                $xml->startElement('Skill');
+                self::attributes($xml, ['enabled' => 'true', 'label' => '', 'mainActiveSkill' => 1, 'mainActiveSkillCalcs' => 1, 'source' => $group['source'], 'slot' => $group['slot']]);
+
+                foreach ($group['gems'] as $gem) {
+                    self::element($xml, 'Gem', [
+                        'nameSpec' => $gem['name'],
+                        'gemId' => $gem['itemId'],
+                        'level' => $gem['level'],
+                        'quality' => $gem['quality'],
+                        'corrupted' => $gem['corrupted'] ? 'true' : 'false',
+                        'corruptLevel' => $gem['levelFromCorruption'],
+                        'enabled' => 'true',
+                        'enableGlobal1' => 'true',
+                        'enableGlobal2' => 'true',
+                        'count' => 1,
+                    ]);
+                }
+
+                $xml->endElement();
+            }
+
+            $xml->endElement();
+        }
+
+        $xml->endElement();
+    }
+
+    private function writeTrees(XMLWriter $xml, int $active): void
+    {
+        $xml->startElement('Tree');
+        $xml->writeAttribute('activeSpec', (string) ($active + 1));
+
+        foreach ($this->loadouts as $loadout) {
+            $this->writeTree($xml, $loadout);
+        }
+
+        $xml->endElement();
+    }
+
+    /**
+     * @param  PobLoadout  $loadout
+     */
+    private function writeTree(XMLWriter $xml, array $loadout): void
+    {
+        $class = self::CLASS_NUMBERS[$this->className]
+            ?? throw new LogicException("Path of Building's number of the class \"{$this->className}\" is not known.");
+        $allocation = $loadout['allocation'];
+
+        $xml->startElement('Spec');
+        self::attributes($xml, [
+            'title' => $loadout['title'],
+            'treeVersion' => $this->treeVersion,
+            'classId' => $class,
+            'ascendClassId' => 0,
+            'classInternalId' => $class,
+            'ascendancyInternalId' => $this->ascendancy['internalId'] ?? '',
+            'nodes' => implode(',', $allocation->allocated),
+            'masteryEffects' => '',
+        ]);
+
+        foreach (TreeAllocation::WEAPON_SETS as $set) {
+            $nodes = array_keys($allocation->weaponSets, $set, true);
+
+            if ($nodes !== []) {
+                self::element($xml, "WeaponSet{$set}", ['nodes' => implode(',', $nodes)]);
+            }
+        }
+
+        $xml->startElement('Sockets');
+
+        foreach ($loadout['jewels'] as $node => $id) {
+            self::element($xml, 'Socket', ['nodeId' => $node, 'itemId' => $id]);
+        }
+
+        $xml->endElement();
+        $xml->startElement('Overrides');
+
+        foreach ($allocation->variantChoices as $node => $effect) {
+            self::element($xml, 'VariantOverride', ['nodeId' => $node, 'effectId' => $effect]);
+        }
+
+        self::element($xml, 'AttributeOverride', array_combine(
+            array_map(static fn (string $attribute): string => "{$attribute}Nodes", TreeAllocation::ATTRIBUTES),
+            array_map(static fn (string $attribute): string => implode(',', array_keys($allocation->attributeChoices, $attribute, true)), TreeAllocation::ATTRIBUTES),
+        ));
+        $xml->endElement();
+        $xml->endElement();
+    }
+
+    /**
+     * @param  array<string, string|int|null>  $attributes
+     */
+    private static function element(XMLWriter $xml, string $name, array $attributes): void
+    {
+        $xml->startElement($name);
+        self::attributes($xml, $attributes);
+        $xml->endElement();
+    }
+
+    /**
+     * @param  array<string, string|int|null>  $attributes  one that is null is left out
+     */
+    private static function attributes(XMLWriter $xml, array $attributes): void
+    {
+        foreach ($attributes as $name => $value) {
+            if ($value !== null) {
+                $xml->writeAttribute($name, self::printable((string) $value));
+            }
+        }
+    }
+
+    /** Text without the control characters XML cannot hold, its line ends as PoB splits lines. */
+    private static function printable(string $text): string
+    {
+        return (string) preg_replace('/[^\P{Cc}\n\t]/u', '', mb_scrub($text));
+    }
+}

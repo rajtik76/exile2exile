@@ -59,7 +59,7 @@ final class PobPlanMapper
      *
      * @var array<string, string>
      */
-    private const array SLOT_MAP = [
+    public const array SLOT_MAP = [
         'Weapon 1' => 'weapon1',
         'Weapon 2' => 'weapon2',
         'Weapon 1 Swap' => 'weapon1swap',

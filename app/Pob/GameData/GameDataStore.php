@@ -46,7 +46,7 @@ final readonly class GameDataStore
      * `canBeFractured`, `limit` and `origin`; notables carry `passive`; implicits' mods `tagIds` and
      * their rolls' flags, items `unmodifiable`.
      */
-    public const string CACHE_SCHEMA = 'v39';
+    public const string CACHE_SCHEMA = 'v40';
 
     /**
      * The derived catalogue indices are built from multi-MB GGPK JSON. When a cache is

@@ -1,0 +1,420 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support\Planner\PobExport;
+
+use App\Pob\IconResolver;
+use App\Pob\ModCatalogue;
+use App\Support\Planner\ItemLines;
+use App\Support\Planner\ModMarks;
+use App\Support\Planner\PlanItemSchema;
+use Illuminate\Support\Str;
+
+/**
+ * A planned item as the text Path of Building saves it as, line for line in the order its
+ * `ItemClass:BuildRaw` (Classes/Item.lua) writes them. What PoB works out itself on loading,
+ * the runes' own lines and the requirements among it, is left out.
+ */
+final readonly class PobItemText
+{
+    /** PoB takes the line after a rare's name for its base, so one without a name needs one. */
+    private const string UNNAMED = 'New Item';
+
+    /** Classes whose plain quality PoB does not write where there is none. */
+    private const array WITHOUT_QUALITY = ['Ring', 'Amulet', 'Belt', 'Jewel'];
+
+    /** Where in its range PoB takes a roll nothing is known of to be. */
+    private const string UNKNOWN_ROLL = '{range:0.5}';
+
+    public function __construct(private IconResolver $icons, private ModCatalogue $mods, private ItemLines $lines, private GemLevels $levels) {}
+
+    /**
+     * Null for an item without a base, which Path of Building cannot hold.
+     *
+     * @param  array<string, mixed>  $item  see {@see PlanItemSchema::canonicalItem}
+     * @param  ?int  $characterLevel  decides the level of the skills it grants
+     * @param  list<string>  $skills  the gems of the plan's skills: which one a base of several grants
+     * @param  ?string  $radius  the circle a tree jewel draws
+     */
+    public function of(array $item, ?int $characterLevel, array $skills = [], ?string $radius = null): ?string
+    {
+        $base = $this->baseType($item);
+
+        if ($base === null) {
+            return null;
+        }
+
+        $enchants = array_map(static fn (string $line): string => "{enchant}{$line}", $this->lines->enchants($item, self::tagged(...)));
+        $withLevel = fn (string $line): string => $this->withSkillLevel($line, $item, $characterLevel);
+        $implicits = array_map($withLevel, $this->lines->implicits($item, self::tagged(...)));
+        $explicits = array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item['uniqueMods'])));
+        array_push($implicits, ...$this->grantedByBase($item, $base, [...$implicits, ...$explicits], $characterLevel, $skills));
+
+        return implode("\n", [
+            ...$this->header($item, $base),
+            ...$this->defences($item['props']),
+            ...$this->affixes($item),
+            ...$this->quality($item, $base),
+            ...$item['itemLevel'] === null ? [] : ["Item Level: {$item['itemLevel']}"],
+            ...$this->sockets($item),
+            ...$radius === null ? [] : ["Radius: {$radius}"],
+            ...$this->limit($item, $base),
+            'Implicits: '.count([...$enchants, ...$implicits]),
+            ...array_map(self::asPobWrites(...), [
+                ...$enchants,
+                ...$implicits,
+                ...$explicits,
+                ...array_merge([], ...array_map($this->stat(...), $item['stats'])),
+            ]),
+            ...$item['mirrored'] ? ['Mirrored'] : [],
+            ...$item['sanctified'] ? ['Sanctified'] : [],
+            ...$item['corrupted'] ? ['Corrupted'] : [],
+        ]);
+    }
+
+    /**
+     * What Path of Building calls the item the text is of, as `ItemClass:ParseRaw` puts it together.
+     */
+    public static function nameIn(string $text): string
+    {
+        [$rarity, $name, $base] = [...explode("\n", $text, 4), ''];
+
+        return in_array($rarity, ['Rarity: NORMAL', 'Rarity: MAGIC'], true) ? $name : "{$name}, {$base}";
+    }
+
+    /**
+     * The skills the item of the text grants, by name.
+     *
+     * @return list<string>
+     */
+    public static function skillsIn(string $text): array
+    {
+        preg_match_all('/^(?:\{[^}]*\})*Grants Skill: (?:Level \d+ )?(.+)$/m', $text, $matches);
+
+        return $matches[1];
+    }
+
+    /**
+     * The text of a jewel known by what it shows alone (see {@see TreeJewels}).
+     *
+     * @param  array{name?: string, rarity?: string, baseType?: string, mods?: list<string>, radius?: string, ...}  $jewel
+     */
+    public static function ofShownJewel(array $jewel): ?string
+    {
+        $rarity = strtoupper($jewel['rarity'] ?? 'RARE');
+        $base = $jewel['baseType'] ?? '';
+
+        if ($base === '') {
+            return null;
+        }
+
+        return implode("\n", [
+            "Rarity: {$rarity}",
+            ...self::title($rarity, Str::squish($jewel['name'] ?? ''), $base),
+            ...isset($jewel['radius']) ? ["Radius: {$jewel['radius']}"] : [],
+            'Implicits: 0',
+            ...explode("\n", implode("\n", $jewel['mods'] ?? [])),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function baseType(array $item): ?string
+    {
+        return match ($item['base']['type'] ?? null) {
+            'base' => $item['base']['id'],
+            'unique' => $item['wornAs'] ?? $item['picks']['base'] ?? $this->icons->uniqueBaseType($item['base']['id']),
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function header(array $item, string $base): array
+    {
+        $isUnique = $item['base']['type'] === 'unique';
+        $rarity = $isUnique && $item['foil'] ? 'RELIC' : strtoupper($item['rarity']);
+        $name = $isUnique
+            ? $this->icons->resolveReference('unique', $item['base']['id'])['name'] ?? $item['base']['id']
+            : Str::squish($item['name']);
+
+        return ["Rarity: {$rarity}", ...self::title($rarity, $name, $base)];
+    }
+
+    /**
+     * A normal or magic item has its base within its name, any other on the line after it.
+     *
+     * @return list<string>
+     */
+    private static function title(string $rarity, string $name, string $base): array
+    {
+        return match ($rarity) {
+            'NORMAL', 'MAGIC' => [str_contains($name, $base) ? $name : $base],
+            default => [$name === '' ? self::UNNAMED : $name, $base],
+        };
+    }
+
+    /**
+     * @param  array{armour: int, evasion: int, energyShield: int, ...}  $props
+     * @return list<string>
+     */
+    private function defences(array $props): array
+    {
+        $lines = [];
+
+        foreach (['armour' => 'Armour', 'evasion' => 'Evasion', 'energyShield' => 'Energy Shield'] as $key => $label) {
+            if ($props[$key] > 0) {
+                $lines[] = "{$label}: {$props[$key]}";
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The affixes by id, each with where in its ranges it rolled, so that Path of Building
+     * can craft on. Its lines are worded without the item's quality, as PoB takes those of a
+     * crafted item to be.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function affixes(array $item): array
+    {
+        $lines = ['prefix' => [], 'suffix' => []];
+
+        foreach (in_array($item['rarity'], ['magic', 'rare'], true) ? $item['stats'] : [] as $stat) {
+            $mod = $stat['modId'] === null ? null : $this->mods->resolve($stat['modId']);
+
+            if ($mod === null || ! isset($lines[$mod['type']])) {
+                continue;
+            }
+
+            $range = implode(',', self::positions($mod['rolls'], $stat['values']));
+            $lines[$mod['type']][] = ucfirst($mod['type']).': '.self::marks($stat).($range === '' ? '' : "{range:{$range}}").$stat['modId'];
+        }
+
+        $lines = array_merge(...array_values($lines));
+
+        return $lines === [] ? [] : ['Crafted: true', ...$lines];
+    }
+
+    /**
+     * Where in its range each roll that has one is, 0 to 1.
+     *
+     * @param  list<array{min: int|float, max: int|float, ...}>  $rolls
+     * @param  list<int|float>  $values
+     * @return list<float>
+     */
+    private static function positions(array $rolls, array $values): array
+    {
+        $positions = [];
+
+        foreach ($rolls as $index => $roll) {
+            if ($roll['min'] !== $roll['max'] && isset($values[$index])) {
+                $positions[] = round(($values[$index] - $roll['min']) / ($roll['max'] - $roll['min']), 3);
+            }
+        }
+
+        return $positions;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function quality(array $item, string $base): array
+    {
+        $quality = $item['props']['quality'];
+        $catalyst = $this->icons->enchants()->qualityTypes()[$item['qualityType'] ?? '']['catalyst'] ?? null;
+
+        if ($catalyst !== null) {
+            return ['Catalyst: '.preg_replace('/^Refined | Catalyst$/', '', $catalyst), "CatalystQuality: {$quality}"];
+        }
+
+        return $quality === 0 && in_array($this->icons->itemClass($base), self::WITHOUT_QUALITY, true) ? [] : ["Quality: {$quality}"];
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function sockets(array $item): array
+    {
+        $runes = $item['sockets'];
+        $jewels = max(count($item['jewels']), $this->icons->jewelSockets($item['base'], PlanItemSchema::runeNames($item)));
+
+        return [
+            ...$runes === [] ? [] : [
+                'Sockets: '.implode(' ', array_fill(0, count($runes), 'S')),
+                ...array_map(static fn (?array $rune): string => 'Rune: '.($rune['id'] ?? 'None'), array_values($runes)),
+            ],
+            ...$jewels === 0 ? [] : ['Sockets: '.implode(' ', array_fill(0, $jewels, 'J'))],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function limit(array $item, string $base): array
+    {
+        $limit = $item['base']['type'] === 'unique' ? $this->icons->uniqueJewelLimit($item['base']['id'], $base) : null;
+
+        return $limit === null ? [] : ["Limited to: {$limit['count']}"];
+    }
+
+    /**
+     * The skills its base grants, but those `$lines` have: a unique's own lines name some.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  list<string>  $lines
+     * @param  list<string>  $skills
+     * @return list<string>
+     */
+    private function grantedByBase(array $item, string $base, array $lines, ?int $characterLevel, array $skills): array
+    {
+        $row = $item['base']['type'] === 'unique'
+            ? $this->icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null)['baseVariant'] ?? null
+            : $item['baseVariant'];
+        $granted = [];
+
+        foreach ($this->granted($base, $row, $skills) as $skill) {
+            $isNamed = array_any($lines, static fn (string $line): bool => str_contains($line, 'Grants Skill: ') && str_ends_with($line, $skill['name']));
+
+            // An off-hand sword's Parry is of the pair it is in: PoB gives it by itself.
+            if (! $isNamed && ! ($skill['offHandOnly'] ?? false)) {
+                // A skill every weapon of the kind has (Parry) is written without a level.
+                $granted[] = $skill['source'] === 'implicit' ? "Grants Skill: {$skill['name']}" : $this->withSkillLevel("Grants Skill: {$skill['name']}", $item, $characterLevel);
+            }
+        }
+
+        return $granted;
+    }
+
+    /**
+     * The skills a base grants. Of a base that grants one of several (an Absent Amulet), which
+     * the plan does not store, the one among the plan's skills.
+     *
+     * @param  list<string>  $skills
+     * @return list<array{gem: string, name: string, source: string, ...}>
+     */
+    private function granted(string $base, ?string $row, array $skills): array
+    {
+        $granted = $this->icons->grantedSkills($base, $row);
+
+        if (! self::isChoice($granted)) {
+            return $granted;
+        }
+
+        $chosen = array_find($granted, static fn (array $skill): bool => in_array($skill['gem'], $skills, true));
+
+        return $chosen === null ? [] : [$chosen];
+    }
+
+    /**
+     * @param  list<array{source: string, ...}>  $granted
+     */
+    private static function isChoice(array $granted): bool
+    {
+        return count(array_filter($granted, static fn (array $skill): bool => $skill['source'] === 'inherent')) > 1;
+    }
+
+    /**
+     * The item's base where it grants one of several skills and the plan does not say which.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  list<string>  $skills
+     */
+    public function untoldSkill(array $item, array $skills): ?string
+    {
+        $base = ($item['base']['type'] ?? null) === 'base' ? $item['base']['id'] : null;
+
+        return $base !== null && self::isChoice($this->icons->grantedSkills($base, $item['baseVariant'])) && $this->granted($base, $item['baseVariant'], $skills) === []
+            ? $base
+            : null;
+    }
+
+    /**
+     * A granted skill's line with its level, which a plan does not store: the game gives the
+     * highest one the item's level allows.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function withSkillLevel(string $line, array $item, ?int $characterLevel): string
+    {
+        if (preg_match('/^((?:\{[^}]*\})*Grants Skill: )(?!Level )(.+)$/', $line, $match) !== 1) {
+            return $line;
+        }
+
+        $level = $this->levels->ofGranted($match[2], $item['itemLevel'] ?? $characterLevel);
+
+        return $level === null ? $line : "{$match[1]}Level {$level} {$match[2]}";
+    }
+
+    /**
+     * A line in PoB's wording, which has no plus before a maximum quality; one still in its
+     * range with where in it PoB is to take it.
+     */
+    private static function asPobWrites(string $line): string
+    {
+        $line = (string) preg_replace('/^((?:\{[^}]*\})*)\+(?=\d+% to Maximum Quality$)/', '$1', $line);
+
+        return preg_match('/\(-?[\d.]+-[\d.]+\)/', $line) === 1 ? self::UNKNOWN_ROLL.$line : $line;
+    }
+
+    /**
+     * A modifier kept as text: its lines, each with its marks and its mod's tags.
+     *
+     * @param  array<string, mixed>  $stat
+     * @return list<string>
+     */
+    private function stat(array $stat): array
+    {
+        $mod = $stat['modId'] === null ? null : $this->mods->resolve($stat['modId']);
+        $affix = in_array($mod['type'] ?? null, ['prefix', 'suffix'], true) ? "{{$mod['type']}}" : '';
+
+        return array_map(
+            static fn (string $line): string => self::tagged($affix.self::marks($stat).$line, $mod ?? []),
+            explode("\n", $stat['text']),
+        );
+    }
+
+    /**
+     * Words a unique's modifier with the marks the item has on it.
+     *
+     * @param  list<array<string, mixed>>  $uniqueMods
+     * @return \Closure(string, array<string, mixed>, string): string
+     */
+    private function markedAs(array $uniqueMods): \Closure
+    {
+        $byId = array_column($uniqueMods, null, 'id');
+
+        return static fn (string $line, array $mod, string $id): string => self::tagged(self::marks($byId[$id] ?? []).$line, $mod);
+    }
+
+    /**
+     * @param  array<string, mixed>  $mod
+     */
+    private static function marks(array $mod): string
+    {
+        return implode('', array_map(static fn (string $mark): string => "{{$mark}}", array_keys(ModMarks::of($mod))));
+    }
+
+    /**
+     * A line with its mod's tags, by which PoB knows what a Catalyst or a modifier of
+     * modifiers scales.
+     *
+     * @param  array<string, mixed>  $mod
+     */
+    private static function tagged(string $line, array $mod): string
+    {
+        $tags = $mod['tagIds'] ?? [];
+
+        return $tags === [] ? $line : '{tags:'.implode(',', $tags)."}{$line}";
+    }
+}

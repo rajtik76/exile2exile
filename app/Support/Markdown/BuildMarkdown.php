@@ -10,6 +10,7 @@ use App\Pob\IconResolver;
 use App\Services\ArchivedGameData;
 use App\Support\GameEra;
 use App\Support\Planner\GemValues;
+use App\Support\Planner\ItemLines;
 use App\Support\Planner\PlanSchema;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeAllocation;
@@ -66,7 +67,7 @@ final readonly class BuildMarkdown
             ? [['id' => PlanSchema::SINGLE_KEY, 'label' => 'Build']]
             : $data['tabs'];
         $slots = array_map(static fn (array $phase): array => $data['sections'][$phase['id']]['items']['slots'], $phases);
-        $equipment = new EquipmentMarkdown($catalogues['icons'], $references, RolledMods::of($slots, $catalogues['icons']));
+        $equipment = new EquipmentMarkdown($catalogues['icons'], $references, new ItemLines($catalogues['icons'], RolledMods::of($slots, $catalogues['icons'])));
 
         foreach ($phases as $phase) {
             $section = $data['sections'][$phase['id']];

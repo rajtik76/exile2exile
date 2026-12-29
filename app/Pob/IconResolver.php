@@ -43,6 +43,8 @@ final readonly class IconResolver
 {
     private const string QUEST_REWARDS = 'public/tree/current/quest-rewards.json';
 
+    private const string ASCENDANCY_SKILLS = 'public/tree/current/ascendancy-skills.json';
+
     private const string JEWEL_SOCKET_STAT = 'dummy_display_stat_rune_create_jewel_socket';
 
     private GemCatalog $gems;
@@ -127,7 +129,7 @@ final readonly class IconResolver
      * The passives quests grant, by the id PoB and the plan name them by; none for data from
      * before the tree extract listed them.
      *
-     * @return array<int, array{name: string, stats: list<string>}>
+     * @return array<int, array{name: string, stats: list<string>, choiceOf?: int}>
      */
     public function questRewards(): array
     {
@@ -571,6 +573,66 @@ final readonly class IconResolver
             'ids' => array_values($variant['implicits'] ?? $item['implicits'] ?? []),
             'records' => $this->items->implicitMods($baseType),
         ];
+    }
+
+    /**
+     * The skills a base grants, or the row of its name an item is on.
+     *
+     * @return list<array{gem: string, name: string, source: string, ...}>
+     */
+    public function grantedSkills(string $baseType, ?string $row): array
+    {
+        $variant = $row === null ? null : array_find($this->baseRows($baseType), static fn (array $candidate): bool => $candidate['id'] === $row);
+
+        return array_values(($variant ?? $this->items->tooltipItem($baseType) ?? [])['grantedSkills'] ?? []);
+    }
+
+    /** GGG's whole id of a gem's item (see {@see GemCatalog::itemId}). */
+    public function gemItemId(string $gemId): ?string
+    {
+        return $this->gems->itemId($gemId);
+    }
+
+    /**
+     * The gem each allocated passive of an ascendancy grants the skill of, by the passive.
+     *
+     * @param  ?string  $ascendancy  its id in the class catalogue
+     * @param  list<int>  $allocated
+     * @param  array<int, int>  $variantChoices
+     * @return array<int, string>
+     */
+    public function ascendancySkills(?string $ascendancy, array $allocated, array $variantChoices): array
+    {
+        $skills = [];
+
+        foreach ($this->store->loadJson(self::ASCENDANCY_SKILLS) as $skill) {
+            if ($skill['ascendancy'] === $ascendancy && in_array($skill['node'], $allocated, true)) {
+                $options = array_column($skill['options'] ?? [], 'gem', 'id');
+                $gem = $skill['gem'] ?? $options[$variantChoices[$skill['node']] ?? array_key_first($options)] ?? null;
+
+                if ($gem !== null) {
+                    $skills[$skill['node']] = $gem;
+                }
+            }
+        }
+
+        return $skills;
+    }
+
+    /** The gem whose skill an item's "Grants Skill" line names (see {@see GemCatalog::skillGemKey}). */
+    public function skillGemKey(string $skillName): ?string
+    {
+        return $this->gems->skillGemKey($skillName);
+    }
+
+    /**
+     * The level and attributes a gem requires at each of its levels (see {@see GemCatalog::requirement}).
+     *
+     * @return array<int, array{requiredLevel: int, str: int, dex: int, int: int}>
+     */
+    public function gemRequirementsByLevel(string $gemId): array
+    {
+        return $this->gems->requirement($gemId)['levels'] ?? [];
     }
 
     /**
