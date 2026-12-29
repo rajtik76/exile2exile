@@ -144,6 +144,14 @@ describe('buildUniqueMods', () => {
         expect(Object.keys(mods)).toEqual(['UniqueIncreasedMana9', 'UniqueFlask1', 'CorruptionLife1', 'UnveiledLife1']);
     });
 
+    it('keeps the Vaal modifiers of Fists of Stone, typed as affixes', () => {
+        const mod = (tagIds) => ({ domain: 'Item', domainId: 1, generationType: 'Suffix', stats: [], rolls: [], tagIds });
+
+        expect(Object.keys(buildUniqueMods({
+            HandWrapsUniqueMutatedVaalChillEffect: mod(['mutatedunique_vaal']),
+            HandWrapsChillEffect: mod(['cold']),
+        }))).toEqual(['HandWrapsUniqueMutatedVaalChillEffect']);
+    });
 });
 
 describe('withRadiusLines', () => {

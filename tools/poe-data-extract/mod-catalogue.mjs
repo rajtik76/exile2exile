@@ -9,7 +9,7 @@
 // numeric ranges, prefix/suffix generation type, mutual-exclusion families and the
 // spawn-weight gate the app joins to a base's tags.
 
-import { countedMod, essenceSources, genesisTreeSources, isDesecrated, liquidEmotionSources, stonefistSources } from '@poe2-toolkit/mod-extractor/rolls';
+import { countedMod, essenceSources, genesisTreeSources, isDesecrated, isVaalUnique, liquidEmotionSources, stonefistSources } from '@poe2-toolkit/mod-extractor/rolls';
 import { modLines } from '@poe2-toolkit/tooltip-core';
 
 /**
@@ -468,13 +468,13 @@ const ITEM_DOMAINS = new Set([1, 2, 10, 11, 13, 28]);
  * say which unique has which, so a unique's definition (Path of Building's mod ids) picks
  * among them, and poe2-toolkit reads them as `data.mods` (rolls, families, levels) and the
  * tooltip draws their lines. Every unique or corruption mod of an item domain, and every
- * desecrated (unveiled) mod.
+ * desecrated (unveiled) mod. The Vaal modifiers of Fists of Stone are typed as affixes.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
  * @returns {Record<string, import('@poe2-toolkit/mod-extractor').Mod>}
  */
 export function buildUniqueMods(modData) {
     return Object.fromEntries(
-        Object.entries(modData).filter(([, mod]) => ITEM_DOMAINS.has(mod.domainId) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || isDesecrated(mod))),
+        Object.entries(modData).filter(([, mod]) => ITEM_DOMAINS.has(mod.domainId) && (UNIQUE_GENERATION_TYPES.has(mod.generationType) || isDesecrated(mod) || isVaalUnique(mod))),
     );
 }
