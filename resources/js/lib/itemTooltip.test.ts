@@ -321,6 +321,31 @@ test('a desecrated mod is marked by its pool, picked without a mark of its own',
     expect(bands(ordinary)).toBe(0);
 });
 
+test('lines that read the same keep their own desecrated mark', () => {
+    const ordinary = { ...life, domain: 'Item' };
+    const desecrated = { ...life, id: 'Life2', domain: 'Unveiled' };
+    const line = '+99 to maximum Life';
+    const plain = `text:${line}`;
+    const marked = { id: plain, desecrated: true };
+    const explicitsOf = (mods: ModInfo[]) =>
+        withRawValues(
+            itemTooltipSource({
+                name: 'Vaal Cuirass',
+                item: UNKNOWN_ITEM,
+                rarity: 'rare',
+                implicits: [],
+                explicits: planModSources(
+                    mods.map((mod) => planned(mod, line, [99])),
+                    { Life1: ordinary, Life2: desecrated },
+                ),
+            }),
+            DESCRIPTIONS,
+        ).explicits;
+
+    expect(explicitsOf([ordinary, desecrated])).toEqual([plain, marked]);
+    expect(explicitsOf([desecrated, ordinary])).toEqual([marked, plain]);
+});
+
 test('only Fists of Stone go by the level of who wears them', () => {
     const fists = { item: { ...UNKNOWN_ITEM, unmodifiable: true } };
 

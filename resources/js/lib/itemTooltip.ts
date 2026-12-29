@@ -1,6 +1,7 @@
 import { statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { CoreQualityType, ModMarks } from '@poe2-toolkit/item-core';
+import { isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
 import { rawModValues } from '@poe2-toolkit/mod-extractor/values';
 import { itemProperties, itemSkillLines } from '@poe2-toolkit/tooltip-core';
 import type {
@@ -527,11 +528,14 @@ export function withRawValues(
             return entry;
         }
 
+        // Lines that read the same share the text mod, so the mark goes on the entry.
         const key = `text:${shown.text}`;
-        const { domain } = mods[id];
-        mods[key] = { ...textMod(shown.text), ...(domain ? { domain } : {}) };
+        const kept = isDesecrated({ domain: mods[id].domain ?? '' })
+            ? { ...marks, desecrated: true }
+            : marks;
+        mods[key] = textMod(shown.text);
 
-        return Object.keys(marks).length > 0 ? { ...marks, id: key } : key;
+        return Object.keys(kept).length > 0 ? { ...kept, id: key } : key;
     });
 
     return { ...input, mods, explicits };
