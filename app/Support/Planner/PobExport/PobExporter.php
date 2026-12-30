@@ -28,21 +28,10 @@ use RuntimeException;
  */
 final class PobExporter
 {
-    /** The path most gems are under, for one the data no longer has: PoB then finds it by its name. */
-    private const string GEM_PATH = 'Metadata/Items/Gems/';
-
     /** @var list<string> */
     private array $leftOut = [];
 
     private int $gemsWithoutLevel = 0;
-
-    /**
-     * What grants a skill in the loadout being put together, by its gem: PoB pairs a group
-     * with its item or passive by them.
-     *
-     * @var array<string, list<array{source: string, slot: ?string}>>
-     */
-    private array $granted = [];
 
     public function __construct(
         private readonly IconResolver $icons,
@@ -51,6 +40,7 @@ final class PobExporter
         private readonly TreeIndex $tree,
         private readonly GameEra $eras,
         private readonly GemLevels $levels,
+        private readonly PobSkillGroups $skills,
     ) {}
 
     /**
@@ -81,14 +71,16 @@ final class PobExporter
         foreach ($phases as $key => $label) {
             $section = $data['sections'][$key];
             $allocation = TreeAllocation::fromArray($section['tree']['allocation']);
-            $this->granted = $this->grantedByTree($data['build'], $allocation);
+            $sources = new SkillSources($this->icons, $this->classes);
+            $sources->addTree($data['build'], $allocation);
+            $this->gemsWithoutLevel += $this->skills->withoutLevel($section['gems']);
 
             $xml->loadout(
                 $label,
                 $this->allocation($allocation, $section['tree']['questRewards']),
                 $this->jewels($xml, $texts, $allocation, $section['gems']['characterLevel'], $label),
-                $this->slots($xml, $texts, $section['items']['slots'], $section['gems'], $label),
-                $this->gemGroups($section['gems']),
+                $this->slots($xml, $texts, $section['items']['slots'], $section['gems'], $sources, $label),
+                $this->skills->of($section['gems'], $sources),
             );
         }
 
@@ -230,7 +222,7 @@ final class PobExporter
      * @param  array{characterLevel: ?int, groups: list<array{gems: list<array<string, mixed>>, ...}>, ...}  $gems
      * @return array<string, int> PoB's slot => item id
      */
-    private function slots(PobBuildXml $xml, PobItemText $texts, array $slots, array $gems, ?string $phase): array
+    private function slots(PobBuildXml $xml, PobItemText $texts, array $slots, array $gems, SkillSources $sources, ?string $phase): array
     {
         $characterLevel = $gems['characterLevel'];
         $active = array_filter(array_map(static fn (array $group): ?array => $group['gems'][0] ?? null, $gems['groups']));
@@ -263,13 +255,7 @@ final class PobExporter
                 $this->leaveOut($phase, "{$names[$slot]}: which {$base} it is; Path of Building takes the first of that name");
             }
 
-            foreach (PobItemText::skillsIn($text) as $skill) {
-                $gemId = $this->icons->skillGemKey($skill);
-
-                if ($gemId !== null) {
-                    $this->granted[$gemId][] = ['source' => "Item:{$id}:".PobItemText::nameIn($text), 'slot' => $names[$slot]];
-                }
-            }
+            $sources->addItem($id, $text, $names[$slot]);
 
             // Its jewels are items beside it, in slots of their own.
             foreach (array_filter($item['jewels']) as $index => $jewel) {
@@ -292,68 +278,6 @@ final class PobExporter
         $item = PlanItemSchema::canonicalItem($jewel);
 
         return $item;
-    }
-
-    /**
-     * @param  array{characterLevel: ?int, groups: list<array{gems: list<array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}>, ...}>, ...}  $section
-     * @return list<array{gems: list<array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int}>, source: ?string, slot: ?string}>
-     */
-    private function gemGroups(array $section): array
-    {
-        $references = new ReferenceText($this->icons);
-        $groups = [];
-
-        foreach ($section['groups'] as $group) {
-            $gems = [];
-
-            foreach ($group['gems'] as $gem) {
-                $isSupport = ! ($this->icons->gemLimits($gem['id'])['corruptible'] ?? true);
-                $this->gemsWithoutLevel += isset($gem['level']) || $isSupport ? 0 : 1;
-                $gems[] = [
-                    'name' => $references->name($gem),
-                    'itemId' => $this->icons->gemItemId($gem['id']) ?? self::GEM_PATH.$gem['id'],
-                    'level' => $gem['level'] ?? ($isSupport ? 1 : $this->levels->usable($gem['id'], $section['characterLevel'])),
-                    'quality' => $gem['quality'] ?? 0,
-                    'corrupted' => $gem['corrupted'] ?? false,
-                    'levelFromCorruption' => $gem['levelFromCorruption'] ?? 0,
-                ];
-            }
-
-            $source = isset($group['gems'][0]) ? $this->takeGrant($group['gems'][0]['id']) : null;
-            $groups[] = ['gems' => $gems, 'source' => $source['source'] ?? null, 'slot' => $source['slot'] ?? null];
-        }
-
-        return $groups;
-    }
-
-    /**
-     * @param  array{className: ?string, ascendId: ?string}  $build
-     * @return array<string, list<array{source: string, slot: null}>>
-     */
-    private function grantedByTree(array $build, TreeAllocation $allocation): array
-    {
-        $ascendancy = $this->classes->ascendancy($build['className'], $build['ascendId'])['id'] ?? null;
-        $granted = [];
-
-        foreach ($this->icons->ascendancySkills($ascendancy, $allocation->allocated, $allocation->variantChoices) as $node => $gemId) {
-            $granted[$gemId][] = ['source' => "Tree:{$node}", 'slot' => null];
-        }
-
-        return $granted;
-    }
-
-    /**
-     * What grants the gem's skill, each of its sources once.
-     *
-     * @return array{source: string, slot: ?string}|null
-     */
-    private function takeGrant(string $gemId): ?array
-    {
-        $sources = $this->granted[$gemId] ?? [];
-        $source = array_shift($sources);
-        $this->granted[$gemId] = $sources;
-
-        return $source;
     }
 
     private function leaveOut(?string $phase, string $what): void

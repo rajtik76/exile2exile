@@ -6,7 +6,6 @@ namespace App\Support\Planner;
 
 use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\EquippedItem;
-use App\Pob\Data\Gem;
 use App\Pob\GameData\EnchantCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
@@ -118,6 +117,10 @@ final class PobPlanMapper
 
     private readonly EnchantMatcher $enchantMatcher;
 
+    private readonly PobGemMapper $gemMapper;
+
+    private readonly GrantedSkillLines $grantedSkills;
+
     public function __construct(
         private readonly IconResolver $icons,
         private readonly ModCatalogue $mods,
@@ -128,6 +131,8 @@ final class PobPlanMapper
         $this->affixMatcher = new AffixMatcher($mods);
         $this->uniqueMatcher = new UniqueModMatcher($icons);
         $this->enchantMatcher = new EnchantMatcher($icons->enchants(), $this->uniqueMatcher);
+        $this->gemMapper = new PobGemMapper($icons);
+        $this->grantedSkills = new GrantedSkillLines($icons);
     }
 
     /**
@@ -391,60 +396,16 @@ final class PobPlanMapper
     }
 
     /**
-     * The build's skill groups as the planner's visual gem groups: each group's gems in
-     * source order (the active skill first, then its supports), keeping only gems whose
-     * id resolves to a known GGPK gem.
+     * The build's gem groups, with what could not be kept of them reported.
      *
      * @return list<array{id: string, gems: list<array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}>}>
      */
     private function gemGroups(BuildSnapshot $snapshot): array
     {
-        $groups = [];
-
-        foreach ($snapshot->skillGroups as $index => $group) {
-            $gems = [];
-
-            foreach ($group->gems as $gem) {
-                if ($gem->gemId !== null && $this->icons->resolveReference('gem', $gem->gemId) !== null) {
-                    $gems[] = ['type' => 'gem', 'id' => $gem->gemId, ...$this->gemValues($gem, $gem->gemId)];
-                }
-            }
-
-            if ($gems !== []) {
-                $groups[] = ['id' => 'g-'.($index + 1), 'gems' => $gems];
-            }
-        }
+        ['groups' => $groups, 'dropped' => $dropped] = $this->gemMapper->map($snapshot->skillGroups);
+        $this->recordDropped(self::GEMS, $dropped);
 
         return $groups;
-    }
-
-    /**
-     * The gem's level, quality and corruption, which older exports leave unsaid
-     * ({@see GemValues::withImpliedCorruption}). A value past what the gem can have is
-     * reported, not kept: the plan could not be saved with it. A support is always level 1
-     * without quality, so it has none to keep.
-     *
-     * @return array{level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}
-     */
-    private function gemValues(Gem $gem, string $gemId): array
-    {
-        $values = GemValues::withImpliedCorruption(
-            GemValues::canonical([
-                'level' => $gem->level,
-                'quality' => $gem->quality,
-                'corrupted' => $gem->corrupted,
-                'levelFromCorruption' => $gem->levelFromCorruption,
-            ]),
-            $this->icons->gemLimits($gemId),
-            $this->icons->gemLimits($gemId, true),
-        );
-        $problems = GemValues::problems($values, $this->icons->gemLimits($gemId, isset($values['corrupted'])));
-
-        foreach ($problems as $problem) {
-            $this->droppedMods[self::GEMS][] = "{$gem->name}: {$problem}";
-        }
-
-        return $gem->isSupport ? [] : GemValues::canonical(array_diff_key($values, $problems));
     }
 
     /**
@@ -613,8 +574,8 @@ final class PobPlanMapper
             // The row of its base's name its implicits show (a Two-Stone Ring's own pair of
             // resistances, a Shrine Sceptre's Purity); a unique's is its definition's.
             'baseVariant' => $baseVariant,
-            ...($onBase && ($skill = $this->chosenSkill($base['id'], $baseVariant, $item->mods)) !== null ? ['grantedSkill' => $skill] : []),
-            ...($base !== null && ($levels = $this->grantedLevels($item->mods)) !== [] ? ['grantedLevels' => $levels] : []),
+            ...($onBase && ($skill = $this->grantedSkills->chosen($base['id'], $baseVariant, $item->mods)) !== null ? ['grantedSkill' => $skill] : []),
+            ...($base !== null && ($levels = $this->grantedSkills->levels($item->mods)) !== [] ? ['grantedLevels' => $levels] : []),
             ...($absent !== [] ? ['absentLines' => $absent] : []),
             // Its base's implicits as rolled; a unique's are among its own mods.
             'implicits' => $implicits,
@@ -663,45 +624,6 @@ final class PobPlanMapper
 
         return count($desecrated) > 1
             || array_intersect_key($this->icons->enchants()->corruptions(), array_column($enchants, null, 'id')) !== [];
-    }
-
-    /**
-     * The gem of the skill an item has of the several its base grants one of, by its "Grants
-     * Skill" line.
-     *
-     * @param  list<string>  $lines
-     */
-    private function chosenSkill(string $base, ?string $row, array $lines): ?string
-    {
-        foreach ($this->icons->skillChoices($base, $row) as $skill) {
-            if (array_any($lines, static fn (string $line): bool => preg_match('/^Grants Skill: (?:Level \S+ )?(.+?)(?: \(Max Level \d+\))?$/', $line, $match) === 1 && $match[1] === $skill['name'])) {
-                return $skill['gem'];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The levels an item's "Grants Skill" lines give, by the gem of the skill.
-     *
-     * @param  list<string>  $lines
-     * @return array<string, int>
-     */
-    private function grantedLevels(array $lines): array
-    {
-        $levels = [];
-
-        foreach ($lines as $line) {
-            // A character too low for it has the item's own level after the name.
-            $gem = preg_match('/^Grants Skill: Level (\d+) (.+?)(?: \(Max Level (\d+)\))?$/', $line, $match) === 1 ? $this->icons->skillGemKey($match[2]) : null;
-
-            if ($gem !== null) {
-                $levels[$gem] = (int) ($match[3] ?? $match[1]);
-            }
-        }
-
-        return $levels;
     }
 
     /**

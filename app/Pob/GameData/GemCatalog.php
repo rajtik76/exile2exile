@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Pob\GameData;
 
 use App\Pob\GemRequirements;
-use App\Pob\PobImport;
+use App\Pob\MetadataPath;
 use App\Support\Planner\PlanReferences;
 
 /**
@@ -348,7 +348,7 @@ final class GemCatalog
 
     /**
      * Build the gem index from the GGPK-derived mapping (already keyed by the
-     * gem id's last path segment, matching {@see PobImport::normalizeGemId}).
+     * gem id's last path segment, matching {@see MetadataPath::lastSegment}).
      *
      * @return array<string, GemEntry>
      */

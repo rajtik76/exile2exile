@@ -6,8 +6,6 @@ namespace App\Pob;
 
 use App\Pob\Data\BuildSnapshot;
 use App\Pob\Data\EquippedItem;
-use App\Pob\Data\Gem;
-use App\Pob\Data\GemGroup;
 use App\Pob\Data\Loadout;
 use App\Pob\Decoding\BuildDecoder;
 use App\Pob\GameData\UniqueModCatalog;
@@ -117,7 +115,7 @@ final class PobImport implements BuildDecoder
 
         $class = $this->characterClass((string) ($build['className'] ?? ''));
         $itemSet = $this->activeItemSet($root);
-        $skillSet = $this->activeSkillSet($root);
+        $skillSet = PobSkills::activeSet($root);
 
         $active = $this->snapshot(
             $root,
@@ -174,7 +172,7 @@ final class PobImport implements BuildDecoder
             classId: (int) ($spec['classId'] ?? 0),
             treeVersion: (string) ($spec['treeVersion'] ?? ''),
             passiveNodes: $this->parseNodes((string) ($spec['nodes'] ?? '')),
-            skillGroups: $this->parseSkillGroups($skillSet),
+            skillGroups: new PobSkills($this->icons())->groups($skillSet),
             items: $this->parseItems($root, $itemSet),
             attributes: $this->parsePlayerAttributes($root->Build),
             attributeNodes: $this->parseAttributeOverrides($spec),
@@ -433,100 +431,6 @@ final class PobImport implements BuildDecoder
         ];
     }
 
-    private function activeSkillSet(SimpleXMLElement $root): ?SimpleXMLElement
-    {
-        $active = (int) ($root->Skills['activeSkillSet'] ?? 1);
-
-        foreach ($root->Skills->SkillSet ?? [] as $candidate) {
-            if ((int) ($candidate['id'] ?? 0) === $active) {
-                return $candidate;
-            }
-        }
-
-        return $root->Skills->SkillSet[0] ?? null;
-    }
-
-    /**
-     * @return list<GemGroup>
-     */
-    private function parseSkillGroups(?SimpleXMLElement $set): array
-    {
-        if (! $set instanceof SimpleXMLElement) {
-            return [];
-        }
-
-        $groups = [];
-
-        foreach ($set->Skill as $skill) {
-            $gems = [];
-
-            foreach ($skill->Gem as $gem) {
-                $gemId = (string) ($gem['gemId'] ?? '');
-                $skillId = (string) ($gem['skillId'] ?? '');
-                $name = (string) ($gem['nameSpec'] ?? '');
-
-                // Skip entries with no gem item: empty socket slots, and innate
-                // granted skills (e.g. Thorns) that carry a skillId but no gem
-                // to show - they have no name and no icon.
-                if ($name === '' && $gemId === '') {
-                    continue;
-                }
-
-                $normalizedGemId = $gemId !== '' ? $this->lastSegment($gemId) : null;
-
-                $gems[] = new Gem(
-                    name: $name,
-                    skillId: $skillId !== '' ? $skillId : null,
-                    gemId: $normalizedGemId,
-                    level: self::gemNumber($gem['level']),
-                    quality: self::gemNumber($gem['quality']),
-                    isSupport: $this->isSupportGem($gemId, $skillId),
-                    icon: $this->icons()->gemIcon($normalizedGemId),
-                    color: $this->icons()->gemColor($normalizedGemId),
-                    category: $this->icons()->gemCategory($normalizedGemId),
-                    description: $this->icons()->gemDescription($normalizedGemId),
-                    tags: $this->icons()->gemTags($normalizedGemId),
-                    corrupted: (string) $gem['corrupted'] === 'true',
-                    levelFromCorruption: self::gemNumber($gem['corruptLevel']) ?? 0,
-                );
-            }
-
-            // A group with only empty sockets carries no gems - drop it.
-            if ($gems === []) {
-                continue;
-            }
-
-            $groups[] = new GemGroup(
-                label: (string) ($skill['label'] ?? ''),
-                gems: $gems,
-            );
-        }
-
-        return $groups;
-    }
-
-    /** A gem's number, null where the export has none (PoB writes a missing one as "nil"). */
-    private static function gemNumber(?SimpleXMLElement $attribute): ?int
-    {
-        return is_numeric((string) $attribute) ? (int) (string) $attribute : null;
-    }
-
-    /**
-     * PoB paths are inconsistent (.../Gem/... vs .../Gems/...); the final
-     * segment is the stable identifier we match on.
-     */
-    private function lastSegment(string $id): string
-    {
-        $segments = explode('/', $id);
-
-        return end($segments) ?: $id;
-    }
-
-    private function isSupportGem(string $gemId, string $skillId): bool
-    {
-        return str_contains($gemId, 'SupportGem') || str_starts_with($skillId, 'Support');
-    }
-
     /**
      * @return list<EquippedItem>
      */
@@ -726,7 +630,7 @@ final class PobImport implements BuildDecoder
             foil: $foil,
             qualityKind: $catalyst,
             marks: $marks,
-            baseId: $baseId === null ? null : $this->lastSegment($baseId),
+            baseId: $baseId === null ? null : MetadataPath::lastSegment($baseId),
             baseRequirements: $this->baseRequirements($lines),
             magnitudesApplied: $showsRaised,
             lineTags: $lineTags,
