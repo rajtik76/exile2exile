@@ -282,3 +282,45 @@ it('keeps the quest rewards the new tree has and names the others', () => {
     expect(build.questRewards).toEqual([40]);
     expect(report.removed).toEqual([{ id: 41, name: 'Old Relic' }]);
 });
+
+it('drops an attribute option whose passive is gone, and says so', () => {
+    const opened = node(2, {
+        links: [3],
+        isAttribute: true,
+        name: 'Attribute',
+        options: [],
+        conditionalOptions: [
+            {
+                id: 900,
+                name: 'Damage',
+                icon: '',
+                stats: [],
+                unlockNodes: [101],
+            },
+        ],
+    } as NodeSpec);
+    const before = tree([node(1, { links: [2] }), opened, node(3), ...disc]);
+    const stored = {
+        className: 'Witch',
+        ascendId: 'Blood Mage',
+        allocated: [2, 101],
+        attributeChoices: {},
+        weaponSets: {},
+        variantChoices: { 2: 900 },
+        jewels: {},
+        treeVersion: null,
+    } as unknown as TreeSnapshot;
+
+    const same = migrateTree(before, before, stored);
+    expect(same.build.variantChoices).toEqual({ 2: 900 });
+    expect(same.report.removed).toEqual([]);
+
+    const after = tree([node(1, { links: [2] }), opened, node(3), disc[0]]);
+    const { build, report } = migrateTree(before, after, stored);
+    expect(build.allocated).toEqual([2]);
+    expect(build.variantChoices).toEqual({});
+    expect(report.removed).toContainEqual({
+        id: 900,
+        name: 'Attribute: Damage',
+    });
+});

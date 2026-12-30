@@ -1,5 +1,6 @@
 import {
     ascendancyNodeOwner,
+    attributeOptions,
     chosenVariantOption,
     migrateVariantChoices,
     pruneAllocation,
@@ -169,6 +170,30 @@ export function migrateTree(
             });
         } else {
             report.unchanged++;
+        }
+    }
+
+    // An attribute option (Traveller's Wisdom) goes with the passive that opened it.
+    for (const id of kept) {
+        const node = current.nodes[id];
+        const pick = variantChoices[id];
+
+        if (
+            node.isAttribute &&
+            pick !== undefined &&
+            !attributeOptions(node, kept).some((option) => option.id === pick)
+        ) {
+            const option = previous.nodes[id]?.conditionalOptions?.find(
+                (each) => each.id === pick,
+            );
+
+            delete variantChoices[id];
+            report.removed.push(
+                dropped(
+                    option && { name: `${node.name}: ${option.name}` },
+                    pick,
+                ),
+            );
         }
     }
 
