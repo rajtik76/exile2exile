@@ -50,7 +50,7 @@ test('a third weapon set follows the granting node, a variant node through its p
     'a variant node picked to the granting effect' => [[700], [700 => 702], true],
 ]);
 
-test('the editor learns which phases grant a third weapon set', function () {
+test('the editor and the reader learn which phases grant a third weapon set', function () {
     $data = PlanSchema::blank();
     $data['sections']['act-1']['tree']['allocation'] = ['allocated' => [800, 50042]];
 
@@ -69,4 +69,7 @@ test('the editor learns which phases grant a third weapon set', function () {
             ->component('planner/edit')
             ->where('thirdWeaponSets', ['act-1'])
         );
+
+    $this->get(route('planner.show', ['plan' => $plan->slug]))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('thirdWeaponSets', ['act-1']));
 });

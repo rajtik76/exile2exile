@@ -14,8 +14,13 @@ use App\Support\Planner\SkillSource;
  *
  * @phpstan-import-type Source from SkillSource
  */
-final class UpgradeV7ToV8 implements PlanUpgrade
+final readonly class UpgradeV7ToV8 implements PlanUpgrade
 {
+    /**
+     * @param  ?GrantedSkills  $granted  what the plan's own game era grants; null for the live one
+     */
+    public function __construct(private ?GrantedSkills $granted = null) {}
+
     public function from(): int
     {
         return 7;
@@ -23,11 +28,12 @@ final class UpgradeV7ToV8 implements PlanUpgrade
 
     public function upgrade(array $data): array
     {
+        $granted = $this->granted ?? app(GrantedSkills::class);
         $build = is_array($data['build'] ?? null) ? $data['build'] : [];
 
         foreach (is_array($data['sections'] ?? null) ? $data['sections'] : [] as $key => $section) {
             if (is_array($section['gems']['groups'] ?? null) && $section['gems']['groups'] !== []) {
-                $data['sections'][$key]['gems']['groups'] = app(GrantedSkills::class)->withCertain($section['gems']['groups'], $build, $section);
+                $data['sections'][$key]['gems']['groups'] = $granted->withCertain($section['gems']['groups'], $build, $section);
             }
         }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\Upgrades;
 
+use App\Support\Planner\GrantedSkills;
+
 /**
  * Every upgrade of a stored plan, in order. The one place that knows of older versions: the
  * rest of the code reads the current one alone.
@@ -17,11 +19,12 @@ final class PlanUpgrades
      * The data of a plan of the version, brought to the current one.
      *
      * @param  array<string, mixed>  $data
+     * @param  ?GrantedSkills  $granted  what the plan's own game era grants; null for the live one
      * @return array<string, mixed>
      */
-    public static function apply(array $data, int $version): array
+    public static function apply(array $data, int $version, ?GrantedSkills $granted = null): array
     {
-        foreach (self::all() as $upgrade) {
+        foreach (self::all($granted) as $upgrade) {
             if ($upgrade->from() >= $version) {
                 $data = $upgrade->upgrade($data);
             }
@@ -33,7 +36,7 @@ final class PlanUpgrades
     /**
      * @return list<PlanUpgrade>
      */
-    public static function all(): array
+    public static function all(?GrantedSkills $granted = null): array
     {
         return [
             new UpgradeV1ToV2,
@@ -42,7 +45,7 @@ final class PlanUpgrades
             new UpgradeV4ToV5,
             new UpgradeV5ToV6,
             new UpgradeV6ToV7,
-            new UpgradeV7ToV8,
+            new UpgradeV7ToV8($granted),
         ];
     }
 }

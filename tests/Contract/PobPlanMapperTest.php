@@ -955,6 +955,19 @@ test('converting a build leaves out a granted skill the live base does not offer
         ->and(array_column($converted['report']['removed'], 'name'))->toBe(['Grants Skill: Herald of Ash']);
 });
 
+test('converting a build takes out the runes on the body the live data lacks, and says so', function () {
+    [$icons, $catalogue] = [new IconResolver, new ModCatalogue];
+    $rune = static fn (string $id): array => ['type' => 'rune', 'id' => $id];
+    $data = PlanSchema::blank();
+    $data['sections']['act-1']['items']['bodyRunes'] = [$rune('Gone Rune'), $rune('Greater Body Rune'), null, null, null];
+    $from = new ArchivedCatalogues('0.5', null, '4.5.0.0', 'old', $icons, $catalogue, app(ClassCatalog::class), app(TreeIndex::class));
+
+    $converted = new PlanConversion($from, $icons, $catalogue, app(TreeJewelRules::class))->convert(PlanSchema::canonicalize($data));
+
+    expect($converted['data']['sections']['act-1']['items']['bodyRunes'])->toBe([null, $rune('Greater Body Rune'), null, null, null])
+        ->and($converted['report']['removed'])->toBe([['kind' => 'rune', 'name' => 'Gone Rune', 'phases' => ['Act I']]]);
+});
+
 test('converting a build whose skill is gone does not take the support after it for the one granted', function (array $gems, array $kept) {
     [$icons, $catalogue] = [new IconResolver, new ModCatalogue];
     $data = PlanSchema::blank();
@@ -1166,6 +1179,17 @@ it('reads the two lines of a desecrated modifier as one, though the first is wor
 
     expect(array_column(beltStatsTwice($jewel)[0], 'modId'))->toEqualCanonicalizing(['JewelSpellDamage', 'AbyssModJewelPrefixSpellDamageEnergyShield']);
 });
+
+test('an import tells of a gem it does not know, and takes no other for the one granted or the main one', function (string $gems, array $kept) {
+    ['groups' => $groups, 'dropped' => $dropped] = groupsOfSkills("<Skill enabled=\"true\" source=\"Tree:42\" mainActiveSkill=\"2\">{$gems}</Skill>");
+
+    expect(array_keys(array_intersect_key($groups[0], ['source' => 1, 'mainSkill' => 1])))->toEqualCanonicalizing($kept)
+        ->and($dropped)->toBe(['Gems' => ['Gone: no gem of this name']]);
+})->with([
+    'the first one' => ['<Gem gemId="Metadata/Items/Gems/SkillGemGone" nameSpec="Gone" /><Gem gemId="Metadata/Items/Gems/SkillGemArc" nameSpec="Arc" /><Gem gemId="Metadata/Items/Gems/SkillGemSpark" nameSpec="Spark" />', []],
+    'a later one' => ['<Gem gemId="Metadata/Items/Gems/SkillGemArc" nameSpec="Arc" /><Gem gemId="Metadata/Items/Gems/SkillGemGone" nameSpec="Gone" />', ['source']],
+    'a support' => ['<Gem gemId="Metadata/Items/Gems/SkillGemArc" nameSpec="Arc" /><Gem gemId="Metadata/Items/Gems/SupportGemGone" nameSpec="Gone" /><Gem gemId="Metadata/Items/Gems/SkillGemSpark" nameSpec="Spark" />', ['source', 'mainSkill']],
+]);
 
 test('an imported skill without a gem is known by its name', function () {
     $groups = groupsOfSkills('<Skill enabled="true" source="Item:7:Empyrean Gnarl, Withered Wand" slot="Weapon 1"><Gem nameSpec="Elemental Discharge" skillId="TriggeredElementalDischargeOnConsumeIgnitePlayer" level="20" /><Gem gemId="Metadata/Items/Gems/SupportGemHeft" nameSpec="Heft" level="1" /></Skill>')['groups'];

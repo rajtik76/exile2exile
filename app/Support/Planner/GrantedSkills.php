@@ -38,7 +38,7 @@ final readonly class GrantedSkills
         }
 
         foreach ($section['items']['slots'] ?? [] as $slot => $item) {
-            foreach ($this->ofItem($item) as $gem) {
+            foreach (is_array($item) ? $this->ofItem($item) : [] as $gem) {
                 $granted[] = ['gem' => $gem, 'source' => ['type' => 'item', 'slot' => $slot]];
             }
         }

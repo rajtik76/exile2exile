@@ -95,6 +95,13 @@ final class PlanConversion
             $section['items']['slots'] = array_filter($section['items']['slots'], static fn (mixed $item): bool => $item !== null);
         }
 
+        if (is_array($section['items']['bodyRunes'] ?? null)) {
+            $section['items']['bodyRunes'] = array_map(
+                fn (mixed $rune): mixed => is_array($rune) && ! $this->keepReference($rune, 'rune', $phase) ? null : $rune,
+                $section['items']['bodyRunes'],
+            );
+        }
+
         $allocation = $section['tree']['allocation'] ?? null;
 
         if (is_array($allocation) && is_array($allocation['jewels'] ?? null)) {

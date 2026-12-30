@@ -28,6 +28,7 @@ use App\Support\Planner\PlanReferences;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
 use App\Support\Planner\Upgrades\LegacyUniqueMods;
+use App\Tree\AllocatedGrants;
 use App\Tree\ClassCatalog;
 use App\Tree\PhaseEquipment;
 use App\Tree\RingSlots;
@@ -223,19 +224,17 @@ class PlannerController extends Controller
      * The read-only guide, resolved by its public slug. An unknown slug 404s. A guide of
      * an older era is resolved against that era's archived catalogues, never the live ones.
      */
-    public function show(BuildPlan $plan, IconResolver $icons, ModCatalogue $catalogue, NeversinkFilterRepository $filters, ClassCatalog $classes, ArchivedBuild $archived, ArchivedGameData $archives, TreeIndex $tree): Response|HttpResponse
+    public function show(BuildPlan $plan, IconResolver $icons, ModCatalogue $catalogue, NeversinkFilterRepository $filters, ClassCatalog $classes, ArchivedBuild $archived, ArchivedGameData $archives, TreeIndex $tree, WeaponSets $weaponSets): Response|HttpResponse
     {
         // Record the visit so a future cleanup can prune guides nobody opens, without
         // touching `updated_at` or firing model events.
         $plan->forceFill(['last_viewed_at' => now()])->saveQuietly();
 
-        $data = PlanSchema::normalize($plan->data, $plan->schema_version);
+        $archive = $plan->isFromCurrentEra() ? null : $archives->forPatch($plan->game_patch);
+        $data = PlanSchema::normalize($plan->data, $plan->schema_version, $archive?->grantedSkills());
         $description = Str::limit(trim((string) $data['description']), 160);
-        $archive = null;
 
         if (! $plan->isFromCurrentEra()) {
-            $archive = $archives->forPatch($plan->game_patch);
-
             if ($archive === null) {
                 return $archived->render('plan', $plan->slug, $plan->title, $data['build']['className'], $plan->game_patch, $description);
             }
@@ -251,6 +250,7 @@ class PlannerController extends Controller
             'references' => (object) PlanReferences::resolveMap($data, $icons),
             'mods' => (object) PlanReferences::resolveModMap($data, $catalogue),
             'phaseEquipment' => $this->phaseEquipment($data, new PhaseEquipment($archive->tree ?? $tree)),
+            'thirdWeaponSets' => $this->sectionsWhereTree($data, ($archive === null ? $weaponSets : new WeaponSets($archive->tree, new AllocatedGrants($archive->tree)))->hasThirdSet(...)),
             'skillLevelPassives' => ($archive->tree ?? $tree)->skillLevelPassives(),
             // Resolved here, not in the browser: the class/ascendancy label and its
             // backdrop art are above the fold, and the frontend's own lookup would
@@ -293,7 +293,7 @@ class PlannerController extends Controller
         abort_if($archive === null, 404);
 
         ['data' => $data, 'report' => $report] = new PlanConversion($archive, $icons, $catalogue, app(TreeJewelRules::class))
-            ->convert(PlanSchema::normalize($plan->data, $plan->schema_version));
+            ->convert(PlanSchema::normalize($plan->data, $plan->schema_version, $archive->grantedSkills()));
 
         return Inertia::render('planner/edit', [
             'mode' => 'create',

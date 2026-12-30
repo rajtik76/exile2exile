@@ -89,6 +89,7 @@ export default function PlannerShow({
     plan,
     ascendancyName,
     phaseEquipment: phaseEquipments = {},
+    thirdWeaponSets = [],
     skillLevelPassives = NO_PASSIVES,
     meta,
     references,
@@ -110,6 +111,8 @@ export default function PlannerShow({
     ascendancyName: string | null;
     /** What each phase's gear may use, resolved server-side for the same reason. */
     phaseEquipment?: StoredPhaseEquipment;
+    /** The phases whose tree grants a third weapon set, for the same reason. */
+    thirdWeaponSets?: string[];
     /** The passives that add levels to skills, for the same reason. */
     skillLevelPassives?: SkillLevelPassive[];
     meta: { title: string; description: string };
@@ -136,6 +139,7 @@ export default function PlannerShow({
 
     const mode = plan.mode as PlanMode;
     const sectionKey = activeSectionKey(mode, activeTabId);
+    const hasThirdWeaponSet = thirdWeaponSets.includes(sectionKey);
     const section = sectionFor(plan, sectionKey);
 
     // The chosen class/ascendancy drives the header label and the faded backdrop. The
@@ -175,7 +179,10 @@ export default function PlannerShow({
             ),
         [section.items.slots, references],
     );
-    const weaponSet = useWeaponSet(section.items.slots ?? {});
+    const weaponSet = useWeaponSet(
+        section.items.slots ?? {},
+        hasThirdWeaponSet,
+    );
     const levelBonuses = usePhaseSkillLevels(
         section,
         references,

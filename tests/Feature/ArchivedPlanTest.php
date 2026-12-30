@@ -151,6 +151,24 @@ test('a guide from a finished era is shown with its archived catalogues and tree
         );
 });
 
+test('the source of a skill in a plan from before version 8 is read off the archive of its era', function () {
+    $plan = archivedEraPlan();
+    $archive = app(GameDataReleases::class)->archivePath('4.4.3.1').'/resources/poe2/ggpk';
+
+    foreach (['items' => ['Old Hat', ['grantedSkills' => [['gem' => 'SkillGemBeta', 'name' => 'Beta', 'source' => 'implicit']]]], 'gems' => ['SkillGemBeta', ['origins' => ['item']]]] as $file => [$key, $added]) {
+        $data = json_decode((string) File::get("{$archive}/{$file}.json"), true);
+        $data[$key] = [...$data[$key], ...$added];
+        File::put("{$archive}/{$file}.json", (string) json_encode($data));
+    }
+
+    $data = $plan->data;
+    $data['sections']['act-1']['gems']['groups'] = [['id' => 'g-1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemBeta']]]];
+    $plan->update(['data' => $data, 'schema_version' => 7]);
+
+    $this->get(route('planner.show', $plan))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('plan.sections.act-1.gems.groups.0.source', ['type' => 'item', 'slot' => 'body']));
+});
+
 test('a guide whose era was never archived falls back to the stand-in', function () {
     fakeGameDataRoot();
     config()->set('poe.eras', ['4.4' => '0.4', '4.5' => '0.5']);

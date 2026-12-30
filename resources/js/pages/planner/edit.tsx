@@ -72,6 +72,7 @@ import {
 import type { ReferenceMap } from '@/lib/planReferences';
 import { takePobCode } from '@/lib/pobCode';
 import type { GivenSkills } from '@/lib/samePlan';
+import { firstWeaponSet } from '@/lib/skillLevels';
 import type { SkillLevelPassive } from '@/lib/skillLevels';
 import { useAscendancySkillsLoad } from '@/lib/tooltipData';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
@@ -519,6 +520,11 @@ function PlannerEdit({
 
     function setSlots(slots: Record<string, ItemPlan>): void {
         const { items, gems } = currentSection;
+
+        // Taking the weapons out of the shown set must not turn to another.
+        if (firstWeaponSet(slots) !== firstWeaponSet(items.slots ?? {})) {
+            weaponSet.select(weaponSet.active);
+        }
 
         setSection({
             ...currentSection,

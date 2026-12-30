@@ -179,11 +179,12 @@ final class PlanSchema
      * always a clean, fully-populated current-shape plan safe to render.
      *
      * @param  array<string, mixed>  $data
+     * @param  ?GrantedSkills  $granted  what the plan's own game era grants; null for the live one
      * @return array<string, mixed>
      */
-    public static function normalize(array $data, int $fromVersion): array
+    public static function normalize(array $data, int $fromVersion, ?GrantedSkills $granted = null): array
     {
-        return self::canonicalize(PlanUpgrades::apply($data, $fromVersion));
+        return self::canonicalize(PlanUpgrades::apply($data, $fromVersion, $granted));
     }
 
     /**
