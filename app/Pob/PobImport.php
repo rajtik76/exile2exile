@@ -149,6 +149,7 @@ final class PobImport implements BuildDecoder
             ascendancy: $loadout['active']
                 ? $active->ascendancy
                 : $this->classes()->ascendancyName($active->class, PobLoadouts::ascendancy($loadout['spec'])),
+            isActive: $loadout['active'],
         )), $paired->loadouts());
 
         return $active->withLoadouts($loadouts, $paired->leftOut(), $paired->spareSets());
@@ -166,6 +167,7 @@ final class PobImport implements BuildDecoder
         int $level,
         string $class,
         ?string $ascendancy,
+        bool $isActive = true,
     ): BuildSnapshot {
         $jewelItems = $this->parseSocketedJewels($root, $spec);
 
@@ -176,7 +178,7 @@ final class PobImport implements BuildDecoder
             classId: (int) ($spec['classId'] ?? 0),
             treeVersion: (string) ($spec['treeVersion'] ?? ''),
             passiveNodes: $this->parseNodes((string) ($spec['nodes'] ?? '')),
-            skillGroups: new PobSkills($this->icons())->groups($skillSet, PobSkills::mainGroup($root, $skillSet)),
+            skillGroups: new PobSkills($this->icons())->groups($skillSet, $isActive ? PobSkills::mainGroup($root) : null),
             items: $this->parseItems($root, $itemSet),
             attributes: $this->parsePlayerAttributes($root->Build),
             attributeNodes: $this->parseAttributeOverrides($spec),

@@ -46,7 +46,7 @@ final class PobExporter
 
     /**
      * @param  array<string, mixed>  $data  a canonical plan (see {@see PlanSchema::canonicalize})
-     * @param  ?string  $openPhase  the id of the phase PoB opens on, else the last one
+     * @param  ?string  $openPhase  the id of the phase PoB opens on, else the one with the main skill group, else the last
      *
      * @throws InvalidArgumentException when the plan has no class yet
      */
@@ -58,6 +58,7 @@ final class PobExporter
             ? [PlanSchema::SINGLE_KEY => null]
             : self::titles(array_column($data['tabs'], 'label', 'id'));
         $keys = array_keys($phases);
+        $openPhase ??= array_find($keys, static fn (string $key): bool => array_any($data['sections'][$key]['gems']['groups'], static fn (array $group): bool => isset($group['main'])));
         $active = array_search($openPhase, $keys, true);
         $active = $active === false ? count($keys) - 1 : $active;
 

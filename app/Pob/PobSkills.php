@@ -30,10 +30,10 @@ final readonly class PobSkills
         return $root->Skills->SkillSet[0] ?? null;
     }
 
-    /** Which group the build shows the numbers of, from 1; null for a skill set it is not on. */
-    public static function mainGroup(SimpleXMLElement $root, ?SimpleXMLElement $set): ?int
+    /** Which group of the active skill set the build shows the numbers of, from 1. */
+    public static function mainGroup(SimpleXMLElement $root): ?int
     {
-        return $set == self::activeSet($root) ? self::gemNumber($root->Build['mainSocketGroup'] ?? null) : null;
+        return self::gemNumber($root->Build['mainSocketGroup'] ?? null);
     }
 
     /**
