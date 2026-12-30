@@ -49,11 +49,7 @@ final class AggregateSplitter
             $template = ModLineText::template($line);
             $values = ModLineText::numbers($line);
 
-            $explained = count($values) === 1 ? array_search([$template, $values[0]], $context->explained, true) : false;
-
-            if ($explained !== false) {
-                unset($context->explained[$explained]);
-
+            if (self::takeExplained($line, $context)) {
                 continue;
             }
 
@@ -72,7 +68,23 @@ final class AggregateSplitter
             }
         }
 
-        return $stillUnmatched;
+        // A split may explain a line that had its turn before it.
+        return array_values(array_filter($stillUnmatched, static fn (string $line): bool => ! self::takeExplained($line, $context)));
+    }
+
+    /** Whether a split has explained the line, whose record this takes. */
+    private static function takeExplained(string $line, MatchContext $context): bool
+    {
+        $values = ModLineText::numbers($line);
+        $explained = count($values) === 1 ? array_search([ModLineText::template($line), $values[0]], $context->explained, true) : false;
+
+        if ($explained === false) {
+            return false;
+        }
+
+        unset($context->explained[$explained]);
+
+        return true;
     }
 
     /**

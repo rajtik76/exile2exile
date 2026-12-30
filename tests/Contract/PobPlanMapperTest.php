@@ -829,6 +829,14 @@ function readAffixes(string $base, int $itemLevel, array $lines): array
     return $read;
 }
 
+it('counts the line a hybrid explains once where it stands before the summed one', function () {
+    $gloves = sectionWithItem('Gloves', "Rarity: RARE\nBrood Palm\nCommander Gauntlets\nItem Level: 81\nImplicits: 0\n14% increased Armour and Evasion\nAdds 12 to 23 Physical Damage to Attacks\n+175 to maximum Life");
+    $lines = explode("\n", implode("\n", array_column($gloves['items']['slots']['gloves']['stats'], 'text')));
+
+    expect(array_filter($lines, static fn (string $line): bool => str_contains($line, 'Armour and Evasion')))->toHaveCount(1)
+        ->and(array_column($gloves['items']['slots']['gloves']['stats'], 'modId'))->not->toContain(null);
+});
+
 it('splits a summed defence into mods the item level lets on', function () {
     $read = readAffixes('Vile Robe', 72, ['+102 to maximum Energy Shield', '79% increased Energy Shield']);
     $catalogue = app(ModCatalogue::class);
