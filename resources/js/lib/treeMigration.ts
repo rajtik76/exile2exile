@@ -189,10 +189,7 @@ export function migrateTree(
 
             delete variantChoices[id];
             report.removed.push(
-                dropped(
-                    option && { name: `${node.name}: ${option.name}` },
-                    pick,
-                ),
+                dropped(option && { name: `${node.name}: ${option.name}` }, id),
             );
         }
     }

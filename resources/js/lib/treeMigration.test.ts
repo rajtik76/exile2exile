@@ -299,28 +299,44 @@ it('drops an attribute option whose passive is gone, and says so', () => {
             },
         ],
     } as NodeSpec);
-    const before = tree([node(1, { links: [2] }), opened, node(3), ...disc]);
+    // Every attribute passive has the options under the same ids.
+    const second = { ...opened, skill: 5 };
+    const before = tree([
+        node(1, { links: [2, 5] }),
+        opened,
+        second,
+        node(3),
+        ...disc,
+    ]);
     const stored = {
         className: 'Witch',
         ascendId: 'Blood Mage',
-        allocated: [2, 101],
+        allocated: [2, 5, 101],
         attributeChoices: {},
         weaponSets: {},
-        variantChoices: { 2: 900 },
+        variantChoices: { 2: 900, 5: 900 },
         jewels: {},
         treeVersion: null,
     } as unknown as TreeSnapshot;
 
     const same = migrateTree(before, before, stored);
-    expect(same.build.variantChoices).toEqual({ 2: 900 });
+    expect(same.build.variantChoices).toEqual({ 2: 900, 5: 900 });
     expect(same.report.removed).toEqual([]);
 
-    const after = tree([node(1, { links: [2] }), opened, node(3), disc[0]]);
+    const after = tree([
+        node(1, { links: [2, 5] }),
+        opened,
+        second,
+        node(3),
+        disc[0],
+    ]);
     const { build, report } = migrateTree(before, after, stored);
-    expect(build.allocated).toEqual([2]);
+    expect(build.allocated).toEqual([2, 5]);
     expect(build.variantChoices).toEqual({});
-    expect(report.removed).toContainEqual({
-        id: 900,
-        name: 'Attribute: Damage',
-    });
+    expect(report.removed).toEqual(
+        expect.arrayContaining([
+            { id: 2, name: 'Attribute: Damage' },
+            { id: 5, name: 'Attribute: Damage' },
+        ]),
+    );
 });
