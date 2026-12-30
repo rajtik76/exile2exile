@@ -32,9 +32,15 @@ final readonly class PobGemMapper
 
         foreach ($skillGroups as $index => $group) {
             $gems = [];
+            $isSourceKept = $isMainKept = true;
 
-            foreach ($group->gems as $gem) {
+            foreach ($group->gems as $position => $gem) {
                 if ($gem->gemId === null || $this->icons->resolveReference('gem', $gem->gemId) === null) {
+                    $dropped[] = ($gem->name ?: $gem->gemId).': no gem of this name';
+                    // What granted it does not grant the gem after it, and the main skill is a place among the active ones.
+                    $isSourceKept = $isSourceKept && $position > 0;
+                    $isMainKept = $isMainKept && $gem->isSupport;
+
                     continue;
                 }
 
@@ -54,9 +60,9 @@ final readonly class PobGemMapper
                 continue;
             }
 
-            $source = SkillSource::fromPob($group->source, $group->slot);
+            $source = $isSourceKept ? SkillSource::fromPob($group->source, $group->slot) : null;
 
-            if ($source === null && $group->source !== null) {
+            if ($isSourceKept && $source === null && $group->source !== null) {
                 $dropped[] = "{$group->gems[0]->name}: what grants it, ".($group->slot ?? $group->source);
             }
 
@@ -65,7 +71,7 @@ final readonly class PobGemMapper
                 'gems' => $gems,
                 'weaponSets' => $group->weaponSets,
                 ...($group->isMain ? ['main' => true] : []),
-                ...GemGroupSchema::mainSkills(['mainSkill' => $group->mainSkill, 'calcsMainSkill' => $group->calcsMainSkill]),
+                ...($isMainKept ? GemGroupSchema::mainSkills(['mainSkill' => $group->mainSkill, 'calcsMainSkill' => $group->calcsMainSkill]) : []),
                 ...($source === null ? [] : ['source' => $source]),
             ];
         }

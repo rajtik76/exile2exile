@@ -265,3 +265,29 @@ it('names the loadouts past the limit of phases', function () {
         ->and(PlanTabs::error($plan['tabs']))->toBeNull()
         ->and($mapper->leftOut())->toHaveCount(2);
 });
+
+it('reads the weapon set in hand, of older exports too', function (string $attributes, int $set) {
+    $build = (new PobImport)->fromXml(loadoutsExport(treeSpec(null), "<ItemSet id=\"1\" {$attributes}/>"));
+
+    expect($build->weaponSetInHand)->toBe($set);
+})->with([
+    'not said' => ['', 1],
+    'the third' => ['weaponSet="3"', 3],
+    'an older export' => ['useSecondWeaponSet="true"', 2],
+    'an older export on the first' => ['useSecondWeaponSet="false"', 1],
+    'both, the newer counts' => ['weaponSet="1" useSecondWeaponSet="true"', 1],
+]);
+
+it('marks the main skill group in the open skill set alone', function (int $openSkillSet, array $main) {
+    $skills = '<Skill><Gem nameSpec="Arc" gemId="Metadata/Items/Gems/SkillGemArc"/></Skill>';
+    $xml = strtr(loadoutsExport(treeSpec('Mapping').treeSpec('Bossing'), ringSet(1, null, 1), ['Mapping', 'Bossing']), [
+        '<Build ' => '<Build mainSocketGroup="1" ',
+        'activeSkillSet="1"' => "activeSkillSet=\"{$openSkillSet}\"",
+        '<SkillSet id="1" title="Mapping"/>' => "<SkillSet id=\"1\" title=\"Mapping\">{$skills}</SkillSet>",
+    ]);
+
+    $build = (new PobImport)->fromXml($xml);
+
+    expect($build->loadouts[0]->active)->toBeTrue()
+        ->and(array_column($build->loadouts[0]->build->skillGroups, 'isMain'))->toBe($main);
+})->with(['the one of the loadout' => [1, [true]], 'another' => [2, [false]]]);

@@ -178,7 +178,7 @@ final class PobImport implements BuildDecoder
             classId: (int) ($spec['classId'] ?? 0),
             treeVersion: (string) ($spec['treeVersion'] ?? ''),
             passiveNodes: $this->parseNodes((string) ($spec['nodes'] ?? '')),
-            skillGroups: new PobSkills($this->icons())->groups($skillSet, $isActive ? PobSkills::mainGroup($root) : null),
+            skillGroups: new PobSkills($this->icons())->groups($skillSet, $isActive && $skillSet == PobSkills::activeSet($root) ? PobSkills::mainGroup($root) : null),
             items: $this->parseItems($root, $itemSet),
             attributes: $this->parsePlayerAttributes($root->Build),
             attributeNodes: $this->parseAttributeOverrides($spec),
@@ -192,8 +192,14 @@ final class PobImport implements BuildDecoder
             bodyRunes: $this->parseBodyRunes($itemSet),
             spectres: PobSkills::monsters($root, 'Spectre'),
             beastCompanions: PobSkills::monsters($root, 'BeastCompanion'),
-            weaponSetInHand: (int) ($itemSet['weaponSet'] ?? 1) ?: 1,
+            weaponSetInHand: self::weaponSetInHand($itemSet),
         );
+    }
+
+    /** An export from before the third weapon set says only whether it is the second. */
+    private static function weaponSetInHand(?SimpleXMLElement $itemSet): int
+    {
+        return (int) ($itemSet['weaponSet'] ?? 0) ?: ((string) ($itemSet['useSecondWeaponSet'] ?? '') === 'true' ? 2 : 1);
     }
 
     /**
