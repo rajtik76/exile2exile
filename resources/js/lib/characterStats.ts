@@ -1,5 +1,5 @@
 import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
-import { itemStats } from '@poe2-toolkit/item-core';
+import { itemStats, uniqueLines } from '@poe2-toolkit/item-core';
 import type {
     ItemInstance,
     ItemStatsData,
@@ -60,6 +60,10 @@ export interface CharacterStats {
     stats: CharacterStat[];
     /** The lines the plan knows only as text, or whose values cannot be read: in no sum. */
     unread: string[];
+    /** The stats of implicits with a range the plan has no value for: in no sum. */
+    unrolled: string[];
+    /** The mods the plan names and the data no longer has as they are stored: in no sum. */
+    unknown: string[];
 }
 
 /** The stats of a phase with a weapon set in hand; throws where the data lacks something it names. */
@@ -97,16 +101,13 @@ export function phaseStats(
         augments: dollAugments(known.augments, bodyRunes, references),
         qualityTypes: data.qualityTypes,
     } as unknown as ItemStatsData & Omit<PaperdollCoreData, 'layout'>;
-    // A socket an instilled notable opens (Zarokh's Gift) is no allocated one, yet its jewel counts.
+    const allocated = allocation?.allocated ?? [];
     const granted = worn.flatMap((item) =>
         grantedPassives(read(item), itemData),
     );
-    const allocated = [
-        ...new Set([...(allocation?.allocated ?? []), ...granted]),
-    ];
-    const socketed = jewels.filter(([node]) =>
-        allocated.includes(Number(node)),
-    );
+    // A socket an instilled notable opens (Zarokh's Gift) is no allocated one, yet its jewel counts.
+    const open = new Set([...allocated, ...granted]);
+    const socketed = jewels.filter(([node]) => open.has(Number(node)));
     const instances = Object.fromEntries(
         socketed.flatMap(([node, { item }]) =>
             item ? [[node, read(item)]] : [],
@@ -144,9 +145,12 @@ export function phaseStats(
                             itemStats(itemData, jewel),
                         ]),
                     ),
-                    granted: Object.values(instances).flatMap((jewel) =>
-                        grantedPassives(jewel, itemData),
-                    ),
+                    granted: [
+                        ...granted,
+                        ...Object.values(instances).flatMap((jewel) =>
+                            grantedPassives(jewel, itemData),
+                        ),
+                    ],
                 },
             ),
             ...equipmentStats(
@@ -164,6 +168,10 @@ export function phaseStats(
                 },
             ),
         ],
+        unrolled: counted.flatMap((item) =>
+            unrolledStats(read(item), itemData),
+        ),
+        unknown: counted.flatMap((item) => unknownMods(item, read(item))),
         unread: [
             ...counted
                 .flatMap((item) => [
@@ -174,11 +182,10 @@ export function phaseStats(
                 ])
                 .filter((stat) => !isRead(stat, mods, descriptions))
                 .map(({ text }) => text),
+            ...counted.flatMap((item) => textLines(read(item), itemData)),
             // A jewel known by its text alone, or in a socket nothing the plan knows opens.
             ...jewels.flatMap(([node, jewel]) =>
-                jewel.item && allocated.includes(Number(node))
-                    ? []
-                    : jewel.mods,
+                jewel.item && open.has(Number(node)) ? [] : jewel.mods,
             ),
         ],
     };
@@ -196,6 +203,57 @@ function grantedPassives(
     );
 }
 
+/** What the implicits of the item's base would give, had the plan their values. */
+function unrolledStats(
+    { base, baseVariant, unique, implicits = [] }: ItemInstance,
+    { items, mods, uniques }: Pick<ItemStatsData, 'items' | 'mods' | 'uniques'>,
+): string[] {
+    // A unique's come with its definition, at the top of their range.
+    if (uniques?.some((definition) => definition.unique === unique)) {
+        return [];
+    }
+
+    return (items[baseVariant ?? base]?.implicits ?? [])
+        .filter((id) => !implicits.some((mod) => mod.id === id))
+        .flatMap((id) => mods[id]?.rolls ?? [])
+        .filter(({ min, max }) => min !== max)
+        .map(({ stat }) => stat);
+}
+
+/** The lines of a unique that its definition has as text alone, without a mod. */
+function textLines(
+    { unique, picks }: ItemInstance,
+    { uniques }: Pick<ItemStatsData, 'uniques'>,
+): string[] {
+    const definition = uniques?.find((each) => each.unique === unique);
+
+    if (!definition) {
+        return [];
+    }
+
+    const { implicits, explicits } = uniqueLines(definition, picks);
+
+    return [...implicits, ...explicits].flatMap(({ id, text }) =>
+        id === undefined && text ? [text] : [],
+    );
+}
+
+/** The enchantments and the unique's mods the plan stores that the built item is without. */
+function unknownMods(
+    { enchants = [], uniqueMods }: ItemPlan,
+    built: ItemInstance,
+): string[] {
+    const has = (mods: readonly { id: string }[] | undefined, id: string) =>
+        mods?.some((mod) => mod.id === id) ?? false;
+
+    return [
+        ...enchants.filter(({ id }) => !has(built.enchants, id)),
+        ...uniqueMods.filter(
+            ({ id }) => !has(built.implicits, id) && !has(built.explicits, id),
+        ),
+    ].map(({ id }) => id);
+}
+
 function isRead(
     stat: ItemMod,
     mods: ModMap,
@@ -210,23 +268,49 @@ function isRead(
     );
 }
 
-/** A line that may change an attribute. */
-const NAMES_ATTRIBUTE = /\b(Strength|Dexterity|Intelligence|Attributes?)\b/;
+/** A line that may change an attribute: it names one, or changes what other mods and passives give. */
+const MAY_CHANGE_ATTRIBUTE =
+    /\b(Strength|Dexterity|Intelligence|Attributes?|Passives?|Conquered|Allocates)\b|\bbonuses gained from\b|\bEffect of (Prefixes|Suffixes)\b/i;
+
+/** What an attribute passive gives while no attribute is picked for it. */
+const UNPICKED_ATTRIBUTE = 'display_passive_attribute_text';
+
+/** Whether the stat has a part in the attributes, by the toolkit's own rules. */
+function changesAttribute(stat: string): boolean {
+    const { breakdown, notApplied } = characterAttributes(
+        { str: 0, dex: 0, int: 0 },
+        [{ stat, value: 1 }],
+    );
+
+    return (
+        notApplied.length > 0 ||
+        Object.values(breakdown).some(
+            ({ flat, increased }) => flat.length + increased.length > 0,
+        )
+    );
+}
 
 /**
  * The character's attributes, or null where they are not certain: something changes them in
- * a way the toolkit does not count, or a line that may is not known.
+ * a way the toolkit does not count, something that may is not known, or a passive has no
+ * attribute picked.
  */
 export function certainAttributes(
     tree: TreeData,
     build: PlanBuild,
-    { stats, unread }: CharacterStats,
+    { stats, unread, unrolled, unknown }: CharacterStats,
 ): CharacterAttributes | null {
     const base = tree.classes.find(
         ({ id }) => id === resolveClassId(tree, build.className),
     );
 
-    if (!base || unread.some((line) => NAMES_ATTRIBUTE.test(line))) {
+    if (
+        !base ||
+        unknown.length > 0 ||
+        unrolled.some(changesAttribute) ||
+        unread.some((line) => MAY_CHANGE_ATTRIBUTE.test(line)) ||
+        stats.some(({ stat }) => stat === UNPICKED_ATTRIBUTE)
+    ) {
         return null;
     }
 

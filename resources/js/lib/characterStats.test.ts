@@ -27,6 +27,20 @@ const TREE = {
         2: passive(2, 'base_strength', 10),
         3: passive(3, 'dexterity_+%', 50),
         4: { ...passive(4, 'none', 0), isJewelSocket: true },
+        5: {
+            ...passive(5, 'display_passive_attribute_text', 1),
+            isAttribute: true,
+            options: [
+                {
+                    id: 50,
+                    name: 'Strength',
+                    icon: '',
+                    stats: [],
+                    statIds: ['base_strength'],
+                    statValues: [5],
+                },
+            ],
+        },
     },
     classes: [
         {
@@ -57,16 +71,53 @@ const mod = (rolls: object[]) => ({
     rolls,
 });
 
+const TEST_HELMET = baseReference('Test Helmet', {
+    itemClass: 'Helmet',
+    inventoryType: 'Helm',
+});
+
+const ROLLED_HELMET = baseReference('Rolled Helmet', {
+    itemClass: 'Helmet',
+    inventoryType: 'Helm',
+});
+
 const DATA: CharacterStatsData = {
     tree: TREE,
     layout: PAPERDOLL_LAYOUT,
     descriptions: [],
     qualityTypes: {},
     references: {
-        [refKey('base', 'Test Helmet')]: baseReference('Test Helmet', {
-            itemClass: 'Helmet',
-            inventoryType: 'Helm',
-        }),
+        [refKey('base', 'Test Helmet')]: TEST_HELMET,
+        [refKey('base', 'Rolled Helmet')]: {
+            ...ROLLED_HELMET,
+            item: {
+                ...ROLLED_HELMET.item,
+                implicits: ['ImplicitStrength', 'ImplicitLife'],
+            },
+            implicitMods: {
+                ImplicitStrength: mod([
+                    { stat: 'additional_strength', min: 10, max: 15 },
+                ]),
+                ImplicitLife: mod([
+                    { stat: 'base_maximum_life', min: 10, max: 15 },
+                ]),
+            },
+        },
+        [refKey('unique', 'Text Boots')]: {
+            type: 'unique',
+            id: 'Text Boots',
+            name: 'Text Boots',
+            baseType: 'Test Helmet',
+            item: TEST_HELMET.item,
+            baseItems: { 'Test Helmet': TEST_HELMET.item },
+            uniqueItem: TEST_HELMET.item,
+            uniqueMods: {},
+            definition: {
+                unique: 'Text Boots',
+                base: 'Test Helmet',
+                explicits: [{ text: '+(10-15) to Dexterity' }],
+            },
+        },
         [refKey('base', 'Ruby')]: baseReference('Ruby', {
             itemClass: 'Jewel',
             inventoryType: 'PassiveJewels',
@@ -89,6 +140,11 @@ const DATA: CharacterStatsData = {
                     passive: true,
                 },
             ]),
+        },
+        [refKey('passive', '2')]: {
+            type: 'passive',
+            id: '2',
+            name: 'Passive 2',
         },
         [refKey('passive', '4')]: {
             type: 'passive',
@@ -182,6 +238,21 @@ test('a jewel counts in an allocated socket and in one an item opens', () => {
     expect(attributesOf(phase({ allocated: [1], jewels }))).toBeNull();
 });
 
+test('a passive an item grants counts in every weapon set, and once', () => {
+    const instilled = {
+        helmet: item('Test Helmet', {
+            enchants: [{ id: 'GrantedPassive', values: [2] }],
+        }),
+    };
+    const forSecondSet = phase(
+        { allocated: [2], weaponSets: { 2: 2 } },
+        instilled,
+    );
+
+    expect(attributesOf(forSecondSet, 1)?.str).toBe(17);
+    expect(attributesOf(forSecondSet, 2)?.str).toBe(17);
+});
+
 test('a line known only as text leaves the attributes uncertain where it names one', () => {
     const withLine = (text: string) =>
         attributesOf(
@@ -193,6 +264,71 @@ test('a line known only as text leaves the attributes uncertain where it names o
 
     expect(withLine('Freezes targets with Opening Blows')).not.toBeNull();
     expect(withLine('+5 to all Attributes')).toBeNull();
+    // These raise what other mods and passives give, attributes among it.
+    expect(
+        withLine('20% increased bonuses gained from Equipped Rings'),
+    ).toBeNull();
+    expect(
+        withLine('25% increased Effect of Small Passive Skills in Radius'),
+    ).toBeNull();
+    expect(withLine('53% increased Effect of Suffixes')).toBeNull();
+});
+
+test('an attribute passive without a pick leaves them uncertain', () => {
+    expect(attributesOf(phase({ allocated: [5] }))).toBeNull();
+    expect(
+        attributesOf(phase({ allocated: [5], attributeChoices: { 5: 'str' } }))
+            ?.str,
+    ).toBe(12);
+    // The set that does not have it in hand is not touched by it.
+    expect(
+        attributesOf(phase({ allocated: [5], weaponSets: { 5: 2 } }), 1),
+    ).not.toBeNull();
+});
+
+test('an implicit attribute without a value leaves them uncertain', () => {
+    const withImplicits = (implicits: ItemPlan['implicits']) =>
+        attributesOf(
+            phase(
+                { allocated: [1] },
+                { helmet: item('Rolled Helmet', { implicits }) },
+            ),
+        );
+
+    expect(withImplicits([])).toBeNull();
+    // The life beside it has none either, and changes no attribute.
+    expect(withImplicits([{ id: 'ImplicitStrength', values: [11] }])?.str).toBe(
+        23,
+    );
+});
+
+test("a unique's line its definition has as text leaves them uncertain", () => {
+    const worn = item('Text Boots', {
+        base: { type: 'unique', id: 'Text Boots' },
+        rarity: 'unique',
+        name: 'Text Boots',
+    });
+
+    const section = phase({ allocated: [1] }, { helmet: worn });
+
+    expect(phaseStats(DATA, BUILD, section, 1).unread).toEqual([
+        '+(10-15) to Dexterity',
+    ]);
+    expect(attributesOf(section)).toBeNull();
+});
+
+test('a stored mod the data no longer has leaves them uncertain', () => {
+    const withEnchant = (id: string, values: number[]) =>
+        attributesOf(
+            phase(
+                { allocated: [1] },
+                { helmet: item('Test Helmet', { enchants: [{ id, values }] }) },
+            ),
+        );
+
+    expect(withEnchant('Dexterity', [4])).not.toBeNull();
+    expect(withEnchant('Dexterity', [4, 4])).toBeNull();
+    expect(withEnchant('Gone', [4])).toBeNull();
 });
 
 test('a stat the toolkit does not apply leaves them uncertain', () => {
@@ -205,6 +341,8 @@ test('a stat the toolkit does not apply leaves them uncertain', () => {
             },
         ],
         unread: [],
+        unrolled: [],
+        unknown: [],
     });
 
     expect(
