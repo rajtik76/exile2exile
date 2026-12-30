@@ -614,6 +614,13 @@ it('gives the lines of an item no tags where Path of Building had none', functio
         ->and($tagged['texts'][0])->toContain('{tags:resource,life}');
 });
 
+it('counts an implicit of two lines as two', function () {
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Weapon 1', "Rarity: RARE\nSkull Etcher\nBloodletting Dagger\nImplicits: 2\nAmbushing Hits with this Weapon inflict Corrupted Blood on\nHit equal to 35% of Damage dealt\n+18 to Accuracy Rating");
+
+    expect($texts[0])->toContain('Implicits: 2')
+        ->and($again)->toBe($item);
+});
+
 it('keeps the tags of a line the data has no modifier for', function () {
     $tags = '{tags:conquerors_ezomyte_mod,elemental,cold,ailment}';
     $text = static fn (string $line): array => reexported('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nImplicits: 1\n+25% to Cold Resistance\n{$line}");

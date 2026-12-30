@@ -93,7 +93,8 @@ final readonly class PobItemText
             ...$this->sockets($item),
             ...$radius === null ? [] : ["Radius: {$radius}"],
             ...$this->limit($item, $base),
-            'Implicits: '.count([...$enchants, ...$implicits]),
+            // PoB counts lines: a modifier may have more.
+            'Implicits: '.array_sum(array_map(static fn (string $line): int => substr_count($line, "\n") + 1, [...$enchants, ...$implicits])),
             ...array_map(self::asPobWrites(...), [
                 ...$enchants,
                 ...$implicits,
