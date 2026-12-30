@@ -99,6 +99,9 @@ abstract class PlanRequest extends FormRequest
             // can still save; when sent it must belong to the live era.
             'gamePatch' => ['nullable', 'string', 'max:32', new LiveGameEra],
 
+            // The import the plan was made from, by the id the import answered with.
+            'importId' => ['nullable', 'string', 'max:64'],
+
             // Build-level class + ascendancy (one per plan) for the visual tree.
             'build' => ['nullable', 'array'],
             'build.className' => ['nullable', 'string', 'max:50'],
@@ -458,5 +461,10 @@ abstract class PlanRequest extends FormRequest
     public function title(): string
     {
         return trim((string) $this->input('title'));
+    }
+
+    public function importId(): ?string
+    {
+        return $this->input('importId');
     }
 }

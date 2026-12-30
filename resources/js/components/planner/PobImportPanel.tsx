@@ -39,6 +39,8 @@ export default function PobImportPanel({
          * the passive tree it deliberately does not load up front.
          */
         ascendancyName: string | null,
+        /** Names the import, for the save to store the code it was made from. */
+        importId: string | null,
     ) => void;
     onClose: () => void;
 }) {
@@ -102,6 +104,7 @@ export default function PobImportPanel({
                 dropped?: ImportReport['dropped'];
                 leftOut?: string[];
                 ascendancyName?: string | null;
+                importId?: string;
             };
 
             if (signal.aborted) {
@@ -117,6 +120,7 @@ export default function PobImportPanel({
                     leftOut: body.leftOut ?? [],
                 },
                 body.ascendancyName ?? null,
+                body.importId ?? null,
             );
         } catch (error) {
             if (signal.aborted) {

@@ -651,6 +651,7 @@ function PlannerEdit({
         imported: PlanData,
         report: ImportReport,
         importedAscendancyName: string | null,
+        importId: string | null,
     ): void {
         setPlanData(() => ({
             title: importedTitle,
@@ -659,6 +660,7 @@ function PlannerEdit({
             build: imported.build,
             tabs: imported.tabs,
             sections: imported.sections,
+            importId,
         }));
         setImportReport(report);
         setResolvedAscName(importedAscendancyName);
@@ -892,12 +894,14 @@ function PlannerEdit({
                                     imported,
                                     report,
                                     importedAscendancyName,
+                                    importId,
                                 ) => {
                                     loadImported(
                                         importedTitle,
                                         imported,
                                         report,
                                         importedAscendancyName,
+                                        importId,
                                     );
                                     closeImport();
                                 }}

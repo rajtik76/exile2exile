@@ -34,6 +34,7 @@ function draftContent(draft: PlanDraft): PlanContent {
         build: draft.build,
         tabs: draft.tabs,
         sections: draft.sections,
+        importId: draft.importId,
     };
 }
 

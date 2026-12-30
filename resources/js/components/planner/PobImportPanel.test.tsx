@@ -8,7 +8,7 @@ function stubImport() {
     const fetched = vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({ title: 'Lich', plan: {} }),
+        json: async () => ({ title: 'Lich', plan: {}, importId: 'abc' }),
     });
     vi.stubGlobal('fetch', fetched);
 
@@ -30,6 +30,7 @@ test('imports a code brought from the landing by itself, once', async () => {
 
     await waitFor(() => expect(onImported).toHaveBeenCalledOnce());
     expect(fetched).toHaveBeenCalledOnce();
+    expect(onImported.mock.calls[0][4]).toBe('abc');
 });
 
 test('waits for the author when the import would replace an unsaved build', () => {

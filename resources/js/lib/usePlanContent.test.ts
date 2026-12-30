@@ -112,6 +112,22 @@ test('unsaved changes and the open tab survive a refresh', () => {
     expect(result.current.decision).toBeNull();
 });
 
+test('an import keeps its id over a refresh, for the save to name it', () => {
+    const first = open('', null);
+
+    act(() =>
+        first.result.current.change((previous) => ({
+            ...previous,
+            description: 'imported',
+            importId: 'abc',
+        })),
+    );
+    settle();
+    first.unmount();
+
+    expect(open('', null).result.current.content.importId).toBe('abc');
+});
+
 test('changes taken back leave no draft', () => {
     const { result } = open('saved', 'v1');
 

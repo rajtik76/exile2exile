@@ -25,6 +25,8 @@ class ImportPlanRequest extends FormRequest
 {
     private ?BuildSnapshot $snapshot = null;
 
+    private ?string $resolvedCode = null;
+
     public function authorize(): bool
     {
         return true;
@@ -75,6 +77,7 @@ class ImportPlanRequest extends FormRequest
                 }
 
                 $this->snapshot = $validity->snapshot;
+                $this->resolvedCode = $code;
             },
         ];
     }
@@ -85,5 +88,13 @@ class ImportPlanRequest extends FormRequest
     public function snapshot(): BuildSnapshot
     {
         return $this->snapshot ?? throw new InvalidArgumentException('The build snapshot is only available after validation passes.');
+    }
+
+    /**
+     * The export code itself, fetched where a pobb.in link was given.
+     */
+    public function resolvedCode(): string
+    {
+        return $this->resolvedCode ?? throw new InvalidArgumentException('The export code is only available after validation passes.');
     }
 }

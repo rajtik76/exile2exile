@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string $title
  * @property int $schema_version
  * @property array<string, mixed> $data
+ * @property string|null $imported_code
+ * @property Carbon|null $imported_at
  * @property Carbon|null $last_viewed_at
  * @property int $id
  * @property CarbonImmutable|null $created_at
@@ -98,7 +100,20 @@ class BuildPlan extends Model
         'title',
         'schema_version',
         'data',
+        'imported_code',
+        'imported_at',
         'last_viewed_at',
+    ];
+
+    /**
+     * The imported code never leaves the server: it may hold more than the build shows,
+     * such as its author's notes.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'imported_code',
+        'imported_at',
     ];
 
     /**
@@ -147,6 +162,7 @@ class BuildPlan extends Model
     {
         return [
             'data' => 'array',
+            'imported_at' => 'datetime',
             'last_viewed_at' => 'datetime',
         ];
     }

@@ -219,6 +219,8 @@ export interface PlanContent {
     build: PlanBuild;
     tabs: PlanTab[];
     sections: Record<string, PlanSection>;
+    /** The Path of Building import the plan was made from, for the server to store its code. */
+    importId?: string | null;
 }
 
 /**
@@ -325,6 +327,9 @@ function isPlanDraft(value: unknown): value is PlanDraft {
         (value.gameEra === undefined ||
             value.gameEra === null ||
             typeof value.gameEra === 'string') &&
+        (value.importId === undefined ||
+            value.importId === null ||
+            typeof value.importId === 'string') &&
         isBasedOn(value.basedOn)
     );
 }

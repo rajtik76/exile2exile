@@ -20,6 +20,7 @@ use App\Services\ArchivedGameData;
 use App\Support\ArchivedBuild;
 use App\Support\GameEra;
 use App\Support\Markdown\BuildMarkdown;
+use App\Support\Planner\ImportedCodes;
 use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanReferences;
@@ -33,6 +34,7 @@ use App\Tree\TreeAllocation;
 use App\Tree\TreeIndex;
 use App\Tree\TreeJewelRules;
 use App\Tree\WeaponSets;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,9 +98,9 @@ class PlannerController extends Controller
      * author to the editor with the token in hand. Shape and integrity live in
      * {@see StorePlanRequest} / {@see PlanSchema}.
      */
-    public function store(StorePlanRequest $request): RedirectResponse
+    public function store(StorePlanRequest $request, ImportedCodes $codes): RedirectResponse
     {
-        return $this->persist($request, $request->title(), $request->planData());
+        return $this->persist($request, $request->title(), $request->planData(), $codes->columns($request->importId()));
     }
 
     /**
@@ -108,9 +110,10 @@ class PlannerController extends Controller
      * and handed back as JSON for the create editor to seed its local state from. The
      * plan only reaches the database when the author saves it (the normal store action),
      * so an import is throwaway until then and never leaves a stray row behind.
+     * The code itself waits in {@see ImportedCodes} to be stored with it.
      * Resolution and validity are enforced in {@see ImportPlanRequest}.
      */
-    public function import(ImportPlanRequest $request, PobPlanMapper $mapper, ClassCatalog $classes): JsonResponse
+    public function import(ImportPlanRequest $request, PobPlanMapper $mapper, ClassCatalog $classes, ImportedCodes $codes): JsonResponse
     {
         $snapshot = $request->snapshot();
         $plan = PlanSchema::canonicalize($mapper->map($snapshot));
@@ -126,6 +129,7 @@ class PlannerController extends Controller
             // loadouts and sets that became no phase.
             'dropped' => $mapper->droppedByPhase(),
             'leftOut' => $mapper->leftOut(),
+            'importId' => $codes->remember($request->resolvedCode()),
         ]);
     }
 
@@ -190,8 +194,9 @@ class PlannerController extends Controller
      * token (shown once in the editor) to unlock again from another browser.
      *
      * @param  array<string, mixed>  $data  already-canonical plan JSON
+     * @param  array{imported_code?: string, imported_at?: CarbonImmutable}  $importedFrom
      */
-    private function persist(Request $request, string $title, array $data): RedirectResponse
+    private function persist(Request $request, string $title, array $data, array $importedFrom): RedirectResponse
     {
         $token = Str::random(self::TOKEN_LENGTH);
 
@@ -201,6 +206,7 @@ class PlannerController extends Controller
             'title' => $title,
             'schema_version' => PlanSchema::CURRENT_VERSION,
             'data' => $data,
+            ...$importedFrom,
         ]);
 
         $request->session()->put($plan->unlockSessionKey(), $token);
@@ -444,7 +450,7 @@ class PlannerController extends Controller
      * Save an edit. The token is verified in {@see UpdatePlanRequest::authorize()};
      * the blob is canonicalised and re-stamped to the current schema version.
      */
-    public function update(BuildPlan $plan, UpdatePlanRequest $request, GameEra $eras): RedirectResponse
+    public function update(BuildPlan $plan, UpdatePlanRequest $request, GameEra $eras, ImportedCodes $codes): RedirectResponse
     {
         $plan->update([
             // Re-stamped with the live patch read here, never one the client sent.
@@ -452,6 +458,8 @@ class PlannerController extends Controller
             'title' => $request->title(),
             'schema_version' => PlanSchema::CURRENT_VERSION,
             'data' => $request->planData(),
+            // Left as it is unless the build was imported anew.
+            ...$codes->columns($request->importId()),
         ]);
 
         // No token in the redirect URL: the session is already unlocked (UpdatePlanRequest

@@ -40,7 +40,12 @@ export default function Privacy() {
                 <p>
                     <strong>Builds you import.</strong> When you paste a Path of
                     Building code or a pobb.in link, I process it to fill in a
-                    new build plan. Nothing is stored until you save the plan.
+                    new build plan. Once you save the plan, I store the code
+                    with it, so I can fill in what the import missed and look
+                    into problems with the build. The code can hold more than
+                    the site shows, such as your notes in Path of Building. I
+                    never show it to anyone, and it is deleted with the build.
+                    If you don't save the plan, the code is gone after a week.
                 </p>
                 <p>
                     <strong>Builds you export.</strong> When you export a build
