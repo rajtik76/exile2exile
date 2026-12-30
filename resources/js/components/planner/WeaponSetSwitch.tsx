@@ -13,6 +13,9 @@ const TAB_SCALE = 1.45;
 /** How far down the tabs, open at the bottom, stand on the bar's lower edge, in reference pixels. */
 const TAB_DROP = 14;
 
+/** And the label, level with the tabs' numerals. */
+const LABEL_DROP = 10;
+
 /**
  * The switch of the weapon set shown, the equipment's too: the game's own tabs of the paper
  * doll, in the bar over the skills where the game has the support gem capacity (a plan has
@@ -52,7 +55,12 @@ export default function WeaponSetSwitch({
                 fontFamily: "'Fontin SmallCaps', 'Fontin', Georgia, serif",
             }}
         >
-            <span aria-hidden>Weapon Set:</span>
+            <span
+                aria-hidden
+                style={{ transform: `translateY(${LABEL_DROP * scale}px)` }}
+            >
+                Weapon Set:
+            </span>
             <span
                 className="flex"
                 style={{ transform: `translateY(${TAB_DROP * scale}px)` }}
