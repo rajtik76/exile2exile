@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\PobExport;
 
-use App\Pob\GameData\RuneCatalog;
 use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
+use App\Pob\PobName;
 use App\Pob\Uniques\UniqueModLine;
 use App\Support\Planner\ItemLines;
 use App\Support\Planner\Matching\ModMagnitudes;
@@ -400,7 +400,7 @@ final readonly class PobItemText
         return [
             ...$runes === [] ? [] : [
                 'Sockets: '.implode(' ', array_fill(0, count($runes), 'S')),
-                ...array_map(static fn (?array $rune): string => 'Rune: '.RuneCatalog::pobName($rune['id'] ?? 'None'), array_values($runes)),
+                ...array_map(static fn (?array $rune): string => 'Rune: '.PobName::of($rune['id'] ?? 'None'), array_values($runes)),
             ],
             ...$jewels === 0 ? [] : ['Sockets: '.implode(' ', array_fill(0, $jewels, 'J'))],
         ];

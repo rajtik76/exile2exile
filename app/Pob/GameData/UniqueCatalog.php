@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Pob\GameData;
 
+use App\Pob\PobName;
 use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueDefinitionParser;
 use App\Pob\Uniques\PobUniqueStore;
-use Illuminate\Support\Str;
 
 /**
  * The uniques' definitions as poe2-toolkit's item-core takes them (`UniqueDefinition`):
@@ -369,8 +369,7 @@ final class UniqueCatalog
 
             foreach ($list as $unique) {
                 $this->shownNames[(string) ($unique['internalName'] ?? $unique['name'])] ??= (string) $unique['name'];
-                // PoB writes names in plain letters ("Mjolner").
-                $this->shownNames[Str::ascii((string) $unique['name'])] ??= (string) $unique['name'];
+                $this->shownNames[PobName::of((string) $unique['name'])] ??= (string) $unique['name'];
             }
         }
 

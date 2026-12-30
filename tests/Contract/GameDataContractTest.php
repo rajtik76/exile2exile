@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Pob\IconResolver;
+use App\Pob\PobName;
 use App\Support\GameEra;
 use App\Support\TreeDataVersion;
 use App\Tree\ClassCatalog;
@@ -550,6 +551,14 @@ it("writes a skill's quality bonus per level with the skill's own values in it",
         ->and($arcticArmour['levels'][0]['qualityRange'] ?? [])->toBe(['Gains a Stage every 1.25 seconds, up to a maximum of (0-1) Stages'])
         ->and($resolver->gemScaling('SkillGemLiguriumSelfSacrificePlayer')['qualityRange'][0] ?? '')->toEndWith('over 4 seconds')
         ->and($predatorsMark['qualityRange'] ?? [])->toBe(['Marked target takes (0-1)% increased damage for each of its enemies within 6 metres of it, up to (0-15)%']);
+});
+
+it('has no two names Path of Building would write alike', function () {
+    foreach (['items', 'runes'] as $file) {
+        $names = array_map(strval(...), array_keys(gameData("resources/poe2/ggpk/{$file}.json")));
+
+        expect(count(array_unique(array_map(PobName::of(...), $names))))->toBe(count($names), "names of {$file} differ in diacritics alone");
+    }
 });
 
 it('ships the unique list and the mods unique definitions name', function () {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Pob\GameData;
 
-use Illuminate\Support\Str;
+use App\Pob\PobName;
 
 /**
  * The augment (rune / soul core / idol) catalogue keyed by display name, as the
@@ -47,20 +47,12 @@ final class RuneCatalog
         return $this->runes()[$name] ?? null;
     }
 
-    /** The name of the augment Path of Building names so, which writes no diacritics ("Legacy of Mjolner"); null for none. */
+    /** The name of the augment Path of Building names so (see {@see PobName}); null for none. */
     public function nameIn(string $pobName): ?string
     {
         $runes = $this->runes();
 
-        return isset($runes[$pobName])
-            ? $pobName
-            : array_find(array_map(strval(...), array_keys($runes)), static fn (string $name): bool => self::pobName($name) === $pobName);
-    }
-
-    /** An augment's name as Path of Building has it in its data. */
-    public static function pobName(string $name): string
-    {
-        return Str::ascii($name);
+        return isset($runes[$pobName]) ? $pobName : PobName::find($pobName, array_map(strval(...), array_keys($runes)));
     }
 
     /**

@@ -6,6 +6,7 @@ namespace App\Pob\GameData;
 
 use App\Pob\GemRequirements;
 use App\Pob\MetadataPath;
+use App\Pob\PobName;
 use App\Support\Planner\PlanReferences;
 
 /**
@@ -254,7 +255,7 @@ final class GemCatalog
     public function skillGemKey(string $skillName, array $known = []): ?string
     {
         $index = $this->skillGems();
-        $keys = $index['byName'][$skillName] ?? [];
+        $keys = $index['byName'][$skillName] ?? $index['byName'][PobName::find($skillName, array_map(strval(...), array_keys($index['byName']))) ?? ''] ?? [];
 
         if (count($keys) > 1) {
             $keys = array_values(array_filter($keys, static fn (string $key): bool => isset($index['fromMod'][$key])));

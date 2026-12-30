@@ -676,6 +676,14 @@ it('keeps the Catalyst of a jewel in an item', function () {
         ->and(implode("\n", $texts))->toContain("Catalyst: Sibilant\nCatalystQuality: 20");
 });
 
+it('names a gem as Path of Building does, and knows it by either name', function () {
+    $code = exportPlan(singlePlan(['gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'SkillGemArc'], ['type' => 'gem', 'id' => 'SupportGemOisinsOath']]]]]]))->code;
+
+    expect((string) exportedXml($code)->Skills->SkillSet->Skill->Gem[1]['nameSpec'])->toBe("Oisin's Oath")
+        ->and(app(IconResolver::class)->skillGemKey("Oisin's Oath"))->toBe('SupportGemOisinsOath')
+        ->and(app(IconResolver::class)->skillGemKey("Oisín's Oath"))->toBe('SupportGemOisinsOath');
+});
+
 it('names a rune as Path of Building does, without diacritics', function () {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Weapon 1', "Rarity: NORMAL\nFlanged Mace\nSockets: S\nRune: Legacy of Mjölner\nImplicits: 0");
 
