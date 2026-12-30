@@ -535,6 +535,14 @@ it('keeps the base runeforging turned a unique\'s own into', function () {
         ->and($texts[0])->toContain("Constricting Command\nRunemastered Viper Cap");
 });
 
+it('has the line of a runeforged unique\'s base among its implicits', function () {
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Weapon 2', "Rarity: UNIQUE\nSvalinn\nRunemastered Crucible Tower Shield\nImplicits: 2\nGrants Skill: Raise Shield\nRecover 21 Runic Ward when you Block\n228% increased Armour");
+
+    expect($texts[0])->toMatch('/Implicits: 2\nGrants Skill: Raise Shield\nRecover 21 Runic Ward when you Block\n/')
+        ->and(substr_count($texts[0], 'Recover 21'))->toBe(1)
+        ->and($again['stats'])->toBe($item['stats']);
+});
+
 it('marks a jewel\'s modifiers past what Path of Building crafts one with', function () {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Belt', "Rarity: RARE\nGale Scar\nSapphire\nImplicits: 0\n17% increased Critical Damage Bonus\n26% increased Freeze Threshold\n6% of Damage is taken from Mana before Life\nCorrupted");
 

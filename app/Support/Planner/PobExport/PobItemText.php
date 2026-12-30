@@ -65,6 +65,8 @@ final readonly class PobItemText
         $explicits = array_values(preg_grep('/^(?:\{[^}]*\})*Has \d+ Augment Sockets?$/', array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item))), PREG_GREP_INVERT) ?: []);
         array_push($implicits, ...$this->grantedByBase($item, $base, [...$implicits, ...$explicits], $characterLevel, $skills));
         array_push($implicits, ...$this->grantedByMods($item, $implicits));
+        $ofBase = $this->statsOfBase($item, $base);
+        array_push($implicits, ...array_column(array_intersect_key($item['stats'], $ofBase), 'text'));
 
         return implode("\n", [
             ...$this->header($item, $base),
@@ -81,7 +83,7 @@ final readonly class PobItemText
                 ...$enchants,
                 ...$implicits,
                 ...$explicits,
-                ...array_merge([], ...array_map(fn (array $stat, int|string $index): array => $this->stat($stat, in_array($index, $custom, true)), $item['stats'], array_keys($item['stats']))),
+                ...array_merge([], ...array_map(fn (array $stat, int|string $index): array => $this->stat($stat, in_array($index, $custom, true)), array_diff_key($item['stats'], $ofBase), array_keys(array_diff_key($item['stats'], $ofBase)))),
             ]),
             ...$item['mirrored'] ? ['Mirrored'] : [],
             ...$item['sanctified'] ? ['Sanctified'] : [],
@@ -210,6 +212,30 @@ final readonly class PobItemText
             'Level '.max(1, $row['dropLevel']),
             ...array_map(static fn (string $attribute, int $value): string => "{$value} ".ucfirst($attribute), array_keys($attributes), $attributes),
         ])];
+    }
+
+    /**
+     * The lines a unique has of the base runeforging gave it, which are none of its own
+     * definition, by their place. Bases of one name differ in them, and Path of Building tells
+     * which it is by the implicit lines alone (`ItemClass:ResolveBaseCandidate`).
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<int, true>
+     */
+    private function statsOfBase(array $item, string $base): array
+    {
+        if ($item['base']['type'] !== 'unique') {
+            return [];
+        }
+
+        $records = array_merge([], ...array_map(
+            fn (?string $row): array => $this->icons->baseImplicits($base, $row)['records'],
+            [null, ...array_column($this->icons->baseRows($base), 'id')],
+        ));
+        $templates = array_map(UniqueModLine::parse(...), array_merge([], ...array_column($records, 'stats')));
+
+        return array_fill_keys(array_keys(array_filter($item['stats'], static fn (array $stat): bool => $stat['modId'] === null
+            && array_any($templates, static fn (UniqueModLine $template): bool => $template->matchConcrete($stat['text']) !== null))), true);
     }
 
     /**
