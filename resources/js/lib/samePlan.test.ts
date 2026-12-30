@@ -57,6 +57,10 @@ test("everything of the author's counts", () => {
     levelled.gems[0].level = 18;
 
     expect(samePlan(plan(group('Arc'), levelled), saved, given)).toBe(false);
+
+    const ofOneSet = { ...group('Remnants'), weaponSets: [1] };
+
+    expect(samePlan(plan(group('Arc'), ofOneSet), saved, given)).toBe(false);
 });
 
 test('cannot tell an added skill before the lists are loaded, but can tell the rest', () => {

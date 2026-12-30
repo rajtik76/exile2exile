@@ -221,6 +221,10 @@ test("a lost skill stays while it holds the author's level or quality", () => {
 
     expect(withoutLostSkills([bare], ['Remnants'], [])).toEqual([]);
     expect(withoutLostSkills([own], ['Remnants'], [])).toEqual([own]);
+
+    const ofOneSet = { ...bare, weaponSets: [1] };
+
+    expect(withoutLostSkills([ofOneSet], ['Remnants'], [])).toEqual([ofOneSet]);
 });
 
 test('tells what gives a skill by its source, else by the ascendancy', () => {
