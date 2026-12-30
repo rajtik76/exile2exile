@@ -82,7 +82,7 @@ final class PobExporter
 
             $xml->loadout(
                 $label,
-                $this->allocation($allocation, $section['tree']['questRewards']),
+                $this->allocation($allocation, $section['tree']['questRewards'], $label),
                 $jewels,
                 $equipped,
                 $this->skills->of($section['gems'], $named, $allocation->allocated),
@@ -107,7 +107,7 @@ final class PobExporter
         $xml = $this->build($snapshot->className, $snapshot->ascendId, null, '');
         $texts = $this->itemTexts([['tree' => ['allocation' => $snapshot->allocation->toArray()]]]);
 
-        $xml->loadout(null, $this->allocation($snapshot->allocation, $snapshot->questRewards), $this->jewels($xml, $texts, $snapshot->allocation, null, null), [], []);
+        $xml->loadout(null, $this->allocation($snapshot->allocation, $snapshot->questRewards, null), $this->jewels($xml, $texts, $snapshot->allocation, null, null), [], []);
 
         return new PobExport(PobExportCode::encode($xml->toXml(0)), $this->leftOut);
     }
@@ -171,22 +171,21 @@ final class PobExporter
     }
 
     /**
-     * The allocation as PoB saves it: with the passives quests granted among the others, and
-     * the option of every passive that offers some, the first where none was picked.
+     * The allocation as PoB saves it: with the passives quests granted among the others. A
+     * passive that offers options and has none picked has none in PoB either, which the author
+     * is told: the plan shows the first.
      *
      * @param  list<int>  $questRewards
      */
-    private function allocation(TreeAllocation $allocation, array $questRewards): TreeAllocation
+    private function allocation(TreeAllocation $allocation, array $questRewards, ?string $phase): TreeAllocation
     {
         $nodes = $allocation->allocated;
         $choices = array_intersect_key($allocation->variantChoices, array_flip($nodes));
         $index = $this->tree->nodes();
 
         foreach ($nodes as $node) {
-            $options = array_keys($index[$node]['variants'] ?? []);
-
-            if ($options !== []) {
-                $choices[$node] ??= $options[0];
+            if (($index[$node]['variants'] ?? []) !== [] && ! isset($choices[$node])) {
+                $this->leaveOut($phase, "{$index[$node]['name']}: no option of it is picked");
             }
         }
 
