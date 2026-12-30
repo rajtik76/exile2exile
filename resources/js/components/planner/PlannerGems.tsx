@@ -29,6 +29,7 @@ import { ascendancyGroups, skillOrigins } from '@/lib/ascendancySkills';
 import type { Ascendancy } from '@/lib/ascendancySkills';
 import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
 import { reportCaught } from '@/lib/errorReport';
+import { fitSkillNames } from '@/lib/fitSkillNames';
 import {
     excludedSkillIds,
     gemGroupId,
@@ -255,6 +256,18 @@ export default function PlannerGems({
                         !weaponSetsOf(group).includes(activeSet),
                 );
             });
+    });
+
+    useEffect(() => {
+        const container = containerRef.current;
+
+        if (!container) {
+            return;
+        }
+
+        fitSkillNames(container);
+        // The names are wider or narrower once their font is there.
+        void document.fonts?.ready.then(() => fitSkillNames(container));
     });
 
     const nameOf = (id: string): string => map[refKey('gem', id)]?.name ?? id;

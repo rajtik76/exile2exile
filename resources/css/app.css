@@ -1433,6 +1433,8 @@
     font-size: 0.75em;
     line-height: 1.3;
     white-space: pre !important;
+    /* Where `fitSkillNames` narrows one from: its left end, at the middle of the row. */
+    transform-origin: left top;
 }
 .poe2-skillpanel-row > .poe2-skillpanel-name::first-line {
     color: var(--poe2-skillpanel-text, #b9ab8d);
