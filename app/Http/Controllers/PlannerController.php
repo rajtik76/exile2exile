@@ -193,7 +193,7 @@ class PlannerController extends Controller
      * token (shown once in the editor) to unlock again from another browser.
      *
      * @param  array<string, mixed>  $data  already-canonical plan JSON
-     * @param  array{imported_code?: string, imported_at?: CarbonImmutable}  $importedFrom
+     * @param  array{imported_code?: ?string, imported_at?: ?CarbonImmutable}  $importedFrom
      */
     private function persist(Request $request, string $title, array $data, array $importedFrom): RedirectResponse
     {
@@ -458,7 +458,7 @@ class PlannerController extends Controller
             'schema_version' => PlanSchema::CURRENT_VERSION,
             'data' => $request->planData(),
             // Left as it is unless the build was imported anew.
-            ...$codes->columns($request->importId()),
+            ...$codes->columns($request->importId(), $plan->imported_code),
         ]);
 
         // No token in the redirect URL: the session is already unlocked (UpdatePlanRequest

@@ -18,7 +18,7 @@ final class ImportedCodes
     /** Hold a code just imported and give the id to find it by. */
     public function remember(string $code): string
     {
-        $id = hash('sha256', $code);
+        $id = self::id($code);
 
         Cache::put($this->key($id), ['code' => $code, 'importedAt' => now()->toIso8601String()], now()->addDays(self::DAYS_KEPT));
 
@@ -26,17 +26,30 @@ final class ImportedCodes
     }
 
     /**
-     * The code as a build's columns, none where it is not held (any more).
+     * The code as a build's columns; none for a build not imported anew. One no longer held
+     * takes away the code of the import before it, which the build is not of.
      *
-     * @return array{imported_code?: string, imported_at?: CarbonImmutable}
+     * @param  ?string  $stored  the code the build has
+     * @return array{imported_code?: ?string, imported_at?: ?CarbonImmutable}
      */
-    public function columns(?string $id): array
+    public function columns(?string $id, ?string $stored = null): array
     {
-        $import = $id === null ? null : Cache::get($this->key($id));
+        if ($id === null) {
+            return [];
+        }
 
-        return is_array($import)
-            ? ['imported_code' => $import['code'], 'imported_at' => CarbonImmutable::parse($import['importedAt'])]
-            : [];
+        $import = Cache::get($this->key($id));
+
+        return match (true) {
+            is_array($import) => ['imported_code' => $import['code'], 'imported_at' => CarbonImmutable::parse($import['importedAt'])],
+            $stored !== null && self::id($stored) === $id => [],
+            default => ['imported_code' => null, 'imported_at' => null],
+        };
+    }
+
+    private static function id(string $code): string
+    {
+        return hash('sha256', $code);
     }
 
     private function key(string $id): string
