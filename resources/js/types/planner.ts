@@ -266,7 +266,7 @@ export interface PlanGroup {
     groups?: GemGroup[];
     /** Present only on the gems group: the character's level in the phase, null when not given. */
     characterLevel?: number | null;
-    /** Present only on the gems group: the character's attributes as of the import, gear and tree counted in; absent where not known. */
+    /** Present only on the gems group: the character's attributes as of the import, gear and tree counted in; absent where not known, as after a change of either. */
     attributes?: CharacterAttributes;
 }
 

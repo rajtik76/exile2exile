@@ -43,6 +43,7 @@ import {
 import { reportCaught } from '@/lib/errorReport';
 import { useLoadedGameData } from '@/lib/gameEra';
 import { offSlotsAfter, withItemsChanged } from '@/lib/gemGroups';
+import { isSameGear, withoutAttributes } from '@/lib/importedAttributes';
 import { savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
 import type { ModMap } from '@/lib/modLines';
@@ -538,7 +539,9 @@ function PlannerEdit({
                 ),
             },
             gems: {
-                ...gems,
+                ...(isSameGear(items.slots ?? {}, slots)
+                    ? gems
+                    : withoutAttributes(gems)),
                 groups: withItemsChanged(
                     gems.groups ?? [],
                     items.slots ?? {},
@@ -587,7 +590,10 @@ function PlannerEdit({
                         ...previous.sections,
                         [key]: {
                             ...section,
-                            gems: { ...section.gems, groups },
+                            gems: {
+                                ...withoutAttributes(section.gems),
+                                groups,
+                            },
                             tree: {
                                 ...section.tree,
                                 allocation,
@@ -618,6 +624,7 @@ function PlannerEdit({
                         ...previous.sections,
                         [key]: {
                             ...section,
+                            gems: withoutAttributes(section.gems),
                             tree: { ...section.tree, questRewards },
                         },
                     },
@@ -1091,13 +1098,16 @@ function PlannerEdit({
                                                                 onBodyRunes={(
                                                                     bodyRunes,
                                                                 ) =>
-                                                                    setGroup(
-                                                                        'items',
-                                                                        {
+                                                                    setSection({
+                                                                        ...currentSection,
+                                                                        items: {
                                                                             ...currentSection.items,
                                                                             bodyRunes,
                                                                         },
-                                                                    )
+                                                                        gems: withoutAttributes(
+                                                                            currentSection.gems,
+                                                                        ),
+                                                                    })
                                                                 }
                                                                 tattoos={
                                                                     equipment.tattoos

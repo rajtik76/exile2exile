@@ -3,6 +3,7 @@ import type { SkillPanelScene } from '@poe2-toolkit/skillpanel-scene';
 /**
  * How many supports of each attribute the skills have, where the game's window has the
  * support gem capacity: for a character whose attributes, and so its limits, are not known.
+ * Nothing without a support.
  */
 export default function SupportCounts({
     lines,
@@ -14,6 +15,10 @@ export default function SupportCounts({
     /** The window's drawn width to its reference one. */
     scale: number;
 }) {
+    if (!counts.str.used && !counts.dex.used && !counts.int.used) {
+        return null;
+    }
+
     const texts = [
         'Support Gems:',
         `Str ${counts.str.used}, Dex ${counts.dex.used}, Int ${counts.int.used}`,
