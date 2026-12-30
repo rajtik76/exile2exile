@@ -50,3 +50,5 @@ yarn-error.log
 
 /tests/Browser/Screenshots
 /_ide_helper.php
+
+/internal-builds
