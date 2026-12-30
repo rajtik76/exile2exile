@@ -59,8 +59,9 @@ export default function LazyMount({
         // `visible` flips true and this effect re-runs - not done here too, or
         // it would be disconnected twice for no reason.
         const observer = new IntersectionObserver(
-            ([entry]) => {
-                if (entry?.isIntersecting) {
+            // One call may bring several reports: out of view, and in it right after a scroll.
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
                     setVisible(true);
                 }
             },

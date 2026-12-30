@@ -15,9 +15,12 @@ class FakeIntersectionObserver {
         FakeIntersectionObserver.instances.push(this);
     }
 
-    intersect(isIntersecting: boolean): void {
+    intersect(...reports: boolean[]): void {
         this.callback(
-            [{ isIntersecting } as IntersectionObserverEntry],
+            reports.map(
+                (isIntersecting) =>
+                    ({ isIntersecting }) as IntersectionObserverEntry,
+            ),
             this as unknown as IntersectionObserver,
         );
     }
@@ -61,6 +64,20 @@ test('mounts the children once the observer reports an intersection', () => {
 
     expect(screen.getByText('Real content')).toBeTruthy();
     expect(screen.queryByText('Loading skeleton')).toBeNull();
+});
+
+test('mounts the children when one call reports them out of view and in it after', () => {
+    render(
+        <LazyMount fallback={<div>Loading skeleton</div>}>
+            <div>Real content</div>
+        </LazyMount>,
+    );
+
+    act(() => {
+        FakeIntersectionObserver.instances[0]?.intersect(false, true);
+    });
+
+    expect(screen.getByText('Real content')).toBeTruthy();
 });
 
 test('disconnects the observer once mounted, so it never re-checks after scrolling away', () => {

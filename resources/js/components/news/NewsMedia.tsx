@@ -53,8 +53,9 @@ function Film({ wide, narrow }: { wide: string; narrow: string }) {
         ).matches;
 
         const observer = new IntersectionObserver(
-            ([entry]) => {
-                if (!entry?.isIntersecting) {
+            // One call may bring several reports, the last is how it is now.
+            (entries) => {
+                if (!entries.at(-1)?.isIntersecting) {
                     film.pause();
                 } else if (!isStopped.current) {
                     play(film);
