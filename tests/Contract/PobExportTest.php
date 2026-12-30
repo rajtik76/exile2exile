@@ -521,6 +521,30 @@ it('marks a jewel\'s modifiers past what Path of Building crafts one with', func
         ->and(preg_match_all('/\{custom\}/', $texts[0]))->toBe(1);
 });
 
+it('keeps an item and a jewel in it corrupted a second time', function () {
+    $jewel = "<Item id=\"2\">Rarity: MAGIC\nSapphire\nImplicits: 0\n{prefix}12% increased Spell Damage\nTwice Corrupted</Item>";
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Body Armour', "Rarity: UNIQUE\nTabula Rasa\nGarment\nSockets: J J J J J J\nImplicits: 0\nTwice Corrupted", $jewel);
+
+    expect($item)->toMatchArray(['corrupted' => true, 'twiceCorrupted' => true])
+        ->and($item['jewels'][0])->toMatchArray(['corrupted' => true, 'twiceCorrupted' => true])
+        ->and($again)->toBe($item)
+        ->and(preg_match_all('/^Twice Corrupted$/m', implode("\n", $texts)))->toBe(2);
+});
+
+it('reads the lines of a unique\'s modifier the game has changed some numbers of', function () {
+    $lines = [
+        'Non-Channelling Spells cost an additional 7% of your maximum Life',
+        'Non-Channelling Skills have 1% increased Spell Critical Hit Chance per 100 maximum Life',
+        'Non-Channelling Skills deal 8% increased Spell Damage per 100 maximum Life',
+    ];
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Weapon 2', "Rarity: UNIQUE\nRathpith Globe\nSacred Focus\nImplicits: 0\n+81 to maximum Life\n".implode("\n", $lines));
+
+    expect($item['stats'])->toBe([])
+        ->and($again)->toBe($item)
+        ->and(preg_match_all('/Non-Channelling .*$/m', $texts[0], $matches))->toBe(3)
+        ->and($matches[0])->toBe($lines);
+});
+
 it('keeps the Catalyst of a jewel in an item', function () {
     $jewel = "<Item id=\"2\">Rarity: MAGIC\nSapphire\nCatalyst: Sibilant\nCatalystQuality: 20\nImplicits: 0\n{tags:caster_damage,damage,caster}{prefix}{range:1}(8-12)% increased Spell Damage</Item>";
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Body Armour', "Rarity: UNIQUE\nTabula Rasa\nGarment\nSockets: J J J J J J\nImplicits: 0", $jewel);

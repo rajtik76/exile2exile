@@ -310,6 +310,7 @@ export function uniqueInstance(
         explicits: rolled(instance.explicits),
         ...(item.props.quality > 0 ? { quality: item.props.quality } : {}),
         ...(item.corrupted ? { corrupted: true } : {}),
+        ...(item.twiceCorrupted ? { twiceCorrupted: true } : {}),
         ...(item.sanctified ? { sanctified: true } : {}),
         ...(item.itemLevel !== null ? { itemLevel: item.itemLevel } : {}),
         sockets: Array.from(

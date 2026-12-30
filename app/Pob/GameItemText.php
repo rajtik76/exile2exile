@@ -163,6 +163,7 @@ final readonly class GameItemText
             magnitudesApplied: $showsRaised,
             lineTags: $lineTags,
             vaalLines: $vaalLines,
+            twiceCorrupted: in_array('Twice Corrupted', $lines, true),
         );
     }
 

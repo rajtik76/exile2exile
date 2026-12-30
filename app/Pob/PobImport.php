@@ -652,6 +652,7 @@ final class PobImport implements BuildDecoder
             vaalLines: $vaalLines,
             off: $isOff,
             rangedLines: $rangedLines,
+            twiceCorrupted: in_array('Twice Corrupted', $rawModLines, true),
         );
     }
 

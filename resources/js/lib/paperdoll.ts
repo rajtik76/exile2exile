@@ -365,6 +365,7 @@ function ownInstance(
         rarity: item.rarity,
         ...(item.props.quality > 0 ? { quality: item.props.quality } : {}),
         ...(item.corrupted ? { corrupted: true } : {}),
+        ...(item.twiceCorrupted ? { twiceCorrupted: true } : {}),
         ...(item.sanctified ? { sanctified: true } : {}),
         ...(item.baseVariant ? { baseVariant: item.baseVariant } : {}),
         ...(item.implicits?.length ? { implicits: item.implicits } : {}),
@@ -446,6 +447,7 @@ export function jewelItem(jewel: JewelPlan | null): ItemPlan {
         base: jewel?.base ?? null,
         name: '',
         corrupted: jewel?.corrupted ?? false,
+        ...(jewel?.twiceCorrupted ? { twiceCorrupted: true } : {}),
         itemLevel: null,
         props: {
             quality: jewel?.quality ?? 0,

@@ -567,6 +567,25 @@ test('Corrupted is not offered on a base that cannot be, unless it is set', () =
     }
 });
 
+test('Twice Corrupted is offered on a corrupted item only, and goes with the corruption', () => {
+    const onChange = vi.fn();
+    const { unmount } = renderEditor(itemWith(), { onChange });
+
+    expect(screen.queryByText('Twice Corrupted')).toBeNull();
+    unmount();
+
+    renderEditor(itemWith({ corrupted: true, twiceCorrupted: true }), {
+        onChange,
+    });
+    fireEvent.click(screen.getByText('Twice Corrupted'));
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({ corrupted: true });
+    expect(onChange.mock.lastCall?.[0].twiceCorrupted).toBeUndefined();
+
+    fireEvent.click(screen.getByText('Corrupted'));
+    expect(onChange.mock.lastCall?.[0].corrupted).toBe(false);
+    expect(onChange.mock.lastCall?.[0].twiceCorrupted).toBeUndefined();
+});
+
 test('Foil is offered on a unique only, Mirrored on any item', () => {
     const onChange = vi.fn();
     const { unmount } = renderEditor(itemWith(), { onChange });

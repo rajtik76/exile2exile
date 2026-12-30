@@ -75,6 +75,7 @@ export function itemParts(instance: ItemInstance): ItemParts {
             ? { quality: instance.quality }
             : {}),
         ...(instance.corrupted ? { corrupted: true } : {}),
+        ...(instance.twiceCorrupted ? { twiceCorrupted: true } : {}),
         ...(instance.sanctified ? { sanctified: true } : {}),
         ...(instance.exceptional ? { exceptional: true } : {}),
         ...(instance.mirrored ? { mirrored: true } : {}),
@@ -278,6 +279,8 @@ function partName(problem: ItemProblem, mods: ModLines): string {
             return `Jewel ${(problem.index ?? 0) + 1}`;
         case 'corrupted':
             return 'Corruption';
+        case 'twiceCorrupted':
+            return 'The second corruption';
         case 'sanctified':
             return 'Sanctification';
         case 'itemLevel':

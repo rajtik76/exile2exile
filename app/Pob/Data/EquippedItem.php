@@ -68,6 +68,8 @@ final readonly class EquippedItem
         public bool $off = false,
         /** @var array<string, string> a line Path of Building has with its range and the roll's place in it => with that range */
         public array $rangedLines = [],
+        /** Corrupted a second time, `$corrupted` too. */
+        public bool $twiceCorrupted = false,
     ) {}
 
     /**

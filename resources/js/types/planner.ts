@@ -95,6 +95,7 @@ export interface JewelPlan {
     rarity: ItemRarity;
     /** Absent for one that is not. */
     corrupted?: boolean;
+    twiceCorrupted?: boolean;
     /** The quality a Catalyst gave it and the kind, a key of item-extractor's `qualityTypes`; both absent without one. */
     quality?: number;
     qualityType?: string;
@@ -148,6 +149,8 @@ export interface ItemPlan {
     name: string;
     /** Whether the item is Corrupted (author-toggled or carried over from a PoB import). */
     corrupted: boolean;
+    /** Whether a corrupted item was corrupted a second time. */
+    twiceCorrupted?: boolean;
     /** Whether the item is a mirrored copy. */
     mirrored?: boolean;
     /** Whether a unique is in its foil version. */

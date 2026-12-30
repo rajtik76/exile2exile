@@ -84,7 +84,7 @@ final readonly class PobItemText
             ]),
             ...$item['mirrored'] ? ['Mirrored'] : [],
             ...$item['sanctified'] ? ['Sanctified'] : [],
-            ...$item['corrupted'] ? ['Corrupted'] : [],
+            ...$item['corrupted'] ? [isset($item['twiceCorrupted']) ? 'Twice Corrupted' : 'Corrupted'] : [],
         ]);
     }
 

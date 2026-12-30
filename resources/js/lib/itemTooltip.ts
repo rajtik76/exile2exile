@@ -380,6 +380,7 @@ export function withItemExtras(
         ...(enchants.length > 0
             ? { enchants, passives: { ...source.passives, ...passives } }
             : {}),
+        ...(item.twiceCorrupted ? { twiceCorrupted: true } : {}),
         ...(item.mirrored ? { mirrored: true } : {}),
         ...(item.foil ? { foil: true } : {}),
         ...(item.qualityType ? { qualityKey: item.qualityType } : {}),

@@ -118,7 +118,7 @@ final readonly class EquipmentMarkdown
             }
         }
 
-        foreach (['corrupted' => 'Corrupted', 'sanctified' => 'Sanctified', 'mirrored' => 'Mirrored', 'foil' => 'Foil'] as $key => $label) {
+        foreach (['corrupted' => isset($item['twiceCorrupted']) ? 'Twice Corrupted' : 'Corrupted', 'sanctified' => 'Sanctified', 'mirrored' => 'Mirrored', 'foil' => 'Foil'] as $key => $label) {
             if ($item[$key]) {
                 $lines[] = $label;
             }
@@ -191,14 +191,14 @@ final readonly class EquipmentMarkdown
     }
 
     /**
-     * @param  list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>  $jewels
+     * @param  list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, twiceCorrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>  $jewels
      * @return list<string>
      */
     private function jewels(array $jewels): array
     {
         return array_map(
             fn (array $jewel): string => implode(': ', array_filter([
-                "Socketed jewel {$this->references->name($jewel['base'])} ({$jewel['rarity']}".(isset($jewel['corrupted']) ? ', corrupted' : '').')',
+                "Socketed jewel {$this->references->name($jewel['base'])} ({$jewel['rarity']}".(isset($jewel['corrupted']) ? (isset($jewel['twiceCorrupted']) ? ', twice corrupted' : ', corrupted') : '').')',
                 implode('; ', array_map(self::stat(...), $this->shown->stats(PlanItemSchema::jewelAsItem($jewel)), $jewel['stats'])),
             ])),
             array_values(array_filter($jewels)),

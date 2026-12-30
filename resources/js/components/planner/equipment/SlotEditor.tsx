@@ -224,6 +224,9 @@ export default function SlotEditor({
     const maxQuality = limits.quality;
     // False only where the data says so (item-extractor's `canBeCorrupted`).
     const canBeCorrupted = reference?.item?.canBeCorrupted !== false;
+    const showsTwiceCorrupted =
+        item.corrupted &&
+        (item.twiceCorrupted || reference?.item?.canBeTwiceCorrupted !== false);
     const runes = resolveRunes(item.sockets, map, dollBase(reference, null));
 
     // Author modifiers apply to any non-unique base (a unique carries its own), as many
@@ -374,7 +377,16 @@ export default function SlotEditor({
     }
 
     function setCorrupted(value: boolean): void {
-        commit({ ...item, corrupted: value });
+        // Only a corrupted item can be corrupted again.
+        commit({
+            ...item,
+            corrupted: value,
+            ...(value ? {} : { twiceCorrupted: undefined }),
+        });
+    }
+
+    function setTwiceCorrupted(value: boolean): void {
+        commit({ ...item, twiceCorrupted: value || undefined });
     }
 
     function setCatalyst(key: string): void {
@@ -693,6 +705,16 @@ export default function SlotEditor({
                                             active={item.corrupted}
                                             onToggle={setCorrupted}
                                         />
+                                        {showsTwiceCorrupted && (
+                                            <FlagToggle
+                                                label="Twice Corrupted"
+                                                color={CORRUPTED_COLOR}
+                                                active={
+                                                    item.twiceCorrupted ?? false
+                                                }
+                                                onToggle={setTwiceCorrupted}
+                                            />
+                                        )}
                                     </div>
                                 )}
                             {!slot.basesOnly && (
@@ -774,6 +796,16 @@ export default function SlotEditor({
                                                 color={CORRUPTED_COLOR}
                                                 active={item.corrupted}
                                                 onToggle={setCorrupted}
+                                            />
+                                        )}
+                                        {showsTwiceCorrupted && (
+                                            <FlagToggle
+                                                label="Twice Corrupted"
+                                                color={CORRUPTED_COLOR}
+                                                active={
+                                                    item.twiceCorrupted ?? false
+                                                }
+                                                onToggle={setTwiceCorrupted}
                                             />
                                         )}
                                         {rarity === 'rare' && (
