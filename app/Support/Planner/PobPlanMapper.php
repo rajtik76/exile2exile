@@ -230,7 +230,7 @@ final class PobPlanMapper
         $section = [
             'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards, 'attributeOptions' => $snapshot->otherAttributeNodes],
             'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
-            'items' => ['slots' => $this->slots($snapshot), 'offSlots' => $this->offSlots($snapshot), 'bodyRunes' => $this->bodyRunes($snapshot)],
+            'items' => ['slots' => $this->slots($snapshot), 'offSlots' => $this->offSlots($snapshot), 'bodyRunes' => $this->bodyRunes($snapshot), 'weaponSet' => $snapshot->weaponSetInHand],
         ];
 
         if ($snapshot->config !== null && PlanConfig::isWhole($snapshot->config)) {

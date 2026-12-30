@@ -303,8 +303,8 @@ final class PlanSchema
                 $result[$key] += array_filter(['attributeOptions' => AttributeOptions::canonical($group['attributeOptions'] ?? null)]);
             }
 
-            // Only the items group carries the equipment paper-doll's slots, and which of its
-            // flasks and charms are off.
+            // Only the items group carries the equipment paper-doll's slots, which of its
+            // flasks and charms are off, and the weapon set in hand where not the first.
             if ($key === 'items') {
                 $result[$key]['slots'] = PlanItemSchema::canonicalSlots(
                     is_array($group['slots'] ?? null) ? $group['slots'] : [],
@@ -312,6 +312,7 @@ final class PlanSchema
                 $result[$key] += array_filter([
                     'offSlots' => self::canonicalOffSlots($group['offSlots'] ?? null),
                     'bodyRunes' => BodyRunes::canonical($group['bodyRunes'] ?? null),
+                    'weaponSet' => in_array($set = (int) (is_numeric($group['weaponSet'] ?? null) ? $group['weaponSet'] : 1), [2, 3], true) ? $set : null,
                 ]);
             }
 

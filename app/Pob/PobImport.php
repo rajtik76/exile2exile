@@ -176,7 +176,7 @@ final class PobImport implements BuildDecoder
             classId: (int) ($spec['classId'] ?? 0),
             treeVersion: (string) ($spec['treeVersion'] ?? ''),
             passiveNodes: $this->parseNodes((string) ($spec['nodes'] ?? '')),
-            skillGroups: new PobSkills($this->icons())->groups($skillSet),
+            skillGroups: new PobSkills($this->icons())->groups($skillSet, PobSkills::mainGroup($root, $skillSet)),
             items: $this->parseItems($root, $itemSet),
             attributes: $this->parsePlayerAttributes($root->Build),
             attributeNodes: $this->parseAttributeOverrides($spec),
@@ -190,6 +190,7 @@ final class PobImport implements BuildDecoder
             bodyRunes: $this->parseBodyRunes($itemSet),
             spectres: PobSkills::monsters($root, 'Spectre'),
             beastCompanions: PobSkills::monsters($root, 'BeastCompanion'),
+            weaponSetInHand: (int) ($itemSet['weaponSet'] ?? 1) ?: 1,
         );
     }
 

@@ -23,7 +23,7 @@ final readonly class BuildSnapshot
      * {@see CachingBuildDecoder}) is invalidated and stale,
      * differently-shaped entries are never read back.
      */
-    public const int SCHEMA_VERSION = 25;
+    public const int SCHEMA_VERSION = 26;
 
     /**
      * @param  string  $class  The class name, as the {@see ClassCatalog} spells it.
@@ -47,6 +47,7 @@ final readonly class BuildSnapshot
      * @param  list<string>  $spectres  The monsters picked as spectres, by GGG's id.
      * @param  list<string>  $beastCompanions  And those tamed.
      * @param  Config|null  $config  What PoB counts its numbers for.
+     * @param  int  $weaponSetInHand  The weapon set the character has in hand.
      */
     public function __construct(
         public int $level,
@@ -73,6 +74,7 @@ final readonly class BuildSnapshot
         public array $spectres = [],
         public array $beastCompanions = [],
         public ?array $config = null,
+        public int $weaponSetInHand = 1,
     ) {}
 
     /**

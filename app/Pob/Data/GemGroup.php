@@ -16,6 +16,7 @@ final readonly class GemGroup
      * @param  ?string  $slot  PoB's slot of the item that grants it.
      * @param  int  $mainSkill  Which of its active skills PoB shows the numbers of, from 1.
      * @param  int  $calcsMainSkill  And in PoB's Calcs tab.
+     * @param  bool  $isMain  Whether it is the group PoB shows the numbers of.
      */
     public function __construct(
         public string $label,
@@ -25,10 +26,11 @@ final readonly class GemGroup
         public ?string $slot = null,
         public int $mainSkill = 1,
         public int $calcsMainSkill = 1,
+        public bool $isMain = false,
     ) {}
 
     /**
-     * @return array{label: string, gems: list<array<string, mixed>>, weaponSets: list<int>, source: ?string, slot: ?string, mainSkill: int, calcsMainSkill: int}
+     * @return array{label: string, gems: list<array<string, mixed>>, weaponSets: list<int>, source: ?string, slot: ?string, mainSkill: int, calcsMainSkill: int, isMain: bool}
      */
     public function toArray(): array
     {
@@ -40,6 +42,7 @@ final readonly class GemGroup
             'slot' => $this->slot,
             'mainSkill' => $this->mainSkill,
             'calcsMainSkill' => $this->calcsMainSkill,
+            'isMain' => $this->isMain,
         ];
     }
 }

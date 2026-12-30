@@ -30,18 +30,27 @@ final readonly class PobSkills
         return $root->Skills->SkillSet[0] ?? null;
     }
 
+    /** Which group the build shows the numbers of, from 1; null for a skill set it is not on. */
+    public static function mainGroup(SimpleXMLElement $root, ?SimpleXMLElement $set): ?int
+    {
+        return $set == self::activeSet($root) ? self::gemNumber($root->Build['mainSocketGroup'] ?? null) : null;
+    }
+
     /**
+     * @param  ?int  $mainGroup  see {@see mainGroup}
      * @return list<GemGroup>
      */
-    public function groups(?SimpleXMLElement $set): array
+    public function groups(?SimpleXMLElement $set, ?int $mainGroup = null): array
     {
         if (! $set instanceof SimpleXMLElement) {
             return [];
         }
 
         $groups = [];
+        $number = 0;
 
         foreach ($set->Skill as $skill) {
+            $number++;
             $gems = [];
 
             foreach ($skill->Gem as $gem) {
@@ -93,6 +102,7 @@ final readonly class PobSkills
                 slot: self::text($skill['slot']),
                 mainSkill: self::gemNumber($skill['mainActiveSkill']) ?? 1,
                 calcsMainSkill: self::gemNumber($skill['mainActiveSkillCalcs']) ?? 1,
+                isMain: $number === $mainGroup,
             );
         }
 

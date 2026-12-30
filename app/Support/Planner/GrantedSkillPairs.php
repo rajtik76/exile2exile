@@ -105,6 +105,7 @@ final readonly class GrantedSkillPairs
             ...(SkillSource::weaponSet($source) === null ? [] : $granted),
             'id' => $own['id'],
             'source' => $source,
+            ...(isset($own['main']) || isset($granted['main']) ? ['main' => true] : []),
             'gems' => [[...$granted['gems'][0], ...$picked], ...$supports, ...array_values($added)],
         ];
     }

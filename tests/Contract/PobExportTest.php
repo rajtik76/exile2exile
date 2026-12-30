@@ -466,6 +466,17 @@ it('fills in the source of an older plan\'s skill only where it is certain', fun
         ->and($upgraded([$group('SkillGemArc')], ['weapon1' => [...$wand, 'grantedLevels' => ['SkillGemArc' => 5]]]))->toBe([[]]);
 });
 
+it('keeps the main skill group and the weapon set in hand', function () {
+    $group = static fn (string $gem): array => ['gems' => [['type' => 'gem', 'id' => $gem]]];
+    $plan = singlePlan(['gems' => ['groups' => [$group('SkillGemArc'), [...$group('SkillGemSpark'), 'main' => true]]], 'items' => ['weaponSet' => 2]]);
+    $export = exportPlan($plan);
+    $again = planOfCode($export->code)['sections'][PlanSchema::SINGLE_KEY];
+
+    expect((string) exportedXml($export->code)->Build['mainSocketGroup'])->toBe('2')
+        ->and(array_map(static fn (array $group): bool => $group['main'] ?? false, $again['gems']['groups']))->toBe([false, true])
+        ->and($again['items']['weaponSet'])->toBe(2);
+});
+
 it('keeps which skill of a group is the main one', function () {
     $gems = [['type' => 'gem', 'id' => 'SkillGemSpellslinger'], ['type' => 'gem', 'id' => 'SkillGemArc']];
     $groups = static fn (array $picked): array => array_map(

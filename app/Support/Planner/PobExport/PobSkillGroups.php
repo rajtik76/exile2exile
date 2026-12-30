@@ -62,6 +62,7 @@ final readonly class PobSkillGroups
                 'weaponSets' => $group['weaponSets'] ?? TreeAllocation::WEAPON_SETS,
                 'source' => $source['source'] ?? null,
                 'slot' => $source['slot'] ?? null,
+                'isMain' => isset($group['main']),
                 'mainSkill' => $group['mainSkill'] ?? 1,
                 'calcsMainSkill' => $group['calcsMainSkill'] ?? 1,
             ];

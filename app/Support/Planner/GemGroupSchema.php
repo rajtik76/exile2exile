@@ -14,7 +14,7 @@ use App\Tree\TreeAllocation;
  * @phpstan-import-type Minion from GemMinion
  *
  * @phpstan-type PlannedGem array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int, minion?: Minion, parts?: array<string, int>, calcsParts?: array<string, int>}
- * @phpstan-type PlannedGroup array{id: string, gems: list<PlannedGem>, weaponSets?: list<int>, source?: Source, mainSkill?: int, calcsMainSkill?: int}
+ * @phpstan-type PlannedGroup array{id: string, gems: list<PlannedGem>, weaponSets?: list<int>, source?: Source, main?: true, mainSkill?: int, calcsMainSkill?: int}
  */
 final class GemGroupSchema
 {
@@ -72,6 +72,8 @@ final class GemGroupSchema
                     'weaponSets' => self::canonicalWeaponSets($group['weaponSets'] ?? null),
                     'source' => SkillSource::canonical($group['source'] ?? null),
                 ]),
+                // The group Path of Building shows the numbers of.
+                ...(($group['main'] ?? false) ? ['main' => true] : []),
                 ...self::mainSkills($group),
             ];
         }

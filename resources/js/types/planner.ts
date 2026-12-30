@@ -198,6 +198,8 @@ export interface GemGroup {
     weaponSets?: number[];
     /** What grants the skill; absent for a gem, or where the plan does not know. */
     source?: SkillSource;
+    /** Whether it is the one Path of Building shows the numbers of. */
+    main?: boolean;
     /** Which of its active skills Path of Building shows the numbers of, from 1, and which in its Calcs tab; absent for the first. */
     mainSkill?: number;
     calcsMainSkill?: number;
@@ -247,6 +249,8 @@ export interface PlanGroup {
     slots?: Record<string, ItemPlan>;
     /** Present only on the items group: the slots whose flask or charm Path of Building has off; absent where all are on. */
     offSlots?: string[];
+    /** Present only on the items group: the weapon set in hand in Path of Building; absent for the first. */
+    weaponSet?: number;
     /** Present only on the items group: the runes tattooed on the body (Runic Meridians) by socket, null for an empty one. */
     bodyRunes?: (RuneRef | null)[];
     /** Present only on the gems group: the visual gem groups (skill + supports). */

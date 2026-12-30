@@ -89,6 +89,7 @@ final class PobExporter
                 $section['config'] ?? null,
                 array_map(static fn (?array $rune): string => RuneCatalog::pobName($rune['id'] ?? 'None'), $section['items']['bodyRunes'] ?? []),
                 array_intersect_key($section['tree']['attributeOptions'] ?? [], array_flip($allocation->allocated)),
+                $section['items']['weaponSet'] ?? 1,
             );
         }
 

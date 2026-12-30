@@ -25,8 +25,8 @@ use XMLWriter;
  * @phpstan-import-type Config from PobConfig
  *
  * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int, minion: Minion, parts: array<string, int>, calcsParts: array<string, int>}
- * @phpstan-type PobGroup array{gems: list<PobGem>, weaponSets: list<int>, source: ?string, slot: ?string, mainSkill: int, calcsMainSkill: int}
- * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>, off: list<string>, config: Config|null, bodyRunes: array<int, string>, attributeOptions: array<int, string>}
+ * @phpstan-type PobGroup array{gems: list<PobGem>, weaponSets: list<int>, source: ?string, slot: ?string, isMain: bool, mainSkill: int, calcsMainSkill: int}
+ * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>, off: list<string>, config: Config|null, bodyRunes: array<int, string>, attributeOptions: array<int, string>, weaponSet: int}
  */
 final class PobBuildXml
 {
@@ -72,10 +72,11 @@ final class PobBuildXml
      * @param  array<int, string>  $bodyRunes  by socket (see {@see BodyRunes})
      * @param  array<int, string>  $attributeOptions  what an attribute passive grants in place of one
      * @param  list<PobGroup>  $groups
+     * @param  int  $weaponSet  the one in hand
      */
-    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups, array $off = [], ?array $config = null, array $bodyRunes = [], array $attributeOptions = []): void
+    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups, array $off = [], ?array $config = null, array $bodyRunes = [], array $attributeOptions = [], int $weaponSet = 1): void
     {
-        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups, 'off' => $off, 'config' => $config, 'bodyRunes' => $bodyRunes, 'attributeOptions' => $attributeOptions];
+        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups, 'off' => $off, 'config' => $config, 'bodyRunes' => $bodyRunes, 'attributeOptions' => $attributeOptions, 'weaponSet' => $weaponSet];
     }
 
     /**
@@ -94,7 +95,7 @@ final class PobBuildXml
             'characterLevelAutoMode' => $this->level === null ? 'true' : 'false',
             'className' => $this->className,
             'level' => $this->level,
-            'mainSocketGroup' => 1,
+            'mainSocketGroup' => (int) array_search(true, array_column($this->loadouts[$active]['groups'], 'isMain'), true) + 1,
             'targetVersion' => self::TARGET_VERSION,
             'viewMode' => 'TREE',
         ]);
@@ -171,7 +172,7 @@ final class PobBuildXml
 
         foreach ($this->loadouts as $index => $loadout) {
             $xml->startElement('ItemSet');
-            self::attributes($xml, ['id' => $index + 1, 'title' => $loadout['title'], 'weaponSet' => 1]);
+            self::attributes($xml, ['id' => $index + 1, 'title' => $loadout['title'], 'weaponSet' => $loadout['weaponSet']]);
 
             foreach ($loadout['slots'] as $slot => $id) {
                 // On, as in the exports of real characters (poe.ninja).
