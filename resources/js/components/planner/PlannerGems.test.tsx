@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import PlannerGems, { withOrigin } from '@/components/planner/PlannerGems';
+import PlannerGems from '@/components/planner/PlannerGems';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
@@ -78,19 +78,4 @@ test('a gem that cannot be drawn is named, and the others stay', () => {
 
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-});
-
-test('what gives the skill is on a line under its name', () => {
-    const name = {
-        text: 'Elemental Storm',
-        at: { x: 10, y: 40 },
-        align: 'left' as const,
-    };
-
-    expect(withOrigin(name, 'Stormweaver')).toEqual({
-        ...name,
-        text: 'Elemental Storm\nFrom Stormweaver',
-    });
-    expect(withOrigin(name, undefined)).toBe(name);
-    expect(withOrigin(null, 'Stormweaver')).toBeNull();
 });

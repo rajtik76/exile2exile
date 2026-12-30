@@ -6,7 +6,6 @@ import { buildScene } from '@poe2-toolkit/skillpanel-scene';
 import type {
     PanelLayout,
     PanelSlot,
-    SceneRow,
     SkillPanelScene,
 } from '@poe2-toolkit/skillpanel-scene';
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
@@ -29,7 +28,6 @@ import { ascendancyGroups, skillOrigins } from '@/lib/ascendancySkills';
 import type { Ascendancy } from '@/lib/ascendancySkills';
 import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
 import { reportCaught } from '@/lib/errorReport';
-import { fitSkillNames } from '@/lib/fitSkillNames';
 import {
     excludedSkillIds,
     gemGroupId,
@@ -216,7 +214,6 @@ export default function PlannerGems({
                                 collapsed,
                                 editable,
                                 characterLevel,
-                                origins,
                                 activeSet,
                             }),
                         // What a support's tooltip lists as supportable, a meta gem's
@@ -236,7 +233,6 @@ export default function PlannerGems({
             collapsed,
             editable,
             characterLevel,
-            origins,
             activeSet,
         ],
     );
@@ -244,7 +240,8 @@ export default function PlannerGems({
     useBrokenReport('gem', broken);
 
     // The window's rows have no mark of the app's own: those of skills not used with the
-    // set shown get one here, which app.css greys out.
+    // set shown get one here, which app.css greys out, and each name what gives the skill,
+    // which app.css writes on a line under it.
     useEffect(() => {
         containerRef.current
             ?.querySelectorAll<HTMLElement>('.poe2-skillpanel-row')
@@ -255,19 +252,18 @@ export default function PlannerGems({
                     group !== undefined &&
                         !weaponSetsOf(group).includes(activeSet),
                 );
+
+                const name = row.querySelector<HTMLElement>(
+                    ':scope > .poe2-skillpanel-name',
+                );
+                const origin = origins.get(Number(row.dataset.row));
+
+                if (name && origin) {
+                    name.dataset.origin = `From ${origin}`;
+                } else {
+                    delete name?.dataset.origin;
+                }
             });
-    });
-
-    useEffect(() => {
-        const container = containerRef.current;
-
-        if (!container) {
-            return;
-        }
-
-        fitSkillNames(container);
-        // The names are wider or narrower once their font is there.
-        void document.fonts?.ready.then(() => fitSkillNames(container));
     });
 
     const nameOf = (id: string): string => map[refKey('gem', id)]?.name ?? id;
@@ -808,7 +804,6 @@ function panelScene({
     collapsed,
     editable,
     characterLevel,
-    origins,
     activeSet,
 }: {
     layout: PanelLayout;
@@ -818,7 +813,6 @@ function panelScene({
     collapsed: ReadonlySet<string>;
     editable: boolean;
     characterLevel: number | null;
-    origins: ReadonlyMap<number, string>;
     activeSet: WeaponSetNumber;
 }): SkillPanelScene {
     const shown = slots.map((skill, index): PanelSlot => {
@@ -852,7 +846,6 @@ function panelScene({
         capacity: { ...built.capacity, counts: null },
         rows: built.rows.map((row) => ({
             ...row,
-            name: withOrigin(row.name, origins.get(row.index)),
             // An icon standing in for the skill's item art is on the row already, and
             // too square for its own socket.
             socket: {
@@ -879,19 +872,6 @@ function panelScene({
             })),
         })),
     };
-}
-
-/**
- * An expanded row's name with what gives the skill on a line under it, which app.css
- * draws smaller: the window has no other place for a text of the app's.
- */
-export function withOrigin(
-    name: SceneRow['name'],
-    origin: string | undefined,
-): SceneRow['name'] {
-    return name === null || origin === undefined
-        ? name
-        : { ...name, text: `${name.text}\nFrom ${origin}` };
 }
 
 /** The gems by name, for as long as the window cannot be drawn: the live game data may be older than it. */
