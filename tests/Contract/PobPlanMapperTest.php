@@ -1123,3 +1123,9 @@ it('reads the two lines of a desecrated modifier as one, though the first is wor
 
     expect(array_column(beltStatsTwice($jewel)[0], 'modId'))->toEqualCanonicalizing(['JewelSpellDamage', 'AbyssModJewelPrefixSpellDamageEnergyShield']);
 });
+
+test('an imported skill without a gem is known by its name', function () {
+    $groups = groupsOfSkills('<Skill enabled="true" source="Item:7:Empyrean Gnarl, Withered Wand" slot="Weapon 1"><Gem nameSpec="Elemental Discharge" skillId="TriggeredElementalDischargeOnConsumeIgnitePlayer" level="20" /><Gem gemId="Metadata/Items/Gems/SupportGemHeft" nameSpec="Heft" level="1" /></Skill>')['groups'];
+
+    expect(array_column($groups[0]['gems'], 'id'))->toBe(['SkillGemTriggeredElementalDischargeOnConsumeIgnite', 'SupportGemHeft']);
+});
