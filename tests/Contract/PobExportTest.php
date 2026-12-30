@@ -598,6 +598,15 @@ it('says which passive grants a skill only for a draft from before plans kept it
     'a plan of this version' => [null, ''],
 ]);
 
+it('writes a granted skill\'s line once where it is among the item\'s own', function () {
+    $amulet = "Rarity: RARE\nRift Beads\nStellar Amulet\nImplicits: 0\n+40 to maximum Life\nGrants Skill: Level 18 Impurity";
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Amulet', $amulet);
+
+    expect(substr_count($texts[0], 'Grants Skill: Level 18 Impurity'))->toBe(1)
+        ->and($again['stats'])->toBe($item['stats'])
+        ->and($again['grantedLevels'])->toBe(['SkillGemImpurity' => 18]);
+});
+
 it('exports the attribute an author picked over the option imported', function () {
     $plan = singlePlan(['tree' => ['allocation' => ['allocated' => [2582, 12890], 'attributeChoices' => [2582 => 'str']], 'attributeOptions' => [2582 => 'Damage', 12890 => 'Damage']]]);
     $override = exportedXml(exportPlan($plan)->code)->Tree->Spec->Overrides->AttributeOverride;

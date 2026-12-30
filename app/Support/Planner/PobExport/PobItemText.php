@@ -79,7 +79,7 @@ final readonly class PobItemText
         }
 
         array_push($implicits, ...$this->grantedByBase($item, $base, [...$implicits, ...$explicits], $characterLevel, $skills));
-        array_push($implicits, ...$this->grantedByMods($item, $implicits));
+        array_push($implicits, ...$this->grantedByMods($item, [...$implicits, ...array_values(array_filter(array_column($item['stats'], 'text'), static fn (string $text): bool => preg_match('/^Grants Skill: Level \d/', $text) === 1))]));
         $ofBase = $this->statsOfBase($item, $base);
         array_push($implicits, ...array_map(static fn (array $stat): string => self::tagged($stat['text'], ['tagIds' => $stat['tags'] ?? []]), array_values(array_intersect_key($item['stats'], $ofBase))));
 
