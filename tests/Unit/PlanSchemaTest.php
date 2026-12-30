@@ -678,3 +678,10 @@ test('every version before the current one has its upgrade, in order', function 
     expect(array_map(static fn (PlanUpgrade $upgrade): int => $upgrade->from(), PlanUpgrades::all()))
         ->toBe(range(1, PlanSchema::CURRENT_VERSION - 1));
 });
+
+test('the editor names the versions of the server', function () {
+    $planner = (string) file_get_contents(__DIR__.'/../../resources/js/lib/planner.ts');
+
+    expect($planner)->toContain('PLAN_SCHEMA_VERSION = '.PlanSchema::CURRENT_VERSION.';')
+        ->toContain('FIRST_DRAFT_VERSION = '.PlanSchema::FIRST_DRAFT_VERSION.';');
+});

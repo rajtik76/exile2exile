@@ -1,6 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { draftKeyFor, emptySection, loadDraft } from '@/lib/planner';
+import {
+    draftKeyFor,
+    emptySection,
+    FIRST_DRAFT_VERSION,
+    loadDraft,
+    PLAN_SCHEMA_VERSION,
+} from '@/lib/planner';
 import type { GivenSkills } from '@/lib/samePlan';
 import { usePlanContent } from '@/lib/usePlanContent';
 import type { PlanData } from '@/types/planner';
@@ -366,4 +372,26 @@ test("changes taken back leave no draft where the editor added the ascendancy's 
 
     describeAs(result, 'saved');
     expect(draft()).toBeNull();
+});
+
+test('a draft from before drafts said their version keeps the older one until it is saved', () => {
+    storeOldDraft('Arc');
+    const { result } = open('saved', null);
+
+    expect(result.current.content.schemaVersion).toBe(FIRST_DRAFT_VERSION);
+
+    describeAs(result, 'mine');
+    expect(draft()?.schemaVersion).toBe(FIRST_DRAFT_VERSION);
+});
+
+test('a draft of the current version says so and restores as any other plan', () => {
+    const { result, unmount } = open('saved', 'v1');
+
+    describeAs(result, 'mine');
+    unmount();
+
+    expect(draft()?.schemaVersion).toBe(PLAN_SCHEMA_VERSION);
+    expect(open('saved', 'v1').result.current.content).not.toHaveProperty(
+        'schemaVersion',
+    );
 });

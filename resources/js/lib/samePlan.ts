@@ -35,7 +35,13 @@ export function samePlan(
     const { sections: sectionsA, ...restA } = a;
     const { sections: sectionsB, ...restB } = b;
 
-    if (!sameContent(restA, restB)) {
+    // The version only says how the plan is written.
+    if (
+        !sameContent(
+            { ...restA, schemaVersion: undefined },
+            { ...restB, schemaVersion: undefined },
+        )
+    ) {
         return false;
     }
 

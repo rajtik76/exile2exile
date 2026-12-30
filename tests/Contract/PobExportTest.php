@@ -586,6 +586,18 @@ it('says what grants a skill the author added to an item\'s', function () {
         ->and((string) $skill['slot'])->toBe('Belt');
 });
 
+it('says which passive grants a skill only for a draft from before plans kept it', function (?int $version, string $source) {
+    $plan = singlePlan(['tree' => ['allocation' => ['allocated' => [26282]]], 'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'SkillGemExsanguinate']]]]]]);
+    $plan['build']['ascendId'] = 'Blood Mage';
+
+    $code = $this->postJson(route('planner.export'), ['title' => 'Mine', ...$plan, ...array_filter(['schemaVersion' => $version])])->assertOk()->json('code');
+
+    expect((string) exportedXml($code)->Skills->SkillSet->Skill['source'])->toBe($source);
+})->with([
+    'an older draft' => [7, 'Tree:26282'],
+    'a plan of this version' => [null, ''],
+]);
+
 it('exports the attribute an author picked over the option imported', function () {
     $plan = singlePlan(['tree' => ['allocation' => ['allocated' => [2582, 12890], 'attributeChoices' => [2582 => 'str']], 'attributeOptions' => [2582 => 'Damage', 12890 => 'Damage']]]);
     $override = exportedXml(exportPlan($plan)->code)->Tree->Spec->Overrides->AttributeOverride;

@@ -110,6 +110,9 @@ abstract class PlanRequest extends FormRequest
             // The import the plan was made from, by the id the import answered with.
             'importId' => ['nullable', 'string', 'max:64'],
 
+            // The version of the draft the plan comes from, where that is an older one.
+            'schemaVersion' => ['nullable', 'integer', 'between:'.PlanSchema::FIRST_DRAFT_VERSION.','.PlanSchema::CURRENT_VERSION],
+
             // Build-level class + ascendancy (one per plan) for the visual tree.
             'build' => ['nullable', 'array'],
             'build.className' => ['nullable', 'string', 'max:50'],
@@ -388,13 +391,13 @@ abstract class PlanRequest extends FormRequest
      */
     public function planData(): array
     {
-        $canonical = PlanSchema::canonicalize([
+        $canonical = PlanSchema::normalize([
             'description' => (string) $this->input('description', ''),
             'mode' => (string) $this->input('mode'),
             'build' => is_array($this->input('build')) ? $this->input('build') : [],
             'tabs' => is_array($this->input('tabs')) ? $this->input('tabs') : [],
             'sections' => is_array($this->input('sections')) ? $this->input('sections') : [],
-        ]);
+        ], (int) ($this->input('schemaVersion') ?? PlanSchema::CURRENT_VERSION));
 
         return self::clampDefenceProps($canonical, app(IconResolver::class));
     }

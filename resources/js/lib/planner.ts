@@ -221,7 +221,15 @@ export interface PlanContent {
     sections: Record<string, PlanSection>;
     /** The Path of Building import the plan was made from, for the server to store its code. */
     importId?: string | null;
+    /** The version of the draft the plan was restored from, where that is an older one: the server upgrades it. */
+    schemaVersion?: number;
 }
+
+/** `PlanSchema::CURRENT_VERSION` of the server. */
+export const PLAN_SCHEMA_VERSION = 8;
+
+/** The version of a draft written before drafts said theirs. */
+export const FIRST_DRAFT_VERSION = 7;
 
 /**
  * An in-progress editor snapshot, autosaved to localStorage so unsaved edits
@@ -330,6 +338,8 @@ function isPlanDraft(value: unknown): value is PlanDraft {
         (value.importId === undefined ||
             value.importId === null ||
             typeof value.importId === 'string') &&
+        (value.schemaVersion === undefined ||
+            typeof value.schemaVersion === 'number') &&
         isBasedOn(value.basedOn)
     );
 }

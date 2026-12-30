@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DraftDecision } from '@/components/planner/DraftChoice';
 import { draftStanding } from '@/lib/localDraft';
-import { clearDraft, loadDraft, saveDraft } from '@/lib/planner';
+import {
+    clearDraft,
+    FIRST_DRAFT_VERSION,
+    loadDraft,
+    PLAN_SCHEMA_VERSION,
+    saveDraft,
+} from '@/lib/planner';
 import type { PlanContent, PlanDraft } from '@/lib/planner';
 import { samePlan } from '@/lib/samePlan';
 import type { GivenSkills } from '@/lib/samePlan';
@@ -27,7 +33,10 @@ function savedContent(plan: PlanData, title: string): PlanContent {
 }
 
 function draftContent(draft: PlanDraft): PlanContent {
+    const schemaVersion = draft.schemaVersion ?? FIRST_DRAFT_VERSION;
+
     return {
+        ...(schemaVersion < PLAN_SCHEMA_VERSION && { schemaVersion }),
         title: draft.title,
         description: draft.description,
         mode: draft.mode,
@@ -159,6 +168,7 @@ export function usePlanContent({
 
             saveDraft(draftKey, {
                 ...content,
+                schemaVersion: content.schemaVersion ?? PLAN_SCHEMA_VERSION,
                 activeTabId,
                 ascendancyName,
                 gameEra,
