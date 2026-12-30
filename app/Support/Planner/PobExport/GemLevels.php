@@ -43,7 +43,7 @@ final readonly class GemLevels
      */
     public function ofGranted(string $skillName, ?int $characterLevel, array $own = [], array $planned = []): ?int
     {
-        $gemId = $this->icons->skillGemKey($skillName);
+        $gemId = $this->icons->skillGemKey($skillName, array_keys($own));
 
         if (isset($own[$gemId ?? ''])) {
             return $own[$gemId];

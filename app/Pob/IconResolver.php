@@ -712,10 +712,14 @@ final readonly class IconResolver
         return $this->gems->grantedSkillName($gemId);
     }
 
-    /** The gem whose skill an item's "Grants Skill" line names (see {@see GemCatalog::skillGemKey}). */
-    public function skillGemKey(string $skillName): ?string
+    /**
+     * The gem whose skill an item's "Grants Skill" line names (see {@see GemCatalog::skillGemKey}).
+     *
+     * @param  list<string>  $known
+     */
+    public function skillGemKey(string $skillName, array $known = []): ?string
     {
-        return $this->gems->skillGemKey($skillName);
+        return $this->gems->skillGemKey($skillName, $known);
     }
 
     /**

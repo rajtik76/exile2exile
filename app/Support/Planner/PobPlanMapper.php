@@ -624,7 +624,7 @@ final class PobPlanMapper
             // resistances, a Shrine Sceptre's Purity); a unique's is its definition's.
             'baseVariant' => $baseVariant,
             ...($onBase && ($skill = $this->grantedSkills->chosen($base['id'], $baseVariant, $item->mods)) !== null ? ['grantedSkill' => $skill] : []),
-            ...($base !== null && ($levels = $this->grantedSkills->levels($item->mods)) !== [] ? ['grantedLevels' => $levels] : []),
+            ...($base !== null && ($levels = $this->grantedSkills->levels($item->mods, $definition === null ? [] : $this->grantedSkills->ofUnique($definition, $picks))) !== [] ? ['grantedLevels' => $levels] : []),
             ...($absent !== [] ? ['absentLines' => $absent] : []),
             // Its base's implicits as rolled; a unique's are among its own mods.
             'implicits' => $implicits,

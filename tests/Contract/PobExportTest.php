@@ -554,6 +554,18 @@ it('keeps an item and a jewel in it corrupted a second time', function () {
         ->and(preg_match_all('/^Twice Corrupted$/m', implode("\n", $texts)))->toBe(2);
 });
 
+it('keeps the skill of a unique that has one of several', function (string $slot, string $unique, string $base, string $skill, string $gem) {
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported($slot, "Rarity: UNIQUE\n{$unique}\n{$base}\nItem Level: 80\nImplicits: 0\nGrants Skill: Level 15 {$skill}".($unique === 'Byrnabas' ? "\n+33% to Cold Resistance\nCannot be Chilled" : ''));
+
+    expect($item['grantedLevels'])->toBe([$gem => 15])
+        ->and($again['grantedLevels'][$gem])->toBe(15)
+        ->and($again['picks']['group1'])->toBe($item['picks']['group1'])
+        ->and($texts[0])->toContain("Grants Skill: Level 15 {$skill}");
+})->with([
+    'by its option' => ['Weapon 1', 'The Unborn Lich', 'Ravenous Staff', 'His Scattering Calamity', 'SkillGemScatteringCalamity'],
+    'two gems of one name' => ['Belt', 'Byrnabas', 'Wide Belt', 'Storm Caster', 'SkillGemByrnabasTornadoCold'],
+]);
+
 it('reads the lines of a unique\'s modifier the game has changed some numbers of', function () {
     $lines = [
         'Non-Channelling Spells cost an additional 7% of your maximum Life',

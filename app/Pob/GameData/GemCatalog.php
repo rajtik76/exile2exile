@@ -246,15 +246,22 @@ final class GemCatalog
      * name (gem-extractor's `skillName`, else the gem's own name). A name several gems share
      * is a unique's skill: the one of them a mod grants (`origins` holds `itemMod`: Herald of
      * Ash's UniqueSkillGemHeraldOfAsh over the gem a player cuts). Null where no gem has the
-     * name, or where several a mod grants do (Storm Caster's cold and lightning gems).
+     * name, or where several a mod grants do (Storm Caster's cold and lightning gems) and not
+     * one of them alone is among `$known`, the gems the item is known to grant.
+     *
+     * @param  list<string>  $known
      */
-    public function skillGemKey(string $skillName): ?string
+    public function skillGemKey(string $skillName, array $known = []): ?string
     {
         $index = $this->skillGems();
         $keys = $index['byName'][$skillName] ?? [];
 
         if (count($keys) > 1) {
             $keys = array_values(array_filter($keys, static fn (string $key): bool => isset($index['fromMod'][$key])));
+        }
+
+        if (count($keys) > 1) {
+            $keys = array_values(array_intersect($keys, $known));
         }
 
         return count($keys) === 1 ? $keys[0] : null;

@@ -590,6 +590,9 @@ final readonly class UniqueModMatcher
         /** @var array<int, string> $taken the choice that took each line */
         $taken = [];
 
+        // A line of a skill has the level the item grants it at, a mod only its name.
+        $rawLines = array_map(static fn (string $line): string => (string) preg_replace('/^Grants Skill: Level \d+ /', 'Grants Skill: ', $line), $rawLines);
+
         foreach ($definition['choices'] ?? [] as $choice) {
             if (isset($picks[$choice['id']])) {
                 continue;
@@ -612,7 +615,7 @@ final readonly class UniqueModMatcher
                 $shown = [];
 
                 foreach ($linesOf[$option['id']] ?? [] as $line) {
-                    foreach (self::templates($line, $records) as $template) {
+                    foreach ([...self::templates($line, $records), ...self::skillTemplates($line, $records)] as $template) {
                         foreach ($rawLines as $index => $text) {
                             $isFree = ! isset($taken[$index]) || isset($line['when'][$taken[$index]]);
 
@@ -687,6 +690,21 @@ final readonly class UniqueModMatcher
         }
 
         return array_map(UniqueModLine::parse(...), self::statLines(self::asShown($line, $records[$line['id'] ?? ''] ?? [])));
+    }
+
+    /**
+     * The lines of the skills a definition line's mod grants, which its own lines may not name.
+     *
+     * @param  array<string, mixed>  $line
+     * @param  array<string, array<string, mixed>>  $records
+     * @return list<UniqueModLine>
+     */
+    private static function skillTemplates(array $line, array $records): array
+    {
+        return array_map(
+            static fn (array $skill): UniqueModLine => UniqueModLine::parse("Grants Skill: {$skill['name']}"),
+            array_values($records[$line['id'] ?? '']['grantedSkills'] ?? []),
+        );
     }
 
     /**
