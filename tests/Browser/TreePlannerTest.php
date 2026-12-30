@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\SharedTree;
+
 test('the passive tree planner renders with its editing controls', function () {
     $page = visit(route('tree'));
 
@@ -24,6 +26,24 @@ test('searching by node name reports matches and stays error-free', function () 
         ->fill('node-search', 'Life')
         ->assertSee('hits')
         ->assertNoJavaScriptErrors();
+});
+
+test('a click on a passive takes the path to it, and the saved tree keeps it', function () {
+    $page = visit(route('tree'));
+
+    // Enter brings the passive found to the middle of the tree.
+    $page->assertSee('0/123')
+        ->fill('node-search', 'Pure Energy')
+        ->assertSee('1 hit')
+        ->keys('[name="node-search"]', 'Enter')
+        ->click('canvas:visible')
+        ->assertSee('5/123')
+        ->click('Save & get link')
+        ->assertSee('Your tree is saved')
+        ->assertNoJavaScriptErrors();
+
+    expect(SharedTree::sole()->build->allocation->allocated)
+        ->toEqualCanonicalizing([44871, 30346, 29695, 43736, 2254]);
 });
 
 /*

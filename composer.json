@@ -96,6 +96,7 @@
             "@php ./vendor/bin/pest --parallel"
         ],
         "test:exclude-contract": [
+            "npm run build",
             "@cache:clear",
             "@php ./vendor/bin/pest --parallel --testsuite=Unit,Feature,Browser"
         ],
@@ -104,10 +105,12 @@
             "@php ./vendor/bin/pest --parallel --testsuite=Contract"
         ],
         "test:browser": [
+            "npm run build",
             "@cache:clear",
             "@php ./vendor/bin/pest --parallel --testsuite=Browser"
         ],
         "test:browser:update-snapshots": [
+            "npm run build",
             "@cache:clear",
             "@php ./vendor/bin/pest --parallel --update-snapshots --testsuite=Browser"
         ],
