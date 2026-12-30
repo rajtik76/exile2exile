@@ -359,7 +359,7 @@ export default function SlotEditor({
     function commit(next: ItemPlan): void {
         onChange(
             normalizeItem(
-                next,
+                { ...next, untagged: undefined },
                 itemLimits(slot.key, next, map, mods, descriptions)
                     .magicAffixes,
             ),

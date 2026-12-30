@@ -101,6 +101,8 @@ export interface JewelPlan {
     /** Absent for one that is not. */
     corrupted?: boolean;
     twiceCorrupted?: boolean;
+    /** Whether Path of Building had its lines without tags; kept for the export until the item is edited. */
+    untagged?: boolean;
     /** The quality a Catalyst gave it and the kind, a key of item-extractor's `qualityTypes`; both absent without one. */
     quality?: number;
     qualityType?: string;
@@ -156,6 +158,8 @@ export interface ItemPlan {
     corrupted: boolean;
     /** Whether a corrupted item was corrupted a second time. */
     twiceCorrupted?: boolean;
+    /** Whether Path of Building had its lines without tags; kept for the export until the item is edited. */
+    untagged?: boolean;
     /** Whether the item is a mirrored copy. */
     mirrored?: boolean;
     /** Whether a unique is in its foil version. */

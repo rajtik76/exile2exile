@@ -191,7 +191,7 @@ final readonly class EquipmentMarkdown
     }
 
     /**
-     * @param  list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>  $jewels
+     * @param  list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, untagged?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>  $jewels
      * @return list<string>
      */
     private function jewels(array $jewels): array

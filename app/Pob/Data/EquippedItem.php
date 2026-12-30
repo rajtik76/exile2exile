@@ -84,6 +84,12 @@ final readonly class EquippedItem
         return array_keys(array_filter($this->lineTags ?? [], fn (array $of): bool => ! $this->magnitudesApplied || $of['tags'] !== []));
     }
 
+    /** Whether it is of a Path of Building text that gives none of its lines a tag. */
+    public function isUntagged(): bool
+    {
+        return $this->mods !== [] && $this->lineTags !== null && array_all($this->lineTags, static fn (array $of): bool => $of['tags'] === []);
+    }
+
     /**
      * @return list<string>
      */

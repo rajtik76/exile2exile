@@ -594,6 +594,26 @@ it('exports the attribute an author picked over the option imported', function (
         ->and(array_map(static fn (SimpleXMLElement $other): string => (string) $other['id'], iterator_to_array($override->other, false)))->toBe(['12890']);
 });
 
+it('gives the lines of an item no tags where Path of Building had none', function () {
+    $ring = "Rarity: RARE\nPain Loop\nSapphire Ring\nImplicits: 1\n+25% to Cold Resistance\n+40 to maximum Life";
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Ring 1', $ring);
+
+    expect($item['untagged'])->toBeTrue()
+        ->and($again)->toBe($item)
+        ->and($texts[0])->not->toContain('{tags:');
+
+    ['item' => $raised, 'again' => $raisedAgain, 'texts' => $raisedTexts] = reexported('Belt', "Rarity: RARE\nViper Cord\nUtility Belt\nItem Level: 82\nImplicits: 0\n+52% to Cold Resistance\n{crafted}29% increased Explicit Resistance Modifier magnitudes");
+
+    expect($raised['stats'][0]['values'])->toBe([41])
+        ->and($raisedAgain['stats'])->toBe($raised['stats'])
+        ->and($raisedTexts[0])->toContain('+52% to Cold Resistance')->not->toContain('Crafted: true');
+
+    $tagged = reexported('Ring 1', str_replace('+40', '{tags:resource,life}+40', $ring));
+
+    expect($tagged['item'])->not->toHaveKey('untagged')
+        ->and($tagged['texts'][0])->toContain('{tags:resource,life}');
+});
+
 it('keeps the tags of a line the data has no modifier for', function () {
     $tags = '{tags:conquerors_ezomyte_mod,elemental,cold,ailment}';
     $text = static fn (string $line): array => reexported('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nImplicits: 1\n+25% to Cold Resistance\n{$line}");

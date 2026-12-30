@@ -535,6 +535,7 @@ final class PobPlanMapper
                 'itemLevel' => $item->itemLevel,
                 'corrupted' => $item->corrupted,
                 'twiceCorrupted' => $item->twiceCorrupted,
+                'untagged' => $this->isUntagged($item, []),
                 'quality' => $item->quality ?? 0,
                 'qualityType' => $this->qualityType($item),
                 'stats' => [...$this->matchMods($item, $rarity, []), ...$this->plainTextStats($item->enchants)],
@@ -558,7 +559,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, untagged?: true, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -636,6 +637,7 @@ final class PobPlanMapper
             'name' => $item->name,
             'corrupted' => $item->corrupted || $vaal !== [] || ($isTransformed && $this->showsCorruption($enchants['enchants'], [...$stats, ...$uniqueMods['mods']])),
             ...($item->twiceCorrupted ? ['twiceCorrupted' => true] : []),
+            ...($this->isUntagged($item, $uniqueRecords) ? ['untagged' => true] : []),
             ...($wornAs === null ? [] : ['wornAs' => $wornAs]),
             ...($isUnique && $base !== null && $this->icons->isRuneforgedOf($item->baseType, $picks['base'] ?? $definition['base'] ?? '') ? ['runeforgedBase' => $item->baseType] : []),
             'sanctified' => $item->sanctified,
@@ -790,6 +792,17 @@ final class PobPlanMapper
     private static function tagsOfText(string $line, string $shown, EquippedItem $item): array
     {
         return $shown === $line ? LineTags::of(['tags' => $item->lineTags[$line]['tags'] ?? []]) : [];
+    }
+
+    /**
+     * Whether the export is to give the item's lines no tags, as its text does. Not a unique's
+     * that something raises: they are exported as rolled, which takes the tags to raise them.
+     *
+     * @param  array<string, array<string, mixed>>  $uniqueRecords
+     */
+    private function isUntagged(EquippedItem $item, array $uniqueRecords): bool
+    {
+        return $item->isUntagged() && ($uniqueRecords === [] || $this->magnitudes($item, $uniqueRecords)->isNone());
     }
 
     /**

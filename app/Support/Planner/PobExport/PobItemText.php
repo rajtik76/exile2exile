@@ -13,6 +13,7 @@ use App\Support\Planner\ItemLines;
 use App\Support\Planner\Matching\ModMagnitudes;
 use App\Support\Planner\ModMarks;
 use App\Support\Planner\PlanItemSchema;
+use App\Support\Planner\ShownItemLines;
 use Illuminate\Support\Str;
 
 /**
@@ -60,7 +61,16 @@ final readonly class PobItemText
         $custom = $this->customStats($item, $base);
         $enchants = array_map(static fn (string $line): string => "{enchant}{$line}", $this->lines->enchants($item, self::tagged(...)));
         $withLevel = fn (string $line): string => $this->withSkillLevel($line, $item, $characterLevel);
-        $implicits = array_map($withLevel, $this->lines->implicits($item, self::tagged(...)));
+
+        // Without tags PoB raises nothing itself: the item has its lines raised, and no affixes to craft anew.
+        $shown = isset($item['untagged']) ? new ShownItemLines($this->icons, $this->mods, $this->lines) : null;
+        $asShown = $item['base']['type'] === 'base' && $shown?->isRaised($item);
+
+        if ($asShown) {
+            $item['stats'] = array_map(static fn (array $stat, string $text): array => ['text' => $text] + $stat, $item['stats'], $shown->stats($item));
+        }
+
+        $implicits = array_map($withLevel, $asShown ? $shown->implicits($item) : $this->lines->implicits($item, self::tagged(...)));
         $explicits = array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item)));
 
         // A real item's sockets are in its `Sockets`; where the plan has none, PoB makes them of the line.
@@ -73,11 +83,11 @@ final readonly class PobItemText
         $ofBase = $this->statsOfBase($item, $base);
         array_push($implicits, ...array_map(static fn (array $stat): string => self::tagged($stat['text'], ['tagIds' => $stat['tags'] ?? []]), array_values(array_intersect_key($item['stats'], $ofBase))));
 
-        return implode("\n", [
+        $text = implode("\n", [
             ...$this->header($item, $base),
             ...$this->requirements($item, $base),
             ...$this->defences($item['props']),
-            ...$this->affixes($item, $custom),
+            ...$asShown ? [] : $this->affixes($item, $custom),
             ...$this->quality($item, $base),
             ...$item['itemLevel'] === null ? [] : ["Item Level: {$item['itemLevel']}"],
             ...$this->sockets($item),
@@ -94,6 +104,8 @@ final readonly class PobItemText
             ...$item['sanctified'] ? ['Sanctified'] : [],
             ...$item['corrupted'] ? [isset($item['twiceCorrupted']) ? 'Twice Corrupted' : 'Corrupted'] : [],
         ]);
+
+        return isset($item['untagged']) ? (string) preg_replace($asShown ? '/\{(?:tags:[^}]*|prefix|suffix)\}/' : '/\{tags:[^}]*\}/', '', $text) : $text;
     }
 
     /**
