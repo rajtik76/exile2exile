@@ -12,15 +12,15 @@ use SimpleXMLElement;
  * belong together, as do sets sharing an identifier in braces ("Mapping {2}", "Gear {1,2}"),
  * and a set that is the only one of its kind belongs to every tree.
  *
- * What differs, so that no tree is lost: config sets do not count (nothing is imported of
- * them), the active tree always makes a loadout, without a pair with the active item and
+ * What differs, so that no tree is lost: config sets do not count (a loadout none belongs to
+ * has the active one), the active tree always makes a loadout, without a pair with the active item and
  * skill set, trees of one title are a loadout each (there the first stands for all), and
  * the title of an old league's tree does not carry its version.
  *
  * Loadouts of another class or ascendancy than the active tree's are left out: a plan has
  * one of each.
  *
- * @phpstan-type PairedSets array{name: string, active: bool, spec: SimpleXMLElement, itemSet: ?SimpleXMLElement, skillSet: ?SimpleXMLElement}
+ * @phpstan-type PairedSets array{name: string, active: bool, spec: SimpleXMLElement, itemSet: ?SimpleXMLElement, skillSet: ?SimpleXMLElement, configSet: ?SimpleXMLElement}
  */
 final class PobLoadouts
 {
@@ -47,18 +47,24 @@ final class PobLoadouts
     /** @var list<SimpleXMLElement> */
     private readonly array $skillSets;
 
+    /** @var list<SimpleXMLElement> */
+    private readonly array $configSets;
+
     public function __construct(
         private readonly SimpleXMLElement $root,
         private readonly SimpleXMLElement $activeSpec,
         private readonly ?SimpleXMLElement $activeItemSet,
         private readonly ?SimpleXMLElement $activeSkillSet,
+        private readonly ?SimpleXMLElement $activeConfigSet = null,
     ) {
         $this->itemSets = self::elements($root->Items->ItemSet ?? null);
         $this->skillSets = self::elements($root->Skills->SkillSet ?? null);
+        $this->configSets = self::elements($root->Config->ConfigSet ?? null);
 
         $this->spareSets = array_merge(
             ...array_map(static fn (SimpleXMLElement $set): array => self::sets($set, null), $this->itemSets),
             ...array_map(static fn (SimpleXMLElement $set): array => self::sets(null, $set), $this->skillSets),
+            ...array_map(static fn (SimpleXMLElement $set): array => self::sets(null, null, $set), $this->configSets),
         );
 
         $this->pair();
@@ -71,7 +77,7 @@ final class PobLoadouts
      *
      * @return array<string, string>
      */
-    public static function sets(?SimpleXMLElement $itemSet, ?SimpleXMLElement $skillSet): array
+    public static function sets(?SimpleXMLElement $itemSet, ?SimpleXMLElement $skillSet, ?SimpleXMLElement $configSet = null): array
     {
         $sets = [];
 
@@ -81,6 +87,10 @@ final class PobLoadouts
 
         if ($skillSet !== null) {
             $sets['skill-'.$skillSet['id']] = sprintf('Skill set "%s"', self::name(self::title($skillSet)));
+        }
+
+        if ($configSet !== null && isset($configSet['id'])) {
+            $sets['config-'.$configSet['id']] = sprintf('Config set "%s"', self::name(self::title($configSet)));
         }
 
         return $sets;
@@ -150,6 +160,7 @@ final class PobLoadouts
                     'spec' => $spec,
                     'itemSet' => $itemSet,
                     'skillSet' => $skillSet,
+                    'configSet' => self::partner($this->configSets, $title, $link) ?: $this->activeConfigSet,
                 ];
             }
 
@@ -190,6 +201,7 @@ final class PobLoadouts
                 'spec' => $spec,
                 'itemSet' => $this->activeItemSet,
                 'skillSet' => $this->activeSkillSet,
+                'configSet' => $this->activeConfigSet,
             ]];
         }
 
@@ -257,7 +269,7 @@ final class PobLoadouts
             }
 
             $this->leftOut[] = "Loadout \"{$loadout['name']}\": {$reason}";
-            $this->spareSets = array_diff_key($this->spareSets, self::sets($loadout['itemSet'], $loadout['skillSet']));
+            $this->spareSets = array_diff_key($this->spareSets, self::sets($loadout['itemSet'], $loadout['skillSet'], $loadout['configSet']));
         }
 
         $this->loadouts = $kept;

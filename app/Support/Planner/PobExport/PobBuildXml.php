@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\PobExport;
 
+use App\Pob\PobConfig;
 use App\Support\Planner\GemMinion;
 use App\Tree\TreeAllocation;
 use XMLWriter;
@@ -14,15 +15,17 @@ use XMLWriter;
  * defaults for the settings not here.
  *
  * Every loadout has a tree, an item set and a skill set of its own under one title, which is
- * how `SyncLoadouts` pairs them. The single config set belongs to them all.
+ * how `SyncLoadouts` pairs them; so has it a config set, but where all have the same: that
+ * single one belongs to them all.
  *
  * A group's source is what grants its first gem's skill, null for one the player socketed.
  *
  * @phpstan-import-type Minion from GemMinion
+ * @phpstan-import-type Config from PobConfig
  *
  * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int, minion: Minion, parts: array<string, int>, calcsParts: array<string, int>}
  * @phpstan-type PobGroup array{gems: list<PobGem>, weaponSets: list<int>, source: ?string, slot: ?string}
- * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>, off: list<string>}
+ * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>, off: list<string>, config: Config|null}
  */
 final class PobBuildXml
 {
@@ -64,11 +67,12 @@ final class PobBuildXml
      * @param  array<int, int>  $jewels  tree socket => item id
      * @param  array<string, int>  $slots  PoB's slot => item id
      * @param  list<string>  $off  the slots of flasks and charms that are off
+     * @param  Config|null  $config
      * @param  list<PobGroup>  $groups
      */
-    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups, array $off = []): void
+    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups, array $off = [], ?array $config = null): void
     {
-        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups, 'off' => $off];
+        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups, 'off' => $off, 'config' => $config];
     }
 
     /**
@@ -100,10 +104,7 @@ final class PobBuildXml
 
         $xml->endElement();
 
-        $xml->startElement('Config');
-        $xml->writeAttribute('activeConfigSet', '1');
-        self::element($xml, 'ConfigSet', ['id' => 1, 'title' => 'Default']);
-        $xml->endElement();
+        $this->writeConfig($xml, $active);
 
         $this->writeItems($xml, $active);
         $xml->writeElement('Notes', self::printable($this->notes));
@@ -114,6 +115,43 @@ final class PobBuildXml
         $xml->endDocument();
 
         return $xml->outputMemory();
+    }
+
+    private function writeConfig(XMLWriter $xml, int $active): void
+    {
+        $configs = array_column($this->loadouts, 'config');
+        $isShared = count(array_unique(array_map(serialize(...), $configs))) < 2;
+
+        $xml->startElement('Config');
+        $xml->writeAttribute('activeConfigSet', (string) ($isShared ? 1 : $active + 1));
+
+        foreach ($isShared ? array_slice($this->loadouts, 0, 1) : $this->loadouts as $index => $loadout) {
+            $config = $loadout['config'];
+            $xml->startElement('ConfigSet');
+            self::attributes($xml, ['id' => $index + 1, 'title' => $isShared ? 'Default' : $loadout['title']]);
+
+            foreach (['Input' => $config['inputs'] ?? [], 'Placeholder' => $config['placeholders'] ?? []] as $element => $values) {
+                foreach ($values as $name => $value) {
+                    $type = match (true) {
+                        is_bool($value) => 'boolean',
+                        is_string($value) => 'string',
+                        default => 'number',
+                    };
+                    self::element($xml, $element, ['name' => $name, $type => is_bool($value) ? ($value ? 'true' : 'false') : (string) $value]);
+                }
+            }
+
+            foreach ($config['modifiers'] ?? [] as $block) {
+                $xml->startElement('CustomModifierBlock');
+                self::attributes($xml, ['title' => $block['title'], 'enabled' => $block['enabled'] ? 'true' : 'false']);
+                $xml->text(self::printable($block['text']));
+                $xml->endElement();
+            }
+
+            $xml->endElement();
+        }
+
+        $xml->endElement();
     }
 
     private function writeItems(XMLWriter $xml, int $active): void

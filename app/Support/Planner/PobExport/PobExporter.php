@@ -85,6 +85,7 @@ final class PobExporter
                 $equipped,
                 $this->skills->of($section['gems'], $named, $allocation->allocated),
                 array_keys(array_intersect(PobPlanMapper::SLOT_MAP, $section['items']['offSlots'] ?? [])),
+                $section['config'] ?? null,
             );
         }
 

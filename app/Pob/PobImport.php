@@ -116,18 +116,20 @@ final class PobImport implements BuildDecoder
         $class = $this->characterClass((string) ($build['className'] ?? ''));
         $itemSet = $this->activeItemSet($root);
         $skillSet = PobSkills::activeSet($root);
+        $configSet = PobConfig::activeSet($root);
 
         $active = $this->snapshot(
             $root,
             $spec,
             $itemSet,
             $skillSet,
+            $configSet,
             level: (int) ($build['level'] ?? 0),
             class: $class,
             ascendancy: $this->ascendancy($class, (string) ($build['ascendClassName'] ?? '')),
         );
 
-        return $this->withLoadouts($active, new PobLoadouts($root, $spec, $itemSet, $skillSet), $root);
+        return $this->withLoadouts($active, new PobLoadouts($root, $spec, $itemSet, $skillSet, $configSet), $root);
     }
 
     /**
@@ -141,6 +143,7 @@ final class PobImport implements BuildDecoder
             $loadout['spec'],
             $loadout['itemSet'],
             $loadout['skillSet'],
+            $loadout['configSet'],
             level: $loadout['active'] ? $active->level : 0,
             class: $active->class,
             ascendancy: $loadout['active']
@@ -152,13 +155,14 @@ final class PobImport implements BuildDecoder
     }
 
     /**
-     * The build one tree, item set and skill set make. A level of 0 is one the export does not say.
+     * The build one tree, item set, skill set and config set make. A level of 0 is one the export does not say.
      */
     private function snapshot(
         SimpleXMLElement $root,
         SimpleXMLElement $spec,
         ?SimpleXMLElement $itemSet,
         ?SimpleXMLElement $skillSet,
+        ?SimpleXMLElement $configSet,
         int $level,
         string $class,
         ?string $ascendancy,
@@ -180,7 +184,8 @@ final class PobImport implements BuildDecoder
             jewelItems: array_map(static fn (array $jewel): EquippedItem => $jewel['item'], $jewelItems),
             weaponSets: $this->parseWeaponSets($spec),
             variantChoices: $this->parseVariantOverrides($spec),
-            sets: PobLoadouts::sets($itemSet, $skillSet),
+            sets: PobLoadouts::sets($itemSet, $skillSet, $configSet),
+            config: $configSet === null ? null : PobConfig::read($configSet),
             otherAttributeNodes: $this->parseOtherAttributeOverrides($spec),
             bodyRunes: $this->parseBodyRunes($itemSet),
             spectres: PobSkills::monsters($root, 'Spectre'),

@@ -136,6 +136,9 @@ abstract class PlanRequest extends FormRequest
             'sections.*.gems.groups.*.source.slot' => ['nullable', 'string', 'in:'.implode(',', PlanSchema::EQUIPMENT_SLOTS)],
             'sections.*.gems.groups.*.source.node' => ['nullable', 'integer', 'min:1'],
 
+            // What Path of Building's Config tab has, kept for the export (PlanConfig holds it to its shape).
+            'sections.*.config' => ['nullable', 'array:inputs,placeholders,modifiers'],
+
             // Per-phase equipment slots: each is a full item (only the items group).
             'sections.*.items.slots' => ['nullable', 'array'],
             'sections.*.items.offSlots' => ['nullable', 'array', 'max:20'],

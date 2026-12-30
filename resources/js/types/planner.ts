@@ -245,7 +245,10 @@ export interface PlanGroup {
     characterLevel?: number | null;
 }
 
-export type PlanSection = Record<SectionKey, PlanGroup>;
+export type PlanSection = Record<SectionKey, PlanGroup> & {
+    /** What Path of Building's Config tab has: the planner shows none of it, an export gives it back. */
+    config?: Record<string, unknown>;
+};
 
 export interface PlanData {
     description: string;

@@ -56,6 +56,8 @@ final class PobPlanMapper
     /** What the import reports of the gems is under, beside the slots. */
     private const string GEMS = 'Gems';
 
+    private const string CONFIG = 'Config';
+
     private const string TREE = 'Passive tree';
 
     private const string BODY_RUNES = 'Runes on the body';
@@ -223,6 +225,12 @@ final class PobPlanMapper
             'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
             'items' => ['slots' => $this->slots($snapshot), 'offSlots' => $this->offSlots($snapshot)],
         ];
+
+        if ($snapshot->config !== null && PlanConfig::isWhole($snapshot->config)) {
+            $section['config'] = $snapshot->config;
+        } elseif ($snapshot->config !== null) {
+            $this->recordDropped(self::CONFIG, ['it has more than a plan can keep']);
+        }
 
         foreach (array_count_values($snapshot->otherAttributeNodes) as $choice => $count) {
             $this->recordDropped(self::TREE, ["{$count} attribute ".Str::plural('passive', $count)." set to {$choice}"]);

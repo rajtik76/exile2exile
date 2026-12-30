@@ -205,7 +205,8 @@ final class PlanSchema
         $sections = [];
 
         foreach ($keepKeys as $key) {
-            $sections[$key] = self::canonicalSection(is_array($rawSections[$key] ?? null) ? $rawSections[$key] : []);
+            $section = is_array($rawSections[$key] ?? null) ? $rawSections[$key] : [];
+            $sections[$key] = self::canonicalSection($section) + array_filter(['config' => PlanConfig::canonical($section['config'] ?? null)]);
         }
 
         return [

@@ -553,3 +553,34 @@ it('keeps each number of a unique\'s line of an older version in its place', fun
 
     expect($texts[0])->toContain($line);
 });
+
+it('gives back what the Config tab of the export had', function () {
+    $config = '<Config activeConfigSet="2"><ConfigSet id="1" title="Other"/><ConfigSet id="2" title="Boss"><Input name="conditionMoving" boolean="true"/><Input name="useFrenzyCharges" boolean="false"/><Input name="multiplierRage" number="30"/><Input name="enemyIsBoss" string="Pinnacle"/><Placeholder name="enemyLevel" number="84.5"/><CustomModifierBlock title="Mine" enabled="false">10% increased Damage
++5 to Strength</CustomModifierBlock></ConfigSet></Config>';
+    $snapshot = (new PobImport)->fromXml("<PathOfBuilding2><Build level=\"90\" className=\"Witch\" ascendClassName=\"None\" />{$config}<Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\" /></Tree><Skills /><Items /></PathOfBuilding2>");
+    $plan = PlanSchema::canonicalize(app()->make(PobPlanMapper::class)->map($snapshot));
+    $code = exportPlan($plan)->code;
+
+    expect($plan['sections'][PlanSchema::SINGLE_KEY]['config'])->toBe([
+        'inputs' => ['conditionMoving' => true, 'useFrenzyCharges' => false, 'multiplierRage' => 30, 'enemyIsBoss' => 'Pinnacle'],
+        'placeholders' => ['enemyLevel' => 84.5],
+        'modifiers' => [['title' => 'Mine', 'enabled' => false, 'text' => "10% increased Damage\n+5 to Strength"]],
+    ])
+        ->and(planOfCode($code)['sections'][PlanSchema::SINGLE_KEY]['config'])->toBe($plan['sections'][PlanSchema::SINGLE_KEY]['config'])
+        ->and($snapshot->notImported())->toBe(['Config set "Other": no imported tree belongs to it']);
+});
+
+it('gives each loadout its own config set only where they differ', function (array $second, array $titles) {
+    $config = static fn (int $rage): array => ['inputs' => ['multiplierRage' => $rage], 'placeholders' => [], 'modifiers' => []];
+    $plan = PlanSchema::blank();
+    $plan['build'] = ['className' => 'Witch', 'ascendId' => null];
+    $plan['tabs'] = [['id' => 'act-1', 'label' => 'Act I', 'kind' => 'base'], ['id' => 'act-2', 'label' => 'Act II', 'kind' => 'base']];
+    $plan['sections'] = ['act-1' => ['config' => $config(10)], 'act-2' => ['config' => $config(...$second)]];
+    $xml = exportedXml(exportPlan(PlanSchema::canonicalize($plan))->code);
+
+    expect(array_map(static fn (SimpleXMLElement $set): string => "{$set['title']} {$set->Input['number']}", iterator_to_array($xml->Config->ConfigSet, false)))->toBe($titles)
+        ->and((int) $xml->Config['activeConfigSet'])->toBe(count($titles));
+})->with([
+    'the same' => [[10], ['Default 10']],
+    'different' => [[20], ['Act I 10', 'Act II 20']],
+]);
