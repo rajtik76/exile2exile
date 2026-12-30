@@ -19,7 +19,7 @@ use App\Pob\ModCatalogue;
  * already-produced result. Lines that don't resolve (unknown wording, out-of-range
  * rolls, a hybrid whose lines don't all fit) are reported back as dropped.
  *
- * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, stats?: list<string>, spawnLevel?: int, scale?: float, taggedScale?: float, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, crafted: bool}
+ * @phpstan-type AffixCandidate array{id: string, type: string, statCount: int, template: string, statTemplates: list<string>, stats?: list<string>, spawnLevel?: int, scale?: float, taggedScale?: float, rolls: list<array{stat: string, min: int, max: int}>, families: list<string>, desecrated?: bool, crafted: bool}
  */
 final readonly class AffixMatcher
 {
@@ -46,9 +46,10 @@ final readonly class AffixMatcher
      * @param  list<array{id: string, positions: list<float>}>  $affixes  the affixes the item names itself, placed first
      * @param  ?string  $base  the item's base by name
      * @param  ?ModMagnitudes  $magnitudes  what raises the rolls the lines show; null where they show them as rolled
+     * @param  list<string>  $desecrated  the lines the item says are of a desecrated affix
      * @return array{stats: list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>, wordedAs: array<string, string>}
      */
-    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null, ?ModMagnitudes $magnitudes = null): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null, ?ModMagnitudes $magnitudes = null, array $desecrated = []): array
     {
         if ($limits['prefix'] + $limits['suffix'] === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines, 'wordedAs' => []];
@@ -63,12 +64,13 @@ final readonly class AffixMatcher
         // crafting, so they must not compete with naturally rolling affixes: the
         // desecrated life+mana hybrid would otherwise steal two adjacent natural lines
         // (the longest match wins). They join as a second pass, only for lines no
-        // natural affix explains.
+        // natural affix explains, but for a line the item says is of a desecrated one.
         $natural = array_values(array_filter(
             $candidates,
             static fn (array $candidate): bool => ! $candidate['crafted'],
         ));
 
+        $marked = $desecrated === [] ? [] : array_values(array_filter($candidates, static fn (array $candidate): bool => $candidate['desecrated'] ?? false));
         $unmatched = [];
 
         // Collect each rendered line's viable affix matches. A line can fit both a prefix
@@ -78,7 +80,8 @@ final readonly class AffixMatcher
         $index = 0;
 
         while ($index < count($lines)) {
-            $options = $this->matchOptions($lines, $index, $natural, $magnitudes)
+            $options = (in_array($lines[$index], $desecrated, true) ? $this->matchOptions($lines, $index, $marked, $magnitudes) : null)
+                ?? $this->matchOptions($lines, $index, $natural, $magnitudes)
                 ?? $this->matchOptions($lines, $index, $candidates, $magnitudes);
 
             if ($options === null) {
@@ -321,6 +324,7 @@ final readonly class AffixMatcher
                     // How many times its rolls the item shows.
                     'scale' => $magnitudes->scaleOf($mod),
                     'taggedScale' => $magnitudes->scaleOf($mod, isTagged: true),
+                    'desecrated' => $tier['desecrated'],
                     'crafted' => $tier['desecrated'] || $tier['essence'] || $tier['genesis'] || $tier['emotion'] || $tier['influence'],
                 ];
             }

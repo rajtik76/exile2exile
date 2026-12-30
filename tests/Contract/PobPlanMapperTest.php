@@ -17,6 +17,7 @@ use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanItemRules;
 use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanSchema;
+use App\Support\Planner\PobExport\PobExporter;
 use App\Support\Planner\PobPlanMapper;
 use App\Support\Planner\ShownItemLines;
 use App\Support\Planner\TreeJewelText;
@@ -1072,3 +1073,53 @@ it('joins the two copies of a granted skill', function (string $skills, array $j
         ['Exsanguinate 20 + Heft + Supercritical + Precision', 'Exsanguinate 20 + Clarity + Vitality + PhysicalMastery @ 26282'],
     ],
 ]);
+
+/** The jewel of an export with the item's text, as the plan has it, and again after an export and an import. */
+function beltStatsTwice(string $text): array
+{
+    $xml = "<PathOfBuilding2><Build level=\"90\" className=\"Witch\" ascendClassName=\"None\" /><Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\" /></Tree><Skills /><Items activeItemSet=\"1\"><Item id=\"1\">{$text}</Item><ItemSet id=\"1\"><Slot name=\"Belt\" itemId=\"1\" /></ItemSet></Items></PathOfBuilding2>";
+    $read = static fn (string $xml): array => PlanSchema::canonicalize(app()->make(PobPlanMapper::class)->map((new PobImport)->fromXml($xml)));
+    $plan = $read($xml);
+    $again = $read((new PobImport)->decode(app(PobExporter::class)->plan('', $plan)->code));
+
+    return array_map(static fn (array $plan): array => $plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['belt']['stats'], [$plan, $again]);
+}
+
+it('shows a line a unique\'s definition lacks with what its Catalyst adds, however often it is exported', function () {
+    $jewel = <<<'TEXT'
+    Rarity: UNIQUE
+    Heart of the Well
+    Diamond
+    Catalyst: Esh's
+    CatalystQuality: 20
+    Item Level: 81
+    Implicits: 0
+    {tags:unveiled_mod,heart_unique_jewel_suffix,speed}{desecrated}{range:1}(1-2)% increased Movement Speed
+    {tags:elemental_damage,unveiled_mod,heart_unique_jewel_prefix,damage,elemental,lightning}{desecrated}{range:1}Gain (9-15)% of Damage as Extra Lightning Damage
+    {tags:chaos_damage,unveiled_mod,heart_unique_jewel_prefix,damage,chaos}{desecrated}{range:0.5}Gain (7-13)% of Damage as Extra Chaos Damage
+    {tags:unveiled_mod,heart_unique_jewel_suffix,attack,speed}{desecrated}{range:1}(2-3)% increased Attack Speed
+    {tags:unveiled_mod,heart_unique_jewel_suffix,damage,critical}{desecrated}{range:0.833333}(6-12)% increased Critical Damage Bonus
+    TEXT;
+
+    foreach (beltStatsTwice($jewel) as $stats) {
+        expect(array_column($stats, 'text'))->toBe(['Gain 18% of Damage as Extra Lightning Damage']);
+    }
+});
+
+it('reads the two lines of a desecrated modifier as one, though the first is worded as another', function () {
+    $jewel = <<<'TEXT'
+    Rarity: RARE
+    Oblivion Creed
+    Sapphire
+    Crafted: true
+    Prefix: {range:1}JewelSpellDamage
+    Prefix: None
+    Item Level: 73
+    Implicits: 0
+    {tags:caster_damage,damage,caster}{prefix}{range:1}(8-12)% increased Spell Damage
+    {tags:caster_damage,defences,unveiled_mod,energy_shield,damage,caster}{prefix}{desecrated}{custom}{range:1}(4-8)% increased Spell Damage
+    {tags:caster_damage,defences,unveiled_mod,energy_shield,damage,caster}{prefix}{desecrated}{custom}{range:0.8}(5-10)% increased maximum Energy Shield
+    TEXT;
+
+    expect(array_column(beltStatsTwice($jewel)[0], 'modId'))->toEqualCanonicalizing(['JewelSpellDamage', 'AbyssModJewelPrefixSpellDamageEnergyShield']);
+});

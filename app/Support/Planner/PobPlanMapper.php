@@ -585,7 +585,7 @@ final class PobPlanMapper
 
                     return [...$stat, ...ModMarks::takeOfLines($marks, explode("\n", $shown))];
                 },
-                $isUnique ? $this->plainTextStats($uniqueMods['unmatched']) : $this->matchMods($item, $rarity, $sockets),
+                $isUnique ? $this->uniqueTexts($item, $uniqueMods['unmatched'], $asRolled, $uniqueRecords) : $this->matchMods($item, $rarity, $sockets),
             ),
             ...$this->plainTextStats($enchants['unmatched']),
         ];
@@ -698,10 +698,12 @@ final class PobPlanMapper
             $item->affixes,
             $item->baseType,
             $this->magnitudes($item, []),
+            self::desecratedLines($item),
         );
 
         $asText = array_map(function (string $line) use ($item, $result): array {
-            $shown = $this->asShown($line, $result['wordedAs'][$line] ?? null, $item);
+            $worded = $result['wordedAs'][$line] ?? null;
+            $shown = $this->asShown($line, $worded === null ? null : $this->mods->resolve($worded), $item);
 
             return [...$this->plainTextStats([$shown])[0], ...($shown === $line ? [] : ['shown' => $line])];
         }, $result['dropped']);
@@ -710,17 +712,54 @@ final class PobPlanMapper
     }
 
     /**
+     * The lines of a unique its definition does not explain, as the item shows them (a fifth
+     * modifier of a Heart of the Well, whose definition has four).
+     *
+     * @param  list<string>  $lines  as rolled
+     * @param  \Closure(string): string  $asRolled
+     * @param  array<string, array<string, mixed>>  $records  the mods of the unique
+     * @return list<array{shown?: string, modId: null, text: string, name: null, type: null, family: null, tier: null, rolls: null, values: list<int|float>}>
+     */
+    private function uniqueTexts(EquippedItem $item, array $lines, \Closure $asRolled, array $records): array
+    {
+        $written = array_combine(array_map($asRolled, $item->mods), $item->mods);
+
+        return array_map(function (string $line) use ($item, $written, $records): array {
+            $original = $written[$line] ?? $line;
+            $template = ModLineText::template($original);
+            $mod = array_find($records, static fn (array $record): bool => in_array($template, array_map(ModLineText::template(...), $record['stats'] ?? []), true));
+            $shown = $this->asShown($original, $mod, $item);
+
+            return [...$this->plainTextStats([$shown])[0], ...($shown === $line ? [] : ['shown' => $line])];
+        }, $lines);
+    }
+
+    /**
+     * The lines the item says are desecrated, but those worded as another of it that is not.
+     *
+     * @return list<string>
+     */
+    private static function desecratedLines(EquippedItem $item): array
+    {
+        return array_map(strval(...), array_keys(array_filter(
+            $item->marks,
+            static fn (array $ofLine): bool => array_all($ofLine, static fn (array $marks): bool => in_array('desecrated', $marks, true)),
+        )));
+    }
+
+    /**
      * A line kept as text as the item shows it, since nothing raises a text later. Raised as
      * Path of Building does it, by the tags and the affix type its text gives the line alone:
      * by the Catalyst where it is tagged, by other modifiers on an item of known rolls. The
      * affix worded so only tells its rolls from the numbers of its wording.
+     *
+     * @param  array<string, mixed>|null  $mod  the affix, null where none is worded so
      */
-    private function asShown(string $line, ?string $modId, EquippedItem $item): string
+    private function asShown(string $line, ?array $mod, EquippedItem $item): string
     {
         $of = in_array($line, $item->unraisedLines(), true) ? $item->lineTags[$line] ?? null : null;
-        $mod = $modId === null || $of === null ? null : $this->mods->resolve($modId);
 
-        if ($mod === null) {
+        if ($mod === null || $of === null) {
             return $line;
         }
 
