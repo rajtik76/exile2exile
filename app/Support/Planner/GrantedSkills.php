@@ -67,6 +67,33 @@ final readonly class GrantedSkills
     }
 
     /**
+     * The groups with the source of each skill that has none and whose is certain, and the
+     * weapon set of a weapon's. Of two copies of a skill, which one is the granted is not known.
+     *
+     * @param  array<array-key, mixed>  $groups
+     * @param  array{className?: ?string, ascendId?: ?string, ...}  $build
+     * @param  array<string, mixed>  $section
+     * @param  list<string>  $types  the kinds of source to give
+     * @return array<array-key, mixed>
+     */
+    public function withCertain(array $groups, array $build, array $section, array $types = SkillSource::TYPES): array
+    {
+        $sources = array_filter($this->certain($build, $section), static fn (array $source): bool => in_array($source['type'], $types, true));
+        $skills = array_map(static fn (mixed $group): ?string => $group['gems'][0]['id'] ?? null, $groups);
+
+        foreach ($skills as $index => $skill) {
+            $source = $sources[$skill ?? ''] ?? null;
+
+            if ($source !== null && ! isset($groups[$index]['source']) && count(array_keys($skills, $skill, true)) === 1) {
+                $set = SkillSource::weaponSet($source);
+                $groups[$index] = [...($set === null ? [] : ['weaponSets' => [$set]]), ...$groups[$index], 'source' => $source];
+            }
+        }
+
+        return $groups;
+    }
+
+    /**
      * The gems of the skills an item grants: by its base, by the mods of its unique, and
      * those its lines name.
      *

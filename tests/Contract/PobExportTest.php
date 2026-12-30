@@ -571,6 +571,29 @@ it('keeps the name and the item level of a jewel in an item', function () {
         ->and(implode("\n", $texts))->toContain("Gale Scar\nSapphire")->toContain('Item Level: 71');
 });
 
+it('leaves the line of a unique\'s sockets where the plan has none', function () {
+    expect(reexported('Helmet', "Rarity: UNIQUE\nThe Bringer of Rain\nDecorated Helm\nImplicits: 0\n799% increased Armour and Evasion")['texts'][0])->toContain('Has 4 Augment Sockets');
+});
+
+it('says what grants a skill the author added to an item\'s', function () {
+    $plan = singlePlan([
+        'items' => ['slots' => ['belt' => ['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => 'Byrnabas'], 'picks' => ['group1' => '2']]]],
+        'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'SkillGemByrnabasTornadoCold', 'level' => 15]]]]],
+    ]);
+    $skill = exportedXml(exportPlan($plan)->code)->Skills->SkillSet->Skill;
+
+    expect((string) $skill['source'])->toStartWith('Item:')->toContain('Byrnabas')
+        ->and((string) $skill['slot'])->toBe('Belt');
+});
+
+it('exports the attribute an author picked over the option imported', function () {
+    $plan = singlePlan(['tree' => ['allocation' => ['allocated' => [2582, 12890], 'attributeChoices' => [2582 => 'str']], 'attributeOptions' => [2582 => 'Damage', 12890 => 'Damage']]]);
+    $override = exportedXml(exportPlan($plan)->code)->Tree->Spec->Overrides->AttributeOverride;
+
+    expect((string) $override['strNodes'])->toBe('2582')
+        ->and(array_map(static fn (SimpleXMLElement $other): string => (string) $other['id'], iterator_to_array($override->other, false)))->toBe(['12890']);
+});
+
 it('keeps the tags of a line the data has no modifier for', function () {
     $tags = '{tags:conquerors_ezomyte_mod,elemental,cold,ailment}';
     $text = static fn (string $line): array => reexported('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nImplicits: 1\n+25% to Cold Resistance\n{$line}");

@@ -11,6 +11,7 @@ use App\Pob\PobExportCode;
 use App\Support\GameEra;
 use App\Support\Markdown\ReferenceText;
 use App\Support\Markdown\RolledMods;
+use App\Support\Planner\GrantedSkills;
 use App\Support\Planner\ItemLines;
 use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanSchema;
@@ -42,6 +43,7 @@ final class PobExporter
         private readonly GameEra $eras,
         private readonly GemLevels $levels,
         private readonly PobSkillGroups $skills,
+        private readonly GrantedSkills $granted,
     ) {}
 
     /**
@@ -74,6 +76,8 @@ final class PobExporter
 
         foreach ($phases as $key => $label) {
             $section = $data['sections'][$key];
+            // The editor does not say which item grants a skill the author adds, as it does of a passive's.
+            $section['gems']['groups'] = $this->granted->withCertain($section['gems']['groups'], $data['build'], $section, ['item']);
             $allocation = TreeAllocation::fromArray($section['tree']['allocation']);
             $this->gemsWithoutLevel += $this->skills->withoutLevel($section['gems']);
 
@@ -89,7 +93,7 @@ final class PobExporter
                 array_keys(array_intersect(PobPlanMapper::SLOT_MAP, $section['items']['offSlots'] ?? [])),
                 $section['config'] ?? null,
                 array_map(static fn (?array $rune): string => RuneCatalog::pobName($rune['id'] ?? 'None'), $section['items']['bodyRunes'] ?? []),
-                array_intersect_key($section['tree']['attributeOptions'] ?? [], array_flip($allocation->allocated)),
+                array_diff_key(array_intersect_key($section['tree']['attributeOptions'] ?? [], array_flip($allocation->allocated)), $allocation->attributeChoices),
                 $section['items']['weaponSet'] ?? 1,
             );
         }

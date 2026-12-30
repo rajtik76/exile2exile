@@ -61,8 +61,13 @@ final readonly class PobItemText
         $enchants = array_map(static fn (string $line): string => "{enchant}{$line}", $this->lines->enchants($item, self::tagged(...)));
         $withLevel = fn (string $line): string => $this->withSkillLevel($line, $item, $characterLevel);
         $implicits = array_map($withLevel, $this->lines->implicits($item, self::tagged(...)));
-        // A real item's sockets are in its `Sockets`, not in a line of its own.
-        $explicits = array_values(preg_grep('/^(?:\{[^}]*\})*Has \d+ Augment Sockets?$/', array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item))), PREG_GREP_INVERT) ?: []);
+        $explicits = array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item)));
+
+        // A real item's sockets are in its `Sockets`; where the plan has none, PoB makes them of the line.
+        if ($item['sockets'] !== []) {
+            $explicits = array_values(array_filter($explicits, static fn (string $line): bool => preg_match('/^(?:\{[^}]*\})*Has \d+ Augment Sockets?$/', $line) !== 1));
+        }
+
         array_push($implicits, ...$this->grantedByBase($item, $base, [...$implicits, ...$explicits], $characterLevel, $skills));
         array_push($implicits, ...$this->grantedByMods($item, $implicits));
         $ofBase = $this->statsOfBase($item, $base);

@@ -27,32 +27,10 @@ final class UpgradeV7ToV8 implements PlanUpgrade
 
         foreach (is_array($data['sections'] ?? null) ? $data['sections'] : [] as $key => $section) {
             if (is_array($section['gems']['groups'] ?? null) && $section['gems']['groups'] !== []) {
-                $data['sections'][$key]['gems']['groups'] = $this->withSources($section['gems']['groups'], app(GrantedSkills::class)->certain($build, $section));
+                $data['sections'][$key]['gems']['groups'] = app(GrantedSkills::class)->withCertain($section['gems']['groups'], $build, $section);
             }
         }
 
         return $data;
-    }
-
-    /**
-     * @param  array<array-key, mixed>  $groups
-     * @param  array<string, Source>  $sources  by the gem of the skill
-     * @return array<array-key, mixed>
-     */
-    private function withSources(array $groups, array $sources): array
-    {
-        $skills = array_map(static fn (mixed $group): ?string => $group['gems'][0]['id'] ?? null, $groups);
-
-        foreach ($skills as $index => $skill) {
-            $source = $sources[$skill ?? ''] ?? null;
-
-            // Of two copies of a skill, which one is the granted is not known.
-            if ($source !== null && count(array_keys($skills, $skill, true)) === 1) {
-                $set = SkillSource::weaponSet($source);
-                $groups[$index] = [...$groups[$index], 'source' => $source, ...($set === null ? [] : ['weaponSets' => [$set]])];
-            }
-        }
-
-        return $groups;
     }
 }
