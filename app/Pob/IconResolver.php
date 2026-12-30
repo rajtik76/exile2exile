@@ -689,6 +689,12 @@ final readonly class IconResolver
         return $skills;
     }
 
+    /** The name of the gem's skill in an item's "Grants Skill" line (see {@see GemCatalog::grantedSkillName}). */
+    public function grantedSkillName(string $gemId): ?string
+    {
+        return $this->gems->grantedSkillName($gemId);
+    }
+
     /** The gem whose skill an item's "Grants Skill" line names (see {@see GemCatalog::skillGemKey}). */
     public function skillGemKey(string $skillName): ?string
     {

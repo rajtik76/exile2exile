@@ -56,6 +56,7 @@ final readonly class PobItemText
         $implicits = array_map($withLevel, $this->lines->implicits($item, self::tagged(...)));
         $explicits = array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item)));
         array_push($implicits, ...$this->grantedByBase($item, $base, [...$implicits, ...$explicits], $characterLevel, $skills));
+        array_push($implicits, ...$this->grantedByMods($item, $implicits));
 
         return implode("\n", [
             ...$this->header($item, $base),
@@ -413,6 +414,35 @@ final readonly class PobItemText
         return $base !== null && $this->icons->skillChoices($base, $item['baseVariant']) !== [] && $this->granted($base, $item['baseVariant'], self::skillsOf($item, $skills)) === []
             ? $base
             : null;
+    }
+
+    /**
+     * The skills an item's modifiers grant, whose own lines do not say their level ("Grants
+     * Skill: Spellslinger", "Trigger Elemental Discharge when you Consume Ignite"): PoB has
+     * the level in a line beside those of its base. A unique's are among its own lines.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  list<string>  $lines  those of its base
+     * @return list<string>
+     */
+    private function grantedByMods(array $item, array $lines): array
+    {
+        if ($item['base']['type'] !== 'base') {
+            return [];
+        }
+
+        $told = array_map($this->icons->skillGemKey(...), self::skillsIn(implode("\n", $lines)));
+        $granted = [];
+
+        foreach (array_diff_key($item['grantedLevels'] ?? [], array_flip(array_filter($told))) as $gem => $level) {
+            $name = $this->icons->grantedSkillName($gem);
+
+            if ($name !== null) {
+                $granted[] = "Grants Skill: Level {$level} {$name}";
+            }
+        }
+
+        return $granted;
     }
 
     /**

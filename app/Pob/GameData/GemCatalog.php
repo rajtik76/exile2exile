@@ -260,6 +260,17 @@ final class GemCatalog
         return count($keys) === 1 ? $keys[0] : null;
     }
 
+    /** The name an item's "Grants Skill" line has of the gem's skill, null where it would not name the gem back. */
+    public function grantedSkillName(string $key): ?string
+    {
+        $gem = $this->skillGemByKey($key);
+
+        return array_find(
+            array_filter([$gem['skillName'] ?? null, $gem['name'] ?? null]),
+            fn (string $name): bool => $this->skillGemKey($name) === $key,
+        );
+    }
+
     /**
      * A gem by its key as an item's skill line draws it (tooltip-core's `TooltipSkillGem`),
      * or null for an unknown gem.
