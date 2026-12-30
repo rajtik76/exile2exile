@@ -27,7 +27,7 @@ import type {
     TooltipItem,
 } from '@poe2-toolkit/tooltip-core';
 import { reportCaught } from '@/lib/errorReport';
-import { itemEnchants } from '@/lib/itemTooltip';
+import { baseRow, itemEnchants } from '@/lib/itemTooltip';
 import { marksOf } from '@/lib/modMarks';
 import { refKey } from '@/lib/planReferences';
 import type {
@@ -607,6 +607,36 @@ export function uniqueRows(
     });
 
     return [...modRows, ...textRows];
+}
+
+/** A base's implicits in the editor, each at its values; with none shown where the item has none. */
+export function implicitRows(
+    item: ItemPlan,
+    reference: PlanReference | undefined,
+): (UniqueRow & { id: string })[] {
+    const ids = baseRow(reference, item.baseVariant ?? null)?.implicits ?? [];
+
+    return ids.flatMap((id) => {
+        const mod = reference?.implicitMods?.[id];
+
+        if (!mod || mod.stats.length === 0) {
+            return [];
+        }
+
+        const stored = item.implicits?.find((rolled) => rolled.id === id);
+        const values = stored?.values ?? mod.rolls.map((roll) => roll.max);
+
+        return [
+            {
+                key: `implicit:${id}`,
+                id,
+                line: plannedLine(mod, values),
+                shown: stored ? shownValues(mod, values) : [],
+                raw: (shown: readonly number[]) =>
+                    rawValues(mod, values, shown),
+            },
+        ];
+    });
 }
 
 /** An item's enchantments in the editor, each at its values; an instilled notable by its name. */

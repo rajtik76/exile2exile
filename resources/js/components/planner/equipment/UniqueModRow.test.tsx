@@ -107,24 +107,60 @@ test('Tab moves on normally once the value is valid', () => {
     expect(event.defaultPrevented).toBe(false);
 });
 
-test('an out-of-range value marks the field invalid, live as it is typed', () => {
+test('an out-of-range value is refused once the author leaves, until it is right', () => {
+    const onValidityChange = vi.fn();
+
     render(
         <UniqueModRow
             id="mod"
             line={line}
             values={[100]}
             onChange={vi.fn()}
+            onValidityChange={onValidityChange}
+        />,
+    );
+
+    const input = screen.getByTitle('Valid range: 80-120') as HTMLInputElement;
+    const type = (value: string) =>
+        fireEvent.change(input, { target: { value } });
+    const refused = () => input.getAttribute('aria-invalid') === 'true';
+
+    // The first digit of "110".
+    type('1');
+    expect(refused()).toBe(false);
+
+    fireEvent.blur(input);
+    expect(refused()).toBe(true);
+    expect(onValidityChange).toHaveBeenLastCalledWith('mod#0', true);
+
+    type('110');
+    expect(refused()).toBe(false);
+    expect(onValidityChange).toHaveBeenLastCalledWith('mod#0', false);
+});
+
+test('a value that is not known may stay out', () => {
+    const onChange = vi.fn();
+
+    render(
+        <UniqueModRow
+            id="mod"
+            line={line}
+            values={[]}
+            onChange={onChange}
             onValidityChange={vi.fn()}
         />,
     );
 
     const input = screen.getByTitle('Valid range: 80-120') as HTMLInputElement;
 
+    fireEvent.blur(input);
+    expect(input.value).toBe('');
     expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(onChange).not.toHaveBeenCalled();
 
-    fireEvent.change(input, { target: { value: '9' } });
-
-    expect(input.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(input, { target: { value: '90' } });
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledWith([90]);
 });
 
 test('a value within range is committed unclamped and marked valid', () => {
@@ -278,6 +314,7 @@ test('the value the item came with is valid past the range, any other such one i
     expect(input.getAttribute('aria-invalid')).not.toBe('true');
 
     fireEvent.change(input, { target: { value: '133' } });
+    fireEvent.blur(input);
     expect(onValidityChange).toHaveBeenLastCalledWith('mod#0', true);
 
     fireEvent.change(input, { target: { value: '132' } });

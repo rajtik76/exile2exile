@@ -87,6 +87,9 @@ const HIDDEN_REASON: Record<string, string> = {
 };
 
 const NO_RULES: readonly OffHandRule[] = [];
+const LIMB_SLOTS = ['arm1', 'arm2', 'leg1', 'leg2'].map(
+    (key) => SCENE_SLOT[key],
+);
 const NO_RUNES: readonly (RuneRef | null)[] = [];
 
 /** The doll with the slots' items on it; no scene until its layout has loaded. */
@@ -239,12 +242,15 @@ export default function PlannerEquipment({
                     ),
                 };
                 // A charm in a slot nothing opens shows there, locked, rather than nowhere.
+                // Nothing opens a limb's: the game shows it with a limb in it, an editor
+                // empty too, to put one in.
                 options.slots = [
                     ...new Set([
                         ...shownSlots(data, equipment, options),
                         ...Object.keys(equipment).filter((id) =>
                             id.startsWith('Charm'),
                         ),
+                        ...(editable ? LIMB_SLOTS : []),
                     ]),
                 ];
 
@@ -273,6 +279,7 @@ export default function PlannerEquipment({
             tattoos,
             bodyRunes,
             activeSet,
+            editable,
         ],
     );
     const { equipment, scene, blockedOffhands } = drawn;
@@ -288,6 +295,14 @@ export default function PlannerEquipment({
         delete next[slotKey];
         onChange?.(next);
         setOpenSlot(null);
+    }
+
+    function slotArt(key: string): string | undefined {
+        const art = layout?.slots.find(
+            ({ id }) => id === SCENE_SLOT[key],
+        )?.itemArt;
+
+        return art && tooltipArtUrl(art.image4k);
     }
 
     function select(target: PaperdollSelection): void {
@@ -622,6 +637,7 @@ export default function PlannerEquipment({
                 >
                     <SlotEditor
                         slot={openDef}
+                        slotArt={slotArt(openDef.key)}
                         item={slots[openSlot] ?? emptyItem()}
                         onChange={(next) => setItem(openSlot, next)}
                         onClear={() => clearSlot(openSlot)}

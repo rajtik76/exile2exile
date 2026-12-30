@@ -120,6 +120,17 @@ export function withUniqueModValues(
     };
 }
 
+/** The item with one of its base's implicits at new values (replacing any prior). */
+export function withImplicitValues(
+    item: ItemPlan,
+    id: string,
+    values: number[],
+): ItemPlan {
+    const others = (item.implicits ?? []).filter((mod) => mod.id !== id);
+
+    return { ...item, implicits: [...others, { id, values }] };
+}
+
 /**
  * The item with one of its modifiers replaced by another. Another tier of the same one keeps
  * the marks of the old: it is still the modifier the author marked.

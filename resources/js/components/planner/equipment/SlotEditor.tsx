@@ -22,6 +22,7 @@ import {
     itemAsJewel,
     jewelAsItem,
     withBasePicked,
+    withImplicitValues,
     withJewel,
     withModMark,
     withModReplaced,
@@ -76,6 +77,7 @@ import {
 } from '@/lib/tooltipData';
 import {
     enchantRows,
+    implicitRows,
     itemReference,
     transformedBases,
     uniqueRows,
@@ -128,7 +130,10 @@ export default function SlotEditor({
     onClear,
     onAbandon = onClear,
     onClose,
+    slotArt,
 }: {
+    /** The picture the game shows in the slot in place of any item's (a limb's). */
+    slotArt?: string;
     slot: SlotDef;
     item: ItemPlan;
     /** What is wrong with the item where it goes, beside its own errors. */
@@ -214,6 +219,7 @@ export default function SlotEditor({
         limits.magicAffixes,
     );
     const rarityColor = RARITY_COLOR[rarity];
+    const art = slotArt ?? reference?.icon;
     const isUnique = item.base?.type === 'unique';
     const maxSockets = limits.sockets;
     // Its jewel sockets: a unique's own (Tabula Rasa's six), a Bejewelled base's, those an
@@ -232,10 +238,14 @@ export default function SlotEditor({
     // Author modifiers apply to any non-unique base (a unique carries its own), as many
     // as its highest rarity takes (item-core's `affixLimits`: a Dusk Amulet 4 prefixes
     // and 2 suffixes, a flask or a charm 1 + 1).
-    const showMods = !!item.base && !isUnique;
+    const onlyNormal =
+        limits.rarities?.length === 1 && limits.rarities[0] === 'normal';
+    const showMods =
+        !!item.base && !isUnique && (!onlyNormal || item.stats.length > 0);
     const affixCaps = limits.affixes;
     const modCounts = countModTypes(item.stats);
 
+    const rolledImplicits = isUnique ? [] : implicitRows(item, reference);
     // The implicits of the row of its base's name it is, the base's own without one.
     const rowImplicits = baseRow(
         reference,
@@ -534,11 +544,8 @@ export default function SlotEditor({
                     }}
                 >
                     <div className="sticky top-0 flex h-full max-h-dvh items-center justify-center p-6">
-                        {reference?.icon ? (
-                            <ItemArt
-                                key={reference.icon}
-                                src={reference.icon}
-                            />
+                        {reference?.icon && art ? (
+                            <ItemArt key={art} src={art} />
                         ) : (
                             <span className="flex flex-col items-center gap-2 px-3 text-center">
                                 <span
@@ -572,9 +579,9 @@ export default function SlotEditor({
                     {/* On a phone, where the form is one long scroll, the head and the foot
                         stay in reach. */}
                     <div className="z-20 flex items-center gap-3 px-4 pt-5 pb-2 max-sm:sticky max-sm:top-0 max-sm:bg-ink sm:pt-6 sm:pr-8 sm:pl-3.5">
-                        {reference?.icon && (
+                        {reference?.icon && art && (
                             <img
-                                src={reference.icon}
+                                src={art}
                                 alt=""
                                 className="size-10 shrink-0 object-contain sm:hidden"
                             />
@@ -719,20 +726,25 @@ export default function SlotEditor({
                                 )}
                             {!slot.basesOnly && (
                                 <div className="mt-5 flex flex-wrap items-end gap-x-[26px] gap-y-3">
-                                    <label className="min-w-0 flex-1 basis-full sm:basis-52">
-                                        <span className={FIELD_LABEL}>
-                                            Name
-                                        </span>
-                                        <TextInput
-                                            value={item.name}
-                                            onChange={(event) =>
-                                                setName(event.target.value)
-                                            }
-                                            maxLength={MAX_ITEM_NAME_LENGTH}
-                                            placeholder="Optional custom name…"
-                                            className="text-[20px]"
-                                        />
-                                    </label>
+                                    {(!onlyNormal ||
+                                        !['', reference?.name].includes(
+                                            item.name,
+                                        )) && (
+                                        <label className="min-w-0 flex-1 basis-full sm:basis-52">
+                                            <span className={FIELD_LABEL}>
+                                                Name
+                                            </span>
+                                            <TextInput
+                                                value={item.name}
+                                                onChange={(event) =>
+                                                    setName(event.target.value)
+                                                }
+                                                maxLength={MAX_ITEM_NAME_LENGTH}
+                                                placeholder="Optional custom name…"
+                                                className="text-[20px]"
+                                            />
+                                        </label>
+                                    )}
                                     <label className="w-20 shrink-0">
                                         <span className={FIELD_LABEL}>
                                             Item level
@@ -743,7 +755,12 @@ export default function SlotEditor({
                                             className={FIELD_INPUT}
                                         />
                                     </label>
-                                    {PROP_FIELDS.map((field) => (
+                                    {PROP_FIELDS.filter(
+                                        ({ key }) =>
+                                            key !== 'quality' ||
+                                            maxQuality > 0 ||
+                                            item.props.quality > 0,
+                                    ).map((field) => (
                                         <label
                                             key={field.key}
                                             className="w-[70px] shrink-0"
@@ -823,14 +840,19 @@ export default function SlotEditor({
                                                 }
                                             />
                                         )}
-                                        <FlagToggle
-                                            label="Mirrored"
-                                            color={MIRRORED_COLOR}
-                                            active={item.mirrored ?? false}
-                                            onToggle={(mirrored) =>
-                                                commit({ ...item, mirrored })
-                                            }
-                                        />
+                                        {(!onlyNormal || item.mirrored) && (
+                                            <FlagToggle
+                                                label="Mirrored"
+                                                color={MIRRORED_COLOR}
+                                                active={item.mirrored ?? false}
+                                                onToggle={(mirrored) =>
+                                                    commit({
+                                                        ...item,
+                                                        mirrored,
+                                                    })
+                                                }
+                                            />
+                                        )}
                                         {isUnique && (
                                             <FlagToggle
                                                 label="Foil"
@@ -845,55 +867,63 @@ export default function SlotEditor({
                                 </div>
                             )}
 
-                            {!isUnique && item.base && (
-                                <div className="mt-4 flex items-center gap-2">
-                                    <p className={`${FIELD_LABEL} pr-1`}>
-                                        Rarity
-                                    </p>
-                                    <div className="flex gap-1">
-                                        {AFFIX_RARITIES.map((option) => {
-                                            const below =
-                                                AFFIX_RARITIES.indexOf(option) <
-                                                AFFIX_RARITIES.indexOf(
-                                                    neededRarity as (typeof AFFIX_RARITIES)[number],
-                                                );
-                                            const notOnBase =
-                                                limits.rarities !== null &&
-                                                !limits.rarities.includes(
-                                                    option,
-                                                );
+                            {!isUnique &&
+                                item.base &&
+                                (!onlyNormal || rarity !== 'normal') && (
+                                    <div className="mt-4 flex items-center gap-2">
+                                        <p className={`${FIELD_LABEL} pr-1`}>
+                                            Rarity
+                                        </p>
+                                        <div className="flex gap-1">
+                                            {AFFIX_RARITIES.map((option) => {
+                                                const below =
+                                                    AFFIX_RARITIES.indexOf(
+                                                        option,
+                                                    ) <
+                                                    AFFIX_RARITIES.indexOf(
+                                                        neededRarity as (typeof AFFIX_RARITIES)[number],
+                                                    );
+                                                const notOnBase =
+                                                    limits.rarities !== null &&
+                                                    !limits.rarities.includes(
+                                                        option,
+                                                    );
 
-                                            return (
-                                                <FlagToggle
-                                                    key={option}
-                                                    label={
-                                                        option[0].toUpperCase() +
-                                                        option.slice(1)
-                                                    }
-                                                    color={RARITY_COLOR[option]}
-                                                    active={rarity === option}
-                                                    disabled={
-                                                        below || notOnBase
-                                                    }
-                                                    title={
-                                                        below
-                                                            ? 'Its modifiers need a higher rarity'
-                                                            : notOnBase
-                                                              ? 'This base cannot be this rarity'
-                                                              : undefined
-                                                    }
-                                                    onToggle={() =>
-                                                        commit({
-                                                            ...item,
-                                                            rarity: option,
-                                                        })
-                                                    }
-                                                />
-                                            );
-                                        })}
+                                                return (
+                                                    <FlagToggle
+                                                        key={option}
+                                                        label={
+                                                            option[0].toUpperCase() +
+                                                            option.slice(1)
+                                                        }
+                                                        color={
+                                                            RARITY_COLOR[option]
+                                                        }
+                                                        active={
+                                                            rarity === option
+                                                        }
+                                                        disabled={
+                                                            below || notOnBase
+                                                        }
+                                                        title={
+                                                            below
+                                                                ? 'Its modifiers need a higher rarity'
+                                                                : notOnBase
+                                                                  ? 'This base cannot be this rarity'
+                                                                  : undefined
+                                                        }
+                                                        onToggle={() =>
+                                                            commit({
+                                                                ...item,
+                                                                rarity: option,
+                                                            })
+                                                        }
+                                                    />
+                                                );
+                                            })}
+                                        </div>
                                     </div>
-                                </div>
-                            )}
+                                )}
 
                             {isUnique && wornBases.length > 0 && (
                                 <label className="mt-4 flex min-w-0 flex-col">
@@ -1017,18 +1047,39 @@ export default function SlotEditor({
                                     </EditorSection>
                                 </>
                             )}
+                        </fieldset>
 
-                            {/* A base's own fixed implicit lines are read-only GGPK data - a
-                            unique's implicits/mods below are its own, editable, synced
-                            values instead (see UniqueModRow). */}
-                            {!isUnique && implicits.length > 0 && (
-                                <>
-                                    <EditorSection
-                                        label="Implicit"
-                                        defaultOpen={wide}
-                                    >
-                                        <div className="flex flex-col gap-0.5">
-                                            {implicits.map((line, index) => (
+                        {/* A base's own implicits: their mods are fixed, the values
+                            rolled are the item's. Read-only lines on an era's data without them. */}
+                        {!isUnique && implicits.length > 0 && (
+                            <>
+                                <EditorSection
+                                    label="Implicit"
+                                    defaultOpen={wide || onlyNormal}
+                                >
+                                    <div className="flex flex-col gap-0.5">
+                                        {rolledImplicits.map((row) => (
+                                            <UniqueModRow
+                                                key={row.key}
+                                                id={row.key}
+                                                line={row.line}
+                                                values={row.shown}
+                                                onChange={(shown) =>
+                                                    commit(
+                                                        withImplicitValues(
+                                                            item,
+                                                            row.id,
+                                                            row.raw(shown),
+                                                        ),
+                                                    )
+                                                }
+                                                onValidityChange={
+                                                    reportUniqueModValidity
+                                                }
+                                            />
+                                        ))}
+                                        {rolledImplicits.length === 0 &&
+                                            implicits.map((line, index) => (
                                                 <p
                                                     key={index}
                                                     className="mod-line whitespace-pre-line"
@@ -1036,11 +1087,10 @@ export default function SlotEditor({
                                                     {line}
                                                 </p>
                                             ))}
-                                        </div>
-                                    </EditorSection>
-                                </>
-                            )}
-                        </fieldset>
+                                    </div>
+                                </EditorSection>
+                            </>
+                        )}
 
                         {(enchants.length > 0 || takesEnchants) && (
                             <>

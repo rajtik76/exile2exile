@@ -35,6 +35,7 @@ vi.mock('@/lib/tooltipData', async (original) => ({
         }),
     loadInstilledPassives: () =>
         Promise.resolve([{ skill: 11184, name: 'Beef', stats: ['Beefy'] }]),
+    useBones: () => null,
     useQualityTypes: () => ({
         JewelleryQualityMana: {
             name: 'Quality (Mana Modifiers)',
@@ -181,6 +182,31 @@ const references: ReferenceMap = {
     },
 };
 
+/** A base only ever normal, with one implicit that rolls: a Transcendent limb. */
+const LIMB = baseReference('Sturdy Leg', {
+    itemClass: 'IncursionLeg',
+    inventoryType: 'IncursionLeg',
+    rarities: [],
+    maxQuality: 0,
+    qualityCap: 0,
+    maxSockets: 0,
+    socketCap: 0,
+});
+references[refKey('base', 'Sturdy Leg')] = {
+    ...LIMB,
+    implicits: ['(15-25)% increased Stun Threshold'],
+    item: { ...LIMB.item!, implicits: ['IncursionLeg3'] },
+    implicitMods: {
+        IncursionLeg3: {
+            name: null,
+            generationType: 'Unique',
+            level: 1,
+            stats: ['(15-25)% increased Stun Threshold'],
+            rolls: [{ stat: 'stun_threshold_+%', min: 15, max: 25 }],
+        },
+    },
+};
+
 function itemWith(overrides: Partial<ItemPlan> = {}): ItemPlan {
     return {
         rarity: 'unique',
@@ -237,6 +263,7 @@ test('an invalid unique-mod value disables Done and locks both fieldsets', () =>
 
     const input = screen.getByTitle('Valid range: 80-120') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '9' } });
+    fireEvent.blur(input);
 
     expect(screen.getByText('Done').closest('button')?.disabled).toBe(true);
 
@@ -315,6 +342,7 @@ test('closing (✕) with an invalid value on a freshly opened empty slot clears 
 
     const input = screen.getByTitle('Valid range: 80-120') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '9' } });
+    fireEvent.blur(input);
     fireEvent.click(screen.getByTitle('Close editor'));
 
     expect(onClear).toHaveBeenCalled();
@@ -752,4 +780,38 @@ test('a modifier can be marked as fractured', () => {
         text: 'A line',
         fractured: true,
     });
+});
+
+test('a limb has the value of its implicit to give, and nothing it cannot have', () => {
+    const onChange = vi.fn();
+
+    renderEditor(
+        itemWith({
+            rarity: 'normal',
+            base: { type: 'base', id: 'Sturdy Leg' },
+            uniqueMods: [],
+        }),
+        { onChange },
+    );
+
+    for (const absent of ['Rare', 'Quality', 'Name', 'Mirrored']) {
+        expect(screen.queryByText(absent)).toBeNull();
+    }
+
+    expect(screen.queryByText('Add modifier')).toBeNull();
+    expect(screen.getByText('Done').closest('button')?.disabled).toBe(false);
+
+    const input = screen.getByTitle('Valid range: 15-25');
+
+    // Never in what a bad value locks: it could not be put right.
+    expect(input.closest('fieldset')).toBeNull();
+
+    fireEvent.change(input, { target: { value: '18' } });
+    fireEvent.blur(input);
+
+    expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+            implicits: [{ id: 'IncursionLeg3', values: [18] }],
+        }),
+    );
 });

@@ -669,7 +669,8 @@ export function itemLimits(
             : sockets,
         jewels: jewelSocketLimit(data, instance),
         quality: qualityLimit(data, instance),
-        rarities: base.rarities,
+        // A base no rarity is listed for (a Transcendent limb) is only ever normal.
+        rarities: base.rarities?.length === 0 ? ['normal'] : base.rarities,
         affixes: affixLimits(
             data,
             instance,

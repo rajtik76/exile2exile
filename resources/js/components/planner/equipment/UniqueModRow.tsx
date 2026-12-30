@@ -14,7 +14,8 @@ import { cn } from '@/lib/utils';
  *
  * Free-typed via local state, not clamped as the author types - the field never rewrites
  * what was typed, it only judges it: out of range (or not a number at all) turns the field
- * red and shows the allowed range, both live as they type and once they try to leave. A bad
+ * red and shows the allowed range once they try to leave, not while the first digit of a good
+ * number is typed, and until it is right. A bad
  * value never leaves this field at all: Tab is intercepted outright (its default action -
  * moving focus - is prevented before it happens, so there is no flicker to another field),
  * and a blur from anywhere else (a mouse click elsewhere) is refocused synchronously, inside
@@ -31,16 +32,16 @@ function UniqueModValueInput({
     onChange,
     onValidityChange,
 }: {
-    value: number;
+    /** Undefined while the item has none, which the field may stay without. */
+    value: number | undefined;
     min: number;
     max: number;
     onChange: (value: number) => void;
-    /** Reported on every change, live - lets the editor lock every other control (Done,
-     *  sockets, Corrupted, the base picker's Change) while this field holds a value that
-     *  was typed but never actually committed. */
+    /** Lets the editor lock every other control (Done, sockets, Corrupted, the base picker's
+     *  Change) from when the author tries to leave this field with a bad value until it is right. */
     onValidityChange: (invalid: boolean) => void;
 }) {
-    const [text, setText] = useState(String(value));
+    const [text, setText] = useState(String(value ?? ''));
     const [prevValue, setPrevValue] = useState(value);
 
     // Stay in sync when the value changes from outside this input (e.g. a fresh import, or
@@ -49,29 +50,37 @@ function UniqueModValueInput({
     // text, without first painting the stale one.
     if (value !== prevValue) {
         setPrevValue(value);
-        setText(String(value));
+        setText(String(value ?? ''));
     }
 
     const parsed = text.trim() === '' ? NaN : Number(text);
     // The value the item came with stands, wherever it is: a real item's may be past the
     // range (rolled before a patch, changed by a corruption).
+    const isUnset = value === undefined && text.trim() === '';
     const invalid =
-        Number.isNaN(parsed) ||
-        (parsed !== value && (parsed < min || parsed > max));
+        !isUnset &&
+        (Number.isNaN(parsed) ||
+            (parsed !== value && (parsed < min || parsed > max)));
 
-    // Live, not just on blur - the lock (Done disabled, sockets/Corrupted/Change frozen)
-    // must engage the instant the field goes bad, not only once the author tries to leave.
-    // Deliberately keyed on `invalid` alone: `onValidityChange` is a fresh closure every
-    // parent render, and including it would re-fire this on every keystroke elsewhere.
+    const [isJudged, setIsJudged] = useState(false);
+    const isRefused = invalid && isJudged;
+
+    if (isJudged && !invalid) {
+        setIsJudged(false);
+    }
+
+    // Keyed on `isRefused` alone: `onValidityChange` is a fresh closure every parent
+    // render, and including it would re-fire this on every keystroke elsewhere.
     useEffect(() => {
-        onValidityChange(invalid);
+        onValidityChange(isRefused);
 
         return () => onValidityChange(false);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [invalid]);
+    }, [isRefused]);
 
     function commit(event: FocusEvent<HTMLInputElement>): void {
         if (invalid) {
+            setIsJudged(true);
             // Synchronous, inside the blur handler itself - the DOM allows refocusing
             // here before the browser commits the focus change, so it never paints the
             // intermediate "focus moved away" frame a deferred refocus would flicker.
@@ -80,7 +89,7 @@ function UniqueModValueInput({
             return;
         }
 
-        if (parsed !== value) {
+        if (!isUnset && parsed !== value) {
             onChange(parsed);
         }
     }
@@ -91,7 +100,7 @@ function UniqueModValueInput({
                 type="text"
                 inputMode="decimal"
                 value={text}
-                aria-invalid={invalid}
+                aria-invalid={isRefused}
                 title={`Valid range: ${min}-${max}`}
                 onChange={(event) =>
                     setText(event.target.value.replace(/[^0-9.-]/g, ''))
@@ -104,18 +113,21 @@ function UniqueModValueInput({
                         // Stop focus from ever leaving in the first place - no blur/flicker
                         // at all for the most common way to move on (keyboard navigation).
                         event.preventDefault();
+                        setIsJudged(true);
                     }
                 }}
                 className={cn(
                     INPUT_CLASS,
                     'inline-block w-12 border-ember-400 px-1 py-0 text-center text-[18px]',
-                    invalid && 'field-line-bad text-blood-lit',
+                    isRefused && 'field-line-bad text-blood-lit',
                 )}
             />
             <span
                 className="pl-text-sm"
                 style={{
-                    color: invalid ? 'var(--pl-danger-lit)' : 'var(--pl-faint)',
+                    color: isRefused
+                        ? 'var(--pl-danger-lit)'
+                        : 'var(--pl-faint)',
                 }}
             >
                 {min}–{max}
@@ -140,14 +152,14 @@ export default function UniqueModRow({
     /** What the row's validity is reported under: its mod's id, or its text's. */
     id: string;
     line: UniqueModLine;
-    /** One value per range of `line`, as it shows them. */
+    /** One value per range of `line`, as it shows them; empty for one whose values are not known. */
     values: number[];
     onChange: (values: number[]) => void;
-    /** Reported per roll (`${id}#${rollIndex}`), live - see UniqueModValueInput. */
+    /** Reported per roll (`${id}#${rollIndex}`) - see UniqueModValueInput. */
     onValidityChange: (id: string, invalid: boolean) => void;
 }) {
     function setValue(rollIndex: number, value: number): void {
-        const next = [...values];
+        const next = line.rolls.map((roll, index) => values[index] ?? roll.min);
         next[rollIndex] = value;
         onChange(next);
     }
@@ -168,7 +180,11 @@ export default function UniqueModRow({
                 ) : (
                     <UniqueModValueInput
                         key={tokenIndex}
-                        value={values[token.rollIndex] ?? token.min}
+                        value={
+                            values.length === 0
+                                ? undefined
+                                : (values[token.rollIndex] ?? token.min)
+                        }
                         min={token.min}
                         max={token.max}
                         onChange={(next) => setValue(token.rollIndex, next)}
