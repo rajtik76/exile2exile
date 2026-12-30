@@ -5,7 +5,7 @@ export default function Privacy() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Privacy Policy" updated="2026-12-29">
+        <LegalPage backdrop title="Privacy Policy" updated="2026-12-30">
             <LegalSection heading="The short version">
                 <p>
                     {appName} is a free, fan-made tool with no accounts. I

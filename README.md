@@ -35,7 +35,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
   into a slot. It goes in only if every line was read and the game allows such
   an item; otherwise the planner says what does not fit.
 - **Skills** - skill gems with their supports, level, quality and corruption,
-  next to the skills granted by items and the ascendancy.
+  next to the skills granted by items and the ascendancy, each with what grants it
+  and the weapon sets it is used with.
 - **Priorities** - mark which gear to get first and which notables to take first.
 - **Notes** - Markdown with gem, rune and unique references that show the game's
   tooltip.
@@ -57,8 +58,11 @@ The whole build in one guide: gear, skills, passive tree and notes.
 
 Paste a Path of Building 2 export code or a [pobb.in](https://pobb.in) link. The
 build planner takes over the gear, gems, tree and quest rewards and lists what it
-had no place for. Every loadout of the export becomes a phase, paired as Path of
-Building pairs them: by the same name or the same `{1}` mark. The tree page takes just the tree and its jewels.
+had no place for. What it cannot show or edit yet, such as Path of Building's Config
+or the runes on the body, it keeps for the export. The code itself is stored with the
+saved build, for me to look into problems, and is never sent to the browser. Every loadout of the export becomes a phase, paired as Path of
+Building pairs them: by the same name or the same `{1}` mark. The tree page takes just the
+tree and its jewels.
 
 ### Path of Building export
 
