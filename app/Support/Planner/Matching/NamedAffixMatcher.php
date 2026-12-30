@@ -6,6 +6,7 @@ namespace App\Support\Planner\Matching;
 
 use App\Pob\Data\EquippedItem;
 use App\Pob\ModCatalogue;
+use App\Pob\Sanctified;
 
 /**
  * Places the affixes an item names by id (Path of Building's "Prefix: " and "Suffix: "
@@ -31,9 +32,10 @@ final readonly class NamedAffixMatcher
      * @param  list<array{id: string, positions: list<float>}>  $affixes
      * @param  list<string>  $allowed  the ids of the affixes that go on the item
      * @param  array{prefix: int, suffix: int, total?: int}  $limits  the most prefixes and suffixes it takes
+     * @param  bool  $sanctified  whether its values go as far as sanctifying takes them
      * @return array{MatchContext, list<string>} the item with its named affixes on, and the lines left
      */
-    public function place(array $lines, array $affixes, array $allowed, array $limits): array
+    public function place(array $lines, array $affixes, array $allowed, array $limits, bool $sanctified = false): array
     {
         $context = new MatchContext;
         $allowed = array_flip($allowed);
@@ -49,7 +51,7 @@ final readonly class NamedAffixMatcher
                 continue;
             }
 
-            $match = $this->closest($lines, $mod['stats'], $mod['rolls'], $affix['positions']);
+            $match = $this->closest($lines, $mod['stats'], $mod['rolls'], $affix['positions'], $sanctified);
 
             if ($match === null) {
                 continue;
@@ -77,13 +79,13 @@ final readonly class NamedAffixMatcher
      * @param  list<float>  $positions
      * @return array{lines: list<int>, values: list<int|float>}|null
      */
-    private function closest(array $lines, array $stats, array $rolls, array $positions): ?array
+    private function closest(array $lines, array $stats, array $rolls, array $positions, bool $sanctified): ?array
     {
         $best = null;
 
         foreach ($this->arrangements($lines, array_map(ModLineText::template(...), $stats)) as $arrangement) {
             $shown = ModLineText::rolledNumbers(implode("\n", array_map(static fn (int $line): string => $lines[$line], $arrangement)), $stats, count($rolls));
-            $values = AffixMatcher::canonicalValues($rolls, $shown);
+            $values = AffixMatcher::canonicalValues($rolls, $shown) ?? ($sanctified ? AffixMatcher::canonicalValues(Sanctified::rolls($rolls), $shown) : null);
 
             if ($values === null) {
                 continue;

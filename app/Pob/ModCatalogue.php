@@ -364,9 +364,10 @@ final class ModCatalogue
      * @param  list<array{stat: string, min: int|float, max: int|float}>  $implicitRolls  its base's implicits' rolls (see {@see affixLimits})
      * @param  ?string  $base  the base's name, which some sources go by (a Liquid Emotion's jewels); null = lenient
      * @param  ?int  $itemLevel  the item's level, which the bones that may desecrate it depend on; null = any bone
+     * @param  bool  $sanctified  whether its values go as far as sanctifying takes them
      * @return list<string>
      */
-    public function modErrors(string $rarity, array $stats, int|string|null $modDomain = null, array $baseTags = [], ?string $itemClass = null, array $augmentTags = [], bool $corrupted = false, array $implicitRolls = [], ?int $itemLevel = null, ?string $base = null): array
+    public function modErrors(string $rarity, array $stats, int|string|null $modDomain = null, array $baseTags = [], ?string $itemClass = null, array $augmentTags = [], bool $corrupted = false, array $implicitRolls = [], ?int $itemLevel = null, ?string $base = null, bool $sanctified = false): array
     {
         if ($rarity === 'unique' || $stats === []) {
             return [];
@@ -398,7 +399,7 @@ final class ModCatalogue
 
             $values = is_array($stat['values'] ?? null) ? array_values($stat['values']) : [];
 
-            if (! self::valuesInRange($mod['rolls'], $values)) {
+            if (! self::valuesInRange($sanctified ? Sanctified::rolls($mod['rolls']) : $mod['rolls'], $values)) {
                 $errors[] = "A modifier's value is outside its tier's range.";
             }
 
@@ -639,11 +640,11 @@ final class ModCatalogue
      * @param  list<mixed>  $values
      * @return list<mixed>
      */
-    public function fitValues(string $modId, array $values): array
+    public function fitValues(string $modId, array $values, bool $sanctified = false): array
     {
         $rolls = $this->index()[$modId]['rolls'] ?? null;
 
-        if ($rolls === null || count($rolls) !== count($values)) {
+        if ($rolls === null || count($rolls) !== count($values) || ($sanctified && self::valuesInRange(Sanctified::rolls($rolls), $values))) {
             return $values;
         }
 

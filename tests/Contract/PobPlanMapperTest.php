@@ -1129,3 +1129,15 @@ test('an imported skill without a gem is known by its name', function () {
 
     expect(array_column($groups[0]['gems'], 'id'))->toBe(['SkillGemTriggeredElementalDischargeOnConsumeIgnite', 'SupportGemHeft']);
 });
+
+it('reads an affix of a sanctified item past its range as the one the export names', function (bool $sanctified, array $expected) {
+    $ring = "Rarity: RARE\nSoul Grasp\nMnemonic Ring\nCrafted: true\nPrefix: {range:-0.857}IncreasedMana11\nItem Level: 82\nImplicits: 0\n{tags:resource,mana}{prefix}+138 to maximum Mana".($sanctified ? "\nSanctified" : '');
+    [$stats, $again] = beltStatsTwice($ring);
+
+    expect(array_map(static fn (array $stat): array => [$stat['modId'], $stat['values']], $stats))->toBe($expected)
+        ->and($again)->toBe($stats)
+        ->and(app(PlanItemRules::class)->errors('ring1', ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Mnemonic Ring'], 'sanctified' => $sanctified, 'itemLevel' => 82, 'stats' => $stats]))->toBe([]);
+})->with([
+    'sanctified' => [true, [['IncreasedMana11', [138]]]],
+    'not' => [false, [['IncreasedMana10', [138]]]],
+]);

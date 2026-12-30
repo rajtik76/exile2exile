@@ -710,6 +710,7 @@ final class PobPlanMapper
             $item->baseType,
             $this->magnitudes($item, []),
             self::desecratedLines($item),
+            $item->sanctified,
         );
 
         $asText = array_map(function (string $line) use ($item, $result): array {

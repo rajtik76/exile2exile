@@ -47,9 +47,10 @@ final readonly class AffixMatcher
      * @param  ?string  $base  the item's base by name
      * @param  ?ModMagnitudes  $magnitudes  what raises the rolls the lines show; null where they show them as rolled
      * @param  list<string>  $desecrated  the lines the item says are of a desecrated affix
+     * @param  bool  $sanctified  whether the values of the affixes it names go as far as sanctifying takes them
      * @return array{stats: list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>, dropped: list<string>, wordedAs: array<string, string>}
      */
-    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null, ?ModMagnitudes $magnitudes = null, array $desecrated = []): array
+    public function match(array $lines, int|string|null $domain, array $tags, ?string $itemClass, array $limits, array $augmentTags = [], ?string $rarity = null, ?int $itemLevel = null, array $affixes = [], ?string $base = null, ?ModMagnitudes $magnitudes = null, array $desecrated = [], bool $sanctified = false): array
     {
         if ($limits['prefix'] + $limits['suffix'] === 0 || $domain === null || $tags === []) {
             return ['stats' => [], 'dropped' => $lines, 'wordedAs' => []];
@@ -58,7 +59,7 @@ final readonly class AffixMatcher
         $magnitudes ??= ModMagnitudes::none();
         $candidates = $this->candidates($domain, $tags, $itemClass, $augmentTags, $rarity, $base, $magnitudes);
         $limits = $this->raisedLimits($limits, $lines, $candidates);
-        [$placed, $lines] = $this->named->place($lines, $affixes, array_column($candidates, 'id'), $limits);
+        [$placed, $lines] = $this->named->place($lines, $affixes, array_column($candidates, 'id'), $limits, $sanctified);
 
         // Desecrated, essence and genesis-tree affixes reach a base only through
         // crafting, so they must not compete with naturally rolling affixes: the

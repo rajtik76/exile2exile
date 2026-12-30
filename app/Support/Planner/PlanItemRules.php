@@ -133,7 +133,7 @@ final readonly class PlanItemRules
     {
         foreach (is_array($item['stats'] ?? null) ? $item['stats'] : [] as $key => $stat) {
             if (is_array($stat) && is_string($stat['modId'] ?? null) && is_array($stat['values'] ?? null)) {
-                $item['stats'][$key]['values'] = $this->catalogue->fitValues($stat['modId'], array_values($stat['values']));
+                $item['stats'][$key]['values'] = $this->catalogue->fitValues($stat['modId'], array_values($stat['values']), ($item['sanctified'] ?? false) === true);
             }
         }
 
@@ -171,6 +171,7 @@ final readonly class PlanItemRules
                 $this->baseImplicitRolls($item),
                 is_numeric($item['itemLevel'] ?? null) ? (int) $item['itemLevel'] : null,
                 ($base['type'] ?? null) === 'base' && is_string($base['id'] ?? null) ? $base['id'] : null,
+                ($item['sanctified'] ?? false) === true,
             ),
             ...$this->uniqueModErrors($item),
             ...$this->jewelErrors($item),

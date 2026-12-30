@@ -226,7 +226,7 @@ final class PlanConversion
                 continue;
             }
 
-            if (! $this->fits($baseId, $rarity, [...$stats, $converted['stat']], PlanItemSchema::runeNames($item), ($item['corrupted'] ?? false) === true, is_int($item['itemLevel'] ?? null) ? $item['itemLevel'] : null)) {
+            if (! $this->fits($baseId, $rarity, [...$stats, $converted['stat']], PlanItemSchema::runeNames($item), ($item['corrupted'] ?? false) === true, is_int($item['itemLevel'] ?? null) ? $item['itemLevel'] : null, ($item['sanctified'] ?? false) === true)) {
                 $this->drop('mod', is_string($stat['text'] ?? null) ? $stat['text'] : '', $phase);
 
                 continue;
@@ -352,7 +352,7 @@ final class PlanConversion
      * @param  list<array<string, mixed>>  $stats
      * @param  list<string>  $runes  the runes in its sockets, which give it tags
      */
-    private function fits(?string $id, string $rarity, array $stats, array $runes = [], bool $corrupted = false, ?int $itemLevel = null): bool
+    private function fits(?string $id, string $rarity, array $stats, array $runes = [], bool $corrupted = false, ?int $itemLevel = null, bool $sanctified = false): bool
     {
         if ($id === null) {
             return true;
@@ -369,6 +369,7 @@ final class PlanConversion
             $this->icons->itemImplicitRolls($id, $runes),
             $itemLevel,
             $id,
+            $sanctified,
         ) === [];
     }
 
