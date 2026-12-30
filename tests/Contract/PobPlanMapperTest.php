@@ -955,6 +955,26 @@ test('converting a build leaves out a granted skill the live base does not offer
         ->and(array_column($converted['report']['removed'], 'name'))->toBe(['Grants Skill: Herald of Ash']);
 });
 
+test('converting a build whose skill is gone does not take the support after it for the one granted', function (array $gems, array $kept) {
+    [$icons, $catalogue] = [new IconResolver, new ModCatalogue];
+    $data = PlanSchema::blank();
+    $data['sections']['act-1']['gems']['groups'] = [[
+        'gems' => array_map(static fn (string $id): array => ['type' => 'gem', 'id' => $id], $gems),
+        'source' => ['type' => 'item', 'slot' => 'helmet'],
+        'main' => true,
+        'mainSkill' => 2,
+    ]];
+    $from = new ArchivedCatalogues('0.5', null, '4.5.0.0', 'old', $icons, $catalogue, app(ClassCatalog::class), app(TreeIndex::class));
+
+    $group = new PlanConversion($from, $icons, $catalogue, app(TreeJewelRules::class))->convert(PlanSchema::canonicalize($data))['data']['sections']['act-1']['gems']['groups'][0];
+
+    expect(array_keys(array_diff_key($group, ['id' => 1, 'gems' => 1])))->toBe($kept);
+})->with([
+    'the skill gone' => [['SkillGemGone', 'SupportGemHeft'], ['main']],
+    'a support gone' => [['SkillGemArc', 'SupportGemGone'], ['source', 'main']],
+    'nothing gone' => [['SkillGemArc', 'SupportGemHeft'], ['source', 'main', 'mainSkill']],
+]);
+
 test('an item is told without the lines of its unique it does not have', function () {
     $icons = app(IconResolver::class);
     $item = ['base' => ['type' => 'unique', 'id' => 'The Vertex']];

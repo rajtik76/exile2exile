@@ -104,10 +104,18 @@ final class PlanConversion
         if (is_array($section['gems']['groups'] ?? null)) {
             foreach ($section['gems']['groups'] as $index => $group) {
                 $gems = is_array($group['gems'] ?? null) ? $group['gems'] : [];
-                $section['gems']['groups'][$index]['gems'] = array_map(fn (mixed $gem): mixed => $this->withinLimits($gem, $phase), array_values(array_filter(
-                    $gems,
-                    fn (mixed $gem): bool => ! is_array($gem) || $this->keepReference($gem, 'gem', $phase),
-                )));
+                $kept = array_filter($gems, fn (mixed $gem): bool => ! is_array($gem) || $this->keepReference($gem, 'gem', $phase));
+
+                // What granted the skill does not grant the gem that takes its place, and the main one is a place among them all.
+                if (array_key_first($kept) !== array_key_first($gems)) {
+                    unset($section['gems']['groups'][$index]['source']);
+                }
+
+                if (count($kept) < count($gems)) {
+                    unset($section['gems']['groups'][$index]['mainSkill'], $section['gems']['groups'][$index]['calcsMainSkill']);
+                }
+
+                $section['gems']['groups'][$index]['gems'] = array_map(fn (mixed $gem): mixed => $this->withinLimits($gem, $phase), array_values($kept));
             }
         }
 
