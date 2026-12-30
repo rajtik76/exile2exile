@@ -6,7 +6,8 @@ namespace App\Tree;
 
 /**
  * What a phase's allocation and quest rewards let its gear use, so a page draws it right
- * before the lazily loaded tree arrives: the charm slots they add and the off hand rules
+ * before the lazily loaded tree arrives: the charm slots they add, the off hand rules and
+ * whether the body takes runes
  * (the server-side mirror of tree-core's `equipmentOptions`).
  */
 final readonly class PhaseEquipment
@@ -23,13 +24,14 @@ final readonly class PhaseEquipment
 
     /**
      * @param  list<int>  $questRewards
-     * @return array{charmSlots: int, offHandRules: list<string>}
+     * @return array{charmSlots: int, offHandRules: list<string>, tattoos: bool}
      */
     public function of(TreeAllocation $allocation, array $questRewards): array
     {
         return [
             'charmSlots' => $this->charmSlots($allocation, $questRewards),
             'offHandRules' => $this->offHandRules->of($allocation),
+            'tattoos' => $this->grants->includes($this->tree->tattooGrants(), $allocation),
         ];
     }
 

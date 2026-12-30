@@ -57,6 +57,10 @@ test('collect de-duplicates repeated tokens', function () {
     $data = ['description' => '{{gem:SkillGemIceNova|A}} then {{gem:SkillGemIceNova|B}}'];
 
     expect(PlanReferences::collect($data))->toBe([['type' => 'gem', 'id' => 'SkillGemIceNova']]);
+
+    $data = ['sections' => ['act-1' => ['items' => ['bodyRunes' => [null, ['type' => 'rune', 'id' => 'Iron Rune']]]]]];
+
+    expect(PlanReferences::collect($data))->toBe([['type' => 'rune', 'id' => 'Iron Rune']]);
 });
 
 test('resolveMap resolves known references and drops unknown ones', function () {

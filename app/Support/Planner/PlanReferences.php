@@ -67,6 +67,14 @@ final class PlanReferences
             $add($ref['type'], $ref['id']);
         }
 
+        foreach (is_array($planData['sections'] ?? null) ? $planData['sections'] : [] as $section) {
+            foreach (BodyRunes::canonical($section['items']['bodyRunes'] ?? null) as $rune) {
+                if ($rune !== null) {
+                    $add($rune['type'], $rune['id']);
+                }
+            }
+        }
+
         return $refs;
     }
 

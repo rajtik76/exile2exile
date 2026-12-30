@@ -7,7 +7,7 @@ import type { PlanGroup } from '@/types/planner';
 /** What the server says of a phase's stored tree and rewards, for before the tree has loaded. */
 export type StoredPhaseEquipment = Record<
     string,
-    Pick<EquipmentOptions, 'charmSlots' | 'offHandRules'>
+    Pick<EquipmentOptions, 'charmSlots' | 'offHandRules' | 'tattoos'>
 >;
 
 /**

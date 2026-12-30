@@ -4,6 +4,8 @@ import { useReferences } from '@/components/planner/ReferencesContext';
 import CloseButton from '@/components/planner/ui/CloseButton';
 import Button from '@/components/ui/button';
 import { refKey } from '@/lib/planReferences';
+import type { PlanReference } from '@/lib/planReferences';
+import { cn } from '@/lib/utils';
 import type { RuneRef } from '@/types/planner';
 
 export default function Socket({
@@ -13,13 +15,22 @@ export default function Socket({
     onPick,
     onClosePicker,
     onRemove,
+    removeLabel = 'Remove socket',
+    label,
+    refusal,
 }: {
     rune: RuneRef | null;
     pickerOpen: boolean;
     onOpen: () => void;
     onPick: (rune: RuneRef) => void;
     onClosePicker: () => void;
-    onRemove: () => void;
+    /** Without it, there is nothing to take out. */
+    onRemove?: () => void;
+    removeLabel?: string;
+    /** What the socket is of, where that is not told by the item it is in. */
+    label?: string;
+    /** Why a rune cannot go in it, null for one that can. */
+    refusal?: (reference: PlanReference) => string | null;
 }) {
     const { map, addReference } = useReferences();
     const reference = rune ? map[refKey('rune', rune.id)] : undefined;
@@ -44,7 +55,17 @@ export default function Socket({
                     )}
                 </span>
 
-                <span className="min-w-0 flex-1 truncate font-display text-[18px] text-[#fbe6cb]">
+                <span
+                    className={cn(
+                        'min-w-0 flex-1 font-display text-[18px] leading-tight text-[#fbe6cb]',
+                        !label && 'truncate',
+                    )}
+                >
+                    {label && (
+                        <span className="pl-text-xs block text-[var(--pl-muted)]">
+                            {label}
+                        </span>
+                    )}
                     {reference?.name ?? (
                         <span className="text-[var(--pl-muted)]">
                             Empty socket
@@ -55,13 +76,16 @@ export default function Socket({
                 <Button variant="ghost" size="sm" onClick={onOpen}>
                     {rune ? 'Change' : 'Pick rune'}
                 </Button>
-                <CloseButton label="Remove socket" onClick={onRemove} />
+                {onRemove && (
+                    <CloseButton label={removeLabel} onClick={onRemove} />
+                )}
             </div>
 
             {pickerOpen && (
                 <ReferencePicker
                     lockType="rune"
                     placeholder="Find a rune…"
+                    refusal={refusal}
                     onPick={(picked) => {
                         addReference(picked);
                         onPick({ type: 'rune', id: picked.id });

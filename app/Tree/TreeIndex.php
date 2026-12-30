@@ -91,6 +91,14 @@ interface TreeIndex
     public function offHandRuleGrants(): array;
 
     /**
+     * The nodes that give the sockets for runes tattooed on the body (Runic Meridians), in the
+     * shape of {@see weaponSetGrants}.
+     *
+     * @return array<int, true|list<int>>
+     */
+    public function tattooGrants(): array;
+
+    /**
      * The passives that add levels to skills ("+1 to Level of all Cold Skills"), for the
      * planner to sum them without the whole tree: a node's own stats, or all the effects of
      * a 1.0 variant node, in game order (the first counts until one is picked).

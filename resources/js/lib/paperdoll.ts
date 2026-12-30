@@ -41,7 +41,7 @@ import type {
     ReferenceMap,
 } from '@/lib/planReferences';
 import { itemReference, uniqueData, uniqueInstance } from '@/lib/uniqueItems';
-import type { ItemPlan, JewelPlan } from '@/types/planner';
+import type { ItemPlan, JewelPlan, RuneRef } from '@/types/planner';
 
 /**
  * Each planner slot key under the id of its paper doll slot (paperdoll-extractor's
@@ -68,6 +68,13 @@ export const SCENE_SLOT: Readonly<Record<string, string>> = {
     charm1: 'Charm1',
     charm2: 'Charm2',
     charm3: 'Charm3',
+    charm4: 'Charm4',
+    charm5: 'Charm5',
+    charm6: 'Charm6',
+    arm1: 'IncursionArmLeft',
+    arm2: 'IncursionArmRight',
+    leg1: 'IncursionLegLeft',
+    leg2: 'IncursionLegRight',
 };
 
 /** Each paper doll slot id under the planner's key of that slot. */
@@ -80,7 +87,9 @@ export const PLANNER_SLOT: Readonly<Record<string, string>> =
 export type DollBase = TooltipItem & ReferenceItemBase & DollItem;
 
 /** A socketed augment as item-core, the paper doll and tooltip-core read it. */
-export type DollRune = TooltipAugment & DollAugment & ReferenceAugment;
+export type DollRune = TooltipAugment &
+    ReferenceAugment &
+    Pick<DollAugment, 'socketArtShown'>;
 
 type ReferenceAugment = NonNullable<PlanReference['augment']>;
 
@@ -247,14 +256,7 @@ export function equipmentData(
         Object.assign(data.passives, enchants.passives);
 
         for (const socket of item.sockets) {
-            const rune = socket ? map[refKey('rune', socket.id)] : undefined;
-
-            if (rune?.augment) {
-                data.augments[rune.name] = {
-                    ...rune.augment,
-                    socketArtShown: rune.augment.socketArtShown ?? null,
-                };
-            }
+            addAugment(data.augments, socket, map);
         }
 
         for (const stat of item.stats) {
@@ -267,6 +269,45 @@ export function equipmentData(
     }
 
     return data;
+}
+
+function addAugment(
+    augments: EquipmentData['augments'],
+    socket: RuneRef | null,
+    map: ReferenceMap,
+): void {
+    const rune = socket ? map[refKey('rune', socket.id)] : undefined;
+
+    if (rune?.augment) {
+        augments[rune.name] = {
+            ...rune.augment,
+            socketArtShown: rune.augment.socketArtShown ?? null,
+        };
+    }
+}
+
+/** The runes by name as the paper doll reads them, with those on the body; of data without a rune's slots it opens none. */
+export function dollAugments(
+    augments: EquipmentData['augments'],
+    bodyRunes: readonly (RuneRef | null)[],
+    map: ReferenceMap,
+): Record<string, DollAugment> {
+    const all = { ...augments };
+
+    for (const rune of bodyRunes) {
+        addAugment(all, rune, map);
+    }
+
+    return Object.fromEntries(
+        Object.entries(all).map(([name, augment]) => [
+            name,
+            {
+                ...augment,
+                slotClasses: augment.slotClasses ?? {},
+                slotFlags: augment.slotFlags ?? {},
+            },
+        ]),
+    );
 }
 
 /**
@@ -548,6 +589,15 @@ const SOCKETLESS_SLOTS = new Set([
     'charm1',
     'charm2',
     'charm3',
+    'charm4',
+    'charm5',
+    'charm6',
+    'arm1',
+    'arm2',
+    'leg1',
+    'leg2',
+    'coin1',
+    'coin2',
     'jewel',
 ]);
 
@@ -558,6 +608,9 @@ const NO_RARE_SLOTS = new Set([
     'charm1',
     'charm2',
     'charm3',
+    'charm4',
+    'charm5',
+    'charm6',
 ]);
 
 /**

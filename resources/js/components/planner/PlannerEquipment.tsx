@@ -4,8 +4,9 @@ import { PaperdollView } from '@poe2-toolkit/paperdoll-react';
 import type {
     PaperdollSelection,
     PaperdollTarget,
+    TattooPanelProps,
 } from '@poe2-toolkit/paperdoll-react';
-import { buildScene } from '@poe2-toolkit/paperdoll-scene';
+import { buildScene, shownSlots } from '@poe2-toolkit/paperdoll-scene';
 import type {
     PaperdollScene,
     PaperdollSceneData,
@@ -14,11 +15,12 @@ import type {
 } from '@poe2-toolkit/paperdoll-scene';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { dismissPinnedTooltip } from '@/components/build/ItemDisplay';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import { useCharacterLevel } from '@/components/planner/CharacterLevelContext';
+import BodyRuneEditor from '@/components/planner/equipment/BodyRuneEditor';
 import {
     emptyItem,
     isEmptyItem,
@@ -41,6 +43,7 @@ import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import { wearerOf, withQualityType, withRawValues } from '@/lib/itemTooltip';
 import {
+    dollAugments,
     dollBase,
     equipmentData,
     jewelItem,
@@ -61,7 +64,7 @@ import {
 import { useWeaponSet } from '@/lib/weaponSets';
 import type { ShownWeaponSet } from '@/lib/weaponSets';
 import { ALL_EQUIPMENT_SLOTS, THIRD_RING_SLOT } from '@/types/planner';
-import type { ItemPlan, PlanGroup } from '@/types/planner';
+import type { ItemPlan, RuneRef } from '@/types/planner';
 
 /** The doll's width, in CSS pixels, until its container is measured. */
 const UNMEASURED_DOLL_WIDTH = 640;
@@ -84,12 +87,15 @@ const HIDDEN_REASON: Record<string, string> = {
 };
 
 const NO_RULES: readonly OffHandRule[] = [];
+const NO_RUNES: readonly (RuneRef | null)[] = [];
 
 /** The doll with the slots' items on it; no scene until its layout has loaded. */
 interface DrawnDoll {
     slots: Record<string, ItemPlan>;
     equipment: Equipment;
     scene: PaperdollScene | null;
+    /** What the scene was built of. */
+    data: PaperdollSceneData | null;
     /** Off-hand slot keys a two-hander in their own set blocks, by the doll's rules. */
     blockedOffhands: ReadonlySet<string | undefined>;
 }
@@ -130,7 +136,9 @@ export default function PlannerEquipment({
     onChange,
     thirdWeaponSet = false,
     weaponSet,
-    bodyRunes,
+    bodyRunes = NO_RUNES,
+    onBodyRunes,
+    tattoos = false,
     thirdRing = false,
     charmSlots = 0,
     offHandRules = NO_RULES,
@@ -143,7 +151,10 @@ export default function PlannerEquipment({
     /** The weapon set shown, where something else shows it too; else the doll has its own. */
     weaponSet?: ShownWeaponSet;
     /** The runes on the character's body, which are in no item. */
-    bodyRunes?: PlanGroup['bodyRunes'];
+    bodyRunes?: readonly (RuneRef | null)[];
+    onBodyRunes?: (runes: (RuneRef | null)[]) => void;
+    /** Whether the phase's tree gives the sockets for them (Runic Meridians). */
+    tattoos?: boolean;
     /** Whether the phase's tree grants a third ring slot (Unfurled Finger), as PoB offers it. */
     thirdRing?: boolean;
     /** The charm slots the phase's tree adds; the belt's and the other items' are read off them. */
@@ -168,6 +179,8 @@ export default function PlannerEquipment({
     const gemTooltip = useGemTooltip(tooltipData);
     const [containerRef, containerWidth] = useWidth();
     const [openSlot, setOpenSlot] = useState<string | null>(null);
+    const [editsBodyRunes, setEditsBodyRunes] = useState(false);
+    const closeBodyRunes = useCallback(() => setEditsBodyRunes(false), []);
     // The slot whose row of the gearing order is hovered - its doll slot lights up.
     const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
     const orderHost = useContext(GearingOrderHost);
@@ -196,13 +209,16 @@ export default function PlannerEquipment({
                         slots: kept,
                         equipment: {},
                         scene: null,
+                        data: null,
                         blockedOffhands: new Set(),
                     };
                 }
 
+                const read = equipmentData(Object.values(kept), map, mods);
                 const data: PaperdollSceneData = {
                     layout,
-                    ...equipmentData(Object.values(kept), map, mods),
+                    ...read,
+                    augments: dollAugments(read.augments, bodyRunes, map),
                 };
                 const equipment = plannerEquipment(
                     kept,
@@ -215,12 +231,28 @@ export default function PlannerEquipment({
                     thirdRing: showThirdRing,
                     charmSlots,
                     offHandRules,
+                    tattoos,
+                    tattooedRunes: bodyRunes.map((rune) =>
+                        rune
+                            ? (map[refKey('rune', rune.id)]?.name ?? rune.id)
+                            : null,
+                    ),
                 };
+                // A charm in a slot nothing opens shows there, locked, rather than nowhere.
+                options.slots = [
+                    ...new Set([
+                        ...shownSlots(data, equipment, options),
+                        ...Object.keys(equipment).filter((id) =>
+                            id.startsWith('Charm'),
+                        ),
+                    ]),
+                ];
 
                 return {
                     slots: kept,
                     equipment,
                     scene: buildScene(data, equipment, activeSet, options),
+                    data,
                     blockedOffhands: new Set(
                         wornEquipment(data, equipment, options)
                             .slots.filter((slot) => slot.blocked)
@@ -238,6 +270,8 @@ export default function PlannerEquipment({
             showThirdRing,
             charmSlots,
             offHandRules,
+            tattoos,
+            bodyRunes,
             activeSet,
         ],
     );
@@ -340,6 +374,25 @@ export default function PlannerEquipment({
             return null;
         }
     }
+
+    const bodyRuneTooltips: TattooPanelProps['tooltips'] = tooltipData
+        ? {
+              data: tooltipData,
+              artUrl: tooltipArtUrl,
+              tooltip: ({ slots }, index) => {
+                  const rune = bodyRunes[index];
+
+                  return rune
+                      ? toolkitTooltip(
+                            map[refKey('rune', rune.id)],
+                            tooltipData,
+                            { slots },
+                        )
+                      : null;
+              },
+              className: 'game-tooltip',
+          }
+        : undefined;
 
     function overlay(slot: SceneSlot): React.ReactNode {
         const key = PLANNER_SLOT[slot.id];
@@ -498,6 +551,15 @@ export default function PlannerEquipment({
                                 : undefined
                         }
                         onSelect={editable ? select : undefined}
+                        tattoos={{ tooltips: bodyRuneTooltips }}
+                        onTattoos={
+                            onBodyRunes
+                                ? () => {
+                                      dismissPinnedTooltip();
+                                      setEditsBodyRunes(true);
+                                  }
+                                : undefined
+                        }
                         slotOverlay={overlay}
                         highlighted={hoveredId ? [hoveredId] : []}
                     />
@@ -527,10 +589,21 @@ export default function PlannerEquipment({
 
             <UndrawnItems
                 slots={slots}
-                bodyRunes={bodyRunes}
+                bodyRunes={tattoos ? undefined : bodyRunes}
                 map={map}
                 onRemove={editable ? clearSlot : undefined}
             />
+
+            {onBodyRunes && editsBodyRunes && drawn.data && scene?.tattoos && (
+                <BodyRuneEditor
+                    data={drawn.data}
+                    tattoos={scene.tattoos}
+                    runes={bodyRunes}
+                    tooltips={bodyRuneTooltips}
+                    onChange={onBodyRunes}
+                    onClose={closeBodyRunes}
+                />
+            )}
 
             {editable && openSlot && openDef && (
                 <PartBoundary

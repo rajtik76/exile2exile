@@ -1,14 +1,14 @@
 import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import { UNDRAWN_SLOTS } from '@/types/planner';
-import type { ItemPlan, PlanGroup } from '@/types/planner';
+import type { ItemPlan, RuneRef } from '@/types/planner';
 
 /** The sockets of the body, in the order the plan keeps their runes. */
 const BODY_SOCKETS = ['Helmet', 'Body', 'Body', 'Gloves', 'Boots'];
 
 /**
- * What the character has on that the paper doll does not draw yet: charms over the third,
- * Transcendent limbs, coins and the runes on the body, each by its name.
+ * What the character has on that the paper doll does not draw: coins, and the runes on the
+ * body of one without the passive that gives their sockets, each by its name.
  */
 export default function UndrawnItems({
     slots,
@@ -17,7 +17,7 @@ export default function UndrawnItems({
     onRemove,
 }: {
     slots: Readonly<Record<string, ItemPlan>>;
-    bodyRunes?: PlanGroup['bodyRunes'];
+    bodyRunes?: readonly (RuneRef | null)[];
     map: ReferenceMap;
     /** Takes the item out of its slot; none to only read. */
     onRemove?: (slot: string) => void;

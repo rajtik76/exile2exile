@@ -438,6 +438,7 @@ function ReadEquipment({
             bodyRunes={bodyRunes}
             charmSlots={options?.charmSlots}
             offHandRules={options?.offHandRules}
+            tattoos={options?.tattoos}
         />
     );
 }

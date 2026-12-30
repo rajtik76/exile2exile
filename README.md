@@ -29,8 +29,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
 - **Gear** - every equipment slot including flasks, charms and weapon sets. Pick
   a base or a unique, then its modifiers and rolls, runes, jewels, quality,
   catalysts, corruptions, instilled passives, and which modifiers are fractured,
-  crafted or desecrated. A Martial Artist's unique gloves can be shown as the
-  Fists of Stone they turn into.
+  crafted, desecrated or Bloodforged. A Martial Artist's unique gloves can be shown
+  as the Fists of Stone they turn into, and the runes tattooed on the body picked.
 - **Items from the game** - copy an item in the game with Ctrl+C and paste it
   into a slot. It goes in only if every line was read and the game allows such
   an item; otherwise the planner says what does not fit.
@@ -58,8 +58,8 @@ The whole build in one guide: gear, skills, passive tree and notes.
 
 Paste a Path of Building 2 export code or a [pobb.in](https://pobb.in) link. The
 build planner takes over the gear, gems, tree and quest rewards and lists what it
-had no place for. What it cannot show or edit yet, such as Path of Building's Config
-or the runes on the body, it keeps for the export. The code itself is stored with the
+had no place for. What it cannot show or edit yet, such as Path of Building's Config,
+it keeps for the export. The code itself is stored with the
 saved build, for me to look into problems, and is never sent to the browser. Every loadout of the export becomes a phase, paired as Path of
 Building pairs them: by the same name or the same `{1}` mark. The tree page takes just the
 tree and its jewels.

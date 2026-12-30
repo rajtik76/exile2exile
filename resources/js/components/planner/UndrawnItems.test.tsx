@@ -12,7 +12,11 @@ test('names what the doll does not draw, and lets an author take it off', () => 
 
     render(
         <UndrawnItems
-            slots={{ helmet: item('Hood'), arm2: item('Caster Arm') }}
+            slots={{
+                helmet: item('Hood'),
+                arm2: item('Caster Arm'),
+                coin1: item('Old Coin'),
+            }}
             bodyRunes={[null, null, { type: 'rune', id: 'Body Rune' }]}
             map={{} as ReferenceMap}
             onRemove={onRemove}
@@ -20,13 +24,14 @@ test('names what the doll does not draw, and lets an author take it off', () => 
     );
 
     expect(screen.queryByText('Hood')).toBeNull();
+    expect(screen.queryByText('Caster Arm')).toBeNull();
     expect(screen.getByText('Body: Body Rune')).toBeTruthy();
     fireEvent.click(
         screen.getByRole('button', {
-            name: 'Remove Caster Arm from Transcendent arm 2',
+            name: 'Remove Old Coin from Coin 1',
         }),
     );
-    expect(onRemove).toHaveBeenCalledWith('arm2');
+    expect(onRemove).toHaveBeenCalledWith('coin1');
 });
 
 test('shows nothing for a character without any', () => {

@@ -416,15 +416,18 @@ function PlannerEdit({
     const storedThirdSet = savedTree && thirdWeaponSets.includes(sectionKey);
     const storedThirdRing = savedTree && thirdRings.includes(sectionKey);
     const storedOptions = savedTree ? phaseEquipments[sectionKey] : undefined;
+    const hasBodyRunes = currentSection.items.bodyRunes?.some(Boolean) ?? false;
     const storedEquipment = useMemo(
         () => ({
             weaponSets: storedThirdSet ? (3 as const) : (2 as const),
             thirdRing: storedThirdRing,
             charmSlots: 0,
             offHandRules: [],
+            // Shown for the runes planned until the tree says.
+            tattoos: hasBodyRunes,
             ...storedOptions,
         }),
-        [storedThirdSet, storedThirdRing, storedOptions],
+        [storedThirdSet, storedThirdRing, storedOptions, hasBodyRunes],
     );
     const equipment = usePhaseEquipment(
         treeData,
@@ -1078,6 +1081,20 @@ function PlannerEdit({
                                                                     currentSection
                                                                         .items
                                                                         .bodyRunes
+                                                                }
+                                                                onBodyRunes={(
+                                                                    bodyRunes,
+                                                                ) =>
+                                                                    setGroup(
+                                                                        'items',
+                                                                        {
+                                                                            ...currentSection.items,
+                                                                            bodyRunes,
+                                                                        },
+                                                                    )
+                                                                }
+                                                                tattoos={
+                                                                    equipment.tattoos
                                                                 }
                                                                 charmSlots={
                                                                     equipment.charmSlots

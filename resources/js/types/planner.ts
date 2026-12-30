@@ -578,12 +578,8 @@ export const THIRD_RING_SLOT: EquipmentSlot = {
     align: 'left',
 };
 
-/** A slot Path of Building has and the doll does not draw yet, which only names its item. */
-function undrawnSlot(
-    key: string,
-    label: string,
-    category: string,
-): EquipmentSlot {
+/** A slot of one kind of item outside the doll's fixed layout. */
+function slotOf(key: string, label: string, category: string): EquipmentSlot {
     return {
         key,
         label,
@@ -594,17 +590,21 @@ function undrawnSlot(
     };
 }
 
-/** The slots of a plan the doll does not draw: an import keeps their items, and an export gives them back. */
+/** The slots the doll shows only once they hold an item or something opens them. */
+const OCCASIONAL_SLOTS: EquipmentSlot[] = [
+    slotOf('charm4', 'Charm 4', 'Charm'),
+    slotOf('charm5', 'Charm 5', 'Charm'),
+    slotOf('charm6', 'Charm 6', 'Charm'),
+    slotOf('arm1', 'Transcendent arm 1', 'Transcendent Arm'),
+    slotOf('arm2', 'Transcendent arm 2', 'Transcendent Arm'),
+    slotOf('leg1', 'Transcendent leg 1', 'Transcendent Leg'),
+    slotOf('leg2', 'Transcendent leg 2', 'Transcendent Leg'),
+];
+
+/** The slots of a plan the game's panel does not have: an import keeps their items, and an export gives them back. */
 export const UNDRAWN_SLOTS: EquipmentSlot[] = [
-    undrawnSlot('charm4', 'Charm 4', 'Charm'),
-    undrawnSlot('charm5', 'Charm 5', 'Charm'),
-    undrawnSlot('charm6', 'Charm 6', 'Charm'),
-    undrawnSlot('arm1', 'Transcendent arm 1', 'Transcendent Arm'),
-    undrawnSlot('arm2', 'Transcendent arm 2', 'Transcendent Arm'),
-    undrawnSlot('leg1', 'Transcendent leg 1', 'Transcendent Leg'),
-    undrawnSlot('leg2', 'Transcendent leg 2', 'Transcendent Leg'),
-    undrawnSlot('coin1', 'Coin 1', 'Coin'),
-    undrawnSlot('coin2', 'Coin 2', 'Coin'),
+    slotOf('coin1', 'Coin 1', 'Coin'),
+    slotOf('coin2', 'Coin 2', 'Coin'),
 ];
 
 /** Every slot an item can sit in: the doll's own, those it shows only at times and those it does not draw. */
@@ -612,6 +612,7 @@ export const ALL_EQUIPMENT_SLOTS: EquipmentSlot[] = [
     ...EQUIPMENT_SLOTS,
     ...ALTERNATE_WEAPON_SLOTS,
     THIRD_RING_SLOT,
+    ...OCCASIONAL_SLOTS,
     ...UNDRAWN_SLOTS,
 ];
 

@@ -24,6 +24,7 @@ beforeEach(function () {
                     ['effect' => 9, 'stats' => ['+2 to Level of all Skills with a Strength requirement']],
                     ['effect' => 8, 'stats' => ['+2 to Level of all Skills with a Dexterity requirement']],
                 ]],
+                '70' => ['name' => 'Runic Meridians', 'stats' => [], 'statIds' => ['enable_chakras']],
                 '30' => ['name' => "Giant's Blood", 'stats' => [], 'statIds' => ['keystone_giants_blood']],
             ],
             'questRewards' => [['skill' => 40, 'name' => 'Relic', 'stats' => ['+1 Charm Slot']]],
@@ -45,11 +46,17 @@ test('charm slots add up over the nodes, the picks and the quest rewards', funct
     'a node and a reward' => [[10], [], [40], 2],
 ]);
 
+test('only a tree with the passive gives the body sockets for runes', function () {
+    $of = static fn (int ...$allocated): bool => new PhaseEquipment(app(TreeIndex::class))->of(new TreeAllocation(allocated: $allocated), [])['tattoos'];
+
+    expect($of(70))->toBeTrue()->and($of(10, 30))->toBeFalse();
+});
+
 test('the guide and the editor learn what each phase lets its gear use', function () {
     $data = PlanSchema::blank();
-    $data['sections']['act-1']['tree'] = ['allocation' => ['allocated' => [10, 30]], 'questRewards' => [40]];
+    $data['sections']['act-1']['tree'] = ['allocation' => ['allocated' => [10, 30, 70]], 'questRewards' => [40]];
     $plan = BuildPlan::create(['slug' => 'charmPlan01', 'edit_token' => str_repeat('a', 64), 'title' => 'Charms', 'schema_version' => PlanSchema::CURRENT_VERSION, 'data' => $data]);
-    $expected = ['charmSlots' => 2, 'offHandRules' => ['giantsBlood']];
+    $expected = ['charmSlots' => 2, 'offHandRules' => ['giantsBlood'], 'tattoos' => true];
 
     $this->get(route('planner.show', $plan))
         ->assertInertia(fn (AssertableInertia $page) => $page->where('phaseEquipment.act-1', $expected));

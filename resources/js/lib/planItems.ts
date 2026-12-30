@@ -84,6 +84,7 @@ export function namedByPhase(
             ]),
             ...references,
             ...(section.gems?.groups ?? []).flatMap((group) => group.gems),
+            ...(section.items?.bodyRunes ?? []).flatMap((rune) => rune ?? []),
         ],
         modIds,
     };
