@@ -56,12 +56,15 @@ final readonly class PlanItemRules
             "{$item}.absentLines" => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_ABSENT_LINES],
             "{$item}.absentLines.*" => ['string', 'max:'.PlanItemSchema::MAX_ABSENT_LINE],
             "{$item}.wornAs" => ['nullable', 'string', 'max:80'],
+            "{$item}.runeforgedBase" => ['nullable', 'string', 'max:80'],
             // The jewels in an item's jewel sockets: each empty, or a jewel base with its
             // affixes, the same frozen snapshots as an item's `stats`.
             "{$item}.jewels" => ['nullable', 'array', 'max:6'],
             "{$item}.jewels.*.base.type" => ['nullable', 'string', 'in:base'],
             "{$item}.jewels.*.base.id" => ['nullable', 'string', 'max:120'],
             "{$item}.jewels.*.corrupted" => ['nullable', 'boolean'],
+            "{$item}.jewels.*.quality" => ['nullable', 'integer', 'min:0', 'max:'.PlanItemSchema::MAX_ITEM_QUALITY],
+            "{$item}.jewels.*.qualityType" => ['nullable', 'string', 'max:80'],
             "{$item}.jewels.*.stats" => ['nullable', 'array', 'max:8'],
             "{$item}.jewels.*.stats.*.modId" => ['nullable', 'string', 'max:120'],
             "{$item}.jewels.*.stats.*.text" => ['required', 'string', 'max:200'],

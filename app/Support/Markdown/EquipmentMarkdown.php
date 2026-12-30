@@ -70,7 +70,7 @@ final readonly class EquipmentMarkdown
         $isUnique = $item['rarity'] === 'unique';
 
         $title = match (true) {
-            $isUnique => implode(', ', array_filter([$baseName, $item['wornAs'] ?? $item['picks']['base'] ?? $resolved['baseType'] ?? null])),
+            $isUnique => implode(', ', array_filter([$baseName, $item['wornAs'] ?? $item['runeforgedBase'] ?? $item['picks']['base'] ?? $resolved['baseType'] ?? null])),
             default => implode(', ', array_filter([Str::squish($item['name']), $baseName])),
         };
 
@@ -182,7 +182,7 @@ final readonly class EquipmentMarkdown
     }
 
     /**
-     * @param  list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, stats: list<array<string, mixed>>}|null>  $jewels
+     * @param  list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>  $jewels
      * @return list<string>
      */
     private function jewels(array $jewels): array
@@ -190,7 +190,7 @@ final readonly class EquipmentMarkdown
         return array_map(
             fn (array $jewel): string => implode(': ', array_filter([
                 "Socketed jewel {$this->references->name($jewel['base'])} ({$jewel['rarity']}".(isset($jewel['corrupted']) ? ', corrupted' : '').')',
-                implode('; ', array_map(self::stat(...), $this->shown->stats($jewel), $jewel['stats'])),
+                implode('; ', array_map(self::stat(...), $this->shown->stats(PlanItemSchema::jewelAsItem($jewel)), $jewel['stats'])),
             ])),
             array_values(array_filter($jewels)),
         );

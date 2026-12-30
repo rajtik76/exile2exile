@@ -41,6 +41,9 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  */
 final readonly class IconResolver
 {
+    /** What runeforging puts before a base's name (PoB's ItemTools.lua, runeforgedPrefixes). */
+    private const array RUNEFORGED = ['Runeforged', 'Runemastered', "Runefather's"];
+
     private const string QUEST_REWARDS = 'public/tree/current/quest-rewards.json';
 
     private const string ASCENDANCY_SKILLS = 'public/tree/current/ascendancy-skills.json';
@@ -495,6 +498,12 @@ final readonly class IconResolver
         return $this->runes->data($name);
     }
 
+    /** The augment Path of Building names so (see {@see RuneCatalog::nameIn}). */
+    public function runeNamed(string $pobName): ?string
+    {
+        return $this->runes->nameIn($pobName);
+    }
+
     /**
      * Every augment's reference (rune, soul core, idol), keyed as the planner's reference
      * map keys them (`rune:<name>`): what the editor finds the augments of a pasted item's
@@ -647,6 +656,13 @@ final readonly class IconResolver
         $inherent = array_values(array_filter($this->grantedSkills($baseType, $row), static fn (array $skill): bool => $skill['source'] === 'inherent'));
 
         return count($inherent) > 1 ? $inherent : [];
+    }
+
+    /** Whether the base is what runeforging turns the other into: "Runemastered Viper Cap" of a Viper Cap. */
+    public function isRuneforgedOf(string $base, string $original): bool
+    {
+        return $this->isBaseType($base)
+            && array_any(self::RUNEFORGED, static fn (string $prefix): bool => $base === "{$prefix} {$original}");
     }
 
     /** Whether something grants the gem's skill and no player cuts it; false for data that does not say. */

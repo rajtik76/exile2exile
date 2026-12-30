@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\PobExport;
 
+use App\Pob\GameData\RuneCatalog;
 use App\Pob\GameData\UniqueModCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
@@ -22,6 +23,11 @@ use Illuminate\Support\Str;
 final readonly class PobItemText
 {
     /** PoB takes the line after a rare's name for its base, so one without a name needs one. */
+    /** Most prefixes, and most suffixes, Path of Building crafts a rare item with, and a jewel. */
+    private const int ITEM_AFFIXES = 3;
+
+    private const int JEWEL_AFFIXES = 2;
+
     private const string UNNAMED = 'New Item';
 
     /** Classes whose plain quality PoB does not write where there is none. */
@@ -51,6 +57,7 @@ final readonly class PobItemText
 
         // Only a plan from before items kept these levels needs its skills' own.
         $item['skillLevels'] = isset($item['grantedLevels']) ? [] : $skillLevels;
+        $custom = $this->customStats($item, $base);
         $enchants = array_map(static fn (string $line): string => "{enchant}{$line}", $this->lines->enchants($item, self::tagged(...)));
         $withLevel = fn (string $line): string => $this->withSkillLevel($line, $item, $characterLevel);
         $implicits = array_map($withLevel, $this->lines->implicits($item, self::tagged(...)));
@@ -62,7 +69,7 @@ final readonly class PobItemText
             ...$this->header($item, $base),
             ...$this->requirements($item, $base),
             ...$this->defences($item['props']),
-            ...$this->affixes($item),
+            ...$this->affixes($item, $custom),
             ...$this->quality($item, $base),
             ...$item['itemLevel'] === null ? [] : ["Item Level: {$item['itemLevel']}"],
             ...$this->sockets($item),
@@ -73,7 +80,7 @@ final readonly class PobItemText
                 ...$enchants,
                 ...$implicits,
                 ...$explicits,
-                ...array_merge([], ...array_map($this->stat(...), $item['stats'])),
+                ...array_merge([], ...array_map(fn (array $stat, int|string $index): array => $this->stat($stat, in_array($index, $custom, true)), $item['stats'], array_keys($item['stats']))),
             ]),
             ...$item['mirrored'] ? ['Mirrored'] : [],
             ...$item['sanctified'] ? ['Sanctified'] : [],
@@ -133,7 +140,7 @@ final readonly class PobItemText
     {
         return match ($item['base']['type'] ?? null) {
             'base' => $item['base']['id'],
-            'unique' => $item['wornAs'] ?? $item['picks']['base'] ?? $this->icons->uniqueBaseType($item['base']['id']),
+            'unique' => $item['wornAs'] ?? $item['runeforgedBase'] ?? $item['picks']['base'] ?? $this->icons->uniqueBaseType($item['base']['id']),
             default => null,
         };
     }
@@ -255,16 +262,17 @@ final readonly class PobItemText
      * crafted item to be.
      *
      * @param  array<string, mixed>  $item
+     * @param  list<int>  $custom  see {@see customStats}
      * @return list<string>
      */
-    private function affixes(array $item): array
+    private function affixes(array $item, array $custom): array
     {
         $lines = ['prefix' => [], 'suffix' => []];
 
-        foreach (in_array($item['rarity'], ['magic', 'rare'], true) ? $item['stats'] : [] as $stat) {
+        foreach (in_array($item['rarity'], ['magic', 'rare'], true) ? $item['stats'] : [] as $index => $stat) {
             $mod = $stat['modId'] === null ? null : $this->mods->resolve($stat['modId']);
 
-            if ($mod === null || ! isset($lines[$mod['type']])) {
+            if ($mod === null || ! isset($lines[$mod['type']]) || in_array($index, $custom, true)) {
                 continue;
             }
 
@@ -275,6 +283,28 @@ final readonly class PobItemText
         $lines = array_merge(...array_values($lines));
 
         return $lines === [] ? [] : ['Crafted: true', ...$lines];
+    }
+
+    /**
+     * The modifiers past the prefixes and suffixes Path of Building lets such an item have (a
+     * corrupted jewel's third), by their place. It crafts an item anew from the affixes named
+     * and forgets the others, but for the lines marked as custom. A desecrated one goes first.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<int>
+     */
+    private function customStats(array $item, string $base): array
+    {
+        $most = $this->icons->itemClass($base) === 'Jewel' ? self::JEWEL_AFFIXES : self::ITEM_AFFIXES;
+        $custom = [];
+
+        foreach (['prefix', 'suffix'] as $type) {
+            $ofType = array_filter($item['stats'], fn (array $stat): bool => $stat['modId'] !== null && ($this->mods->resolve($stat['modId'])['type'] ?? null) === $type);
+            uasort($ofType, static fn (array $a, array $b): int => isset($a['desecrated']) <=> isset($b['desecrated']));
+            $custom = [...$custom, ...array_slice(array_keys($ofType), $most)];
+        }
+
+        return $custom;
     }
 
     /**
@@ -325,7 +355,7 @@ final readonly class PobItemText
         return [
             ...$runes === [] ? [] : [
                 'Sockets: '.implode(' ', array_fill(0, count($runes), 'S')),
-                ...array_map(static fn (?array $rune): string => 'Rune: '.($rune['id'] ?? 'None'), array_values($runes)),
+                ...array_map(static fn (?array $rune): string => 'Rune: '.RuneCatalog::pobName($rune['id'] ?? 'None'), array_values($runes)),
             ],
             ...$jewels === 0 ? [] : ['Sockets: '.implode(' ', array_fill(0, $jewels, 'J'))],
         ];
@@ -479,13 +509,13 @@ final readonly class PobItemText
      * @param  array<string, mixed>  $stat
      * @return list<string>
      */
-    private function stat(array $stat): array
+    private function stat(array $stat, bool $isCustom): array
     {
         $mod = $stat['modId'] === null ? null : $this->mods->resolve($stat['modId']);
         $affix = in_array($mod['type'] ?? null, ['prefix', 'suffix'], true) ? "{{$mod['type']}}" : '';
 
         return array_map(
-            static fn (string $line): string => self::tagged($affix.self::marks($stat).$line, $mod ?? []),
+            static fn (string $line): string => self::tagged($affix.self::marks($stat).($isCustom ? '{custom}' : '').$line, $mod ?? []),
             explode("\n", $stat['text']),
         );
     }

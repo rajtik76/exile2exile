@@ -72,6 +72,7 @@ export function withBasePicked(
         // The name was the old one's: an import gives a unique its own as one.
         name: isSwap ? '' : item.name,
         wornAs: undefined,
+        runeforgedBase: isSwap ? undefined : item.runeforgedBase,
         // A new base starts on its first row, its implicits unrolled.
         baseVariant: null,
         grantedSkill: undefined,
@@ -287,6 +288,11 @@ export function itemAsJewel(item: ItemPlan): JewelPlan | null {
         base: { type: 'base', id: item.base.id },
         rarity: item.rarity,
         ...(item.corrupted && { corrupted: true }),
+        ...(item.qualityType &&
+            item.props.quality > 0 && {
+                quality: item.props.quality,
+                qualityType: item.qualityType,
+            }),
         stats: item.stats,
     };
 }

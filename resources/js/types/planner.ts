@@ -95,6 +95,9 @@ export interface JewelPlan {
     rarity: ItemRarity;
     /** Absent for one that is not. */
     corrupted?: boolean;
+    /** The quality a Catalyst gave it and the kind, a key of item-extractor's `qualityTypes`; both absent without one. */
+    quality?: number;
+    qualityType?: string;
     stats: ItemMod[];
 }
 
@@ -121,6 +124,8 @@ export interface ItemPlan {
      * as it dropped.
      */
     wornAs?: string;
+    /** The base runeforging turned a unique's own into ("Runemastered Viper Cap"); absent for its own. */
+    runeforgedBase?: string;
     /**
      * The row of its base's name it is (item-extractor's `baseVariants`: a Two-Stone Ring of
      * its own resistances, a Shrine Sceptre of Purity of Ice), by the row's id; absent or null

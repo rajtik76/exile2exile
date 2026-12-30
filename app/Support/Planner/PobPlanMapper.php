@@ -508,6 +508,8 @@ final class PobPlanMapper
                 'base' => $base,
                 'rarity' => $rarity,
                 'corrupted' => $item->corrupted,
+                'quality' => $item->quality ?? 0,
+                'qualityType' => $this->qualityType($item),
                 'stats' => [...$this->matchMods($item, $rarity, []), ...$this->plainTextStats($item->enchants)],
             ];
         }
@@ -529,7 +531,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -607,6 +609,7 @@ final class PobPlanMapper
             'name' => $item->name,
             'corrupted' => $item->corrupted || $vaal !== [] || ($isTransformed && $this->showsCorruption($enchants['enchants'], [...$stats, ...$uniqueMods['mods']])),
             ...($wornAs === null ? [] : ['wornAs' => $wornAs]),
+            ...($isUnique && $base !== null && $this->icons->isRuneforgedOf($item->baseType, $picks['base'] ?? $definition['base'] ?? '') ? ['runeforgedBase' => $item->baseType] : []),
             'sanctified' => $item->sanctified,
             // The PoB export's "Item Level:" line; canonicalize() clamps it to 1..100.
             'itemLevel' => $item->itemLevel,
@@ -624,7 +627,7 @@ final class PobPlanMapper
             'enchants' => $enchants['enchants'],
             'mirrored' => $item->mirrored,
             'foil' => $item->foil,
-            'qualityType' => $item->qualityKind === null ? null : $this->icons->enchants()->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType)),
+            'qualityType' => $this->qualityType($item),
             'uniqueMods' => $absent !== [] || $wornAs === null
                 ? array_values(array_filter($uniqueMods['mods'], static fn (array $mod): bool => ! in_array($mod['id'], $uniqueMods['absent'], true)))
                 : $uniqueMods['mods'],
@@ -727,7 +730,9 @@ final class PobPlanMapper
         return array_map(function (string $line) use ($item, $written, $records): array {
             $original = $written[$line] ?? $line;
             $template = ModLineText::template($original);
-            $mod = array_find($records, static fn (array $record): bool => in_array($template, array_map(ModLineText::template(...), $record['stats'] ?? []), true));
+            $ranged = $item->rangedLines[$original] ?? null;
+            $mod = array_find($records, static fn (array $record): bool => in_array($template, array_map(ModLineText::template(...), $record['stats'] ?? []), true))
+                ?? ($ranged === null ? null : ['stats' => [$ranged], 'rolls' => []]);
             $shown = $this->asShown($original, $mod, $item);
 
             return [...$this->plainTextStats([$shown])[0], ...($shown === $line ? [] : ['shown' => $line])];
@@ -822,10 +827,13 @@ final class PobPlanMapper
      */
     private function catalyst(EquippedItem $item): ?array
     {
-        $enchants = $this->icons->enchants();
-        $type = $item->qualityKind === null ? null : $enchants->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
+        return $this->icons->enchants()->qualityTypes()[$this->qualityType($item) ?? ''] ?? null;
+    }
 
-        return $enchants->qualityTypes()[$type ?? ''] ?? null;
+    /** The kind of quality the item's Catalyst gave it, null without one. */
+    private function qualityType(EquippedItem $item): ?string
+    {
+        return $item->qualityKind === null ? null : $this->icons->enchants()->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
     }
 
     /**
@@ -886,8 +894,9 @@ final class PobPlanMapper
 
         foreach ($item->runes as $rune) {
             $name = $rune['name'];
-            $known = $this->icons->resolveReference('rune', $name) !== null;
-            $sockets[] = $known ? ['type' => 'rune', 'id' => $name] : null;
+            $rune = $this->icons->runeNamed($name);
+            $known = $rune !== null;
+            $sockets[] = $known ? ['type' => 'rune', 'id' => $rune] : null;
 
             if (! $known && $name !== 'None') {
                 $this->recordDropped($slotKey, ["Socketed {$name}"]);

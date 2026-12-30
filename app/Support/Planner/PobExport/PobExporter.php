@@ -268,25 +268,11 @@ final class PobExporter
 
             // Its jewels are items beside it, in slots of their own.
             foreach (array_filter($item['jewels']) as $index => $jewel) {
-                $equipped["{$names[$slot]} Jewel Socket ".($index + 1)] = $xml->item((string) $texts->of(self::jewelItem($jewel), $characterLevel));
+                $equipped["{$names[$slot]} Jewel Socket ".($index + 1)] = $xml->item((string) $texts->of(PlanItemSchema::jewelAsItem($jewel), $characterLevel));
             }
         }
 
         return ['equipped' => $equipped, 'named' => $named];
-    }
-
-    /**
-     * A jewel in an item in the shape of an item.
-     *
-     * @param  array<string, mixed>  $jewel
-     * @return array<string, mixed>
-     */
-    private static function jewelItem(array $jewel): array
-    {
-        /** @var array<string, mixed> $item a jewel has a base */
-        $item = PlanItemSchema::canonicalItem($jewel);
-
-        return $item;
     }
 
     private function leaveOut(?string $phase, string $what): void

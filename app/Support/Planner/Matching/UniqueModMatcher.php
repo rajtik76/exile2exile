@@ -69,7 +69,7 @@ final readonly class UniqueModMatcher
             'mods' => self::withVaal(array_map(static function (array $mod) use (&$marks): array {
                 return ['id' => $mod['id'], 'values' => $mod['values'], ...ModMarks::takeOfLines($marks, $mod['lines'])];
             }, $own), array_column($own, 'lines'), $vaal),
-            'unmatched' => $result['unmatched'],
+            'unmatched' => [...$result['unmatched'], ...$result['kept']],
             // An item none of whose lines are the unique's says nothing of which it lacks.
             'absent' => count($result['unmatched']) === count($lines) && $vaal === [] ? [] : $result['absent'],
         ];
@@ -246,20 +246,31 @@ final readonly class UniqueModMatcher
      * @param  list<array<string, mixed>>  $modLines  a definition's lines, each a mod's id or a text
      * @param  array<string, array<string, mixed>>  $records
      * @param  array<int, string>  $lines
-     * @return array{mods: list<array{id: string, values: list<int|float>, shown: bool, lines: list<string>}>, unmatched: list<string>, absent: list<string>}
+     * @return array{mods: list<array{id: string, values: list<int|float>, shown: bool, lines: list<string>}>, unmatched: list<string>, kept: list<string>, absent: list<string>}
      */
     private function matchLines(array $modLines, array $records, array $lines, bool $clamp): array
     {
         $mods = [];
         $absent = [];
+        $kept = [];
 
         foreach ($modLines as $line) {
             // A text line no mod has: its own line is the unique's, nothing to keep of it.
             if (isset($line['text'])) {
                 $before = count($lines);
+                $all = $lines;
 
                 foreach (self::templates($line, $records) as $template) {
                     $lines = self::withoutLine($lines, $template);
+                }
+
+                // One with a range has a roll of the item's, which no mod's values can keep: the
+                // item's line stays, as text in place of the definition's.
+                if (count($lines) < $before && preg_match('/\(-?[\d.]+-[\d.]+\)/', (string) $line['text']) === 1) {
+                    $kept = [...$kept, ...array_diff_key($all, $lines)];
+                    $absent[] = (string) $line['text'];
+
+                    continue;
                 }
 
                 // Path of Building has its skills and its sockets apart from its lines.
@@ -319,7 +330,7 @@ final readonly class UniqueModMatcher
 
         $present = array_column(array_filter($matched, static fn (array $mod): bool => $mod['shown']), 'id');
 
-        return ['mods' => $matched, 'unmatched' => array_values($lines), 'absent' => array_values(array_diff($absent, $present))];
+        return ['mods' => $matched, 'unmatched' => array_values($lines), 'kept' => $kept, 'absent' => array_values(array_diff($absent, $present))];
     }
 
     /**
@@ -400,6 +411,25 @@ final readonly class UniqueModMatcher
     }
 
     /**
+     * A line's numbers in the order of the mod's rolls, told by the numbers its own line has
+     * for them ("for 8 seconds when your Warcry counts at least 20 Power" has the Power's roll
+     * first); as they are where those do not tell.
+     *
+     * @param  list<int|float>  $shown
+     * @param  list<int|float>  $written  the numbers of the mod's own line, in its order
+     * @param  list<array<string, mixed>>  $rolls
+     * @return list<int|float>
+     */
+    private static function inRollOrder(array $shown, array $written, array $rolls): array
+    {
+        $places = array_map(static fn (array $roll): int|false => $roll['min'] === $roll['max'] ? array_search($roll['displayMin'], $written, false) : false, $rolls);
+
+        return in_array(false, $places, true) || count(array_unique($places)) !== count($shown)
+            ? $shown
+            : array_map(static fn (int|false $place): int|float => $shown[(int) $place], $places);
+    }
+
+    /**
      * The values of a one-line mod off a line worded as it is with other numbers ("+36% to
      * Fire Resistance" for a mod fixed at +40%), and the lines without it; null where no line
      * is, or where its numbers do not all stand for a roll.
@@ -440,6 +470,7 @@ final readonly class UniqueModMatcher
             }
 
             unset($lines[$index]);
+            $shown = self::inRollOrder($shown, $written, $rolls);
 
             return [array_map(
                 static fn (array $roll, int|float $number): int|float => self::raw($roll, (float) ($negated ? -$number : $number), $clamp),

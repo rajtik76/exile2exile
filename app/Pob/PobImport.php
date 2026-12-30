@@ -539,6 +539,7 @@ final class PobImport implements BuildDecoder
         $rawModLines = [];
         $lineTags = [];
         $vaalLines = [];
+        $rangedLines = [];
         $enchants = [];
         $marks = [];
         $rolled = new RangedModLine($this->icons()->statLineFormats());
@@ -572,6 +573,10 @@ final class PobImport implements BuildDecoder
             }
 
             $rawModLines[] = $text;
+
+            if (str_contains($line, '{range:')) {
+                $rangedLines[$text] = $this->stripModTags($line);
+            }
 
             $of = $this->tagsOf($line);
 
@@ -641,6 +646,7 @@ final class PobImport implements BuildDecoder
             lineTags: $lineTags,
             vaalLines: $vaalLines,
             off: $isOff,
+            rangedLines: $rangedLines,
         );
     }
 

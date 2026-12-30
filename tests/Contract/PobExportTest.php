@@ -489,3 +489,67 @@ it('keeps the level of a skill a modifier grants', function (string $mod, string
     ['Grants Skill: Impurity', 'SkillGemImpurity'],
     ['Trigger Blood Pool when your Sand Disks expire', 'SkillGemTriggeredSandDiskBloodGround'],
 ]);
+
+/** An item of an export in the slot, in the code the plan is exported to and in the plan that code becomes. */
+function reexported(string $slot, string $text, string $more = ''): array
+{
+    $xml = "<PathOfBuilding2><Build level=\"90\" className=\"Witch\" ascendClassName=\"None\" /><Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\" /></Tree><Skills /><Items activeItemSet=\"1\"><Item id=\"1\">{$text}</Item>{$more}<ItemSet id=\"1\"><Slot name=\"{$slot}\" itemId=\"1\" /><Slot name=\"{$slot} Jewel Socket 1\" itemId=\"2\" /></ItemSet></Items></PathOfBuilding2>";
+    $plan = PlanSchema::canonicalize(app()->make(PobPlanMapper::class)->map((new PobImport)->fromXml($xml)));
+    $code = exportPlan($plan)->code;
+
+    return [
+        'item' => current($plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']),
+        'again' => current(planOfCode($code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots']),
+        'texts' => array_map(static fn (SimpleXMLElement $item): string => (string) $item, iterator_to_array(exportedXml($code)->Items->Item, false)),
+    ];
+}
+
+it('keeps the base runeforging turned a unique\'s own into', function () {
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Helmet', "Rarity: UNIQUE\nConstricting Command\nRunemastered Viper Cap\nEvasion: 167\nQuality: 20\nImplicits: 0\n+114 to maximum Life");
+
+    expect($item['runeforgedBase'])->toBe('Runemastered Viper Cap')
+        ->and($again)->toBe($item)
+        ->and($texts[0])->toContain("Constricting Command\nRunemastered Viper Cap");
+});
+
+it('marks a jewel\'s modifiers past what Path of Building crafts one with', function () {
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Belt', "Rarity: RARE\nGale Scar\nSapphire\nImplicits: 0\n17% increased Critical Damage Bonus\n26% increased Freeze Threshold\n6% of Damage is taken from Mana before Life\nCorrupted");
+
+    expect(array_filter(array_column($item['stats'], 'modId')))->toHaveCount(3)
+        ->and($again['stats'])->toBe($item['stats'])
+        ->and(preg_match_all('/^Suffix: /m', $texts[0]))->toBe(2)
+        ->and(preg_match_all('/\{custom\}/', $texts[0]))->toBe(1);
+});
+
+it('keeps the Catalyst of a jewel in an item', function () {
+    $jewel = "<Item id=\"2\">Rarity: MAGIC\nSapphire\nCatalyst: Sibilant\nCatalystQuality: 20\nImplicits: 0\n{tags:caster_damage,damage,caster}{prefix}{range:1}(8-12)% increased Spell Damage</Item>";
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Body Armour', "Rarity: UNIQUE\nTabula Rasa\nGarment\nSockets: J J J J J J\nImplicits: 0", $jewel);
+
+    expect($item['jewels'][0])->toMatchArray(['quality' => 20])->toHaveKey('qualityType')
+        ->and($again['jewels'])->toBe($item['jewels'])
+        ->and(implode("\n", $texts))->toContain("Catalyst: Sibilant\nCatalystQuality: 20");
+});
+
+it('names a rune as Path of Building does, without diacritics', function () {
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Weapon 1', "Rarity: NORMAL\nFlanged Mace\nSockets: S\nRune: Legacy of Mjölner\nImplicits: 0");
+
+    expect($item['sockets'])->toBe([['type' => 'rune', 'id' => 'Legacy of Mjölner']])
+        ->and($again['sockets'])->toBe($item['sockets'])
+        ->and($texts[0])->toContain('Rune: Legacy of Mjolner');
+});
+
+it('keeps the roll of a unique\'s line no modifier of the game has', function () {
+    ['item' => $item, 'again' => $again] = reexported('Boots', "Rarity: UNIQUE\nThunderstep\nStudded Boots\nImplicits: 0\n{range:0.6}(15-25)% increased Movement Speed\n{range:1}+(10-15) to Dexterity");
+
+    expect(array_column($item['stats'], 'text'))->toBe(['+15 to Dexterity'])
+        ->and($again['stats'])->toBe($item['stats'])
+        ->and($again['uniqueMods'])->toBe($item['uniqueMods'])
+        ->and($again['absentLines'])->toBe($item['absentLines']);
+});
+
+it('keeps each number of a unique\'s line of an older version in its place', function () {
+    $line = 'Gain Redblade Ferocity for 7 seconds when your Warcry counts at least 17 Power';
+    ['texts' => $texts] = reexported('Weapon 2', "Rarity: UNIQUE\nRedblade Banner\nHeraldric Tower Shield\nImplicits: 0\n20% increased Block chance\n{$line}");
+
+    expect($texts[0])->toContain($line);
+});
