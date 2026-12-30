@@ -21,6 +21,7 @@ use App\Support\ArchivedBuild;
 use App\Support\GameEra;
 use App\Support\Markdown\BuildMarkdown;
 use App\Support\Planner\ImportedCodes;
+use App\Support\Planner\Matching\UniqueModMatcher;
 use App\Support\Planner\PlanConversion;
 use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanReferences;
@@ -176,6 +177,8 @@ class PlannerController extends Controller
             'dropped' => $mapper->droppedMods()[$validated['slot']] ?? [],
             // What was put on it over its own mods: one the data lacks stays as text.
             'enchantLines' => $equipped->enchants,
+            // The rolls of its unique's lines no mod has, which stay as text too.
+            'uniqueLines' => UniqueModMatcher::inPlaceOf(array_column($item['stats'], 'text'), $item['absentLines'] ?? []),
             'references' => (object) PlanReferences::resolveMap(['sections' => [['items' => ['slots' => [$item]]]]], $icons),
             'mods' => (object) $mods,
             // What its runes add and how many sockets hold them: the editor finds the runes

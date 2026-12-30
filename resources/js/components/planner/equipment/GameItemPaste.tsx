@@ -31,6 +31,8 @@ interface PastedItem {
     dropped: string[];
     /** Its enchantments' lines: one the data lacks stays on it as text. */
     enchantLines: string[];
+    /** The lines of its unique the data has no mod of, as rolled: text on it too. */
+    uniqueLines: string[];
     references: ReferenceMap;
     mods: ModMap;
     runeLines: string[];
@@ -94,13 +96,13 @@ export default function GameItemPaste({
 
         Object.values(runes).forEach(addReference);
 
+        const knownTexts = [...pasted.enchantLines, ...pasted.uniqueLines];
         const unread = [
             ...pasted.dropped,
             ...item.stats
                 .filter(
                     (stat) =>
-                        stat.modId === null &&
-                        !pasted.enchantLines.includes(stat.text),
+                        stat.modId === null && !knownTexts.includes(stat.text),
                 )
                 .map((stat) => stat.text),
         ];

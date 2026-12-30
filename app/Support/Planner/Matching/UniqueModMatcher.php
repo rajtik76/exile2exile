@@ -336,6 +336,23 @@ final readonly class UniqueModMatcher
     }
 
     /**
+     * The item's text lines that are there in place of a line of its unique no mod has.
+     *
+     * @param  list<string>  $texts
+     * @param  list<string>  $absent  see `absentLines` of an item: ids of mods among them
+     * @return list<string>
+     */
+    public static function inPlaceOf(array $texts, array $absent): array
+    {
+        $templates = array_map(UniqueModLine::parse(...), array_merge([], ...array_map(static fn (string $line): array => explode("\n", $line), $absent)));
+
+        return array_values(array_filter($texts, static fn (string $text): bool => array_any(
+            $templates,
+            static fn (UniqueModLine $template): bool => $template->matchConcrete($text) !== null,
+        )));
+    }
+
+    /**
      * A mod with the values of its lines not yet found that are among the item's, and the
      * item's lines without them.
      *

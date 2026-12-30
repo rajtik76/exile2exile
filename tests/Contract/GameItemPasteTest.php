@@ -266,3 +266,21 @@ it('reads the marks of a modifier off its header and off its line', function () 
         ->and($plain[0]['fractured'] ?? false)->toBeTrue()
         ->and($plain[1]['desecrated'] ?? false)->toBeTrue();
 });
+
+it('tells the lines of a unique no modifier has from those it does not know', function () {
+    $response = pasteItem(implode("\n", [
+        'Item Class: Boots',
+        'Rarity: Unique',
+        'Thunderstep',
+        'Studded Boots',
+        '--------',
+        'Item Level: 80',
+        '--------',
+        '20% increased Movement Speed',
+        '+12 to Dexterity',
+        '+7 to Nonsense',
+    ]), 'boots')->assertOk();
+
+    expect(array_column($response->json('item.stats'), 'text'))->toEqualCanonicalizing(['+12 to Dexterity', '+7 to Nonsense'])
+        ->and($response->json('uniqueLines'))->toBe(['+12 to Dexterity']);
+});
