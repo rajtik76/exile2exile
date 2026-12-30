@@ -315,6 +315,12 @@ test("a unique's line its definition has as text leaves them uncertain", () => {
         '+(10-15) to Dexterity',
     ]);
     expect(attributesOf(section)).toBeNull();
+
+    // A Vaal Cultivation Orb replaced it: the item is without the line.
+    const without = { ...worn, absentLines: ['+(10-15) to Dexterity'] };
+    expect(
+        attributesOf(phase({ allocated: [1] }, { helmet: without })),
+    ).toEqual({ str: 12, dex: 6, int: 15 });
 });
 
 test('a stored mod the data no longer has leaves them uncertain', () => {

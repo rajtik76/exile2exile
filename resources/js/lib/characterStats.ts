@@ -182,7 +182,11 @@ export function phaseStats(
                 ])
                 .filter((stat) => !isRead(stat, mods, descriptions))
                 .map(({ text }) => text),
-            ...counted.flatMap((item) => textLines(read(item), itemData)),
+            ...counted.flatMap((item) =>
+                textLines(read(item), itemData).filter(
+                    (text) => !item.absentLines?.includes(text),
+                ),
+            ),
             // A jewel known by its text alone, or in a socket nothing the plan knows opens.
             ...jewels.flatMap(([node, jewel]) =>
                 jewel.item && open.has(Number(node)) ? [] : jewel.mods,
