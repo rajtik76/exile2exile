@@ -79,6 +79,7 @@ import { useAscendancySkillsLoad } from '@/lib/tooltipData';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { reconcileNotablePriority } from '@/lib/treeNotables';
 import { useItemData } from '@/lib/useItemData';
+import { usePhaseAttributes } from '@/lib/usePhaseAttributes';
 import { usePhaseSkillLevels } from '@/lib/usePhaseSkillLevels';
 import { usePlanContent } from '@/lib/usePlanContent';
 import { useSavedCopy } from '@/lib/useSavedCopy';
@@ -470,6 +471,14 @@ function PlannerEdit({
         refMap,
         modMap,
         skillLevelPassives,
+        weaponSet.active,
+    );
+    const attributes = usePhaseAttributes(
+        treeData,
+        build,
+        currentSection,
+        refMap,
+        modMap,
         weaponSet.active,
     );
     // The skills the ascendancy gives each shown phase, which its gems then have.
@@ -1175,9 +1184,7 @@ function PlannerEdit({
                                                                     weaponSet
                                                                 }
                                                                 attributes={
-                                                                    currentSection
-                                                                        .gems
-                                                                        .attributes
+                                                                    attributes
                                                                 }
                                                                 levelBonuses={
                                                                     levelBonuses

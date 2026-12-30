@@ -53,6 +53,7 @@ import type { SkillLevelPassive } from '@/lib/skillLevels';
 import { useAscendancySkills } from '@/lib/tooltipData';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
+import { usePhaseAttributes } from '@/lib/usePhaseAttributes';
 import { usePhaseSkillLevels } from '@/lib/usePhaseSkillLevels';
 import { useSettledTreeData } from '@/lib/useTreeData';
 import { useWeaponSet } from '@/lib/weaponSets';
@@ -188,6 +189,16 @@ export default function PlannerShow({
         references,
         mods,
         skillLevelPassives,
+        weaponSet.active,
+    );
+    // Loaded by the tree section: reading it here must not start the download.
+    const treeData = useSettledTreeData();
+    const attributes = usePhaseAttributes(
+        archive === null ? treeData : null,
+        build,
+        section,
+        references,
+        mods,
         weaponSet.active,
     );
     const archiveVersion =
@@ -359,8 +370,7 @@ export default function PlannerShow({
                                                                     weaponSet
                                                                 }
                                                                 attributes={
-                                                                    section.gems
-                                                                        .attributes
+                                                                    attributes
                                                                 }
                                                                 levelBonuses={
                                                                     levelBonuses
