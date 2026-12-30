@@ -178,9 +178,8 @@ class PlannerController extends Controller
             'enchantLines' => $equipped->enchants,
             'references' => (object) PlanReferences::resolveMap(['sections' => [['items' => ['slots' => [$item]]]]], $icons),
             'mods' => (object) $mods,
-            // What its runes add and how many sockets hold them (a stored item keeps no
-            // empty socket): the editor finds the runes among every augment's
-            // (poe2-toolkit's augmentsFromLines), as the game names none.
+            // What its runes add and how many sockets hold them: the editor finds the runes
+            // among every augment's (poe2-toolkit's augmentsFromLines), as the game names none.
             'runeLines' => $runeLines,
             'socketCount' => $equipped->socketCount ?? 0,
             'runes' => (object) ($runeLines !== [] ? $icons->runeReferences() : []),

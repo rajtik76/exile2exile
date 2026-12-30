@@ -554,6 +554,14 @@ it('keeps an item and a jewel in it corrupted a second time', function () {
         ->and(preg_match_all('/^Twice Corrupted$/m', implode("\n", $texts)))->toBe(2);
 });
 
+it('has the sockets of a unique as sockets alone', function () {
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Helmet', "Rarity: UNIQUE\nThe Bringer of Rain\nDecorated Helm\nSockets: S S S S\nRune: Rune of Foundations\nRune: None\nRune: None\nRune: None\nImplicits: 0\n799% increased Armour and Evasion");
+
+    expect($texts[0])->toContain('Sockets: S S S S')->not->toContain('Augment Sockets')
+        ->and($item['sockets'])->toBe([['type' => 'rune', 'id' => 'Rune of Foundations'], null, null, null])
+        ->and($again['sockets'])->toBe($item['sockets']);
+});
+
 it('keeps the skill of a unique that has one of several', function (string $slot, string $unique, string $base, string $skill, string $gem) {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported($slot, "Rarity: UNIQUE\n{$unique}\n{$base}\nItem Level: 80\nImplicits: 0\nGrants Skill: Level 15 {$skill}".($unique === 'Byrnabas' ? "\n+33% to Cold Resistance\nCannot be Chilled" : ''));
 

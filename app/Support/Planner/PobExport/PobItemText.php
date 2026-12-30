@@ -61,7 +61,8 @@ final readonly class PobItemText
         $enchants = array_map(static fn (string $line): string => "{enchant}{$line}", $this->lines->enchants($item, self::tagged(...)));
         $withLevel = fn (string $line): string => $this->withSkillLevel($line, $item, $characterLevel);
         $implicits = array_map($withLevel, $this->lines->implicits($item, self::tagged(...)));
-        $explicits = array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item)));
+        // A real item's sockets are in its `Sockets`, not in a line of its own.
+        $explicits = array_values(preg_grep('/^(?:\{[^}]*\})*Has \d+ Augment Sockets?$/', array_map($withLevel, $this->lines->uniqueExplicits($item, $this->markedAs($item))), PREG_GREP_INVERT) ?: []);
         array_push($implicits, ...$this->grantedByBase($item, $base, [...$implicits, ...$explicits], $characterLevel, $skills));
         array_push($implicits, ...$this->grantedByMods($item, $implicits));
 

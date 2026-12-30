@@ -290,7 +290,7 @@ final class PlanItemSchema
         $sockets = self::canonicalSockets(is_array($entry['sockets'] ?? null) ? $entry['sockets'] : []);
         $props = self::canonicalProps(is_array($entry['props'] ?? null) ? $entry['props'] : []);
 
-        if ($base === null && $stats === [] && $uniqueMods === [] && $enchants === [] && $sockets === [] && array_sum($props) === 0) {
+        if ($base === null && $stats === [] && $uniqueMods === [] && $enchants === [] && array_filter($sockets) === [] && array_sum($props) === 0) {
             return null;
         }
 
@@ -615,7 +615,7 @@ final class PlanItemSchema
 
     /**
      * Coerce an item's rune sockets: an ordered list of slots, each either a rune
-     * reference or null (an empty socket). Trailing nulls are trimmed.
+     * reference or null (an empty socket).
      *
      * @param  array<int|string, mixed>  $sockets
      * @return list<array{type: string, id: string}|null>
@@ -630,11 +630,6 @@ final class PlanItemSchema
             } else {
                 $result[] = null;
             }
-        }
-
-        // Drop trailing empty sockets so an untouched "+ socket" doesn't persist.
-        while ($result !== [] && end($result) === null) {
-            array_pop($result);
         }
 
         return $result;

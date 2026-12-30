@@ -375,11 +375,12 @@ test('canonicalize coerces the item name, defensive properties and rune sockets'
             'energyShield' => 0,
             'block' => 25,
         ])
-        // A non-rune socket becomes an empty slot; the trailing empty is trimmed.
+        // A non-rune socket becomes an empty slot, and an empty one stays, a last one too.
         ->and($item['sockets'])->toBe([
             ['type' => 'rune', 'id' => 'Iron Rune'],
             null,
             ['type' => 'rune', 'id' => 'Body Rune'],
+            null,
         ]);
 });
 
