@@ -190,7 +190,8 @@ test('an allocated passive adds its skill, and holds it in the plan', function (
     visit(bloodMageEditor([8415]))
         ->assertPresent('.poe2-skillpanel button[aria-label="Life Remnants"]')
         ->assertNotPresent('.poe2-skillpanel button[aria-label="Exsanguinate"]')
-        ->assertSee('From Blood Mage')
+        // Drawn off the attribute, so no text to see.
+        ->assertPresent('.poe2-skillpanel [data-origin="From Blood Mage"]')
         ->click('.poe2-skillpanel button[aria-label="Life Remnants"]')
         ->assertSee("From Blood Mage, can't be removed")
         ->assertMissing('[aria-label="Remove skill"]')
