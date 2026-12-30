@@ -451,7 +451,8 @@ class PlanSeeder extends Seeder
                     break;
                 }
 
-                $tiers = $group['tiers'];
+                // An item has one Bloodforged affix at most; an ordinary rare has none.
+                $tiers = array_values(array_filter($group['tiers'], static fn (array $tier): bool => ! $tier['bloodforged']));
 
                 if ($tiers === []) {
                     continue;
