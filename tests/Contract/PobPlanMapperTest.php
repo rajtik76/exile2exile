@@ -11,6 +11,7 @@ use App\Services\ArchivedCatalogues;
 use App\Support\Markdown\EquipmentMarkdown;
 use App\Support\Markdown\ReferenceText;
 use App\Support\Markdown\RolledMods;
+use App\Support\Planner\GrantedSkillPairs;
 use App\Support\Planner\ItemLines;
 use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\PlanConversion;
@@ -1021,6 +1022,21 @@ test('an imported skill keeps its minion, the build the monsters to pick from', 
         ->and($build['beastCompanions'])->toBe(['Metadata/Monsters/B', 'Metadata/Monsters/C'])
         ->and($dropped)->toBe(['Gems' => ['Arc: the item set of its minion']]);
 });
+
+it('keeps the main skill of the main one of two copies joined', function (array $own, array $granted, array $picked) {
+    $gems = [['type' => 'gem', 'id' => 'SkillGemExsanguinate']];
+    $joined = app(GrantedSkillPairs::class)->join([
+        ['id' => 'own', 'gems' => $gems, ...$own],
+        ['id' => 'granted', 'gems' => $gems, 'source' => ['type' => 'tree', 'node' => 26282], ...$granted],
+    ]);
+
+    expect($joined)->toHaveCount(1)
+        ->and(array_intersect_key($joined[0], ['main' => 1, 'mainSkill' => 1, 'calcsMainSkill' => 1]))->toEqual($picked);
+})->with([
+    'the granted is main' => [['mainSkill' => 3], ['main' => true, 'calcsMainSkill' => 2], ['main' => true, 'calcsMainSkill' => 2]],
+    'the author\'s is main' => [['main' => true], ['mainSkill' => 2], ['main' => true]],
+    'neither is main' => [['mainSkill' => 3], ['mainSkill' => 2, 'calcsMainSkill' => 2], ['mainSkill' => 3, 'calcsMainSkill' => 2]],
+]);
 
 /** A skill of an export; its supports by the ends of their ids. */
 function skillXml(string $skill, int $level = 20, string $attributes = '', string ...$supports): string

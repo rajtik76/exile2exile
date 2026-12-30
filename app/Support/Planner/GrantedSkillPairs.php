@@ -100,9 +100,19 @@ final readonly class GrantedSkillPairs
         // What the author picked of the skill.
         $picked = array_intersect_key($own['gems'][0], ['minion' => 1, 'parts' => 1, 'calcsParts' => 1]);
 
+        // Path of Building shows the numbers of the main group's; of two that are not, the author's own pick goes first.
+        $mainSkills = match (true) {
+            isset($granted['main']) => GemGroupSchema::mainSkills($granted),
+            isset($own['main']) => GemGroupSchema::mainSkills($own),
+            default => [...GemGroupSchema::mainSkills($granted), ...GemGroupSchema::mainSkills($own)],
+        };
+
+        $group = [...$own, ...(SkillSource::weaponSet($source) === null ? [] : $granted)];
+        unset($group['mainSkill'], $group['calcsMainSkill']);
+
         return [
-            ...$own,
-            ...(SkillSource::weaponSet($source) === null ? [] : $granted),
+            ...$group,
+            ...$mainSkills,
             'id' => $own['id'],
             'source' => $source,
             ...(isset($own['main']) || isset($granted['main']) ? ['main' => true] : []),
