@@ -173,7 +173,7 @@ export default function SectionEditor({
         >
             <GearingOrderHost value={orderHost}>
                 {visual && (
-                    <div>
+                    <div className="lg:h-full">
                         <PartBoundary
                             part={meta.drawing}
                             // What the visual draws of each section, not the notes beside it.

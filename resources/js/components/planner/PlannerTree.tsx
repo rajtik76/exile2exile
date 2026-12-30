@@ -8,8 +8,11 @@ import { useTreeData } from '@/lib/useTreeData';
 import type { PlanBuild } from '@/types/planner';
 import type { TreeAllocation } from '@/types/tree';
 
-/** Fixed frame height, shared by the canvas and the placeholder that stands in for it. */
-const FRAME = 'h-[560px]';
+/**
+ * The frame's height, shared by the canvas and the placeholder that stands in for it: fixed,
+ * but as tall as the column beside it where there is one (`Panel`'s `aside`) and it is taller.
+ */
+const FRAME = 'h-[560px] lg:h-full lg:min-h-[560px]';
 
 interface PlannerTreeProps {
     build: PlanBuild;
@@ -54,6 +57,7 @@ interface PlannerTreeProps {
 function PlannerTree(props: PlannerTreeProps) {
     return (
         <LazyMount
+            className="lg:h-full"
             fallback={
                 // A textless skeleton on purpose: the panel this sits in is already
                 // titled "Passive tree" (see SECTION_META), so a label here would just
