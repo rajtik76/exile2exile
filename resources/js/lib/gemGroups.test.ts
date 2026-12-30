@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import type { GemGroup, ItemPlan, ItemSlot } from '@/types/planner';
 import {
     excludedSkillIds,
+    offSlotsAfter,
     withGemRemoved,
     withGemSet,
     withItemsChanged,
@@ -93,4 +94,21 @@ test('the main skill holds until a gem before it changes', function () {
     expect(picked(withGemSet([group], 0, 0, gem('Arc')))).toBeUndefined();
     expect(picked(withGemSet([group], 0, 1, gem('Fork')))).toBeUndefined();
     expect(picked(withGemRemoved([group], 0, 1))).toBeUndefined();
+});
+
+test('another charm in a slot that was off is on', () => {
+    const charm = (id: string) =>
+        ({ base: { type: 'base', id } }) as unknown as ItemPlan;
+    const before = { charm1: charm('Ruby'), charm2: charm('Stone') };
+
+    expect(offSlotsAfter(['charm1'], before, { ...before })).toEqual([
+        'charm1',
+    ]);
+    expect(
+        offSlotsAfter(['charm1', 'charm2'], before, {
+            ...before,
+            charm1: charm('Topaz'),
+        }),
+    ).toEqual(['charm2']);
+    expect(offSlotsAfter(['charm1'], before, {})).toBeUndefined();
 });

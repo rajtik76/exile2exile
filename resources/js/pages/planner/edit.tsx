@@ -42,7 +42,7 @@ import {
 } from '@/lib/classCatalog';
 import { reportCaught } from '@/lib/errorReport';
 import { useLoadedGameData } from '@/lib/gameEra';
-import { withItemsChanged } from '@/lib/gemGroups';
+import { offSlotsAfter, withItemsChanged } from '@/lib/gemGroups';
 import { savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
 import type { ModMap } from '@/lib/modLines';
@@ -53,6 +53,7 @@ import { namedByPhase } from '@/lib/planItems';
 import { migratePlanTrees } from '@/lib/planMigration';
 import {
     activeSectionKey,
+    attributeOptionsAfter,
     clearDraft,
     clonePlanSection,
     conversionDraftKeyFor,
@@ -518,7 +519,15 @@ function PlannerEdit({
 
         setSection({
             ...currentSection,
-            items: { ...items, slots },
+            items: {
+                ...items,
+                slots,
+                offSlots: offSlotsAfter(
+                    items.offSlots,
+                    items.slots ?? {},
+                    slots,
+                ),
+            },
             gems: {
                 ...gems,
                 groups: withItemsChanged(
@@ -574,6 +583,10 @@ function PlannerEdit({
                                 ...section.tree,
                                 allocation,
                                 notablePriority,
+                                attributeOptions: attributeOptionsAfter(
+                                    section.tree.attributeOptions,
+                                    allocation,
+                                ),
                             },
                         },
                     },

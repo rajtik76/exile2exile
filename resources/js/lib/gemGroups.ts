@@ -17,7 +17,7 @@ export function gemGroupId(): string {
  * The group with other gems. Which of its skills is the main one is a place among them all,
  * so it holds only while the gems that were there stay.
  */
-function withGems(group: GemGroup, gems: ItemSlot[]): GemGroup {
+export function withGems(group: GemGroup, gems: ItemSlot[]): GemGroup {
     const isKept = group.gems.every(({ id }, index) => gems[index]?.id === id);
 
     return {
@@ -67,6 +67,16 @@ export function withGemSet(
     );
 }
 
+/** The base or unique in a slot. */
+function itemIn(
+    slots: Readonly<Record<string, ItemPlan>>,
+    slot: string,
+): string | null | undefined {
+    const base = slots[slot]?.base;
+
+    return base && `${base.type}:${base.id}`;
+}
+
 /**
  * The groups after a change of the equipped items: a skill is no longer from a slot that
  * has another item. The same array where nothing changes.
@@ -76,8 +86,6 @@ export function withItemsChanged(
     before: Readonly<Record<string, ItemPlan>>,
     after: Readonly<Record<string, ItemPlan>>,
 ): GemGroup[] {
-    const itemIn = (slots: Readonly<Record<string, ItemPlan>>, slot: string) =>
-        slots[slot]?.base && `${slots[slot].base.type}:${slots[slot].base.id}`;
     const isLost = ({ source }: GemGroup): boolean =>
         source?.type === 'item' &&
         itemIn(before, source.slot) !== itemIn(after, source.slot);
@@ -87,6 +95,22 @@ export function withItemsChanged(
               isLost(group) ? { ...group, source: undefined } : group,
           )
         : groups;
+}
+
+/**
+ * The slots whose flask or charm is off after a change of the equipped items: another one
+ * put in such a slot is on.
+ */
+export function offSlotsAfter(
+    offSlots: string[] | undefined,
+    before: Readonly<Record<string, ItemPlan>>,
+    after: Readonly<Record<string, ItemPlan>>,
+): string[] | undefined {
+    const kept = offSlots?.filter(
+        (slot) => after[slot] && itemIn(before, slot) === itemIn(after, slot),
+    );
+
+    return kept?.length ? kept : undefined;
 }
 
 /** The groups with one gem removed (later gems close the gap). */

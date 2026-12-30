@@ -351,6 +351,28 @@ test('a skill goes into a meta gem with its supports, those without room named',
     ]);
 });
 
+test('a skill that comes out of a meta gem has nothing of the one before it', () => {
+    const groups: GemGroup[] = [
+        { ...group('a', 'Nova'), weaponSets: [2], mainSkill: 2, main: true },
+        { ...group('b', 'Blasphemy', 'Curse'), weaponSets: [1], mainSkill: 2 },
+    ];
+    const { groups: next } = withSocketedSkillSwapped(
+        groups,
+        read(groups).data,
+        { skill: 1, index: 0 },
+        0,
+    );
+
+    expect(ids(next)).toEqual([['Curse'], ['Blasphemy', 'Nova']]);
+    expect(next[0].weaponSets).toBeUndefined();
+    expect(next[0].main).toBe(true);
+    expect(next[1].weaponSets).toEqual([1]);
+    expect(next.map(({ mainSkill }) => mainSkill)).toEqual([
+        undefined,
+        undefined,
+    ]);
+});
+
 test('a gem moved into a meta gem or out of one keeps its level and quality', () => {
     const nova = { ...slot('Nova'), level: 18, quality: 20 };
     const curse = { ...slot('Curse'), level: 7 };

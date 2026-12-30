@@ -21,7 +21,7 @@ import type {
 } from '@poe2-toolkit/gem-core';
 import type { Gem } from '@poe2-toolkit/gem-extractor';
 import type { PanelGem } from '@poe2-toolkit/skillpanel-scene';
-import { gemGroupId } from '@/lib/gemGroups';
+import { gemGroupId, withGems } from '@/lib/gemGroups';
 import { gemValues } from '@/lib/gemValues';
 import type { GemValues } from '@/lib/gemValues';
 import { refKey } from '@/lib/planReferences';
@@ -429,13 +429,10 @@ export function withSupportsSwapped(
             },
         );
 
-        return {
-            ...group,
-            gems: [
-                group.gems[0],
-                ...sockets.filter((gem) => gem !== undefined),
-            ],
-        };
+        return withGems(group, [
+            group.gems[0],
+            ...sockets.filter((gem) => gem !== undefined),
+        ]);
     });
 }
 
@@ -523,30 +520,36 @@ export function withSocketedSkillSwapped(
                 return groups[index] ?? [];
             }
 
-            // The slot the skill left has nothing in it any more; what granted it does not
-            // grant the one that came.
-            const { source, ...group } = groups[index] ?? { id: gemGroupId() };
+            // The slot the skill left has nothing in it any more; what is known of it (what
+            // granted it, its weapon sets) is not so of the one that came.
+            const old = groups[index] ?? { id: gemGroupId(), gems: [] };
+            const group: GemGroup =
+                index === socket.skill
+                    ? old
+                    : {
+                          id: old.id,
+                          gems: old.gems,
+                          ...(old.main && { main: true }),
+                      };
 
             return skill
-                ? {
-                      ...group,
-                      ...(index === socket.skill && source && { source }),
-                      gems: [skill.gem, ...skill.supports].flatMap(
-                          (id, place) =>
-                              id === null
-                                  ? []
-                                  : take(
-                                        id,
-                                        index === slot
-                                            ? place === 0
-                                                ? intoSlot
-                                                : undefined
-                                            : place === socket.index + 1
-                                              ? intoSocket
-                                              : undefined,
-                                    ),
+                ? withGems(
+                      group,
+                      [skill.gem, ...skill.supports].flatMap((id, place) =>
+                          id === null
+                              ? []
+                              : take(
+                                    id,
+                                    index === slot
+                                        ? place === 0
+                                            ? intoSlot
+                                            : undefined
+                                        : place === socket.index + 1
+                                          ? intoSocket
+                                          : undefined,
+                                ),
                       ),
-                  }
+                  )
                 : [];
         }),
         unsocketed,

@@ -359,6 +359,22 @@ export function clearDraft(key: string): void {
     removeStored(key);
 }
 
+/**
+ * What the attribute passives set to something else grant after a change of the tree: one
+ * given an attribute, or taken out, no longer has it.
+ */
+export function attributeOptionsAfter(
+    options: PlanGroup['attributeOptions'],
+    { allocated, attributeChoices }: TreeAllocation,
+): PlanGroup['attributeOptions'] {
+    const kept = Object.entries(options ?? {}).filter(
+        ([id]) =>
+            allocated.includes(Number(id)) && !(Number(id) in attributeChoices),
+    );
+
+    return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
 type PhaseTree = Pick<PlanSection['tree'], 'allocation' | 'questRewards'>;
 
 /**
