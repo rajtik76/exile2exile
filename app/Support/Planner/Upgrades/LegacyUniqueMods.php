@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Support\Planner;
+namespace App\Support\Planner\Upgrades;
 
 use App\Models\BuildPlan;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\UniquePicks;
 use App\Support\Planner\Matching\UniqueModMatcher;
+use App\Support\Planner\PlanSchema;
 
 /**
  * A live-era plan saved before schema v5 moved onto the unique definitions (see

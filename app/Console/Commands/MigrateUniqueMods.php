@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\BuildPlan;
-use App\Support\Planner\LegacyUniqueMods;
 use App\Support\Planner\PlanSchema;
+use App\Support\Planner\Upgrades\LegacyUniqueMods;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;

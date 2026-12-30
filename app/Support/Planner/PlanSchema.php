@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Support\Planner;
 
 use App\Models\BuildPlan;
-use App\Pob\Uniques\UniquePicks;
+use App\Support\Planner\Upgrades\PlanUpgrades;
+use App\Support\Planner\Upgrades\UpgradeV4ToV5;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeSnapshot;
 
@@ -13,26 +14,25 @@ use App\Tree\TreeSnapshot;
  * The single source of truth for a build plan's stored JSON shape.
  *
  * A plan's whole guide lives in one JSON blob ({@see BuildPlan::$data}).
- * This class owns that shape: the empty-plan template, the per-version upgrade path,
- * and the canonicaliser that repairs and normalises any blob before it is stored or
- * rendered. The phase-tab rules live in {@see PlanTabs} and the equipped-item shape
- * in {@see PlanItemSchema}; their public constants are re-exported here so callers
- * keep one schema entry point.
+ * This class owns that shape: the empty-plan template and the canonicaliser that repairs
+ * and normalises any blob before it is stored or rendered. The phase-tab rules live in
+ * {@see PlanTabs} and the equipped-item shape in {@see PlanItemSchema}; their public
+ * constants are re-exported here so callers keep one schema entry point.
  *
  * Versioning is deliberate: production rows are written under {@see CURRENT_VERSION},
- * and when the shape changes we bump the constant and add an `upgradeVXtoVY` step so
+ * and when the shape changes we bump the constant and add a {@see PlanUpgrades} step so
  * an older row is migrated on read (and can be rewritten by a data migration). Never
  * change the meaning of an existing version in place - add a new one.
  */
 final class PlanSchema
 {
     /**
-     * Current JSON schema version. Bump this (and add an upgrade step below) on any
+     * Current JSON schema version. Bump this (and add a step to {@see PlanUpgrades}) on any
      * change to the stored shape.
      */
     public const int CURRENT_VERSION = 7;
 
-    /** The version from which a unique's mods are stored by its definition (see the v4 -> v5 step). */
+    /** The version from which a unique's mods are stored by its definition (see {@see UpgradeV4ToV5}). */
     public const int UNIQUE_DEFINITIONS_VERSION = 5;
 
     /** The character level cap. */
@@ -182,122 +182,15 @@ final class PlanSchema
 
     /**
      * Bring a stored blob up to {@see CURRENT_VERSION}, then canonicalise it. Older
-     * rows are stepped forward one version at a time; the result is always a clean,
-     * fully-populated current-shape plan safe to render.
+     * rows are stepped forward one version at a time ({@see PlanUpgrades}); the result is
+     * always a clean, fully-populated current-shape plan safe to render.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
     public static function normalize(array $data, int $fromVersion): array
     {
-        $version = max(1, $fromVersion);
-        $upgraders = self::upgraders();
-
-        // Step the blob forward one version at a time through whatever upgraders
-        // sit above its stored version.
-        while (isset($upgraders[$version])) {
-            $data = $upgraders[$version]($data);
-            $version++;
-        }
-
-        return self::canonicalize($data);
-    }
-
-    /**
-     * Ordered upgrade steps keyed by the from-version they migrate: entry N takes a
-     * vN blob to v(N+1). Add one whenever {@see CURRENT_VERSION} is bumped - never
-     * rewrite an existing step, so an ancient row still walks the whole chain.
-     *
-     * @return array<int, callable(array<string, mixed>): array<string, mixed>>
-     */
-    private static function upgraders(): array
-    {
-        return [
-            // v1 -> v2: dropped the author-typed "item level" (req.level) - it never
-            // tracked anything real (no requirement/level distinction existed), and
-            // duplicated as a mislabeled "Item Level" line in the tooltip. Strip the
-            // retired key from every item slot; canonicalize() no longer reads it.
-            1 => function (array $data): array {
-                $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
-
-                foreach ($sections as $sectionKey => $section) {
-                    $slots = is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [];
-
-                    foreach ($slots as $slotKey => $slot) {
-                        if (is_array($slot)) {
-                            unset($sections[$sectionKey]['items']['slots'][$slotKey]['req']);
-                        }
-                    }
-                }
-
-                $data['sections'] = $sections;
-
-                return $data;
-            },
-            // v2 -> v3: added the per-item `itemLevel` (a real item level this time -
-            // it gates which affix tiers the mod picker offers, unlike the retired v1
-            // `req.level` which tracked nothing). Purely additive: canonicalize()
-            // defaults the missing key to null, so there is nothing to rewrite.
-            2 => fn (array $data): array => $data,
-            // v3 -> v4: added the per-item unique `variant` (its Path of Building variant
-            // pick, which decides which of the unique's lines apply). Purely additive:
-            // canonicalize() defaults the missing key to PoB's default pick (empty).
-            3 => fn (array $data): array => $data,
-            // v4 -> v5: a unique's mods by GGPK mod id at raw values (`{id, values}`, its
-            // definition's lines, see UniqueCatalog) in place of PoB text lines
-            // (`{key, values}`), and its options picked (`picks`) in place of its PoB
-            // variant pick (`variant`). A text line has no id to keep: it goes, and the
-            // mod shows the top of its range (`poe2:migrate-unique-mods` reads the live
-            // era's lines back off their text first).
-            4 => function (array $data): array {
-                $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
-
-                foreach ($sections as $sectionKey => $section) {
-                    $slots = is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [];
-
-                    foreach ($slots as $slotKey => $slot) {
-                        if (! is_array($slot)) {
-                            continue;
-                        }
-
-                        $item = &$sections[$sectionKey]['items']['slots'][$slotKey];
-                        $item['uniqueMods'] = array_values(array_filter(
-                            is_array($slot['uniqueMods'] ?? null) ? $slot['uniqueMods'] : [],
-                            static fn (mixed $mod): bool => is_array($mod) && isset($mod['id']),
-                        ));
-                        $item['picks'] ??= UniquePicks::fromStoredVariant($slot['variant'] ?? null);
-                        unset($item['variant'], $item);
-                    }
-                }
-
-                $data['sections'] = $sections;
-
-                return $data;
-            },
-            // v5 -> v6: added the gems group's optional `characterLevel`. Purely additive:
-            // canonicalize() defaults the missing key to null.
-            5 => fn (array $data): array => $data,
-            // v6 -> v7: added a gem's optional level, quality and corruption (see
-            // GemValues) and a socketed jewel's `corrupted`. A gem without them stays
-            // without; a rare jewel with an affix only corruption gives is corrupted.
-            6 => function (array $data): array {
-                $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
-
-                foreach ($sections as $sectionKey => $section) {
-                    foreach (is_array($section['items']['slots'] ?? null) ? $section['items']['slots'] : [] as $slotKey => $slot) {
-                        foreach (is_array($slot['jewels'] ?? null) ? $slot['jewels'] : [] as $index => $jewel) {
-                            if (is_array($jewel) && PlanItemSchema::isJewelOverPlainLimits($jewel)) {
-                                $sections[$sectionKey]['items']['slots'][$slotKey]['jewels'][$index]['corrupted'] = true;
-                            }
-                        }
-                    }
-                }
-
-                $data['sections'] = $sections;
-
-                return $data;
-            },
-        ];
+        return self::canonicalize(PlanUpgrades::apply($data, $fromVersion));
     }
 
     /**

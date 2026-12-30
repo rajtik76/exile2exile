@@ -1,6 +1,8 @@
 <?php
 
 use App\Support\Planner\PlanSchema;
+use App\Support\Planner\Upgrades\PlanUpgrade;
+use App\Support\Planner\Upgrades\PlanUpgrades;
 
 test('a blank plan opens with only the first phase and its section set', function () {
     $blank = PlanSchema::blank();
@@ -678,3 +680,8 @@ test('a v6 jewel with an affix only corruption gives becomes corrupted', functio
     'a third prefix' => [3, 2, [], true],
     'a third prefix a mod allows' => [3, 0, [['modId' => null, 'text' => '+1 Prefix Modifier allowed', 'type' => 'suffix']], false],
 ]);
+
+test('every version before the current one has its upgrade, in order', function () {
+    expect(array_map(static fn (PlanUpgrade $upgrade): int => $upgrade->from(), PlanUpgrades::all()))
+        ->toBe(range(1, PlanSchema::CURRENT_VERSION - 1));
+});
