@@ -558,7 +558,7 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
@@ -737,7 +737,7 @@ final class PobPlanMapper
             $worded = $result['wordedAs'][$line] ?? null;
             $shown = $this->asShown($line, $worded === null ? null : $this->mods->resolve($worded), $item);
 
-            return [...$this->plainTextStats([$shown])[0], ...($shown === $line ? [] : ['shown' => $line])];
+            return [...$this->plainTextStats([$shown])[0], ...self::tagsOfText($line, $shown, $item), ...($shown === $line ? [] : ['shown' => $line])];
         }, $result['dropped']);
 
         return [...$result['stats'], ...$asText];
@@ -764,7 +764,7 @@ final class PobPlanMapper
                 ?? ($ranged === null ? null : ['stats' => [$ranged], 'rolls' => []]);
             $shown = $this->asShown($original, $mod, $item);
 
-            return [...$this->plainTextStats([$shown])[0], ...($shown === $line ? [] : ['shown' => $line])];
+            return [...$this->plainTextStats([$shown])[0], ...self::tagsOfText($original, $shown, $item), ...($shown === $line ? [] : ['shown' => $line])];
         }, $lines);
     }
 
@@ -779,6 +779,17 @@ final class PobPlanMapper
             $item->marks,
             static fn (array $ofLine): bool => array_all($ofLine, static fn (array $marks): bool => in_array('desecrated', $marks, true)),
         )));
+    }
+
+    /**
+     * The tags of a line kept as text. One already raised has none: by them Path of Building
+     * would raise it again.
+     *
+     * @return array{tags?: list<string>}
+     */
+    private static function tagsOfText(string $line, string $shown, EquippedItem $item): array
+    {
+        return $shown === $line ? LineTags::of(['tags' => $item->lineTags[$line]['tags'] ?? []]) : [];
     }
 
     /**

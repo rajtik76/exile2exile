@@ -571,6 +571,18 @@ it('keeps the name and the item level of a jewel in an item', function () {
         ->and(implode("\n", $texts))->toContain("Gale Scar\nSapphire")->toContain('Item Level: 71');
 });
 
+it('keeps the tags of a line the data has no modifier for', function () {
+    $tags = '{tags:conquerors_ezomyte_mod,elemental,cold,ailment}';
+    $text = static fn (string $line): array => reexported('Ring 1', "Rarity: RARE\nPain Loop\nSapphire Ring\nImplicits: 1\n+25% to Cold Resistance\n{$line}");
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = $text("{$tags}{suffix}{custom}Line of a Conqueror");
+
+    expect($item['stats'][0])->toMatchArray(['modId' => null, 'tags' => ['conquerors_ezomyte_mod', 'elemental', 'cold', 'ailment']])
+        ->and($again)->toBe($item)
+        ->and($texts[0])->toContain("{$tags}Line of a Conqueror")
+        ->and($text('Line of a Conqueror')['item']['stats'][0])->not->toHaveKey('tags')
+        ->and($text("{$tags}+30% to Fire Resistance")['item']['stats'][0])->not->toHaveKey('tags');
+});
+
 it('has the sockets of a unique as sockets alone', function () {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Helmet', "Rarity: UNIQUE\nThe Bringer of Rain\nDecorated Helm\nSockets: S S S S\nRune: Rune of Foundations\nRune: None\nRune: None\nRune: None\nImplicits: 0\n799% increased Armour and Evasion");
 

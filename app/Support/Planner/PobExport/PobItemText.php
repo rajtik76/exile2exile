@@ -66,7 +66,7 @@ final readonly class PobItemText
         array_push($implicits, ...$this->grantedByBase($item, $base, [...$implicits, ...$explicits], $characterLevel, $skills));
         array_push($implicits, ...$this->grantedByMods($item, $implicits));
         $ofBase = $this->statsOfBase($item, $base);
-        array_push($implicits, ...array_column(array_intersect_key($item['stats'], $ofBase), 'text'));
+        array_push($implicits, ...array_map(static fn (array $stat): string => self::tagged($stat['text'], ['tagIds' => $stat['tags'] ?? []]), array_values(array_intersect_key($item['stats'], $ofBase))));
 
         return implode("\n", [
             ...$this->header($item, $base),
@@ -542,7 +542,7 @@ final readonly class PobItemText
         $affix = in_array($mod['type'] ?? null, ['prefix', 'suffix'], true) ? "{{$mod['type']}}" : '';
 
         return array_map(
-            static fn (string $line): string => self::tagged($affix.self::marks($stat).($isCustom ? '{custom}' : '').$line, $mod ?? []),
+            static fn (string $line): string => self::tagged($affix.self::marks($stat).($isCustom ? '{custom}' : '').$line, $mod ?? ['tagIds' => $stat['tags'] ?? []]),
             explode("\n", $stat['text']),
         );
     }

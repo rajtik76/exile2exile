@@ -87,6 +87,8 @@ export interface ItemMod extends ModMarks {
     /** One entry per rolled value, in text order; null when unmatched. */
     rolls: { stat: string; min: number; max: number }[] | null;
     values: number[];
+    /** The tags Path of Building's text gives an unmatched line, for the export; absent where it gives none. */
+    tags?: string[];
 }
 
 /** A jewel in an item's jewel socket: a jewel base with its affixes, its rarity derived from them. */
