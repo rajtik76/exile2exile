@@ -31,12 +31,14 @@ The whole build in one guide: gear, skills, passive tree and notes.
   catalysts, corruptions, instilled passives, and which modifiers are fractured,
   crafted, desecrated or Bloodforged. A Martial Artist's unique gloves can be shown
   as the Fists of Stone they turn into, and the runes tattooed on the body picked.
+  Transcendent limbs have slots of their own.
 - **Items from the game** - copy an item in the game with Ctrl+C and paste it
   into a slot. It goes in only if every line was read and the game allows such
   an item; otherwise the planner says what does not fit.
 - **Skills** - skill gems with their supports, level, quality and corruption,
   next to the skills granted by items and the ascendancy, each with what grants it
-  and the weapon sets it is used with.
+  and the weapon sets it is used with. An imported build shows its support gem
+  capacity until its gear or tree is changed.
 - **Priorities** - mark which gear to get first and which notables to take first.
 - **Notes** - Markdown with gem, rune and unique references that show the game's
   tooltip.
