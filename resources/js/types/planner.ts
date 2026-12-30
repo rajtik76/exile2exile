@@ -266,7 +266,11 @@ export interface PlanGroup {
     groups?: GemGroup[];
     /** Present only on the gems group: the character's level in the phase, null when not given. */
     characterLevel?: number | null;
+    /** Present only on the gems group: the character's attributes as of the import, gear and tree counted in; absent where not known. */
+    attributes?: CharacterAttributes;
 }
+
+export type CharacterAttributes = Record<'str' | 'dex' | 'int', number>;
 
 export type PlanSection = Record<SectionKey, PlanGroup> & {
     /** What Path of Building's Config tab has: the planner shows none of it, an export gives it back. */

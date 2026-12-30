@@ -320,12 +320,14 @@ final class PlanSchema
             }
 
             // Only the gems group carries the visual gem groups (skill + supports) and the
-            // character level that sets how many sockets an ascendancy's skill has.
+            // character level that sets how many sockets an ascendancy's skill has, and the
+            // attributes that set how many supports it may have.
             if ($key === 'gems') {
                 $result[$key]['groups'] = GemGroupSchema::canonical(
                     is_array($group['groups'] ?? null) ? $group['groups'] : [],
                 );
                 $result[$key]['characterLevel'] = self::canonicalCharacterLevel($group['characterLevel'] ?? null);
+                $result[$key] += array_filter(['attributes' => CharacterAttributes::canonical($group['attributes'] ?? null)]);
             }
         }
 

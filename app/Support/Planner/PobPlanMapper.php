@@ -229,7 +229,9 @@ final class PobPlanMapper
 
         $section = [
             'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards, 'attributeOptions' => $snapshot->otherAttributeNodes],
-            'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
+            'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level,
+                // Path of Building has them, as the level, of the loadout it is open on alone.
+                'attributes' => $snapshot->level > 0 ? $snapshot->attributes : null],
             'items' => ['slots' => $this->slots($snapshot), 'offSlots' => $this->offSlots($snapshot), 'bodyRunes' => $this->bodyRunes($snapshot), 'weaponSet' => $snapshot->weaponSetInHand],
         ];
 

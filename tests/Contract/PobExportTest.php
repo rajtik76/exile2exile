@@ -478,6 +478,13 @@ it('keeps the main skill group and the weapon set in hand', function () {
         ->and($again['items']['weaponSet'])->toBe(2);
 });
 
+it('keeps the character\'s attributes, and makes none up', function () {
+    $of = static fn (?array $attributes): array => planOfCode(exportPlan(singlePlan(['gems' => ['characterLevel' => 90, ...($attributes === null ? [] : ['attributes' => $attributes])]]))->code)['sections'][PlanSchema::SINGLE_KEY]['gems'];
+
+    expect($of(['str' => 51, 'dex' => 168, 'int' => 0])['attributes'])->toBe(['str' => 51, 'dex' => 168, 'int' => 0])
+        ->and($of(null))->not->toHaveKey('attributes');
+});
+
 it('keeps which skill of a group is the main one', function () {
     $gems = [['type' => 'gem', 'id' => 'SkillGemSpellslinger'], ['type' => 'gem', 'id' => 'SkillGemArc']];
     $groups = static fn (array $picked): array => array_map(

@@ -6,6 +6,7 @@ namespace App\Support\Planner\PobExport;
 
 use App\Pob\PobConfig;
 use App\Support\Planner\BodyRunes;
+use App\Support\Planner\CharacterAttributes;
 use App\Support\Planner\GemMinion;
 use App\Tree\TreeAllocation;
 use XMLWriter;
@@ -21,6 +22,7 @@ use XMLWriter;
  *
  * A group's source is what grants its first gem's skill, null for one the player socketed.
  *
+ * @phpstan-import-type Attributes from CharacterAttributes
  * @phpstan-import-type Minion from GemMinion
  * @phpstan-import-type Config from PobConfig
  *
@@ -45,6 +47,7 @@ final class PobBuildXml
      * @param  ?int  $level  the character's; null has PoB estimate it from the points spent
      * @param  list<string>  $spectres  the monsters its skills may raise
      * @param  list<string>  $beastCompanions  and tame
+     * @param  Attributes|null  $attributes  the character's; PoB saves them and counts its own on loading
      */
     public function __construct(
         private readonly string $className,
@@ -55,6 +58,7 @@ final class PobBuildXml
         private readonly string $notes,
         private readonly array $spectres = [],
         private readonly array $beastCompanions = [],
+        private readonly ?array $attributes = null,
     ) {}
 
     /** The id of an item by its text; the same item in more sets is one, as in PoB. */
@@ -99,6 +103,10 @@ final class PobBuildXml
             'targetVersion' => self::TARGET_VERSION,
             'viewMode' => 'TREE',
         ]);
+
+        foreach ($this->attributes ?? [] as $attribute => $value) {
+            self::element($xml, 'PlayerStat', ['stat' => CharacterAttributes::POB_STATS[$attribute], 'value' => $value]);
+        }
 
         foreach (['Spectre' => $this->spectres, 'BeastCompanion' => $this->beastCompanions] as $kind => $monsters) {
             foreach ($monsters as $id) {

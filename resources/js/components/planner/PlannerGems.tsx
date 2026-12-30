@@ -20,6 +20,7 @@ import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
 import SelectedGem from '@/components/planner/SelectedGem';
 import type { GemDestination } from '@/components/planner/SelectedGem';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
+import SupportCounts from '@/components/planner/SupportCounts';
 import ToggleAllSkills from '@/components/planner/ToggleAllSkills';
 import WeaponSetSwitch from '@/components/planner/WeaponSetSwitch';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
@@ -65,6 +66,7 @@ import {
 import { namedWeaponSet, useWeaponSet, weaponSetsOf } from '@/lib/weaponSets';
 import type { ShownWeaponSet } from '@/lib/weaponSets';
 import type {
+    CharacterAttributes,
     GemGroup,
     ItemPlan,
     ItemSlot,
@@ -91,8 +93,8 @@ const NO_BONUSES: readonly SkillLevelBonus[] = [];
  * dragged between them as in the game. A click on an empty socket or slot opens the gem
  * picker; one on a gem picks it for {@link SelectedGem}, which changes, removes and moves
  * it without dragging, on a touch screen with the gem's description. The plan stores each gem's reference and,
- * where the author gave them, its level, quality and corruption; it stores no attributes,
- * so the window does not show the support gem capacity. The phase's character level, where given, only marks what is over its limits.
+ * where the author gave them, its level, quality and corruption. Without the character's
+ * attributes, which an import brings, only how many supports there are shows. The phase's character level, where given, only marks what is over its limits.
  */
 export default function PlannerGems({
     groups,
@@ -104,6 +106,7 @@ export default function PlannerGems({
     slots: equipped = NO_SLOTS,
     weaponSet,
     characterLevel = null,
+    attributes,
     levelBonuses = NO_BONUSES,
 }: {
     groups: GemGroup[];
@@ -120,6 +123,8 @@ export default function PlannerGems({
     weaponSet?: ShownWeaponSet;
     /** The character's level in the phase, which sets the sockets of those skills. */
     characterLevel?: number | null;
+    /** The character's attributes in the phase, which set how many supports it may have. */
+    attributes?: CharacterAttributes;
     /** What the phase's items, jewels and passives add to the levels of its skills. */
     levelBonuses?: readonly SkillLevelBonus[];
     onChange?: (groups: GemGroup[]) => void;
@@ -214,6 +219,7 @@ export default function PlannerGems({
                                 collapsed,
                                 editable,
                                 characterLevel,
+                                attributes,
                                 activeSet,
                             }),
                         // What a support's tooltip lists as supportable, a meta gem's
@@ -233,6 +239,7 @@ export default function PlannerGems({
             collapsed,
             editable,
             characterLevel,
+            attributes,
             activeSet,
         ],
     );
@@ -477,6 +484,7 @@ export default function PlannerGems({
 
     return (
         <div className="relative flex flex-col items-center gap-3">
+            <WeaponSetSwitch weaponSet={shownSet} />
             <div
                 ref={containerRef}
                 className="relative flex w-full justify-center"
@@ -485,7 +493,17 @@ export default function PlannerGems({
             >
                 {scene && containerWidth > 0 ? (
                     <SkillPanelView
-                        scene={scene}
+                        scene={
+                            attributes
+                                ? scene
+                                : {
+                                      ...scene,
+                                      capacity: {
+                                          ...scene.capacity,
+                                          counts: null,
+                                      },
+                                  }
+                        }
                         artUrl={tooltipArtUrl}
                         width={containerWidth}
                         onToggle={toggle}
@@ -563,13 +581,15 @@ export default function PlannerGems({
                         onToggle={toggleAll}
                     />
                 )}
-                {layout && scene && containerWidth > 0 && (
-                    <WeaponSetSwitch
-                        layout={layout}
-                        scale={containerWidth / scene.width}
-                        weaponSet={shownSet}
-                    />
-                )}
+                {scene?.capacity.counts &&
+                    !attributes &&
+                    containerWidth > 0 && (
+                        <SupportCounts
+                            lines={scene.capacity.lines}
+                            counts={scene.capacity.counts}
+                            scale={containerWidth / scene.width}
+                        />
+                    )}
             </div>
 
             {broken.size > 0 && (
@@ -804,6 +824,7 @@ function panelScene({
     collapsed,
     editable,
     characterLevel,
+    attributes,
     activeSet,
 }: {
     layout: PanelLayout;
@@ -813,6 +834,7 @@ function panelScene({
     collapsed: ReadonlySet<string>;
     editable: boolean;
     characterLevel: number | null;
+    attributes: CharacterAttributes | undefined;
     activeSet: WeaponSetNumber;
 }): SkillPanelScene {
     const shown = slots.map((skill, index): PanelSlot => {
@@ -835,6 +857,7 @@ function panelScene({
             character: {
                 ...CHARACTER,
                 level: characterLevel ?? CHARACTER.level,
+                ...(attributes && { attributes }),
             },
             ...MOVE_GRANTED,
         },
@@ -842,8 +865,6 @@ function panelScene({
 
     return {
         ...built,
-        // The plan has no attributes to count the capacity from.
-        capacity: { ...built.capacity, counts: null },
         rows: built.rows.map((row) => ({
             ...row,
             // An icon standing in for the skill's item art is on the row already, and

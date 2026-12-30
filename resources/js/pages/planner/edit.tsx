@@ -1148,6 +1148,11 @@ function PlannerEdit({
                                                                 weaponSet={
                                                                     weaponSet
                                                                 }
+                                                                attributes={
+                                                                    currentSection
+                                                                        .gems
+                                                                        .attributes
+                                                                }
                                                                 levelBonuses={
                                                                     levelBonuses
                                                                 }

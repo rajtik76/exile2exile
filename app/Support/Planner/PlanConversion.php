@@ -101,6 +101,9 @@ final class PlanConversion
             $section['tree']['allocation']['jewels'] = $this->convertTreeJewels($allocation['jewels'], TreeAllocation::fromArray($allocation)->allocated, $phase);
         }
 
+        // They were those of the gear and the tree before.
+        unset($section['gems']['attributes']);
+
         if (is_array($section['gems']['groups'] ?? null)) {
             foreach ($section['gems']['groups'] as $index => $group) {
                 $gems = is_array($group['gems'] ?? null) ? $group['gems'] : [];

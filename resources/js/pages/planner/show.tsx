@@ -351,6 +351,10 @@ export default function PlannerShow({
                                                                 weaponSet={
                                                                     weaponSet
                                                                 }
+                                                                attributes={
+                                                                    section.gems
+                                                                        .attributes
+                                                                }
                                                                 levelBonuses={
                                                                     levelBonuses
                                                                 }

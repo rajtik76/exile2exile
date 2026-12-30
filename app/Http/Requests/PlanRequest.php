@@ -9,6 +9,7 @@ use App\Pob\IconResolver;
 use App\Pob\Uniques\UniquePicks;
 use App\Rules\LiveGameEra;
 use App\Support\Planner\BodyRunes;
+use App\Support\Planner\CharacterAttributes;
 use App\Support\Planner\GemGroupSchema;
 use App\Support\Planner\GemMinion;
 use App\Support\Planner\GemValues;
@@ -125,6 +126,8 @@ abstract class PlanRequest extends FormRequest
 
             // Per-phase visual gem groups and character level (only the gems group carries them).
             'sections.*.gems.characterLevel' => ['nullable', 'integer', 'min:1', 'max:'.PlanSchema::MAX_CHARACTER_LEVEL],
+            'sections.*.gems.attributes' => ['nullable', 'array:'.implode(',', array_keys(CharacterAttributes::POB_STATS))],
+            'sections.*.gems.attributes.*' => ['integer', 'min:0', 'max:'.CharacterAttributes::MAX],
             'sections.*.gems.groups' => ['nullable', 'array', 'max:24'],
             'sections.*.gems.groups.*.id' => ['nullable', 'string', 'max:60'],
             'sections.*.gems.groups.*.gems' => ['nullable', 'array', 'max:12'],

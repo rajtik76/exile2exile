@@ -72,6 +72,7 @@ final class PobExporter
             new PobNotes(new ReferenceText($this->icons), new TreeSummaryBuilder($this->tree, $this->classes))->of($title, $data, $phases),
             $data['build']['spectres'] ?? [],
             $data['build']['beastCompanions'] ?? [],
+            $data['sections'][$keys[$active]]['gems']['attributes'] ?? null,
         );
 
         foreach ($phases as $key => $label) {
@@ -119,8 +120,9 @@ final class PobExporter
     /**
      * @param  list<string>  $spectres
      * @param  list<string>  $beastCompanions
+     * @param  array{str: int, dex: int, int: int}|null  $attributes
      */
-    private function build(?string $className, ?string $ascendId, ?int $level, string $notes, array $spectres = [], array $beastCompanions = []): PobBuildXml
+    private function build(?string $className, ?string $ascendId, ?int $level, string $notes, array $spectres = [], array $beastCompanions = [], ?array $attributes = null): PobBuildXml
     {
         $class = $this->classes->find($className)
             ?? throw new InvalidArgumentException('Pick a class before exporting the build.');
@@ -130,7 +132,7 @@ final class PobExporter
         $number = $class['integerId']
             ?? throw new RuntimeException('The class catalog has no `integerId`: extract the tree again.');
 
-        return new PobBuildXml($class['name'], $number, $this->classes->ascendancy($class['name'], $ascendId), str_replace('.', '_', $era), $level, $notes, $spectres, $beastCompanions);
+        return new PobBuildXml($class['name'], $number, $this->classes->ascendancy($class['name'], $ascendId), str_replace('.', '_', $era), $level, $notes, $spectres, $beastCompanions, $attributes);
     }
 
     /**
