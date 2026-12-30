@@ -91,6 +91,8 @@ final readonly class PobSkills
                 weaponSets: self::weaponSets($skill),
                 source: self::text($skill['source']),
                 slot: self::text($skill['slot']),
+                mainSkill: self::gemNumber($skill['mainActiveSkill']) ?? 1,
+                calcsMainSkill: self::gemNumber($skill['mainActiveSkillCalcs']) ?? 1,
             );
         }
 

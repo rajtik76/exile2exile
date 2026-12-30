@@ -9,6 +9,7 @@ use App\Pob\IconResolver;
 use App\Pob\Uniques\UniquePicks;
 use App\Rules\LiveGameEra;
 use App\Support\Planner\BodyRunes;
+use App\Support\Planner\GemGroupSchema;
 use App\Support\Planner\GemMinion;
 use App\Support\Planner\GemValues;
 use App\Support\Planner\OffHandRule;
@@ -135,6 +136,8 @@ abstract class PlanRequest extends FormRequest
             'sections.*.gems.groups.*.gems.*.calcsParts.*' => ['integer', 'min:1'],
             'sections.*.gems.groups.*.weaponSets' => ['nullable', 'array', 'max:'.count(TreeAllocation::WEAPON_SETS)],
             'sections.*.gems.groups.*.weaponSets.*' => ['integer', 'in:'.implode(',', TreeAllocation::WEAPON_SETS)],
+            'sections.*.gems.groups.*.mainSkill' => ['nullable', 'integer', 'min:1', 'max:'.GemGroupSchema::MAX_MAIN_SKILL],
+            'sections.*.gems.groups.*.calcsMainSkill' => ['nullable', 'integer', 'min:1', 'max:'.GemGroupSchema::MAX_MAIN_SKILL],
             'sections.*.gems.groups.*.source' => ['nullable', 'array'],
             'sections.*.gems.groups.*.source.type' => ['nullable', 'string', 'in:'.implode(',', SkillSource::TYPES)],
             'sections.*.gems.groups.*.source.slot' => ['nullable', 'string', 'in:'.implode(',', PlanSchema::EQUIPMENT_SLOTS)],

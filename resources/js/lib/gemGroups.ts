@@ -14,18 +14,31 @@ export function gemGroupId(): string {
 }
 
 /**
+ * The group with other gems. Which of its skills is the main one is a place among them all,
+ * so it holds only while the gems that were there stay.
+ */
+function withGems(group: GemGroup, gems: ItemSlot[]): GemGroup {
+    const isKept = group.gems.every(({ id }, index) => gems[index]?.id === id);
+
+    return {
+        ...group,
+        gems,
+        ...(!isKept && { mainSkill: undefined, calcsMainSkill: undefined }),
+    };
+}
+
+/**
  * The group with another skill in place of its own: what granted that one does not grant
  * this. The same group where the skill stays.
  */
 export function withSkill(group: GemGroup, skill: ItemSlot): GemGroup {
-    const { source, ...rest } = group;
+    const { source, ...rest } = withGems(group, [
+        skill,
+        ...group.gems.slice(1),
+    ]);
     const isSame = group.gems[0]?.id === skill.id;
 
-    return {
-        ...rest,
-        ...(isSame && source && { source }),
-        gems: [skill, ...group.gems.slice(1)],
-    };
+    return { ...rest, ...(isSame && source && { source }) };
 }
 
 /**
@@ -43,15 +56,14 @@ export function withGemSet(
             ? group
             : gemIndex === 0
               ? withSkill(group, slot)
-              : {
-                    ...group,
-                    gems:
-                        gemIndex < group.gems.length
-                            ? group.gems.map((gem, position) =>
-                                  position === gemIndex ? slot : gem,
-                              )
-                            : [...group.gems, slot],
-                },
+              : withGems(
+                    group,
+                    gemIndex < group.gems.length
+                        ? group.gems.map((gem, position) =>
+                              position === gemIndex ? slot : gem,
+                          )
+                        : [...group.gems, slot],
+                ),
     );
 }
 
@@ -86,12 +98,10 @@ export function withGemRemoved(
     return groups.map((group, index) =>
         index !== groupIndex
             ? group
-            : {
-                  ...group,
-                  gems: group.gems.filter(
-                      (_, position) => position !== gemIndex,
-                  ),
-              },
+            : withGems(
+                  group,
+                  group.gems.filter((_, position) => position !== gemIndex),
+              ),
     );
 }
 

@@ -198,6 +198,9 @@ export interface GemGroup {
     weaponSets?: number[];
     /** What grants the skill; absent for a gem, or where the plan does not know. */
     source?: SkillSource;
+    /** Which of its active skills Path of Building shows the numbers of, from 1, and which in its Calcs tab; absent for the first. */
+    mainSkill?: number;
+    calcsMainSkill?: number;
 }
 
 /** The item in a slot, a passive of the tree, or the weapon of a slot whose attack the skill is. */

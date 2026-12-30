@@ -64,6 +64,7 @@ final readonly class PobGemMapper
                 'id' => 'g-'.($index + 1),
                 'gems' => $gems,
                 'weaponSets' => $group->weaponSets,
+                ...GemGroupSchema::mainSkills(['mainSkill' => $group->mainSkill, 'calcsMainSkill' => $group->calcsMainSkill]),
                 ...($source === null ? [] : ['source' => $source]),
             ];
         }

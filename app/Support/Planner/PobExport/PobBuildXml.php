@@ -25,7 +25,7 @@ use XMLWriter;
  * @phpstan-import-type Config from PobConfig
  *
  * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int, minion: Minion, parts: array<string, int>, calcsParts: array<string, int>}
- * @phpstan-type PobGroup array{gems: list<PobGem>, weaponSets: list<int>, source: ?string, slot: ?string}
+ * @phpstan-type PobGroup array{gems: list<PobGem>, weaponSets: list<int>, source: ?string, slot: ?string, mainSkill: int, calcsMainSkill: int}
  * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>, off: list<string>, config: Config|null, bodyRunes: array<int, string>, attributeOptions: array<int, string>}
  */
 final class PobBuildXml
@@ -199,7 +199,7 @@ final class PobBuildXml
 
             foreach ($loadout['groups'] as $group) {
                 $xml->startElement('Skill');
-                self::attributes($xml, ['enabled' => 'true', 'label' => '', 'mainActiveSkill' => 1, 'mainActiveSkillCalcs' => 1, 'source' => $group['source'], 'slot' => $group['slot']]);
+                self::attributes($xml, ['enabled' => 'true', 'label' => '', 'mainActiveSkill' => $group['mainSkill'], 'mainActiveSkillCalcs' => $group['calcsMainSkill'], 'source' => $group['source'], 'slot' => $group['slot']]);
 
                 foreach (TreeAllocation::WEAPON_SETS as $set) {
                     $xml->writeAttribute("set{$set}", in_array($set, $group['weaponSets'], true) ? 'true' : 'false');

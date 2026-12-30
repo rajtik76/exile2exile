@@ -14,7 +14,7 @@ use App\Tree\TreeAllocation;
  * @phpstan-import-type Minion from GemMinion
  *
  * @phpstan-type PlannedGem array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int, minion?: Minion, parts?: array<string, int>, calcsParts?: array<string, int>}
- * @phpstan-type PlannedGroup array{id: string, gems: list<PlannedGem>, weaponSets?: list<int>, source?: Source}
+ * @phpstan-type PlannedGroup array{id: string, gems: list<PlannedGem>, weaponSets?: list<int>, source?: Source, mainSkill?: int, calcsMainSkill?: int}
  */
 final class GemGroupSchema
 {
@@ -27,6 +27,9 @@ final class GemGroupSchema
 
     /** One active skill plus its 5 support gems - the in-game per-skill support cap. */
     public const int MAX_GEMS = 6;
+
+    /** A gem may have several skills, so a group has more of them than gems. */
+    public const int MAX_MAIN_SKILL = 50;
 
     /**
      * An ordered list of groups, each an ordered list of gem references (the first is the
@@ -69,10 +72,32 @@ final class GemGroupSchema
                     'weaponSets' => self::canonicalWeaponSets($group['weaponSets'] ?? null),
                     'source' => SkillSource::canonical($group['source'] ?? null),
                 ]),
+                ...self::mainSkills($group),
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * Which of the group's active skills Path of Building shows the numbers of, and which in
+     * its Calcs tab, counted from 1 (Spellslinger's Skyfall is its second); only one that is
+     * not the first.
+     *
+     * @param  array<array-key, mixed>  $group
+     * @return array{mainSkill?: int, calcsMainSkill?: int}
+     */
+    public static function mainSkills(array $group): array
+    {
+        $picked = [];
+
+        foreach (['mainSkill', 'calcsMainSkill'] as $key) {
+            if (is_numeric($group[$key] ?? null) && (int) $group[$key] > 1 && (int) $group[$key] <= self::MAX_MAIN_SKILL) {
+                $picked[$key] = (int) $group[$key];
+            }
+        }
+
+        return $picked;
     }
 
     /**

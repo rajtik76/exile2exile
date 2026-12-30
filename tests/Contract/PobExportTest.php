@@ -466,6 +466,18 @@ it('fills in the source of an older plan\'s skill only where it is certain', fun
         ->and($upgraded([$group('SkillGemArc')], ['weapon1' => [...$wand, 'grantedLevels' => ['SkillGemArc' => 5]]]))->toBe([[]]);
 });
 
+it('keeps which skill of a group is the main one', function () {
+    $gems = [['type' => 'gem', 'id' => 'SkillGemSpellslinger'], ['type' => 'gem', 'id' => 'SkillGemArc']];
+    $groups = static fn (array $picked): array => array_map(
+        static fn (array $group): array => array_intersect_key($group, ['mainSkill' => 1, 'calcsMainSkill' => 1]),
+        planOfCode(exportPlan(singlePlan(['gems' => ['groups' => [['gems' => $gems, ...$picked]]]]))->code)['sections'][PlanSchema::SINGLE_KEY]['gems']['groups'],
+    );
+
+    expect($groups(['mainSkill' => 2, 'calcsMainSkill' => 3]))->toBe([['mainSkill' => 2, 'calcsMainSkill' => 3]])
+        ->and($groups(['mainSkill' => 1]))->toBe([[]])
+        ->and($groups([]))->toBe([[]]);
+});
+
 it('keeps the part picked of a skill, and which flasks and charms are off', function () {
     $flask = ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Lesser Life Flask']];
     $plan = singlePlan([

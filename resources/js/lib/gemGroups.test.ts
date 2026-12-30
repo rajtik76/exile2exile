@@ -83,3 +83,14 @@ test('a skill is from a slot as long as its item is there', function () {
         groups[1],
     ]);
 });
+
+test('the main skill holds until a gem before it changes', function () {
+    const group = { ...GROUPS[0], mainSkill: 2, calcsMainSkill: 2 };
+    const picked = (groups: GemGroup[]) => groups[0].mainSkill;
+
+    expect(picked(withGemSet([group], 0, 3, gem('Fork')))).toBe(2);
+    expect(picked(withGemSet([group], 0, 0, gem('Spark')))).toBe(2);
+    expect(picked(withGemSet([group], 0, 0, gem('Arc')))).toBeUndefined();
+    expect(picked(withGemSet([group], 0, 1, gem('Fork')))).toBeUndefined();
+    expect(picked(withGemRemoved([group], 0, 1))).toBeUndefined();
+});

@@ -14,6 +14,8 @@ final readonly class GemGroup
      * @param  list<int>  $weaponSets  The weapon sets the skill is used with.
      * @param  ?string  $source  What grants the skill, as PoB has it: `Item:<id>:<name>`, `Tree:<node>` or `Default Attack`; null for a gem.
      * @param  ?string  $slot  PoB's slot of the item that grants it.
+     * @param  int  $mainSkill  Which of its active skills PoB shows the numbers of, from 1.
+     * @param  int  $calcsMainSkill  And in PoB's Calcs tab.
      */
     public function __construct(
         public string $label,
@@ -21,10 +23,12 @@ final readonly class GemGroup
         public array $weaponSets = [1, 2, 3],
         public ?string $source = null,
         public ?string $slot = null,
+        public int $mainSkill = 1,
+        public int $calcsMainSkill = 1,
     ) {}
 
     /**
-     * @return array{label: string, gems: list<array<string, mixed>>, weaponSets: list<int>, source: ?string, slot: ?string}
+     * @return array{label: string, gems: list<array<string, mixed>>, weaponSets: list<int>, source: ?string, slot: ?string, mainSkill: int, calcsMainSkill: int}
      */
     public function toArray(): array
     {
@@ -34,6 +38,8 @@ final readonly class GemGroup
             'weaponSets' => $this->weaponSets,
             'source' => $this->source,
             'slot' => $this->slot,
+            'mainSkill' => $this->mainSkill,
+            'calcsMainSkill' => $this->calcsMainSkill,
         ];
     }
 }
