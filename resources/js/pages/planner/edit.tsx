@@ -516,7 +516,17 @@ function PlannerEdit({
     }
 
     function setGroup(key: SectionKey, group: PlanGroup): void {
-        setSection({ ...currentSection, [key]: group });
+        const { tree, gems } = currentSection;
+        const isTreeChanged =
+            key === 'tree' &&
+            (group.allocation !== tree.allocation ||
+                group.questRewards !== tree.questRewards);
+
+        setSection({
+            ...currentSection,
+            gems: isTreeChanged ? withoutAttributes(gems) : gems,
+            [key]: group,
+        });
     }
 
     function setSlots(slots: Record<string, ItemPlan>): void {
