@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import GemValueFields from '@/components/planner/GemValueFields';
+import GemWeaponSets from '@/components/planner/GemWeaponSets';
 import ReferencePicker from '@/components/planner/ReferencePicker';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
@@ -21,6 +22,7 @@ import SelectedGem from '@/components/planner/SelectedGem';
 import type { GemDestination } from '@/components/planner/SelectedGem';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import ToggleAllSkills from '@/components/planner/ToggleAllSkills';
+import WeaponSetSwitch from '@/components/planner/WeaponSetSwitch';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useWidth } from '@/hooks/use-width';
 import { ascendancyGroups, skillOrigins } from '@/lib/ascendancySkills';
@@ -61,7 +63,14 @@ import {
     useSkillPanelLayout,
     useTooltipData,
 } from '@/lib/tooltipData';
-import type { GemGroup, ItemPlan, ItemSlot } from '@/types/planner';
+import { namedWeaponSet, useWeaponSet, weaponSetsOf } from '@/lib/weaponSets';
+import type { ShownWeaponSet } from '@/lib/weaponSets';
+import type {
+    GemGroup,
+    ItemPlan,
+    ItemSlot,
+    WeaponSetNumber,
+} from '@/types/planner';
 
 /** A gem of the plan: its group, and its place there (0 the skill, then its supports). */
 interface GemPlace {
@@ -94,6 +103,7 @@ export default function PlannerGems({
     ascendancySkills = NO_SKILLS,
     itemSkills = NO_ITEM_SKILLS,
     slots: equipped = NO_SLOTS,
+    weaponSet,
     characterLevel = null,
     levelBonuses = NO_BONUSES,
 }: {
@@ -107,12 +117,17 @@ export default function PlannerGems({
     itemSkills?: ReadonlySet<string>;
     /** The phase's equipped items, whose names tell what gives a skill. */
     slots?: Readonly<Record<string, ItemPlan>>;
+    /** The weapon set shown, the equipment's too. */
+    weaponSet?: ShownWeaponSet;
     /** The character's level in the phase, which sets the sockets of those skills. */
     characterLevel?: number | null;
     /** What the phase's items, jewels and passives add to the levels of its skills. */
     levelBonuses?: readonly SkillLevelBonus[];
     onChange?: (groups: GemGroup[]) => void;
 }) {
+    const ownWeaponSet = useWeaponSet(equipped);
+    const shownSet = weaponSet ?? ownWeaponSet;
+    const activeSet = shownSet.active;
     const { addReference, map } = useReferences();
     const { data: layout, missed } = useSkillPanelLayout();
     const limits = useKalguuranLimits();
@@ -201,6 +216,7 @@ export default function PlannerGems({
                                 editable,
                                 characterLevel,
                                 origins,
+                                activeSet,
                             }),
                         // What a support's tooltip lists as supportable, a meta gem's
                         // own skills with it.
@@ -220,10 +236,26 @@ export default function PlannerGems({
             editable,
             characterLevel,
             origins,
+            activeSet,
         ],
     );
 
     useBrokenReport('gem', broken);
+
+    // The window's rows have no mark of the app's own: those of skills not used with the
+    // set shown get one here, which app.css greys out.
+    useEffect(() => {
+        containerRef.current
+            ?.querySelectorAll<HTMLElement>('.poe2-skillpanel-row')
+            .forEach((row) => {
+                const group = groups[Number(row.dataset.row)];
+                row.toggleAttribute(
+                    'data-other-set',
+                    group !== undefined &&
+                        !weaponSetsOf(group).includes(activeSet),
+                );
+            });
+    });
 
     const nameOf = (id: string): string => map[refKey('gem', id)]?.name ?? id;
 
@@ -522,6 +554,13 @@ export default function PlannerGems({
                         onToggle={toggleAll}
                     />
                 )}
+                {layout && scene && containerWidth > 0 && (
+                    <WeaponSetSwitch
+                        layout={layout}
+                        scale={containerWidth / scene.width}
+                        weaponSet={shownSet}
+                    />
+                )}
             </div>
 
             {broken.size > 0 && (
@@ -549,21 +588,40 @@ export default function PlannerGems({
                         icon={map[refKey('gem', selectedGem.id)]?.icon}
                         details={isSheet ? details(selectedGem) : undefined}
                         values={
-                            <GemValueFields
-                                slot={selectedGem}
-                                reference={map[refKey('gem', selectedGem.id)]}
-                                // The gem stays picked while its values are typed.
-                                onChange={(slot) =>
-                                    onChange?.(
-                                        withGemSet(
-                                            groups,
-                                            selected.group,
-                                            selected.gem,
-                                            slot,
-                                        ),
-                                    )
-                                }
-                            />
+                            <>
+                                <GemValueFields
+                                    slot={selectedGem}
+                                    reference={
+                                        map[refKey('gem', selectedGem.id)]
+                                    }
+                                    // The gem stays picked while its values are typed.
+                                    onChange={(slot) =>
+                                        onChange?.(
+                                            withGemSet(
+                                                groups,
+                                                selected.group,
+                                                selected.gem,
+                                                slot,
+                                            ),
+                                        )
+                                    }
+                                />
+                                {selected.gem === 0 && (
+                                    <GemWeaponSets
+                                        group={groups[selected.group]}
+                                        available={shownSet.sets}
+                                        onChange={(group) =>
+                                            onChange?.(
+                                                groups.map((one, index) =>
+                                                    index === selected.group
+                                                        ? group
+                                                        : one,
+                                                ),
+                                            )
+                                        }
+                                    />
+                                )}
+                            </>
                         }
                         destinations={destinations(selected)}
                         removeLabel={
@@ -738,6 +796,7 @@ function panelScene({
     editable,
     characterLevel,
     origins,
+    activeSet,
 }: {
     layout: PanelLayout;
     slots: readonly SkillSlot[];
@@ -747,12 +806,17 @@ function panelScene({
     editable: boolean;
     characterLevel: number | null;
     origins: ReadonlyMap<number, string>;
+    activeSet: WeaponSetNumber;
 }): SkillPanelScene {
     const shown = slots.map((skill, index): PanelSlot => {
         const isCollapsed = collapsed.has(groups[index].id);
 
         return skill
-            ? { skill, collapsed: isCollapsed }
+            ? {
+                  skill,
+                  collapsed: isCollapsed,
+                  weaponSet: namedWeaponSet(groups[index], activeSet),
+              }
             : { skill: null, collapsed: isCollapsed };
     });
     const built = buildScene(

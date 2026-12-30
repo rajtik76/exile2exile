@@ -1438,6 +1438,13 @@
     color: var(--poe2-skillpanel-text, #b9ab8d);
     font-size: 1.3333em;
 }
+/* A skill of the other weapon set: its supports are dark, as in the game. The second piece
+   of a socket is the support, over its ring. */
+.poe2-skillpanel-row[data-other-set]
+    > div:has(> .poe2-skillpanel-support)
+    > img:nth-child(2) {
+    filter: brightness(0.45) saturate(0.6);
+}
 .poe2-skillpanel-refused {
     font-family: 'Fontin', Georgia, serif;
 }

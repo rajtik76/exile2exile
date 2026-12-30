@@ -11,7 +11,6 @@ import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import {
     countedItems,
-    countedWeaponSet,
     hasOwnLevel,
     jewelLines,
     passiveLevelLines,
@@ -25,7 +24,7 @@ import {
     useTooltipData,
 } from '@/lib/tooltipData';
 import { EQUIPMENT_SLOTS } from '@/types/planner';
-import type { ItemPlan, PlanSection } from '@/types/planner';
+import type { ItemPlan, PlanSection, WeaponSetNumber } from '@/types/planner';
 
 const NO_ITEMS: readonly ItemPlan[] = [];
 
@@ -70,7 +69,8 @@ export function itemLevelBonuses(
 }
 
 /**
- * What the phase's items, jewels and passives add to the levels of its skills. The
+ * What the phase's items, jewels and passives add to the levels of its skills with the
+ * weapon set shown: a weapon of another adds nothing, not even to its own skill. The
  * tooltips' data loads only for a phase with a gem whose level is known: given, or the
  * character's for a skill an ascendancy grants.
  */
@@ -79,6 +79,7 @@ export function usePhaseSkillLevels(
     references: ReferenceMap,
     mods: ModMap,
     passives: readonly SkillLevelPassive[],
+    weaponSet: WeaponSetNumber,
 ): readonly SkillLevelBonus[] {
     const enabled = (groups ?? []).some(
         (group) =>
@@ -90,7 +91,6 @@ export function usePhaseSkillLevels(
                         .length > 0,
             ),
     );
-    const weaponSet = countedWeaponSet(slots ?? {});
     const items = useMemo(
         () => (enabled ? countedItems(slots ?? {}, weaponSet) : NO_ITEMS),
         [enabled, slots, weaponSet],

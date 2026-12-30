@@ -55,6 +55,8 @@ import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
 import { usePhaseSkillLevels } from '@/lib/usePhaseSkillLevels';
 import { useSettledTreeData } from '@/lib/useTreeData';
+import { useWeaponSet } from '@/lib/weaponSets';
+import type { ShownWeaponSet } from '@/lib/weaponSets';
 import planner from '@/routes/planner';
 import { SECTION_META } from '@/types/planner';
 import type {
@@ -173,11 +175,13 @@ export default function PlannerShow({
             ),
         [section.items.slots, references],
     );
+    const weaponSet = useWeaponSet(section.items.slots ?? {});
     const levelBonuses = usePhaseSkillLevels(
         section,
         references,
         mods,
         skillLevelPassives,
+        weaponSet.active,
     );
     const archiveVersion =
         archive &&
@@ -301,6 +305,9 @@ export default function PlannerShow({
                                                             />
                                                         ) : key === 'items' ? (
                                                             <ReadEquipment
+                                                                weaponSet={
+                                                                    weaponSet
+                                                                }
                                                                 slots={
                                                                     section
                                                                         .items
@@ -335,6 +342,9 @@ export default function PlannerShow({
                                                                     section
                                                                         .items
                                                                         .slots
+                                                                }
+                                                                weaponSet={
+                                                                    weaponSet
                                                                 }
                                                                 levelBonuses={
                                                                     levelBonuses
@@ -403,7 +413,9 @@ function ReadEquipment({
     slots,
     tree,
     stored,
+    weaponSet,
 }: {
+    weaponSet: ShownWeaponSet;
     slots: Record<string, ItemPlan>;
     tree: PlanGroup;
     stored: StoredPhaseEquipment[string] | undefined;
@@ -415,6 +427,7 @@ function ReadEquipment({
         <PlannerEquipment
             editable={false}
             slots={slots}
+            weaponSet={weaponSet}
             charmSlots={options?.charmSlots}
             offHandRules={options?.offHandRules}
         />

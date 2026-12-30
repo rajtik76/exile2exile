@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { PlanReference } from '@/lib/planReferences';
 import {
     countedItems,
-    countedWeaponSet,
+    firstWeaponSet,
     jewelLines,
     levelFromGlobalModifiers,
     passiveLevelLines,
@@ -100,12 +100,12 @@ test('a support, a gem without a level and a skill of a single one get none', ()
 const item = (values: Partial<ItemPlan> = {}) =>
     ({ stats: [], ...values }) as unknown as ItemPlan;
 
-test('the first set with a weapon counts, the weapons of the others do not', () => {
+test('the first set with a weapon is shown, the weapons of the others do not', () => {
     const [wand, bow, ring] = [item(), item(), item()];
 
-    expect(countedWeaponSet({ ring1: ring })).toBe(1);
-    expect(countedWeaponSet({ weapon1: wand, weapon1swap: bow })).toBe(1);
-    expect(countedWeaponSet({ weapon1swap: bow })).toBe(2);
+    expect(firstWeaponSet({ ring1: ring })).toBe(1);
+    expect(firstWeaponSet({ weapon1: wand, weapon1swap: bow })).toBe(1);
+    expect(firstWeaponSet({ weapon1swap: bow })).toBe(2);
     expect(
         countedItems({ weapon1: wand, weapon1swap: bow, ring1: ring }, 1),
     ).toEqual([wand, ring]);

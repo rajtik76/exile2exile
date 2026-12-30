@@ -444,6 +444,15 @@ export const EQUIPMENT_SLOTS: Array<{
 /** One of the three weapon sets; the third needs the Master at Arms "Manifold Master" notable. */
 export type WeaponSetNumber = 1 | 2 | 3;
 
+export const WEAPON_SETS: readonly WeaponSetNumber[] = [1, 2, 3];
+
+/** The sets as the game numbers them. */
+export const WEAPON_SET_NUMERALS: Readonly<Record<WeaponSetNumber, string>> = {
+    1: 'I',
+    2: 'II',
+    3: 'III',
+};
+
 type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
 
 /** An item's jewel socket's editor slot: a jewel base, no unique (it takes none). */

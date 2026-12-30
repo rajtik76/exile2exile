@@ -2,7 +2,7 @@ import type { Tooltip } from '@poe2-toolkit/tooltip-core';
 import { plainText } from '@poe2-toolkit/tree-core';
 import { INSTILLED } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
-import { WEAPON_SET_SLOTS } from '@/types/planner';
+import { WEAPON_SET_SLOTS, WEAPON_SETS } from '@/types/planner';
 import type {
     ItemPlan,
     ItemSlot,
@@ -34,8 +34,6 @@ export interface SkillLevelPassive {
     /** A variant node's effects, the first of them the one it has until one is picked. */
     options: { effect: number; stats: string[] }[];
 }
-
-const WEAPON_SETS: readonly WeaponSetNumber[] = [1, 2, 3];
 
 const LINE =
     /^([+-]\d+) to Level of (?:all )?(.*?) ?(?:Skill Gems|Skills|Gems)(?: with an? (Strength|Dexterity|Intelligence) requirement)?$/;
@@ -84,11 +82,8 @@ export function hasOwnLevel({ gems }: { gems: readonly ItemSlot[] }): boolean {
     return gems.some(({ level }) => level !== undefined);
 }
 
-/**
- * The weapon set whose weapons and passives count, as the plan does not say which one a
- * skill is used with: the first that holds a weapon.
- */
-export function countedWeaponSet(
+/** The weapon set shown until one is picked: the first that holds a weapon. */
+export function firstWeaponSet(
     slots: Readonly<Record<string, ItemPlan>>,
 ): WeaponSetNumber {
     return (

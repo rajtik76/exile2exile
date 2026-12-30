@@ -57,12 +57,10 @@ import {
     useStatDescriptions,
     useTooltipData,
 } from '@/lib/tooltipData';
-import {
-    ALL_EQUIPMENT_SLOTS,
-    THIRD_RING_SLOT,
-    WEAPON_SET_SLOTS,
-} from '@/types/planner';
-import type { ItemPlan, WeaponSetNumber } from '@/types/planner';
+import { useWeaponSet } from '@/lib/weaponSets';
+import type { ShownWeaponSet } from '@/lib/weaponSets';
+import { ALL_EQUIPMENT_SLOTS, THIRD_RING_SLOT } from '@/types/planner';
+import type { ItemPlan } from '@/types/planner';
 
 /** The doll's width, in CSS pixels, until its container is measured. */
 const UNMEASURED_DOLL_WIDTH = 640;
@@ -130,6 +128,7 @@ export default function PlannerEquipment({
     editable,
     onChange,
     thirdWeaponSet = false,
+    weaponSet,
     thirdRing = false,
     charmSlots = 0,
     offHandRules = NO_RULES,
@@ -139,6 +138,8 @@ export default function PlannerEquipment({
     onChange?: (slots: Record<string, ItemPlan>) => void;
     /** Whether the phase's tree grants a third weapon set (Manifold Master), as PoB offers it. */
     thirdWeaponSet?: boolean;
+    /** The weapon set shown, where something else shows it too; else the doll has its own. */
+    weaponSet?: ShownWeaponSet;
     /** Whether the phase's tree grants a third ring slot (Unfurled Finger), as PoB offers it. */
     thirdRing?: boolean;
     /** The charm slots the phase's tree adds; the belt's and the other items' are read off them. */
@@ -168,16 +169,12 @@ export default function PlannerEquipment({
     const orderHost = useContext(GearingOrderHost);
     // Which weapon set the doll shows right now; every set is stored under its own
     // slot keys (weapon1swap, weapon1set3, ...).
-    const [selectedSet, setSelectedSet] = useState<WeaponSetNumber>(1);
-
-    // The third set and ring show once the tree grants them, or while they still hold
-    // an item (a tree change never hides gear the author already planned).
-    const sets: WeaponSetNumber[] =
-        thirdWeaponSet ||
-        WEAPON_SET_SLOTS[3].some((slot) => slots[slot.key] !== undefined)
-            ? [1, 2, 3]
-            : [1, 2];
-    const activeSet = sets.includes(selectedSet) ? selectedSet : 1;
+    const ownWeaponSet = useWeaponSet(slots, thirdWeaponSet);
+    const {
+        sets,
+        active: activeSet,
+        select: selectSet,
+    } = weaponSet ?? ownWeaponSet;
     const showThirdRing = thirdRing || slots[THIRD_RING_SLOT.key] !== undefined;
 
     const setCount = sets.length === 3 ? 3 : 2;
@@ -253,10 +250,6 @@ export default function PlannerEquipment({
         delete next[slotKey];
         onChange?.(next);
         setOpenSlot(null);
-    }
-
-    function selectSet(set: 1 | 2 | 3): void {
-        setSelectedSet(set);
     }
 
     function select(target: PaperdollSelection): void {

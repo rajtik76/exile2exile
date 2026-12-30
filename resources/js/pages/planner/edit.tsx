@@ -80,6 +80,7 @@ import { usePhaseSkillLevels } from '@/lib/usePhaseSkillLevels';
 import { usePlanContent } from '@/lib/usePlanContent';
 import { useSavedCopy } from '@/lib/useSavedCopy';
 import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
+import { useWeaponSet } from '@/lib/weaponSets';
 import planner from '@/routes/planner';
 import type {
     ImportReport,
@@ -454,11 +455,16 @@ function PlannerEdit({
             ),
         [currentSection.items.slots, refMap],
     );
+    const weaponSet = useWeaponSet(
+        currentSection.items.slots ?? {},
+        equipment.weaponSets === 3,
+    );
     const levelBonuses = usePhaseSkillLevels(
         currentSection,
         refMap,
         modMap,
         skillLevelPassives,
+        weaponSet.active,
     );
     // The skills the ascendancy gives each shown phase, which its gems then have.
     const phaseSkills = useMemo(
@@ -1057,9 +1063,8 @@ function PlannerEdit({
                                                                 offHandRules={
                                                                     equipment.offHandRules
                                                                 }
-                                                                thirdWeaponSet={
-                                                                    equipment.weaponSets ===
-                                                                    3
+                                                                weaponSet={
+                                                                    weaponSet
                                                                 }
                                                                 thirdRing={
                                                                     equipment.thirdRing
@@ -1100,6 +1105,9 @@ function PlannerEdit({
                                                                     currentSection
                                                                         .items
                                                                         .slots
+                                                                }
+                                                                weaponSet={
+                                                                    weaponSet
                                                                 }
                                                                 levelBonuses={
                                                                     levelBonuses

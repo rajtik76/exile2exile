@@ -61,7 +61,7 @@ const section = (level?: number): PlanSection => ({
 });
 
 const levels = (phase: PlanSection) =>
-    renderHook(() => usePhaseSkillLevels(phase, {}, {}, [])).result.current;
+    renderHook(() => usePhaseSkillLevels(phase, {}, {}, [], 1)).result.current;
 
 test('reads the levels off the lines the items show', () => {
     expect(levels(section(20))).toEqual([
