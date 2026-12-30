@@ -360,7 +360,7 @@ final class PobImport implements BuildDecoder
     /**
      * The runes PoB keeps in the item set itself, in no item: <RuneSlot slotName runeName>.
      *
-     * @return list<string>
+     * @return array<string, string> by the slot's name
      */
     private function parseBodyRunes(?SimpleXMLElement $itemSet): array
     {
@@ -370,7 +370,7 @@ final class PobImport implements BuildDecoder
             $rune = (string) $slot['runeName'];
 
             if ($rune !== '' && $rune !== 'None' && count($runes) < self::MAX_ITEM_PARTS) {
-                $runes[] = $rune;
+                $runes[(string) $slot['slotName']] = $rune;
             }
         }
 

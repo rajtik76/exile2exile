@@ -328,7 +328,8 @@ final readonly class IconResolver
 
     /**
      * The jewel sockets an item has, as item-core's `jewelSocketLimit` counts them: its
-     * unique's own (Tabula Rasa's six) or its base's (a Bejewelled sword's one), and those a
+     * unique's own (Tabula Rasa's six) or its base's (a Bejewelled sword's one, Oro's
+     * Sacrifice's), and those a
      * rune makes (Cadigan's Epiphany's one on gloves).
      *
      * @param  array{type?: mixed, id?: mixed}|null  $base
@@ -344,7 +345,7 @@ final readonly class IconResolver
 
         $definition = $id === null ? null : $this->uniqueDefinition($id);
 
-        return (int) ($definition['jewelSockets'] ?? 0) + $this->jewelSocketsMade($definition['base'] ?? null, $runes);
+        return max((int) ($definition['jewelSockets'] ?? 0), $this->items->jewelSockets($definition['base'] ?? null)) + $this->jewelSocketsMade($definition['base'] ?? null, $runes);
     }
 
     /**

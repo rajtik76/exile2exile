@@ -64,7 +64,7 @@ final class PlanItemSchema
      *
      * @var list<string>
      */
-    private const array SOCKETLESS_SLOTS = ['amulet', 'ring1', 'ring2', 'ring3', 'belt', 'flask1', 'flask2', 'charm1', 'charm2', 'charm3', 'jewel'];
+    private const array SOCKETLESS_SLOTS = ['amulet', 'ring1', 'ring2', 'ring3', 'belt', 'flask1', 'flask2', 'charm1', 'charm2', 'charm3', 'charm4', 'charm5', 'charm6', 'arm1', 'arm2', 'leg1', 'leg2', 'coin1', 'coin2', 'jewel'];
 
     /**
      * Slots whose items have no rare tier (flasks, charms): what an item whose base is
@@ -72,7 +72,7 @@ final class PlanItemSchema
      *
      * @var list<string>
      */
-    private const array NO_RARE_SLOTS = ['flask1', 'flask2', 'charm1', 'charm2', 'charm3'];
+    private const array NO_RARE_SLOTS = ['flask1', 'flask2', 'charm1', 'charm2', 'charm3', 'charm4', 'charm5', 'charm6'];
 
     /** Longest author-typed item name (e.g. a rare's rolled name, "Rift Pelt"). */
     public const int MAX_ITEM_NAME_LENGTH = 60;
@@ -112,13 +112,15 @@ final class PlanItemSchema
         'helmet', 'amulet', 'body',
         'ring1', 'ring2', 'ring3', 'gloves', 'boots', 'belt',
         'flask1', 'flask2', 'charm1', 'charm2', 'charm3',
+        // Path of Building has these too; the paper doll does not draw them yet.
+        'charm4', 'charm5', 'charm6', 'arm1', 'arm2', 'leg1', 'leg2', 'coin1', 'coin2',
     ];
 
     /**
      * Distinct gearing-priority numbers an author can assign - one per equipment slot,
      * so the whole gearing order is expressible without a collision.
      */
-    public const int MAX_PRIORITY = 20;
+    public const int MAX_PRIORITY = 29;
 
     /**
      * The equipment slot map: known slot => an item (rarity, base/unique ref, attribute

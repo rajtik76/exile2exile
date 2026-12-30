@@ -34,6 +34,7 @@ import { SLOT_CORNER_TOP } from '@/components/planner/equipment/style';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import { toolkitTooltip } from '@/components/planner/ReferenceTooltip';
+import UndrawnItems from '@/components/planner/UndrawnItems';
 import Button from '@/components/ui/button';
 import { useWidth } from '@/hooks/use-width';
 import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
@@ -60,7 +61,7 @@ import {
 import { useWeaponSet } from '@/lib/weaponSets';
 import type { ShownWeaponSet } from '@/lib/weaponSets';
 import { ALL_EQUIPMENT_SLOTS, THIRD_RING_SLOT } from '@/types/planner';
-import type { ItemPlan } from '@/types/planner';
+import type { ItemPlan, PlanGroup } from '@/types/planner';
 
 /** The doll's width, in CSS pixels, until its container is measured. */
 const UNMEASURED_DOLL_WIDTH = 640;
@@ -129,6 +130,7 @@ export default function PlannerEquipment({
     onChange,
     thirdWeaponSet = false,
     weaponSet,
+    bodyRunes,
     thirdRing = false,
     charmSlots = 0,
     offHandRules = NO_RULES,
@@ -140,6 +142,8 @@ export default function PlannerEquipment({
     thirdWeaponSet?: boolean;
     /** The weapon set shown, where something else shows it too; else the doll has its own. */
     weaponSet?: ShownWeaponSet;
+    /** The runes on the character's body, which are in no item. */
+    bodyRunes?: PlanGroup['bodyRunes'];
     /** Whether the phase's tree grants a third ring slot (Unfurled Finger), as PoB offers it. */
     thirdRing?: boolean;
     /** The charm slots the phase's tree adds; the belt's and the other items' are read off them. */
@@ -520,6 +524,13 @@ export default function PlannerEquipment({
                     ))}
                 </ul>
             )}
+
+            <UndrawnItems
+                slots={slots}
+                bodyRunes={bodyRunes}
+                map={map}
+                onRemove={editable ? clearSlot : undefined}
+            />
 
             {editable && openSlot && openDef && (
                 <PartBoundary

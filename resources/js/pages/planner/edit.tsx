@@ -1057,6 +1057,11 @@ function PlannerEdit({
                                                         ) : key === 'items' ? (
                                                             <PlannerEquipment
                                                                 editable
+                                                                bodyRunes={
+                                                                    currentSection
+                                                                        .items
+                                                                        .bodyRunes
+                                                                }
                                                                 charmSlots={
                                                                     equipment.charmSlots
                                                                 }

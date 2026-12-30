@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Planner\PobExport;
 
 use App\Pob\PobConfig;
+use App\Support\Planner\BodyRunes;
 use App\Support\Planner\GemMinion;
 use App\Tree\TreeAllocation;
 use XMLWriter;
@@ -25,7 +26,7 @@ use XMLWriter;
  *
  * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int, minion: Minion, parts: array<string, int>, calcsParts: array<string, int>}
  * @phpstan-type PobGroup array{gems: list<PobGem>, weaponSets: list<int>, source: ?string, slot: ?string}
- * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>, off: list<string>, config: Config|null}
+ * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>, off: list<string>, config: Config|null, bodyRunes: array<int, string>, attributeOptions: array<int, string>}
  */
 final class PobBuildXml
 {
@@ -68,11 +69,13 @@ final class PobBuildXml
      * @param  array<string, int>  $slots  PoB's slot => item id
      * @param  list<string>  $off  the slots of flasks and charms that are off
      * @param  Config|null  $config
+     * @param  array<int, string>  $bodyRunes  by socket (see {@see BodyRunes})
+     * @param  array<int, string>  $attributeOptions  what an attribute passive grants in place of one
      * @param  list<PobGroup>  $groups
      */
-    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups, array $off = [], ?array $config = null): void
+    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups, array $off = [], ?array $config = null, array $bodyRunes = [], array $attributeOptions = []): void
     {
-        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups, 'off' => $off, 'config' => $config];
+        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups, 'off' => $off, 'config' => $config, 'bodyRunes' => $bodyRunes, 'attributeOptions' => $attributeOptions];
     }
 
     /**
@@ -173,6 +176,10 @@ final class PobBuildXml
             foreach ($loadout['slots'] as $slot => $id) {
                 // On, as in the exports of real characters (poe.ninja).
                 self::element($xml, 'Slot', ['name' => $slot, 'itemId' => $id, 'active' => preg_match('/^(Flask|Charm) \d$/', $slot) === 1 && ! in_array($slot, $loadout['off'], true) ? 'true' : null]);
+            }
+
+            foreach ($loadout['bodyRunes'] as $socket => $rune) {
+                self::element($xml, 'RuneSlot', ['slotName' => BodyRunes::POB_SLOTS[$socket], 'runeName' => $rune]);
             }
 
             $xml->endElement();
@@ -287,10 +294,17 @@ final class PobBuildXml
             self::element($xml, 'VariantOverride', ['nodeId' => $node, 'effectId' => $effect]);
         }
 
-        self::element($xml, 'AttributeOverride', array_combine(
+        $xml->startElement('AttributeOverride');
+        self::attributes($xml, array_combine(
             array_map(static fn (string $attribute): string => "{$attribute}Nodes", TreeAllocation::ATTRIBUTES),
             array_map(static fn (string $attribute): string => implode(',', array_keys($allocation->attributeChoices, $attribute, true)), TreeAllocation::ATTRIBUTES),
         ));
+
+        foreach ($loadout['attributeOptions'] as $node => $name) {
+            self::element($xml, 'other', ['id' => $node, 'dn' => $name]);
+        }
+
+        $xml->endElement();
         $xml->endElement();
         $xml->endElement();
     }

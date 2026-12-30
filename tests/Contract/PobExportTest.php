@@ -584,3 +584,38 @@ it('gives each loadout its own config set only where they differ', function (arr
     'the same' => [[10], ['Default 10']],
     'different' => [[20], ['Act I 10', 'Act II 20']],
 ]);
+
+it('keeps the items, runes and attribute options the planner does not draw', function () {
+    $xml = '<PathOfBuilding2><Build level="90" className="Monk" ascendClassName="None" /><Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes="2582"><Overrides><AttributeOverride strNodes=""><other id="2582" dn="Damage"/></AttributeOverride></Overrides></Spec></Tree><Skills /><Items activeItemSet="1">'
+        ."<Item id=\"1\">Rarity: NORMAL\nCaster Arm\nImplicits: 1\n8% increased Cast Speed</Item><Item id=\"2\">Rarity: MAGIC\nProspero's Coin - Sunder my Enemies\nImplicits: 0\n25% increased Attack Damage</Item><Item id=\"3\">Rarity: NORMAL\nSilver Charm\nImplicits: 0</Item>"
+        .'<ItemSet id="1"><Slot name="Arm 2" itemId="1"/><Slot name="Prospero\'s Coin 1" itemId="2"/><Slot name="Charm 5" itemId="3"/><RuneSlot slotName="Helmet Rune #1" runeName="None"/><RuneSlot slotName="Body Armour Rune #2" runeName="Perfect Body Rune"/></ItemSet></Items></PathOfBuilding2>';
+    $mapper = app()->make(PobPlanMapper::class);
+    $section = PlanSchema::canonicalize($mapper->map((new PobImport)->fromXml($xml)))['sections'][PlanSchema::SINGLE_KEY];
+    $again = planOfCode(exportPlan(PlanSchema::canonicalize($mapper->map((new PobImport)->fromXml($xml))))->code)['sections'][PlanSchema::SINGLE_KEY];
+
+    expect(array_keys($section['items']['slots']))->toBe(['charm5', 'arm2', 'coin1'])
+        ->and($section['items']['offSlots'])->toBe(['charm5'])
+        ->and($section['items']['bodyRunes'])->toBe([null, null, ['type' => 'rune', 'id' => 'Perfect Body Rune'], null, null])
+        ->and($section['tree']['attributeOptions'])->toBe([2582 => 'Damage'])
+        ->and($mapper->droppedMods())->toBe([])
+        ->and($again['items']['slots']['arm2'])->toBe($section['items']['slots']['arm2'])
+        ->and($again['items']['slots']['coin1'])->toBe($section['items']['slots']['coin1'])
+        ->and(array_intersect_key($again['items'], ['offSlots' => 1, 'bodyRunes' => 1]))->toBe(array_intersect_key($section['items'], ['offSlots' => 1, 'bodyRunes' => 1]))
+        ->and($again['tree'])->toBe($section['tree']);
+
+    foreach ($section['items']['slots'] as $slot => $item) {
+        expect(app(PlanItemRules::class)->errors($slot, $item))->toBe([]);
+    }
+});
+
+it('leaves out the option of an attribute passive no longer allocated', function () {
+    $xml = exportedXml(exportPlan(singlePlan(['tree' => ['allocation' => ['allocated' => [2]], 'attributeOptions' => [1 => 'Damage', 2 => 'Defences']]]))->code);
+
+    expect(array_map(static fn (SimpleXMLElement $other): string => "{$other['id']} {$other['dn']}", iterator_to_array($xml->Tree->Spec->Overrides->AttributeOverride->other, false)))->toBe(['2 Defences']);
+});
+
+it('keeps the jewel of a unique on a Bejewelled base', function () {
+    ['item' => $item, 'again' => $again] = reexported('Weapon 1', "Rarity: UNIQUE\nOro's Sacrifice\nTwilight Longsword\nSockets: J\nImplicits: 1\nBejewelled", "<Item id=\"2\">Rarity: MAGIC\nRuby\nImplicits: 0\n10% increased Fire Damage</Item>");
+
+    expect($item['jewels'][0]['base']['id'])->toBe('Ruby')->and($again['jewels'])->toBe($item['jewels']);
+});

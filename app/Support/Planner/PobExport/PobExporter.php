@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\PobExport;
 
+use App\Pob\GameData\RuneCatalog;
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\PobExportCode;
@@ -86,6 +87,8 @@ final class PobExporter
                 $this->skills->of($section['gems'], $named, $allocation->allocated),
                 array_keys(array_intersect(PobPlanMapper::SLOT_MAP, $section['items']['offSlots'] ?? [])),
                 $section['config'] ?? null,
+                array_map(static fn (?array $rune): string => RuneCatalog::pobName($rune['id'] ?? 'None'), $section['items']['bodyRunes'] ?? []),
+                array_intersect_key($section['tree']['attributeOptions'] ?? [], array_flip($allocation->allocated)),
             );
         }
 

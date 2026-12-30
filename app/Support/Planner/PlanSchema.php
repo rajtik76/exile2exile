@@ -300,6 +300,7 @@ final class PlanSchema
                     is_array($group['notablePriority'] ?? null) ? $group['notablePriority'] : [],
                 );
                 $result[$key]['questRewards'] = TreeSnapshot::canonicalQuestRewards($group['questRewards'] ?? null);
+                $result[$key] += array_filter(['attributeOptions' => AttributeOptions::canonical($group['attributeOptions'] ?? null)]);
             }
 
             // Only the items group carries the equipment paper-doll's slots, and which of its
@@ -308,7 +309,10 @@ final class PlanSchema
                 $result[$key]['slots'] = PlanItemSchema::canonicalSlots(
                     is_array($group['slots'] ?? null) ? $group['slots'] : [],
                 );
-                $result[$key] += array_filter(['offSlots' => self::canonicalOffSlots($group['offSlots'] ?? null)]);
+                $result[$key] += array_filter([
+                    'offSlots' => self::canonicalOffSlots($group['offSlots'] ?? null),
+                    'bodyRunes' => BodyRunes::canonical($group['bodyRunes'] ?? null),
+                ]);
             }
 
             // Only the gems group carries the visual gem groups (skill + supports) and the

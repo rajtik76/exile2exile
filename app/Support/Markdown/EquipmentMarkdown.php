@@ -33,6 +33,15 @@ final readonly class EquipmentMarkdown
         'charm1' => 'Charm 1',
         'charm2' => 'Charm 2',
         'charm3' => 'Charm 3',
+        'charm4' => 'Charm 4',
+        'charm5' => 'Charm 5',
+        'charm6' => 'Charm 6',
+        'arm1' => 'Transcendent arm 1',
+        'arm2' => 'Transcendent arm 2',
+        'leg1' => 'Transcendent leg 1',
+        'leg2' => 'Transcendent leg 2',
+        'coin1' => "Prospero's Coin 1",
+        'coin2' => "Prospero's Coin 2",
     ];
 
     private const array PROP_LABELS = [

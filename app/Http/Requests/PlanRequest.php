@@ -8,6 +8,7 @@ use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\UniquePicks;
 use App\Rules\LiveGameEra;
+use App\Support\Planner\BodyRunes;
 use App\Support\Planner\GemMinion;
 use App\Support\Planner\GemValues;
 use App\Support\Planner\OffHandRule;
@@ -141,11 +142,16 @@ abstract class PlanRequest extends FormRequest
 
             // Per-phase equipment slots: each is a full item (only the items group).
             'sections.*.items.slots' => ['nullable', 'array'],
+            'sections.*.items.bodyRunes' => ['nullable', 'array', 'max:'.count(BodyRunes::POB_SLOTS)],
+            'sections.*.items.bodyRunes.*.type' => ['nullable', 'string', 'in:rune'],
+            'sections.*.items.bodyRunes.*.id' => ['nullable', 'string', 'max:120'],
             'sections.*.items.offSlots' => ['nullable', 'array', 'max:20'],
             'sections.*.items.offSlots.*' => ['string', 'in:'.implode(',', PlanSchema::EQUIPMENT_SLOTS)],
             ...PlanItemRules::shape('sections.*.items.slots.*'),
 
             // Per-phase passive-tree allocation (only the tree group carries one).
+            'sections.*.tree.attributeOptions' => ['nullable', 'array', 'max:600'],
+            'sections.*.tree.attributeOptions.*' => ['string', 'max:60'],
             'sections.*.tree.allocation' => ['nullable', 'array'],
             'sections.*.tree.allocation.allocated' => ['nullable', 'array', 'max:600'],
             'sections.*.tree.allocation.allocated.*' => ['integer'],

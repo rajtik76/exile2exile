@@ -308,6 +308,11 @@ export default function PlannerShow({
                                                                 weaponSet={
                                                                     weaponSet
                                                                 }
+                                                                bodyRunes={
+                                                                    section
+                                                                        .items
+                                                                        .bodyRunes
+                                                                }
                                                                 slots={
                                                                     section
                                                                         .items
@@ -414,8 +419,10 @@ function ReadEquipment({
     tree,
     stored,
     weaponSet,
+    bodyRunes,
 }: {
     weaponSet: ShownWeaponSet;
+    bodyRunes: PlanGroup['bodyRunes'];
     slots: Record<string, ItemPlan>;
     tree: PlanGroup;
     stored: StoredPhaseEquipment[string] | undefined;
@@ -428,6 +435,7 @@ function ReadEquipment({
             editable={false}
             slots={slots}
             weaponSet={weaponSet}
+            bodyRunes={bodyRunes}
             charmSlots={options?.charmSlots}
             offHandRules={options?.offHandRules}
         />

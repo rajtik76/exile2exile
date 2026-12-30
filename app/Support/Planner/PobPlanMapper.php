@@ -58,16 +58,14 @@ final class PobPlanMapper
 
     private const string CONFIG = 'Config';
 
-    private const string TREE = 'Passive tree';
-
     private const string BODY_RUNES = 'Runes on the body';
 
     /** PoB's slot for the ring a tree node grants ("+1 Ring Slot"). */
     private const string THIRD_RING = 'Ring 3';
 
     /**
-     * PoB's equipment slot names mapped to the planner's slot keys. An item in any other
-     * (a fourth charm, a limb) has no home in the planner's paper doll and is reported.
+     * PoB's equipment slot names mapped to the planner's slot keys. An item in any other has
+     * no home in the plan and is reported.
      *
      * @var array<string, string>
      */
@@ -92,6 +90,15 @@ final class PobPlanMapper
         'Charm 1' => 'charm1',
         'Charm 2' => 'charm2',
         'Charm 3' => 'charm3',
+        'Charm 4' => 'charm4',
+        'Charm 5' => 'charm5',
+        'Charm 6' => 'charm6',
+        'Arm 1' => 'arm1',
+        'Arm 2' => 'arm2',
+        'Leg 1' => 'leg1',
+        'Leg 2' => 'leg2',
+        "Prospero's Coin 1" => 'coin1',
+        "Prospero's Coin 2" => 'coin2',
     ];
 
     /**
@@ -221,23 +228,15 @@ final class PobPlanMapper
         $this->droppedMods = [];
 
         $section = [
-            'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards],
+            'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards, 'attributeOptions' => $snapshot->otherAttributeNodes],
             'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
-            'items' => ['slots' => $this->slots($snapshot), 'offSlots' => $this->offSlots($snapshot)],
+            'items' => ['slots' => $this->slots($snapshot), 'offSlots' => $this->offSlots($snapshot), 'bodyRunes' => $this->bodyRunes($snapshot)],
         ];
 
         if ($snapshot->config !== null && PlanConfig::isWhole($snapshot->config)) {
             $section['config'] = $snapshot->config;
         } elseif ($snapshot->config !== null) {
             $this->recordDropped(self::CONFIG, ['it has more than a plan can keep']);
-        }
-
-        foreach (array_count_values($snapshot->otherAttributeNodes) as $choice => $count) {
-            $this->recordDropped(self::TREE, ["{$count} attribute ".Str::plural('passive', $count)." set to {$choice}"]);
-        }
-
-        if ($snapshot->bodyRunes !== []) {
-            $this->recordDropped(self::BODY_RUNES, $snapshot->bodyRunes);
         }
 
         if ($this->droppedMods !== []) {
@@ -459,6 +458,23 @@ final class PobPlanMapper
         }
 
         return $this->withJewels($slots, $snapshot);
+    }
+
+    /**
+     * @return list<array{type: string, id: string}|null>
+     */
+    private function bodyRunes(BuildSnapshot $snapshot): array
+    {
+        return array_map(function (string $socket) use ($snapshot): ?array {
+            $name = $snapshot->bodyRunes[$socket] ?? null;
+            $rune = $name === null ? null : $this->icons->runeNamed($name);
+
+            if ($name !== null && $rune === null) {
+                $this->recordDropped(self::BODY_RUNES, [$name]);
+            }
+
+            return $rune === null ? null : ['type' => 'rune', 'id' => $rune];
+        }, BodyRunes::POB_SLOTS);
     }
 
     /**

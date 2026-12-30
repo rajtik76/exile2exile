@@ -684,7 +684,8 @@ final class ItemCatalog
 
         return [
             'socketCap' => $core['socketCap'],
-            'rarities' => $core['rarities'],
+            // None listed (a Transcendent limb) is not known, not forbidden.
+            'rarities' => $core['rarities'] ?: null,
             'cells' => ($core['width'] ?? 0) * ($core['height'] ?? 0),
         ];
     }

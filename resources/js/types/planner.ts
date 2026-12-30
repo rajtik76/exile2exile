@@ -235,10 +235,14 @@ export interface PlanGroup {
     notablePriority?: number[];
     /** Present only on the tree group: the passives quests granted, by skill id. */
     questRewards?: number[];
+    /** Present only on the tree group: the attribute passives set to something else (Traveller's Wisdom), each with its name. */
+    attributeOptions?: Record<string, string>;
     /** Present only on the items group: equipment slot -> planned item. */
     slots?: Record<string, ItemPlan>;
     /** Present only on the items group: the slots whose flask or charm Path of Building has off; absent where all are on. */
     offSlots?: string[];
+    /** Present only on the items group: the runes tattooed on the body (Runic Meridians) by socket, null for an empty one. */
+    bodyRunes?: (RuneRef | null)[];
     /** Present only on the gems group: the visual gem groups (skill + supports). */
     groups?: GemGroup[];
     /** Present only on the gems group: the character's level in the phase, null when not given. */
@@ -555,11 +559,41 @@ export const THIRD_RING_SLOT: EquipmentSlot = {
     align: 'left',
 };
 
-/** Every slot an item can sit in: the doll's own plus those it shows only at times. */
+/** A slot Path of Building has and the doll does not draw yet, which only names its item. */
+function undrawnSlot(
+    key: string,
+    label: string,
+    category: string,
+): EquipmentSlot {
+    return {
+        key,
+        label,
+        column: '',
+        row: '',
+        categories: [category],
+        cells: [1, 1],
+    };
+}
+
+/** The slots of a plan the doll does not draw: an import keeps their items, and an export gives them back. */
+export const UNDRAWN_SLOTS: EquipmentSlot[] = [
+    undrawnSlot('charm4', 'Charm 4', 'Charm'),
+    undrawnSlot('charm5', 'Charm 5', 'Charm'),
+    undrawnSlot('charm6', 'Charm 6', 'Charm'),
+    undrawnSlot('arm1', 'Transcendent arm 1', 'Transcendent Arm'),
+    undrawnSlot('arm2', 'Transcendent arm 2', 'Transcendent Arm'),
+    undrawnSlot('leg1', 'Transcendent leg 1', 'Transcendent Leg'),
+    undrawnSlot('leg2', 'Transcendent leg 2', 'Transcendent Leg'),
+    undrawnSlot('coin1', 'Coin 1', 'Coin'),
+    undrawnSlot('coin2', 'Coin 2', 'Coin'),
+];
+
+/** Every slot an item can sit in: the doll's own, those it shows only at times and those it does not draw. */
 export const ALL_EQUIPMENT_SLOTS: EquipmentSlot[] = [
     ...EQUIPMENT_SLOTS,
     ...ALTERNATE_WEAPON_SLOTS,
     THIRD_RING_SLOT,
+    ...UNDRAWN_SLOTS,
 ];
 
 /** Total equipment slots, and thus the count of distinct gearing-priority numbers. */

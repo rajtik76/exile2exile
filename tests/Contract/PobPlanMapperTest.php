@@ -724,20 +724,19 @@ it('reads which base of a shared name an item is on', function (string $line, ?s
     ['Quality: 0', null],
 ]);
 
-it('reports the runes on the body and the attribute passives set to something else', function () {
+it('keeps the runes on the body and the attribute passives set to something else, and reports a rune it does not know', function () {
     $mapper = app(PobPlanMapper::class);
-    sectionWithItem(
+    $section = sectionWithItem(
         'Ring 1',
         "Rarity: NORMAL\nIron Ring\nImplicits: 0",
-        '<RuneSlot slotName="Helmet Rune #1" runeName="Greater Body Rune" /><RuneSlot slotName="Boots Rune #1" runeName="None" />',
+        '<RuneSlot slotName="Helmet Rune #1" runeName="Greater Body Rune" /><RuneSlot slotName="Gloves Rune #1" runeName="Unheard-of Rune" /><RuneSlot slotName="Boots Rune #1" runeName="None" />',
         '<AttributeOverride strNodes="" dexNodes="" intNodes=""><other id="2582" dn="Damage" /><other id="7526" dn="Damage" /><other id="3446" dn="Defences" /></AttributeOverride>',
         $mapper,
     );
 
-    expect($mapper->droppedByPhase()[0]['slots'])->toBe([
-        'Passive tree' => ['2 attribute passives set to Damage', '1 attribute passive set to Defences'],
-        'Runes on the body' => ['Greater Body Rune'],
-    ]);
+    expect($section['items']['bodyRunes'])->toBe([['type' => 'rune', 'id' => 'Greater Body Rune'], null, null, null, null])
+        ->and($section['tree']['attributeOptions'])->toBe([2582 => 'Damage', 7526 => 'Damage', 3446 => 'Defences'])
+        ->and($mapper->droppedByPhase()[0]['slots'])->toBe(['Runes on the body' => ['Unheard-of Rune']]);
 });
 
 it('leaves a unique item without author mods but keeps its properties', function () {
@@ -1000,7 +999,7 @@ test('an imported skill keeps what it is from', function (string $source, ?array
     'an item' => ['source="Item:7:Doom Song, Wand" slot="Weapon 1 Swap"', ['type' => 'item', 'slot' => 'weapon1swap'], []],
     'a passive' => ['source="Tree:42"', ['type' => 'tree', 'node' => 42], []],
     'a weapon\'s attack' => ['source="Default Attack" slot="Weapon 1"', ['type' => 'attack', 'slot' => 'weapon1'], []],
-    'an item with no place in the plan' => ['source="Item:7:Doom Song, Wand" slot="Arm 1"', null, ['Gems' => ['Arc: what grants it, Arm 1']]],
+    'an item with no place in the plan' => ['source="Item:7:Doom Song, Wand" slot="Tail 1"', null, ['Gems' => ['Arc: what grants it, Tail 1']]],
 ]);
 
 test('an imported skill keeps its minion, the build the monsters to pick from', function () {
