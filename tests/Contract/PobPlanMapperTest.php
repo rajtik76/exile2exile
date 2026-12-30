@@ -1013,3 +1013,62 @@ test('an imported skill keeps its minion, the build the monsters to pick from', 
         ->and($build['beastCompanions'])->toBe(['Metadata/Monsters/B', 'Metadata/Monsters/C'])
         ->and($dropped)->toBe(['Gems' => ['Arc: the item set of its minion']]);
 });
+
+/** A skill of an export; its supports by the ends of their ids. */
+function skillXml(string $skill, int $level = 20, string $attributes = '', string ...$supports): string
+{
+    $gems = array_map(static fn (string $support): string => "<Gem gemId=\"Metadata/Items/Gems/SupportGem{$support}\" nameSpec=\"{$support}\" level=\"1\" />", $supports);
+
+    return "<Skill enabled=\"true\" {$attributes}><Gem gemId=\"Metadata/Items/Gems/SkillGem{$skill}\" nameSpec=\"{$skill}\" level=\"{$level}\" />".implode('', $gems).'</Skill>';
+}
+
+/** The skills an import has, each as "skill level + supports @ where from [weapon sets]". */
+function importedSkills(string $skills): array
+{
+    return array_map(static fn (array $group): string => str_replace('SkillGem', '', $group['gems'][0]['id']).' '.$group['gems'][0]['level']
+        .implode('', array_map(static fn (array $gem): string => ' + '.str_replace('SupportGem', '', $gem['id']), array_slice($group['gems'], 1)))
+        .(isset($group['source']) ? ' @ '.($group['source']['slot'] ?? $group['source']['node']) : '')
+        .(isset($group['weaponSets']) ? ' ['.implode(',', $group['weaponSets']).']' : ''), groupsOfSkills($skills)['groups']);
+}
+
+it('joins the two copies of a granted skill', function (string $skills, array $joined) {
+    expect(importedSkills($skills))->toBe($joined);
+})->with([
+    'by its place, with the supports of both' => fn (): array => [
+        skillXml('Exsanguinate', 20, '', 'Heft', 'Supercritical')
+        .skillXml('EternalScreams', 14, '', 'Heft')
+        .skillXml('LeapSlam')
+        .skillXml('Exsanguinate', 20, 'source="Tree:26282"')
+        .skillXml('EternalScreams', 19, 'source="Item:16:Screamcatcher, Roaring Staff" slot="Weapon 1" set1="true" set2="false" set3="false"', 'Heft', 'Supercritical'),
+        ['Exsanguinate 20 + Heft + Supercritical @ 26282', 'EternalScreams 19 + Heft + Supercritical @ weapon1 [1]', 'LeapSlam 20'],
+    ],
+    'the one of its level before any other' => fn (): array => [
+        skillXml('EternalScreams', 11, '', 'Heft').skillXml('EternalScreams', 20, '', 'Supercritical')
+        .skillXml('EternalScreams', 20, 'source="Item:1:A" slot="Gloves"').skillXml('EternalScreams', 11, 'source="Item:2:B" slot="Boots"'),
+        ['EternalScreams 11 + Heft @ boots', 'EternalScreams 20 + Supercritical @ gloves'],
+    ],
+    'more of them with one grant' => fn (): array => [
+        skillXml('Exsanguinate', 11, '', 'Heft').skillXml('Exsanguinate', 20, '', 'Supercritical').skillXml('Exsanguinate', 20, 'source="Tree:26282"'),
+        ['Exsanguinate 20 + Heft + Supercritical @ 26282'],
+    ],
+    'with the weapon sets the author gave it' => fn (): array => [
+        skillXml('Exsanguinate', 20, 'set1="true" set2="false" set3="false"', 'Heft').skillXml('Exsanguinate', 20, 'source="Tree:26282"'),
+        ['Exsanguinate 20 + Heft @ 26282 [1]'],
+    ],
+    'not of a skill that is a gem too' => fn (): array => [
+        skillXml('LeapSlam', 20, '', 'Heft').skillXml('LeapSlam', 20, 'source="Item:1:A" slot="Gloves"'),
+        ['LeapSlam 20 + Heft', 'LeapSlam 20 @ gloves'],
+    ],
+    'not of two items' => fn (): array => [
+        skillXml('EternalScreams', 19, 'source="Item:1:A" slot="Weapon 1"').skillXml('EternalScreams', 19, 'source="Item:2:B" slot="Weapon 1 Swap"'),
+        ['EternalScreams 19 @ weapon1', 'EternalScreams 19 @ weapon1swap'],
+    ],
+    'not of a weapon of another weapon set' => fn (): array => [
+        skillXml('EternalScreams', 19, 'set1="false" set2="true" set3="true"', 'Heft').skillXml('EternalScreams', 19, 'source="Item:1:A" slot="Weapon 1"'),
+        ['EternalScreams 19 + Heft [2,3]', 'EternalScreams 19 @ weapon1'],
+    ],
+    'not where the supports do not fit in one' => fn (): array => [
+        skillXml('Exsanguinate', 20, '', 'Heft', 'Supercritical', 'Precision').skillXml('Exsanguinate', 20, 'source="Tree:26282"', 'Clarity', 'Vitality', 'PhysicalMastery'),
+        ['Exsanguinate 20 + Heft + Supercritical + Precision', 'Exsanguinate 20 + Clarity + Vitality + PhysicalMastery @ 26282'],
+    ],
+]);

@@ -331,6 +331,11 @@ export default function PlannerShow({
                                                                 itemSkills={
                                                                     itemSkills
                                                                 }
+                                                                slots={
+                                                                    section
+                                                                        .items
+                                                                        .slots
+                                                                }
                                                                 levelBonuses={
                                                                     levelBonuses
                                                                 }

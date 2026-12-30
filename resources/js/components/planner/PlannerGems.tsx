@@ -23,7 +23,7 @@ import { useSocketedSupports } from '@/components/planner/SocketedSupportsContex
 import ToggleAllSkills from '@/components/planner/ToggleAllSkills';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useWidth } from '@/hooks/use-width';
-import { ascendancyGroups } from '@/lib/ascendancySkills';
+import { ascendancyGroups, skillOrigins } from '@/lib/ascendancySkills';
 import type { Ascendancy } from '@/lib/ascendancySkills';
 import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
 import { reportCaught } from '@/lib/errorReport';
@@ -61,7 +61,7 @@ import {
     useSkillPanelLayout,
     useTooltipData,
 } from '@/lib/tooltipData';
-import type { GemGroup, ItemSlot } from '@/types/planner';
+import type { GemGroup, ItemPlan, ItemSlot } from '@/types/planner';
 
 /** A gem of the plan: its group, and its place there (0 the skill, then its supports). */
 interface GemPlace {
@@ -74,6 +74,7 @@ const DROPPED_TOAST = 'gems-dropped';
 
 const NO_SKILLS: readonly string[] = [];
 const NO_ITEM_SKILLS: ReadonlySet<string> = new Set();
+const NO_SLOTS: Readonly<Record<string, ItemPlan>> = {};
 const NO_BONUSES: readonly SkillLevelBonus[] = [];
 
 /**
@@ -92,6 +93,7 @@ export default function PlannerGems({
     ascendancy = null,
     ascendancySkills = NO_SKILLS,
     itemSkills = NO_ITEM_SKILLS,
+    slots: equipped = NO_SLOTS,
     characterLevel = null,
     levelBonuses = NO_BONUSES,
 }: {
@@ -103,6 +105,8 @@ export default function PlannerGems({
     ascendancySkills?: readonly string[];
     /** The skills the phase's equipped items give. */
     itemSkills?: ReadonlySet<string>;
+    /** The phase's equipped items, whose names tell what gives a skill. */
+    slots?: Readonly<Record<string, ItemPlan>>;
     /** The character's level in the phase, which sets the sockets of those skills. */
     characterLevel?: number | null;
     /** What the phase's items, jewels and passives add to the levels of its skills. */
@@ -149,6 +153,16 @@ export default function PlannerGems({
         () => ascendancyGroups(groups, ascendancySkills, map),
         [groups, ascendancySkills, map],
     );
+    const origins = useMemo(
+        () =>
+            skillOrigins(
+                groups,
+                ascendancy && { name: ascendancy.name, groups: fixedGroups },
+                equipped,
+                map,
+            ),
+        [groups, ascendancy, fixedGroups, equipped, map],
+    );
     // The window is drawn whole: a gem that breaks it is drawn as one the data does not
     // know, so every other gem keeps its place.
     const {
@@ -186,8 +200,7 @@ export default function PlannerGems({
                                 collapsed,
                                 editable,
                                 characterLevel,
-                                ascendancy,
-                                fixedGroups,
+                                origins,
                             }),
                         // What a support's tooltip lists as supportable, a meta gem's
                         // own skills with it.
@@ -206,8 +219,7 @@ export default function PlannerGems({
             collapsed,
             editable,
             characterLevel,
-            ascendancy,
-            fixedGroups,
+            origins,
         ],
     );
 
@@ -725,8 +737,7 @@ function panelScene({
     collapsed,
     editable,
     characterLevel,
-    ascendancy,
-    fixedGroups,
+    origins,
 }: {
     layout: PanelLayout;
     slots: readonly SkillSlot[];
@@ -735,8 +746,7 @@ function panelScene({
     collapsed: ReadonlySet<string>;
     editable: boolean;
     characterLevel: number | null;
-    ascendancy: Ascendancy | null;
-    fixedGroups: ReadonlySet<number>;
+    origins: ReadonlyMap<number, string>;
 }): SkillPanelScene {
     const shown = slots.map((skill, index): PanelSlot => {
         const isCollapsed = collapsed.has(groups[index].id);
@@ -765,9 +775,7 @@ function panelScene({
         capacity: { ...built.capacity, counts: null },
         rows: built.rows.map((row) => ({
             ...row,
-            ...(ascendancy !== null &&
-                fixedGroups.has(row.index) &&
-                withOrigin(row, ascendancy.name)),
+            name: withOrigin(row.name, origins.get(row.index)),
             // An icon standing in for the skill's item art is on the row already, and
             // too square for its own socket.
             socket: {
@@ -796,47 +804,17 @@ function panelScene({
     };
 }
 
-/** How far the name and what gives the skill sit from the middle of the row's head, in reference pixels. */
-const ORIGIN_OFFSET = 14;
-
-/** The room the level's number has in the line of what gives the skill, an em and an en wide. */
-const NUMBER_ROOM = '\u2003\u2002';
-
-/** Where the middle of that room is from the line's start, past "Level", in reference pixels. */
-const NUMBER_OFFSET = 60;
-
 /**
- * An expanded row's name with what gives the skill under it, its level in the same line:
- * the number a text of its own, which the window draws blue where something changes it.
+ * An expanded row's name with what gives the skill on a line under it, which app.css
+ * draws smaller: the window has no other place for a text of the app's.
  */
 export function withOrigin(
-    { name, level }: Pick<SceneRow, 'name' | 'level'>,
-    origin: string,
-): Partial<Pick<SceneRow, 'name' | 'level'>> {
-    if (name === null) {
-        return {};
-    }
-
-    const under = { ...name.at, y: name.at.y + ORIGIN_OFFSET };
-
-    return {
-        name: { ...name, at: { ...name.at, y: name.at.y - ORIGIN_OFFSET } },
-        level: {
-            label: {
-                text: level
-                    ? `Level${NUMBER_ROOM}from ${origin}`
-                    : `From ${origin}`,
-                at: under,
-                align: 'left',
-            },
-            value: {
-                text: level?.value.text ?? '',
-                at: { ...under, x: under.x + NUMBER_OFFSET },
-                align: 'middle',
-            },
-            changed: level?.changed ?? false,
-        },
-    };
+    name: SceneRow['name'],
+    origin: string | undefined,
+): SceneRow['name'] {
+    return name === null || origin === undefined
+        ? name
+        : { ...name, text: `${name.text}\nFrom ${origin}` };
 }
 
 /** The gems by name, for as long as the window cannot be drawn: the live game data may be older than it. */

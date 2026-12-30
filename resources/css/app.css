@@ -1423,9 +1423,20 @@
     font-family: 'Fontin SmallCaps', 'Fontin', Georgia, serif;
     --poe2-skillpanel-label: #a8916b;
 }
-/* What gives a skill, under its name (the planner shows no level). */
 .poe2-skillpanel-level {
     font-size: 0.75em;
+}
+/* A skill's name, and on a second line what gives the skill. The colour and the wrapping
+   are inline in the toolkit's view. */
+.poe2-skillpanel-row > .poe2-skillpanel-name {
+    color: var(--poe2-skillpanel-label) !important;
+    font-size: 0.75em;
+    line-height: 1.3;
+    white-space: pre !important;
+}
+.poe2-skillpanel-row > .poe2-skillpanel-name::first-line {
+    color: var(--poe2-skillpanel-text, #b9ab8d);
+    font-size: 1.3333em;
 }
 .poe2-skillpanel-refused {
     font-family: 'Fontin', Georgia, serif;

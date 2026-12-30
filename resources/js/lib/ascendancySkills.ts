@@ -181,6 +181,34 @@ export function ascendancyGroups(
     );
 }
 
+/**
+ * What gives each group's skill, by the group's place: the item its source names, else the
+ * ascendancy for those it holds. A skill the plan does not know the source of is not told.
+ */
+export function skillOrigins(
+    groups: readonly GemGroup[],
+    ascendancy: { name: string; groups: ReadonlySet<number> } | null,
+    slots: Readonly<Record<string, ItemPlan>>,
+    map: ReferenceMap,
+): ReadonlyMap<number, string> {
+    const nameOf = ({ base, name }: ItemPlan): string | undefined =>
+        name || (base ? map[refKey(base.type, base.id)]?.name : undefined);
+
+    return new Map(
+        groups.flatMap(({ source }, index) => {
+            const item =
+                source?.type === 'item' ? slots[source.slot] : undefined;
+            const origin = item
+                ? nameOf(item)
+                : ascendancy?.groups.has(index)
+                  ? ascendancy.name
+                  : undefined;
+
+            return origin ? [[index, origin] as const] : [];
+        }),
+    );
+}
+
 /** The gems whose skill an equipped item gives, by its base or by a mod of a unique. */
 export function itemSkillIds(
     slots: Readonly<Record<string, ItemPlan>>,

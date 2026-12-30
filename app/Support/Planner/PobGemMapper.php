@@ -68,7 +68,7 @@ final readonly class PobGemMapper
             ];
         }
 
-        return ['groups' => $groups, 'dropped' => $dropped];
+        return ['groups' => new GrantedSkillPairs($this->icons)->join($groups), 'dropped' => $dropped];
     }
 
     /**

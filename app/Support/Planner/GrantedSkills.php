@@ -61,7 +61,7 @@ final readonly class GrantedSkills
 
         return array_filter(
             array_column($granted, 'source', 'gem'),
-            fn (string $gem): bool => $times[$gem] === 1 && ! $this->icons->isCutGem($gem),
+            fn (string $gem): bool => $times[$gem] === 1 && $this->icons->isOnlyGranted($gem),
             ARRAY_FILTER_USE_KEY,
         );
     }

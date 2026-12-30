@@ -5,6 +5,7 @@ import {
     ascendancySkillSource,
     hasOwnRow,
     itemSkillIds,
+    skillOrigins,
     withAscendancySkills,
     withoutLostSkills,
     withPhaseSkills,
@@ -220,4 +221,38 @@ test("a lost skill stays while it holds the author's level or quality", () => {
 
     expect(withoutLostSkills([bare], ['Remnants'], [])).toEqual([]);
     expect(withoutLostSkills([own], ['Remnants'], [])).toEqual([own]);
+});
+
+test('tells what gives a skill by its source, else by the ascendancy', () => {
+    const slots = {
+        weapon1: { name: 'Doom Needle', base: { type: 'base', id: 'Wand' } },
+        ring1: { name: '', base: { type: 'unique', id: 'Ring' } },
+    } as unknown as Record<string, ItemPlan>;
+    const map = {
+        'unique:Ring': { name: 'Ring of Life' },
+    } as unknown as ReferenceMap;
+    const from = (slot: string): GemGroup => ({
+        ...group(slot, 'Screams'),
+        source: { type: 'item', slot },
+    });
+    const groups = [
+        from('weapon1'),
+        from('ring1'),
+        from('helmet'),
+        group('a', 'Exsanguinate'),
+        group('b', 'Arc'),
+    ];
+
+    expect([
+        ...skillOrigins(
+            groups,
+            { name: 'Blood Mage', groups: new Set([3]) },
+            slots,
+            map,
+        ),
+    ]).toEqual([
+        [0, 'Doom Needle'],
+        [1, 'Ring of Life'],
+        [3, 'Blood Mage'],
+    ]);
 });

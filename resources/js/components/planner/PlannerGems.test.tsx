@@ -80,24 +80,17 @@ test('a gem that cannot be drawn is named, and the others stay', () => {
     vi.unstubAllGlobals();
 });
 
-test.each([true, false])(
-    'the level beside what gives the skill stays marked as changed: %s',
-    (changed) => {
-        const at = { x: 10, y: 40 };
-        const { level } = withOrigin(
-            {
-                name: { text: 'Elemental Storm', at, align: 'left' },
-                level: {
-                    label: { text: 'Level:', at, align: 'left' },
-                    value: { text: '30', at, align: 'middle' },
-                    changed,
-                },
-            },
-            'Stormweaver',
-        );
+test('what gives the skill is on a line under its name', () => {
+    const name = {
+        text: 'Elemental Storm',
+        at: { x: 10, y: 40 },
+        align: 'left' as const,
+    };
 
-        expect(level?.changed).toBe(changed);
-        expect(level?.value.text).toBe('30');
-        expect(level?.label.text).toMatch(/^Level\s+from Stormweaver$/);
-    },
-);
+    expect(withOrigin(name, 'Stormweaver')).toEqual({
+        ...name,
+        text: 'Elemental Storm\nFrom Stormweaver',
+    });
+    expect(withOrigin(name, undefined)).toBe(name);
+    expect(withOrigin(null, 'Stormweaver')).toBeNull();
+});

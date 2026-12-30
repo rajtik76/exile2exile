@@ -26,7 +26,7 @@ final class GemGroupSchema
     private const int MAX_GROUPS = 20;
 
     /** One active skill plus its 5 support gems - the in-game per-skill support cap. */
-    private const int MAX_GEMS = 6;
+    public const int MAX_GEMS = 6;
 
     /**
      * An ordered list of groups, each an ordered list of gem references (the first is the

@@ -98,16 +98,16 @@ test('builds with loadouts made in Path of Building import and save', function (
 
     expect(BuildPlan::count())->toBe(1);
 })->with([
-    ['same titles', ['Act 1: 79, 8, helmet+body', 'Act 2: 51, 7, body', 'Act 3: 59, 8, helmet'], []],
-    ['one item and skill set for three trees', ['Endgame: 124, 9, helmet+body', 'Leveling: 39, 9, helmet+body', 'Mapping: 83, 9, helmet+body'], []],
-    ['identifiers, two trees sharing a skill set', ['Act 1: 79, 7, helmet+body', 'Act 2: 51, 7, body', 'Act 3: 59, 8, helmet'], []],
-    ['another class and a tree without sets', ['Act I: 79, 8, helmet+body'], [
+    ['same titles', ['Act 1: 79, 7, helmet+body', 'Act 2: 51, 6, body', 'Act 3: 59, 7, helmet'], []],
+    ['one item and skill set for three trees', ['Endgame: 124, 8, helmet+body', 'Leveling: 39, 8, helmet+body', 'Mapping: 83, 8, helmet+body'], []],
+    ['identifiers, two trees sharing a skill set', ['Act 1: 79, 6, helmet+body', 'Act 2: 51, 6, body', 'Act 3: 59, 7, helmet'], []],
+    ['another class and a tree without sets', ['Act I: 79, 7, helmet+body'], [
         'Tree "Strom bez sady": no item set and skill set belong to it',
         'Loadout "Ranger start": another class or ascendancy',
     ]],
     ['more loadouts than phases', [
-        ...array_map(static fn (int $n): string => "Tab 0{$n}: 79, 8, helmet+body", range(1, 9)),
-        'Tab 12 - velmi dlouhy nazev zalozky ktery ma vic nez sedesat: 79, 8, helmet+body',
+        ...array_map(static fn (int $n): string => "Tab 0{$n}: 79, 7, helmet+body", range(1, 9)),
+        'Tab 12 - velmi dlouhy nazev zalozky ktery ma vic nez sedesat: 79, 7, helmet+body',
     ], [
         'Loadout "Tab 10": a build has at most 10 phases of its own',
         'Loadout "Tab 11": a build has at most 10 phases of its own',

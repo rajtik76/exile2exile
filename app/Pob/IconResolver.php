@@ -649,10 +649,12 @@ final readonly class IconResolver
         return count($inherent) > 1 ? $inherent : [];
     }
 
-    /** Whether a player can cut the gem, so that its skill may be from no item nor passive. */
-    public function isCutGem(string $gemId): bool
+    /** Whether something grants the gem's skill and no player cuts it; false for data that does not say. */
+    public function isOnlyGranted(string $gemId): bool
     {
-        return in_array('uncut', $this->gems->origins($gemId), true);
+        $origins = $this->gems->origins($gemId);
+
+        return $origins !== [] && ! in_array('uncut', $origins, true);
     }
 
     /** GGG's whole id of a gem's item (see {@see GemCatalog::itemId}). */

@@ -1096,6 +1096,11 @@ function PlannerEdit({
                                                                 itemSkills={
                                                                     itemSkills
                                                                 }
+                                                                slots={
+                                                                    currentSection
+                                                                        .items
+                                                                        .slots
+                                                                }
                                                                 levelBonuses={
                                                                     levelBonuses
                                                                 }

@@ -461,6 +461,50 @@ test("a skill an item grants too is the ascendancy's where the build has it", ()
     expect(source(null)).toBeUndefined();
 });
 
+test.each([
+    [1, 1],
+    [64, 15],
+    [90, 20],
+    [null, 20],
+])(
+    "at level %s an ascendancy's skill without a level of its own is of level %i",
+    (level, expected) => {
+        const requiredLevels = { 1: 1, 15: 64, 20: 90, 21: 90 };
+        const map = {
+            ...GRANTED_MAP,
+            'gem:Exsanguinate': {
+                ...GRANTED_MAP['gem:Exsanguinate'],
+                requirement: {
+                    levels: Object.fromEntries(
+                        Object.entries(requiredLevels).map(
+                            ([gemLevel, requiredLevel]) => [
+                                gemLevel,
+                                { requiredLevel, str: 0, dex: 0, int: 0 },
+                            ],
+                        ),
+                    ),
+                },
+            },
+        } as ReferenceMap;
+        const { valuesOf } = skillSlotData(
+            [group('a', 'Exsanguinate', 'Slam')],
+            map,
+            null,
+            {
+                level,
+                ascendancy: 'Witch2',
+                ascendancySkills: [],
+                itemSkills: new Set(),
+                grantedSkillSockets: null,
+            },
+        );
+
+        expect(valuesOf(slot('Exsanguinate')).level).toBe(expected);
+        expect(valuesOf({ ...slot('Exsanguinate'), level: 7 }).level).toBe(7);
+        expect(valuesOf(slot('Slam')).level).toBeUndefined();
+    },
+);
+
 test("a skill an equipped item gives is the ascendancy's only by its passive", () => {
     const groups = [group('a', 'Exsanguinate')];
     const itemSkills = new Set(['Exsanguinate']);

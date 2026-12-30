@@ -7,6 +7,7 @@ import { attempt } from '@/lib/brokenParts';
 import { itemInput } from '@/lib/itemTooltip';
 import type { QualityTypes } from '@/lib/itemTooltip';
 import type { ModMap } from '@/lib/modLines';
+import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import {
     countedItems,
@@ -70,7 +71,8 @@ export function itemLevelBonuses(
 
 /**
  * What the phase's items, jewels and passives add to the levels of its skills. The
- * tooltips' data loads only for a phase with a gem whose level is given.
+ * tooltips' data loads only for a phase with a gem whose level is known: given, or the
+ * character's for a skill an ascendancy grants.
  */
 export function usePhaseSkillLevels(
     { items: { slots }, gems: { groups }, tree }: PlanSection,
@@ -78,7 +80,16 @@ export function usePhaseSkillLevels(
     mods: ModMap,
     passives: readonly SkillLevelPassive[],
 ): readonly SkillLevelBonus[] {
-    const enabled = (groups ?? []).some(hasOwnLevel);
+    const enabled = (groups ?? []).some(
+        (group) =>
+            hasOwnLevel(group) ||
+            group.gems.some(
+                ({ id }) =>
+                    // An older era's data has no such field.
+                    (references[refKey('gem', id)]?.gem?.ascendancies ?? [])
+                        .length > 0,
+            ),
+    );
     const weaponSet = countedWeaponSet(slots ?? {});
     const items = useMemo(
         () => (enabled ? countedItems(slots ?? {}, weaponSet) : NO_ITEMS),

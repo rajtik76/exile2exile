@@ -130,10 +130,18 @@ export function skillSlotData(
 
     return {
         ascendancySkills,
-        valuesOf: (gem) => {
+        valuesOf: (planned) => {
+            const reference = map[refKey('gem', planned.id)];
+            const gem =
+                planned.level === undefined && ascendancySkills.has(planned.id)
+                    ? {
+                          ...planned,
+                          level: ascendancySkillLevel(reference, character),
+                      }
+                    : planned;
             const added = levelFromGlobalModifiers(
                 gem,
-                map[refKey('gem', gem.id)],
+                reference,
                 character.levelBonuses ?? [],
             );
 
@@ -199,6 +207,27 @@ function isFromAscendancy(
         ascendancySkills.includes(id) ||
         (!itemSkills.has(id) &&
             Boolean(ascendancies?.some((one) => one.id === ascendancy)))
+    );
+}
+
+/**
+ * The level of a skill the ascendancy grants, which the character's gives: the gem's
+ * highest where that is not known, as in a Path of Building export.
+ */
+function ascendancySkillLevel(
+    reference: PlanReference | undefined,
+    { level }: PhaseCharacter,
+): number | undefined {
+    if (!reference?.requirement) {
+        return undefined;
+    }
+
+    return (
+        grantedSkillLevel(
+            { requirements: { [reference.id]: reference.requirement } },
+            reference.id,
+            level ?? CHARACTER.level,
+        ) ?? undefined
     );
 }
 
