@@ -182,17 +182,17 @@ function exportOnRow(string $slot, string $base, ?string $row): PobExport
     return exportPlan(singlePlan(['items' => ['slots' => [$slot => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => $base], 'baseVariant' => $row]]]]));
 }
 
-test('an item says what its base requires where others of the name require something else', function (string $slot, string $base, ?string $row, ?string $line) {
+test('an item says which base of its name it is on where there are more', function (string $slot, string $base, ?string $row, ?string $line) {
     $export = exportOnRow($slot, $base, $row);
-    preg_match('/^Requires: .+$/m', (string) exportedXml($export->code)->Items->Item, $match);
+    preg_match('/^Base Type Id: .+$/m', (string) exportedXml($export->code)->Items->Item, $match);
 
     expect($match[0] ?? null)->toBe($line)
         ->and($export->leftOut)->toBe([])
         ->and(planOfCode($export->code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots'][$slot]['stats'])->toBe([]);
 })->with([
-    ['body', 'Runeforged Grasping Mail', 'FourBodyStrDexInt3Verisium2', 'Requires: Level 65, 61 Dex, 61 Int'],
-    ['body', 'Runeforged Grasping Mail', null, 'Requires: Level 65, 61 Str, 61 Dex'],
-    ['boots', 'Studded Boots', null, 'Requires: Level 28, 39 Dex'],
+    ['body', 'Runeforged Grasping Mail', 'FourBodyStrDexInt3Verisium2', 'Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium2'],
+    ['body', 'Runeforged Grasping Mail', null, 'Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium1'],
+    ['boots', 'Studded Boots', null, 'Base Type Id: Metadata/Items/Armours/Boots/FourBootsDex4'],
     ['helmet', 'Rusted Greathelm', null, null],
 ]);
 
@@ -200,11 +200,12 @@ test('a base of a shared name has its own implicits alone', function () {
     expect((string) exportedXml(exportOnRow('helmet', 'Golden Visage', 'FourHelmetDemigod')->code)->Items->Item)->toContain('Implicits: 0');
 });
 
-test('a base Path of Building cannot tell from another of its name is named', function () {
+test('each base of a shared name comes back as itself', function () {
     $rows = array_column(app(IconResolver::class)->baseRows('Runeforged Shortsword'), 'id');
+    $again = array_map(static fn (string $row): ?string => planOfCode(exportOnRow('weapon1', 'Runeforged Shortsword', $row)->code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['weapon1']['baseVariant'], $rows);
 
-    expect(exportOnRow('weapon1', 'Runeforged Shortsword', $rows[0])->leftOut)->toBe([])
-        ->and(exportOnRow('weapon1', 'Runeforged Shortsword', $rows[1])->leftOut)->toHaveCount(1);
+    // The first is the one a plan that names none is on.
+    expect($again)->toBe([null, ...array_slice($rows, 1)])->and(count($rows))->toBeGreaterThan(1);
 });
 
 test('an item without a base is left out and named', function () {

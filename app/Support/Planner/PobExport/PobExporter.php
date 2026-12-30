@@ -269,10 +269,6 @@ final class PobExporter
                 $this->leaveOut($phase, "{$names[$slot]}: which skill the {$base} grants");
             }
 
-            if (($base = $texts->untoldBase($item)) !== null) {
-                $this->leaveOut($phase, "{$names[$slot]}: which {$base} it is; Path of Building takes the first of that name");
-            }
-
             $named[$slot] = "{$id}:".PobItemText::nameIn($text);
 
             // Its jewels are items beside it, in slots of their own.

@@ -12,7 +12,7 @@ namespace App\Pob\GameData;
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float, scalable?: false, described?: false}>, tagIds?: list<string>, transformedFrom?: ?string}
  * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, canBeCorrupted?: ?bool, canBeTwiceCorrupted?: ?bool, canBeFractured?: ?bool, unmodifiable?: ?bool, limit?: ?int, origin?: array{id: string, format: string}|null, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
  * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, canBeCorrupted: ?bool, canBeTwiceCorrupted: ?bool, canBeFractured: ?bool, unmodifiable: ?bool, limit: ?int, origin: array{id: string, format: string}|null, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
- * @phpstan-type BaseRow array{id: string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, core: CoreFields}
+ * @phpstan-type BaseRow array{id: string, itemId: ?string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, core: CoreFields}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>, variants: list<?string>}
  */
 final class ItemCatalog
@@ -499,6 +499,7 @@ final class ItemCatalog
                 'tags' => $row['tags'],
                 ...$row['core'],
                 'id' => $row['id'],
+                'itemId' => $row['itemId'],
                 'uniqueOnly' => $row['uniqueOnly'],
                 'icon' => $this->store->webPathIfPresent($row['icon']),
             ], $tooltip['baseVariants']),
@@ -1014,6 +1015,7 @@ final class ItemCatalog
 
         return [
             'id' => (string) ($row['id'] ?? ''),
+            'itemId' => is_string($row['itemId'] ?? null) ? $row['itemId'] : null,
             'uniqueOnly' => (bool) ($row['uniqueOnly'] ?? false),
             'icon' => is_string($row['icon'] ?? null) ? $row['icon'] : null,
             'implicits' => array_values(array_filter(

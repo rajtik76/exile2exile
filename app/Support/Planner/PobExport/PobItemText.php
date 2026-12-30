@@ -85,7 +85,7 @@ final readonly class PobItemText
 
         $text = implode("\n", [
             ...$this->header($item, $base),
-            ...$this->requirements($item, $base),
+            ...$this->baseTypeId($item, $base),
             ...$this->defences($item['props']),
             ...$asShown ? [] : $this->affixes($item, $custom),
             ...$this->quality($item, $base),
@@ -207,29 +207,18 @@ final readonly class PobItemText
     }
 
     /**
-     * What the item's base requires, where bases of one name differ in it: PoB tells them
-     * apart by that (`ItemClass:ResolveBaseCandidate`), as the plan's data has no whole id of
-     * a base to write as its `Base Type Id`.
+     * Which of the bases of one name it is on, as Path of Building says it itself.
      *
      * @param  array<string, mixed>  $item
      * @return list<string>
      */
-    private function requirements(array $item, string $base): array
+    private function baseTypeId(array $item, string $base): array
     {
         $rows = $this->icons->baseRows($base);
         $id = $this->row($item) ?? ($item['base']['type'] === 'base' ? $rows[0]['id'] ?? null : null);
-        $row = array_find($rows, static fn (array $candidate): bool => $candidate['id'] === $id);
+        $itemId = count($rows) < 2 ? null : array_find($rows, static fn (array $row): bool => $row['id'] === $id)['itemId'] ?? null;
 
-        if ($row === null || ! array_any($rows, static fn (array $other): bool => $other['req'] !== $row['req'])) {
-            return [];
-        }
-
-        $attributes = array_filter($row['req']);
-
-        return ['Requires: '.implode(', ', [
-            'Level '.max(1, $row['dropLevel']),
-            ...array_map(static fn (string $attribute, int $value): string => "{$value} ".ucfirst($attribute), array_keys($attributes), $attributes),
-        ])];
+        return $itemId === null ? [] : ["Base Type Id: {$itemId}"];
     }
 
     /**
@@ -254,34 +243,6 @@ final readonly class PobItemText
 
         return array_fill_keys(array_keys(array_filter($item['stats'], static fn (array $stat): bool => $stat['modId'] === null
             && array_any($templates, static fn (UniqueModLine $template): bool => $template->matchConcrete($stat['text']) !== null))), true);
-    }
-
-    /**
-     * The item's base where the plan picks one of several of its name that Path of Building
-     * cannot tell from an earlier one, which it then takes.
-     *
-     * @param  array<string, mixed>  $item
-     */
-    public function untoldBase(array $item): ?string
-    {
-        $base = $this->baseType($item);
-        $id = $base === null ? null : $this->row($item);
-
-        if ($id === null) {
-            return null;
-        }
-
-        $mods = $this->icons->baseImplicits($base, $id)['records'];
-        $shown = static fn (array $row): array => [
-            $row['req'],
-            array_merge([], ...array_map(static fn (string $mod): array => $mods[$mod]['stats'] ?? [], $row['implicits'])),
-            array_column($row['grantedSkills'], 'name'),
-        ];
-        $rows = $this->icons->baseRows($base);
-        $row = array_find($rows, static fn (array $candidate): bool => $candidate['id'] === $id);
-        $taken = $row === null ? null : array_find($rows, static fn (array $candidate): bool => $shown($candidate) === $shown($row));
-
-        return $taken === $row ? null : $base;
     }
 
     /**

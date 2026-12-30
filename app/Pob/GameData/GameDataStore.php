@@ -46,9 +46,10 @@ final readonly class GameDataStore
      * tooltip gem entry carries `type`, `origins`, `maxSupportSockets` and `socketArt`. v35: and
      * `ascendancies`. v38: and `minLevel`, `maxLevel` and `maxQuality`; the tooltip item carries `canBeTwiceCorrupted`. v39: and
      * `canBeFractured`, `limit` and `origin`; notables carry `passive`; implicits' mods `tagIds` and
-     * their rolls' flags, items `unmodifiable`. v41: a base's rows their own `dropLevel`. v42: a unique's mods `rollOrder`.
+     * their rolls' flags, items `unmodifiable`. v41: a base's rows their own `dropLevel`. v42: a unique's mods `rollOrder`. v43: a base's rows
+     * their `itemId`, augments `effectStat`.
      */
-    public const string CACHE_SCHEMA = 'v42';
+    public const string CACHE_SCHEMA = 'v43';
 
     /** How many times its size a JSON file takes at most while it is decoded (4.8 for the gem scaling). */
     private const int DECODED_SIZE = 5;
