@@ -1,4 +1,4 @@
-import type { GemGroup, ItemSlot } from '@/types/planner';
+import type { GemGroup, ItemPlan, ItemSlot } from '@/types/planner';
 
 /**
  * Pure transforms behind the gems panel: every edit of the `GemGroup[]` plan
@@ -14,6 +14,21 @@ export function gemGroupId(): string {
 }
 
 /**
+ * The group with another skill in place of its own: what granted that one does not grant
+ * this. The same group where the skill stays.
+ */
+export function withSkill(group: GemGroup, skill: ItemSlot): GemGroup {
+    const { source, ...rest } = group;
+    const isSame = group.gems[0]?.id === skill.id;
+
+    return {
+        ...rest,
+        ...(isSame && source && { source }),
+        gems: [skill, ...group.gems.slice(1)],
+    };
+}
+
+/**
  * The groups with one gem slot set: replacing the gem at `gemIndex`, or
  * appending when the index is past the group's end (the "add support" case).
  */
@@ -26,16 +41,40 @@ export function withGemSet(
     return groups.map((group, index) =>
         index !== groupIndex
             ? group
-            : {
-                  ...group,
-                  gems:
-                      gemIndex < group.gems.length
-                          ? group.gems.map((gem, position) =>
-                                position === gemIndex ? slot : gem,
-                            )
-                          : [...group.gems, slot],
-              },
+            : gemIndex === 0
+              ? withSkill(group, slot)
+              : {
+                    ...group,
+                    gems:
+                        gemIndex < group.gems.length
+                            ? group.gems.map((gem, position) =>
+                                  position === gemIndex ? slot : gem,
+                              )
+                            : [...group.gems, slot],
+                },
     );
+}
+
+/**
+ * The groups after a change of the equipped items: a skill is no longer from a slot that
+ * has another item. The same array where nothing changes.
+ */
+export function withItemsChanged(
+    groups: GemGroup[],
+    before: Readonly<Record<string, ItemPlan>>,
+    after: Readonly<Record<string, ItemPlan>>,
+): GemGroup[] {
+    const itemIn = (slots: Readonly<Record<string, ItemPlan>>, slot: string) =>
+        slots[slot]?.base && `${slots[slot].base.type}:${slots[slot].base.id}`;
+    const isLost = ({ source }: GemGroup): boolean =>
+        source?.type === 'item' &&
+        itemIn(before, source.slot) !== itemIn(after, source.slot);
+
+    return groups.some(isLost)
+        ? groups.map((group) =>
+              isLost(group) ? { ...group, source: undefined } : group,
+          )
+        : groups;
 }
 
 /** The groups with one gem removed (later gems close the gap). */

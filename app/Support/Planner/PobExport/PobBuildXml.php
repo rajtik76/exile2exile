@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\PobExport;
 
+use App\Support\Planner\GemMinion;
 use App\Tree\TreeAllocation;
 use XMLWriter;
 
@@ -17,8 +18,10 @@ use XMLWriter;
  *
  * A group's source is what grants its first gem's skill, null for one the player socketed.
  *
- * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int}
- * @phpstan-type PobGroup array{gems: list<PobGem>, source: ?string, slot: ?string}
+ * @phpstan-import-type Minion from GemMinion
+ *
+ * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int, minion: Minion}
+ * @phpstan-type PobGroup array{gems: list<PobGem>, weaponSets: list<int>, source: ?string, slot: ?string}
  * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>}
  */
 final class PobBuildXml
@@ -36,6 +39,8 @@ final class PobBuildXml
      * @param  array{name: string, internalId: string}|null  $ascendancy
      * @param  string  $treeVersion  as PoB names it ("1_0")
      * @param  ?int  $level  the character's; null has PoB estimate it from the points spent
+     * @param  list<string>  $spectres  the monsters its skills may raise
+     * @param  list<string>  $beastCompanions  and tame
      */
     public function __construct(
         private readonly string $className,
@@ -44,6 +49,8 @@ final class PobBuildXml
         private readonly string $treeVersion,
         private readonly ?int $level,
         private readonly string $notes,
+        private readonly array $spectres = [],
+        private readonly array $beastCompanions = [],
     ) {}
 
     /** The id of an item by its text; the same item in more sets is one, as in PoB. */
@@ -73,7 +80,8 @@ final class PobBuildXml
         $xml->startDocument('1.0', 'UTF-8');
         $xml->startElement('PathOfBuilding2');
 
-        self::element($xml, 'Build', [
+        $xml->startElement('Build');
+        self::attributes($xml, [
             'ascendClassName' => $this->ascendancy['name'] ?? 'None',
             'characterLevelAutoMode' => $this->level === null ? 'true' : 'false',
             'className' => $this->className,
@@ -82,6 +90,14 @@ final class PobBuildXml
             'targetVersion' => self::TARGET_VERSION,
             'viewMode' => 'TREE',
         ]);
+
+        foreach (['Spectre' => $this->spectres, 'BeastCompanion' => $this->beastCompanions] as $kind => $monsters) {
+            foreach ($monsters as $id) {
+                self::element($xml, $kind, ['id' => $id]);
+            }
+        }
+
+        $xml->endElement();
 
         $xml->startElement('Config');
         $xml->writeAttribute('activeConfigSet', '1');
@@ -139,6 +155,10 @@ final class PobBuildXml
                 $xml->startElement('Skill');
                 self::attributes($xml, ['enabled' => 'true', 'label' => '', 'mainActiveSkill' => 1, 'mainActiveSkillCalcs' => 1, 'source' => $group['source'], 'slot' => $group['slot']]);
 
+                foreach (TreeAllocation::WEAPON_SETS as $set) {
+                    $xml->writeAttribute("set{$set}", in_array($set, $group['weaponSets'], true) ? 'true' : 'false');
+                }
+
                 foreach ($group['gems'] as $gem) {
                     self::element($xml, 'Gem', [
                         'nameSpec' => $gem['name'],
@@ -151,6 +171,10 @@ final class PobBuildXml
                         'enableGlobal1' => 'true',
                         'enableGlobal2' => 'true',
                         'count' => 1,
+                        'skillMinion' => $gem['minion']['id'] ?? null,
+                        'skillMinionCalcs' => $gem['minion']['calcsId'] ?? null,
+                        'skillMinionSkill' => $gem['minion']['skill'] ?? null,
+                        'skillMinionSkillCalcs' => $gem['minion']['calcsSkill'] ?? null,
                     ]);
                 }
 

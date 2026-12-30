@@ -24,6 +24,13 @@ export interface ItemSlot {
     corrupted?: boolean;
     /** The levels corruption added or took: 1 or -1. */
     levelFromCorruption?: number;
+    /** The minion picked of the several the skill summons, as Path of Building has it; `calcs` of its Calcs tab. */
+    minion?: {
+        id?: string;
+        skill?: number;
+        calcsId?: string;
+        calcsSkill?: number;
+    };
 }
 
 export type ItemRarity = 'normal' | 'magic' | 'rare' | 'unique';
@@ -176,12 +183,23 @@ export interface ItemPlan {
 export interface GemGroup {
     id: string;
     gems: ItemSlot[];
+    /** The weapon sets the skill is used with; absent for all of them. */
+    weaponSets?: number[];
+    /** What grants the skill; absent for a gem, or where the plan does not know. */
+    source?: SkillSource;
 }
+
+/** The item in a slot, a passive of the tree, or the weapon of a slot whose attack the skill is. */
+export type SkillSource =
+    { type: 'item' | 'attack'; slot: string } | { type: 'tree'; node: number };
 
 /** The build's class + ascendancy - one per plan, shared by every phase's tree. */
 export interface PlanBuild {
     className: string | null;
     ascendId: string | null;
+    /** The monsters picked as spectres and as tamed beasts, by GGG's id. */
+    spectres?: string[];
+    beastCompanions?: string[];
 }
 
 export interface PlanTab {

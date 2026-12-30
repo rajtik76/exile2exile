@@ -7,7 +7,12 @@ import { emptySection } from '@/lib/planner';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import { MAX_GEM_GROUPS } from '@/types/planner';
-import type { GemGroup, ItemPlan, PlanSection } from '@/types/planner';
+import type {
+    GemGroup,
+    ItemPlan,
+    PlanSection,
+    SkillSource,
+} from '@/types/planner';
 import type { TreeAllocation } from '@/types/tree';
 
 /**
@@ -42,6 +47,21 @@ export function ascendancySkillIds(
     });
 }
 
+/** The allocated passive that grants the skill, as the source of its group. */
+export function ascendancySkillSource(
+    skills: readonly AscendancySkill[] | null,
+    ascendancy: Ascendancy | null,
+    allocation: TreeAllocation | null | undefined,
+    gem: string,
+): SkillSource | undefined {
+    const node = skills?.find(
+        (skill) =>
+            ascendancySkillIds([skill], ascendancy, allocation)[0] === gem,
+    )?.node;
+
+    return node === undefined ? undefined : { type: 'tree', node };
+}
+
 /**
  * Whether the skills window has a row for the skill: not for the command of a minion, a
  * band of the minion's own row, nor for a skill no support goes in. Seen in the game for
@@ -68,6 +88,7 @@ export function withAscendancySkills(
     groups: GemGroup[],
     skills: readonly string[],
     map: ReferenceMap,
+    sourceOf: (gem: string) => SkillSource | undefined = () => undefined,
 ): GemGroup[] {
     const present = new Set(groups.map(({ gems }) => gems[0]?.id));
     const missing = skills.filter(
@@ -79,10 +100,15 @@ export function withAscendancySkills(
         ? groups
         : [
               ...groups,
-              ...added.map((id) => ({
-                  id: gemGroupId(),
-                  gems: [{ type: 'gem' as const, id }],
-              })),
+              ...added.map((id) => {
+                  const source = sourceOf(id);
+
+                  return {
+                      id: gemGroupId(),
+                      gems: [{ type: 'gem' as const, id }],
+                      ...(source && { source }),
+                  };
+              }),
           ];
 }
 
@@ -114,6 +140,10 @@ export function withPhaseSkills<
     plan: T,
     skills: Readonly<Record<string, readonly string[]>>,
     map: ReferenceMap,
+    sourceOf: (
+        section: PlanSection,
+        gem: string,
+    ) => SkillSource | undefined = () => undefined,
 ): T {
     const sections = { ...plan.sections };
     let changed = false;
@@ -121,7 +151,9 @@ export function withPhaseSkills<
     for (const [key, ids] of Object.entries(skills)) {
         const section = sections[key] ?? emptySection();
         const groups = section.gems.groups ?? [];
-        const next = withAscendancySkills(groups, ids, map);
+        const next = withAscendancySkills(groups, ids, map, (gem) =>
+            sourceOf(section, gem),
+        );
 
         if (next !== groups) {
             sections[key] = {

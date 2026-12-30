@@ -20,7 +20,7 @@ final readonly class BuildSnapshot
      * {@see CachingBuildDecoder}) is invalidated and stale,
      * differently-shaped entries are never read back.
      */
-    public const int SCHEMA_VERSION = 17;
+    public const int SCHEMA_VERSION = 18;
 
     /**
      * @param  string  $class  The class name, as the {@see ClassCatalog} spells it.
@@ -41,6 +41,8 @@ final readonly class BuildSnapshot
      * @param  array<string, string>  $spareSets  The sets of the export not named in $leftOut by their loadout.
      * @param  array<int, string>  $otherAttributeNodes  What each +attribute node set to no attribute grants (a Pathfinder's "Damage").
      * @param  list<string>  $bodyRunes  The runes tattooed on the character (Runic Meridians), by name.
+     * @param  list<string>  $spectres  The monsters picked as spectres, by GGG's id.
+     * @param  list<string>  $beastCompanions  And those tamed.
      */
     public function __construct(
         public int $level,
@@ -64,6 +66,8 @@ final readonly class BuildSnapshot
         public array $spareSets = [],
         public array $otherAttributeNodes = [],
         public array $bodyRunes = [],
+        public array $spectres = [],
+        public array $beastCompanions = [],
     ) {}
 
     /**

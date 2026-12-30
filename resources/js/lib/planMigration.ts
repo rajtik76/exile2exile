@@ -122,6 +122,7 @@ export function migratePlanTrees(
         plan: {
             ...plan,
             build: {
+                ...plan.build,
                 className: report.classMissing ? null : className,
                 ascendId:
                     report.classMissing || report.ascendancyMissing

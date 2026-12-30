@@ -4,7 +4,7 @@ import type { PlanReference } from '@/lib/planReferences';
 import type { ItemSlot } from '@/types/planner';
 
 /** What an author may say of a planned gem, each part only where given. */
-export type GemValues = Omit<ItemSlot, 'type' | 'id'>;
+export type GemValues = Omit<ItemSlot, 'type' | 'id' | 'minion'>;
 
 /** The gem's values as gem-core and tooltip-core take them, without those not given. */
 export function gemValues({
@@ -37,7 +37,7 @@ export function limitsOf(
 
 /** The gem with these values in place of its own, held to what it can have. */
 export function withGemValues(
-    { type, id }: ItemSlot,
+    { type, id, minion }: ItemSlot,
     { level, quality, corrupted, levelFromCorruption = 0 }: GemValues,
     reference: PlanReference | undefined,
 ): ItemSlot {
@@ -69,5 +69,6 @@ export function withGemValues(
             corrupted,
             levelFromCorruption: isChanged ? levelFromCorruption : undefined,
         }),
+        ...(minion && { minion }),
     };
 }

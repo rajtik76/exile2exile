@@ -2,13 +2,14 @@ import { expect, test } from 'vitest';
 import {
     ascendancyGroups,
     ascendancySkillIds,
+    ascendancySkillSource,
     hasOwnRow,
     itemSkillIds,
     withAscendancySkills,
     withoutLostSkills,
     withPhaseSkills,
 } from '@/lib/ascendancySkills';
-import { emptySection } from '@/lib/planner';
+import { emptyAllocation, emptySection } from '@/lib/planner';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import { MAX_GEM_GROUPS } from '@/types/planner';
 import type { GemGroup, ItemPlan } from '@/types/planner';
@@ -91,6 +92,34 @@ test('each phase gets its own skills, and one no longer given keeps its supports
     expect(withPhaseSkills(next, { one: ['Remnants'], two: [] }, MAP)).toBe(
         next,
     );
+});
+
+test('an added skill is from the passive that grants it', () => {
+    const list = [
+        { node: 1, ascendancy: 'Blood Mage', gem: 'Exsanguinate' },
+        {
+            node: 2,
+            ascendancy: 'Blood Mage',
+            options: [
+                { id: 21, gem: 'Remnants' },
+                { id: 22, gem: 'Apparition' },
+            ],
+        },
+    ];
+    const ascendancy = {
+        id: 'Blood Mage',
+        internalId: 'Witch2',
+        name: 'Blood Mage',
+    };
+    const allocation = { ...emptyAllocation(), allocated: [2] };
+    const sourceOf = (gem: string) =>
+        ascendancySkillSource(list, ascendancy, allocation, gem);
+
+    expect(sourceOf('Remnants')).toEqual({ type: 'tree', node: 2 });
+    expect(sourceOf('Exsanguinate')).toBeUndefined();
+    expect(
+        withAscendancySkills([], ['Remnants'], MAP, sourceOf)[0].source,
+    ).toEqual({ type: 'tree', node: 2 });
 });
 
 test('the ascendancy holds the first group of each of its skills', () => {

@@ -179,7 +179,7 @@ final class PlanConversion
         $kept = GemValues::canonical(array_diff_key($values, $problems));
         $this->change('gem', $this->icons->resolveReference('gem', $gem['id'])['name'] ?? $gem['id'], GemValues::text($values), GemValues::text($kept) ?: 'no level or quality', $phase);
 
-        return ['type' => 'gem', 'id' => $gem['id'], ...$kept];
+        return [...array_diff_key($gem, $values), ...$kept];
     }
 
     /**

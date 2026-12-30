@@ -8,11 +8,13 @@ use App\Pob\GameData\UniqueCatalog;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\UniquePicks;
 use App\Rules\LiveGameEra;
+use App\Support\Planner\GemMinion;
 use App\Support\Planner\GemValues;
 use App\Support\Planner\OffHandRule;
 use App\Support\Planner\PlanItemRules;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PlanTabs;
+use App\Support\Planner\SkillSource;
 use App\Tree\OffHandRules;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeJewelRules;
@@ -101,6 +103,11 @@ abstract class PlanRequest extends FormRequest
             'build.className' => ['nullable', 'string', 'max:50'],
             'build.ascendId' => ['nullable', 'string', 'max:50'],
 
+            'build.spectres' => ['nullable', 'array', 'max:'.GemMinion::MAX_MONSTERS],
+            'build.spectres.*' => ['string', 'max:'.GemMinion::MAX_ID_LENGTH],
+            'build.beastCompanions' => ['nullable', 'array', 'max:'.GemMinion::MAX_MONSTERS],
+            'build.beastCompanions.*' => ['string', 'max:'.GemMinion::MAX_ID_LENGTH],
+
             // Per-phase visual gem groups and character level (only the gems group carries them).
             'sections.*.gems.characterLevel' => ['nullable', 'integer', 'min:1', 'max:'.PlanSchema::MAX_CHARACTER_LEVEL],
             'sections.*.gems.groups' => ['nullable', 'array', 'max:24'],
@@ -113,6 +120,17 @@ abstract class PlanRequest extends FormRequest
             'sections.*.gems.groups.*.gems.*.quality' => ['nullable', 'integer', 'min:0'],
             'sections.*.gems.groups.*.gems.*.corrupted' => ['nullable', 'boolean'],
             'sections.*.gems.groups.*.gems.*.levelFromCorruption' => ['nullable', 'integer', 'in:-1,0,1'],
+            'sections.*.gems.groups.*.gems.*.minion' => ['nullable', 'array'],
+            'sections.*.gems.groups.*.gems.*.minion.id' => ['nullable', 'string', 'max:'.GemMinion::MAX_ID_LENGTH],
+            'sections.*.gems.groups.*.gems.*.minion.skill' => ['nullable', 'integer', 'min:1'],
+            'sections.*.gems.groups.*.gems.*.minion.calcsId' => ['nullable', 'string', 'max:'.GemMinion::MAX_ID_LENGTH],
+            'sections.*.gems.groups.*.gems.*.minion.calcsSkill' => ['nullable', 'integer', 'min:1'],
+            'sections.*.gems.groups.*.weaponSets' => ['nullable', 'array', 'max:'.count(TreeAllocation::WEAPON_SETS)],
+            'sections.*.gems.groups.*.weaponSets.*' => ['integer', 'in:'.implode(',', TreeAllocation::WEAPON_SETS)],
+            'sections.*.gems.groups.*.source' => ['nullable', 'array'],
+            'sections.*.gems.groups.*.source.type' => ['nullable', 'string', 'in:'.implode(',', SkillSource::TYPES)],
+            'sections.*.gems.groups.*.source.slot' => ['nullable', 'string', 'in:'.implode(',', PlanSchema::EQUIPMENT_SLOTS)],
+            'sections.*.gems.groups.*.source.node' => ['nullable', 'integer', 'min:1'],
 
             // Per-phase equipment slots: each is a full item (only the items group).
             'sections.*.items.slots' => ['nullable', 'array'],

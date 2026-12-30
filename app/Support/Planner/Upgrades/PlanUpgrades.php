@@ -42,6 +42,7 @@ final class PlanUpgrades
             new UpgradeV4ToV5,
             new UpgradeV5ToV6,
             new UpgradeV6ToV7,
+            new UpgradeV7ToV8,
         ];
     }
 }

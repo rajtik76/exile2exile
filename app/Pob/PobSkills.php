@@ -6,6 +6,7 @@ namespace App\Pob;
 
 use App\Pob\Data\Gem;
 use App\Pob\Data\GemGroup;
+use App\Tree\TreeAllocation;
 use SimpleXMLElement;
 
 /**
@@ -71,6 +72,8 @@ final readonly class PobSkills
                     tags: $this->icons->gemTags($normalizedGemId),
                     corrupted: (string) $gem['corrupted'] === 'true',
                     levelFromCorruption: self::gemNumber($gem['corruptLevel']) ?? 0,
+                    minion: self::minion($gem),
+                    hasMinionItemSet: self::gemNumber($gem['skillMinionItemSet']) !== null,
                 );
             }
 
@@ -82,10 +85,68 @@ final readonly class PobSkills
             $groups[] = new GemGroup(
                 label: (string) ($skill['label'] ?? ''),
                 gems: $gems,
+                weaponSets: self::weaponSets($skill),
+                source: self::text($skill['source']),
+                slot: self::text($skill['slot']),
             );
         }
 
         return $groups;
+    }
+
+    /**
+     * The monsters a build lists as its spectres or tamed beasts: PoB lets a skill summon
+     * only those.
+     *
+     * @param  'Spectre'|'BeastCompanion'  $kind
+     * @return list<string>
+     */
+    public static function monsters(SimpleXMLElement $root, string $kind): array
+    {
+        $ids = [];
+
+        foreach ($root->Build->{$kind} ?? [] as $monster) {
+            $ids[] = (string) $monster['id'];
+        }
+
+        return array_values(array_unique(array_filter($ids, static fn (string $id): bool => $id !== '')));
+    }
+
+    /**
+     * The weapon sets a skill is used with, as PoB reads them (SkillsTab.lua, LoadSkill): a
+     * set not said is one it is used with, but the third of an export from before it goes by
+     * the other two. A skill of no set is one of all.
+     *
+     * @return list<int>
+     */
+    private static function weaponSets(SimpleXMLElement $skill): array
+    {
+        $said = static fn (int $set): bool => (string) ($skill["set{$set}"] ?? 'true') === 'true';
+        $used = [1 => $said(1), 2 => $said(2)];
+        $used[3] = isset($skill['set3']) ? $said(3) : $used[1] && $used[2];
+
+        return array_keys(array_filter($used)) ?: TreeAllocation::WEAPON_SETS;
+    }
+
+    /**
+     * @return array{id?: string, skill?: int, calcsId?: string, calcsSkill?: int}
+     */
+    private static function minion(SimpleXMLElement $gem): array
+    {
+        return array_filter([
+            'id' => self::text($gem['skillMinion']),
+            'skill' => self::gemNumber($gem['skillMinionSkill']),
+            'calcsId' => self::text($gem['skillMinionCalcs']),
+            'calcsSkill' => self::gemNumber($gem['skillMinionSkillCalcs']),
+        ], static fn (string|int|null $value): bool => $value !== null);
+    }
+
+    /** An attribute's text, null where the export has none (or "nil"). */
+    private static function text(?SimpleXMLElement $attribute): ?string
+    {
+        $text = (string) $attribute;
+
+        return $text === '' || $text === 'nil' ? null : $text;
     }
 
     /** A gem's number, null where the export has none (PoB writes a missing one as "nil"). */

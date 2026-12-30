@@ -15,8 +15,8 @@ function groupsAfter(
     shorter: readonly GemGroup[],
     longer: readonly GemGroup[],
 ): GemGroup[] | null {
-    return shorter.every(({ gems }, index) =>
-        sameContent(gems, longer[index].gems),
+    return shorter.every((group, index) =>
+        sameContent({ ...group, id: '' }, { ...longer[index], id: '' }),
     )
         ? longer.slice(shorter.length)
         : null;

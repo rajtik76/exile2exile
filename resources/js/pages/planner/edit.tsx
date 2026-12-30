@@ -28,6 +28,7 @@ import Button from '@/components/ui/button';
 import { track } from '@/lib/analytics';
 import {
     ascendancySkillIds,
+    ascendancySkillSource,
     itemSkillIds,
     withoutLostSkills,
     withPhaseSkills,
@@ -41,6 +42,7 @@ import {
 } from '@/lib/classCatalog';
 import { reportCaught } from '@/lib/errorReport';
 import { useLoadedGameData } from '@/lib/gameEra';
+import { withItemsChanged } from '@/lib/gemGroups';
 import { savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
 import type { ModMap } from '@/lib/modLines';
@@ -81,6 +83,7 @@ import { useSettledTreeData, useTreeData } from '@/lib/useTreeData';
 import planner from '@/routes/planner';
 import type {
     ImportReport,
+    ItemPlan,
     PlanBuild,
     PlanData,
     PlanGroup,
@@ -504,6 +507,23 @@ function PlannerEdit({
         setSection({ ...currentSection, [key]: group });
     }
 
+    function setSlots(slots: Record<string, ItemPlan>): void {
+        const { items, gems } = currentSection;
+
+        setSection({
+            ...currentSection,
+            items: { ...items, slots },
+            gems: {
+                ...gems,
+                groups: withItemsChanged(
+                    gems.groups ?? [],
+                    items.slots ?? {},
+                    slots,
+                ),
+            },
+        });
+    }
+
     // The active section key, mirrored into a ref so the memoised tree handler always
     // targets the current phase without being re-created every render.
     const sectionKeyRef = useRef(sectionKey);
@@ -584,9 +604,16 @@ function PlannerEdit({
         // draft), the plan follows.
 
         setPlanData((previous) =>
-            withPhaseSkills(previous, phaseSkills, refMap),
+            withPhaseSkills(previous, phaseSkills, refMap, ({ tree }, gem) =>
+                ascendancySkillSource(
+                    grantedSkills,
+                    ascendancy,
+                    tree.allocation,
+                    gem,
+                ),
+            ),
         );
-    }, [setPlanData, phaseSkills, refMap]);
+    }, [setPlanData, phaseSkills, refMap, grantedSkills, ascendancy]);
 
     function setMode(next: PlanMode): void {
         setPlanData((previous) => ({ ...previous, mode: next }));
@@ -635,7 +662,9 @@ function PlannerEdit({
 
     /** Set the build; changing class invalidates every phase's tree (class-specific
      *  nodes), so drop all allocations when the class changes. */
-    function setBuild(next: PlanBuild): void {
+    function setBuild(picked: PlanBuild): void {
+        const next = { ...data.build, ...picked };
+
         if (next.className === data.build.className) {
             setPlanData((previous) => ({ ...previous, build: next }));
 
@@ -1044,12 +1073,8 @@ function PlannerEdit({
                                                                 onChange={(
                                                                     slots,
                                                                 ) =>
-                                                                    setGroup(
-                                                                        'items',
-                                                                        {
-                                                                            ...currentSection.items,
-                                                                            slots,
-                                                                        },
+                                                                    setSlots(
+                                                                        slots,
                                                                     )
                                                                 }
                                                             />

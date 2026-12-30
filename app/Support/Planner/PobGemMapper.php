@@ -10,6 +10,8 @@ use App\Pob\IconResolver;
 
 /**
  * Turns the skill groups of a Path of Building export into the planner's gem groups.
+ *
+ * @phpstan-import-type PlannedGroup from GemGroupSchema
  */
 final readonly class PobGemMapper
 {
@@ -21,7 +23,7 @@ final readonly class PobGemMapper
      * could not take.
      *
      * @param  list<GemGroup>  $skillGroups
-     * @return array{groups: list<array{id: string, gems: list<array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}>}>, dropped: list<string>}
+     * @return array{groups: list<PlannedGroup>, dropped: list<string>}
      */
     public function map(array $skillGroups): array
     {
@@ -37,16 +39,33 @@ final readonly class PobGemMapper
                 }
 
                 ['values' => $values, 'problems' => $problems] = $this->values($gem, $gem->gemId);
-                $gems[] = ['type' => 'gem', 'id' => $gem->gemId, ...$values];
+                $gems[] = ['type' => 'gem', 'id' => $gem->gemId, ...$values, ...($gem->minion === [] ? [] : ['minion' => $gem->minion])];
+
+                if ($gem->hasMinionItemSet) {
+                    $dropped[] = "{$gem->name}: the item set of its minion";
+                }
 
                 foreach ($problems as $problem) {
                     $dropped[] = "{$gem->name}: {$problem}";
                 }
             }
 
-            if ($gems !== []) {
-                $groups[] = ['id' => 'g-'.($index + 1), 'gems' => $gems];
+            if ($gems === []) {
+                continue;
             }
+
+            $source = SkillSource::fromPob($group->source, $group->slot);
+
+            if ($source === null && $group->source !== null) {
+                $dropped[] = "{$group->gems[0]->name}: what grants it, ".($group->slot ?? $group->source);
+            }
+
+            $groups[] = [
+                'id' => 'g-'.($index + 1),
+                'gems' => $gems,
+                'weaponSets' => $group->weaponSets,
+                ...($source === null ? [] : ['source' => $source]),
+            ];
         }
 
         return ['groups' => $groups, 'dropped' => $dropped];

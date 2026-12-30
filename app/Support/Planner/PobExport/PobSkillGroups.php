@@ -6,14 +6,17 @@ namespace App\Support\Planner\PobExport;
 
 use App\Pob\IconResolver;
 use App\Support\Markdown\ReferenceText;
+use App\Support\Planner\GemGroupSchema;
+use App\Support\Planner\SkillSource;
+use App\Tree\TreeAllocation;
 
 /**
  * A phase's gem groups as Path of Building saves them.
  *
  * @phpstan-import-type PobGroup from PobBuildXml
+ * @phpstan-import-type PlannedGroup from GemGroupSchema
  *
- * @phpstan-type PlannedGem array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}
- * @phpstan-type GemSection array{characterLevel: ?int, groups: list<array{gems: list<PlannedGem>, ...}>, ...}
+ * @phpstan-type GemSection array{characterLevel: ?int, groups: list<PlannedGroup>, ...}
  */
 final readonly class PobSkillGroups
 {
@@ -27,15 +30,17 @@ final readonly class PobSkillGroups
 
     /**
      * @param  GemSection  $section
-     * @param  SkillSources  $sources  what grants skills in the phase, each taken by the group it is for
+     * @param  array<string, string>  $items  the items of the export by the planner's slot, each as `<id>:<name>`
+     * @param  list<int>  $passives  the passives allocated
      * @return list<PobGroup>
      */
-    public function of(array $section, SkillSources $sources): array
+    public function of(array $section, array $items, array $passives): array
     {
         $references = new ReferenceText($this->icons);
         $groups = [];
 
         foreach ($section['groups'] as $group) {
+            $source = isset($group['source']) ? SkillSource::toPob($group['source'], $items, $passives) : null;
             $gems = [];
 
             foreach ($group['gems'] as $gem) {
@@ -46,11 +51,16 @@ final readonly class PobSkillGroups
                     'quality' => $gem['quality'] ?? 0,
                     'corrupted' => $gem['corrupted'] ?? false,
                     'levelFromCorruption' => $gem['levelFromCorruption'] ?? 0,
+                    'minion' => $gem['minion'] ?? [],
                 ];
             }
 
-            $source = isset($group['gems'][0]) ? $sources->take($group['gems'][0]['id']) : null;
-            $groups[] = ['gems' => $gems, 'source' => $source['source'] ?? null, 'slot' => $source['slot'] ?? null];
+            $groups[] = [
+                'gems' => $gems,
+                'weaponSets' => $group['weaponSets'] ?? TreeAllocation::WEAPON_SETS,
+                'source' => $source['source'] ?? null,
+                'slot' => $source['slot'] ?? null,
+            ];
         }
 
         return $groups;

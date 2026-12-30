@@ -30,7 +30,7 @@ final class PlanSchema
      * Current JSON schema version. Bump this (and add a step to {@see PlanUpgrades}) on any
      * change to the stored shape.
      */
-    public const int CURRENT_VERSION = 7;
+    public const int CURRENT_VERSION = 8;
 
     /** The version from which a unique's mods are stored by its definition (see {@see UpgradeV4ToV5}). */
     public const int UNIQUE_DEFINITIONS_VERSION = 5;
@@ -101,16 +101,6 @@ final class PlanSchema
 
     /** Upper bound on allocated passive nodes stored per phase tree. */
     private const int MAX_ALLOCATED = TreeAllocation::MAX_NODES;
-
-    /**
-     * Most gem groups a phase holds. Beside its socketed skill gems a build has the
-     * skills its items, tree and weapons grant, each a group of its own with real
-     * supports (PoB exports them all), so the bound is generous rather than a game rule.
-     */
-    private const int MAX_GEM_GROUPS = 20;
-
-    /** One active skill plus its 5 support gems - the in-game per-skill support cap. */
-    private const int MAX_GEMS_PER_GROUP = 6;
 
     private const int MAX_ENTRIES_PER_SECTION = 200;
 
@@ -201,7 +191,7 @@ final class PlanSchema
      * order.
      *
      * @param  array<string, mixed>  $data
-     * @return array{description: string, mode: string, build: array{className: ?string, ascendId: ?string}, tabs: list<array{id: string, label: string, kind: string}>, sections: array<string, array<string, mixed>>}
+     * @return array{description: string, mode: string, build: array{className: ?string, ascendId: ?string, spectres?: list<string>, beastCompanions?: list<string>}, tabs: list<array{id: string, label: string, kind: string}>, sections: array<string, array<string, mixed>>}
      */
     public static function canonicalize(array $data): array
     {
@@ -228,57 +218,22 @@ final class PlanSchema
     }
 
     /**
-     * The build-level class + ascendancy (one per plan), or nulls when unset.
+     * The build-level class + ascendancy (one per plan), or nulls when unset, and the
+     * monsters picked as spectres and tamed beasts, where there are any.
      *
      * @param  array<int|string, mixed>  $build
-     * @return array{className: ?string, ascendId: ?string}
+     * @return array{className: ?string, ascendId: ?string, spectres?: list<string>, beastCompanions?: list<string>}
      */
     private static function canonicalBuild(array $build): array
     {
         return [
             'className' => is_string($build['className'] ?? null) && $build['className'] !== '' ? $build['className'] : null,
             'ascendId' => is_string($build['ascendId'] ?? null) && $build['ascendId'] !== '' ? $build['ascendId'] : null,
+            ...array_filter([
+                'spectres' => GemMinion::canonicalMonsters($build['spectres'] ?? null),
+                'beastCompanions' => GemMinion::canonicalMonsters($build['beastCompanions'] ?? null),
+            ]),
         ];
-    }
-
-    /**
-     * The visual gem groups: an ordered list of groups, each an ordered list of gem
-     * references (the first is the active skill, the rest its supports). Malformed
-     * gems and empty groups are dropped.
-     *
-     * @param  array<int|string, mixed>  $groups
-     * @return list<array{id: string, gems: list<array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}>}>
-     */
-    private static function canonicalGemGroups(array $groups): array
-    {
-        $result = [];
-
-        foreach (array_slice(array_values($groups), 0, self::MAX_GEM_GROUPS) as $index => $group) {
-            if (! is_array($group)) {
-                continue;
-            }
-
-            $gems = [];
-            $rawGems = is_array($group['gems'] ?? null) ? $group['gems'] : [];
-
-            foreach (array_slice(array_values($rawGems), 0, self::MAX_GEMS_PER_GROUP) as $gem) {
-                if (is_array($gem) && ($gem['type'] ?? null) === 'gem' && is_string($gem['id'] ?? null) && $gem['id'] !== '') {
-                    $gems[] = ['type' => 'gem', 'id' => $gem['id'], ...GemValues::canonical($gem)];
-                }
-            }
-
-            if ($gems === []) {
-                continue;
-            }
-
-            $id = $group['id'] ?? null;
-            $result[] = [
-                'id' => is_string($id) && $id !== '' ? $id : 'g-'.($index + 1),
-                'gems' => $gems,
-            ];
-        }
-
-        return $result;
     }
 
     /**
@@ -356,7 +311,7 @@ final class PlanSchema
             // Only the gems group carries the visual gem groups (skill + supports) and the
             // character level that sets how many sockets an ascendancy's skill has.
             if ($key === 'gems') {
-                $result[$key]['groups'] = self::canonicalGemGroups(
+                $result[$key]['groups'] = GemGroupSchema::canonical(
                     is_array($group['groups'] ?? null) ? $group['groups'] : [],
                 );
                 $result[$key]['characterLevel'] = self::canonicalCharacterLevel($group['characterLevel'] ?? null);

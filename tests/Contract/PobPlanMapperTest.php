@@ -965,3 +965,51 @@ it('keeps a tree jewel whose option a Vaal modifier replaced, and leaves one of 
     'its own' => [['20% less Damage', 'Whispers of Doom'], [], ['UniqueVivisectionPriceDamage1']],
     'an unknown keystone beside it' => [['20% less Damage', 'Not A Keystone'], ['20% less Damage' => '(10-20)% less Damage'], null],
 ]);
+
+/** The gem groups a skill set becomes, as the plan stores them, and what was reported of them. */
+function groupsOfSkills(string $skills, string $build = ''): array
+{
+    $xml = "<PathOfBuilding2><Build level=\"90\" className=\"Witch\" ascendClassName=\"None\">{$build}</Build><Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\" /></Tree><Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{$skills}</SkillSet></Skills><Items /></PathOfBuilding2>";
+    $mapper = new PobPlanMapper(new IconResolver, new ModCatalogue);
+    $plan = PlanSchema::canonicalize($mapper->map((new PobImport)->fromXml($xml)));
+
+    return ['build' => $plan['build'], 'groups' => $plan['sections'][PlanSchema::SINGLE_KEY]['gems']['groups'], 'dropped' => $mapper->droppedMods()];
+}
+
+test('an imported skill keeps the weapon sets it is used with', function (string $sets, ?array $kept) {
+    $groups = groupsOfSkills("<Skill enabled=\"true\" {$sets}><Gem gemId=\"Metadata/Items/Gems/SkillGemArc\" nameSpec=\"Arc\" level=\"20\" /></Skill>")['groups'];
+
+    expect($groups[0]['weaponSets'] ?? null)->toBe($kept);
+})->with([
+    'not said' => ['', null],
+    'all' => ['set1="true" set2="true" set3="true"', null],
+    'the first and the third' => ['set1="true" set2="false" set3="true"', [1, 3]],
+    'from before the third set' => ['set1="false" set2="true"', [2]],
+    'both of an export from before the third' => ['set1="true" set2="true"', null],
+    'none, which Path of Building takes for all' => ['set1="false" set2="false" set3="false"', null],
+]);
+
+test('an imported skill keeps what it is from', function (string $source, ?array $kept, array $dropped) {
+    ['groups' => $groups, 'dropped' => $reported] = groupsOfSkills("<Skill enabled=\"true\" {$source}><Gem gemId=\"Metadata/Items/Gems/SkillGemArc\" nameSpec=\"Arc\" level=\"20\" /></Skill>");
+
+    expect($groups[0]['source'] ?? null)->toBe($kept)
+        ->and($reported)->toBe($dropped);
+})->with([
+    'a gem' => ['', null, []],
+    'an item' => ['source="Item:7:Doom Song, Wand" slot="Weapon 1 Swap"', ['type' => 'item', 'slot' => 'weapon1swap'], []],
+    'a passive' => ['source="Tree:42"', ['type' => 'tree', 'node' => 42], []],
+    'a weapon\'s attack' => ['source="Default Attack" slot="Weapon 1"', ['type' => 'attack', 'slot' => 'weapon1'], []],
+    'an item with no place in the plan' => ['source="Item:7:Doom Song, Wand" slot="Arm 1"', null, ['Gems' => ['Arc: what grants it, Arm 1']]],
+]);
+
+test('an imported skill keeps its minion, the build the monsters to pick from', function () {
+    ['build' => $build, 'groups' => $groups, 'dropped' => $dropped] = groupsOfSkills(
+        '<Skill enabled="true"><Gem gemId="Metadata/Items/Gems/SkillGemArc" nameSpec="Arc" level="20" skillMinion="Metadata/Monsters/B" skillMinionCalcs="nil" skillMinionSkill="2" skillMinionItemSet="3" /></Skill>',
+        '<Spectre id="Metadata/Monsters/A" /><BeastCompanion id="Metadata/Monsters/B" /><BeastCompanion id="Metadata/Monsters/C" />',
+    );
+
+    expect($groups[0]['gems'][0]['minion'])->toBe(['id' => 'Metadata/Monsters/B', 'skill' => 2])
+        ->and($build['spectres'])->toBe(['Metadata/Monsters/A'])
+        ->and($build['beastCompanions'])->toBe(['Metadata/Monsters/B', 'Metadata/Monsters/C'])
+        ->and($dropped)->toBe(['Gems' => ['Arc: the item set of its minion']]);
+});

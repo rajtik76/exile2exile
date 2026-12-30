@@ -47,6 +47,7 @@ use Illuminate\Support\Str;
  * before storing, which drops empty items/slots and normalises everything else.
  *
  * @phpstan-import-type QualityType from EnchantCatalog
+ * @phpstan-import-type PlannedGroup from GemGroupSchema
  */
 final class PobPlanMapper
 {
@@ -159,10 +160,19 @@ final class PobPlanMapper
                 // planner stores.
                 'className' => $snapshot->class,
                 'ascendId' => $this->ascendId($snapshot),
+                ...self::monsters($snapshot),
             ],
             'tabs' => PlanSchema::initialTabs(),
             'sections' => [PlanSchema::SINGLE_KEY => $this->section($snapshot, null)],
         ];
+    }
+
+    /**
+     * @return array{spectres: list<string>, beastCompanions: list<string>}
+     */
+    private static function monsters(BuildSnapshot $snapshot): array
+    {
+        return ['spectres' => $snapshot->spectres, 'beastCompanions' => $snapshot->beastCompanions];
     }
 
     /**
@@ -195,7 +205,7 @@ final class PobPlanMapper
         return [
             'description' => self::DESCRIPTION,
             'mode' => 'phases',
-            'build' => ['className' => $snapshot->class, 'ascendId' => $ascendId],
+            'build' => ['className' => $snapshot->class, 'ascendId' => $ascendId, ...self::monsters($snapshot)],
             'tabs' => array_values(array_filter($tabs)),
             'sections' => $sections,
         ];
@@ -398,7 +408,7 @@ final class PobPlanMapper
     /**
      * The build's gem groups, with what could not be kept of them reported.
      *
-     * @return list<array{id: string, gems: list<array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int}>}>
+     * @return list<PlannedGroup>
      */
     private function gemGroups(BuildSnapshot $snapshot): array
     {

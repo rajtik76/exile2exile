@@ -408,6 +408,16 @@ final class GemCatalog
     }
 
     /**
+     * The ways a player gets the gem, by gem-extractor's `origins`; none for one not known.
+     *
+     * @return list<string>
+     */
+    public function origins(string $gemId): array
+    {
+        return array_values((array) ($this->gems()[$gemId]['tooltip']['origins'] ?? []));
+    }
+
+    /**
      * The extractor's entry as tooltip-core reads a gem, its art as web paths of
      * files this release ships (an era's own icon base included); art the release
      * lacks is null, which tooltip-core draws with the game's generic art instead.

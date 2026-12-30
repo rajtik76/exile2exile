@@ -416,3 +416,52 @@ it('keeps the Vaal modifier of gloves worn as Fists of Stone, whose text does no
         ->and(app(PlanItemRules::class)->errors('gloves', $gloves))->toBe([])
         ->and(planOfCode(exportPlan($plan)->code)['sections'])->toBe($plan['sections']);
 });
+
+it('writes a skill\'s weapon sets, source and minion', function () {
+    $gem = ['type' => 'gem', 'id' => 'SkillGemArc', 'level' => 20];
+    $plan = singlePlan([
+        'gems' => ['groups' => [
+            ['gems' => [[...$gem, 'minion' => ['id' => 'Metadata/Monsters/B', 'skill' => 2]]], 'weaponSets' => [1, 3]],
+            ['gems' => [$gem], 'source' => ['type' => 'item', 'slot' => 'weapon1']],
+            ['gems' => [$gem], 'source' => ['type' => 'item', 'slot' => 'helmet']],
+            ['gems' => [$gem], 'source' => ['type' => 'tree', 'node' => 42]],
+            ['gems' => [$gem], 'source' => ['type' => 'tree', 'node' => 43]],
+            ['gems' => [$gem], 'source' => ['type' => 'attack', 'slot' => 'weapon1swap']],
+        ]],
+        'tree' => ['allocation' => ['allocated' => [42]]],
+        'items' => ['slots' => ['weapon1' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Withered Wand']]]],
+    ]);
+    $plan['build']['beastCompanions'] = ['Metadata/Monsters/B'];
+    $xml = exportedXml(exportPlan($plan)->code);
+    $skills = array_map(static fn (SimpleXMLElement $skill): array => array_values(array_map(strval(...), [$skill['set1'], $skill['set2'], $skill['set3'], $skill['source'], $skill['slot']])), iterator_to_array($xml->Skills->SkillSet->Skill, false));
+
+    expect($skills)->toBe([
+        ['true', 'false', 'true', '', ''],
+        ['true', 'true', 'true', 'Item:1:Withered Wand', 'Weapon 1'],
+        // Nothing in the plan is the item, or the passive, any more.
+        ['true', 'true', 'true', '', ''],
+        ['true', 'true', 'true', 'Tree:42', ''],
+        ['true', 'true', 'true', '', ''],
+        ['true', 'true', 'true', 'Default Attack', 'Weapon 1 Swap'],
+    ])
+        ->and((string) $xml->Skills->SkillSet->Skill[0]->Gem['skillMinion'])->toBe('Metadata/Monsters/B')
+        ->and((string) $xml->Skills->SkillSet->Skill[0]->Gem['skillMinionSkill'])->toBe('2')
+        ->and((string) $xml->Build->BeastCompanion['id'])->toBe('Metadata/Monsters/B');
+});
+
+it('fills in the source of an older plan\'s skill only where it is certain', function () {
+    $group = static fn (string $id): array => ['id' => $id, 'gems' => [['type' => 'gem', 'id' => $id]]];
+    $upgraded = static fn (array $groups, array $slots): array => array_map(
+        static fn (array $group): array => array_diff_key($group, ['id' => 1, 'gems' => 1]),
+        PlanSchema::normalize(['mode' => 'single', 'sections' => [PlanSchema::SINGLE_KEY => ['gems' => ['groups' => $groups], 'items' => ['slots' => $slots]]]], 7)['sections'][PlanSchema::SINGLE_KEY]['gems']['groups'],
+    );
+    $skill = 'SkillGemChaosbolt';
+    $wand = ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Withered Wand']];
+
+    expect($upgraded([$group($skill)], ['weapon1swap' => $wand]))->toBe([['weaponSets' => [2], 'source' => ['type' => 'item', 'slot' => 'weapon1swap']]])
+        // Two items grant it, two copies of it are there, nothing grants it, a gem may be one the player cut.
+        ->and($upgraded([$group($skill)], ['weapon1swap' => $wand, 'weapon1' => $wand]))->toBe([[]])
+        ->and($upgraded([$group($skill), $group($skill)], ['weapon1' => $wand]))->toBe([[], []])
+        ->and($upgraded([$group($skill)], []))->toBe([[]])
+        ->and($upgraded([$group('SkillGemArc')], ['weapon1' => [...$wand, 'grantedLevels' => ['SkillGemArc' => 5]]]))->toBe([[]]);
+});

@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support\Planner;
+
+use App\Tree\TreeAllocation;
+
+/**
+ * The stored shape of a phase's gem groups: a skill and its supports, and what Path of
+ * Building knows of the skill besides (the weapon sets it is used with, what grants it).
+ *
+ * @phpstan-import-type Source from SkillSource
+ * @phpstan-import-type Minion from GemMinion
+ *
+ * @phpstan-type PlannedGem array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int, minion?: Minion}
+ * @phpstan-type PlannedGroup array{id: string, gems: list<PlannedGem>, weaponSets?: list<int>, source?: Source}
+ */
+final class GemGroupSchema
+{
+    /**
+     * Most gem groups a phase holds. Beside its socketed skill gems a build has the
+     * skills its items, tree and weapons grant, each a group of its own with real
+     * supports (PoB exports them all), so the bound is generous rather than a game rule.
+     */
+    private const int MAX_GROUPS = 20;
+
+    /** One active skill plus its 5 support gems - the in-game per-skill support cap. */
+    private const int MAX_GEMS = 6;
+
+    /**
+     * An ordered list of groups, each an ordered list of gem references (the first is the
+     * active skill, the rest its supports). Malformed gems and empty groups are dropped.
+     *
+     * @param  array<int|string, mixed>  $groups
+     * @return list<PlannedGroup>
+     */
+    public static function canonical(array $groups): array
+    {
+        $result = [];
+
+        foreach (array_slice(array_values($groups), 0, self::MAX_GROUPS) as $index => $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+
+            $gems = [];
+            $rawGems = is_array($group['gems'] ?? null) ? $group['gems'] : [];
+
+            foreach (array_slice(array_values($rawGems), 0, self::MAX_GEMS) as $gem) {
+                if (is_array($gem) && ($gem['type'] ?? null) === 'gem' && is_string($gem['id'] ?? null) && $gem['id'] !== '') {
+                    $gems[] = ['type' => 'gem', 'id' => $gem['id'], ...GemValues::canonical($gem), ...array_filter(['minion' => GemMinion::canonical($gem['minion'] ?? null)])];
+                }
+            }
+
+            if ($gems === []) {
+                continue;
+            }
+
+            $id = $group['id'] ?? null;
+            $result[] = [
+                'id' => is_string($id) && $id !== '' ? $id : 'g-'.($index + 1),
+                'gems' => $gems,
+                ...array_filter([
+                    'weaponSets' => self::canonicalWeaponSets($group['weaponSets'] ?? null),
+                    'source' => SkillSource::canonical($group['source'] ?? null),
+                ]),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * The weapon sets a skill is used with, none where it is with them all: not said and all
+     * are one, as in Path of Building.
+     *
+     * @return list<int>
+     */
+    private static function canonicalWeaponSets(mixed $sets): array
+    {
+        $used = array_values(array_intersect(TreeAllocation::WEAPON_SETS, is_array($sets) ? array_filter($sets, is_numeric(...)) : []));
+
+        return count($used) === count(TreeAllocation::WEAPON_SETS) ? [] : $used;
+    }
+}

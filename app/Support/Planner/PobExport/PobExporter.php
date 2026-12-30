@@ -66,21 +66,24 @@ final class PobExporter
             $data['build']['ascendId'],
             $data['sections'][$keys[$active]]['gems']['characterLevel'],
             new PobNotes(new ReferenceText($this->icons), new TreeSummaryBuilder($this->tree, $this->classes))->of($title, $data, $phases),
+            $data['build']['spectres'] ?? [],
+            $data['build']['beastCompanions'] ?? [],
         );
 
         foreach ($phases as $key => $label) {
             $section = $data['sections'][$key];
             $allocation = TreeAllocation::fromArray($section['tree']['allocation']);
-            $sources = new SkillSources($this->icons, $this->classes);
-            $sources->addTree($data['build'], $allocation);
             $this->gemsWithoutLevel += $this->skills->withoutLevel($section['gems']);
+
+            $jewels = $this->jewels($xml, $texts, $allocation, $section['gems']['characterLevel'], $label);
+            ['equipped' => $equipped, 'named' => $named] = $this->slots($xml, $texts, $section['items']['slots'], $section['gems'], $label);
 
             $xml->loadout(
                 $label,
                 $this->allocation($allocation, $section['tree']['questRewards']),
-                $this->jewels($xml, $texts, $allocation, $section['gems']['characterLevel'], $label),
-                $this->slots($xml, $texts, $section['items']['slots'], $section['gems'], $sources, $label),
-                $this->skills->of($section['gems'], $sources),
+                $jewels,
+                $equipped,
+                $this->skills->of($section['gems'], $named, $allocation->allocated),
             );
         }
 
@@ -102,7 +105,11 @@ final class PobExporter
         return new PobExport(PobExportCode::encode($xml->toXml(0)), $this->leftOut);
     }
 
-    private function build(?string $className, ?string $ascendId, ?int $level, string $notes): PobBuildXml
+    /**
+     * @param  list<string>  $spectres
+     * @param  list<string>  $beastCompanions
+     */
+    private function build(?string $className, ?string $ascendId, ?int $level, string $notes, array $spectres = [], array $beastCompanions = []): PobBuildXml
     {
         $class = $this->classes->find($className)
             ?? throw new InvalidArgumentException('Pick a class before exporting the build.');
@@ -112,7 +119,7 @@ final class PobExporter
         $number = $class['integerId']
             ?? throw new RuntimeException('The class catalog has no `integerId`: extract the tree again.');
 
-        return new PobBuildXml($class['name'], $number, $this->classes->ascendancy($class['name'], $ascendId), str_replace('.', '_', $era), $level, $notes);
+        return new PobBuildXml($class['name'], $number, $this->classes->ascendancy($class['name'], $ascendId), str_replace('.', '_', $era), $level, $notes, $spectres, $beastCompanions);
     }
 
     /**
@@ -220,9 +227,9 @@ final class PobExporter
     /**
      * @param  array<string, array<string, mixed>>  $slots
      * @param  array{characterLevel: ?int, groups: list<array{gems: list<array<string, mixed>>, ...}>, ...}  $gems
-     * @return array<string, int> PoB's slot => item id
+     * @return array{equipped: array<string, int>, named: array<string, string>} the items' ids by PoB's slot, and `<id>:<name>` by the planner's
      */
-    private function slots(PobBuildXml $xml, PobItemText $texts, array $slots, array $gems, SkillSources $sources, ?string $phase): array
+    private function slots(PobBuildXml $xml, PobItemText $texts, array $slots, array $gems, ?string $phase): array
     {
         $characterLevel = $gems['characterLevel'];
         $active = array_filter(array_map(static fn (array $group): ?array => $group['gems'][0] ?? null, $gems['groups']));
@@ -235,6 +242,7 @@ final class PobExporter
 
         $names = array_flip(PobPlanMapper::SLOT_MAP);
         $equipped = [];
+        $named = [];
 
         foreach ($slots as $slot => $item) {
             $text = $texts->of($item, $characterLevel, $skills, skillLevels: $skillLevels);
@@ -255,7 +263,7 @@ final class PobExporter
                 $this->leaveOut($phase, "{$names[$slot]}: which {$base} it is; Path of Building takes the first of that name");
             }
 
-            $sources->addItem($id, $text, $names[$slot]);
+            $named[$slot] = "{$id}:".PobItemText::nameIn($text);
 
             // Its jewels are items beside it, in slots of their own.
             foreach (array_filter($item['jewels']) as $index => $jewel) {
@@ -263,7 +271,7 @@ final class PobExporter
             }
         }
 
-        return $equipped;
+        return ['equipped' => $equipped, 'named' => $named];
     }
 
     /**

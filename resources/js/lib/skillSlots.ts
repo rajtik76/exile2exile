@@ -494,10 +494,14 @@ export function withSocketedSkillSwapped(
                 return groups[index] ?? [];
             }
 
-            // The slot the skill left has nothing in it any more.
+            // The slot the skill left has nothing in it any more; what granted it does not
+            // grant the one that came.
+            const { source, ...group } = groups[index] ?? { id: gemGroupId() };
+
             return skill
                 ? {
-                      id: groups[index]?.id ?? gemGroupId(),
+                      ...group,
+                      ...(index === socket.skill && source && { source }),
                       gems: [skill.gem, ...skill.supports].flatMap(
                           (id, place) =>
                               id === null

@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest';
-import type { GemGroup, ItemSlot } from '@/types/planner';
-import { excludedSkillIds, withGemRemoved, withGemSet } from './gemGroups';
+import type { GemGroup, ItemPlan, ItemSlot } from '@/types/planner';
+import {
+    excludedSkillIds,
+    withGemRemoved,
+    withGemSet,
+    withItemsChanged,
+} from './gemGroups';
 
 const gem = (id: string): ItemSlot => ({ type: 'gem', id });
 
@@ -37,5 +42,44 @@ test("a skill slot's picker leaves out every other group's active skill", functi
     expect(excludedSkillIds([...GROUPS, { id: 'g-3', gems: [] }], 3)).toEqual([
         'Spark',
         'Arc',
+    ]);
+});
+
+test('another skill in a group is no longer from what granted the first', function () {
+    const granted: GemGroup = {
+        ...GROUPS[0],
+        weaponSets: [1],
+        source: { type: 'item', slot: 'weapon1' },
+    };
+    const leveled = withGemSet([granted], 0, 0, { ...gem('Spark'), level: 5 });
+    const replaced = withGemSet([granted], 0, 0, gem('Arc'));
+
+    expect(leveled[0].source).toEqual(granted.source);
+    expect(replaced[0]).toEqual({
+        id: 'g-1',
+        gems: [gem('Arc'), gem('Pierce'), gem('Chain')],
+        weaponSets: [1],
+    });
+});
+
+test('a skill is from a slot as long as its item is there', function () {
+    const wand = {
+        name: 'Doom',
+        base: { type: 'base', id: 'Wand' },
+    } as ItemPlan;
+    const groups: GemGroup[] = [
+        { ...GROUPS[0], source: { type: 'item', slot: 'weapon1' } },
+        { ...GROUPS[1], source: { type: 'tree', node: 1 } },
+    ];
+    const before = { weapon1: wand };
+
+    expect(
+        withItemsChanged(groups, before, {
+            weapon1: { ...wand, name: 'Song' },
+        }),
+    ).toBe(groups);
+    expect(withItemsChanged(groups, before, {})).toEqual([
+        GROUPS[0],
+        groups[1],
     ]);
 });

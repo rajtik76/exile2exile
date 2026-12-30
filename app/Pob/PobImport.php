@@ -183,6 +183,8 @@ final class PobImport implements BuildDecoder
             sets: PobLoadouts::sets($itemSet, $skillSet),
             otherAttributeNodes: $this->parseOtherAttributeOverrides($spec),
             bodyRunes: $this->parseBodyRunes($itemSet),
+            spectres: PobSkills::monsters($root, 'Spectre'),
+            beastCompanions: PobSkills::monsters($root, 'BeastCompanion'),
         );
     }
 
