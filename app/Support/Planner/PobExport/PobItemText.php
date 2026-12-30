@@ -32,7 +32,7 @@ final readonly class PobItemText
     private const string UNNAMED = 'New Item';
 
     /** Classes whose plain quality PoB does not write where there is none. */
-    private const array WITHOUT_QUALITY = ['Ring', 'Amulet', 'Belt', 'Jewel'];
+    private const array WITHOUT_QUALITY = ['Ring', 'Amulet', 'Belt', 'Jewel', 'IncursionArm', 'IncursionLeg'];
 
     /** Where in its range PoB takes a roll nothing is known of to be. */
     private const string UNKNOWN_ROLL = '{range:0.5}';
