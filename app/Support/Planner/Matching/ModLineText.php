@@ -42,6 +42,18 @@ final class ModLineText
     }
 
     /**
+     * The numbers of a mod's own line as it writes them, a range ("(46-50)") as one.
+     *
+     * @return list<string>
+     */
+    public static function tokens(string $stat): array
+    {
+        preg_match_all('/\((-?\d+(?:\.\d+)?)--?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?/', $stat, $tokens);
+
+        return $tokens[0];
+    }
+
+    /**
      * The numbers of a mod's shown lines that stand for its rolls: without those its wording
      * has itself ("for 4 seconds"), where it is plain which they are, every number that is no
      * range.
@@ -52,10 +64,10 @@ final class ModLineText
     public static function rolledNumbers(string $shown, array $stats, int $rolls): array
     {
         $numbers = self::numbers($shown);
-        preg_match_all('/\((-?\d+(?:\.\d+)?)--?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?/', implode("\n", $stats), $tokens);
-        $worded = array_filter($tokens[0], static fn (string $token): bool => ! str_starts_with($token, '('));
+        $tokens = self::tokens(implode("\n", $stats));
+        $worded = array_filter($tokens, static fn (string $token): bool => ! str_starts_with($token, '('));
 
-        if (count($numbers) <= $rolls || count($tokens[0]) !== count($numbers) || count($numbers) - count($worded) !== $rolls) {
+        if (count($numbers) <= $rolls || count($tokens) !== count($numbers) || count($numbers) - count($worded) !== $rolls) {
             return $numbers;
         }
 

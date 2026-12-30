@@ -317,7 +317,9 @@ final readonly class UniqueModMatcher
                 [$values, $lines] = self::valuesPastRange($mod['record'], $mod['rolls'], $lines, $clamp);
                 $shown = array_values(array_diff_key($before, $lines));
             } else {
-                $values = $mod['values'];
+                [$values, $taken] = self::otherLinesPastRange($mod, $lines, $clamp);
+                $shown = [...$shown, ...array_values($taken)];
+                $lines = array_diff_key($lines, $taken);
             }
 
             // A mod that shows no line, or only that of the skill it grants, is not told by them.
@@ -480,6 +482,83 @@ final readonly class UniqueModMatcher
         }
 
         return [null, $lines];
+    }
+
+    /**
+     * The values of a mod some of whose lines are found, with those of its other lines worded
+     * as they are with other numbers ("an additional 7% of your maximum Life" for a mod fixed
+     * at 6%), and the lines these are; only where it is plain which numbers are its rolls.
+     *
+     * @param  MatchedMod  $mod
+     * @param  array<int, string>  $lines
+     * @return array{list<int|float>, array<int, string>}
+     */
+    private static function otherLinesPastRange(array $mod, array $lines, bool $clamp): array
+    {
+        $values = $mod['values'];
+        $taken = [];
+        $stats = self::statLines($mod['record']);
+
+        foreach (isset($mod['record']['rollOrder']) ? [] : self::rollPlaces($stats, $mod['record']['rolls'] ?? []) as $stat => $places) {
+            if ($places === [] || in_array($stat, $mod['shown'], true)) {
+                continue;
+            }
+
+            $worded = array_diff_key(ModLineText::tokens($stats[$stat]), $places);
+            $index = array_find_key(array_diff_key($lines, $taken), static fn (string $line): bool => self::wording($line) === self::wording($stats[$stat])
+                && array_diff_key(ModLineText::tokens($line), $places) === $worded);
+
+            if ($index === null) {
+                continue;
+            }
+
+            $taken[$index] = $lines[$index];
+
+            foreach (array_intersect_key(ModLineText::numbers($lines[$index]), $places) as $place => $number) {
+                $values[$places[$place]] = self::raw($mod['rolls'][$places[$place]], (float) $number, $clamp);
+            }
+        }
+
+        return [array_values($values), $taken];
+    }
+
+    /**
+     * Which numbers of a mod's lines are which of its rolls, line by line: a range is the next
+     * roll that rolls, a number the next one fixed at it, any other the wording's own ("per 100
+     * maximum Life"). Nothing where some roll is not found so.
+     *
+     * @param  list<string>  $stats
+     * @param  list<array<string, mixed>>  $rolls
+     * @return list<array<int, int>>
+     */
+    private static function rollPlaces(array $stats, array $rolls): array
+    {
+        $rolls = array_filter($rolls, static fn (array $roll): bool => ($roll['described'] ?? true) !== false);
+        $places = [];
+
+        foreach ($stats as $stat) {
+            $own = [];
+
+            foreach (ModLineText::tokens($stat) as $place => $token) {
+                $next = array_key_first($rolls);
+
+                if ($next === null) {
+                    break;
+                }
+
+                ['min' => $min, 'max' => $max] = $rolls[$next];
+                $isRoll = str_starts_with($token, '(') ? $min !== $max : $min === $max && abs((float) $token) === abs((float) ($rolls[$next]['displayMin'] ?? $min));
+
+                if ($isRoll) {
+                    $own[$place] = $next;
+                    unset($rolls[$next]);
+                }
+            }
+
+            $places[] = $own;
+        }
+
+        return $rolls === [] ? $places : [];
     }
 
     private static function wording(string $line): string
