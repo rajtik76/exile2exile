@@ -617,7 +617,7 @@ export default function SlotEditor({
                                 {/* Like a mod row's own Change picker: the title row (once a
                             base is picked) stays put and toggles the picker above it,
                             instead of the picker replacing the row outright. */}
-                                {(pickerOpen || !item.base) && (
+                                {(pickerOpen || !item.base) && !isPasting && (
                                     <ReferencePicker
                                         // "item" searches both craftable bases and uniques of
                                         // the slot's categories in one list (picking a unique
@@ -642,7 +642,18 @@ export default function SlotEditor({
                                         onClose={() =>
                                             item.base && setPickerOpen(false)
                                         }
-                                    />
+                                    >
+                                        {/* The picker lies over the editor, so the way
+                                        around it is in it. */}
+                                        {canPaste && !item.base && (
+                                            <PasteButton
+                                                className="mb-2"
+                                                onClick={() =>
+                                                    setIsPasting(true)
+                                                }
+                                            />
+                                        )}
+                                    </ReferencePicker>
                                 )}
 
                                 {item.base && (
@@ -678,12 +689,6 @@ export default function SlotEditor({
                                 )}
                             </div>
 
-                            {canPaste && !item.base && !isPasting && (
-                                <PasteButton
-                                    className="mt-3 self-start"
-                                    onClick={() => setIsPasting(true)}
-                                />
-                            )}
                             {isPasting && (
                                 <div className="mt-4">
                                     <GameItemPaste

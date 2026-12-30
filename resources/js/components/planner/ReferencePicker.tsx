@@ -34,6 +34,7 @@ export default function ReferencePicker({
     minQuery = 1,
     anchorEl,
     placeholder = 'Search gems, runes, uniques & notables…',
+    children,
 }: {
     onPick: (reference: PlanReference) => void;
     onClose: () => void;
@@ -53,6 +54,8 @@ export default function ReferencePicker({
     /** Element to anchor the dropdown under (the trigger that opened it). */
     anchorEl?: HTMLElement | null;
     placeholder?: string;
+    /** Another way to fill what the picker fills, under its search box; only with `lockType`. */
+    children?: React.ReactNode;
 }) {
     const [type, setType] = useState<TypeFilter>(lockType ?? 'all');
     // A locked picker always searches its lockType, even after the prop changes (e.g. a
@@ -115,7 +118,9 @@ export default function ReferencePicker({
         ];
     }
 
-    const header = lockType ? undefined : (
+    const header = lockType ? (
+        children
+    ) : (
         <div className="mb-2">
             <SegmentedControl
                 value={type}
