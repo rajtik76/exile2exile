@@ -16,6 +16,7 @@ use App\Support\Planner\ItemLines;
 use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
+use App\Tree\AttributePicks;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeIndex;
@@ -44,6 +45,7 @@ final class PobExporter
         private readonly GemLevels $levels,
         private readonly PobSkillGroups $skills,
         private readonly GrantedSkills $granted,
+        private readonly AttributePicks $attributePicks,
     ) {}
 
     /**
@@ -94,7 +96,7 @@ final class PobExporter
                 array_keys(array_intersect(PobPlanMapper::SLOT_MAP, $section['items']['offSlots'] ?? [])),
                 $section['config'] ?? null,
                 array_map(static fn (?array $rune): string => PobName::of($rune['id'] ?? 'None'), $section['items']['bodyRunes'] ?? []),
-                array_diff_key(array_intersect_key($section['tree']['attributeOptions'] ?? [], array_flip($allocation->allocated)), $allocation->attributeChoices),
+                $this->attributePicks->names($allocation) + array_diff_key(array_intersect_key($section['tree']['attributeOptions'] ?? [], array_flip($allocation->allocated)), $allocation->attributeChoices),
                 $section['items']['weaponSet'] ?? 1,
             );
         }
@@ -112,7 +114,7 @@ final class PobExporter
         $xml = $this->build($snapshot->className, $snapshot->ascendId, null, '');
         $texts = $this->itemTexts([['tree' => ['allocation' => $snapshot->allocation->toArray()]]]);
 
-        $xml->loadout(null, $this->allocation($snapshot->allocation, $snapshot->questRewards, null), $this->jewels($xml, $texts, $snapshot->allocation, null, null), [], []);
+        $xml->loadout(null, $this->allocation($snapshot->allocation, $snapshot->questRewards, null), $this->jewels($xml, $texts, $snapshot->allocation, null, null), [], [], attributeOptions: $this->attributePicks->names($snapshot->allocation));
 
         return new PobExport(PobExportCode::encode($xml->toXml(0)), $this->leftOut);
     }
@@ -186,7 +188,8 @@ final class PobExporter
     private function allocation(TreeAllocation $allocation, array $questRewards, ?string $phase): TreeAllocation
     {
         $nodes = $allocation->allocated;
-        $choices = array_intersect_key($allocation->variantChoices, array_flip($nodes));
+        // Path of Building has the option of an attribute passive by name, beside these.
+        $choices = array_diff_key(array_intersect_key($allocation->variantChoices, array_flip($nodes)), $this->attributePicks->names($allocation));
         $index = $this->tree->nodes();
 
         foreach ($nodes as $node) {

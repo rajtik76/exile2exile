@@ -119,7 +119,7 @@
         @isset($summary)
             <div class="sr-only">
                 <h1>{{ $summary['class'] }}@if ($summary['ascendancy']) - {{ $summary['ascendancy'] }}@endif - Path of Exile 2 passive tree build</h1>
-                <p>Class: {{ $summary['class'] }}. Ascendancy: {{ $summary['ascendancy'] ?? 'none' }}. {{ $summary['pointsAllocated'] }} passive points allocated. Attributes from passives - Strength {{ $summary['attributes']['str'] }}, Dexterity {{ $summary['attributes']['dex'] }}, Intelligence {{ $summary['attributes']['int'] }}, unspecified {{ $summary['attributes']['unspecified'] }}.</p>
+                <p>Class: {{ $summary['class'] }}. Ascendancy: {{ $summary['ascendancy'] ?? 'none' }}. {{ $summary['pointsAllocated'] }} passive points allocated. Attributes from passives - Strength {{ $summary['attributes']['str'] }}, Dexterity {{ $summary['attributes']['dex'] }}, Intelligence {{ $summary['attributes']['int'] }}, unspecified {{ $summary['attributes']['unspecified'] }}@foreach ($summary['attributeOptions'] as $option => $count), {{ $option }} {{ $count }}@endforeach.</p>
                 @if (! empty($summary['notables']))
                     <p>Notable passives: {{ implode(', ', $summary['notables']) }}.</p>
                 @endif

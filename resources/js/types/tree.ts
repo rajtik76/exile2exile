@@ -27,7 +27,7 @@ export interface TreeAllocation {
     weaponSets: Record<number, WeaponSet>;
     jewels: Record<number, TreeJewel>;
     treeVersion: string | null;
-    /** Variant node id -> picked effect skill id; absent for builds saved before 1.0. */
+    /** Variant node id -> picked effect skill id, an attribute node's to the option a passive opens for it; absent for builds saved before 1.0. */
     variantChoices?: Record<number, number>;
 }
 

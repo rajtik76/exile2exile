@@ -5,6 +5,7 @@ import type { TooltipPin } from '@poe2-toolkit/tooltip-react';
 import type {
     JewelInfo,
     NodeKind,
+    NodeOption,
     QuestPassive,
     TreeNode,
 } from '@poe2-toolkit/tree-core';
@@ -26,16 +27,19 @@ import { placeTooltip } from './tooltipPlacement';
 // The item's data code is large, and a tree page needs it only once a jewel is shown.
 const JewelCard = lazy(() => import('./JewelCard'));
 
-type AttributePick = 'any' | 'str' | 'dex' | 'int';
+export type AttributePick = 'any' | 'str' | 'dex' | 'int';
 
 /** Picker choices; `label` is also the attribute option's name in the tree data. */
-const ATTRIBUTE_PICKS: { key: AttributePick; label: string; short: string }[] =
-    [
-        { key: 'any', label: 'Any', short: 'Any' },
-        { key: 'str', label: 'Strength', short: 'Str' },
-        { key: 'dex', label: 'Dexterity', short: 'Dex' },
-        { key: 'int', label: 'Intelligence', short: 'Int' },
-    ];
+export const ATTRIBUTE_PICKS: {
+    key: AttributePick;
+    label: string;
+    short: string;
+}[] = [
+    { key: 'any', label: 'Any', short: 'Any' },
+    { key: 'str', label: 'Strength', short: 'Str' },
+    { key: 'dex', label: 'Dexterity', short: 'Dex' },
+    { key: 'int', label: 'Intelligence', short: 'Int' },
+];
 
 export type AttributePickIcons = Partial<
     Record<AttributePick, ReferenceSprite>
@@ -56,7 +60,12 @@ export type NodePick =
           kind: 'attribute';
           value?: Exclude<AttributePick, 'any'>;
           icons?: AttributePickIcons;
+          /** The options an allocated passive opens beside the attributes (Traveller's Wisdom). */
+          opened?: VariantPickOption[];
+          /** The one of them picked; it wins over `value`. */
+          openedValue?: number;
           onPick: (attribute: AttributePick) => void;
+          onPickOpened?: (option: number) => void;
           onClear: () => void;
       }
     | {
@@ -116,16 +125,16 @@ export function attributePickIcons(
 }
 
 /**
- * A variant node's effects in game order, each with its own icon cropped from
+ * A node's options in game order, each with its own icon cropped from
  * the loaded tree atlas under the node's kind (an ascendancy notable's picks use
  * the ascendancy frame's icon sheet).
  */
 export function variantPickOptions(
-    node: TreeNode,
+    options: readonly NodeOption[],
     kind: NodeKind,
     resources: RenderResources | null | undefined,
 ): VariantPickOption[] {
-    return (node.options ?? []).map((option) => {
+    return options.map((option) => {
         const key = resources ? iconKeyFor(kind, option.icon) : null;
         const sprite = key && resources ? atlasSprite(resources, key) : null;
 
@@ -269,20 +278,41 @@ export function NodeTooltip({
             {pick ? (
                 <div className="mt-3 text-center">
                     {pick.kind === 'attribute' ? (
-                        <div className="grid grid-cols-4 gap-0.5">
-                            {ATTRIBUTE_PICKS.map((option) => (
-                                <ChoiceSocket
-                                    key={option.key}
-                                    label={option.label}
-                                    caption={option.short}
-                                    icon={pick.icons?.[option.key]}
-                                    active={
-                                        (pick.value ?? 'any') === option.key
-                                    }
-                                    onPick={() => pick.onPick(option.key)}
-                                />
-                            ))}
-                        </div>
+                        <>
+                            <div className="grid grid-cols-4 gap-0.5">
+                                {ATTRIBUTE_PICKS.map((option) => (
+                                    <ChoiceSocket
+                                        key={option.key}
+                                        label={option.label}
+                                        caption={option.short}
+                                        icon={pick.icons?.[option.key]}
+                                        active={
+                                            pick.openedValue === undefined &&
+                                            (pick.value ?? 'any') === option.key
+                                        }
+                                        onPick={() => pick.onPick(option.key)}
+                                    />
+                                ))}
+                            </div>
+                            {pick.opened && pick.opened.length > 0 && (
+                                <div className="mt-1 flex flex-wrap justify-center gap-0.5">
+                                    {pick.opened.map((option) => (
+                                        <ChoiceSocket
+                                            key={option.id}
+                                            label={option.name}
+                                            caption={option.name}
+                                            icon={option.icon}
+                                            active={
+                                                pick.openedValue === option.id
+                                            }
+                                            onPick={() =>
+                                                pick.onPickOpened?.(option.id)
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </>
                     ) : pick.kind === 'jewel' ? (
                         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
                             <JewelButton onClick={pick.onEdit}>

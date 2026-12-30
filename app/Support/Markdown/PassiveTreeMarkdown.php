@@ -37,12 +37,12 @@ final class PassiveTreeMarkdown
             $facts[] = 'Ascendancy points allocated: '.count(array_filter($ascendancy, static fn (array $node): bool => $node['costsPoint']));
         }
 
-        $attributes = array_filter($summary->attributes);
+        $attributes = [...array_filter($summary->attributes), ...$summary->attributeOptions];
 
         if ($attributes !== []) {
             $labels = ['str' => 'Strength', 'dex' => 'Dexterity', 'int' => 'Intelligence', 'unspecified' => 'not chosen'];
             $facts[] = 'Attribute passives: '.implode(', ', array_map(
-                static fn (string $key, int $count): string => "{$labels[$key]} {$count}",
+                static fn (string $key, int $count): string => ($labels[$key] ?? $key)." {$count}",
                 array_keys($attributes),
                 $attributes,
             ));

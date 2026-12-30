@@ -14,6 +14,7 @@ use App\Support\Planner\GemValues;
 use App\Support\Planner\ItemLines;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\ShownItemLines;
+use App\Tree\AttributePicks;
 use App\Tree\ClassCatalog;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeIndex;
@@ -65,6 +66,7 @@ final readonly class BuildMarkdown
             return implode("\n\n", [...$blocks, self::unarchived()]);
         }
 
+        $data = new AttributePicks($catalogues['tree'])->withPicks($data);
         $trees = new TreeSummaryBuilder($catalogues['tree'], $catalogues['classes']);
         $phases = $data['mode'] === 'single'
             ? [['id' => PlanSchema::SINGLE_KEY, 'label' => 'Build']]

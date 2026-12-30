@@ -25,10 +25,13 @@ beforeEach(function () {
                     ['effect' => 8, 'stats' => ['+2 to Level of all Skills with a Dexterity requirement']],
                 ]],
                 '70' => ['name' => 'Runic Meridians', 'stats' => [], 'statIds' => ['enable_chakras']],
+                '80' => ['name' => 'Attribute', 'stats' => [], 'isGenericAttribute' => true],
+                '81' => ['name' => 'Attribute', 'stats' => [], 'isGenericAttribute' => true],
                 '30' => ['name' => "Giant's Blood", 'stats' => [], 'statIds' => ['keystone_giants_blood']],
             ],
             'questRewards' => [['skill' => 40, 'name' => 'Relic', 'stats' => ['+1 Charm Slot']]],
-            'skillOverrides' => [],
+            'skillOverrides' => ['90' => ['name' => 'Damage']],
+            'extraAttributeOptions' => [['effect' => 90, 'unlockNodes' => [70]]],
             'classes' => [],
         ],
     ]);
@@ -63,6 +66,22 @@ test('the guide and the editor learn what each phase lets its gear use', functio
     $this->withSession([$plan->unlockSessionKey() => $plan->edit_token])
         ->get(route('planner.edit', $plan))
         ->assertInertia(fn (AssertableInertia $page) => $page->where('phaseEquipment.act-1', $expected));
+});
+
+test('a plan saved with the options of its attribute passives by name opens with them as picks', function () {
+    $data = PlanSchema::blank();
+    $data['sections']['act-1']['tree'] = [
+        'allocation' => ['allocated' => [80, 81], 'attributeChoices' => [81 => 'str']],
+        'attributeOptions' => [80 => 'Damage', 81 => 'Damage', 10 => 'Unheard-of'],
+    ];
+    $plan = BuildPlan::create(['slug' => 'optionPlan1', 'edit_token' => str_repeat('a', 64), 'title' => 'Options', 'schema_version' => PlanSchema::CURRENT_VERSION, 'data' => $data]);
+    $isUpgraded = fn (AssertableInertia $page) => $page
+        ->where('plan.sections.act-1.tree.allocation.variantChoices', [80 => 90])
+        ->where('plan.sections.act-1.tree.attributeOptions', [10 => 'Unheard-of']);
+
+    $this->get(route('planner.show', $plan))->assertInertia($isUpgraded);
+    $this->withSession([$plan->unlockSessionKey() => $plan->edit_token])->get(route('planner.edit', $plan))->assertInertia($isUpgraded);
+    $this->get(route('planner.markdown', $plan))->assertSee('Attribute passives: Strength 1, Damage 1');
 });
 
 test('the guide and every editor get the passives that add levels to skills', function () {

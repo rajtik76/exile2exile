@@ -29,6 +29,7 @@ use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PobPlanMapper;
 use App\Support\Planner\Upgrades\LegacyUniqueMods;
 use App\Tree\AllocatedGrants;
+use App\Tree\AttributePicks;
 use App\Tree\ClassCatalog;
 use App\Tree\PhaseEquipment;
 use App\Tree\RingSlots;
@@ -224,7 +225,7 @@ class PlannerController extends Controller
      * The read-only guide, resolved by its public slug. An unknown slug 404s. A guide of
      * an older era is resolved against that era's archived catalogues, never the live ones.
      */
-    public function show(BuildPlan $plan, IconResolver $icons, ModCatalogue $catalogue, NeversinkFilterRepository $filters, ClassCatalog $classes, ArchivedBuild $archived, ArchivedGameData $archives, TreeIndex $tree, WeaponSets $weaponSets): Response|HttpResponse
+    public function show(BuildPlan $plan, IconResolver $icons, ModCatalogue $catalogue, NeversinkFilterRepository $filters, ClassCatalog $classes, ArchivedBuild $archived, ArchivedGameData $archives, TreeIndex $tree, WeaponSets $weaponSets, AttributePicks $attributePicks): Response|HttpResponse
     {
         // Record the visit so a future cleanup can prune guides nobody opens, without
         // touching `updated_at` or firing model events.
@@ -232,6 +233,7 @@ class PlannerController extends Controller
 
         $archive = $plan->isFromCurrentEra() ? null : $archives->forPatch($plan->game_patch);
         $data = PlanSchema::normalize($plan->data, $plan->schema_version, $archive?->grantedSkills());
+        $data = $archive === null ? $attributePicks->withPicks($data) : $data;
         $description = Str::limit(trim((string) $data['description']), 160);
 
         if (! $plan->isFromCurrentEra()) {
@@ -316,7 +318,7 @@ class PlannerController extends Controller
      * link is honoured once - it unlocks the session and redirects to the clean URL, so
      * the token never lingers in the address bar, history or server logs.
      */
-    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes, WeaponSets $weaponSets, RingSlots $ringSlots, LegacyUniqueMods $legacy, TreeIndex $tree): Response|RedirectResponse
+    public function edit(BuildPlan $plan, Request $request, IconResolver $icons, ModCatalogue $catalogue, ClassCatalog $classes, WeaponSets $weaponSets, RingSlots $ringSlots, LegacyUniqueMods $legacy, TreeIndex $tree, AttributePicks $attributePicks): Response|RedirectResponse
     {
         // A plan from an older game era is read-only: it has no editor at all.
         if (! $plan->isFromCurrentEra()) {
@@ -346,7 +348,7 @@ class PlannerController extends Controller
         // A plan saved before schema v5 moves onto the unique definitions before it can be
         // edited: the editor would save its uniques without their stored lines.
         $legacy->upgrade($plan);
-        $data = PlanSchema::normalize($plan->data, $plan->schema_version);
+        $data = $attributePicks->withPicks(PlanSchema::normalize($plan->data, $plan->schema_version));
 
         return Inertia::render('planner/edit', [
             'mode' => 'edit',

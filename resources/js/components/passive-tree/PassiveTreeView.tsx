@@ -3,8 +3,10 @@ import {
     allocatedVariantOption,
     ASCENDANCY_POINT_LIMIT,
     ascendancyNodeOwner,
+    attributeOptions,
     buildAscendancyGraph,
     buildTreeGraph,
+    chooseAttribute,
     chooseVariant,
     migrateVariantChoices,
     passiveNode,
@@ -23,6 +25,7 @@ import type {
     AllocMode,
     AttributeChoice,
     BuildAllocation,
+    NodeOption,
     PointUsage,
     QuestPassive,
     TreeGraph,
@@ -55,12 +58,13 @@ import { cn } from '@/lib/utils';
 import { BAR_GUTTER, Divider } from './chrome';
 import { searchTreeNodes } from './nodeSearch';
 import {
+    ATTRIBUTE_PICKS,
     attributePickIcons,
     NodeTooltip,
     questRewardPickOptions,
     variantPickOptions,
 } from './nodeTooltip';
-import type { NodePick } from './nodeTooltip';
+import type { AttributePick, NodePick } from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
 import { exceededCap } from './treeBudgets';
 import {
@@ -666,7 +670,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
 
     const applyAttribute = (
         skill: number,
-        attribute: 'any' | 'str' | 'dex' | 'int',
+        // An attribute, or the skill id of an option a passive opens beside them.
+        pick: AttributePick | number,
     ) => {
         const startNode = startNodeId();
 
@@ -696,15 +701,37 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             }
         }
 
-        const choices = { ...(allocation?.attributeChoices ?? {}) };
+        const label = ATTRIBUTE_PICKS.find(({ key }) => key === pick)?.label;
+        const option =
+            typeof pick === 'number'
+                ? pick
+                : data.nodes[skill].options?.find(({ name }) => name === label)
+                      ?.id;
+        const unpicked = {
+            ...next,
+            attributeChoices: { ...allocation?.attributeChoices },
+            variantChoices: { ...next.variantChoices },
+        };
+        delete unpicked.attributeChoices[skill];
+        delete unpicked.variantChoices[skill];
 
-        if (attribute === 'any') {
-            delete choices[skill];
-        } else {
-            choices[skill] = attribute;
-        }
+        const picked =
+            option === undefined
+                ? unpicked
+                : chooseAttribute(data, unpicked, skill, option);
 
-        commitAllocation(next, choices);
+        commitAllocation(picked, picked.attributeChoices);
+    };
+
+    /** The options of an attribute node that an allocated passive opens beside the attributes. */
+    const openedOptions = (skill: number): NodeOption[] => {
+        const node = data?.nodes[skill];
+
+        return node
+            ? attributeOptions(node, allocation?.allocated ?? []).filter(
+                  (option) => !node.options?.includes(option),
+              )
+            : [];
     };
 
     // Pick a variant node's effect; tree-core prunes what the old pick rooted
@@ -1474,7 +1501,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                 ? {
                                       kind: 'variant',
                                       options: variantPickOptions(
-                                          pickerBase,
+                                          pickerBase.options ?? [],
                                           pickerPassive.kind,
                                           resources,
                                       ),
@@ -1500,8 +1527,26 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                           pickerBase,
                                           resources,
                                       ),
+                                      opened: variantPickOptions(
+                                          openedOptions(picker.skill),
+                                          'attribute',
+                                          resources,
+                                      ),
+                                      openedValue: openedOptions(
+                                          picker.skill,
+                                      ).find(
+                                          ({ id }) =>
+                                              id ===
+                                              allocation?.variantChoices?.[
+                                                  picker.skill
+                                              ],
+                                      )?.id,
                                       onPick: (attr) => {
                                           applyAttribute(picker.skill, attr);
+                                          setPicker(null);
+                                      },
+                                      onPickOpened: (option) => {
+                                          applyAttribute(picker.skill, option);
                                           setPicker(null);
                                       },
                                       onClear: () => {

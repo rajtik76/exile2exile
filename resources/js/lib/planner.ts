@@ -370,16 +370,18 @@ export function clearDraft(key: string): void {
 }
 
 /**
- * What the attribute passives set to something else grant after a change of the tree: one
- * given an attribute, or taken out, no longer has it.
+ * What the attribute passives set to something the tree data has no option of grant after a
+ * change of the tree: one given an attribute or an option, or taken out, no longer has it.
  */
 export function attributeOptionsAfter(
     options: PlanGroup['attributeOptions'],
-    { allocated, attributeChoices }: TreeAllocation,
+    { allocated, attributeChoices, variantChoices = {} }: TreeAllocation,
 ): PlanGroup['attributeOptions'] {
     const kept = Object.entries(options ?? {}).filter(
         ([id]) =>
-            allocated.includes(Number(id)) && !(Number(id) in attributeChoices),
+            allocated.includes(Number(id)) &&
+            !(Number(id) in attributeChoices) &&
+            !(Number(id) in variantChoices),
     );
 
     return kept.length > 0 ? Object.fromEntries(kept) : undefined;

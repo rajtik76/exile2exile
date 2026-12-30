@@ -61,7 +61,7 @@ class SharedTreeController extends Controller
      * v6: ascendancy node overrides (the Abyssal Lich's notables).
      * v7: quest rewards.
      */
-    public const int SUMMARY_VERSION = 7;
+    public const int SUMMARY_VERSION = 8;
 
     /**
      * Persist a guest's passive-tree allocation under a fresh public slug, mint its
@@ -136,6 +136,7 @@ class SharedTreeController extends Controller
                 'ascendancy' => $summary->ascendancy,
                 'pointsAllocated' => $summary->pointsAllocated,
                 'attributes' => $summary->attributes,
+                'attributeOptions' => $summary->attributeOptions,
                 'notables' => array_column($summary->notables, 'name'),
                 'keystones' => array_column($summary->keystones, 'name'),
             ],

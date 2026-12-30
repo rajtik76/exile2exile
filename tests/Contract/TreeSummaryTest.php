@@ -66,6 +66,16 @@ test('an attribute node without a recorded choice counts as unspecified', functi
     expect($document->attributes)->toBe(['str' => 0, 'dex' => 0, 'int' => 1, 'unspecified' => 1]);
 });
 
+test('an attribute node set to an option of another passive counts as that option', function () {
+    $document = app(TreeSummaryBuilder::class)->build(TreeSnapshot::fromArray(aiBuild([
+        'attributeChoices' => [22419 => 'int'],
+        'variantChoices' => [18407 => 46793],
+    ])));
+
+    expect($document->attributes)->toBe(['str' => 0, 'dex' => 0, 'int' => 1, 'unspecified' => 0])
+        ->and($document->attributeOptions)->toBe(['Damage' => 1]);
+});
+
 test('a node id absent from the current tree is skipped, not guessed', function () {
     $document = app(TreeSummaryBuilder::class)->build(TreeSnapshot::fromArray(aiBuild([
         'allocated' => [59636, 999999999],

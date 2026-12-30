@@ -252,7 +252,7 @@ export interface PlanGroup {
     notablePriority?: number[];
     /** Present only on the tree group: the passives quests granted, by skill id. */
     questRewards?: number[];
-    /** Present only on the tree group: the attribute passives set to something else (Traveller's Wisdom), each with its name. */
+    /** Present only on the tree group: the attribute passives set to something the tree data has no option of, each with its name. */
     attributeOptions?: Record<string, string>;
     /** Present only on the items group: equipment slot -> planned item. */
     slots?: Record<string, ItemPlan>;

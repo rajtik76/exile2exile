@@ -17,6 +17,7 @@ use App\Support\Planner\Matching\ModLineText;
 use App\Support\Planner\Matching\ModMagnitudes;
 use App\Support\Planner\Matching\UniqueModMatcher;
 use App\Support\Planner\Matching\WordedTags;
+use App\Tree\AttributePicks;
 use App\Tree\ClassCatalog;
 use App\Tree\RingSlots;
 use App\Tree\TreeAllocation;
@@ -137,6 +138,7 @@ final class PobPlanMapper
         private ?RingSlots $ringSlots = null,
         private ?ClassCatalog $classes = null,
         private ?TreeJewelRules $jewelRules = null,
+        private ?AttributePicks $attributePicks = null,
     ) {
         $this->affixMatcher = new AffixMatcher($mods);
         $this->uniqueMatcher = new UniqueModMatcher($icons);
@@ -226,9 +228,12 @@ final class PobPlanMapper
     private function section(BuildSnapshot $snapshot, ?string $phase): array
     {
         $this->droppedMods = [];
+        ['picks' => $picks, 'unknown' => $unknownOptions] = $this->attributePicks()->ofNames($snapshot->otherAttributeNodes);
+        $allocation = $this->allocation($snapshot);
+        $allocation['variantChoices'] += $picks;
 
         $section = [
-            'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards, 'attributeOptions' => $snapshot->otherAttributeNodes],
+            'tree' => ['allocation' => $allocation, 'questRewards' => $snapshot->questRewards, 'attributeOptions' => $unknownOptions],
             'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level,
                 // Path of Building has them, as the level, of the loadout it is open on alone.
                 'attributes' => $snapshot->level > 0 ? $snapshot->attributes : null],
@@ -246,6 +251,11 @@ final class PobPlanMapper
         }
 
         return $section;
+    }
+
+    private function attributePicks(): AttributePicks
+    {
+        return $this->attributePicks ??= app(AttributePicks::class);
     }
 
     /**

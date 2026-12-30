@@ -238,6 +238,41 @@ test('the attribute picker offers every choice and clears the path', function ()
     expect(onClear).toHaveBeenCalledTimes(1);
 });
 
+test('the attribute picker offers what a passive opens, in place of the attribute', function () {
+    const onPickOpened = vi.fn();
+
+    render(
+        <NodeTooltip
+            node={NODE}
+            tooltipData={TOOLTIP_DATA}
+            pointer={POINTER}
+            stage={null}
+            allocated
+            anchor={{ x: 100, y: 100 }}
+            pick={{
+                kind: 'attribute',
+                opened: [
+                    { id: 46793, name: 'Damage' },
+                    { id: 44242, name: 'Defences' },
+                ],
+                openedValue: 44242,
+                onPick: vi.fn(),
+                onPickOpened,
+                onClear: vi.fn(),
+            }}
+        />,
+    );
+
+    const pressed = screen
+        .getAllByRole('button', { pressed: true })
+        .map((button) => button.getAttribute('aria-label'));
+
+    expect(pressed).toEqual(['Defences']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Damage' }));
+    expect(onPickOpened).toHaveBeenCalledWith(46793);
+});
+
 test('a variant picker lists every effect, marks the current one and picks by effect id', function () {
     const onPick = vi.fn();
 

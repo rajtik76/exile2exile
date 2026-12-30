@@ -78,6 +78,9 @@ final class CachedTreeIndex implements TreeIndex
     /** @var array<int, array{name: string, stats: list<string>}>|null */
     private ?array $questRewards = null;
 
+    /** @var array<int, string>|null */
+    private ?array $attributeOptions = null;
+
     /** @var list<array{skill: int, name: string, stats: list<string>, options: list<array{effect: int, stats: list<string>}>}>|null */
     private ?array $skillLevelPassives = null;
 
@@ -161,6 +164,15 @@ final class CachedTreeIndex implements TreeIndex
     }
 
     #[\Override]
+    public function attributeOptions(): array
+    {
+        return $this->attributeOptions ??= $this->cache->rememberForever(
+            "ggg.tree.attribute-options:{$this->dataVersion}:".self::CACHE_SCHEMA,
+            fn (): array => $this->buildAttributeOptions(),
+        );
+    }
+
+    #[\Override]
     public function skillLevelPassives(): array
     {
         return $this->skillLevelPassives ??= $this->cache->rememberForever(
@@ -190,6 +202,22 @@ final class CachedTreeIndex implements TreeIndex
         }
 
         return $passives;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function buildAttributeOptions(): array
+    {
+        $tree = $this->readJson($this->treeDataPath);
+        $options = [];
+
+        foreach ($tree['extraAttributeOptions'] ?? [] as $option) {
+            $effect = (int) $option['effect'];
+            $options[$effect] = (string) $tree['skillOverrides'][$effect]['name'];
+        }
+
+        return $options;
     }
 
     /**

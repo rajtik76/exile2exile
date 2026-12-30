@@ -790,7 +790,8 @@ it('keeps the items, runes and attribute options the planner does not draw', fun
     expect(array_keys($section['items']['slots']))->toBe(['charm5', 'arm2', 'coin1'])
         ->and($section['items']['offSlots'])->toBe(['charm5'])
         ->and($section['items']['bodyRunes'])->toBe([null, null, ['type' => 'rune', 'id' => 'Perfect Body Rune'], null, null])
-        ->and($section['tree']['attributeOptions'])->toBe([2582 => 'Damage'])
+        ->and($section['tree']['allocation']['variantChoices'])->toBe([2582 => 46793])
+        ->and($section['tree'])->not->toHaveKey('attributeOptions')
         ->and($mapper->droppedMods())->toBe([])
         ->and($again['items']['slots']['arm2'])->toBe($section['items']['slots']['arm2'])
         ->and($again['items']['slots']['coin1'])->toBe($section['items']['slots']['coin1'])
@@ -800,6 +801,20 @@ it('keeps the items, runes and attribute options the planner does not draw', fun
     foreach ($section['items']['slots'] as $slot => $item) {
         expect(app(PlanItemRules::class)->errors($slot, $item))->toBe([]);
     }
+});
+
+test('a passive tree brings the options of its attribute passives to Path of Building and back', function () {
+    $tree = TreeSnapshot::fromArray(['className' => 'Ranger', 'ascendId' => 'Ranger3', 'allocated' => [46454, 2582, 12890], 'attributeChoices' => [12890 => 'dex'], 'variantChoices' => [2582 => 5375]]);
+    $code = app(PobExporter::class)->tree($tree)->code;
+    $overrides = exportedXml($code)->Tree->Spec->Overrides;
+
+    expect((string) $overrides->AttributeOverride->other['dn'])->toBe('Cost Efficiency')
+        ->and($overrides->VariantOverride)->toHaveCount(0);
+
+    $this->postJson(route('tree.allocation'), ['code' => $code])
+        ->assertSuccessful()
+        ->assertJsonPath('variantChoices', [2582 => 5375])
+        ->assertJsonPath('attributeChoices', [12890 => 'dex']);
 });
 
 it('leaves out the option of an attribute passive no longer allocated', function () {

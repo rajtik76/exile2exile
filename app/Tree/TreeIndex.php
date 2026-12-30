@@ -82,6 +82,14 @@ interface TreeIndex
     public function questRewards(): array;
 
     /**
+     * What an attribute passive may grant in place of an attribute while a passive opens it
+     * (Traveller's Wisdom): the options' names by skill id. None in data from before them.
+     *
+     * @return array<int, string>
+     */
+    public function attributeOptions(): array;
+
+    /**
      * The nodes that let an off hand beside a two-handed weapon, by tree-core's rule name
      * (`giantsBlood`, `lordOfTheWilds`, `instrumentsOfPower`, `arcaneArchery`), each in the
      * shape of {@see weaponSetGrants}: read by the stat the game gives them with.

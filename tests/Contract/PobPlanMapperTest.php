@@ -731,12 +731,13 @@ it('keeps the runes on the body and the attribute passives set to something else
         'Ring 1',
         "Rarity: NORMAL\nIron Ring\nImplicits: 0",
         '<RuneSlot slotName="Helmet Rune #1" runeName="Greater Body Rune" /><RuneSlot slotName="Gloves Rune #1" runeName="Unheard-of Rune" /><RuneSlot slotName="Boots Rune #1" runeName="None" />',
-        '<AttributeOverride strNodes="" dexNodes="" intNodes=""><other id="2582" dn="Damage" /><other id="7526" dn="Damage" /><other id="3446" dn="Defences" /></AttributeOverride>',
+        '<AttributeOverride strNodes="" dexNodes="" intNodes=""><other id="2582" dn="Damage" /><other id="7526" dn="Damage" /><other id="3446" dn="Defences" /><other id="2582" dn="Damage" /><other id="12890" dn="Unheard-of" /></AttributeOverride>',
         $mapper,
     );
 
     expect($section['items']['bodyRunes'])->toBe([['type' => 'rune', 'id' => 'Greater Body Rune'], null, null, null, null])
-        ->and($section['tree']['attributeOptions'])->toBe([2582 => 'Damage', 7526 => 'Damage', 3446 => 'Defences'])
+        ->and($section['tree']['allocation']['variantChoices'])->toBe([2582 => 46793, 7526 => 46793, 3446 => 44242])
+        ->and($section['tree']['attributeOptions'])->toBe([12890 => 'Unheard-of'])
         ->and($mapper->droppedByPhase()[0]['slots'])->toBe(['Runes on the body' => ['Unheard-of Rune']]);
 });
 

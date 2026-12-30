@@ -11,6 +11,7 @@ use App\Services\TreeSnapshots;
 use App\Support\GameEra;
 use App\Support\Planner\PlanReferences;
 use App\Support\Planner\PobPlanMapper;
+use App\Tree\AttributePicks;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeJewelRules;
 use App\Tree\TreeJewels;
@@ -81,7 +82,7 @@ class TreeController extends Controller
      *
      * @throws ValidationException when the code cannot be resolved or is invalid
      */
-    public function allocation(Request $request, BuildSourceRegistry $sources, BuildValidator $validator, PobPlanMapper $mapper): JsonResponse
+    public function allocation(Request $request, BuildSourceRegistry $sources, BuildValidator $validator, PobPlanMapper $mapper, AttributePicks $attributePicks): JsonResponse
     {
         $input = trim((string) $request->input('code', ''));
 
@@ -121,7 +122,7 @@ class TreeController extends Controller
                 weaponSets: $build->weaponSets,
                 jewels: $mapper->treeJewels($build),
                 treeVersion: $build->treeVersion,
-                variantChoices: $build->variantChoices,
+                variantChoices: $build->variantChoices + $attributePicks->ofNames($build->otherAttributeNodes)['picks'],
             ),
             questRewards: $build->questRewards,
         ));

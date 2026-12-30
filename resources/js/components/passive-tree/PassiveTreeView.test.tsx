@@ -1,4 +1,4 @@
-import type { TreeData } from '@poe2-toolkit/tree-core';
+import type { BuildAllocation, TreeData } from '@poe2-toolkit/tree-core';
 import type * as TreeReact from '@poe2-toolkit/tree-react';
 import {
     act,
@@ -68,6 +68,33 @@ const FIXTURE_DATA = {
             connections: [],
             isNotable: true,
             containJewelSocket: true,
+        },
+        104: {
+            skill: 104,
+            group: 1,
+            name: 'Attribute',
+            icon: 'Art/test.dds',
+            stats: ['+5 to any Attribute'],
+            x: 30,
+            y: 0,
+            out: [],
+            in: [],
+            connections: [],
+            isAttribute: true,
+            options: [
+                { id: 1, name: 'Strength', stats: [], icon: '' },
+                { id: 2, name: 'Dexterity', stats: [], icon: '' },
+                { id: 3, name: 'Intelligence', stats: [], icon: '' },
+            ],
+            conditionalOptions: [
+                {
+                    id: 46793,
+                    name: 'Damage',
+                    stats: [],
+                    icon: '',
+                    unlockNodes: [101],
+                },
+            ],
         },
     },
     classes: [
@@ -853,4 +880,69 @@ test('a reader only sees what a quest reward is', () => {
     click(41);
     expect(screen.getByText('Kabala Relic')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Sun Relic/ })).toBeNull();
+});
+
+/** Opens the picker of the allocated attribute node (its second tap). */
+async function openAttributePicker(
+    allocation: Partial<BuildAllocation> & { allocated: number[] },
+) {
+    const core = await import('@poe2-toolkit/tree-core');
+    vi.mocked(core.buildTreeGraph).mockReturnValue(new Map());
+    const onAllocationChange = vi.fn();
+
+    render(
+        <PassiveTreeView
+            editable
+            classId={0}
+            ascendancy={null}
+            showSearch={false}
+            showPointsCounter={false}
+            allocation={allocation}
+            onAllocationChange={onAllocationChange}
+        />,
+    );
+
+    for (let tap = 0; tap < 2; tap++) {
+        act(() => {
+            latestTreeViewProps.onNodeClick?.(104, { x: 10, y: 10 });
+        });
+    }
+
+    return onAllocationChange;
+}
+
+test('an option another passive opens takes the place of the attribute', async () => {
+    const onAllocationChange = await openAttributePicker({
+        allocated: [101, 104],
+        attributeChoices: { 104: 'str' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Damage' }));
+
+    const [next] = onAllocationChange.mock.calls[0];
+    expect(next.variantChoices).toEqual({ 104: 46793 });
+    expect(next.attributeChoices).toBeUndefined();
+});
+
+test.each([
+    ['Dexterity', { 104: 'dex' }],
+    ['Any', undefined],
+])('%s takes the place of that option', async (name, attributeChoices) => {
+    const onAllocationChange = await openAttributePicker({
+        allocated: [101, 104],
+        variantChoices: { 104: 46793 },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name }));
+
+    const [next] = onAllocationChange.mock.calls[0];
+    expect(next.variantChoices).toBeUndefined();
+    expect(next.attributeChoices).toEqual(attributeChoices);
+});
+
+test('the option is not offered without the passive that opens it', async () => {
+    await openAttributePicker({ allocated: [104] });
+
+    expect(screen.getByRole('button', { name: 'Strength' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Damage' })).toBeNull();
 });

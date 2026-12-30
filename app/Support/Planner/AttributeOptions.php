@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Support\Planner;
 
+use App\Tree\AttributePicks;
 use App\Tree\TreeAllocation;
 
 /**
- * The attribute passives a Pathfinder's Traveller's Wisdom has set to something else than an
- * attribute, each with the name of what it grants ("Damage"), as Path of Building has them.
- * Beside the allocation, whose choices are the three attributes alone.
+ * The attribute passives set to something else than an attribute, each with the name of what
+ * it grants, that the tree data has no option of: those it has are picks of the allocation
+ * ({@see AttributePicks}). Plans saved before the data had them hold them all here.
  */
 final class AttributeOptions
 {

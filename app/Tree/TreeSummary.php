@@ -21,6 +21,7 @@ final readonly class TreeSummary
      * @param  list<array{id: int, name: string}>  $notables
      * @param  list<array{id: int, name: string}>  $keystones
      * @param  list<array{id: int, name: string}>  $questRewards
+     * @param  array<string, int>  $attributeOptions  how many attribute passives grant each option in place of an attribute
      */
     public function __construct(
         public string $class,
@@ -31,6 +32,7 @@ final readonly class TreeSummary
         public array $notables,
         public array $keystones,
         public array $questRewards = [],
+        public array $attributeOptions = [],
     ) {}
 
     /**
@@ -38,7 +40,7 @@ final readonly class TreeSummary
      * a serializing cache (Redis) reliably - an unserialize can hand back an
      * incomplete class - so callers cache this and rebuild via {@see self::fromArray()}.
      *
-     * @return array{class: string, ascendancy: ?string, treeVersion: ?string, pointsAllocated: int, attributes: array{str: int, dex: int, int: int, unspecified: int}, notables: list<array{id: int, name: string}>, keystones: list<array{id: int, name: string}>, questRewards: list<array{id: int, name: string}>}
+     * @return array{class: string, ascendancy: ?string, treeVersion: ?string, pointsAllocated: int, attributes: array{str: int, dex: int, int: int, unspecified: int}, notables: list<array{id: int, name: string}>, keystones: list<array{id: int, name: string}>, questRewards: list<array{id: int, name: string}>, attributeOptions: array<string, int>}
      */
     public function toArray(): array
     {
@@ -51,13 +53,14 @@ final readonly class TreeSummary
             'notables' => $this->notables,
             'keystones' => $this->keystones,
             'questRewards' => $this->questRewards,
+            'attributeOptions' => $this->attributeOptions,
         ];
     }
 
     /**
      * Rebuild from the {@see self::toArray()} form read back out of the cache.
      *
-     * @param  array{class: string, ascendancy: ?string, treeVersion: ?string, pointsAllocated: int, attributes: array{str: int, dex: int, int: int, unspecified: int}, notables: list<array{id: int, name: string}>, keystones: list<array{id: int, name: string}>, questRewards: list<array{id: int, name: string}>}  $data
+     * @param  array{class: string, ascendancy: ?string, treeVersion: ?string, pointsAllocated: int, attributes: array{str: int, dex: int, int: int, unspecified: int}, notables: list<array{id: int, name: string}>, keystones: list<array{id: int, name: string}>, questRewards: list<array{id: int, name: string}>, attributeOptions: array<string, int>}  $data
      */
     public static function fromArray(array $data): self
     {
@@ -70,6 +73,7 @@ final readonly class TreeSummary
             notables: $data['notables'],
             keystones: $data['keystones'],
             questRewards: $data['questRewards'],
+            attributeOptions: $data['attributeOptions'],
         );
     }
 

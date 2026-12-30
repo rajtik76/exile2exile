@@ -42,6 +42,7 @@ final class TreeSummaryResource extends JsonResource
             'passives' => [
                 'pointsAllocated' => $document->pointsAllocated,
                 'attributes' => $document->attributes,
+                'attributeOptions' => (object) $document->attributeOptions,
                 'notables' => $document->notables,
                 'keystones' => $document->keystones,
                 'questRewards' => $document->questRewards,

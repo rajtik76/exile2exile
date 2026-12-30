@@ -23,6 +23,7 @@ final readonly class TreeSummaryBuilder
         $className = $snapshot->className;
         $allocated = $snapshot->allocation->allocated;
         $attributeChoices = $snapshot->allocation->attributeChoices;
+        $attributeOptions = new AttributePicks($this->tree)->names($snapshot->allocation);
 
         $nodes = $this->tree->nodes();
         $ascendancy = $this->resolveAscendancy($className, $snapshot->ascendId);
@@ -54,10 +55,11 @@ final readonly class TreeSummaryBuilder
             ascendancy: $ascendancy,
             treeVersion: $snapshot->allocation->treeVersion,
             pointsAllocated: count($allocated),
-            attributes: $this->attributeBreakdown($attributeNodeIds, $attributeChoices),
+            attributes: $this->attributeBreakdown(array_values(array_diff($attributeNodeIds, array_keys($attributeOptions))), $attributeChoices),
             notables: $notables,
             keystones: $keystones,
             questRewards: $this->questRewards($snapshot->questRewards),
+            attributeOptions: array_count_values($attributeOptions),
         );
     }
 
