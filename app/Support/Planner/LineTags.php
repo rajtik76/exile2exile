@@ -6,9 +6,8 @@ namespace App\Support\Planner;
 
 /**
  * The tags Path of Building's own text gives a line that is kept as text, by which it counts
- * items for some jewels ("Grants Lesser Bewitchment Affinity"). A modifier the data knows has
- * its tags there. Temporary: goes once the data has the Conquerors' modifiers
- * (rajtik76/poe2-toolkit#164).
+ * items for some jewels. A modifier the data knows has
+ * its tags there; a coin's, or one of a unique past those its definition has, is known by its text alone.
  */
 final class LineTags
 {

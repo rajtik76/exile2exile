@@ -731,8 +731,9 @@ final class PobPlanMapper
             $item->affixes,
             $item->baseType,
             $this->magnitudes($item, []),
-            self::desecratedLines($item),
+            self::linesMarked('desecrated', $item),
             $item->sanctified,
+            self::linesMarked('fractured', $item),
         );
 
         $asText = array_map(function (string $line) use ($item, $result): array {
@@ -771,15 +772,15 @@ final class PobPlanMapper
     }
 
     /**
-     * The lines the item says are desecrated, but those worded as another of it that is not.
+     * The lines the item says are so (desecrated, fractured), but those worded as another of it that is not.
      *
      * @return list<string>
      */
-    private static function desecratedLines(EquippedItem $item): array
+    private static function linesMarked(string $mark, EquippedItem $item): array
     {
         return array_map(strval(...), array_keys(array_filter(
             $item->marks,
-            static fn (array $ofLine): bool => array_all($ofLine, static fn (array $marks): bool => in_array('desecrated', $marks, true)),
+            static fn (array $ofLine): bool => array_all($ofLine, static fn (array $marks): bool => in_array($mark, $marks, true)),
         )));
     }
 

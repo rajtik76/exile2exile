@@ -19,6 +19,8 @@ interface ModTier {
     families: string[];
     /** Reaches the base only through desecration (the Well of Souls), never naturally. */
     desecrated: boolean;
+    /** What a Bloodmark turns into: always fractured, one on an item. */
+    bloodforged: boolean;
     /** Reaches the base only through an essence, never naturally. */
     essence: boolean;
     /** Reaches the base only through the Kalguuran genesis tree, never naturally. */
@@ -62,6 +64,7 @@ type Suggestion =
 /** Craft-only tier badges: the flag on the tier, its label and accent colour. */
 const CRAFT_BADGES = [
     ['desecrated', 'Desecrated', '#b48fff'],
+    ['bloodforged', 'Bloodforged', '#d8564f'],
     ['essence', 'Essence', '#6fd3c7'],
     ['genesis', 'Genesis', '#9fd36f'],
     ['emotion', 'Liquid Emotion', '#7fb2e5'],
@@ -121,6 +124,7 @@ function toItemMod(group: ModGroup, tier: ModTier): ItemMod {
         tier: mod.tier,
         rolls: mod.rolls,
         values,
+        ...(tier.bloodforged && { fractured: true }),
     };
 }
 

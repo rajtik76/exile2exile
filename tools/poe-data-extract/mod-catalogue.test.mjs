@@ -45,6 +45,15 @@ describe('buildModCatalogue', () => {
         expect(mods[0]).not.toHaveProperty('desecrated');
     });
 
+    it('keeps the Bloodforged mods under their own domain', () => {
+        const { mods } = buildModCatalogue({
+            Blood: { ...base, domain: 'Sentinel', domainId: 30, generationType: 'Suffix', spawnWeights: [{ tag: 'boots', weight: 1 }] },
+        });
+
+        expect(mods).toHaveLength(1);
+        expect(mods[0]).toMatchObject({ id: 'Blood', domainId: 30, type: 'suffix' });
+    });
+
     it('lists the sources of a mod under it, without its id', () => {
         const data = {
             EssenceOnly: { ...base, domain: 'Item', domainId: 1, generationType: 'Prefix', spawnWeights: [{ tag: 'default', weight: 0 }], essenceItemClasses: ['Crossbow', 'Bow'] },

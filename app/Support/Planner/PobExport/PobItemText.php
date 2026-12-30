@@ -295,6 +295,7 @@ final readonly class PobItemText
      * The modifiers past the prefixes and suffixes Path of Building lets such an item have (a
      * corrupted jewel's third), by their place. It crafts an item anew from the affixes named
      * and forgets the others, but for the lines marked as custom. A desecrated one goes first.
+     * A Bloodforged one is always custom: it knows none by its id.
      *
      * @param  array<string, mixed>  $item
      * @return list<int>
@@ -302,10 +303,10 @@ final readonly class PobItemText
     private function customStats(array $item, string $base): array
     {
         $most = $this->icons->itemClass($base) === 'Jewel' ? self::JEWEL_AFFIXES : self::ITEM_AFFIXES;
-        $custom = [];
+        $custom = array_keys(array_filter($item['stats'], fn (array $stat): bool => $stat['modId'] !== null && $this->mods->countBloodforged([$stat['modId']]) > 0));
 
         foreach (['prefix', 'suffix'] as $type) {
-            $ofType = array_filter($item['stats'], fn (array $stat): bool => $stat['modId'] !== null && ($this->mods->resolve($stat['modId'])['type'] ?? null) === $type);
+            $ofType = array_filter(array_diff_key($item['stats'], array_flip($custom)), fn (array $stat): bool => $stat['modId'] !== null && ($this->mods->resolve($stat['modId'])['type'] ?? null) === $type);
             uasort($ofType, static fn (array $a, array $b): int => isset($a['desecrated']) <=> isset($b['desecrated']));
             $custom = [...$custom, ...array_slice(array_keys($ofType), $most)];
         }

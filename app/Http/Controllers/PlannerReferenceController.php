@@ -109,6 +109,7 @@ class PlannerReferenceController extends Controller
                 rarity: $validated['rarity'] ?? null,
                 augmentTags: $augmentTags,
                 desecratedTaken: $desecratedTaken,
+                bloodforgedTaken: $catalogue->countBloodforged($this->commaList($validated['mods'] ?? null)) > 0,
                 itemLevel: isset($validated['itemLevel']) ? (int) $validated['itemLevel'] : null,
                 base: $hasBase ? $validated['base'] : null,
             ),

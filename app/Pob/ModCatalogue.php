@@ -55,6 +55,9 @@ final class ModCatalogue
 
     private const string DESECRATED_DOMAIN = 'Unveiled';
 
+    /** The Bloodforged mods' domain (mod-extractor's `isBloodforged`), those a Bloodmark turns into. */
+    private const int BLOODFORGED_DOMAIN_ID = 30;
+
     /** The prefix of the Kalguuran genesis tree's spawn-weight tags (`genesis_tree_caster`), which ItemCatalog gives jewellery. */
     private const string GENESIS_TAG_PREFIX = 'genesis_tree_';
 
@@ -181,7 +184,7 @@ final class ModCatalogue
      * empty every compatible group is returned.
      *
      * Tiers that only desecration puts on the item (the Well of Souls) are flagged
-     * `desecrated`, tiers only an essence can put there `essence`, tiers only the Kalguuran
+     * `desecrated`, those a Bloodmark turns into `bloodforged`, tiers only an essence can put there `essence`, tiers only the Kalguuran
      * genesis tree can put there `genesis`, tiers only a Liquid Emotion can `emotion`, and tiers only a rune's tag lets in (a warping
      * rune's `soul` on a body armour) `influence`, so callers can rank or badge them apart
      * from naturally rolling affixes.
@@ -194,9 +197,10 @@ final class ModCatalogue
      * @param  bool  $desecratedTaken  the item already has the one desecrated mod it may carry
      * @param  ?string  $base  the base's name, which some sources go by (a Liquid Emotion's jewels); null = lenient
      * @param  ?int  $itemLevel  the item's level, which the bones that may desecrate it depend on; null = any bone
-     * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, spawnLevel: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, desecrated: bool, essence: bool, genesis: bool, emotion: bool, influence: bool}>}>
+     * @param  bool  $bloodforgedTaken  the item already has the one Bloodforged mod it may carry
+     * @return list<array{group: string, type: string, label: string, tiers: list<array{id: string, name: string, tier: ?int, level: int, spawnLevel: int, stats: list<string>, rolls: list<array{stat: string, min: int, max: int}>, statsMarkup: list<string>, rawRolls: list<array{stat: string, min: int|float, max: int|float}>|null, families: list<string>, desecrated: bool, bloodforged: bool, essence: bool, genesis: bool, emotion: bool, influence: bool}>}>
      */
-    public function search(int|string|null $modDomain, array $baseTags, string $query, int $limit = 60, ?string $itemClass = null, ?string $rarity = null, array $augmentTags = [], bool $desecratedTaken = false, ?int $itemLevel = null, ?string $base = null): array
+    public function search(int|string|null $modDomain, array $baseTags, string $query, int $limit = 60, ?string $itemClass = null, ?string $rarity = null, array $augmentTags = [], bool $desecratedTaken = false, ?int $itemLevel = null, ?string $base = null, bool $bloodforgedTaken = false): array
     {
         if ($modDomain === null || $baseTags === []) {
             return [];
@@ -209,14 +213,16 @@ final class ModCatalogue
         foreach ($this->all() as $mod) {
             $desecrated = $this->countsDesecrated($mod);
 
-            if (($desecrated && $desecratedTaken)
+            $bloodforged = self::isBloodforged($mod);
+
+            if (($desecrated && $desecratedTaken) || ($bloodforged && $bloodforgedTaken)
                 || ! $this->goesOn($mod, $modDomain, $tags, $itemClass, $rarity, $itemLevel, $base)) {
                 continue;
             }
 
             $key = ($mod['group'] ?? $mod['id']).'|'.$mod['type'];
             $natural = $this->canRoll($mod, $modDomain, $tags);
-            $source = $natural || $desecrated ? null : $this->fittingSource($mod, $tags, $itemClass, $base);
+            $source = $natural || $desecrated || $bloodforged ? null : $this->fittingSource($mod, $tags, $itemClass, $base);
             $tag = self::matchingWeight($mod, $tags)['tag'] ?? '';
 
             $groups[$key] ??= [
@@ -242,6 +248,7 @@ final class ModCatalogue
                 ...self::tooltipFields($mod),
                 'families' => $mod['families'],
                 'desecrated' => $desecrated,
+                'bloodforged' => $bloodforged,
                 'essence' => $source === 'essence',
                 'genesis' => $source === self::GENESIS_SOURCE || ($natural && str_starts_with($tag, self::GENESIS_TAG_PREFIX)),
                 'emotion' => $source === self::EMOTION_SOURCE,
@@ -343,6 +350,16 @@ final class ModCatalogue
     }
 
     /**
+     * How many of the mod ids are Bloodforged ones, of which an item has one at most.
+     *
+     * @param  list<string>  $modIds
+     */
+    public function countBloodforged(array $modIds): int
+    {
+        return count(array_filter($modIds, fn (string $id): bool => isset($this->index()[$id]) && self::isBloodforged($this->index()[$id])));
+    }
+
+    /**
      * Validate an item's author modifiers against the game's rules, returning one message
      * per broken rule (empty when legal). Enforced: per-rarity prefix/suffix counts
      * (normal 0, magic 1+1, rare 3+3, a rare jewel 2+2), one modifier per mutual-exclusion family, each
@@ -414,6 +431,10 @@ final class ModCatalogue
             $errors[] = 'Only a corrupted item carries more than one desecrated modifier.';
         }
 
+        if ($this->countBloodforged(array_values(array_filter(array_column($stats, 'modId'), is_string(...)))) > 1) {
+            $errors[] = 'An item carries at most one Bloodforged modifier.';
+        }
+
         // An anointment or a corruption's implicit goes on any item, kept as text.
         if ($rarity === 'normal' && array_sum($counts) > 0) {
             $errors[] = 'A normal item cannot carry modifiers.';
@@ -438,7 +459,8 @@ final class ModCatalogue
 
     /**
      * Whether a mod goes on an item, as mod-extractor's `goesOn` reads it: it rolls there
-     * ({@see canRoll}), desecration puts it there ({@see canDesecrate}), or one of its
+     * ({@see canRoll}), desecration puts it there ({@see canDesecrate}), a Bloodmark turned
+     * into it, whatever the item's domain (`canBloodforge`), or one of its
      * `sources` puts it there and it is of the item's domain - an essence's, or the
      * catalogue's own (the Runeforged gloves pool, trade-verified mods).
      *
@@ -449,6 +471,7 @@ final class ModCatalogue
     {
         return ($this->canRoll($mod, $modDomain, $tags) && $this->keptToClasses($mod, $tags, $itemClass, $base))
             || $this->canDesecrate($mod, $tags, $itemClass, $rarity, $itemLevel)
+            || (self::isBloodforged($mod) && (self::matchingWeight($mod, $tags)['weight'] ?? 0) > 0)
             || (self::inDomain($mod, $modDomain) && $this->fittingSource($mod, $tags, $itemClass, $base) !== null
                 // Desecrated on the gloves, before they turned into Fists of Stone: on a rare item only.
                 && ($rarity === null || $rarity === 'rare' || ! $this->countsDesecrated($mod)));
@@ -566,6 +589,14 @@ final class ModCatalogue
         return isset($mod['domainId'])
             ? $mod['domainId'] === self::DESECRATED_DOMAIN_ID
             : $mod['domain'] === self::DESECRATED_DOMAIN;
+    }
+
+    /**
+     * @param  array{domainId?: ?int, ...}  $mod
+     */
+    private static function isBloodforged(array $mod): bool
+    {
+        return ($mod['domainId'] ?? null) === self::BLOODFORGED_DOMAIN_ID;
     }
 
     /**

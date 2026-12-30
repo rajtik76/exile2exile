@@ -9,7 +9,7 @@
 // numeric ranges, prefix/suffix generation type, mutual-exclusion families and the
 // spawn-weight gate the app joins to a base's tags.
 
-import { countedMod, essenceSources, genesisTreeSources, isDesecrated, isVaalUnique, liquidEmotionSources, stonefistSources } from '@poe2-toolkit/mod-extractor/rolls';
+import { countedMod, essenceSources, genesisTreeSources, isBloodforged, isDesecrated, isVaalUnique, liquidEmotionSources, stonefistSources } from '@poe2-toolkit/mod-extractor/rolls';
 import { modLines } from '@poe2-toolkit/tooltip-core';
 
 /**
@@ -309,7 +309,7 @@ function sameRolls(a, b) {
  * (group, type) into a tier ladder and filter by a base's tags via {@link Mod.spawnWeights}.
  *
  * Beyond naturally rolling affixes the catalogue carries the desecrated pool (domain
- * `Unveiled`, mod-extractor's `isDesecrated`) and the mods `sources` put on items
+ * `Unveiled`, mod-extractor's `isDesecrated`), the Bloodforged one (`isBloodforged`) and the mods `sources` put on items
  * their spawn weights keep them off: an essence's (`essenceSources`) and the app's own
  * ({@link appModSources}), each mod's under it.
  *
@@ -327,7 +327,7 @@ export function buildModCatalogue(modData, sources = []) {
     }
 
     for (const [id, mod] of Object.entries(modData)) {
-        if (!AFFIX_DOMAINS.has(mod.domainId) && !isDesecrated(mod)) {
+        if (!AFFIX_DOMAINS.has(mod.domainId) && !isDesecrated(mod) && !isBloodforged(mod)) {
             continue;
         }
 

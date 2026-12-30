@@ -81,6 +81,10 @@ function arbitraryMods(): array
         // A desecrated mod under its own domain (Unveiled), on body armour.
         ['id' => 'BoneLife1', 'name' => 'of the Marrow', 'domain' => 'Unveiled', 'domainId' => 28, 'group' => 'BoneLife', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['+# to maximum Life'], 'rolls' => [['stat' => 'life', 'min' => 30, 'max' => 40]], 'families' => ['BoneLife'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
 
+        // What a Bloodmark turns into: a domain of its own too, whatever the item's.
+        ['id' => 'Blood1', 'name' => 'of Blood', 'domain' => 'Sentinel', 'domainId' => 30, 'group' => 'ImmuneToChill', 'type' => 'suffix', 'tier' => 1, 'level' => 65, 'stats' => ['Immune to Chill'], 'rolls' => [], 'families' => ['ImmuneToChill'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
+        ['id' => 'Blood2', 'name' => 'of Blood', 'domain' => 'Sentinel', 'domainId' => 30, 'group' => 'CannotBeFrozen', 'type' => 'suffix', 'tier' => 1, 'level' => 65, 'stats' => ['Cannot be Frozen'], 'rolls' => [], 'families' => ['CannotBeFrozen'], 'spawnWeights' => [['tag' => 'body_armour', 'weight' => 1], ['tag' => 'default', 'weight' => 0]]],
+
         // A waystone mod: its domain (6) dat-schema leaves unnamed, so it goes by its number.
         ['id' => 'MapMonsterCrit1', 'name' => '', 'domain' => '6', 'domainId' => 6, 'group' => 'MapMonsterCrit', 'type' => 'prefix', 'tier' => 1, 'level' => 1, 'stats' => ['Monsters have #% increased Critical Hit Chance'], 'rolls' => [['stat' => 'map_crit', 'min' => 50, 'max' => 70]], 'families' => ['MapMonsterCrit'], 'spawnWeights' => [['tag' => 'default', 'weight' => 1]]],
 
@@ -254,6 +258,18 @@ test('search flags desecrated tiers apart from natural ones', function () {
 
     expect($groups->firstWhere('group', 'BoneLife')['tiers'][0]['desecrated'])->toBeTrue()
         ->and($groups->firstWhere('group', 'FireResistance')['tiers'][0]['desecrated'])->toBeFalse();
+});
+
+test('an item has one Bloodforged mod, where its spawn weights let it', function () {
+    $search = fn (string $tag, bool $taken = false) => collect($this->catalogue->search('Item', [$tag, 'default'], '', 60, bloodforgedTaken: $taken))->firstWhere('group', 'ImmuneToChill');
+    $errors = fn (array $ids, string $tag = 'body_armour'): array => $this->catalogue->modErrors('rare', array_map(static fn (string $id): array => ['modId' => $id, 'values' => []], $ids), 'Item', [$tag, 'default']);
+
+    expect($search('body_armour')['tiers'][0]['bloodforged'])->toBeTrue()
+        ->and($search('ring'))->toBeNull()
+        ->and($search('body_armour', taken: true))->toBeNull()
+        ->and($errors(['Blood1']))->toBe([])
+        ->and($errors(['Blood1'], 'ring'))->toBe(['A modifier cannot roll on this base type.'])
+        ->and($errors(['Blood1', 'Blood2']))->toBe(['An item carries at most one Bloodforged modifier.']);
 });
 
 test('desecration goes on a rare item only, one mod unless corrupted', function () {

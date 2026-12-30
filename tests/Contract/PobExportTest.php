@@ -608,6 +608,17 @@ it('writes a granted skill\'s line once where it is among the item\'s own', func
         ->and($again['grantedLevels'])->toBe(['SkillGemImpurity' => 18]);
 });
 
+it('knows a Bloodforged modifier by its fractured line, and Path of Building gets it as its own custom one', function () {
+    $boots = static fn (string $marks): string => "Rarity: RARE\nPain Road\nVelour Shoes\nItem Level: 82\nImplicits: 0\n{tags:conquerors_ezomyte_mod,elemental,cold,ailment}{suffix}{$marks}{custom}Immune to Chill";
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Boots', $boots('{fractured}'));
+
+    expect($item['stats'][0])->toMatchArray(['modId' => 'ConquerorsBootsImmuneToChill1', 'fractured' => true])
+        ->and($again['stats'])->toBe($item['stats'])
+        ->and($texts[0])->toContain('{suffix}{fractured}{custom}Immune to Chill')
+        ->not->toContain('Suffix: ')
+        ->and(reexported('Boots', $boots(''))['item']['stats'][0]['modId'])->toBeNull();
+});
+
 it('exports the attribute an author picked over the option imported', function () {
     $plan = singlePlan(['tree' => ['allocation' => ['allocated' => [2582, 12890], 'attributeChoices' => [2582 => 'str']], 'attributeOptions' => [2582 => 'Damage', 12890 => 'Damage']]]);
     $override = exportedXml(exportPlan($plan)->code)->Tree->Spec->Overrides->AttributeOverride;

@@ -254,6 +254,7 @@ const PROBLEMS: Record<string, string> = {
     missing: 'is missing from this unique',
     'not-enchant': 'is no enchantment',
     'not-fracturable': 'cannot be fractured',
+    'not-fractured': 'is Bloodforged and has to be marked as fractured',
     'not-explicit': 'cannot be marked',
 };
 
