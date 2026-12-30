@@ -79,6 +79,32 @@ test('an edit keeps the code, another import replaces it', function () {
     expect($plan->refresh()->imported_code)->toBe(trim($other));
 });
 
+test('a build saved from an import no longer held loses the code of the one before', function () {
+    importAndSave(importedFixture());
+    $plan = BuildPlan::sole();
+    $same = importedPayload($this->postJson(route('planner.import'), ['code' => importedFixture()])->assertOk());
+
+    $this->travel(8)->days();
+    $this->withSession([$plan->unlockSessionKey() => $plan->edit_token])->put(route('planner.update', $plan), $same)->assertSessionHasNoErrors();
+
+    expect($plan->refresh()->imported_code)->toBe(importedFixture());
+
+    $this->put(route('planner.update', $plan), ['importId' => str_repeat('0', 64)] + $same)->assertSessionHasNoErrors();
+
+    expect($plan->refresh()->imported_code)->toBeNull()
+        ->and($plan->imported_at)->toBeNull();
+});
+
+test('a Config of empty and spaced texts is saved as it was imported', function () {
+    $payload = importedPayload($this->postJson(route('planner.import'), ['code' => importedFixture()])->assertOk());
+    $config = ['inputs' => ['customName' => ''], 'placeholders' => ['enemy' => ' x '], 'modifiers' => [['title' => '', 'enabled' => true, 'text' => '']]];
+    $payload['sections']['single']['config'] = $config;
+
+    $this->postJson(route('planner.store'), $payload)->assertRedirect();
+
+    expect(BuildPlan::sole()->data['sections']['single']['config'])->toEqual($config);
+});
+
 test('no page of the build and no export sends the code', function () {
     importAndSave(importedFixture());
     $plan = BuildPlan::sole();

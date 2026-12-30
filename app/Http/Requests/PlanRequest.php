@@ -67,8 +67,15 @@ abstract class PlanRequest extends FormRequest
 
         $itemRules = app(PlanItemRules::class);
         $jewelRules = app(TreeJewelRules::class);
+        $sent = $this->isJson() ? json_decode($this->getContent(), true)['sections'] ?? [] : [];
 
         foreach ($sections as $sectionKey => $section) {
+            // As it was sent: Path of Building's own texts may be empty or end with a space,
+            // which the middleware for typed input takes away.
+            if (is_array($section) && isset($sent[$sectionKey]['config'])) {
+                $sections[$sectionKey]['config'] = $sent[$sectionKey]['config'];
+            }
+
             $slots = is_array($section) ? ($section['items']['slots'] ?? null) : null;
             $jewels = is_array($section) ? ($section['tree']['allocation']['jewels'] ?? null) : null;
 
