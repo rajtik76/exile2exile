@@ -1,5 +1,10 @@
 import { tree } from '@/routes';
 import planner from '@/routes/planner';
+import bodyRunesIcon from '../../images/news/body-runes-icon.webp';
+import bodyRunesNarrow from '../../images/news/body-runes-narrow.mp4';
+import bodyRunesNarrowStill from '../../images/news/body-runes-narrow.webp';
+import bodyRunes from '../../images/news/body-runes.mp4';
+import bodyRunesStill from '../../images/news/body-runes.webp';
 import gemLevelsNarrow from '../../images/news/gem-levels-narrow.webp';
 import gemLevels from '../../images/news/gem-levels.webp';
 import newLookNarrow from '../../images/news/new-look-narrow.webp';
@@ -53,6 +58,35 @@ export interface NewsEntry {
  * changes and game data updates get no entry.
  */
 export const NEWS: NewsEntry[] = [
+    {
+        id: 'body-runes',
+        date: '2026-12-30',
+        title: 'Tattooed Runes and Transcendent limbs',
+        text: 'You can now plan what goes on the body itself. With Runic Meridians on the tree of a Martial Artist, open Tattooed Runes in the equipment and pick a rune for each socket. Any class can put Transcendent arms and legs into their slots and set their values. Both come along when you import a build from Path of Building or export one to it.',
+        media: {
+            alt: 'The panel of Tattooed Runes on the body of a Martial Artist, with a rune in each of its five sockets',
+            wide: {
+                image: bodyRunesStill,
+                video: bodyRunes,
+                width: 1728,
+                height: 1080,
+            },
+            narrow: {
+                image: bodyRunesNarrowStill,
+                video: bodyRunesNarrow,
+                width: 780,
+                height: 1040,
+            },
+        },
+        links: [
+            { href: planner.create.url(), label: 'Open the build planner' },
+        ],
+        notice: {
+            summary:
+                'Pick the runes and the Transcendent limbs on the body of your character.',
+            icon: bodyRunesIcon,
+        },
+    },
     {
         id: 'quest-rewards',
         date: '2026-12-29',
