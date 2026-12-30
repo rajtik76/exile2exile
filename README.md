@@ -37,8 +37,10 @@ The whole build in one guide: gear, skills, passive tree and notes.
   an item; otherwise the planner says what does not fit.
 - **Skills** - skill gems with their supports, level, quality and corruption,
   next to the skills granted by items and the ascendancy, each with what grants it
-  and the weapon sets it is used with. An imported build shows its support gem
-  capacity until its gear or tree is changed.
+  and the weapon sets it is used with. The support gem
+  capacity follows the attributes counted from the gear and the tree. Where they
+  cannot be counted for certain, an imported build shows its own until its gear or
+  tree is changed.
 - **Priorities** - mark which gear to get first and which notables to take first.
 - **Notes** - Markdown with gem, rune and unique references that show the game's
   tooltip.
