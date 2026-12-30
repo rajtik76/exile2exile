@@ -74,6 +74,8 @@ final readonly class PobSkills
                     levelFromCorruption: self::gemNumber($gem['corruptLevel']) ?? 0,
                     minion: self::minion($gem),
                     hasMinionItemSet: self::gemNumber($gem['skillMinionItemSet']) !== null,
+                    parts: self::parts($gem->StatSetIndex),
+                    calcsParts: self::parts($gem->StatSetCalcsIndex),
                 );
             }
 
@@ -139,6 +141,27 @@ final readonly class PobSkills
             'calcsId' => self::text($gem['skillMinionCalcs']),
             'calcsSkill' => self::gemNumber($gem['skillMinionSkillCalcs']),
         ], static fn (string|int|null $value): bool => $value !== null);
+    }
+
+    /**
+     * The part picked of each skill of a gem that has several (Bonestorm's "Explosion").
+     *
+     * @return array<string, int>
+     */
+    private static function parts(?SimpleXMLElement $picks): array
+    {
+        $parts = [];
+
+        foreach ($picks ?? [] as $pick) {
+            $skill = self::text($pick['grantedEffect']);
+            $part = self::gemNumber($pick['index']);
+
+            if ($skill !== null && $part !== null) {
+                $parts[$skill] = $part;
+            }
+        }
+
+        return $parts;
     }
 
     /** An attribute's text, null where the export has none (or "nil"). */

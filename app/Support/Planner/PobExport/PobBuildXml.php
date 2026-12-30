@@ -20,9 +20,9 @@ use XMLWriter;
  *
  * @phpstan-import-type Minion from GemMinion
  *
- * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int, minion: Minion}
+ * @phpstan-type PobGem array{name: string, itemId: string, level: int, quality: int, corrupted: bool, levelFromCorruption: int, minion: Minion, parts: array<string, int>, calcsParts: array<string, int>}
  * @phpstan-type PobGroup array{gems: list<PobGem>, weaponSets: list<int>, source: ?string, slot: ?string}
- * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>}
+ * @phpstan-type PobLoadout array{title: ?string, allocation: TreeAllocation, jewels: array<int, int>, slots: array<string, int>, groups: list<PobGroup>, off: list<string>}
  */
 final class PobBuildXml
 {
@@ -63,11 +63,12 @@ final class PobBuildXml
      * @param  ?string  $title  null for a build of one loadout
      * @param  array<int, int>  $jewels  tree socket => item id
      * @param  array<string, int>  $slots  PoB's slot => item id
+     * @param  list<string>  $off  the slots of flasks and charms that are off
      * @param  list<PobGroup>  $groups
      */
-    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups): void
+    public function loadout(?string $title, TreeAllocation $allocation, array $jewels, array $slots, array $groups, array $off = []): void
     {
-        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups];
+        $this->loadouts[] = ['title' => $title, 'allocation' => $allocation, 'jewels' => $jewels, 'slots' => $slots, 'groups' => $groups, 'off' => $off];
     }
 
     /**
@@ -133,7 +134,7 @@ final class PobBuildXml
 
             foreach ($loadout['slots'] as $slot => $id) {
                 // On, as in the exports of real characters (poe.ninja).
-                self::element($xml, 'Slot', ['name' => $slot, 'itemId' => $id, 'active' => preg_match('/^(Flask|Charm) \d$/', $slot) === 1 ? 'true' : null]);
+                self::element($xml, 'Slot', ['name' => $slot, 'itemId' => $id, 'active' => preg_match('/^(Flask|Charm) \d$/', $slot) === 1 && ! in_array($slot, $loadout['off'], true) ? 'true' : null]);
             }
 
             $xml->endElement();
@@ -160,7 +161,8 @@ final class PobBuildXml
                 }
 
                 foreach ($group['gems'] as $gem) {
-                    self::element($xml, 'Gem', [
+                    $xml->startElement('Gem');
+                    self::attributes($xml, [
                         'nameSpec' => $gem['name'],
                         'gemId' => $gem['itemId'],
                         'level' => $gem['level'],
@@ -176,6 +178,14 @@ final class PobBuildXml
                         'skillMinionSkill' => $gem['minion']['skill'] ?? null,
                         'skillMinionSkillCalcs' => $gem['minion']['calcsSkill'] ?? null,
                     ]);
+
+                    foreach (['StatSetIndex' => $gem['parts'], 'StatSetCalcsIndex' => $gem['calcsParts']] as $name => $parts) {
+                        foreach ($parts as $skill => $part) {
+                            self::element($xml, $name, ['grantedEffect' => $skill, 'index' => $part]);
+                        }
+                    }
+
+                    $xml->endElement();
                 }
 
                 $xml->endElement();

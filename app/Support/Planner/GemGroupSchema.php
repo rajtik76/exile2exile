@@ -13,7 +13,7 @@ use App\Tree\TreeAllocation;
  * @phpstan-import-type Source from SkillSource
  * @phpstan-import-type Minion from GemMinion
  *
- * @phpstan-type PlannedGem array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int, minion?: Minion}
+ * @phpstan-type PlannedGem array{type: string, id: string, level?: int, quality?: int, corrupted?: true, levelFromCorruption?: int, minion?: Minion, parts?: array<string, int>, calcsParts?: array<string, int>}
  * @phpstan-type PlannedGroup array{id: string, gems: list<PlannedGem>, weaponSets?: list<int>, source?: Source}
  */
 final class GemGroupSchema
@@ -49,7 +49,11 @@ final class GemGroupSchema
 
             foreach (array_slice(array_values($rawGems), 0, self::MAX_GEMS) as $gem) {
                 if (is_array($gem) && ($gem['type'] ?? null) === 'gem' && is_string($gem['id'] ?? null) && $gem['id'] !== '') {
-                    $gems[] = ['type' => 'gem', 'id' => $gem['id'], ...GemValues::canonical($gem), ...array_filter(['minion' => GemMinion::canonical($gem['minion'] ?? null)])];
+                    $gems[] = ['type' => 'gem', 'id' => $gem['id'], ...GemValues::canonical($gem), ...array_filter([
+                        'minion' => GemMinion::canonical($gem['minion'] ?? null),
+                        'parts' => GemParts::canonical($gem['parts'] ?? null),
+                        'calcsParts' => GemParts::canonical($gem['calcsParts'] ?? null),
+                    ])];
                 }
             }
 

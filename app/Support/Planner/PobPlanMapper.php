@@ -221,7 +221,7 @@ final class PobPlanMapper
         $section = [
             'tree' => ['allocation' => $this->allocation($snapshot), 'questRewards' => $snapshot->questRewards],
             'gems' => ['groups' => $this->gemGroups($snapshot), 'characterLevel' => $snapshot->level],
-            'items' => ['slots' => $this->slots($snapshot)],
+            'items' => ['slots' => $this->slots($snapshot), 'offSlots' => $this->offSlots($snapshot)],
         ];
 
         foreach (array_count_values($snapshot->otherAttributeNodes) as $choice => $count) {
@@ -451,6 +451,18 @@ final class PobPlanMapper
         }
 
         return $this->withJewels($slots, $snapshot);
+    }
+
+    /**
+     * The slots of the flasks and charms that are off.
+     *
+     * @return list<string>
+     */
+    private function offSlots(BuildSnapshot $snapshot): array
+    {
+        $off = array_filter($snapshot->items, static fn (EquippedItem $item): bool => $item->off);
+
+        return array_values(array_filter(array_map(static fn (EquippedItem $item): ?string => self::SLOT_MAP[$item->slot] ?? null, $off)));
     }
 
     /**

@@ -18,6 +18,8 @@ final readonly class Gem
      * @param  ?string  $description  Readable gem description, or null when unavailable.
      * @param  list<string>  $tags  Gem tags (e.g. attack, melee, projectile).
      * @param  array{id?: string, skill?: int, calcsId?: string, calcsSkill?: int}  $minion  The minion picked of the skill's, and the one of PoB's Calcs tab; empty without one.
+     * @param  array<string, int>  $parts  The part picked of each of its skills that has several, by GGG's id of the skill.
+     * @param  array<string, int>  $calcsParts  And in PoB's Calcs tab.
      * @param  bool  $hasMinionItemSet  Whether the minion wears an item set of the export.
      */
     public function __construct(
@@ -36,6 +38,8 @@ final readonly class Gem
         public int $levelFromCorruption = 0,
         public array $minion = [],
         public bool $hasMinionItemSet = false,
+        public array $parts = [],
+        public array $calcsParts = [],
     ) {}
 
     /**
@@ -54,6 +58,8 @@ final readonly class Gem
      *     corrupted: bool,
      *     levelFromCorruption: int,
      *     minion: array{id?: string, skill?: int, calcsId?: string, calcsSkill?: int},
+     *     parts: array<string, int>,
+     *     calcsParts: array<string, int>,
      * }
      */
     public function toArray(): array
@@ -73,6 +79,8 @@ final readonly class Gem
             'corrupted' => $this->corrupted,
             'levelFromCorruption' => $this->levelFromCorruption,
             'minion' => $this->minion,
+            'parts' => $this->parts,
+            'calcsParts' => $this->calcsParts,
         ];
     }
 }

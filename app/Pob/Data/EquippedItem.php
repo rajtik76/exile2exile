@@ -65,6 +65,7 @@ final readonly class EquippedItem
         public bool $magnitudesApplied = false,
         public ?array $lineTags = null,
         public array $vaalLines = [],
+        public bool $off = false,
     ) {}
 
     /**

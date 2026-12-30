@@ -52,6 +52,8 @@ final readonly class PobSkillGroups
                     'corrupted' => $gem['corrupted'] ?? false,
                     'levelFromCorruption' => $gem['levelFromCorruption'] ?? 0,
                     'minion' => $gem['minion'] ?? [],
+                    'parts' => $gem['parts'] ?? [],
+                    'calcsParts' => $gem['calcsParts'] ?? [],
                 ];
             }
 

@@ -39,7 +39,7 @@ final readonly class PobGemMapper
                 }
 
                 ['values' => $values, 'problems' => $problems] = $this->values($gem, $gem->gemId);
-                $gems[] = ['type' => 'gem', 'id' => $gem->gemId, ...$values, ...($gem->minion === [] ? [] : ['minion' => $gem->minion])];
+                $gems[] = ['type' => 'gem', 'id' => $gem->gemId, ...$values, ...array_filter(['minion' => $gem->minion, 'parts' => $gem->parts, 'calcsParts' => $gem->calcsParts])];
 
                 if ($gem->hasMinionItemSet) {
                     $dropped[] = "{$gem->name}: the item set of its minion";

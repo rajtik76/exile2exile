@@ -465,3 +465,27 @@ it('fills in the source of an older plan\'s skill only where it is certain', fun
         ->and($upgraded([$group($skill)], []))->toBe([[]])
         ->and($upgraded([$group('SkillGemArc')], ['weapon1' => [...$wand, 'grantedLevels' => ['SkillGemArc' => 5]]]))->toBe([[]]);
 });
+
+it('keeps the part picked of a skill, and which flasks and charms are off', function () {
+    $flask = ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Lesser Life Flask']];
+    $plan = singlePlan([
+        'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'SkillGemArc', 'level' => 20, 'parts' => ['ArcPlayer' => 2], 'calcsParts' => ['ArcPlayer' => 1]]]]]],
+        'items' => ['slots' => ['flask1' => $flask, 'flask2' => $flask], 'offSlots' => ['flask2', 'helmet']],
+    ]);
+    $again = planOfCode(exportPlan($plan)->code)['sections'][PlanSchema::SINGLE_KEY];
+
+    expect($again['gems']['groups'][0]['gems'][0])->toMatchArray(['parts' => ['ArcPlayer' => 2], 'calcsParts' => ['ArcPlayer' => 1]])
+        ->and($again['items']['offSlots'])->toBe(['flask2'])
+        ->and($plan['sections'][PlanSchema::SINGLE_KEY]['items']['offSlots'])->toBe(['flask2']);
+});
+
+it('keeps the level of a skill a modifier grants', function (string $mod, string $gem) {
+    $item = ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Stellar Amulet'], 'name' => 'Rift Beads', 'grantedLevels' => [$gem => 18], 'stats' => [['modId' => null, 'text' => $mod, 'fractured' => true]]];
+    $again = planOfCode(exportPlan(singlePlan(['items' => ['slots' => ['amulet' => $item]]]))->code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['amulet'];
+
+    expect($again['grantedLevels'])->toBe([$gem => 18])
+        ->and(array_column($again['stats'], 'text'))->toBe([$mod]);
+})->with([
+    ['Grants Skill: Impurity', 'SkillGemImpurity'],
+    ['Trigger Blood Pool when your Sand Disks expire', 'SkillGemTriggeredSandDiskBloodGround'],
+]);

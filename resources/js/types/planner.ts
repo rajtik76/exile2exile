@@ -31,6 +31,9 @@ export interface ItemSlot {
         calcsId?: string;
         calcsSkill?: number;
     };
+    /** The part picked of each of its skills that has several, by GGG's id of the skill; `calcs` of Path of Building's Calcs tab. */
+    parts?: Record<string, number>;
+    calcsParts?: Record<string, number>;
 }
 
 export type ItemRarity = 'normal' | 'magic' | 'rare' | 'unique';
@@ -229,6 +232,8 @@ export interface PlanGroup {
     questRewards?: number[];
     /** Present only on the items group: equipment slot -> planned item. */
     slots?: Record<string, ItemPlan>;
+    /** Present only on the items group: the slots whose flask or charm Path of Building has off; absent where all are on. */
+    offSlots?: string[];
     /** Present only on the gems group: the visual gem groups (skill + supports). */
     groups?: GemGroup[];
     /** Present only on the gems group: the character's level in the phase, null when not given. */

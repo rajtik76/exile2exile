@@ -301,11 +301,13 @@ final class PlanSchema
                 $result[$key]['questRewards'] = TreeSnapshot::canonicalQuestRewards($group['questRewards'] ?? null);
             }
 
-            // Only the items group carries the equipment paper-doll's slots.
+            // Only the items group carries the equipment paper-doll's slots, and which of its
+            // flasks and charms are off.
             if ($key === 'items') {
                 $result[$key]['slots'] = PlanItemSchema::canonicalSlots(
                     is_array($group['slots'] ?? null) ? $group['slots'] : [],
                 );
+                $result[$key] += array_filter(['offSlots' => self::canonicalOffSlots($group['offSlots'] ?? null)]);
             }
 
             // Only the gems group carries the visual gem groups (skill + supports) and the
@@ -319,6 +321,19 @@ final class PlanSchema
         }
 
         return $result;
+    }
+
+    /**
+     * The slots whose flask or charm Path of Building has off, and so counts no effect of.
+     *
+     * @return list<string>
+     */
+    private static function canonicalOffSlots(mixed $slots): array
+    {
+        return array_values(array_intersect(
+            array_filter(self::EQUIPMENT_SLOTS, static fn (string $slot): bool => preg_match('/^(flask|charm)\d$/', $slot) === 1),
+            is_array($slots) ? array_filter($slots, is_string(...)) : [],
+        ));
     }
 
     /**

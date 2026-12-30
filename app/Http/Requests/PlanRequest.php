@@ -125,6 +125,10 @@ abstract class PlanRequest extends FormRequest
             'sections.*.gems.groups.*.gems.*.minion.skill' => ['nullable', 'integer', 'min:1'],
             'sections.*.gems.groups.*.gems.*.minion.calcsId' => ['nullable', 'string', 'max:'.GemMinion::MAX_ID_LENGTH],
             'sections.*.gems.groups.*.gems.*.minion.calcsSkill' => ['nullable', 'integer', 'min:1'],
+            'sections.*.gems.groups.*.gems.*.parts' => ['nullable', 'array', 'max:20'],
+            'sections.*.gems.groups.*.gems.*.parts.*' => ['integer', 'min:1'],
+            'sections.*.gems.groups.*.gems.*.calcsParts' => ['nullable', 'array', 'max:20'],
+            'sections.*.gems.groups.*.gems.*.calcsParts.*' => ['integer', 'min:1'],
             'sections.*.gems.groups.*.weaponSets' => ['nullable', 'array', 'max:'.count(TreeAllocation::WEAPON_SETS)],
             'sections.*.gems.groups.*.weaponSets.*' => ['integer', 'in:'.implode(',', TreeAllocation::WEAPON_SETS)],
             'sections.*.gems.groups.*.source' => ['nullable', 'array'],
@@ -134,6 +138,8 @@ abstract class PlanRequest extends FormRequest
 
             // Per-phase equipment slots: each is a full item (only the items group).
             'sections.*.items.slots' => ['nullable', 'array'],
+            'sections.*.items.offSlots' => ['nullable', 'array', 'max:20'],
+            'sections.*.items.offSlots.*' => ['string', 'in:'.implode(',', PlanSchema::EQUIPMENT_SLOTS)],
             ...PlanItemRules::shape('sections.*.items.slots.*'),
 
             // Per-phase passive-tree allocation (only the tree group carries one).

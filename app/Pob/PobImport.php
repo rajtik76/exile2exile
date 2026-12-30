@@ -461,7 +461,10 @@ final class PobImport implements BuildDecoder
                 continue;
             }
 
-            $equipped[] = $this->parseItemText((string) ($slot['name'] ?? ''), $itemsById[$itemId]);
+            $name = (string) ($slot['name'] ?? '');
+            // PoB counts a flask or a charm only where it says it is on.
+            $isOff = preg_match('/^(Flask|Charm) \d+$/', $name) === 1 && (string) $slot['active'] !== 'true';
+            $equipped[] = $this->parseItemText($name, $itemsById[$itemId], $isOff);
         }
 
         return $equipped;
@@ -488,7 +491,7 @@ final class PobImport implements BuildDecoder
      * line at all (it is embedded in the affixed name). Then key/value metadata,
      * an "Implicits: N" marker, then the mod lines (the first N being implicit).
      */
-    private function parseItemText(string $slot, string $text): EquippedItem
+    private function parseItemText(string $slot, string $text, bool $isOff = false): EquippedItem
     {
         $lines = array_values(array_filter(
             array_map(trim(...), preg_split('/\r\n|\r|\n/', $text) ?: []),
@@ -637,6 +640,7 @@ final class PobImport implements BuildDecoder
             magnitudesApplied: $showsRaised,
             lineTags: $lineTags,
             vaalLines: $vaalLines,
+            off: $isOff,
         );
     }
 

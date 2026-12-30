@@ -97,14 +97,15 @@ final readonly class GrantedSkillPairs
         $supports = array_slice($own['gems'], 1);
         $present = array_column($supports, 'id');
         $added = array_filter(array_slice($granted['gems'], 1), static fn (array $gem): bool => ! in_array($gem['id'], $present, true));
-        $minion = $own['gems'][0]['minion'] ?? null;
+        // What the author picked of the skill.
+        $picked = array_intersect_key($own['gems'][0], ['minion' => 1, 'parts' => 1, 'calcsParts' => 1]);
 
         return [
             ...$own,
             ...(SkillSource::weaponSet($source) === null ? [] : $granted),
             'id' => $own['id'],
             'source' => $source,
-            'gems' => [[...$granted['gems'][0], ...($minion === null ? [] : ['minion' => $minion])], ...$supports, ...array_values($added)],
+            'gems' => [[...$granted['gems'][0], ...$picked], ...$supports, ...array_values($added)],
         ];
     }
 }
