@@ -531,6 +531,8 @@ final class PobPlanMapper
             $slots[$slotKey]['jewels'][$index] = [
                 'base' => $base,
                 'rarity' => $rarity,
+                'name' => $rarity === 'rare' ? $item->name : '',
+                'itemLevel' => $item->itemLevel,
                 'corrupted' => $item->corrupted,
                 'twiceCorrupted' => $item->twiceCorrupted,
                 'quality' => $item->quality ?? 0,

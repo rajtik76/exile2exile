@@ -445,10 +445,10 @@ export function jewelItem(jewel: JewelPlan | null): ItemPlan {
     return {
         rarity: jewel?.rarity ?? 'normal',
         base: jewel?.base ?? null,
-        name: '',
+        name: jewel?.name ?? '',
         corrupted: jewel?.corrupted ?? false,
         ...(jewel?.twiceCorrupted ? { twiceCorrupted: true } : {}),
-        itemLevel: null,
+        itemLevel: jewel?.itemLevel ?? null,
         props: {
             quality: jewel?.quality ?? 0,
             armour: 0,

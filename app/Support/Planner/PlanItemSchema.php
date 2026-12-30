@@ -128,7 +128,7 @@ final class PlanItemSchema
      * slots are dropped.
      *
      * @param  array<int|string, mixed>  $slots
-     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, twiceCorrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>, priority: int|null}>
+     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>, priority: int|null}>
      */
     public static function canonicalSlots(array $slots): array
     {
@@ -255,7 +255,7 @@ final class PlanItemSchema
      * no mod lines and no runes).
      *
      * @param  array<string, mixed>  $entry
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, twiceCorrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
      */
     public static function canonicalItem(array $entry): ?array
     {
@@ -522,7 +522,7 @@ final class PlanItemSchema
      * its rarity derived from them as an item's is. A jewel without a base is an empty socket.
      *
      * @param  array<array-key, mixed>  $jewels
-     * @return list<array{base: array{type: string, id: string}, rarity: string, corrupted?: true, twiceCorrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>
+     * @return list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>
      */
     private static function canonicalJewels(array $jewels): array
     {
@@ -551,6 +551,7 @@ final class PlanItemSchema
             $canonical[] = [
                 'base' => $base,
                 'rarity' => self::rarityOf($base, $stats, $jewel['rarity'] ?? null),
+                ...array_filter(['name' => self::canonicalItemName($jewel['name'] ?? null), 'itemLevel' => self::canonicalItemLevel($jewel['itemLevel'] ?? null)]),
                 ...(($jewel['corrupted'] ?? false) === true ? ['corrupted' => true] : []),
                 ...(($jewel['corrupted'] ?? false) === true && ($jewel['twiceCorrupted'] ?? false) === true ? ['twiceCorrupted' => true] : []),
                 ...self::canonicalJewelQuality($jewel),

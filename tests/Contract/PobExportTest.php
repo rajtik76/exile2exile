@@ -554,6 +554,15 @@ it('keeps an item and a jewel in it corrupted a second time', function () {
         ->and(preg_match_all('/^Twice Corrupted$/m', implode("\n", $texts)))->toBe(2);
 });
 
+it('keeps the name and the item level of a jewel in an item', function () {
+    $jewel = "<Item id=\"2\">Rarity: RARE\nGale Scar\nSapphire\nItem Level: 71\nImplicits: 0\n{prefix}12% increased Spell Damage</Item>";
+    ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Body Armour', "Rarity: UNIQUE\nTabula Rasa\nGarment\nSockets: J J J J J J\nImplicits: 0", $jewel);
+
+    expect($item['jewels'][0])->toMatchArray(['name' => 'Gale Scar', 'itemLevel' => 71])
+        ->and($again['jewels'])->toBe($item['jewels'])
+        ->and(implode("\n", $texts))->toContain("Gale Scar\nSapphire")->toContain('Item Level: 71');
+});
+
 it('has the sockets of a unique as sockets alone', function () {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Helmet', "Rarity: UNIQUE\nThe Bringer of Rain\nDecorated Helm\nSockets: S S S S\nRune: Rune of Foundations\nRune: None\nRune: None\nRune: None\nImplicits: 0\n799% increased Armour and Evasion");
 

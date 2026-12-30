@@ -93,6 +93,9 @@ export interface ItemMod extends ModMarks {
 export interface JewelPlan {
     base: { type: 'base'; id: string };
     rarity: ItemRarity;
+    /** Its own name and its item level, absent where not given. */
+    name?: string;
+    itemLevel?: number;
     /** Absent for one that is not. */
     corrupted?: boolean;
     twiceCorrupted?: boolean;

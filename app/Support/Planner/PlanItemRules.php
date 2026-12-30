@@ -63,6 +63,8 @@ final readonly class PlanItemRules
             "{$item}.jewels" => ['nullable', 'array', 'max:6'],
             "{$item}.jewels.*.base.type" => ['nullable', 'string', 'in:base'],
             "{$item}.jewels.*.base.id" => ['nullable', 'string', 'max:120'],
+            "{$item}.jewels.*.name" => ['nullable', 'string', 'max:'.PlanSchema::MAX_ITEM_NAME_LENGTH],
+            "{$item}.jewels.*.itemLevel" => ['nullable', 'integer'],
             "{$item}.jewels.*.corrupted" => ['nullable', 'boolean'],
             "{$item}.jewels.*.twiceCorrupted" => ['nullable', 'boolean'],
             "{$item}.jewels.*.quality" => ['nullable', 'integer', 'min:0', 'max:'.PlanItemSchema::MAX_ITEM_QUALITY],

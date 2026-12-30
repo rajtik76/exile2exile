@@ -287,6 +287,8 @@ export function itemAsJewel(item: ItemPlan): JewelPlan | null {
     return {
         base: { type: 'base', id: item.base.id },
         rarity: item.rarity,
+        ...(item.name && { name: item.name }),
+        ...(item.itemLevel && { itemLevel: item.itemLevel }),
         ...(item.corrupted && { corrupted: true }),
         ...(item.twiceCorrupted && { twiceCorrupted: true }),
         ...(item.qualityType &&
