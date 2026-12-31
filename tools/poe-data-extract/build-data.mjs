@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
 import { createCdnSource } from '@poe2-toolkit/ggpk';
+import { statIndexOf, statValueNames } from '@poe2-toolkit/ggpk/stat-descriptions';
 import { uniqueList } from '@poe2-toolkit/item-extractor';
 import { buildModDescriptions } from '@poe2-toolkit/mod-extractor';
 import { checkModSources, enchantmentKind } from '@poe2-toolkit/mod-extractor/rolls';
@@ -34,7 +35,6 @@ import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
 import { buildModCatalogue, buildImplicitMods, buildUniqueMods, modSources, withRadiusLines } from './mod-catalogue.mjs';
 import { CACHE_DIR, GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
-import { nameLookups, withStatNames } from './stat-names.mjs';
 import { restampData } from './tree/stamp.mjs';
 
 const TOOLS = fileURLToPath(new URL('./', import.meta.url));
@@ -124,9 +124,18 @@ const uniqueMods = buildUniqueMods(modData);
 const itemModData = Object.fromEntries(
     [...mods.map((mod) => mod.id), ...Object.keys(implicitMods), ...Object.keys(uniqueMods)].map((id) => [id, modData[id]]),
 );
-const { descriptions: statDescriptions, names: statNames } = withStatNames(
-    [await buildModDescriptions(source, itemModData), runes.descriptions],
-    nameLookups((name) => JSON.parse(readFileSync(join(TABLES_DIR, `${name}.json`), 'utf8'))),
+const statDescriptions = [await buildModDescriptions(source, itemModData), runes.descriptions];
+
+// What the values of a stat that picks something by its number stand for, by stat: the server
+// offers them as a unique's options and reads an imported line's value by them.
+const statIndex = statDescriptions.map((set) => statIndexOf(set));
+const withoutMarkup = (name) => name.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1');
+const statNames = Object.fromEntries(
+    [...new Set(Object.values(itemModData).flatMap((mod) => mod.rolls.map((roll) => roll.stat)))].flatMap((stat) => {
+        const names = statValueNames(statIndex, stat);
+
+        return names === null ? [] : [[stat, Object.fromEntries(Object.entries(names).map(([value, name]) => [value, withoutMarkup(name)]))]];
+    }),
 );
 
 // --- mapping JSON (matches the legacy transform.mjs serialization 1:1) --------

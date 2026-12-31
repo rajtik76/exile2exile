@@ -276,7 +276,7 @@ test('a mark goes with its modifier, matched or known as text', () => {
 
     expect(rawInput([marked, text]).explicits).toEqual([
         { id: 'Life1', values: [15], fractured: true },
-        { id: 'text:A line of its own', crafted: true },
+        { text: 'A line of its own', type: 'Suffix', tier: 1, crafted: true },
     ]);
     // One past its range reads as its line, its mark kept.
     expect(

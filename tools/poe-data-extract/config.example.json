@@ -55,40 +55,6 @@
         "Display",
         "TargetItemClasses"
       ]
-    },
-    {
-      "name": "UniqueMagesLegacy",
-      "columns": [
-        "DisplayText"
-      ]
-    },
-    {
-      "name": "PassiveKeystoneList",
-      "columns": [
-        "DisplayText"
-      ]
-    },
-    {
-      "name": "SkillGemsForUniqueStat",
-      "columns": [
-        "Index",
-        "SkillGems"
-      ]
-    },
-    {
-      "name": "AffinityStats",
-      "columns": [
-        "Stat",
-        "AffinityTier"
-      ]
-    },
-    {
-      "name": "Affinities",
-      "columns": [
-        "AffinityTier",
-        "Key",
-        "Id"
-      ]
     }
   ]
 }

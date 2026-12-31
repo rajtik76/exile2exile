@@ -74,15 +74,19 @@ export function treeJewel(
         return null;
     }
 
+    const { baseName, ...shown } = info;
     const icon = itemIcon(item, map[refKey(item.base.type, item.base.id)]);
     const texted = item.stats.filter(({ modId }) => !modId || !mods[modId]);
 
     return {
-        ...info,
+        ...shown,
         // A rare jewel's own name; the toolkit's item has none.
-        name: item.name || info.name,
-        baseType: data.items[info.base]?.name ?? info.base,
-        mods: [...info.mods, ...texted.flatMap(({ text }) => text.split('\n'))],
+        name: item.name || shown.name,
+        baseType: baseName ?? shown.base,
+        mods: [
+            ...shown.mods,
+            ...texted.flatMap(({ text }) => text.split('\n')),
+        ],
         ...(icon ? { icon } : {}),
         item,
     };

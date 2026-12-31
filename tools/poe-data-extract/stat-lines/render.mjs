@@ -11,7 +11,7 @@
 //   out: [["+75 to maximum Life"], ...], null for a mod the descriptions do not word
 
 import { readFileSync } from 'node:fs';
-import { renderRange, statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
+import { renderBlock, renderRange, statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
 import { modLines } from '@poe2-toolkit/tooltip-core';
 
 const [descriptionsPath, tooltipsPath] = process.argv.slice(2);
@@ -28,13 +28,12 @@ const inRadius = (lines, radiusPassives) =>
 process.stdout.write(
     JSON.stringify(
         mods.map(({ stats, rolls, radiusPassives }) => {
-            const { lines, unresolved } = renderRange(
-                index,
-                stats,
-                rolls.map(([min]) => min),
-                rolls.map(([, max]) => max),
-                { descriptionOrder: true },
-            );
+            const mins = rolls.map(([min]) => min);
+            const maxs = rolls.map(([, max]) => max);
+            // A range keeps the number of what a value stands for ("Skills" of 98), a value names it.
+            const { lines, unresolved } = rolls.every(([min, max]) => min === max)
+                ? renderBlock(index, stats, mins, { descriptionOrder: true })
+                : renderRange(index, stats, mins, maxs, { descriptionOrder: true });
 
             if (lines.length === 0) {
                 return unresolved.length > 0 ? null : lines;

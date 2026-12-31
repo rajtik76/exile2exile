@@ -132,7 +132,7 @@ function shownRanges(
     mods: readonly TooltipItemMod[] | undefined,
 ): TooltipItemMod[] | undefined {
     return mods?.map((mod): TooltipItemMod =>
-        typeof mod === 'object' && 'id' in mod ? mod.id : mod,
+        typeof mod === 'object' && !('text' in mod) ? mod.id : mod,
     );
 }
 

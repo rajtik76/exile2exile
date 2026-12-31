@@ -227,7 +227,7 @@ test('a line its definition lacks keeps its mark on a unique', () => {
         );
 
         expect(display.tooltip.explicits).toContainEqual({
-            id: `text:${text}`,
+            text,
             desecrated: true,
         });
     }
@@ -592,7 +592,7 @@ test('what the data does not know is said in the tooltip, not left out', () => {
         { [refKey('unique', known.id)]: known },
         {},
     );
-    const text = drawTooltip(
+    const drawn = drawTooltip(
         {
             kind: 'item',
             ...tooltip,
@@ -600,13 +600,15 @@ test('what the data does not know is said in the tooltip, not left out', () => {
         },
         ITEM_TOOLTIP_DATA,
         known.name,
-    ).sections.flatMap((section) =>
-        section.map((line) => line.map((span) => span.text).join('')),
-    );
+    ).sections.flat();
+    const text = drawn.map((line) => line.map((span) => span.text).join(''));
 
     expect(text).toContain('Unknown mod: GoneMod');
     expect(text).toContain('Unknown augment: Gone Rune');
-    expect(text).toContain('An odd line (!)');
+    // Marked by tooltip-react, which goes by the flag.
+    expect(drawn[text.indexOf('An odd line')]).toContainEqual(
+        expect.objectContaining({ unrecognised: true }),
+    );
 });
 
 test('a tooltip that cannot be drawn says why, after what is known of it', () => {

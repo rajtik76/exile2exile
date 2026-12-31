@@ -7,7 +7,7 @@ namespace App\Pob\GameData;
 /**
  * What the game calls the values of a stat that picks something by its number: the skill of
  * Prism of Belief, the keystone of Flesh Crucible, the legacies of Mageblood, the affinities
- * of Pale Sovereign's Demand (`stat_names.json`, see tools/poe-data-extract/stat-names.mjs).
+ * of Pale Sovereign's Demand (`stat_names.json`, see tools/poe-data-extract/build-data.mjs).
  */
 final class StatNames
 {

@@ -8,11 +8,13 @@ const SCRIPT = join(import.meta.dirname, 'render.mjs');
 
 const DESCRIPTIONS = [
     {
+        names: { specific_skill: { 98: 'Arc' } },
         blocks: [
             { stats: ['regen'], lines: ['# "Regenerate {0} [Life|Life] per second" per_minute_to_per_second 1'], order: 2 },
+            { stats: ['level', 'skill'], lines: ['# "+{0} to Level of all {1} Skills" specific_skill 2'], order: 3 },
             { stats: ['speed'], lines: ['1|# "{0}% increased Speed"', '#|-1 "{0}% reduced Speed" negate 1'], order: 1 },
         ],
-        stats: { regen: 0, speed: 1 },
+        stats: { regen: 0, level: 1, skill: 1, speed: 2 },
     },
 ];
 
@@ -44,6 +46,10 @@ test('words each mod at its rolls, null where nothing describes it', () => {
             { stats: ['hidden'], rolls: [[1, 1]] },
         ]),
     ).toEqual([['6% reduced Speed', 'Regenerate 75.1 Life per second'], ['(5-9)% increased Speed'], null]);
+});
+
+test('names what a value stands for', () => {
+    expect(render([{ stats: ['level', 'skill'], rolls: [[3, 3], [98, 98]] }])).toEqual([['+3 to Level of all Arc Skills']]);
 });
 
 test('says which passives in the radius have the lines, a value as well as a range', () => {
