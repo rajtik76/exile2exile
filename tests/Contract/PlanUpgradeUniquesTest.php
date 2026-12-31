@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\BuildPlan;
 use App\Pob\GameData\GameDataStore;
 use App\Pob\GameData\StatNames;
 use App\Support\Planner\PlanItemRules;
@@ -54,4 +55,45 @@ test('a line keeps the mod it is worded as, whatever the game calls that', funct
     foreach ($ids as $id) {
         expect(PlanItemSchema::canonicalItem(['stats' => [['text' => 'A line', 'wordedAs' => $id]]])['stats'][0]['wordedAs'] ?? null)->toBe($id);
     }
+});
+
+test('a runeforged base is the one whose implicits the item has, none where it has none', function (string $base, array $lines, string $id) {
+    $item = upgradedUnique('Trephina', ['runeforgedBase' => $base, 'stats' => array_map(static fn (string $line): array => ['modId' => null, 'text' => $line, 'values' => []], $lines)]);
+
+    expect(basename((string) $item['runeforgedBase']))->toBe($id);
+})->with([
+    'no line of any' => ['Runemastered Torment Club', [], 'FourOneHandMace13VerisiumUnique6'],
+    'a line of one' => ['Runemastered Torment Club', ['+1.8 metres to Melee Strike Range'], 'FourOneHandMace13VerisiumUnique3'],
+    'the line all of them have' => ['Runemastered Revered Vestments', ['Immune to Curses'], 'FourBodyStrInt11VerisiumUnique3'],
+    'bases that differ in their skill alone' => ['Runemastered Venerable Defender', [], 'FourShieldStrDexUnique1VerisiumUnique1'],
+    'nothing tells' => ['Runemastered Runic Fork', [], 'Runemastered Runic Fork'],
+]);
+
+/** The plan of a client from before the current version: its jewel in the tree by names. */
+function namedPlan(array $overrides = []): array
+{
+    $data = PlanSchema::blank();
+    $data['tabs'] = PlanSchema::baseTabs();
+    $data['sections']['act-1']['items']['slots'] = ['ring1' => ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Two-Stone Ring']]];
+
+    return ['title' => 'Named', ...$data, 'description' => 'From an older tab.', ...$overrides];
+}
+
+test('a plan from a tab that says no version is brought to the current one', function () {
+    $this->post(route('planner.store'), namedPlan())->assertSessionHasNoErrors();
+    $plan = BuildPlan::sole();
+
+    expect($plan->schema_version)->toBe(PlanSchema::CURRENT_VERSION)
+        ->and($plan->data['sections']['act-1']['items']['slots']['ring1']['base']['id'])->toStartWith('Metadata/');
+});
+
+test('a draft no server upgraded is upgraded before it is checked', function () {
+    $keystone = (string) array_search('Blood Magic', new StatNames(new GameDataStore)->of('local_vivisection_random_keystone_index'), true);
+    $plan = namedPlan(['schemaVersion' => 8]);
+    $plan['sections']['act-1']['items']['slots']['helmet'] = ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Gold Circlet']];
+    $plan['sections']['act-1']['tree']['allocation'] = ['allocated' => [], 'jewels' => [28475 => ['name' => 'Flesh Crucible', 'baseType' => 'Ruby', 'item' => ['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => 'Flesh Crucible'], 'picks' => ['keystone' => 'Blood Magic'], 'uniqueMods' => []]]]];
+
+    $this->post(route('planner.store'), $plan)->assertSessionHasNoErrors();
+
+    expect(BuildPlan::sole()->data['sections']['act-1']['tree']['allocation']['jewels'][28475]['item']['picks'])->toBe(['keystone' => $keystone]);
 });

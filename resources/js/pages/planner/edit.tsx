@@ -64,6 +64,7 @@ import {
     fallbackActiveTabId,
     moveTab,
     namedPhaseTab,
+    PLAN_SCHEMA_VERSION,
     removeTab,
     samePhaseTree,
     sectionFor,
@@ -837,7 +838,11 @@ function PlannerEdit({
         // submit time. The edit is authorised by the unlocked session (never a token in
         // the body), so nothing secret rides along. The patch the editor loaded with
         // lets the server refuse a save made on data whose era has since moved on.
-        form.transform(() => ({ ...data, gamePatch }));
+        form.transform(() => ({
+            schemaVersion: PLAN_SCHEMA_VERSION,
+            ...data,
+            gamePatch,
+        }));
 
         // On a successful save the server copy is now authoritative, so drop the
         // draft. For a new plan this clears the shared "new" draft before the
@@ -878,7 +883,12 @@ function PlannerEdit({
         <PobExportTool
             source={{
                 url: planner.export.url(),
-                body: { ...data, gamePatch, phase: activeTabId },
+                body: {
+                    schemaVersion: PLAN_SCHEMA_VERSION,
+                    ...data,
+                    gamePatch,
+                    phase: activeTabId,
+                },
             }}
             hasPhases={mode === 'phases'}
             isEmpty={!hasPlannedContent(data)}

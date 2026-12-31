@@ -88,7 +88,7 @@ final class TreeJewels
 
     /**
      * A jewel saved before bases had ids, which has their names alone, its item too, by the
-     * ids; any other as it is.
+     * ids of the live data; any other as it is. A plan's are upgraded with it, by those of its era.
      *
      * @param  array<array-key, mixed>  $jewel
      * @return array<array-key, mixed>
@@ -100,10 +100,7 @@ final class TreeJewels
         }
 
         $icons = app(IconResolver::class);
-        $jewel += array_filter(['base' => $icons->baseShown($jewel['baseType'], [])['id']]);
 
-        return is_array($jewel['item'] ?? null)
-            ? ['item' => new UpgradeV8ToV9($icons)->item($jewel['item'], $icons)] + $jewel
-            : $jewel;
+        return new UpgradeV8ToV9($icons)->treeJewel($jewel, $icons);
     }
 }

@@ -19,6 +19,7 @@ use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PlanTabs;
 use App\Support\Planner\SkillSource;
+use App\Support\Planner\Upgrades\PlanUpgrades;
 use App\Tree\OffHandRules;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeJewelRules;
@@ -67,9 +68,19 @@ abstract class PlanRequest extends FormRequest
             return;
         }
 
+        $sections = self::withConfigAsSent($sections, $this->isJson() ? json_decode($this->getContent(), true)['sections'] ?? [] : []);
+
+        $this->merge(['sections' => self::fitted($sections)]);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $sections
+     * @return array<array-key, mixed>
+     */
+    private static function fitted(array $sections): array
+    {
         $itemRules = app(PlanItemRules::class);
         $jewelRules = app(TreeJewelRules::class);
-        $sections = self::withConfigAsSent($sections, $this->isJson() ? json_decode($this->getContent(), true)['sections'] ?? [] : []);
 
         foreach ($sections as $sectionKey => $section) {
             $slots = is_array($section) ? ($section['items']['slots'] ?? null) : null;
@@ -86,7 +97,38 @@ abstract class PlanRequest extends FormRequest
             }
         }
 
-        $this->merge(['sections' => $sections]);
+        return $sections;
+    }
+
+    /**
+     * Bring a plan of an older version to the current one before its items are checked: the
+     * rules read the current shape alone. Only for a plan that keeps to {@see contentRules}.
+     */
+    private function upgradePlan(): void
+    {
+        $version = (int) ($this->input('schemaVersion') ?? PlanSchema::UNSAID_VERSION);
+
+        if ($version >= PlanSchema::CURRENT_VERSION) {
+            return;
+        }
+
+        $plan = PlanUpgrades::apply($this->content(), $version);
+
+        $this->merge([...$plan, 'sections' => self::fitted($plan['sections']), 'schemaVersion' => PlanSchema::CURRENT_VERSION]);
+    }
+
+    /**
+     * @return array{description: string, mode: string, build: array<array-key, mixed>, tabs: array<array-key, mixed>, sections: array<array-key, mixed>}
+     */
+    private function content(): array
+    {
+        return [
+            'description' => (string) $this->input('description', ''),
+            'mode' => (string) $this->input('mode'),
+            'build' => is_array($this->input('build')) ? $this->input('build') : [],
+            'tabs' => is_array($this->input('tabs')) ? $this->input('tabs') : [],
+            'sections' => is_array($this->input('sections')) ? $this->input('sections') : [],
+        ];
     }
 
     /**
@@ -106,7 +148,7 @@ abstract class PlanRequest extends FormRequest
             // The import the plan was made from, by the id the import answered with.
             'importId' => ['nullable', 'string', 'max:64'],
 
-            // The version of the draft the plan comes from, where that is an older one.
+            // The version of the plan's shape; without one it is from a tab opened before version 9.
             'schemaVersion' => ['nullable', 'integer', 'between:'.PlanSchema::FIRST_DRAFT_VERSION.','.PlanSchema::CURRENT_VERSION],
 
             ...self::contentRules(),
@@ -248,6 +290,8 @@ abstract class PlanRequest extends FormRequest
                 if ($validation->errors()->isNotEmpty()) {
                     return;
                 }
+
+                $this->upgradePlan();
 
                 $error = PlanSchema::tabsError($this->input('tabs'));
 
@@ -428,15 +472,7 @@ abstract class PlanRequest extends FormRequest
      */
     public function planData(): array
     {
-        $canonical = PlanSchema::normalize([
-            'description' => (string) $this->input('description', ''),
-            'mode' => (string) $this->input('mode'),
-            'build' => is_array($this->input('build')) ? $this->input('build') : [],
-            'tabs' => is_array($this->input('tabs')) ? $this->input('tabs') : [],
-            'sections' => is_array($this->input('sections')) ? $this->input('sections') : [],
-        ], (int) ($this->input('schemaVersion') ?? PlanSchema::CURRENT_VERSION));
-
-        return self::clampDefenceProps($canonical, app(IconResolver::class));
+        return self::clampDefenceProps(PlanSchema::canonicalize($this->content()), app(IconResolver::class));
     }
 
     /**

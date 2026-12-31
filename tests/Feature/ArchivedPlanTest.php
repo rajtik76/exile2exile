@@ -461,3 +461,22 @@ test('converting a guide keeps a unique tree jewel within its live rolls, its te
         ->and($jewel['mods'])->toBe(['+90 to maximum Life', 'A line of its own'])
         ->and($report['changed'])->toHaveCount(1);
 });
+
+test('a jewel in the tree of an archived guide goes by the ids of its own era', function () {
+    $plan = archivedEraPlan();
+    $archive = config()->string('poe.data.releases_root').'/archive/4.4.3.1/resources/poe2/ggpk';
+    $ruby = ['itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['default']];
+    $disk = Storage::disk('game-data');
+    // The live data goes by the game's ids, the archive by names.
+    $disk->put('resources/poe2/ggpk/items.json', (string) json_encode([...$disk->json('resources/poe2/ggpk/items.json'), 'Metadata/Items/Jewels/JewelStr' => [...$ruby, 'name' => 'Ruby']]));
+    File::put("{$archive}/items.json", (string) json_encode([...File::json("{$archive}/items.json"), 'Ruby' => $ruby]));
+
+    $data = $plan->data;
+    $data['sections']['act-1']['tree']['allocation'] = ['allocated' => [700], 'jewels' => [700 => ['name' => 'Old Jewel', 'baseType' => 'Ruby', 'item' => ['rarity' => 'magic', 'base' => ['type' => 'base', 'id' => 'Ruby']]]]];
+    $plan->update(['data' => $data, 'schema_version' => 8]);
+
+    $shown = $this->get(route('planner.show', $plan))->assertOk()->viewData('page')['props']['plan'];
+
+    expect($shown['sections']['act-1']['tree']['allocation']['jewels'][700])->toMatchArray(['base' => 'Ruby', 'baseType' => 'Ruby'])
+        ->and($shown['sections']['act-1']['tree']['allocation']['jewels'][700]['item']['base']['id'])->toBe('Ruby');
+});

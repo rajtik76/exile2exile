@@ -75,12 +75,27 @@ final readonly class UpgradeV8ToV9 implements PlanUpgrade
         }
 
         foreach (is_array($section['tree']['allocation']['jewels'] ?? null) ? $section['tree']['allocation']['jewels'] : [] as $node => $jewel) {
-            if (is_array($jewel['item'] ?? null)) {
-                $section['tree']['allocation']['jewels'][$node]['item'] = $this->item($jewel['item'], $icons);
+            if (is_array($jewel)) {
+                $section['tree']['allocation']['jewels'][$node] = $this->treeJewel($jewel, $icons);
             }
         }
 
         return $section;
+    }
+
+    /**
+     * A jewel in the tree with the id of its base beside the name, and its item by the ids.
+     *
+     * @param  array<array-key, mixed>  $jewel
+     * @return array<array-key, mixed>
+     */
+    public function treeJewel(array $jewel, IconResolver $icons): array
+    {
+        if (! isset($jewel['base']) && is_string($jewel['baseType'] ?? null)) {
+            $jewel += array_filter(['base' => $icons->baseShown($jewel['baseType'], [])['id']]);
+        }
+
+        return is_array($jewel['item'] ?? null) ? ['item' => $this->item($jewel['item'], $icons)] + $jewel : $jewel;
     }
 
     /**
@@ -101,10 +116,12 @@ final readonly class UpgradeV8ToV9 implements PlanUpgrade
 
         unset($item['baseVariant']);
 
-        // The bases a unique turned into; those of one name differ in the lines they give it.
+        // The bases a unique turned into; those of one name differ in the lines they give it. Where
+        // the item's do not tell them apart, one that would add lines it lacks is not guessed: the name stays.
         foreach (['wornAs', 'runeforgedBase'] as $key) {
             if (is_string($item[$key] ?? null)) {
-                $item[$key] = $icons->baseShown($item[$key], $lines, isUnique: true)['id'] ?? $item[$key];
+                ['id' => $shown, 'certain' => $isCertain] = $icons->baseShown($item[$key], $lines, isUnique: true);
+                $item[$key] = $shown !== null && ($isCertain || $icons->implicitsMissing($shown, $lines) === 0) ? $shown : $item[$key];
             }
         }
 

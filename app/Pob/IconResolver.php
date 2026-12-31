@@ -785,7 +785,9 @@ final readonly class IconResolver
      * Which of the bases of a name an item is on: the one its text names by id, else the one
      * its implicit lines show (its implicits' lines, the skill its "Grants Skill" line names).
      * One only a unique is on is it for a unique alone. `certain` is false where several fit
-     * alike, and `id` is then the first of them; `id` is null for a name no base has.
+     * alike, and `id` is then the first of them; `id` is null for a name no base has. Of a
+     * unique's that fit alike it is the one with the fewest implicits the lines lack, and those
+     * with the same implicits and skills are as good as one.
      *
      * @param  list<string>  $lines
      * @param  ?string  $id  the base the item's text names
@@ -809,9 +811,35 @@ final readonly class IconResolver
         $fitting = $requirements === null ? [] : array_values(array_filter($bases, fn (string $base): bool => $this->items->requirements($base) === $requirements));
         $bases = $fitting === [] ? $bases : $fitting;
         $scores = array_map(fn (string $base): int => $this->linesShown($base, $lines), $bases);
-        $best = array_keys($scores, max($scores), true);
+        $best = array_map(static fn (int $index): string => $bases[$index], array_keys($scores, max($scores), true));
 
-        return ['id' => $bases[$best[0]], 'certain' => count($best) === 1 || ! $this->sharesName($bases[$best[0]])];
+        if ($isUnique && count($best) > 1) {
+            $missing = array_map(fn (string $base): int => $this->implicitsMissing($base, $lines), $best);
+            $best = array_map(static fn (int $index): string => $best[$index], array_keys($missing, min($missing), true));
+            $given = array_unique(array_map(fn (string $base): string => (string) json_encode([$this->implicitLines($base), array_column($this->grantedSkills($base), 'name')]), $best));
+            $best = count($given) === 1 ? [$best[0]] : $best;
+        }
+
+        return ['id' => $best[0], 'certain' => count($best) === 1 || ! $this->sharesName($best[0])];
+    }
+
+    /** @return list<string> */
+    private function implicitLines(string $base): array
+    {
+        return array_merge([], ...array_column(array_values($this->items->implicitMods($base)), 'stats'));
+    }
+
+    /**
+     * How many of the base's own implicit lines are not among an item's.
+     *
+     * @param  list<string>  $lines
+     */
+    public function implicitsMissing(string $base, array $lines): int
+    {
+        return count(array_filter(
+            array_map(UniqueModLine::parse(...), $this->implicitLines($base)),
+            static fn (UniqueModLine $template): bool => ! array_any($lines, static fn (string $line): bool => $template->matchConcrete($line) !== null),
+        ));
     }
 
     /**
@@ -821,7 +849,7 @@ final readonly class IconResolver
      */
     private function linesShown(string $base, array $lines): int
     {
-        $templates = array_map(UniqueModLine::parse(...), array_merge([], ...array_column(array_values($this->items->implicitMods($base)), 'stats')));
+        $templates = array_map(UniqueModLine::parse(...), $this->implicitLines($base));
         $skills = array_column($this->grantedSkills($base), 'name');
 
         return count(array_filter($lines, static function (string $line) use ($templates, $skills): bool {

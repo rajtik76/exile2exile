@@ -35,6 +35,9 @@ final class PlanSchema
     /** The version of a browser's draft written before drafts said theirs. */
     public const int FIRST_DRAFT_VERSION = 7;
 
+    /** The version of a plan sent without one: tabs opened before version 9 say only an older one. */
+    public const int UNSAID_VERSION = 8;
+
     /** The version from which a unique's mods are stored by its definition (see {@see UpgradeV4ToV5}). */
     public const int UNIQUE_DEFINITIONS_VERSION = 5;
 
