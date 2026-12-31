@@ -273,7 +273,7 @@ export function CursorTooltip({
             // than the screen on mobile regardless of the max-w cap below.
             // z-[220] keeps it over the planner's modal dialogs (Overlay, z-[200])
             // and their pickers (z-[210]): a socketed rune hovered in the slot editor.
-            className={`fixed z-[220] w-max max-w-[min(32rem,88vw)] min-w-[min(26rem,88vw)] ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+            className={`tooltip-popup fixed z-[220] w-max max-w-[min(calc(32rem*var(--poe2-tooltip-scale,1)),88vw)] min-w-[min(calc(26rem*var(--poe2-tooltip-scale,1)),88vw)] ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={{ left, top }}
         >
             <ErrorBoundary

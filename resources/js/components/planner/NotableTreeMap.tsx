@@ -19,9 +19,15 @@ const KEYSTONE_ACCENT = '#e7a23a';
 /** Wireframe ink for the tree shape - a muted blue-grey that reads on the dark tooltip. */
 const WIRE = '#8a93a8';
 
-/** Fixed pixel size of the mini-map window. */
+/** Pixel size of the mini-map window in a tooltip of the normal size. */
 const MAP_WIDTH = 380;
 const MAP_HEIGHT = 240;
+
+/** The window as drawn: it grows with the tooltip above it. */
+const MAP_SIZE = {
+    width: `calc(${MAP_WIDTH}px * var(--poe2-tooltip-scale, 1))`,
+    height: `calc(${MAP_HEIGHT}px * var(--poe2-tooltip-scale, 1))`,
+};
 
 /** Node kinds drawn on the main tree - the structural ones. Centres, masteries and jewel sockets are dropped. */
 const DRAWN_KINDS = new Set(['normal', 'notable', 'keystone', 'attribute']);
@@ -260,7 +266,7 @@ function NotableTreeMap({
         return (
             <div
                 className="animate-pulse rounded-[var(--pl-radius)] bg-[var(--pl-panel-2)]"
-                style={{ width: MAP_WIDTH, height: MAP_HEIGHT }}
+                style={MAP_SIZE}
             />
         );
     }
@@ -289,8 +295,8 @@ function NotableTreeMap({
         <svg
             viewBox={viewBox}
             preserveAspectRatio="xMidYMid meet"
-            className="block max-w-full"
-            style={{ width: MAP_WIDTH, height: MAP_HEIGHT }}
+            className="mx-auto block max-w-full"
+            style={MAP_SIZE}
             role="img"
             aria-label={`${name} location on the passive tree`}
         >

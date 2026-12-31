@@ -266,7 +266,10 @@ export function NodeTooltip({
     // page - even after clampPos above pins it flush to the left edge.
     // Falls back to a viewport-relative cap for the one frame before the
     // stage is measured (width === 0); invisible either way (see opacity).
-    const maxWidth = width > 0 ? Math.min(672, width * 0.92) : undefined;
+    const maxWidth =
+        width > 0
+            ? `min(calc(672px * var(--poe2-tooltip-scale, 1)), ${width * 0.92}px)`
+            : undefined;
 
     // Keyword links need the pointer: a picker's anchored tooltip, a held one and
     // a tapped one take it, the cursor-following one lets it through to the tree.
@@ -375,7 +378,7 @@ export function NodeTooltip({
     return (
         <div
             ref={tipRef}
-            className={`absolute z-20 w-max max-w-[92vw] transition-opacity duration-75 ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+            className={`tooltip-popup absolute z-20 w-max max-w-[92vw] transition-opacity duration-75 ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={style}
             // The stage's own pointer-up reads a press that missed every node as
             // a tap into empty space and drops the tooltip; a tap on it is not one.

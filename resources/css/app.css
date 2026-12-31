@@ -1362,7 +1362,7 @@
     min-width: min-content;
 }
 .game-tooltip:is([data-frame='notable'], [data-frame='keystone']) {
-    --poe2-tooltip-title-size: 20px;
+    --poe2-tooltip-title-size: 1.43em;
 }
 .game-tooltip .poe2-tooltip {
     --poe2-tooltip-title-size: 1.2em;
@@ -1401,7 +1401,14 @@
         --poe2-tooltip-font-size: 16px;
     }
     .game-tooltip:is([data-frame='notable'], [data-frame='keystone']) {
-        --poe2-tooltip-title-size: 26px;
+        --poe2-tooltip-title-size: 1.625em;
+    }
+}
+/* The game's text is small on a desktop screen. lib/fitTooltips.ts makes a tooltip that would
+   not fit the window's height smaller again. */
+@media (width >= 40rem) and (pointer: fine) {
+    body {
+        --poe2-tooltip-scale: 1.5;
     }
 }
 
