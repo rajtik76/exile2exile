@@ -49,7 +49,12 @@ test('words each mod at its rolls, null where nothing describes it', () => {
 });
 
 test('names what a value stands for', () => {
-    expect(render([{ stats: ['level', 'skill'], rolls: [[3, 3], [98, 98]] }])).toEqual([['+3 to Level of all Arc Skills']]);
+    expect(
+        render([
+            { stats: ['level', 'skill'], rolls: [[3, 3], [98, 98]] },
+            { stats: ['level', 'skill'], rolls: [[1, 3], [98, 98]] },
+        ]),
+    ).toEqual([['+3 to Level of all Arc Skills'], ['+(1-3) to Level of all Arc Skills']]);
 });
 
 test('says which passives in the radius have the lines, a value as well as a range', () => {
