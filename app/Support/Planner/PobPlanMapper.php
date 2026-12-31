@@ -588,6 +588,11 @@ final class PobPlanMapper
             && $this->icons->isOtherBaseOf($shownBase, $this->icons->itemBase(['base' => $base, 'picks' => $picks]), $this->shownBase($item)['certain']) ? $shownBase : null;
         $onBase = $wornAs ?? ($base !== null && $base['type'] === 'unique' ? $runeforged($selected($this->icons->uniqueDefinition($base['id']))) : null);
         $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id'], $onBase) : null;
+
+        if ($onBase !== null && ! $this->shownBase($item)['certain']) {
+            $this->recordDropped($slotKey, [self::unsureBase($item->baseType)]);
+        }
+
         $vaalLines = $definition !== null && $this->icons->takesVaalMods($base['id']) ? $item->vaalLines : [];
         $uniqueRecords = $definition === null ? [] : [...$this->icons->uniqueModRecords($definition), ...($vaalLines === [] ? [] : $this->icons->vaalMods($wornAs !== null))];
         $raised = $this->magnitudes($item, $uniqueRecords);
@@ -715,10 +720,16 @@ final class PobPlanMapper
         }
 
         if (! $this->shownBase($item)['certain']) {
-            $this->recordDropped($slotKey, ["{$item->baseType}: which of the bases of this name it is"]);
+            $this->recordDropped($slotKey, [self::unsureBase($item->baseType)]);
         }
 
         return ['type' => 'base', 'id' => $base];
+    }
+
+    /** What the import tells of an item whose text fits several bases of its name. */
+    public static function unsureBase(string $name): string
+    {
+        return "{$name}: which of the bases of this name it is";
     }
 
     /** The id of the base an item is on, null for a name no base has. */

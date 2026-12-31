@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { useMods } from '@/components/planner/ModsContext';
 import { useReferences } from '@/components/planner/ReferencesContext';
 import Button from '@/components/ui/button';
@@ -29,6 +30,8 @@ import type { ItemPlan } from '@/types/planner';
 interface PastedItem {
     item: ItemPlan;
     dropped: string[];
+    /** The name of its base, where several bases of that name fit its text. */
+    unsureBase: string | null;
     /** Its enchantments' lines: one the data lacks stays on it as text. */
     enchantLines: string[];
     /** The lines of its unique the data has no mod of, as rolled: text on it too. */
@@ -133,6 +136,12 @@ export default function GameItemPaste({
             setErrors(messages);
 
             return;
+        }
+
+        if (pasted.unsureBase) {
+            toast.info(
+                `Several bases are named "${pasted.unsureBase}" and the text fits more than one. Check the base of the item.`,
+            );
         }
 
         onPasted(item);

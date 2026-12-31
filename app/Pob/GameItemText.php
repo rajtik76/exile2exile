@@ -138,7 +138,8 @@ final readonly class GameItemText
         // The advanced form gives the rolls: a header over each modifier, or a range after its value.
         $showsRaised = ! array_any($lines, static fn (string $line): bool => str_starts_with($line, '{ ') || preg_match('/\d\(-?[\d.]+--?[\d.]+\)/', $line) === 1);
 
-        $base = $this->icons->baseShown($baseType, $implicits, isUnique: $rarity === 'UNIQUE')['id'];
+        $requirements = BaseRequirements::of(self::meta($lines, 'Requires:'));
+        $base = $this->icons->baseShown($baseType, $implicits, requirements: $requirements, isUnique: $rarity === 'UNIQUE')['id'];
 
         return new EquippedItem(
             slot: '',
@@ -162,6 +163,7 @@ final readonly class GameItemText
             mirrored: in_array('Mirrored', $lines, true),
             qualityKind: ($quality[1] ?? 'Quality') === 'Quality' ? null : $quality[1],
             marks: $marks,
+            baseRequirements: $requirements,
             magnitudesApplied: $showsRaised,
             lineTags: $lineTags,
             vaalLines: $vaalLines,

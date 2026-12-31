@@ -622,7 +622,7 @@ final class PobImport implements BuildDecoder
         // PoB raises the lines of an item it knows the rolls of itself.
         $showsRaised = ! in_array('Crafted: true', $lines, true) && ! array_any($modLines, static fn (string $line): bool => str_contains($line, '{range:'));
 
-        $baseRequirements = $this->baseRequirements($lines);
+        $baseRequirements = BaseRequirements::of($this->textMeta($lines, 'Requires:'));
         $base = $this->icons()->baseShown($baseType, array_slice($mods, 0, max(0, $implicitsCount)), $baseId, $baseRequirements, $rarity === 'UNIQUE')['id'];
         $requirements = $this->icons()->itemRequirements($base);
 
@@ -695,25 +695,6 @@ final class PobImport implements BuildDecoder
         }
 
         return $ofSelected;
-    }
-
-    /**
-     * What the item's base requires, from a line as the game writes it: "Requires: Level 65, 61 Dex".
-     *
-     * @param  list<string>  $lines
-     * @return array{str: int, dex: int, int: int}|null
-     */
-    private function baseRequirements(array $lines): ?array
-    {
-        $line = $this->textMeta($lines, 'Requires:');
-
-        if ($line === null) {
-            return null;
-        }
-
-        $of = static fn (string $attribute): int => preg_match("/(\d+) {$attribute}\b/", $line, $match) === 1 ? (int) $match[1] : 0;
-
-        return ['str' => $of('Str'), 'dex' => $of('Dex'), 'int' => $of('Int')];
     }
 
     /**

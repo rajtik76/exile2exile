@@ -289,3 +289,30 @@ it('reads the modifier behind a line Path of Building has as text, and keeps one
         ->and(array_column($response->json('item.uniqueMods'), 'values', 'id'))->toHaveKey('UniqueDexterity50', [12])
         ->and($response->json('uniqueLines'))->toBe([]);
 });
+
+it('takes the base whose requirements the item shows, of several that share a name', function () {
+    $paste = fn (string $requires): TestResponse => pasteItem(implode("\n", [
+        'Item Class: Boots',
+        'Rarity: Rare',
+        'Gale Stride',
+        'Studded Boots',
+        '--------',
+        "Requires: {$requires}",
+        '--------',
+        'Item Level: 80',
+        '--------',
+        '+40 to maximum Life',
+    ]), 'boots')->assertOk()->assertJsonPath('dropped', []);
+
+    $ids = array_map(fn (string $requires): string => $paste($requires)->json('item.base.id'), ['Level 65, 72 Dex', 'Level 33, 39 Dex']);
+    $icons = app(IconResolver::class);
+
+    expect(array_map(fn (string $id): int => $icons->itemRequirements($id)['dex'], $ids))->toBe([72, 39]);
+});
+
+it('takes an item its text does not tell the base of, and says so', function () {
+    pasteItem(implode("\n", ['Item Class: Boots', 'Rarity: Rare', 'Gale Stride', 'Studded Boots', '--------', 'Item Level: 80', '--------', '+40 to maximum Life']), 'boots')
+        ->assertOk()
+        ->assertJsonPath('dropped', [])
+        ->assertJsonPath('unsureBase', 'Studded Boots');
+});

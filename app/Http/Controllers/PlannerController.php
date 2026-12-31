@@ -193,10 +193,14 @@ class PlannerController extends Controller
         }
 
         $runeLines = $parser->runeLines($validated['text']);
+        $dropped = $mapper->droppedMods()[$validated['slot']] ?? [];
+        $unsureBase = PobPlanMapper::unsureBase($equipped->baseType);
 
         return response()->json([
             'item' => $item,
-            'dropped' => $mapper->droppedMods()[$validated['slot']] ?? [],
+            'dropped' => array_values(array_diff($dropped, [$unsureBase])),
+            // Several bases of its name fit its text: the editor takes it and says so.
+            'unsureBase' => in_array($unsureBase, $dropped, true) ? $equipped->baseType : null,
             // What was put on it over its own mods: one the data lacks stays as text.
             'enchantLines' => $equipped->enchants,
             // The rolls of its unique's lines no mod has, which stay as text too.
