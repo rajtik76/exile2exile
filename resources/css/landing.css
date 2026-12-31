@@ -90,73 +90,66 @@
     .hero {
         position: relative;
         isolation: isolate;
-        display: flex;
-        flex-direction: column;
-        min-height: max(
-            620px,
-            calc(100svh - var(--masthead-h) - var(--strip-h) - 4px)
-        );
+        display: grid;
+        align-items: center;
+        height: 740px;
         overflow: hidden;
+        background: #05080c;
     }
-    .hero-art {
-        position: absolute;
-        inset: 0;
-        z-index: -2;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        object-position: center top;
-    }
-    .hero::after {
-        content: '';
+    /* Else its empty box takes a row of the grid, and the words are not in the middle. */
+    .hero picture {
         position: absolute;
         inset: 0;
         z-index: -1;
-        background:
-            radial-gradient(ellipse 40% 26% at 50% 27%, #05080c8c, transparent),
-            linear-gradient(transparent 45%, #05080c80 72%, #05080c 100%);
     }
-    .title {
-        position: relative;
-        margin: auto;
-        padding: 5vh 20px 2vh;
-        text-align: center;
-    }
-    .title .name {
-        display: block;
-        font-size: clamp(50px, min(7.6vw, 14vh), 110px);
-        line-height: 1;
-        letter-spacing: -0.012em;
-        word-spacing: -0.1em;
-        background: linear-gradient(#fff8ec 25%, #d8c5a8 85%);
-        background-clip: text;
-        color: transparent;
-        filter: drop-shadow(0 3px 10px #000);
-        padding-bottom: 0.12em;
-    }
-    .title .tagline {
-        display: block;
-        font-style: italic;
-        font-size: clamp(20px, min(2vw, 3.6vh), 38px);
-        text-shadow: 0 2px 6px #000;
-        text-wrap: balance;
-    }
-    /* Hangs under the tagline, out of the flow: it comes after the page has loaded. */
-    .news-line {
+    .hero-art {
         position: absolute;
-        top: 100%;
-        left: 50%;
-        translate: -50%;
+        inset: 0 auto auto 0;
+        width: 1440px;
+        max-width: none;
+        height: 740px;
+    }
+    .words {
+        width: 480px;
+        margin-left: var(--gutter);
+        text-shadow: 0 2px 12px #000;
+    }
+    .words h1 {
+        font-size: 104px;
+        line-height: 0.92;
+        letter-spacing: -0.012em;
+    }
+    .kicker {
+        display: block;
+        margin-bottom: 14px;
+        font: 30px/1 'Fontin SmallCaps';
+        letter-spacing: normal;
+        color: var(--color-ember-300);
+    }
+    .words p {
+        margin-top: 26px;
+        font-size: 23px;
+        line-height: 1.4;
+        color: var(--bone);
+    }
+    .words .links {
+        gap: 14px 26px;
+        margin-top: 30px;
+    }
+    /* Keeps the room of the notice, which comes only after the page has loaded. */
+    .news-slot {
+        min-height: 48px;
+        margin-top: 34px;
+    }
+    .news-line {
         display: flex;
         align-items: center;
         width: max-content;
-        padding-inline: 34px 26px;
+        padding-right: 8px;
         background:
             var(--rule-pewter) top / 100% 1px no-repeat,
-            var(--rule-pewter) bottom / 100% 1px no-repeat,
-            linear-gradient(90deg, transparent, #05080ccc 20% 80%, transparent);
-        font-size: clamp(18px, 1.4vw, 24px);
-        white-space: nowrap;
+            var(--rule-pewter) bottom / 100% 1px no-repeat;
+        font-size: 19px;
         animation: news-in 0.5s ease-out;
     }
     .news-line a {
@@ -179,6 +172,7 @@
     }
     .news-line button {
         display: grid;
+        flex: none;
         place-items: center;
         width: 36px;
         height: 36px;
@@ -187,140 +181,6 @@
     }
     .news-line button:hover {
         color: #ffba86;
-    }
-    .tools {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        width: min(88%, 1360px);
-        margin: 0 auto;
-        padding-bottom: clamp(24px, 4vh, 56px);
-    }
-    .tool {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        padding: 0 12px 18px;
-        text-shadow: 0 2px 5px #000;
-    }
-    .tool + .tool::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 22%;
-        bottom: 8%;
-        width: 1px;
-        background: linear-gradient(transparent, #cbb99f, transparent);
-    }
-    .icon {
-        position: relative;
-        width: clamp(130px, min(17vw, 31vh), 230px);
-        aspect-ratio: 1;
-    }
-    .icon img {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        transition: opacity 0.45s ease;
-        filter: drop-shadow(0 6px 10px #000c);
-    }
-    .icon::before {
-        content: '';
-        position: absolute;
-        inset: 2%;
-        border-radius: 50%;
-        background: radial-gradient(closest-side, var(--glow), transparent);
-        opacity: 0;
-        transition: opacity 0.45s ease;
-    }
-    .icon .lit {
-        opacity: 0;
-        filter: drop-shadow(0 0 16px var(--glow));
-    }
-    .tool:is(:hover, :focus-visible) .lit,
-    .tool:is(:hover, :focus-visible) .icon::before {
-        opacity: 1;
-    }
-    .tool:is(:hover, :focus-visible) .rest {
-        opacity: 0;
-    }
-    .tree {
-        --glow: #ffcf5e4d;
-    }
-    .swords {
-        --glow: #ff6a1f73;
-    }
-    .bell {
-        --glow: #58b4ff73;
-    }
-    .tool strong {
-        font-weight: 400;
-        font-size: clamp(24px, 2.3vw, 42px);
-        line-height: 1.15;
-    }
-    .tool span {
-        margin-top: 0.25em;
-        font-size: clamp(16px, 1.2vw, 21px);
-        color: var(--slate);
-    }
-    .tool::after {
-        content: '';
-        position: absolute;
-        bottom: 0;
-        width: 62%;
-        height: 3px;
-        background: radial-gradient(
-            closest-side,
-            #ffe0bd,
-            #ff6a00 25%,
-            transparent
-        );
-        opacity: 0;
-        transition: opacity 0.45s ease;
-    }
-    .tool:is(:hover, :focus-visible)::after {
-        opacity: 1;
-    }
-
-    /* the tree lights up like a planned passive tree: paths run from the trunk, nodes pop at their ends */
-    .graph {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        overflow: visible;
-        transition: opacity 0.35s ease;
-    }
-    .graph path {
-        fill: none;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        stroke-dasharray: 1;
-    }
-    .graph .halo path {
-        stroke: #ff9d1f;
-        stroke-width: 18;
-        opacity: 0.4;
-    }
-    .graph .path path {
-        stroke: #ffdf94;
-        stroke-width: 7;
-    }
-    .graph .node {
-        transform-box: fill-box;
-        transform-origin: center;
-    }
-    .tool:is(:hover, :focus-visible) .graph {
-        opacity: 1;
-    }
-    .tool:is(:hover, :focus-visible) .graph path {
-        animation: landing-run var(--d) linear calc(var(--t) + 0.15s) backwards;
-    }
-    .tool:is(:hover, :focus-visible) .graph .node {
-        animation: landing-pop 0.3s ease-out calc(var(--t) + 0.15s) backwards;
     }
 
     /* shared section type */
@@ -354,94 +214,103 @@
     .text-link:hover {
         color: #ffba86;
     }
-    .cta {
-        position: relative;
-        isolation: isolate;
-        display: inline-grid;
-        place-items: center;
-        min-height: 60px;
-        padding: 0.3em 1.5em;
-        font-size: clamp(20px, 1.5vw, 26px);
-        text-shadow: 0 2px 3px #371204;
-        clip-path: polygon(
-            13px 2px,
-            calc(100% - 13px) 2px,
-            calc(100% - 2px) 13px,
-            calc(100% - 2px) calc(100% - 13px),
-            calc(100% - 13px) calc(100% - 2px),
-            13px calc(100% - 2px),
-            2px calc(100% - 13px),
-            2px 13px
-        );
-    }
-    .cta::before,
-    .cta::after {
-        content: '';
-        position: absolute;
-        z-index: -1;
-    }
-    .cta::before {
-        inset: 6px;
-        background:
-            linear-gradient(#ff6a0036, #49130070),
-            url('../images/landing/cta-fill.webp') 0 0 / 29px 33px;
-    }
-    .cta::after {
-        inset: 0;
-        border: 15px solid transparent;
-        border-image: url('../images/landing/cta-frame.webp') 40 stretch;
-    }
-    /* The plate's clip-path cuts off anything drawn outside it. */
-    .cta:focus-visible {
-        outline-offset: -6px;
-    }
-    .cta:hover {
-        filter: brightness(1.18);
-    }
-
     /* A section's painted backdrop, loaded as the section nears the viewport. */
     .backdrop img {
         width: 100%;
         height: 100%;
         object-fit: cover;
     }
-    .loot .backdrop img {
-        filter: brightness(0.67);
-    }
     .free .backdrop img {
         object-position: 62% center;
     }
 
-    /* loot filter: the drops lie on the game's own ground */
+    /* loot filter: one ground, cut by the hero's diagonal */
     .loot {
-        position: relative;
-        isolation: isolate;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-        align-items: center;
-        gap: min(4vw, 58px);
-        padding: clamp(64px, 7vw, 101px) var(--gutter);
-        overflow: hidden;
+        padding-top: clamp(64px, 6.5vw, 92px);
     }
-    .loot .backdrop {
-        position: absolute;
-        inset: 0 0 0 34%;
-        z-index: -1;
-        mask-image:
-            linear-gradient(90deg, transparent, #000 38%),
-            linear-gradient(transparent, #000 14%, #000 86%, transparent);
-        mask-composite: intersect;
+    .loot .copy,
+    .toolkit .copy {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 20px min(4vw, 58px);
+    }
+    .loot .copy {
+        padding-inline: var(--gutter);
+    }
+    .loot .copy p,
+    .toolkit .copy p {
+        margin-top: 0;
+    }
+    .loot .facts {
+        margin-top: 12px;
     }
     .drops {
+        --cut-top: 67.4%;
+        --cut-bottom: 32.6%;
         position: relative;
-        height: clamp(400px, 33vw, 475px);
+        height: 560px;
+        margin-top: 44px;
+        overflow: hidden;
+    }
+    .ground,
+    .side,
+    .cut {
+        position: absolute;
+        inset: 0;
+    }
+    .ground img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 62%;
+    }
+    .side.off {
+        background: #05080c8c;
+        clip-path: polygon(
+            0 0,
+            var(--cut-top) 0,
+            var(--cut-bottom) 100%,
+            0 100%
+        );
+    }
+    .side.on {
+        background: #05080c4d;
+        clip-path: polygon(
+            var(--cut-top) 0,
+            100% 0,
+            100% 100%,
+            var(--cut-bottom) 100%
+        );
+    }
+    .cut {
+        background: linear-gradient(#ffba86, #ff6a00);
+        clip-path: polygon(
+            calc(var(--cut-top) - 2px) 0,
+            calc(var(--cut-top) + 2px) 0,
+            calc(var(--cut-bottom) + 2px) 100%,
+            calc(var(--cut-bottom) - 2px) 100%
+        );
+    }
+    .caption {
+        position: absolute;
+        top: 24px;
+        font: clamp(20px, 1.8vw, 26px) 'Fontin SmallCaps';
+        text-shadow:
+            0 1px 4px #000,
+            0 0 12px #000;
+    }
+    .off .caption {
+        left: var(--gutter);
+    }
+    .on .caption {
+        right: var(--gutter);
     }
     .drop {
         position: absolute;
         left: var(--x);
         top: var(--y);
         transform: translate(-50%, -50%);
-        font: 400 calc(var(--s) * clamp(0.5px, 0.052vw, 0.75px)) / 1.25
+        font: 400 calc(var(--s) * clamp(0.44px, 0.043vw, 0.62px)) / 1.25
             'Fontin SmallCaps';
         white-space: nowrap;
     }
@@ -500,24 +369,51 @@
         background: var(--ember);
     }
 
-    /* patches */
+    /* patches: the message the webhook sends */
     .patches {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
         align-items: center;
         gap: min(4vw, 58px);
-        padding: clamp(34px, 3.2vw, 60px) var(--gutter);
-        background: linear-gradient(90deg, #0c131b, #080e14);
+        padding: clamp(60px, 6.3vw, 90px) var(--gutter);
     }
-    .patches h2,
-    .import h2 {
-        font-size: clamp(27px, 2.4vw, 34.5px);
+    .message {
+        border: 1px solid var(--color-pewter-700);
+        background: var(--void);
+        box-shadow: 0 20px 60px #000;
     }
-    .patches p,
-    .import p {
-        font-size: clamp(18px, 1.35vw, 19.5px);
-        line-height: 1.5;
+    .message figcaption {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--color-line);
+        font-size: 20px;
+    }
+    .message figcaption::before {
+        content: '';
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--color-verdigris);
+        box-shadow: 0 0 10px var(--color-verdigris);
+    }
+    .message pre {
+        padding: 22px 24px;
+        overflow-x: auto;
+        font:
+            16px/1.65 ui-monospace,
+            Menlo,
+            monospace;
         color: var(--bone);
+    }
+    .message i {
+        font-style: normal;
+        color: var(--color-mist);
+    }
+    .message b {
+        font-weight: 400;
+        color: var(--color-ember-400);
     }
 
     /* import: the quickest way in */
@@ -529,8 +425,14 @@
         padding: clamp(34px, 3.2vw, 60px) var(--gutter);
         background: linear-gradient(90deg, #0c131b, #080e14);
     }
+    .import h2 {
+        font-size: clamp(27px, 2.4vw, 34.5px);
+    }
     .import p {
         margin-top: 0.4em;
+        font-size: clamp(18px, 1.35vw, 19.5px);
+        line-height: 1.5;
+        color: var(--bone);
     }
     .import form {
         display: flex;
@@ -561,22 +463,13 @@
     .import input:focus-visible {
         outline: 2px solid #ff9a4d;
     }
-    button.cta {
-        border: 0;
-        background: none;
-        color: inherit;
-        font-family: inherit;
-        cursor: pointer;
-        white-space: nowrap;
-    }
-
-    /* build planner: its real windows */
+    /* build planner: its phases, and the skills window over them */
     .planner {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
         align-items: center;
         gap: min(4vw, 58px);
-        padding: clamp(64px, 6.5vw, 94px) var(--gutter);
+        padding: clamp(64px, 6.5vw, 96px) var(--gutter);
         overflow: hidden;
         background: radial-gradient(
             ellipse 60% 80% at 75% 50%,
@@ -585,48 +478,75 @@
         );
     }
     .windows {
-        display: grid;
-        grid-template-columns: 1882fr 1070fr;
-        gap: 14px;
+        position: relative;
+        aspect-ratio: 844 / 640;
     }
     .window {
-        aspect-ratio: 1400 / 1046;
-        box-shadow: 0 20px 60px #000;
+        position: absolute;
+        box-shadow:
+            0 0 0 1px var(--color-pewter-700),
+            0 24px 60px #000;
+    }
+    .window.phases {
+        inset: 0 auto auto 0;
+        width: 83%;
+        aspect-ratio: 700 / 438;
     }
     .window.skills {
-        aspect-ratio: 900 / 1182;
+        inset: auto 0 0 auto;
+        width: 57.8%;
+        aspect-ratio: 488 / 450;
     }
     .window img {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: top;
+        object-position: left top;
     }
 
-    /* toolkit */
+    /* toolkit: what it draws */
     .toolkit {
-        position: relative;
-        isolation: isolate;
-        display: grid;
-        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-        align-items: center;
-        gap: min(4vw, 58px);
-        min-height: clamp(440px, 36vw, 518px);
-        padding: clamp(64px, 7vw, 101px) var(--gutter);
-        overflow: hidden;
-        background: #000;
-    }
-    .toolkit .backdrop {
-        position: absolute;
-        inset: 0 40% 0 0;
-        z-index: -1;
-        mask-image:
-            linear-gradient(90deg, #000 62%, transparent),
-            linear-gradient(transparent, #000 12%, #000 88%, transparent);
-        mask-composite: intersect;
+        padding: clamp(64px, 6.5vw, 96px) var(--gutter);
+        background: linear-gradient(var(--void), #0c131b 50%, var(--void));
     }
     .toolkit .copy {
-        grid-column: 2;
+        align-items: end;
+    }
+    .pieces {
+        display: grid;
+        grid-template: 290px 250px / 1.35fr 1fr 1fr;
+        gap: 14px;
+        margin-top: 44px;
+    }
+    .pieces li {
+        position: relative;
+        overflow: hidden;
+        background: #000;
+        box-shadow: 0 0 0 1px var(--color-pewter-900);
+    }
+    .pieces li:nth-child(-n + 2) {
+        grid-row: span 2;
+    }
+    .piece {
+        height: 100%;
+    }
+    .piece img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: left top;
+    }
+    /* The tooltip is text: shown whole, never cropped. */
+    .pieces li:nth-child(2) img {
+        object-fit: contain;
+        object-position: center 45%;
+    }
+    .pieces span {
+        position: absolute;
+        inset: auto 0 0;
+        padding: 44px 18px 12px;
+        background: linear-gradient(transparent, #05080cf2 65%);
+        font-size: 20px;
     }
 
     /* free and open */
@@ -679,50 +599,64 @@
         .strip small {
             white-space: nowrap;
         }
-        .hero-art {
-            height: 78%;
-            object-position: 0 0;
-        }
-        .hero::after {
-            background: linear-gradient(#05080c66, #05080c33 30%, #05080c 76%);
-        }
         .hero {
-            min-height: 0;
+            display: block;
+            height: auto;
+            background: none;
         }
-        .title {
-            padding: 190px 16px 26px;
+        .hero picture,
+        .hero-art {
+            position: static;
+        }
+        .hero-art {
+            width: 100%;
+            height: min(123vw, 600px);
+            object-fit: cover;
+        }
+        .words {
+            width: auto;
+            margin: 0;
+            padding: 34px var(--gutter) 28px;
+            text-align: center;
+        }
+        .words h1 {
+            font-size: 70px;
+        }
+        .kicker {
+            margin-bottom: 10px;
+            font-size: 23px;
+        }
+        .words p {
+            max-width: 22em;
+            margin: 18px auto 0;
+            font-size: 19px;
+            text-wrap: balance;
+        }
+        .words .links {
+            flex-direction: column;
+            margin-top: 22px;
+        }
+        .news-slot {
+            margin-top: 24px;
         }
         .news-line {
-            display: none;
-        }
-        .tools {
+            justify-content: center;
             width: 100%;
-            padding-inline: 4px;
+            padding: 0;
+            font-size: 16px;
+            line-height: 1.2;
+            text-align: left;
         }
-        .tool {
-            padding-inline: 4px;
+        .news-line a {
+            max-width: 272px;
         }
-        .icon {
-            width: 29vw;
-        }
-        .tool strong {
-            font-size: 19px;
-        }
-        .tool span {
-            font-size: 14px;
-            line-height: 1.25;
-        }
-        .loot,
         .patches,
-        .toolkit,
         .import,
-        .planner {
+        .planner,
+        .loot .copy,
+        .toolkit .copy {
             grid-template-columns: minmax(0, 1fr);
-            gap: 36px;
-            padding-inline: var(--gutter);
-        }
-        .patches {
-            gap: 12px;
+            gap: 28px;
         }
         .import {
             gap: 20px;
@@ -734,40 +668,79 @@
             flex: none;
         }
         .windows {
-            grid-template-columns: 1fr;
-            margin: 0;
+            aspect-ratio: 358 / 440;
+        }
+        .window.phases {
+            width: 100%;
+            aspect-ratio: 358 / 240;
+        }
+        .window.phases img {
+            width: 134%;
+            max-width: none;
+            height: auto;
+        }
+        .window.phases {
+            overflow: hidden;
         }
         .window.skills {
-            aspect-ratio: 1;
-        }
-        .loot .backdrop {
-            inset: 45% 0 0;
-            mask-image: linear-gradient(
-                transparent,
-                #000 25%,
-                #000 90%,
-                transparent
-            );
+            width: 88%;
+            aspect-ratio: 315 / 290;
         }
         .drops {
-            height: 420px;
+            height: 480px;
+            margin-top: 30px;
+        }
+        .ground img {
+            object-position: 40% 60%;
+        }
+        .side.off {
+            clip-path: polygon(0 0, 100% 0, 100% 34%, 0 62%);
+        }
+        .side.on {
+            clip-path: polygon(0 62%, 100% 34%, 100% 100%, 0 100%);
+        }
+        .cut {
+            clip-path: polygon(0 61.7%, 100% 33.7%, 100% 34.3%, 0 62.3%);
+        }
+        .caption {
+            top: 12px;
+        }
+        .on .caption {
+            inset: auto auto 12px var(--gutter);
         }
         .drop {
-            font-size: calc(var(--s) * 0.44px);
+            left: var(--phone-x);
+            top: var(--phone-y);
+            font-size: calc(var(--s) * 0.4px);
+        }
+        .wide-only {
+            display: none;
         }
         .note {
             font-size: 14px;
         }
-        .toolkit {
-            padding-top: 88vw;
+        .message figcaption {
+            padding: 14px 16px;
+            font-size: 17px;
         }
-        .toolkit .copy {
-            grid-column: 1;
+        .message pre {
+            padding: 16px;
+            font-size: 12px;
         }
-        .toolkit .backdrop {
-            inset: 0 0 auto;
-            height: 96vw;
-            mask-image: linear-gradient(#000 70%, transparent);
+        .pieces {
+            grid-template: 260px auto 170px / 1fr 1fr;
+            gap: 10px;
+        }
+        .pieces li:nth-child(-n + 2) {
+            grid-column: span 2;
+            grid-row: auto;
+        }
+        .pieces li:nth-child(2) {
+            padding-bottom: 44px;
+        }
+        .pieces span {
+            padding: 30px 12px 8px;
+            font-size: 17px;
         }
         .free {
             padding: 60vw var(--gutter) 64px;
@@ -776,44 +749,6 @@
             inset: 0 0 auto;
             height: 70vw;
             mask-image: linear-gradient(#000 50%, transparent);
-        }
-    }
-    /* Touch has no hover: once the page is open each icon flares up in turn and
-       fades back. The tree holds longer, for its paths to run out. */
-    @media (hover: none) {
-        .tool {
-            --flare-at: 0.8s;
-            --flare-for: 1.8s;
-        }
-        .tool.tree {
-            --flare-for: 3s;
-        }
-        .tool.swords {
-            --flare-at: 3.4s;
-        }
-        .tool.bell {
-            --flare-at: 4.8s;
-        }
-        .icon .lit,
-        .icon .graph,
-        .icon::before {
-            animation: landing-flare var(--flare-for) ease var(--flare-at);
-        }
-        .icon .rest {
-            animation: landing-dim var(--flare-for) ease var(--flare-at);
-        }
-        .graph path {
-            animation: landing-run var(--d) linear
-                calc(var(--t) + var(--flare-at) + 0.2s) backwards;
-        }
-        .graph .node {
-            animation: landing-pop 0.3s ease-out
-                calc(var(--t) + var(--flare-at) + 0.2s) backwards;
-        }
-        /* A tapped icon lights up at once, whatever its flare is doing. */
-        .tool:is(:hover, :focus-visible) .icon::before,
-        .tool:is(:hover, :focus-visible) .icon :is(.lit, .rest, .graph) {
-            animation: none;
         }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -846,28 +781,6 @@
                 transparent
             );
         }
-        /* Of one size: a narrower window only cuts its sides off. */
-        .hero-art {
-            inset: 0 auto auto 50%;
-            width: 1440px;
-            max-width: none;
-            height: auto;
-            translate: -50%;
-            mask-image:
-                linear-gradient(90deg, transparent, #000 9% 91%, transparent),
-                linear-gradient(#000 72%, transparent);
-            mask-composite: intersect;
-        }
-        .loot .backdrop {
-            mask-image:
-                linear-gradient(90deg, transparent, #000 38% 88%, transparent),
-                linear-gradient(transparent, #000 14%, #000 86%, transparent);
-        }
-        .toolkit .backdrop {
-            mask-image:
-                linear-gradient(90deg, transparent, #000 14% 62%, transparent),
-                linear-gradient(transparent, #000 12%, #000 88%, transparent);
-        }
         .free .backdrop {
             mask-image:
                 linear-gradient(
@@ -879,38 +792,5 @@
                 ),
                 linear-gradient(transparent, black 16%, black 84%, transparent);
         }
-    }
-}
-
-@keyframes landing-run {
-    from {
-        stroke-dashoffset: 1;
-        opacity: 0;
-    }
-    1% {
-        opacity: 1;
-    }
-}
-
-@keyframes landing-pop {
-    from {
-        transform: scale(0);
-    }
-    70% {
-        transform: scale(1.25);
-    }
-}
-
-@keyframes landing-flare {
-    20%,
-    65% {
-        opacity: 1;
-    }
-}
-
-@keyframes landing-dim {
-    20%,
-    65% {
-        opacity: 0;
     }
 }

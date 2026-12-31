@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import Button from '@/components/ui/button';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { handOffPobCode, looksImportable } from '@/lib/pobCode';
 import planner from '@/routes/planner';
@@ -55,9 +56,14 @@ export default function PobImportBar() {
                     autoComplete="off"
                     spellCheck={false}
                 />
-                <button type="submit" className="cta" disabled={!hydrated}>
+                <Button
+                    type="submit"
+                    variant="primary"
+                    size="hero"
+                    disabled={!hydrated}
+                >
                     Import build
-                </button>
+                </Button>
                 {rejected && (
                     <p id="import-error" className="import-error" role="alert">
                         Paste a full export code or a pobb.in link.

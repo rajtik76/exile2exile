@@ -333,16 +333,6 @@
             transparent
         )
         center bottom / calc(100% - 12px) 2px no-repeat;
-    --chamfer: polygon(
-        6px 0,
-        calc(100% - 6px) 0,
-        100% 6px,
-        100% calc(100% - 6px),
-        calc(100% - 6px) 100%,
-        6px 100%,
-        0 calc(100% - 6px),
-        0 6px
-    );
 }
 
 @media (min-width: 640px) {
@@ -489,43 +479,41 @@
 
     .btn-copper {
         border: 0;
-        clip-path: var(--chamfer);
-        background: linear-gradient(
-            180deg,
-            #b94e0d,
-            var(--color-copper) 55%,
-            #86330a
-        );
+        border-radius: 6px;
+        background: linear-gradient(#c24f0c, #8f3606);
         box-shadow:
-            inset 0 1px 0 #ffb27a80,
-            inset 0 -1px 0 #4913008c;
+            inset 0 1px 0 #ff9a4d99,
+            0 6px 18px #0009;
         color: var(--color-on-ember);
-        text-shadow: 0 1px 1px #371204;
-    }
-
-    /* As tall as the one beside it over a picture, and as round. */
-    .btn-tall {
-        height: 42px;
-        padding: 0 20px;
-        border-radius: 8px;
-        clip-path: none;
-        font-size: 20px;
+        text-shadow: 0 1px 2px var(--color-ember-900);
     }
 
     .btn-copper:hover:not(:disabled) {
-        filter: brightness(1.15);
+        background: linear-gradient(#e0600f, var(--color-copper));
+        box-shadow:
+            inset 0 1px 0 var(--color-ember-300),
+            0 6px 24px #ff6a0040;
     }
 
-    /* The chamfer clips an outline away, so focus is drawn inside instead. */
-    .btn-copper:focus-visible {
-        outline: 0;
-        box-shadow: inset 0 0 0 2px var(--color-ember-300);
+    /* As tall as the one beside it over a picture. */
+    .btn-tall {
+        height: 42px;
+        padding: 0 20px;
+        border-radius: 6px;
+        font-size: 20px;
+    }
+
+    /* The landing's main actions. */
+    .btn-hero {
+        height: 60px;
+        padding: 0 34px;
+        font-size: 24px;
     }
 
     /* The other choice beside the copper one, over a picture. */
     .btn-outline {
         border-color: var(--color-ember-400);
-        border-radius: 8px;
+        border-radius: 6px;
         background: #080e14b3;
         color: var(--color-paper);
     }
@@ -635,21 +623,6 @@
     }
 
     /* The notice of a new feature: stone between two pewter rules, no side borders. */
-    .news-card {
-        background:
-            var(--rule-pewter) top / 100% 2px no-repeat,
-            var(--rule-pewter) bottom / 100% 1px no-repeat,
-            linear-gradient(100deg, #0d1722, var(--color-ink));
-        box-shadow: 0 16px 40px -12px #000;
-        animation: news-in 0.5s ease-out;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .news-card {
-            animation: none;
-        }
-    }
-
     .panel-head {
         display: flex;
         align-items: center;

@@ -26,9 +26,9 @@ Vendored, framework-agnostic game data used to resolve gem/item icons and metada
   the project's own `@poe2-toolkit/*` packages (independent rewrite, MIT © Vladislav Rajtmajer).
 
 Landing art (`resources/images/landing/*`) is the author's own generated work, not GGG
-art, except for what shows the game itself: the passive nodes in `nodes/`, the planner
-windows (`planner-gear.webp`, `planner-skills.webp`) and the tree in `toolkit-tree.webp`
-are © Grinding Gear Games, as is the loot filter's ground (`resources/images/filter`).
+art, except for what shows the game itself: the hero (`hero*.webp`), the skills window
+(`planner-skills.webp`) and the pieces of the toolkit (`toolkit-*.webp`) are © Grinding Gear
+Games, as is the loot filter's ground (`resources/images/filter`).
 The pictures and videos of the What's new page (`resources/images/news`) are recordings of
 the app, so the game art in them is © Grinding Gear Games too.
 The earlier press-kit backgrounds (ambient/class/PoE2 logo) were removed when the

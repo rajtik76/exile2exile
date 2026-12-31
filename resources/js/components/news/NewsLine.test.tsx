@@ -11,28 +11,28 @@ vi.mock('@/lib/news', () => ({
             id: 'newest',
             date: '2027-03-01',
             title: 'Newest feature',
-            notice: { summary: 'What it does.', icon: '' },
+            notice: { icon: '' },
         },
         {
             id: 'older',
             date: '2027-02-01',
             title: 'Older feature',
-            notice: { summary: 'Old.', icon: '' },
+            notice: { icon: '' },
         },
     ],
 }));
 
-/** The card as a fresh page load draws it: what was closed is known from storage alone. */
+/** The line as a fresh page load draws it: what was closed is known from storage alone. */
 async function openPage(): Promise<void> {
     cleanup();
     vi.resetModules();
 
-    const { default: NewsCard } = await import('./NewsCard');
+    const { default: NewsLine } = await import('./NewsLine');
 
-    render(<NewsCard />);
+    render(<NewsLine />);
 }
 
-const card = () => screen.queryByRole('complementary');
+const line = () => screen.queryByRole('complementary');
 
 beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2027-03-02'), toFake: ['Date'] });
@@ -55,17 +55,17 @@ test('the newest feature is announced, with a link to its entry', async () => {
 test('a closed notice does not come back', async () => {
     await openPage();
     fireEvent.click(screen.getByRole('button', { name: 'Close this notice' }));
-    expect(card()).toBeNull();
+    expect(line()).toBeNull();
 
     await openPage();
-    expect(card()).toBeNull();
+    expect(line()).toBeNull();
 });
 
 test('closing an older notice does not hide the newest one', async () => {
     localStorage.setItem('news-closed', '"older"');
     await openPage();
 
-    expect(card()).not.toBeNull();
+    expect(line()).not.toBeNull();
 });
 
 test('a notice closes even where the browser stores nothing', async () => {
@@ -75,15 +75,15 @@ test('a notice closes even where the browser stores nothing', async () => {
     await openPage();
     fireEvent.click(screen.getByRole('button', { name: 'Close this notice' }));
 
-    expect(card()).toBeNull();
+    expect(line()).toBeNull();
 });
 
 test('a feature is news for 30 days', async () => {
     vi.setSystemTime(new Date('2027-03-30T23:59:00Z'));
     await openPage();
-    expect(card()).not.toBeNull();
+    expect(line()).not.toBeNull();
 
     vi.setSystemTime(new Date('2027-03-31T00:00:00Z'));
     await openPage();
-    expect(card()).toBeNull();
+    expect(line()).toBeNull();
 });

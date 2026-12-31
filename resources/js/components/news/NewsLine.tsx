@@ -5,8 +5,7 @@ import { closeNewsNotice, useNewsNotice } from '@/lib/newsNotice';
 import { news } from '@/routes';
 
 /**
- * The notice of the newest feature on the landing page, a single line under the site's name.
- * Phones get the card instead (landing.css hides the line).
+ * The notice of the newest feature on the landing page, one line under its main buttons.
  */
 export default function NewsLine() {
     const entry = useNewsNotice();

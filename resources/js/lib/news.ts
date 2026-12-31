@@ -49,8 +49,8 @@ export interface NewsEntry {
     };
     /** Where to try it, the main place first. */
     links: { href: string; label: string }[];
-    /** What the notice on the landing page says. */
-    notice?: { summary: string; icon: string };
+    /** The notice on the landing page, next to the title. */
+    notice?: { icon: string };
 }
 
 /**
@@ -82,8 +82,6 @@ export const NEWS: NewsEntry[] = [
             { href: planner.create.url(), label: 'Open the build planner' },
         ],
         notice: {
-            summary:
-                'Pick the runes and the Transcendent limbs on the body of your character.',
             icon: bodyRunesIcon,
         },
     },
@@ -112,8 +110,6 @@ export const NEWS: NewsEntry[] = [
             { href: planner.create.url(), label: 'Open the build planner' },
         ],
         notice: {
-            summary:
-                'Take the bonuses from quests on the ring around your class.',
             icon: questRewardsIcon,
         },
     },
@@ -132,8 +128,6 @@ export const NEWS: NewsEntry[] = [
             { href: tree.url(), label: 'Open the tree planner' },
         ],
         notice: {
-            summary:
-                'Copy a build or a passive tree as a code for Path of Building 2.',
             icon: pobExportIcon,
         },
     },
@@ -149,8 +143,6 @@ export const NEWS: NewsEntry[] = [
         },
         links: [{ href: planner.create.url(), label: 'Import a build' }],
         notice: {
-            summary:
-                'Import a build with all its loadouts, each as a phase of its own.',
             icon: pobPhasesIcon,
         },
     },
@@ -194,8 +186,6 @@ export const NEWS: NewsEntry[] = [
             { href: planner.create.url(), label: 'Open the build planner' },
         ],
         notice: {
-            summary:
-                'Add a jewel to a socket of your tree, change it or remove it.',
             icon: treeJewelsIcon,
         },
     },

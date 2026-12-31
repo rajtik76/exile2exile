@@ -56,11 +56,10 @@ export default function Credits() {
                     are self-hosted.
                 </p>
                 <p>
-                    The painted artwork on this site (the landing scene, the
-                    league picture, the tool icons, the candlelit book, the
-                    scriptorium and the broken bridge) was made for {appName}{' '}
-                    with AI image tools, then cut and composed for the site. It
-                    is not Grinding Gear Games art.
+                    The painted artwork on this site (the league picture, the
+                    candlelit book, the scriptorium and the broken bridge) was
+                    made for {appName} with AI image tools, then cut and
+                    composed for the site. It is not Grinding Gear Games art.
                 </p>
             </LegalSection>
 

@@ -7,7 +7,7 @@ type Variant =
     | 'danger'
     | 'destroy'
     | 'done';
-type Size = 'sm' | 'md' | 'lg' | 'tall';
+type Size = 'sm' | 'md' | 'lg' | 'tall' | 'hero';
 
 /**
  * Copper is the one main action of a screen; every other button is only its
@@ -40,6 +40,7 @@ export function buttonClass({
         size === 'sm' && 'btn-sm',
         size === 'lg' && 'btn-lg',
         size === 'tall' && 'btn-tall',
+        size === 'hero' && 'btn-hero',
         className,
     );
 }

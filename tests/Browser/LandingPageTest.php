@@ -6,11 +6,11 @@ test('the landing signpost renders the kit and its tools', function () {
     $page->assertNoJavaScriptErrors()
         ->assertNoConsoleLogs()
         // identity
-        ->assertSee('Exile to Exile')
+        ->assertSee('Path of Exile 2')
         // the tools
-        ->assertSee('Tree planner')
-        ->assertSee('Build planner')
-        ->assertSee('Patch alerts')
+        ->assertSee('Plan a build')
+        ->assertSee('Open the tree planner')
+        ->assertSee('Know when a new patch is out')
         // the build planner's import and loot filter
         ->assertSee('Bring your build from Path of Building')
         ->assertSee('And get a loot filter made for it')
