@@ -11,17 +11,17 @@
     "build-data": "node build-data.mjs"
   },
   "dependencies": {
-    "@poe2-toolkit/gem-extractor": "^5.10.0",
-    "@poe2-toolkit/ggpk": "^5.10.0",
-    "@poe2-toolkit/item-extractor": "^5.10.0",
-    "@poe2-toolkit/mod-extractor": "^5.10.0",
-    "@poe2-toolkit/paperdoll-extractor": "^5.10.0",
-    "@poe2-toolkit/rune-extractor": "^5.10.0",
-    "@poe2-toolkit/skillpanel-extractor": "^5.10.0",
-    "@poe2-toolkit/tooltip-core": "^5.10.0",
-    "@poe2-toolkit/tooltip-extractor": "^5.10.0",
-    "@poe2-toolkit/tree-core": "^5.10.0",
-    "@poe2-toolkit/tree-extractor": "^5.10.0",
+    "@poe2-toolkit/gem-extractor": "^6.0.0",
+    "@poe2-toolkit/ggpk": "^6.0.0",
+    "@poe2-toolkit/item-extractor": "^6.0.0",
+    "@poe2-toolkit/mod-extractor": "^6.0.0",
+    "@poe2-toolkit/paperdoll-extractor": "^6.0.0",
+    "@poe2-toolkit/rune-extractor": "^6.0.0",
+    "@poe2-toolkit/skillpanel-extractor": "^6.0.0",
+    "@poe2-toolkit/tooltip-core": "^6.0.0",
+    "@poe2-toolkit/tooltip-extractor": "^6.0.0",
+    "@poe2-toolkit/tree-core": "^6.0.0",
+    "@poe2-toolkit/tree-extractor": "^6.0.0",
     "sharp": "^0.35.6"
   }
 }
