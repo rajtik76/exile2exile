@@ -1,9 +1,8 @@
-import { Head } from '@inertiajs/react';
-import { CONTACT_EMAIL } from '@/components/brand';
+import { Head, Link } from '@inertiajs/react';
 import { gameVersionLabel } from '@/components/build/GameVersion';
 import { buttonClass } from '@/components/ui/button';
 import { FormPage, FormText } from '@/components/ui/FormSheet';
-import { tree } from '@/routes';
+import { contact, tree } from '@/routes';
 import planner from '@/routes/planner';
 
 /**
@@ -66,13 +65,10 @@ export default function ArchivedBuild({
                             </span>
                         </FormText>
                         <FormText>
-                            Please get in touch at{' '}
-                            <a
-                                href={`mailto:${CONTACT_EMAIL}`}
-                                className="link"
-                            >
-                                {CONTACT_EMAIL}
-                            </a>{' '}
+                            Please{' '}
+                            <Link href={contact.url()} className="link">
+                                write to me
+                            </Link>{' '}
                             and include this page's link, so it can be put
                             right.
                         </FormText>

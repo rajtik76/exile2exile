@@ -1,11 +1,13 @@
+import { Link } from '@inertiajs/react';
 import { CONTACT_EMAIL, useAppName } from '@/components/brand';
 import { LegalPage, LegalSection } from '@/components/legal-page';
+import { contact } from '@/routes';
 
 export default function Terms() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Terms of Service" updated="2026-12-26">
+        <LegalPage backdrop title="Terms of Service" updated="2026-12-31">
             <LegalSection heading="The short version">
                 <p>
                     {appName} is a free, fan-made tool offered as-is, run by me,
@@ -68,7 +70,11 @@ export default function Terms() {
                     Questions? Email me at{' '}
                     <a href={`mailto:${CONTACT_EMAIL}`} className="link">
                         {CONTACT_EMAIL}
-                    </a>
+                    </a>{' '}
+                    or use the{' '}
+                    <Link href={contact.url()} className="link">
+                        contact form
+                    </Link>
                     .
                 </p>
             </LegalSection>

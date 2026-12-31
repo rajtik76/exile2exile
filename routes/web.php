@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\FilterController;
 use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\PlannerReferenceController;
@@ -26,6 +27,9 @@ Route::inertia('privacy', 'privacy')->name('privacy');
 Route::inertia('terms', 'terms')->name('terms');
 Route::inertia('credits', 'credits')->name('credits');
 Route::inertia('news', 'news')->name('news');
+
+Route::inertia('contact', 'contact')->name('contact');
+Route::post('contact', [ContactController::class, 'store'])->name('contact.store');
 
 // Download a generated in-game loot filter (public; built from local data, never a live
 // API call). `economy` is the value-only layer; `build` adds a build's own overlay on top,

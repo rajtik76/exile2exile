@@ -49,6 +49,11 @@ Schedule::command('poe2:prune-database-backups')
     ->daily()
     ->onOneServer();
 
+// Failed jobs can hold a message of the contact form; the privacy policy promises 30 days.
+Schedule::command('queue:prune-failed --hours=720')
+    ->daily()
+    ->onOneServer();
+
 // Refresh the cached poe2scout economy prices on their 6-hour publish cadence; the
 // loot-filter generator reads this snapshot instead of ever calling poe2scout live.
 // The command pings the heartbeat monitor itself, only once it has refreshed prices.

@@ -1,5 +1,7 @@
+import { Link } from '@inertiajs/react';
 import { CONTACT_EMAIL, useAppName } from '@/components/brand';
 import { LegalPage, LegalSection } from '@/components/legal-page';
+import { contact } from '@/routes';
 
 export default function Privacy() {
     const appName = useAppName();
@@ -57,6 +59,14 @@ export default function Privacy() {
                     <strong>Patch webhook.</strong> If you subscribe a URL to
                     the patch webhook, I store that URL and its signing secret
                     so I can notify it when a new patch ships.
+                </p>
+                <p>
+                    <strong>Messages you send me.</strong> When you use the
+                    contact form, I get your message and, if you fill them in,
+                    your email address and the link to where a bug happened. I
+                    use them only to deal with your message and to reply. The
+                    message waits encrypted in a queue on my server until it is
+                    sent to my mailbox.
                 </p>
                 <p>
                     <strong>Basic logs.</strong> My server keeps standard
@@ -127,6 +137,13 @@ export default function Privacy() {
                     row.
                 </p>
                 <p>
+                    <strong>Messages from the contact form</strong> leave my
+                    server once they are sent; one that cannot be delivered is
+                    kept there for up to 30 days. Resend keeps the sent email
+                    for 30 days. In my mailbox I delete them within 12 months of
+                    the last message.
+                </p>
+                <p>
                     <strong>Request logs</strong> are limited by size, not by
                     date: new entries overwrite the oldest, usually within days,
                     and every update of the site clears them. The site's own log
@@ -151,11 +168,19 @@ export default function Privacy() {
 
             <LegalSection heading="Who I share it with">
                 <p>
-                    I don't sell or rent your data. Two companies handle it for
-                    me: Leaseweb hosts the server, in Amsterdam, and Cloudflare
-                    stores the database backups, in the EU. When you import a
-                    build from a pobb.in link, my server fetches that link to
-                    read the build.
+                    I don't sell or rent your data. Leaseweb hosts the server,
+                    in Amsterdam, and Cloudflare stores the database backups, in
+                    the EU. When you import a build from a pobb.in link, my
+                    server fetches that link to read the build.
+                </p>
+                <p>
+                    A message from the contact form goes through three more
+                    services: Resend (Plus Five Five, Inc., USA) sends it,
+                    Cloudflare (USA) forwards it and Google (Gmail) holds my
+                    mailbox. They may process it in the USA. The transfer is
+                    covered by the standard contractual clauses approved by the
+                    European Commission and by certification under the EU-U.S.
+                    Data Privacy Framework.
                 </p>
             </LegalSection>
 
@@ -163,10 +188,11 @@ export default function Privacy() {
                 <p>
                     Where the GDPR applies, I store the trees, builds and
                     webhooks you save because that's the service you asked for.
-                    For logs, error reports, backups and analytics I rely on my
-                    legitimate interest in keeping the site secure and working,
-                    and in understanding, in aggregate, how it's used. I don't
-                    process any of this for advertising, and I don't sell it.
+                    For messages, logs, error reports, backups and analytics I
+                    rely on my legitimate interest in answering you, in keeping
+                    the site secure and working, and in understanding, in
+                    aggregate, how it's used. I don't process any of this for
+                    advertising, and I don't sell it.
                 </p>
             </LegalSection>
 
@@ -213,7 +239,11 @@ export default function Privacy() {
                     Questions about your privacy? Email me at{' '}
                     <a href={`mailto:${CONTACT_EMAIL}`} className="link">
                         {CONTACT_EMAIL}
-                    </a>
+                    </a>{' '}
+                    or use the{' '}
+                    <Link href={contact.url()} className="link">
+                        contact form
+                    </Link>
                     .
                 </p>
             </LegalSection>

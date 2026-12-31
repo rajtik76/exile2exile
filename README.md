@@ -111,6 +111,11 @@ The entries are written by hand in `resources/js/lib/news.ts`, with their pictur
 and videos in `resources/images/news`. An entry comes out together with its feature;
 bug fixes, small changes and game data updates get none.
 
+### Contact
+
+`/contact` takes bug reports and other messages. They are queued encrypted and sent by
+email to `MAIL_CONTACT_TO`; nothing else is stored.
+
 ### When something breaks
 
 An item, a gem or a whole section that cannot be drawn never takes the page down:

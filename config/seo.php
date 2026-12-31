@@ -35,6 +35,10 @@ return [
             'title' => 'What\'s new',
             'description' => 'New features of Exile to Exile, the free Path of Exile 2 build planner and passive tree planner, newest first.',
         ],
+        'contact' => [
+            'title' => 'Bug reports and contact',
+            'description' => 'Write to the author of Exile to Exile: report a bug, ask a question or suggest a feature. No account needed.',
+        ],
         'credits' => [
             'title' => 'Credits & Licenses',
             'description' => 'Where the data and tools behind Exile to Exile come from: Grinding Gear Games game files, NeverSink\'s loot filter, poe2scout prices and Path of Building.',

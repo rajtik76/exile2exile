@@ -111,4 +111,15 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Exile to Exile')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Contact form recipient
+    |--------------------------------------------------------------------------
+    |
+    | Without one of its own, the messages go to the address the site sends from.
+    |
+    */
+
+    'contact_recipient' => env('MAIL_CONTACT_TO') ?: env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+
 ];

@@ -7,7 +7,7 @@ import { BAR_GUTTER, ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
 import { useDismiss } from '@/hooks/use-dismiss';
 import { reportedPage, ReportedPageContext } from '@/lib/errorReport';
-import { home, news } from '@/routes';
+import { contact, home, news } from '@/routes';
 import planner from '@/routes/planner';
 import makerWordmark from '../../images/brand/rajtmajer-wordmark-white.svg';
 import darkTile from '../../images/landing/dark-tile.webp';
@@ -470,6 +470,11 @@ function Footer({ capped }: { capped: boolean }) {
                             <li>
                                 <FooterLink href="/#why" spa>
                                     Why this exists
+                                </FooterLink>
+                            </li>
+                            <li>
+                                <FooterLink href={contact.url()} spa>
+                                    Report a bug or contact
                                 </FooterLink>
                             </li>
                             <li>
