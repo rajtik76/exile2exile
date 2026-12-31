@@ -66,7 +66,8 @@ had no place for. What it cannot show or edit yet, such as Path of Building's Co
 it keeps for the export. The code itself is stored with the
 saved build, for me to look into problems, and is never sent to the browser. Every loadout of the export becomes a phase, paired as Path of
 Building pairs them: by the same name or the same `{1}` mark. The tree page takes just the
-tree and its jewels.
+tree and its jewels. A line the game's data does not know stays as text, marked in the
+item's tooltip.
 
 ### Path of Building export
 
@@ -94,7 +95,8 @@ same filter with the price highlights only.
 - Builds and trees are saved without an account. Anyone with the link can read
   them; editing or deleting takes the secret edit token you get when saving.
 - Unsaved work is kept as a draft in your browser. If another version was saved in
-  the meantime, the editor asks which one to open.
+  the meantime, the editor asks which one to open. A draft from an older version of the
+  site is converted by the server when you open it, without being stored there.
 - Every shared page has a Markdown version for AI assistants and scripts: add
   `.md` to the link, or request it with `Accept: text/markdown`. Trees also have
   a `.json` summary.
@@ -393,6 +395,9 @@ that fails, the new version never goes live and the previous one keeps serving.
 - A migration that rewrites saved data misses what the previous version saves until the
   switch. So the rewrite is an Artisan command that is safe to run twice: the migration
   calls it, and it is run once more by hand when the new version serves.
+- What the previous version could not read is no migration at all. After a deploy with a
+  new version of the plan's schema run `php artisan planner:upgrade-plans` (`--dry-run`
+  only counts them). Until then every older plan is upgraded each time it is read.
 - The new version has to answer within the time the health check in Coolify allows,
   about three minutes. Before a migration that may take longer, raise its start period.
 - The PostgreSQL client in the [`Dockerfile`](Dockerfile) has to be of the server's major

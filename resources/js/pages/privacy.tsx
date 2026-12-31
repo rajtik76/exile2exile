@@ -5,7 +5,7 @@ export default function Privacy() {
     const appName = useAppName();
 
     return (
-        <LegalPage backdrop title="Privacy Policy" updated="2026-12-30">
+        <LegalPage backdrop title="Privacy Policy" updated="2026-12-31">
             <LegalSection heading="The short version">
                 <p>
                     {appName} is a free, fan-made tool with no accounts. I
@@ -85,8 +85,11 @@ export default function Privacy() {
                     The planners also save your work in progress in your
                     browser's local storage, so a refresh doesn't lose it, and
                     the appearance setting is kept there too. The drafts stay on
-                    your device until you save or export the build or tree. Once
-                    you close the notice about a new feature, that is remembered
+                    your device until you save or export the build or tree. The
+                    one exception is a draft from before I changed how builds
+                    are stored: when you open it, my server converts it to the
+                    current form and sends it back, without storing it. Once you
+                    close the notice about a new feature, that is remembered
                     there as well, so the notice doesn't come back. Clearing the
                     site's data in your browser removes all of it.
                 </p>
