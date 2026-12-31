@@ -1411,6 +1411,18 @@
         --poe2-tooltip-scale: 1.5;
     }
 }
+/* The tooltips of the toolkit's panels lie under the page's fixed bars: the phase switcher's
+   notch and, in a narrow window, the navigator of the sections. */
+.poe2-paperdoll-tooltip,
+.poe2-skillpanel-tooltip {
+    --poe2-tooltip-inset-top: 28px;
+}
+@media (width < 64rem) {
+    .poe2-paperdoll-tooltip,
+    .poe2-skillpanel-tooltip {
+        --poe2-tooltip-inset-bottom: var(--section-bar-h);
+    }
+}
 
 /* A paper-doll slot's clear button shows while the pointer is on its item (the slot's box
    holds the item and the overlay the button sits in) or the button has the focus; where
