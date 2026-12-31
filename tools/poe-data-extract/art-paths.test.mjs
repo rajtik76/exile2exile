@@ -58,6 +58,12 @@ describe('withPngArt', () => {
         expect(converted['Guiding Palm'].variants).toEqual([{ icon: 'Art/GuidingPalmCold.png' }]);
     });
 
+    it("leaves the ids of a base's variants as they are", () => {
+        const ids = ['Metadata/Items/Rings/FourRing5a', 'Metadata/Items/Rings/FourRing5b'];
+
+        expect(withPngArt({ [ids[0]]: { icon: null, baseVariants: ids } }, ['icon'])[ids[0]].baseVariants).toEqual(ids);
+    });
+
     it("converts each part of a lineage support's socket art", () => {
         const gems = {
             SupportGemDiallasDesire: { socketArt: { backing: 'Art/UIImages/DiallaBacking', item: 'Art/UIImages/DiallaItem' } },

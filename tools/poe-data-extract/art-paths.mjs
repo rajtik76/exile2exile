@@ -50,14 +50,18 @@ export function withPngArt(entries, fields) {
                 }
             }
 
-            // A base's rows of one name (item-extractor's baseVariants) and a unique's art
-            // variants (its `variants`) carry art of their own.
+            // A unique's art variants (item-extractor's `variants`) carry art of their own, and so
+            // do the rows of a base's name in an era's data; the live data has only their ids.
             for (const list of ['baseVariants', 'variants']) {
                 if (!Array.isArray(converted[list])) {
                     continue;
                 }
 
                 converted[list] = converted[list].map((variant) => {
+                    if (typeof variant === 'string') {
+                        return variant;
+                    }
+
                     const row = { ...variant };
 
                     for (const field of fields) {

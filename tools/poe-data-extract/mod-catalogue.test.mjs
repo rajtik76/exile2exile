@@ -100,7 +100,7 @@ describe('appModSources', () => {
             type: 'prefix',
             families: ['Life'],
             transformedFrom: 'IncreasedLife1',
-            sources: [{ itemClasses: ['Gloves'], bases: ['Fists of Stone', 'Runeforged Fists of Stone'] }],
+            sources: [{ itemClasses: ['Gloves'], bases: ['Metadata/Items/Armours/Gloves/FourGlovesDexIntAscendancy', 'Metadata/Items/Armours/Gloves/FourGlovesDexIntAscendancyVerisium'] }],
         });
     });
 

@@ -34,6 +34,7 @@ import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';
 import { ART_FIELDS, pngPath, withPngArt } from './art-paths.mjs';
 import { buildModCatalogue, buildImplicitMods, buildUniqueMods, modSources, withRadiusLines } from './mod-catalogue.mjs';
 import { CACHE_DIR, GGPK_OUT, ICONS_OUT, TREE_PUBLIC } from './paths.mjs';
+import { nameLookups, withStatNames } from './stat-names.mjs';
 import { restampData } from './tree/stamp.mjs';
 
 const TOOLS = fileURLToPath(new URL('./', import.meta.url));
@@ -123,7 +124,10 @@ const uniqueMods = buildUniqueMods(modData);
 const itemModData = Object.fromEntries(
     [...mods.map((mod) => mod.id), ...Object.keys(implicitMods), ...Object.keys(uniqueMods)].map((id) => [id, modData[id]]),
 );
-const statDescriptions = [await buildModDescriptions(source, itemModData), runes.descriptions];
+const { descriptions: statDescriptions, names: statNames } = withStatNames(
+    [await buildModDescriptions(source, itemModData), runes.descriptions],
+    nameLookups((name) => JSON.parse(readFileSync(join(TABLES_DIR, `${name}.json`), 'utf8'))),
+);
 
 // --- mapping JSON (matches the legacy transform.mjs serialization 1:1) --------
 
@@ -149,6 +153,8 @@ const corruptions = Object.fromEntries(Object.entries(uniqueMods).filter(([id, m
 writeJson('corruptions', Object.keys(corruptions));
 // Every unique by the name the game shows, with its internal name: what unique data from elsewhere maps to.
 writeJson('uniques', uniqueList(items.data));
+// What the game calls the values of the stats that pick something by its number, by stat.
+writeJson('stat_names', statNames);
 
 // The browser draws the tree's tooltips, so their data ships beside the tree's own
 // JSON; the re-stamp at the end folds it into the cache-busting hash.
@@ -163,8 +169,11 @@ writeFileSync(join(TREE_PUBLIC, 'mod-ladders.json'), JSON.stringify(modExtract.l
 writeFileSync(join(TREE_PUBLIC, 'bones.json'), JSON.stringify(modExtract.bones));
 // The same for the browser, whole: the editor offers those that go on the item (mod-extractor's `canCorrupt`).
 writeFileSync(join(TREE_PUBLIC, 'corruptions.json'), JSON.stringify(corruptions));
-// The kinds of quality a Catalyst gives (item-extractor), read by the server too.
-writeFileSync(join(TREE_PUBLIC, 'quality-types.json'), JSON.stringify(items.qualityTypes));
+// The kinds of quality a Catalyst gives (item-extractor) with the name of the Catalyst, which the editor lists them by; read by the server too.
+const qualityTypes = Object.fromEntries(
+    Object.entries(items.qualityTypes).map(([key, type]) => [key, { ...type, catalystName: items.data[type.catalyst]?.name ?? type.name }]),
+);
+writeFileSync(join(TREE_PUBLIC, 'quality-types.json'), JSON.stringify(qualityTypes));
 // The equipment panel the browser draws the paper doll on (paperdoll-extractor), its art by GGPK reference.
 writeFileSync(join(TREE_PUBLIC, 'paperdoll.json'), JSON.stringify(paperdoll.data));
 // The skills window (skillpanel-extractor), and how many Kalguuran supports a character may socket by level (gem-core).

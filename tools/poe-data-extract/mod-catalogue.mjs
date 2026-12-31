@@ -16,13 +16,13 @@ import { modLines } from '@poe2-toolkit/tooltip-core';
  * The mod domains (`Mod.domainId`, `Mods.Domain`) the planner offers as explicit affixes:
  * 1 (Item) for worn equipment, 2 (Flask) for flasks and charms (they share the flask
  * domain), 11 (Atlas) for jewels (a jewel base's `modDomainId`; on 1.0.0.5 every Atlas
- * affix spawns on jewel tags only). The domain is the FIRST gate the app joins on - a base
+ * affix spawns on jewel tags only), 40 for the Assassin's coins. The domain is the FIRST gate the app joins on - a base
  * only takes mods of its own `Item.modDomainId`; the tag gate is applied second (see the
  * app's ModCatalogue). Mods from other domains (Monster, Heist, …) carry a positive default
  * weight and would otherwise leak through the tag gate alone, so the domain filter is not
  * optional.
  */
-const AFFIX_DOMAINS = new Set([1, 2, 11]);
+const AFFIX_DOMAINS = new Set([1, 2, 11, 40]);
 
 /**
  * The `Alloy*` mod family turned out to need no overlay at all: it is a
@@ -425,8 +425,7 @@ export function buildImplicitMods(items, modData) {
     const unresolved = new Set();
 
     for (const item of Object.values(items)) {
-        // A base's rows of one name (baseVariants) each have implicits of their own.
-        const implicits = [...(item.implicits ?? []), ...(item.baseVariants ?? []).flatMap((row) => row.implicits ?? [])];
+        const implicits = item.implicits ?? [];
 
         for (const id of implicits) {
             const mod = modData[id];
