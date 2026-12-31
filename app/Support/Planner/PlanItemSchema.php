@@ -116,6 +116,9 @@ final class PlanItemSchema
         'charm4', 'charm5', 'charm6', 'arm1', 'arm2', 'leg1', 'leg2', 'coin1', 'coin2',
     ];
 
+    /** The longest id of the game's data a plan stores (its longest is 103 characters). */
+    public const int MAX_ID_LENGTH = 150;
+
     /**
      * Distinct gearing-priority numbers an author can assign - one per equipment slot,
      * so the whole gearing order is expressible without a collision.
@@ -128,7 +131,7 @@ final class PlanItemSchema
      * slots are dropped.
      *
      * @param  array<int|string, mixed>  $slots
-     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, untagged?: true, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, untagged?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>, priority: int|null}>
+     * @return array<string, array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, untagged?: true, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, untagged?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>, priority: int|null}>
      */
     public static function canonicalSlots(array $slots): array
     {
@@ -255,7 +258,7 @@ final class PlanItemSchema
      * no mod lines and no runes).
      *
      * @param  array<string, mixed>  $entry
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, untagged?: true, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, untagged?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, untagged?: true, sanctified: bool, mirrored: bool, foil: bool, itemLevel: int|null, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>, jewels: list<array{base: array{type: string, id: string}, rarity: string, name?: string, itemLevel?: int, corrupted?: true, twiceCorrupted?: true, untagged?: true, quality?: int, qualityType?: string, stats: list<array<string, mixed>>}|null>, priority: int|null}|null
      */
     public static function canonicalItem(array $entry): ?array
     {
@@ -303,17 +306,15 @@ final class PlanItemSchema
             'rarity' => $rarity,
             'base' => $base,
             // The base a unique pair of gloves turned into on a Martial Artist (Fists of Stone).
-            ...(($base['type'] ?? null) === 'unique' && is_string($entry['wornAs'] ?? null) && preg_match("/^[A-Za-z' -]{1,80}$/", $entry['wornAs']) === 1 ? ['wornAs' => $entry['wornAs']] : []),
-            // The base runeforging turned a unique's own into ("Runemastered Viper Cap").
-            ...(($base['type'] ?? null) === 'unique' && is_string($entry['runeforgedBase'] ?? null) && preg_match("/^Rune[A-Za-z' -]{1,80}$/", $entry['runeforgedBase']) === 1 ? ['runeforgedBase' => $entry['runeforgedBase']] : []),
-            // The row of its base's name it is (a Two-Stone Ring of its own resistances), by
-            // the row's id; null for the base itself. A unique's row is its definition's.
-            'baseVariant' => ($base['type'] ?? null) === 'base' && is_string($entry['baseVariant'] ?? null) && preg_match('/^[A-Za-z0-9_]{1,80}$/', $entry['baseVariant']) === 1 ? $entry['baseVariant'] : null,
+            ...(($base['type'] ?? null) === 'unique' && is_string($entry['wornAs'] ?? null) && self::isIdOrName($entry['wornAs']) ? ['wornAs' => $entry['wornAs']] : []),
+            // The base a unique is on where that is not its definition's: what runeforging made
+            // of it (a Runemastered Viper Cap), or another of the same name.
+            ...(($base['type'] ?? null) === 'unique' && is_string($entry['runeforgedBase'] ?? null) && self::isIdOrName($entry['runeforgedBase']) ? ['runeforgedBase' => $entry['runeforgedBase']] : []),
             // Its base's implicits by mod id at their raw values, as `uniqueMods`; one not
             // here has no roll known.
             'implicits' => ($base['type'] ?? null) === 'base' ? self::canonicalModValues($entry['implicits'] ?? null) : [],
             // The one of the skills its base grants that it has (an Absent Amulet's), by gem.
-            ...(($base['type'] ?? null) === 'base' && is_string($entry['grantedSkill'] ?? null) && preg_match('/^[A-Za-z0-9_]{1,80}$/', $entry['grantedSkill']) === 1 ? ['grantedSkill' => $entry['grantedSkill']] : []),
+            ...(($base['type'] ?? null) === 'base' && is_string($entry['grantedSkill'] ?? null) && self::isId($entry['grantedSkill']) ? ['grantedSkill' => $entry['grantedSkill']] : []),
             // The levels of the skills it grants, by gem. Empty where its item level gives them;
             // absent in a plan from before they were kept.
             ...($base !== null && is_array($entry['grantedLevels'] ?? null) ? ['grantedLevels' => self::canonicalGrantedLevels($entry['grantedLevels'])] : []),
@@ -363,7 +364,7 @@ final class PlanItemSchema
     {
         $kept = array_filter(
             $levels,
-            static fn (mixed $level, int|string $gem): bool => is_numeric($level) && $level >= 1 && $level <= self::MAX_GRANTED_LEVEL && preg_match('/^[A-Za-z]\w{0,79}$/', (string) $gem) === 1,
+            static fn (mixed $level, int|string $gem): bool => is_numeric($level) && $level >= 1 && $level <= self::MAX_GRANTED_LEVEL && self::isId((string) $gem),
             ARRAY_FILTER_USE_BOTH,
         );
 
@@ -380,14 +381,26 @@ final class PlanItemSchema
             : [];
     }
 
+    /** Whether it is written as an id of the game's data is ("Metadata/Items/Gems/SkillGemIceNova"). */
+    private static function isId(string $id): bool
+    {
+        return preg_match('#^[A-Za-z][\w/]{0,'.(self::MAX_ID_LENGTH - 1).'}$#', $id) === 1;
+    }
+
+    /** Whether it is an id, or the name of a base a plan from before the ids has and no id is known of ("Fists of Stone"). */
+    private static function isIdOrName(string $base): bool
+    {
+        return self::isId($base) || preg_match("/^[A-Za-z][A-Za-z' -]{0,79}$/", $base) === 1;
+    }
+
     /**
-     * The names of the runes in an item's sockets, in order: what gives it a warping
+     * The ids of the runes in an item's sockets, in order: what gives it a warping
      * rune's tags (see {@see IconResolver::augmentTags}).
      *
      * @param  array<array-key, mixed>  $item  the item's raw shape (untrusted)
      * @return list<string>
      */
-    public static function runeNames(array $item): array
+    public static function runeIds(array $item): array
     {
         $sockets = is_array($item['sockets'] ?? null) ? $item['sockets'] : [];
 
@@ -650,7 +663,7 @@ final class PlanItemSchema
      * other field is metadata used only while `modId` still resolves (family/tier
      * validation, `HasExplicitMod` names, …). Returns null when there is no text at all.
      *
-     * @return array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}|null
+     * @return array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, wordedAs?: string, fractured?: true, crafted?: true, desecrated?: true}|null
      */
     private static function canonicalMod(mixed $stat): ?array
     {
@@ -691,6 +704,8 @@ final class PlanItemSchema
             'tier' => $tier,
             'rolls' => self::canonicalRolls($stat['rolls'] ?? null),
             'values' => self::canonicalValues($stat['values'] ?? null),
+            // The mod of the game a line kept as text is worded as.
+            ...($modId === '' && is_string($stat['wordedAs'] ?? null) && self::isId($stat['wordedAs']) ? ['wordedAs' => $stat['wordedAs']] : []),
             ...ModMarks::of($stat),
             ...LineTags::of(['modId' => $modId !== '' ? $modId : null] + $stat),
         ];

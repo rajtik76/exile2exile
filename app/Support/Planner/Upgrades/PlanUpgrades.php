@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\Upgrades;
 
+use App\Pob\ModCatalogue;
 use App\Support\Planner\GrantedSkills;
 
 /**
@@ -46,6 +47,7 @@ final class PlanUpgrades
             new UpgradeV5ToV6,
             new UpgradeV6ToV7,
             new UpgradeV7ToV8($granted),
+            new UpgradeV8ToV9($granted?->icons, $granted === null ? app(ModCatalogue::class) : null),
         ];
     }
 }

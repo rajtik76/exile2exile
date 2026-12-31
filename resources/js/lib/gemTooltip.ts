@@ -1,7 +1,11 @@
-import { buildTooltip } from '@poe2-toolkit/tooltip-core';
-import type { GemLink, TooltipData } from '@poe2-toolkit/tooltip-core';
+import type {
+    GemLink,
+    TooltipData,
+    TooltipGemData,
+} from '@poe2-toolkit/tooltip-core';
 import type { GemPopup } from '@poe2-toolkit/tooltip-react';
 import { useCallback, useEffect, useState } from 'react';
+import { drawTooltip } from '@/lib/drawTooltip';
 import { reportCaught } from '@/lib/errorReport';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
@@ -17,6 +21,18 @@ const gems = new Map<string, PlanReference | null>();
 const requested = new Set<string>();
 const listeners = new Set<() => void>();
 let batch: string[] = [];
+
+/** A gem's reference as the data tooltip-core looks the gem up in. */
+export function gemDataOf(
+    { id, scaling, requirement }: PlanReference,
+    gem: NonNullable<PlanReference['gem']>,
+): TooltipGemData {
+    return {
+        gems: { [id]: gem },
+        ...(scaling ? { scaling: { [id]: scaling } } : {}),
+        ...(requirement ? { requirements: { [id]: requirement } } : {}),
+    };
+}
 
 /** Fetch the gems asked for in one tick together, then tell every tooltip. */
 function request(key: string): void {
@@ -88,15 +104,15 @@ export function useGemTooltip(
 
             try {
                 return {
-                    tooltip: buildTooltip(
+                    tooltip: drawTooltip(
                         {
                             kind: 'gem',
-                            gem: reference.gem,
-                            scaling: reference.scaling ?? undefined,
-                            requirement: reference.requirement ?? undefined,
+                            id: reference.id,
+                            gemData: gemDataOf(reference, reference.gem),
                             level: gem.level,
                         },
                         data,
+                        reference.name,
                     ),
                     artUrl: tooltipArtUrl,
                 };

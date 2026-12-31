@@ -29,6 +29,8 @@ final readonly class UpgradeV7ToV8 implements PlanUpgrade
     public function upgrade(array $data): array
     {
         $granted = $this->granted ?? app(GrantedSkills::class);
+        // What grants a skill is told by the game's ids.
+        $data = new UpgradeV8ToV9($granted->icons)->upgrade($data);
         $build = is_array($data['build'] ?? null) ? $data['build'] : [];
 
         foreach (is_array($data['sections'] ?? null) ? $data['sections'] : [] as $key => $section) {

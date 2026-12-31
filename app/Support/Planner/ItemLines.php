@@ -44,8 +44,7 @@ final readonly class ItemLines
     }
 
     /**
-     * The implicits of a unique, or of a base or the row of its name the item is (a Two-Stone
-     * Ring of its own resistances).
+     * The implicits of a unique or of a base.
      *
      * @param  array<string, mixed>  $item
      * @param  Word|null  $word
@@ -61,12 +60,7 @@ final readonly class ItemLines
             return $this->uniqueLines($item, 'implicits', $word);
         }
 
-        ['ids' => $ids, 'records' => $records] = $this->icons->baseImplicits($item['base']['id'], $item['baseVariant']);
-
-        // A row of the name with none of its own, where the name's first has some.
-        if ($ids === [] && $item['baseVariant'] !== null) {
-            return [];
-        }
+        ['ids' => $ids, 'records' => $records] = $this->icons->baseImplicits($item['base']['id']);
 
         if ($ids === [] || array_diff_key(array_flip($ids), $records) !== []) {
             return $this->icons->resolveReference('base', $item['base']['id'])['implicits'] ?? [];
@@ -116,9 +110,7 @@ final readonly class ItemLines
      */
     private function modLines(array $line, array $mod, array $item, ?Closure $word): array
     {
-        // A shown line with a range in it leaves the roll to the item.
-        $isRolled = preg_match('/\(-?[\d.]+-[\d.]+\)/', $line['shown'] ?? '(0-1)') === 1;
-        $lines = ! $isRolled ? explode("\n", $line['shown']) : $this->rolled->lines($line, $mod, $item);
+        $lines = UniqueLines::fixedWording($line) ?? $this->rolled->lines($line, $mod, $item);
 
         return $word === null ? $lines : array_map(static fn (string $text): string => $word($text, $mod, (string) $line['id']), $lines);
     }

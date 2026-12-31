@@ -50,6 +50,7 @@ const RED = {
 const TEXT_JEWEL: TreeJewel = {
     name: 'Old Heart',
     rarity: 'RARE',
+    base: 'Ruby',
     baseType: 'Ruby',
     mods: ['A line'],
 };

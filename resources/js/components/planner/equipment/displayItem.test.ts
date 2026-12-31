@@ -1,13 +1,17 @@
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { Item } from '@/components/build/ItemDisplay';
-import { ITEM_TOOLTIP_DATA } from '@/components/build/itemTooltipData.fixture';
+import {
+    ITEM_TOOLTIP_DATA,
+    NO_STAT_DESCRIPTIONS,
+} from '@/components/build/itemTooltipData.fixture';
 import {
     emptyItem,
     referenceToDisplayItem,
     toDisplayItem,
 } from '@/components/planner/equipment/displayItem';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
+import { drawTooltip } from '@/lib/drawTooltip';
 import { UNKNOWN_ITEM } from '@/lib/itemTooltip';
 import type { ModInfo } from '@/lib/modLines';
 import { refKey } from '@/lib/planReferences';
@@ -98,6 +102,7 @@ function uniqueRef(overrides: Partial<PlanReference> = {}): PlanReference {
         name: 'Constricting Command',
         icon: '/icons/poe2/uniques/constricting-command.png',
         baseType: 'Viper Cap',
+        baseId: 'Viper Cap',
         flavour: 'A serpent coils tighter the more it is provoked.',
         implicits: [],
         tooltip: null,
@@ -124,12 +129,15 @@ test('referenceToDisplayItem adapts a bare unique reference to the same Item sha
     expect(display.name).toBe('Constricting Command');
     expect(display.baseType).toBe('Viper Cap');
     expect(display.icon).toBe('/icons/poe2/uniques/constricting-command.png');
-    expect(display.tooltip.flavourText).toEqual([
-        'A serpent coils tighter the more it is provoked.',
-    ]);
-    // Drawn over its base, its own name as the title.
-    expect(display.tooltip.name).toBe('Viper Cap');
-    expect(display.tooltip.title).toBe('Constricting Command');
+    // By the ids of its base and its own, whose entry has its name and flavour.
+    expect(display.tooltip).toMatchObject({
+        base: 'Viper Cap',
+        unique: 'Constricting Command',
+    });
+    expect(display.tooltip.items['Constricting Command']).toMatchObject({
+        name: 'Constricting Command',
+        flavourText: ['A serpent coils tighter the more it is provoked.'],
+    });
     // No planned item: each mod shows its range.
     expect(lines(display, 'explicits')).toEqual([
         'UniqueIncreasedLife1',
@@ -141,7 +149,7 @@ test('referenceToDisplayItem adapts a bare unique reference to the same Item sha
 
 test('referenceToDisplayItem falls back to the unique name when no base type is synced', () => {
     const display = referenceToDisplayItem(
-        uniqueRef({ baseType: null, definition: null }),
+        uniqueRef({ baseType: null, baseId: null, definition: null }),
     );
 
     expect(display.baseType).toBe('Constricting Command');
@@ -164,6 +172,7 @@ test('a unique with no base type falls back to its own name (no false subtitle)'
     const map: ReferenceMap = {
         [refKey('unique', 'Constricting Command')]: uniqueRef({
             baseType: null,
+            baseId: null,
             definition: null,
         }),
     };
@@ -377,7 +386,7 @@ test('a rare item keeps its catalogue mods at the numbers their lines show, name
     expect(display.tooltip.shownValues).toEqual({
         Life1: { values: [15], text: '+15 to maximum Life' },
     });
-    expect(display.tooltip.name).toBe('Viper Cap');
+    expect(display.tooltip.base).toBe('Viper Cap');
     expect(display.tooltip.title).toBe('Doom Shell');
     expect(display.tooltip.quality).toBe(20);
     expect(display.tooltip.corrupted).toBe(true);
@@ -394,6 +403,7 @@ test("a base's implicits are its implicit mods, or an era's lines without them",
         name: 'Ruby Ring',
         implicits: ['+(20-30)% to Fire Resistance'],
         item: {
+            name: 'Ruby Ring',
             rarity: 'normal',
             req: { str: 0, dex: 0, int: 0 },
             armour: null,
@@ -476,7 +486,7 @@ test("a unique's skill lines are its granted skills, in place of its base's", ()
     expect(lines(display, 'implicits')).toEqual([]);
 });
 
-test("a unique's Grants Skill line no gem has is its skill named alone", () => {
+test("a unique's Grants Skill line no gem has stays its line of text", () => {
     const display = referenceToDisplayItem(
         uniqueRef({
             baseType: 'Viper Cap',
@@ -492,10 +502,9 @@ test("a unique's Grants Skill line no gem has is its skill named alone", () => {
         }),
     );
 
-    expect(display.tooltip.grantedSkills).toEqual([
-        { name: 'Raise Shield', level: 15 },
+    expect(lines(display, 'implicits')).toEqual([
+        'Grants Skill: Level 15 Raise Shield',
     ]);
-    expect(lines(display, 'implicits')).toEqual([]);
 });
 
 test("a rune not resolved adds no slots: the others' lines still show for the item's", () => {
@@ -504,6 +513,7 @@ test("a rune not resolved adds no slots: the others' lines still show for the it
         id,
         name: id,
         augment: {
+            name: id,
             levelRequirement: null,
             effects: ['Armour: +10% to Fire Resistance'],
             bonded: [],
@@ -547,59 +557,76 @@ test("a rune not resolved adds no slots: the others' lines still show for the it
     const display = toDisplayItem(slot, plan, map, {});
 
     expect(display.tooltip.augmentSlots).toEqual(['Armour']);
-    expect(display.tooltip.augments).toHaveLength(1);
+    // The one the data lacks goes along, for the tooltip to say so.
+    expect(display.tooltip.augments).toEqual([
+        { id: 'Desert Rune' },
+        { id: 'Gone Rune' },
+    ]);
+    expect(Object.keys(display.tooltip.augmentData ?? {})).toEqual([
+        'Desert Rune',
+    ]);
 });
 
-test("an item on a row of its base's name is read as that row: its implicits", () => {
-    const ring = baseReference('Two-Stone Ring', {
-        itemClass: 'Ring',
-        inventoryType: 'Ring',
-    });
-    const reference: PlanReference = {
-        ...ring,
-        item: {
-            ...ring.item!,
-            implicits: ['FireCold1'],
-            baseVariants: [
-                { ...ring.item!, id: 'FourRing13a', implicits: ['FireCold1'] },
-                {
-                    ...ring.item!,
-                    id: 'FourRing13b',
-                    implicits: ['FireLightning1'],
-                },
-            ] as unknown as NonNullable<PlanReference['item']>['baseVariants'],
-        },
-        implicitMods: {
-            FireCold1: {
-                name: null,
-                generationType: 'Unique',
-                level: 1,
-                stats: ['+(12-16)% to Fire and Cold Resistances'],
-                rolls: [],
-            },
-            FireLightning1: {
-                name: null,
-                generationType: 'Unique',
-                level: 1,
-                stats: ['+(12-16)% to Fire and Lightning Resistances'],
-                rolls: [],
-            },
-        },
-    };
+test('what the data does not know is said in the tooltip, not left out', () => {
+    const known = uniqueRef();
     const plan = item({
-        rarity: 'normal',
-        base: { type: 'base', id: 'Two-Stone Ring' },
-        baseVariant: 'FourRing13b',
+        base: { type: 'unique', id: 'Constricting Command' },
+        uniqueMods: [{ id: 'GoneMod', values: [1] }],
+        sockets: [{ type: 'rune', id: 'Gone Rune' }],
+        stats: [
+            {
+                modId: null,
+                text: 'An odd line',
+                name: null,
+                type: null,
+                family: null,
+                tier: null,
+                rolls: null,
+                values: [],
+            },
+        ],
     });
-
-    const display = toDisplayItem(
+    const { tooltip } = toDisplayItem(
         slot,
         plan,
-        { [refKey('base', 'Two-Stone Ring')]: reference },
+        { [refKey('unique', known.id)]: known },
         {},
     );
+    const text = drawTooltip(
+        {
+            kind: 'item',
+            ...tooltip,
+            descriptions: NO_STAT_DESCRIPTIONS,
+        },
+        ITEM_TOOLTIP_DATA,
+        known.name,
+    ).sections.flatMap((section) =>
+        section.map((line) => line.map((span) => span.text).join('')),
+    );
 
-    expect(lines(display, 'implicits')).toEqual(['FireLightning1']);
+    expect(text).toContain('Unknown mod: GoneMod');
+    expect(text).toContain('Unknown augment: Gone Rune');
+    expect(text).toContain('An odd line (!)');
+});
+
+test('a tooltip that cannot be drawn says why, after what is known of it', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tooltip = drawTooltip(
+        { kind: 'gem', id: 'GoneGem', gemData: { gems: {} } },
+        ITEM_TOOLTIP_DATA,
+        'Gone Gem',
+        'Strikes twice',
+    );
+
+    expect(tooltip.title[0].text).toBe('Gone Gem');
+    expect(
+        tooltip.sections.flat().map((line) => line.map(({ text }) => text)),
+    ).toEqual([
+        ['Strikes twice'],
+        ['This tooltip cannot be drawn.'],
+        ['Not in the game data: GoneGem'],
+    ]);
+    error.mockRestore();
 });
 
 test('an item shows its enchantments, its catalyst and how it was made', () => {
@@ -651,6 +678,8 @@ test('an item shows its enchantments, its catalyst and how it was made', () => {
         enchants: [
             { id: 'CorruptionMana', values: [22] },
             { id: 'GrantedPassive', values: [7] },
+            // One the data lacks goes along, for the tooltip to say so.
+            { id: 'NotInTheData', values: [1] },
         ],
         passives: { 7: { name: 'Beef' } },
     });

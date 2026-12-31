@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
+use App\Support\Planner\PlanItemSchema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -66,7 +67,7 @@ class PlannerReferenceController extends Controller
     public function mods(Request $request, IconResolver $icons, ModCatalogue $catalogue): JsonResponse
     {
         $validated = $request->validate([
-            'base' => ['nullable', 'string', 'max:120'],
+            'base' => ['nullable', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             'categories' => ['nullable', 'string', 'max:200'],
             'q' => ['nullable', 'string', 'max:60'],
             'rarity' => ['nullable', 'string', 'in:normal,magic,rare'],
@@ -165,7 +166,7 @@ class PlannerReferenceController extends Controller
         $validated = $request->validate([
             'refs' => ['array', 'max:'.self::MAX_RESOLVED],
             'refs.*.type' => ['required', 'string', 'in:gem,rune,unique,base,notable,enchant,vaalMod,passive'],
-            'refs.*.id' => ['required', 'string', 'max:120'],
+            'refs.*.id' => ['required', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
         ]);
 
         $map = [];

@@ -226,7 +226,7 @@ export interface PlanContent {
 }
 
 /** `PlanSchema::CURRENT_VERSION` of the server. */
-export const PLAN_SCHEMA_VERSION = 8;
+export const PLAN_SCHEMA_VERSION = 9;
 
 /** The version of a draft written before drafts said theirs. */
 export const FIRST_DRAFT_VERSION = 7;

@@ -32,7 +32,7 @@ it('reads a magic item copied from the game: its base out of its name, its affix
         'Corrupted',
     ]), 'helmet')->assertOk();
 
-    expect($response->json('item.base'))->toBe(['type' => 'base', 'id' => 'Gold Circlet'])
+    expect($response->json('item.base'))->toBe(['type' => 'base', 'id' => 'Metadata/Items/Armours/Helmets/FourHelmetInt6'])
         ->and($response->json('item.rarity'))->toBe('magic')
         ->and($response->json('item.itemLevel'))->toBe(50)
         ->and($response->json('item.corrupted'))->toBeTrue()
@@ -60,7 +60,7 @@ it('refuses text that is no item copied from the game', function () {
     pasteItem('just some words', 'helmet')->assertUnprocessable()->assertJsonValidationErrors('text');
 });
 
-it('reads the row of a base its implicit shows', function () {
+it('reads which base of its name an item is on off its implicit', function () {
     $response = pasteItem(implode("\n", [
         'Item Class: Rings',
         'Rarity: Rare',
@@ -74,18 +74,22 @@ it('reads the row of a base its implicit shows', function () {
         '+40 to maximum Life',
     ]), 'ring1')->assertOk();
 
-    expect($response->json('item.baseVariant'))->toBe('FourRing13b')
-        ->and(array_column($response->json('references.base:Two-Stone Ring.item.baseVariants'), 'id'))->toBe(['FourRing13a', 'FourRing13b', 'FourRing13c']);
+    expect($response->json('item.base.id'))->toBe('Metadata/Items/Rings/FourRing13b')
+        ->and(array_column($response->json('references')['base:Metadata/Items/Rings/FourRing13b']['variants'], 'label', 'id'))->toBe([
+            'Metadata/Items/Rings/FourRing13a' => '+(12-16)% to Fire and Cold Resistances',
+            'Metadata/Items/Rings/FourRing13b' => '+(12-16)% to Fire and Lightning Resistances',
+            'Metadata/Items/Rings/FourRing13c' => '+(12-16)% to Cold and Lightning Resistances',
+        ]);
 });
 
-it("names a unique's skill by its base's row", function () {
+it('puts a unique on the base of its name that grants its skill', function () {
     $definition = app(IconResolver::class)->uniqueDefinition('Palm of the Dreamer');
 
     if ($definition === null) {
         $this->markTestSkipped('No synced Path of Building definitions.');
     }
 
-    expect($definition['baseVariant'] ?? null)->toBe('FourSceptreUnique1')
+    expect($definition['base'])->toBe('Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptreUnique1')
         ->and(array_column($definition['implicits'] ?? [], 'text'))->not->toContain('Grants Skill: Level (1-20) Impurity');
 });
 
@@ -99,7 +103,7 @@ it('takes a mace of item level 47 with an abyss mod of level 65', function () {
     ];
     $icons = app(IconResolver::class);
     $catalogue = app(ModCatalogue::class);
-    $base = 'Morning Star';
+    $base = 'Metadata/Items/Weapons/OneHandWeapons/OneHandMaces/FourOneHandMace9';
 
     expect($catalogue->modErrors('rare', $stats, $icons->itemModDomain($base), $icons->itemTags($base), $icons->itemClass($base), implicitRolls: $icons->itemImplicitRolls($base), itemLevel: 47))->toBe([])
         ->and($catalogue->resolve('AbyssMod1HMaceAmanamuPrefixDamageAgainstFullyArmourBrokenEnemies'))->toMatchArray(['level' => 65, 'spawnLevel' => 1])
@@ -107,7 +111,7 @@ it('takes a mace of item level 47 with an abyss mod of level 65', function () {
 });
 
 it('offers a ring the mod the Altered Collarbone alone puts on, a magic ring none', function () {
-    $ids = fn (string $rarity) => collect(test()->getJson(route('planner.mods', ['base' => 'Iron Ring', 'rarity' => $rarity, 'q' => 'puppet master']))->assertOk()->json('results'))
+    $ids = fn (string $rarity) => collect(test()->getJson(route('planner.mods', ['base' => 'Metadata/Items/Rings/FourRing1', 'rarity' => $rarity, 'q' => 'puppet master']))->assertOk()->json('results'))
         ->flatMap(fn (array $group): array => array_column($group['tiers'], 'id'));
 
     expect($ids('rare'))->toContain('GenesisTreeRingMinionPuppetMaster')
@@ -267,7 +271,7 @@ it('reads the marks of a modifier off its header and off its line', function () 
         ->and($plain[1]['desecrated'] ?? false)->toBeTrue();
 });
 
-it('tells the lines of a unique no modifier has from those it does not know', function () {
+it('reads the modifier behind a line Path of Building has as text, and keeps one it does not know', function () {
     $response = pasteItem(implode("\n", [
         'Item Class: Boots',
         'Rarity: Unique',
@@ -281,6 +285,7 @@ it('tells the lines of a unique no modifier has from those it does not know', fu
         '+7 to Nonsense',
     ]), 'boots')->assertOk();
 
-    expect(array_column($response->json('item.stats'), 'text'))->toEqualCanonicalizing(['+12 to Dexterity', '+7 to Nonsense'])
-        ->and($response->json('uniqueLines'))->toBe(['+12 to Dexterity']);
+    expect(array_column($response->json('item.stats'), 'text'))->toBe(['+7 to Nonsense'])
+        ->and(array_column($response->json('item.uniqueMods'), 'values', 'id'))->toHaveKey('UniqueDexterity50', [12])
+        ->and($response->json('uniqueLines'))->toBe([]);
 });

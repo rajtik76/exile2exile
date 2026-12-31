@@ -24,9 +24,9 @@ import {
     equipmentData,
     itemInstance,
     plannerEquipment,
+    SCENE_SLOT,
 } from '@/lib/paperdoll';
 import { phaseEquipment } from '@/lib/phaseEquipment';
-import { refKey } from '@/lib/planReferences';
 import type { ReferenceMap } from '@/lib/planReferences';
 import { countedItems } from '@/lib/skillLevels';
 import type {
@@ -159,13 +159,21 @@ export function phaseStats(
                 {
                     ...phaseEquipment(data.tree, tree),
                     weaponSet,
-                    tattooedRunes: bodyRunes.map((rune) =>
-                        rune
-                            ? (references[refKey('rune', rune.id)]?.name ??
-                              rune.id)
-                            : null,
-                    ),
+                    tattooedRunes: bodyRunes.map((rune) => rune?.id ?? null),
                 },
+            ),
+            // An item the paper doll has no slot for (an Assassin's coin).
+            ...Object.entries(slots).flatMap(([slot, item]) =>
+                slot in SCENE_SLOT
+                    ? []
+                    : itemStats(itemData, read(item)).map((stat) => ({
+                          ...stat,
+                          source: {
+                              kind: 'item' as const,
+                              slot,
+                              source: stat.source,
+                          },
+                      })),
             ),
         ],
         unrolled: counted.flatMap((item) =>
@@ -209,7 +217,7 @@ function grantedPassives(
 
 /** What the implicits of the item's base would give, had the plan their values. */
 function unrolledStats(
-    { base, baseVariant, unique, implicits = [] }: ItemInstance,
+    { base, unique, implicits = [] }: ItemInstance,
     { items, mods, uniques }: Pick<ItemStatsData, 'items' | 'mods' | 'uniques'>,
 ): string[] {
     // A unique's come with its definition, at the top of their range.
@@ -217,7 +225,7 @@ function unrolledStats(
         return [];
     }
 
-    return (items[baseVariant ?? base]?.implicits ?? [])
+    return (items[base]?.implicits ?? [])
         .filter((id) => !implicits.some((mod) => mod.id === id))
         .flatMap((id) => mods[id]?.rolls ?? [])
         .filter(({ min, max }) => min !== max)

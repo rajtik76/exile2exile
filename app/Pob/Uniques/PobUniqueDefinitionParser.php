@@ -14,6 +14,7 @@ namespace App\Pob\Uniques;
  *   Base type
  *   spec lines        `Name: value` (Variant, Version, Has Alt Variant, Sockets, League, ...);
  *                     a jewel's `Radius` stays on the definition, beside the toolkit's fields
+ *   Base Type Id      which of several bases of the name it is on (`baseId`)
  *   Base Implicits    `false` leaves the base's implicits off the unique
  *   Implicits: N      the next N lines are its own implicits
  *   mod line          a mod id with `{version:}`, `{variant:}`, `{group:}` tags and one
@@ -93,6 +94,7 @@ final class PobUniqueDefinitionParser
         $altSlots = [];
         $sockets = '';
         $radius = null;
+        $baseId = null;
         $baseImplicits = true;
         $implicitsLeft = 0;
         $modLines = [];
@@ -108,6 +110,7 @@ final class PobUniqueDefinitionParser
                     $key === 'Version' => $versions[] = $value,
                     $key === 'Sockets' => $sockets = $value,
                     $key === 'Radius' => $radius = $value,
+                    $key === 'Base Type Id' => $baseId = $value,
                     $key === 'Base Implicits' => $baseImplicits = $value !== 'false',
                     $key === 'Implicits' => $implicitsLeft = (int) $value,
                     default => self::readAltSlot($key, $value, $altSlots),
@@ -175,6 +178,7 @@ final class PobUniqueDefinitionParser
         return array_filter([
             'unique' => $name,
             'base' => $base,
+            'baseId' => $baseId,
             'baseImplicits' => $baseImplicits,
             'sockets' => $socketKinds['S'] ?? null,
             'jewelSockets' => $socketKinds['J'] ?? null,

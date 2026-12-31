@@ -9,8 +9,17 @@ vi.mock('@/lib/resolveReferences', () => ({
 }));
 
 vi.mock('@poe2-toolkit/tooltip-core', () => ({
-    buildTooltip: (input: { gem: { name: string }; level?: number }) => ({
-        title: [{ text: `${input.gem.name} ${input.level ?? 'any'}` }],
+    checkTooltip: () => ({ canBuild: true, problems: [] }),
+    buildTooltip: (input: {
+        id: string;
+        gemData: { gems: Record<string, { name: string }> };
+        level?: number;
+    }) => ({
+        title: [
+            {
+                text: `${input.gemData.gems[input.id].name} ${input.level ?? 'any'}`,
+            },
+        ],
     }),
 }));
 

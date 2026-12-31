@@ -11,6 +11,14 @@ import type { GivenSkills } from '@/lib/samePlan';
 import { usePlanContent } from '@/lib/usePlanContent';
 import type { PlanData } from '@/types/planner';
 
+vi.mock('@/lib/upgradeDraft', () => ({
+    // The server gives the plan back in the current shape; here one it cannot be asked for.
+    upgradedDraft: (draft: unknown) => Promise.resolve(draft),
+}));
+
+/** Lets the answer about an old draft in. */
+const answered = () => act(async () => {});
+
 const KEY = draftKeyFor('fire-sorc');
 
 /** The ascendancy gives every phase the one skill. */
@@ -195,7 +203,7 @@ test('the saved version chosen drops the draft', () => {
     expect(draft()).toBeNull();
 });
 
-test('a draft from before drafts named their version is asked about, unless it is the saved copy', () => {
+test('a draft from before drafts named their version is asked about, unless it is the saved copy', async () => {
     const old = (description: string) =>
         window.localStorage.setItem(
             KEY,
@@ -210,11 +218,16 @@ test('a draft from before drafts named their version is asked about, unless it i
     old('mine');
     const changed = open('saved', 'v1');
 
+    // Nothing may be edited before it is in the current shape.
+    expect(changed.result.current.isComparing).toBe(true);
+    await answered();
+
     expect(changed.result.current.decision).not.toBeNull();
     changed.unmount();
 
     old('saved');
     const untouched = open('saved', 'v1');
+    await answered();
 
     settle();
 
@@ -307,9 +320,10 @@ function storeOldDraft(skill: string): void {
     );
 }
 
-test("an old draft with nothing but the ascendancy's skills added is dropped without asking", () => {
+test("an old draft with nothing but the ascendancy's skills added is dropped without asking", async () => {
     storeOldDraft('Remnants');
     const { result, rerender } = open('saved', 'v1', KEY, null);
+    await answered();
 
     settle();
 
@@ -338,9 +352,10 @@ test("an old draft with nothing but the ascendancy's skills added is dropped wit
     expect(draft()).toBeNull();
 });
 
-test("an old draft with a skill of the author's own is asked about", () => {
+test("an old draft with a skill of the author's own is asked about", async () => {
     storeOldDraft('Arc');
     const { result, rerender } = open('saved', 'v1', KEY, null);
+    await answered();
 
     expect(result.current.isComparing).toBe(true);
     expect(result.current.decision).toBeNull();
@@ -374,9 +389,10 @@ test("changes taken back leave no draft where the editor added the ascendancy's 
     expect(draft()).toBeNull();
 });
 
-test('a draft from before drafts said their version keeps the older one until it is saved', () => {
+test('a draft from before drafts said their version keeps the older one until it is saved', async () => {
     storeOldDraft('Arc');
     const { result } = open('saved', null);
+    await answered();
 
     expect(result.current.content.schemaVersion).toBe(FIRST_DRAFT_VERSION);
 

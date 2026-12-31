@@ -3,6 +3,7 @@ import type { JewelInfo, TreeNode } from '@poe2-toolkit/tree-core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { NodeTooltip } from './nodeTooltip';
+import type { PassiveInput } from './nodeTooltip';
 
 const NODE = {
     skill: 101,
@@ -42,12 +43,18 @@ const TOOLTIP_DATA: TooltipData = {
     },
 } as unknown as TooltipData;
 
+const passiveOf = (node: TreeNode): PassiveInput => ({
+    kind: 'node',
+    id: node.skill,
+    tree: { nodes: { [node.skill]: node } },
+});
+
 const POINTER = { x: 40, y: 40 };
 
 test('renders the node title, stat lines and flavour text', function () {
     render(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -64,7 +71,7 @@ test('renders the node title, stat lines and flavour text', function () {
 test('marks an allocated node', function () {
     render(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -78,7 +85,7 @@ test('marks an allocated node', function () {
 test('only a picker tooltip takes the pointer', function () {
     const { container, rerender } = render(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -92,7 +99,7 @@ test('only a picker tooltip takes the pointer', function () {
 
     rerender(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -115,7 +122,7 @@ test('a held tooltip takes the pointer and pins from its corner button', functio
     const toggle = vi.fn();
     const { container } = render(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -143,15 +150,13 @@ test("a tap tooltip's links open their popups and only its button edits the buil
 
     render(
         <NodeTooltip
-            node={
-                {
-                    skill: 9,
-                    name: 'Jewel Socket',
-                    nameMarkup: '[Jewel] Socket',
-                    stats: ['Hits deal more'],
-                    statsMarkup: ['[Hit|Hits] deal more'],
-                } as unknown as TreeNode
-            }
+            passive={passiveOf({
+                skill: 9,
+                name: 'Jewel Socket',
+                nameMarkup: '[Jewel] Socket',
+                stats: ['Hits deal more'],
+                statsMarkup: ['[Hit|Hits] deal more'],
+            } as unknown as TreeNode)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -182,7 +187,7 @@ test('without tooltip data a picker still shows', function () {
 
     render(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={null}
             pointer={POINTER}
             stage={null}
@@ -204,7 +209,7 @@ test('the attribute picker offers every choice and clears the path', function ()
 
     render(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -243,7 +248,7 @@ test('the attribute picker offers what a passive opens, in place of the attribut
 
     render(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -278,7 +283,7 @@ test('a variant picker lists every effect, marks the current one and picks by ef
 
     render(
         <NodeTooltip
-            node={NODE}
+            passive={passiveOf(NODE)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -320,13 +325,11 @@ test('a socketed jewel shows its name, base and mod lines', function () {
 
     render(
         <NodeTooltip
-            node={
-                {
-                    skill: 9,
-                    name: 'Jewel Socket',
-                    stats: [],
-                } as unknown as TreeNode
-            }
+            passive={passiveOf({
+                skill: 9,
+                name: 'Jewel Socket',
+                stats: [],
+            } as unknown as TreeNode)}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}
@@ -343,7 +346,7 @@ test('a socketed jewel shows its name, base and mod lines', function () {
 test("shows a notable's anointment items as icons named on hover", function () {
     render(
         <NodeTooltip
-            node={{ ...NODE, recipe: ['Ire'] }}
+            passive={passiveOf({ ...NODE, recipe: ['Ire'] })}
             tooltipData={TOOLTIP_DATA}
             pointer={POINTER}
             stage={null}

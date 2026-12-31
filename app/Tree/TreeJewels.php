@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tree;
 
+use App\Pob\IconResolver;
 use App\Support\Planner\PlanItemSchema;
+use App\Support\Planner\Upgrades\UpgradeV8ToV9;
 
 /**
  * The stored shape of the jewels in a passive tree, by socket node id. Each is what the
- * renderer shows (tree-core's `JewelInfo`: name, rarity, base, mod lines, radius) and,
+ * renderer shows (tree-core's `JewelInfo`: name, rarity, base by id, mod lines, radius, and
+ * the base's name, `baseType`) and,
  * where the jewel can be edited, the item it was made as (`item`, the planner's item
  * shape). A jewel saved before the editor existed, or imported, has the text alone.
  *
- * @phpstan-type TreeJewel array{name?: string, rarity?: string, baseType?: string, mods?: list<string>, icon?: ?string, radius?: string, item?: array<string, mixed>}
+ * @phpstan-type TreeJewel array{name?: string, rarity?: string, base?: string, baseType?: string, mods?: list<string>, icon?: ?string, radius?: string, item?: array<string, mixed>}
  */
 final class TreeJewels
 {
@@ -26,7 +29,7 @@ final class TreeJewels
     public const int MAX_MOD_LENGTH = 1000;
 
     /** @var array<string, int> each text a jewel shows => its most characters */
-    public const array TEXTS = ['name' => 200, 'rarity' => 20, 'baseType' => 120, 'radius' => 40];
+    public const array TEXTS = ['name' => 200, 'rarity' => 20, 'base' => 150, 'baseType' => 120, 'radius' => 40];
 
     /** An icon is a file of this site: a path from its root, never another host's. */
     private const string ICON_PATTERN = '#^/[^/\\\\]\S{0,298}$#';
@@ -58,6 +61,7 @@ final class TreeJewels
      */
     private static function canonicalJewel(array $jewel): array
     {
+        $jewel = self::byIds($jewel);
         $canonical = [];
 
         foreach (self::TEXTS as $key => $length) {
@@ -80,5 +84,26 @@ final class TreeJewels
         $item = is_array($jewel['item'] ?? null) ? PlanItemSchema::canonicalItem($jewel['item']) : null;
 
         return $item === null ? $canonical : [...$canonical, 'item' => $item];
+    }
+
+    /**
+     * A jewel saved before bases had ids, which has their names alone, its item too, by the
+     * ids; any other as it is.
+     *
+     * @param  array<array-key, mixed>  $jewel
+     * @return array<array-key, mixed>
+     */
+    private static function byIds(array $jewel): array
+    {
+        if (isset($jewel['base']) || ! is_string($jewel['baseType'] ?? null)) {
+            return $jewel;
+        }
+
+        $icons = app(IconResolver::class);
+        $jewel += array_filter(['base' => $icons->baseShown($jewel['baseType'], [])['id']]);
+
+        return is_array($jewel['item'] ?? null)
+            ? ['item' => new UpgradeV8ToV9($icons)->item($jewel['item'], $icons)] + $jewel
+            : $jewel;
     }
 }

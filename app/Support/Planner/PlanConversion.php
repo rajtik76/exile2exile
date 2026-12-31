@@ -10,6 +10,7 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
 use App\Services\ArchivedCatalogues;
+use App\Support\Planner\Upgrades\UpgradeV8ToV9;
 use App\Tree\TreeAllocation;
 use App\Tree\TreeJewelRules;
 
@@ -49,6 +50,9 @@ final class PlanConversion
             }
         }
 
+        // An era's data may go by names: what the live data knows of them goes by its ids.
+        $original = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+        $data = new UpgradeV8ToV9($this->icons)->upgrade($data);
         $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
 
         foreach ($sections as $key => $section) {
@@ -56,7 +60,7 @@ final class PlanConversion
                 continue;
             }
 
-            $sections[$key] = $this->convertSection($section, $this->phaseOf((string) $key, $data['mode'] ?? null, $labels));
+            $sections[$key] = $this->convertSection($section, $this->phaseOf((string) $key, $data['mode'] ?? null, $labels), $original[$key]);
         }
 
         $data['sections'] = $sections;
@@ -83,13 +87,14 @@ final class PlanConversion
 
     /**
      * @param  array<string, mixed>  $section
+     * @param  array<string, mixed>  $original  as its own era has it
      * @return array<string, mixed>
      */
-    private function convertSection(array $section, ?string $phase): array
+    private function convertSection(array $section, ?string $phase, array $original): array
     {
         if (is_array($section['items']['slots'] ?? null)) {
             foreach ($section['items']['slots'] as $slot => $item) {
-                $section['items']['slots'][$slot] = is_array($item) ? $this->convertItem($item, $phase) : $item;
+                $section['items']['slots'][$slot] = is_array($item) ? $this->convertItem($item, $phase, $original['items']['slots'][$slot] ?? $item) : $item;
             }
 
             $section['items']['slots'] = array_filter($section['items']['slots'], static fn (mixed $item): bool => $item !== null);
@@ -105,7 +110,7 @@ final class PlanConversion
         $allocation = $section['tree']['allocation'] ?? null;
 
         if (is_array($allocation) && is_array($allocation['jewels'] ?? null)) {
-            $section['tree']['allocation']['jewels'] = $this->convertTreeJewels($allocation['jewels'], TreeAllocation::fromArray($allocation)->allocated, $phase);
+            $section['tree']['allocation']['jewels'] = $this->convertTreeJewels($allocation['jewels'], TreeAllocation::fromArray($allocation)->allocated, $phase, $original['tree']['allocation']['jewels']);
         }
 
         // They were those of the gear and the tree before.
@@ -138,14 +143,16 @@ final class PlanConversion
      *
      * @param  array<array-key, mixed>  $jewels
      * @param  list<int>  $allocated
+     * @param  array<array-key, mixed>  $original  as their own era has them
      * @return array<int, array<string, mixed>>
      */
-    private function convertTreeJewels(array $jewels, array $allocated, ?string $phase): array
+    private function convertTreeJewels(array $jewels, array $allocated, ?string $phase, array $original): array
     {
         $edited = array_filter($jewels, static fn (mixed $jewel): bool => is_array($jewel) && is_array($jewel['item'] ?? null));
 
         foreach ($edited as $socket => $jewel) {
-            $item = $this->convertItem($jewel['item'], $phase);
+            $before = $original[$socket]['item'] ?? $jewel['item'];
+            $item = $this->convertItem($jewel['item'], $phase, $before);
 
             if ($item === null) {
                 unset($jewels[$socket]['item']);
@@ -158,7 +165,7 @@ final class PlanConversion
             if (is_array($jewel['mods'] ?? null)) {
                 $jewels[$socket]['mods'] = TreeJewelText::updated(
                     array_values(array_filter($jewel['mods'], is_string(...))),
-                    TreeJewelText::lines($jewel['item'], $this->from->icons),
+                    TreeJewelText::lines($before, $this->from->icons),
                     TreeJewelText::lines($item, $this->icons),
                 );
             }
@@ -202,21 +209,22 @@ final class PlanConversion
 
     /**
      * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>  $original  as its own era has it
      * @return array<string, mixed>|null
      */
-    private function convertItem(array $item, ?string $phase): ?array
+    private function convertItem(array $item, ?string $phase, array $original): ?array
     {
         $base = is_array($item['base'] ?? null) ? $item['base'] : null;
 
-        // A unique under the live data's key: the name the game shows, a name once on
+        // A unique under the live data's key, its id; a name once on
         // several bases ("Grand Spectrum, Ruby") the name with its base as an option.
         if (($base['type'] ?? null) === 'unique' && is_string($base['id'] ?? null)) {
-            $key = $this->icons->uniqueKey($base['id']);
+            $key = $this->icons->uniqueId($base['id']);
 
             if (! $this->icons->knowsUnique($key) && str_contains($base['id'], ', ')) {
                 [$name, $baseName] = explode(', ', $base['id'], 2);
-                $key = $this->icons->uniqueKey($name);
-                $item['picks'] = ['base' => $baseName, ...(is_array($item['picks'] ?? null) ? $item['picks'] : [])];
+                $key = $this->icons->uniqueId($name);
+                $item['picks'] = ['base' => $this->icons->basesNamed($baseName)[0] ?? $baseName, ...(is_array($item['picks'] ?? null) ? $item['picks'] : [])];
             }
 
             $base = ['type' => 'unique', 'id' => $key];
@@ -225,6 +233,12 @@ final class PlanConversion
 
         if ($base !== null && ! $this->keepReference($base, 'item', $phase)) {
             return null;
+        }
+
+        // Which of the bases of one name it was, its era's data may not say.
+        if (($base['type'] ?? null) === 'base' && ($original['base']['id'] ?? null) !== $base['id'] && ! isset($original['baseVariant']) && ($variants = $this->icons->baseVariants($base['id'])) !== []) {
+            $name = $this->icons->baseName($base['id']) ?? $base['id'];
+            $this->change('item', $name, $name, $name.': '.array_column($variants, 'label', 'id')[$base['id']], $phase);
         }
 
         $item['sockets'] = array_map(
@@ -244,7 +258,7 @@ final class PlanConversion
                 continue;
             }
 
-            if (! $this->fits($baseId, $rarity, [...$stats, $converted['stat']], PlanItemSchema::runeNames($item), ($item['corrupted'] ?? false) === true, is_int($item['itemLevel'] ?? null) ? $item['itemLevel'] : null, ($item['sanctified'] ?? false) === true)) {
+            if (! $this->fits($baseId, $rarity, [...$stats, $converted['stat']], PlanItemSchema::runeIds($item), ($item['corrupted'] ?? false) === true, is_int($item['itemLevel'] ?? null) ? $item['itemLevel'] : null, ($item['sanctified'] ?? false) === true)) {
                 $this->drop('mod', is_string($stat['text'] ?? null) ? $stat['text'] : '', $phase);
 
                 continue;
@@ -271,9 +285,9 @@ final class PlanConversion
 
         $skill = is_string($item['grantedSkill'] ?? null) ? $item['grantedSkill'] : null;
 
-        if ($skill !== null && $baseId !== null && ! in_array($skill, array_column($this->icons->skillChoices($baseId, is_string($item['baseVariant'] ?? null) ? $item['baseVariant'] : null), 'gem'), true)) {
+        if ($skill !== null && $baseId !== null && ! in_array($skill, array_column($this->icons->skillChoices($baseId), 'gem'), true)) {
             unset($item['grantedSkill']);
-            $this->drop('mod', 'Grants Skill: '.($this->from->icons->resolveReference('gem', $skill)['name'] ?? $skill), $phase);
+            $this->drop('mod', 'Grants Skill: '.($this->icons->resolveReference('gem', $skill)['name'] ?? $this->from->icons->resolveReference('gem', $skill)['name'] ?? $skill), $phase);
         }
 
         $item['jewels'] = array_map(
@@ -449,8 +463,7 @@ final class PlanConversion
      */
     private function convertUniqueMods(string $key, array $item, ?string $phase): array
     {
-        $wornAs = is_string($item['wornAs'] ?? null) ? $item['wornAs'] : null;
-        $definition = $this->icons->uniqueDefinition($key, $wornAs);
+        $definition = $this->icons->uniqueDefinition($key, IconResolver::otherBase($item));
 
         if ($definition === null) {
             return [[], []];

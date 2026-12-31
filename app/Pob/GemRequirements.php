@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
  * Per-level skill gem requirements, derived from GGPK data into
  * resources/poe2/ggpk/gem_requirements.json (see tools/poe-data-extract).
  *
- * Keyed by canonical gem id (the last Metadata segment, matching {@see PobImport}),
+ * Keyed by the gem's id (`Metadata/Items/Gems/SkillGemIceNova`),
  * each gem maps a gem level to the character level and Str/Dex/Int it requires -
  * the curve behind a gem's level and attribute requirements in tooltips. The
  * attribute curve is computed via PoB's getGemStatRequirement formula.

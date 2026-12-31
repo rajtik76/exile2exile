@@ -73,8 +73,7 @@ export function withBasePicked(
         name: isSwap ? '' : item.name,
         wornAs: undefined,
         runeforgedBase: isSwap ? undefined : item.runeforgedBase,
-        // A new base starts on its first row, its implicits unrolled.
-        baseVariant: null,
+        // A new base starts with its implicits unrolled.
         grantedSkill: undefined,
         // Those of the item it was; the same base picked again keeps them.
         grantedLevels: item.base === null || isSwap ? [] : item.grantedLevels,

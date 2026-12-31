@@ -10,11 +10,13 @@ use App\Pob\GameData\GemCatalog;
 use App\Pob\GameData\ItemCatalog;
 use App\Pob\GameData\JewelLimits;
 use App\Pob\GameData\NotableCatalog;
+use App\Pob\GameData\OtherBases;
 use App\Pob\GameData\PickedRollLines;
 use App\Pob\GameData\ReferenceResolver;
 use App\Pob\GameData\RolledStatLines;
 use App\Pob\GameData\RuneCatalog;
 use App\Pob\GameData\StatLineFormats;
+use App\Pob\GameData\StatNames;
 use App\Pob\GameData\TransformedGloves;
 use App\Pob\GameData\UniqueCatalog;
 use App\Pob\GameData\UniqueModCatalog;
@@ -41,9 +43,6 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  */
 final readonly class IconResolver
 {
-    /** What runeforging puts before a base's name (PoB's ItemTools.lua, runeforgedPrefixes). */
-    private const array RUNEFORGED = ['Runeforged', 'Runemastered', "Runefather's"];
-
     private const string QUEST_REWARDS = 'public/tree/current/quest-rewards.json';
 
     private const string ASCENDANCY_SKILLS = 'public/tree/current/ascendancy-skills.json';
@@ -67,6 +66,8 @@ final readonly class IconResolver
     private JewelLimits $jewelLimits;
 
     private TransformedGloves $transformedGloves;
+
+    private OtherBases $otherBases;
 
     private ReferenceResolver $references;
 
@@ -99,10 +100,13 @@ final readonly class IconResolver
         $this->statLineFormats = new StatLineFormats($store);
         $this->uniqueMods = new UniqueModCatalog($store, $this->statLineFormats);
         $this->notables = new NotableCatalog($store);
-        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems, new VariableJewels($store, $this->notables, $this->gems, $this->uniqueMods), new PickedRollLines($this->uniqueMods));
-        $this->enchants = new EnchantCatalog($store, $this->uniqueMods);
+        $statNames = new StatNames($store);
+        $variableJewels = new VariableJewels($store, $this->notables, $this->gems, $this->uniqueMods, $statNames);
+        $this->uniques = new UniqueCatalog($pobUniqueStore, $manualUniqueStore, $store, $this->items, $this->uniqueMods, $this->gems, $variableJewels, new PickedRollLines($this->uniqueMods, $statNames));
+        $this->enchants = new EnchantCatalog($store, $this->uniqueMods, $this->items);
         $this->jewelLimits = new JewelLimits($this->items);
         $this->transformedGloves = new TransformedGloves($this->items, $this->uniqueMods);
+        $this->otherBases = new OtherBases($this->items);
         $this->rolledStatLines = new RolledStatLines($store);
         $this->references = new ReferenceResolver(
             $this->gems,
@@ -114,6 +118,7 @@ final readonly class IconResolver
             $this->enchants,
             $this->jewelLimits,
             $this->transformedGloves,
+            $this->otherBases,
         );
     }
 
@@ -156,7 +161,7 @@ final readonly class IconResolver
     public function warm(): void
     {
         $this->gems->warm();
-        $this->items->names();
+        $this->items->ids();
         $this->runes->all();
         $this->notables->all();
     }
@@ -492,22 +497,22 @@ final readonly class IconResolver
     /**
      * The rune-extractor's entry for an augment (rune, soul core, idol), or null if unknown.
      *
-     * @return array{levelRequirement: ?int, effects: list<string>, bonded: list<string>}|null
+     * @return array{name: string, levelRequirement: ?int, effects: list<string>, bonded: list<string>}|null
      */
     public function runeData(?string $name): ?array
     {
         return $this->runes->data($name);
     }
 
-    /** The augment Path of Building names so (see {@see RuneCatalog::nameIn}). */
-    public function runeNamed(string $pobName): ?string
+    /** The id of the augment of the name (see {@see RuneCatalog::idOf}). */
+    public function runeNamed(string $name): ?string
     {
-        return $this->runes->nameIn($pobName);
+        return $this->runes->idOf($name);
     }
 
     /**
      * Every augment's reference (rune, soul core, idol), keyed as the planner's reference
-     * map keys them (`rune:<name>`): what the editor finds the augments of a pasted item's
+     * map keys them (`rune:<id>`): what the editor finds the augments of a pasted item's
      * rune lines among.
      *
      * @return array<string, ReferenceEntry>
@@ -516,11 +521,11 @@ final readonly class IconResolver
     {
         $references = [];
 
-        foreach (array_keys($this->runes->all()) as $name) {
-            $reference = $this->references->resolve('rune', (string) $name);
+        foreach (array_keys($this->runes->all()) as $id) {
+            $reference = $this->references->resolve('rune', (string) $id);
 
             if ($reference !== null) {
-                $references['rune:'.$name] = $reference;
+                $references['rune:'.$id] = $reference;
             }
         }
 
@@ -529,26 +534,40 @@ final readonly class IconResolver
 
     /**
      * Icon for a rune (soul core). Runes carry no art of their own - the icon lives
-     * on the matching SoulCore base type in the item table, keyed by the same name.
+     * on the matching SoulCore base type in the item table, of the same id.
      */
-    public function runeIcon(?string $name): ?string
+    public function runeIcon(?string $id): ?string
     {
-        return $this->items->icon($name);
+        return $this->items->icon($id);
     }
 
     /**
      * A unique's definition (see {@see UniqueCatalog::find}), null when neither list has it; of
-     * gloves worn as Fists of Stone (`$wornAs`) the one they have there ({@see TransformedGloves}).
+     * gloves worn as Fists of Stone (`$onBase`) the one they have there ({@see TransformedGloves}),
+     * of one on another base the one with that base's implicits ({@see OtherBases}).
      *
      * @return array<string, mixed>|null
      */
-    public function uniqueDefinition(string $key, ?string $wornAs = null): ?array
+    public function uniqueDefinition(string $key, ?string $onBase = null): ?array
     {
         $definition = $this->uniques->find($key);
 
-        return $definition !== null && $wornAs !== null && $this->transformedGloves->fits($definition, $wornAs)
-            ? $this->transformedGloves->definition($definition, $wornAs)
-            : $definition;
+        return match (true) {
+            $definition === null || $onBase === null => $definition,
+            $this->transformedGloves->fits($definition, $onBase) => $this->transformedGloves->definition($definition, $onBase),
+            in_array($onBase, $this->otherBases->of($definition), true) => $this->otherBases->definition($definition, $onBase),
+            default => $definition,
+        };
+    }
+
+    /**
+     * The base an item of a unique is on in place of its definition's, null for one on that.
+     *
+     * @param  array<array-key, mixed>  $item
+     */
+    public static function otherBase(array $item): ?string
+    {
+        return array_find([$item['wornAs'] ?? null, $item['runeforgedBase'] ?? null], static fn (mixed $base): bool => is_string($base) && $base !== '');
     }
 
     /**
@@ -567,7 +586,7 @@ final readonly class IconResolver
         }
 
         $wornAs = is_string($item['wornAs'] ?? null) && $item['wornAs'] !== '' ? $item['wornAs'] : null;
-        $definition = $this->uniqueDefinition($base['id'], $wornAs);
+        $definition = $this->uniqueDefinition($base['id'], self::otherBase($item));
 
         if ($definition === null || ! $this->takesVaalMods($base['id'])) {
             return $definition;
@@ -606,44 +625,63 @@ final readonly class IconResolver
         return $this->items->isTransformed($baseType);
     }
 
-    /**
-     * The rows of a base's name (item-extractor's `baseVariants`), each a whole base with its
-     * `id` and `uniqueOnly`; none for a base of one row.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function baseRows(string $baseType): array
+    /** The name the game shows of a base, null for an unknown id. */
+    public function baseName(?string $id): ?string
     {
-        return $this->items->tooltipItem($baseType)['baseVariants'] ?? [];
+        return $this->items->name($id);
     }
 
     /**
-     * The implicits of a base, or of the row of its name an item is on, as the mods they are:
-     * their ids in the item's order and their records.
+     * The bases of a base's name an author can pick (see {@see ItemCatalog::variants}).
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    public function baseVariants(string $base): array
+    {
+        return $this->items->variants($base);
+    }
+
+    /** Whether the game lists other bases of the base's name, those only a unique is on too. */
+    public function sharesName(string $base): bool
+    {
+        return count($this->items->tooltipItem($base)['baseVariants'] ?? []) > 1;
+    }
+
+    /**
+     * The bases of a name, those only a unique is on too.
+     *
+     * @return list<string>
+     */
+    public function basesNamed(?string $name): array
+    {
+        return $this->items->basesNamed($name);
+    }
+
+    /**
+     * The implicits of a base as the mods they are: their ids in the item's order and their
+     * records.
      *
      * @return array{ids: list<string>, records: array<string, array<string, mixed>>}
      */
-    public function baseImplicits(string $baseType, ?string $row): array
+    public function baseImplicits(string $base): array
     {
-        $item = $this->items->tooltipItem($baseType) ?? [];
-        $variant = $row === null ? null : array_find($item['baseVariants'] ?? [], static fn (array $candidate): bool => $candidate['id'] === $row);
-
         return [
-            'ids' => array_values($variant['implicits'] ?? $item['implicits'] ?? []),
-            'records' => $this->items->implicitMods($baseType),
+            'ids' => $this->items->tooltipItem($base)['implicits'] ?? [],
+            'records' => $this->items->implicitMods($base),
         ];
     }
 
     /**
-     * The skills a base grants, or the row of its name an item is on.
+     * The skills a base grants.
      *
      * @return list<array{gem: string, name: string, source: string, ...}>
      */
-    public function grantedSkills(string $baseType, ?string $row): array
+    public function grantedSkills(string $base): array
     {
-        $variant = $row === null ? null : array_find($this->baseRows($baseType), static fn (array $candidate): bool => $candidate['id'] === $row);
+        /** @var list<array{gem: string, name: string, source: string, ...}> $skills */
+        $skills = $this->items->tooltipItem($base)['grantedSkills'] ?? [];
 
-        return array_values(($variant ?? $this->items->tooltipItem($baseType) ?? [])['grantedSkills'] ?? []);
+        return $skills;
     }
 
     /**
@@ -652,18 +690,29 @@ final readonly class IconResolver
      *
      * @return list<array{gem: string, name: string, source: string, ...}>
      */
-    public function skillChoices(string $baseType, ?string $row): array
+    public function skillChoices(string $base): array
     {
-        $inherent = array_values(array_filter($this->grantedSkills($baseType, $row), static fn (array $skill): bool => $skill['source'] === 'inherent'));
+        $inherent = array_values(array_filter($this->grantedSkills($base), static fn (array $skill): bool => $skill['source'] === 'inherent'));
 
         return count($inherent) > 1 ? $inherent : [];
+    }
+
+    /**
+     * Whether a unique of the original base is on another one: what runeforging made of it, or
+     * another of the same name (Agnar's, which differ in their implicits).
+     */
+    public function isOtherBaseOf(string $base, ?string $original, bool $isCertain): bool
+    {
+        return $original !== null && $base !== $original && (
+            $this->isRuneforgedOf($base, $original)
+            || ($isCertain && $this->sharesName($base) && $this->baseName($base) === $this->baseName($original))
+        );
     }
 
     /** Whether the base is what runeforging turns the other into: "Runemastered Viper Cap" of a Viper Cap. */
     public function isRuneforgedOf(string $base, string $original): bool
     {
-        return $this->isBaseType($base)
-            && array_any(self::RUNEFORGED, static fn (string $prefix): bool => $base === "{$prefix} {$original}");
+        return in_array($base, $this->otherBases->runeforgedOf($original), true);
     }
 
     /** Whether something grants the gem's skill and no player cuts it; false for data that does not say. */
@@ -674,10 +723,10 @@ final readonly class IconResolver
         return $origins !== [] && ! in_array('uncut', $origins, true);
     }
 
-    /** GGG's whole id of a gem's item (see {@see GemCatalog::itemId}). */
-    public function gemItemId(string $gemId): ?string
+    /** The gem a path, or the end of one, names (see {@see GemCatalog::idOf}). */
+    public function gemId(string $path): ?string
     {
-        return $this->gems->itemId($gemId);
+        return $this->gems->idOf($path);
     }
 
     /**
@@ -733,60 +782,57 @@ final readonly class IconResolver
     }
 
     /**
-     * The row of a base's name an item's implicit lines show (its implicits' lines, the skill
-     * its "Grants Skill" line names), or null for the base itself or no row that shows them.
-     * A row only a unique is on is never one.
+     * Which of the bases of a name an item is on: the one its text names by id, else the one
+     * its implicit lines show (its implicits' lines, the skill its "Grants Skill" line names).
+     * One only a unique is on is it for a unique alone. `certain` is false where several fit
+     * alike, and `id` is then the first of them; `id` is null for a name no base has.
      *
      * @param  list<string>  $lines
-     * @param  ?string  $id  the row the item's text names
-     * @param  array{str: int, dex: int, int: int}|null  $requirements  what the text says the base requires, which leaves out the rows that require something else
+     * @param  ?string  $id  the base the item's text names
+     * @param  array{str: int, dex: int, int: int}|null  $requirements  what the text says the base requires, which leaves out the bases that require something else
+     * @return array{id: ?string, certain: bool}
      */
-    public function baseRowShown(string $baseType, array $lines, ?string $id = null, ?array $requirements = null): ?string
+    public function baseShown(string $name, array $lines, ?string $id = null, ?array $requirements = null, bool $isUnique = false): array
     {
-        $rows = $this->baseRows($baseType);
-        $first = $rows[0] ?? null;
-        $named = array_find($rows, static fn (array $row): bool => $row['id'] === $id && ! $row['uniqueOnly']);
+        $bases = $this->items->basesNamed($name);
 
-        if ($named !== null) {
-            return $named === $first ? null : (string) $named['id'];
+        if (! $isUnique) {
+            $bases = array_values(array_filter($bases, $this->items->isBaseType(...)));
         }
 
-        $fitting = array_values(array_filter($rows, static fn (array $row): bool => $row['req'] === $requirements && ! $row['uniqueOnly']));
-        $rows = $fitting === [] ? $rows : $fitting;
-        $mods = $this->items->implicitMods($baseType);
-        $best = $fitting[0] ?? null;
-        $bestScore = 0;
+        $named = $id === null ? null : array_find($bases, static fn (string $base): bool => MetadataPath::lastSegment($base) === MetadataPath::lastSegment($id));
 
-        foreach ($rows as $row) {
-            if ($row['uniqueOnly'] ?? false) {
-                continue;
-            }
-
-            $templates = array_map(UniqueModLine::parse(...), array_merge([], ...array_map(
-                static fn (string $id): array => $mods[$id]['stats'] ?? [],
-                $row['implicits'] ?? [],
-            )));
-            $skills = array_column($row['grantedSkills'] ?? [], 'name');
-            $score = 0;
-
-            foreach ($lines as $line) {
-                $skill = preg_match('/^Grants Skill: (?:Level \S+ )?(.+?)(?: \(Max Level \d+\))?$/', $line, $match) === 1 ? $match[1] : null;
-
-                if (($skill !== null && in_array($skill, $skills, true)) || array_any($templates, static fn (UniqueModLine $template): bool => $template->matchConcrete($line) !== null)) {
-                    $score++;
-                }
-            }
-
-            if ($score > $bestScore) {
-                [$best, $bestScore] = [$row, $score];
-            }
+        if ($named !== null || count($bases) < 2) {
+            return ['id' => $named ?? $bases[0] ?? null, 'certain' => true];
         }
 
-        return $best !== null && $best !== $first ? (string) $best['id'] : null;
+        $fitting = $requirements === null ? [] : array_values(array_filter($bases, fn (string $base): bool => $this->items->requirements($base) === $requirements));
+        $bases = $fitting === [] ? $bases : $fitting;
+        $scores = array_map(fn (string $base): int => $this->linesShown($base, $lines), $bases);
+        $best = array_keys($scores, max($scores), true);
+
+        return ['id' => $bases[$best[0]], 'certain' => count($best) === 1 || ! $this->sharesName($bases[$best[0]])];
     }
 
     /**
-     * Every unique definition, keyed by the unique's shown name (see {@see UniqueCatalog::definitions}).
+     * How many of an item's lines the base's own implicits and skills show.
+     *
+     * @param  list<string>  $lines
+     */
+    private function linesShown(string $base, array $lines): int
+    {
+        $templates = array_map(UniqueModLine::parse(...), array_merge([], ...array_column(array_values($this->items->implicitMods($base)), 'stats')));
+        $skills = array_column($this->grantedSkills($base), 'name');
+
+        return count(array_filter($lines, static function (string $line) use ($templates, $skills): bool {
+            $skill = preg_match('/^Grants Skill: (?:Level \S+ )?(.+?)(?: \(Max Level \d+\))?$/', $line, $match) === 1 ? $match[1] : null;
+
+            return ($skill !== null && in_array($skill, $skills, true)) || array_any($templates, static fn (UniqueModLine $template): bool => $template->matchConcrete($line) !== null);
+        }));
+    }
+
+    /**
+     * Every unique definition, keyed by the unique's id (see {@see UniqueCatalog::definitions}).
      *
      * @return array<string, array<string, mixed>>
      */
@@ -830,13 +876,39 @@ final readonly class IconResolver
         return $this->jewelLimits->of($unique, $base);
     }
 
-    /**
-     * The key of a unique named either way, its shown or its internal name (see
-     * {@see UniqueCatalog::shownName}).
-     */
-    public function uniqueKey(string $name): string
+    /** The id of a unique by its shown name or its id (see {@see UniqueCatalog::idOf}). */
+    public function uniqueId(string $name): string
     {
-        return $this->uniques->shownName($name);
+        return $this->uniques->idOf($name);
+    }
+
+    /** The name the game shows of a unique (see {@see UniqueCatalog::name}). */
+    public function uniqueName(string $id): string
+    {
+        return $this->uniques->name($id);
+    }
+
+    /**
+     * The base of an item by its id: the one a unique was runeforged or turned into, where it
+     * can be on that one, else its own at the options picked.
+     *
+     * @param  array<array-key, mixed>  $item  as stored or as posted
+     */
+    public function itemBase(array $item): ?string
+    {
+        $id = is_string($item['base']['id'] ?? null) ? $item['base']['id'] : null;
+
+        if ($id === null || ($item['base']['type'] ?? null) !== 'unique') {
+            return $id;
+        }
+
+        $own = $this->uniques->baseAt($id, is_array($item['picks'] ?? null) ? $item['picks'] : []);
+        $other = self::otherBase($item);
+        $isOnOther = $other !== null && ($own === null
+            || $this->isOtherBaseOf($other, $own, true)
+            || ($this->uniqueDefinition($id, $other)['base'] ?? null) === $other);
+
+        return $isOnOther ? $other : $own;
     }
 
     /**

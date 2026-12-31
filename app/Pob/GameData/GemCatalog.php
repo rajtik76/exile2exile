@@ -17,7 +17,7 @@ use App\Support\Planner\PlanReferences;
  *
  * @phpstan-type TooltipGem array<string, mixed>
  * @phpstan-type SkillGem array{name: string, skillName: ?string, icon: ?string, maxLevel: int}
- * @phpstan-type GemEntry array{name: string, itemId: ?string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, offered: bool, variant: ?string, tooltip: TooltipGem}
+ * @phpstan-type GemEntry array{name: string, icon: ?string, itemArt: ?string, color: string, type: string, description: ?string, tags: list<string>, offered: bool, variant: ?string, tooltip: TooltipGem}
  * @phpstan-type GemLevelScaling array{level: int, cost: ?int, castTime: ?float, cooldown: ?float, reservation: ?float, spellCritChance: ?float, attackCritChance: ?float, stats: list<array{text: string, min: float, max: float}>, additionalStatSets?: list<array{label: string, stats: list<array{text: string, min: float, max: float}>, attackDamage?: ?float}>, costs?: list<array{resource: string, amount: float, text: string}>, costMultiplier?: ?int, reservationMultiplier?: ?int, storedUses?: ?int, attackSpeed?: ?float, attackTime?: ?float, attackDamage?: ?float, qualityStats?: list<array{text: string, min: float, max: float}>, qualityRange?: list<string>}
  * @phpstan-type GemRangeValue array{from: float|int|null, to: float|int|null}
  * @phpstan-type GemStatRange array{from: int, to: int, stats: list<string>, additionalStatSets?: list<array{label: string, stats: list<string>, attackDamage?: GemRangeValue|null}>, costs?: list<array{resource: string, from: float, to: float, text: string}>, cooldown?: GemRangeValue|null, storedUses?: GemRangeValue|null, reservation?: GemRangeValue|null, attackSpeed?: GemRangeValue|null, attackTime?: GemRangeValue|null, attackDamage?: GemRangeValue|null, spellCritChance?: GemRangeValue|null, attackCritChance?: GemRangeValue|null}
@@ -54,6 +54,9 @@ final class GemCatalog
      * @var array<string, GemEntry>|null
      */
     private ?array $gemIndex = null;
+
+    /** @var array<string, string>|null the end of an id => the id */
+    private ?array $idsBySegment = null;
 
     /**
      * Per-level tooltip scaling from resources/poe2/ggpk/gem_scaling.json (see
@@ -189,12 +192,21 @@ final class GemCatalog
     }
 
     /**
-     * GGG's whole id of the gem's item ("Metadata/Items/Gem/SkillGemParry"), of which the
-     * gem's own is the end; null for data that does not say.
+     * The gem a path of Path of Building's names (its paths are inconsistent, `.../Gem/...` for
+     * `.../Gems/...`), or the end of one alone, as plans before schema v9 have it; null for none.
      */
-    public function itemId(string $gemId): ?string
+    public function idOf(string $path): ?string
     {
-        return $this->gems()[$gemId]['itemId'] ?? null;
+        if (isset($this->gems()[$path])) {
+            return $path;
+        }
+
+        if ($this->idsBySegment === null) {
+            $ids = array_map(strval(...), array_keys($this->gems()));
+            $this->idsBySegment = array_combine(array_map(MetadataPath::lastSegment(...), $ids), $ids);
+        }
+
+        return $this->idsBySegment[MetadataPath::lastSegment($path)] ?? null;
     }
 
     /**
@@ -366,8 +378,8 @@ final class GemCatalog
     }
 
     /**
-     * Build the gem index from the GGPK-derived mapping (already keyed by the
-     * gem id's last path segment, matching {@see MetadataPath::lastSegment}).
+     * Build the gem index from the GGPK-derived mapping (already keyed by the gem's
+     * whole id, `Metadata/Items/Gems/SkillGemIceNova`).
      *
      * @return array<string, GemEntry>
      */
@@ -381,7 +393,6 @@ final class GemCatalog
             foreach ($gems as $segment => $value) {
                 $index[(string) $segment] = [
                     'name' => (string) ($value['name'] ?? ''),
-                    'itemId' => is_string($value['itemId'] ?? null) ? $value['itemId'] : null,
                     'icon' => self::artPath($value['icon'] ?? null),
                     'itemArt' => self::artPath($value['itemArt'] ?? null),
                     'color' => (string) ($value['color'] ?? 'w'),

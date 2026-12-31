@@ -1,10 +1,10 @@
-import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { AugmentSocket } from '@poe2-toolkit/tooltip-core';
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useCharacterLevel } from '@/components/planner/CharacterLevelContext';
 import ReferenceTooltip from '@/components/planner/ReferenceTooltip';
+import { drawTooltip } from '@/lib/drawTooltip';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import { itemInput } from '@/lib/itemTooltip';
 import type { ItemTooltipSource } from '@/lib/itemTooltip';
@@ -41,6 +41,8 @@ export interface Item {
 }
 
 export interface Rune {
+    /** The game's id of it. */
+    id: string;
     name: string;
     icon: string | null;
     /** The resolved rune reference its tooltip is drawn from; absent until it resolves. */
@@ -387,7 +389,7 @@ export function ItemCard({
         }
 
         try {
-            return buildTooltip(
+            return drawTooltip(
                 {
                     kind: 'item',
                     ...itemInput(
@@ -401,6 +403,7 @@ export function ItemCard({
                     bones: bones ?? undefined,
                 },
                 tooltipData,
+                item.name,
             );
         } catch (error) {
             console.error(error);
@@ -409,6 +412,7 @@ export function ItemCard({
         }
     }, [
         item.tooltip,
+        item.name,
         characterLevel,
         tooltipData,
         descriptions,

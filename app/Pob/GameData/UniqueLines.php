@@ -13,6 +13,20 @@ use Closure;
 final class UniqueLines
 {
     /**
+     * The lines a definition gives a mod by the option that brings it (`shown`), null for one
+     * it does not word or leaves a roll of to the item.
+     *
+     * @param  array<string, mixed>  $line
+     * @return list<string>|null
+     */
+    public static function fixedWording(array $line): ?array
+    {
+        $shown = $line['shown'] ?? null;
+
+        return $shown === null || preg_match('/\(-?[\d.]+-[\d.]+\)/', $shown) === 1 ? null : explode("\n", $shown);
+    }
+
+    /**
      * The lines of one kind at the options picked, each mod's with its rolls as ranges
      * unless `$modLines` words it another way.
      *

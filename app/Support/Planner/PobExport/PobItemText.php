@@ -50,7 +50,7 @@ final readonly class PobItemText
      */
     public function of(array $item, ?int $characterLevel, array $skills = [], ?string $radius = null, array $skillLevels = []): ?string
     {
-        $base = $this->baseType($item);
+        $base = $this->icons->itemBase($item);
 
         if ($base === null) {
             return null;
@@ -156,18 +156,6 @@ final readonly class PobItemText
 
     /**
      * @param  array<string, mixed>  $item
-     */
-    private function baseType(array $item): ?string
-    {
-        return match ($item['base']['type'] ?? null) {
-            'base' => $item['base']['id'],
-            'unique' => $item['wornAs'] ?? $item['runeforgedBase'] ?? $item['picks']['base'] ?? $this->icons->uniqueBaseType($item['base']['id']),
-            default => null,
-        };
-    }
-
-    /**
-     * @param  array<string, mixed>  $item
      * @return list<string>
      */
     private function header(array $item, string $base): array
@@ -175,10 +163,10 @@ final readonly class PobItemText
         $isUnique = $item['base']['type'] === 'unique';
         $rarity = $isUnique && $item['foil'] ? 'RELIC' : strtoupper($item['rarity']);
         $name = $isUnique
-            ? $this->icons->resolveReference('unique', $item['base']['id'])['name'] ?? $item['base']['id']
+            ? $this->icons->uniqueName($item['base']['id'])
             : Str::squish($item['name']);
 
-        return ["Rarity: {$rarity}", ...self::title($rarity, $name, $base)];
+        return ["Rarity: {$rarity}", ...self::title($rarity, $name, $this->icons->baseName($base) ?? $base)];
     }
 
     /**
@@ -195,30 +183,18 @@ final readonly class PobItemText
     }
 
     /**
-     * The row of its base's name the item is on, where it says one.
-     *
-     * @param  array<string, mixed>  $item
-     */
-    private function row(array $item): ?string
-    {
-        return $item['base']['type'] === 'unique'
-            ? $this->icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null)['baseVariant'] ?? null
-            : $item['baseVariant'];
-    }
-
-    /**
-     * Which of the bases of one name it is on, as Path of Building says it itself.
+     * Which of the bases of one name it is on, as Path of Building says it itself. A unique's
+     * is told only where it is not the first of them, which PoB takes on its own.
      *
      * @param  array<string, mixed>  $item
      * @return list<string>
      */
     private function baseTypeId(array $item, string $base): array
     {
-        $rows = $this->icons->baseRows($base);
-        $id = $this->row($item) ?? ($item['base']['type'] === 'base' ? $rows[0]['id'] ?? null : null);
-        $itemId = count($rows) < 2 ? null : array_find($rows, static fn (array $row): bool => $row['id'] === $id)['itemId'] ?? null;
+        $isTold = $this->icons->sharesName($base)
+            && ($item['base']['type'] === 'base' || isset($item['runeforgedBase']) || $base !== ($this->icons->basesNamed($this->icons->baseName($base))[0] ?? null));
 
-        return $itemId === null ? [] : ["Base Type Id: {$itemId}"];
+        return $isTold ? ["Base Type Id: {$base}"] : [];
     }
 
     /**
@@ -236,8 +212,8 @@ final readonly class PobItemText
         }
 
         $records = array_merge([], ...array_map(
-            fn (?string $row): array => $this->icons->baseImplicits($base, $row)['records'],
-            [null, ...array_column($this->icons->baseRows($base), 'id')],
+            fn (string $id): array => $this->icons->baseImplicits($id)['records'],
+            $this->icons->basesNamed($this->icons->baseName($base)) ?: [$base],
         ));
         $templates = array_map(UniqueModLine::parse(...), array_merge([], ...array_column($records, 'stats')));
 
@@ -341,10 +317,10 @@ final readonly class PobItemText
     private function quality(array $item, string $base): array
     {
         $quality = $item['props']['quality'];
-        $catalyst = $this->icons->enchants()->qualityTypes()[$item['qualityType'] ?? '']['catalyst'] ?? null;
+        $type = $this->icons->enchants()->qualityTypes()[$item['qualityType'] ?? ''] ?? null;
 
-        if ($catalyst !== null) {
-            return ['Catalyst: '.preg_replace('/^Refined | Catalyst$/', '', $catalyst), "CatalystQuality: {$quality}"];
+        if ($type !== null) {
+            return ["Catalyst: {$this->icons->enchants()->catalystName($type)}", "CatalystQuality: {$quality}"];
         }
 
         return $quality === 0 && in_array($this->icons->itemClass($base), self::WITHOUT_QUALITY, true) ? [] : ["Quality: {$quality}"];
@@ -357,12 +333,12 @@ final readonly class PobItemText
     private function sockets(array $item): array
     {
         $runes = $item['sockets'];
-        $jewels = max(count($item['jewels']), $this->icons->jewelSockets($item['base'], PlanItemSchema::runeNames($item)));
+        $jewels = max(count($item['jewels']), $this->icons->jewelSockets($item['base'], PlanItemSchema::runeIds($item)));
 
         return [
             ...$runes === [] ? [] : [
                 'Sockets: '.implode(' ', array_fill(0, count($runes), 'S')),
-                ...array_map(static fn (?array $rune): string => 'Rune: '.PobName::of($rune['id'] ?? 'None'), array_values($runes)),
+                ...array_map(fn (?array $rune): string => 'Rune: '.PobName::of($this->icons->runeData($rune['id'] ?? null)['name'] ?? $rune['id'] ?? 'None'), array_values($runes)),
             ],
             ...$jewels === 0 ? [] : ['Sockets: '.implode(' ', array_fill(0, $jewels, 'J'))],
         ];
@@ -391,7 +367,7 @@ final readonly class PobItemText
     {
         $granted = [];
 
-        foreach ($this->granted($base, $this->row($item), self::skillsOf($item, $skills)) as $skill) {
+        foreach ($this->granted($base, self::skillsOf($item, $skills)) as $skill) {
             $isNamed = array_any($lines, static fn (string $line): bool => str_contains($line, 'Grants Skill: ') && str_ends_with($line, $skill['name']));
 
             // An off-hand sword's Parry is of the pair it is in: PoB gives it by itself.
@@ -411,11 +387,11 @@ final readonly class PobItemText
      * @param  list<string>  $skills
      * @return list<array{gem: string, name: string, source: string, ...}>
      */
-    private function granted(string $base, ?string $row, array $skills): array
+    private function granted(string $base, array $skills): array
     {
-        $granted = $this->icons->grantedSkills($base, $row);
+        $granted = $this->icons->grantedSkills($base);
 
-        $choices = $this->icons->skillChoices($base, $row);
+        $choices = $this->icons->skillChoices($base);
 
         if ($choices === []) {
             return $granted;
@@ -448,7 +424,7 @@ final readonly class PobItemText
     {
         $base = ($item['base']['type'] ?? null) === 'base' ? $item['base']['id'] : null;
 
-        return $base !== null && $this->icons->skillChoices($base, $item['baseVariant']) !== [] && $this->granted($base, $item['baseVariant'], self::skillsOf($item, $skills)) === []
+        return $base !== null && $this->icons->skillChoices($base) !== [] && $this->granted($base, self::skillsOf($item, $skills)) === []
             ? $base
             : null;
     }

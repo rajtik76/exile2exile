@@ -139,7 +139,7 @@ test('every class goes by GGG\'s own number', function () {
 });
 
 test('a gem goes by the whole id of its item, wherever GGG keeps it', function () {
-    $gems = [['type' => 'gem', 'id' => 'SkillGemParry'], ['type' => 'gem', 'id' => 'SkillGemStaffUnleash'], ['type' => 'gem', 'id' => 'SkillGemIceNova']];
+    $gems = [['type' => 'gem', 'id' => 'Metadata/Items/Gem/SkillGemParry'], ['type' => 'gem', 'id' => 'Metadata/items/Gems/SkillGemStaffUnleash'], ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemIceNova']];
     $xml = exportedXml(exportPlan(singlePlan(['gems' => ['groups' => [['id' => 'g', 'gems' => $gems]]]]))->code);
 
     expect(array_map(static fn (SimpleXMLElement $gem): string => (string) $gem['gemId'], iterator_to_array($xml->Skills->SkillSet->Skill->Gem, false)))
@@ -148,7 +148,7 @@ test('a gem goes by the whole id of its item, wherever GGG keeps it', function (
 
 test('texts without a place of their own go to the notes', function () {
     $plan = singlePlan([
-        'items' => ['notes' => 'Get <life> & resistances', 'slots' => ['belt' => ['base' => ['type' => 'base', 'id' => 'Linen Belt'], 'priority' => 1]]],
+        'items' => ['notes' => 'Get <life> & resistances', 'slots' => ['belt' => ['base' => ['type' => 'base', 'id' => 'Metadata/Items/Belts/FourBelt2'], 'priority' => 1]]],
         'gems' => ['notes' => 'Level Spark'],
     ]);
     $plan['description'] = "First line\nSecond line";
@@ -160,7 +160,7 @@ test('texts without a place of their own go to the notes', function () {
 test('a gem without a level gets the highest the character can use, and the author is told', function (?int $character, int $level) {
     $export = exportPlan(singlePlan(['gems' => [
         'characterLevel' => $character,
-        'groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemIceNova']]]],
+        'groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemIceNova']]]],
     ]]));
 
     expect((int) exportedXml($export->code)->Skills->SkillSet->Skill->Gem['level'])->toBe($level)
@@ -170,42 +170,41 @@ test('a gem without a level gets the highest the character can use, and the auth
 test('a gem no level of which the character can use yet gets its lowest', function () {
     $xml = exportedXml(exportPlan(singlePlan(['gems' => [
         'characterLevel' => 1,
-        'groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemPinnacleOfPower']]]],
+        'groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'Metadata/Items/Gem/SkillGemPinnacleOfPower']]]],
     ]]))->code);
 
     expect((int) $xml->Skills->SkillSet->Skill->Gem['level'])->toBe(20);
 });
 
-/** The export of a plan with one item, a normal one on the row of its base's name. */
-function exportOnRow(string $slot, string $base, ?string $row): PobExport
+/** The export of a plan with one item, a normal one on the base. */
+function exportOnBase(string $slot, string $base): PobExport
 {
-    return exportPlan(singlePlan(['items' => ['slots' => [$slot => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => $base], 'baseVariant' => $row]]]]));
+    return exportPlan(singlePlan(['items' => ['slots' => [$slot => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => $base]]]]]));
 }
 
-test('an item says which base of its name it is on where there are more', function (string $slot, string $base, ?string $row, ?string $line) {
-    $export = exportOnRow($slot, $base, $row);
+test('an item says which base of its name it is on where there are more', function (string $slot, string $base, ?string $line) {
+    $export = exportOnBase($slot, $base);
     preg_match('/^Base Type Id: .+$/m', (string) exportedXml($export->code)->Items->Item, $match);
 
     expect($match[0] ?? null)->toBe($line)
         ->and($export->leftOut)->toBe([])
         ->and(planOfCode($export->code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots'][$slot]['stats'])->toBe([]);
 })->with([
-    ['body', 'Runeforged Grasping Mail', 'FourBodyStrDexInt3Verisium2', 'Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium2'],
-    ['body', 'Runeforged Grasping Mail', null, 'Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium1'],
-    ['boots', 'Studded Boots', null, 'Base Type Id: Metadata/Items/Armours/Boots/FourBootsDex4'],
-    ['helmet', 'Rusted Greathelm', null, null],
+    ['body', 'Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium2', 'Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium2'],
+    ['body', 'Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium1', 'Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium1'],
+    ['boots', 'Metadata/Items/Armours/Boots/FourBootsDex4', 'Base Type Id: Metadata/Items/Armours/Boots/FourBootsDex4'],
+    ['helmet', 'Metadata/Items/Armours/Helmets/FourHelmetStr1', null],
 ]);
 
 test('a base of a shared name has its own implicits alone', function () {
-    expect((string) exportedXml(exportOnRow('helmet', 'Golden Visage', 'FourHelmetDemigod')->code)->Items->Item)->toContain('Implicits: 0');
+    expect((string) exportedXml(exportOnBase('helmet', 'Metadata/Items/Armours/Helmets/FourHelmetDemigod')->code)->Items->Item)->toContain('Implicits: 0');
 });
 
 test('each base of a shared name comes back as itself', function () {
-    $rows = array_column(app(IconResolver::class)->baseRows('Runeforged Shortsword'), 'id');
-    $again = array_map(static fn (string $row): ?string => planOfCode(exportOnRow('weapon1', 'Runeforged Shortsword', $row)->code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['weapon1']['baseVariant'], $rows);
+    $bases = array_filter(app(IconResolver::class)->basesNamed('Runeforged Shortsword'), app(IconResolver::class)->isBaseType(...));
+    $again = array_map(static fn (string $base): string => planOfCode(exportOnBase('weapon1', $base)->code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['weapon1']['base']['id'], $bases);
 
-    // The first is the one a plan that names none is on.
-    expect($again)->toBe([null, ...array_slice($rows, 1)])->and(count($rows))->toBeGreaterThan(1);
+    expect($again)->toBe($bases)->and(count($bases))->toBeGreaterThan(1);
 });
 
 test('an item without a base is left out and named', function () {
@@ -306,28 +305,28 @@ test('a skill an item grants keeps the level the plan has of it', function (arra
     expect(screamcatcherLevels($item, $groups))->toEqual($levels);
 })->with([
     'the item\'s own' => [
-        ['grantedLevels' => ['SkillGemStaffUnleash' => 19, 'SkillGemEternalScreams' => 17]],
-        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 12]]]],
+        ['grantedLevels' => ['Metadata/items/Gems/SkillGemStaffUnleash' => 19, 'Metadata/Items/Gems/SkillGemEternalScreams' => 17]],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'Metadata/items/Gems/SkillGemStaffUnleash', 'level' => 12]]]],
         ['Unleash' => 19, 'Eternal Screams' => 17],
     ],
     'its gem\'s, where the item has none' => [
         [],
-        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 19]]]],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'Metadata/items/Gems/SkillGemStaffUnleash', 'level' => 19]]]],
         ['Unleash' => 19, 'Eternal Screams' => 18],
     ],
     'the item level\'s over a gem\'s held to a lower character' => [
         [],
-        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 13]]]],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'Metadata/items/Gems/SkillGemStaffUnleash', 'level' => 13]]]],
         ['Unleash' => 18, 'Eternal Screams' => 18],
     ],
     'the item level\'s, once the author changed it' => [
         ['itemLevel' => 40, 'grantedLevels' => []],
-        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 19]]]],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'Metadata/items/Gems/SkillGemStaffUnleash', 'level' => 19]]]],
         ['Unleash' => 10, 'Eternal Screams' => 10],
     ],
     'the highest of its gem in two groups' => [
         [],
-        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 19]]], ['id' => 'g2', 'gems' => [['type' => 'gem', 'id' => 'SkillGemStaffUnleash', 'level' => 12]]]],
+        [['id' => 'g1', 'gems' => [['type' => 'gem', 'id' => 'Metadata/items/Gems/SkillGemStaffUnleash', 'level' => 19]]], ['id' => 'g2', 'gems' => [['type' => 'gem', 'id' => 'Metadata/items/Gems/SkillGemStaffUnleash', 'level' => 12]]]],
         ['Unleash' => 19, 'Eternal Screams' => 18],
     ],
     'the item level\'s, where neither has one' => [[], [], ['Unleash' => 18, 'Eternal Screams' => 18]],
@@ -419,7 +418,7 @@ it('keeps the Vaal modifier of gloves worn as Fists of Stone, whose text does no
 });
 
 it('writes a skill\'s weapon sets, source and minion', function () {
-    $gem = ['type' => 'gem', 'id' => 'SkillGemArc', 'level' => 20];
+    $gem = ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemArc', 'level' => 20];
     $plan = singlePlan([
         'gems' => ['groups' => [
             ['gems' => [[...$gem, 'minion' => ['id' => 'Metadata/Monsters/B', 'skill' => 2]]], 'weaponSets' => [1, 3]],
@@ -430,7 +429,7 @@ it('writes a skill\'s weapon sets, source and minion', function () {
             ['gems' => [$gem], 'source' => ['type' => 'attack', 'slot' => 'weapon1swap']],
         ]],
         'tree' => ['allocation' => ['allocated' => [42]]],
-        'items' => ['slots' => ['weapon1' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Withered Wand']]]],
+        'items' => ['slots' => ['weapon1' => ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Metadata/Items/Weapons/OneHandWeapons/Wands/FourWand1']]]],
     ]);
     $plan['build']['beastCompanions'] = ['Metadata/Monsters/B'];
     $xml = exportedXml(exportPlan($plan)->code);
@@ -456,20 +455,20 @@ it('fills in the source of an older plan\'s skill only where it is certain', fun
         static fn (array $group): array => array_diff_key($group, ['id' => 1, 'gems' => 1]),
         PlanSchema::normalize(['mode' => 'single', 'sections' => [PlanSchema::SINGLE_KEY => ['gems' => ['groups' => $groups], 'items' => ['slots' => $slots]]]], 7)['sections'][PlanSchema::SINGLE_KEY]['gems']['groups'],
     );
-    $skill = 'SkillGemChaosbolt';
-    $wand = ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Withered Wand']];
+    $skill = 'Metadata/Items/Gems/SkillGemChaosbolt';
+    $wand = ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Metadata/Items/Weapons/OneHandWeapons/Wands/FourWand1']];
 
     expect($upgraded([$group($skill)], ['weapon1swap' => $wand]))->toBe([['weaponSets' => [2], 'source' => ['type' => 'item', 'slot' => 'weapon1swap']]])
         // Two items grant it, two copies of it are there, nothing grants it, a gem may be one the player cut.
         ->and($upgraded([$group($skill)], ['weapon1swap' => $wand, 'weapon1' => $wand]))->toBe([[]])
         ->and($upgraded([$group($skill), $group($skill)], ['weapon1' => $wand]))->toBe([[], []])
         ->and($upgraded([$group($skill)], []))->toBe([[]])
-        ->and($upgraded([$group('SkillGemArc')], ['weapon1' => [...$wand, 'grantedLevels' => ['SkillGemArc' => 5]]]))->toBe([[]]);
+        ->and($upgraded([$group('Metadata/Items/Gems/SkillGemArc')], ['weapon1' => [...$wand, 'grantedLevels' => ['Metadata/Items/Gems/SkillGemArc' => 5]]]))->toBe([[]]);
 });
 
 it('keeps the main skill group and the weapon set in hand', function () {
     $group = static fn (string $gem): array => ['gems' => [['type' => 'gem', 'id' => $gem]]];
-    $plan = singlePlan(['gems' => ['groups' => [$group('SkillGemArc'), [...$group('SkillGemSpark'), 'main' => true]]], 'items' => ['weaponSet' => 2]]);
+    $plan = singlePlan(['gems' => ['groups' => [$group('Metadata/Items/Gems/SkillGemArc'), [...$group('Metadata/Items/Gems/SkillGemSpark'), 'main' => true]]], 'items' => ['weaponSet' => 2]]);
     $export = exportPlan($plan);
     $again = planOfCode($export->code)['sections'][PlanSchema::SINGLE_KEY];
 
@@ -486,7 +485,7 @@ it('keeps the character\'s attributes, and makes none up', function () {
 });
 
 it('keeps which skill of a group is the main one', function () {
-    $gems = [['type' => 'gem', 'id' => 'SkillGemSpellslinger'], ['type' => 'gem', 'id' => 'SkillGemArc']];
+    $gems = [['type' => 'gem', 'id' => 'Metadata/Items/Gem/SkillGemSpellslinger'], ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemArc']];
     $groups = static fn (array $picked): array => array_map(
         static fn (array $group): array => array_intersect_key($group, ['mainSkill' => 1, 'calcsMainSkill' => 1]),
         planOfCode(exportPlan(singlePlan(['gems' => ['groups' => [['gems' => $gems, ...$picked]]]]))->code)['sections'][PlanSchema::SINGLE_KEY]['gems']['groups'],
@@ -498,9 +497,9 @@ it('keeps which skill of a group is the main one', function () {
 });
 
 it('keeps the part picked of a skill, and which flasks and charms are off', function () {
-    $flask = ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Lesser Life Flask']];
+    $flask = ['rarity' => 'normal', 'base' => ['type' => 'base', 'id' => 'Metadata/Items/Flasks/FourFlaskLife1']];
     $plan = singlePlan([
-        'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'SkillGemArc', 'level' => 20, 'parts' => ['ArcPlayer' => 2], 'calcsParts' => ['ArcPlayer' => 1]]]]]],
+        'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemArc', 'level' => 20, 'parts' => ['ArcPlayer' => 2], 'calcsParts' => ['ArcPlayer' => 1]]]]]],
         'items' => ['slots' => ['flask1' => $flask, 'flask2' => $flask], 'offSlots' => ['flask2', 'helmet']],
     ]);
     $again = planOfCode(exportPlan($plan)->code)['sections'][PlanSchema::SINGLE_KEY];
@@ -511,14 +510,14 @@ it('keeps the part picked of a skill, and which flasks and charms are off', func
 });
 
 it('keeps the level of a skill a modifier grants', function (string $mod, string $gem) {
-    $item = ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Stellar Amulet'], 'name' => 'Rift Beads', 'grantedLevels' => [$gem => 18], 'stats' => [['modId' => null, 'text' => $mod, 'fractured' => true]]];
+    $item = ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Metadata/Items/Amulets/FourAmulet8'], 'name' => 'Rift Beads', 'grantedLevels' => [$gem => 18], 'stats' => [['modId' => null, 'text' => $mod, 'fractured' => true]]];
     $again = planOfCode(exportPlan(singlePlan(['items' => ['slots' => ['amulet' => $item]]]))->code)['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['amulet'];
 
     expect($again['grantedLevels'])->toBe([$gem => 18])
         ->and(array_column($again['stats'], 'text'))->toBe([$mod]);
 })->with([
-    ['Grants Skill: Impurity', 'SkillGemImpurity'],
-    ['Trigger Blood Pool when your Sand Disks expire', 'SkillGemTriggeredSandDiskBloodGround'],
+    ['Grants Skill: Impurity', 'Metadata/Items/Gems/SkillGemImpurity'],
+    ['Trigger Blood Pool when your Sand Disks expire', 'Metadata/Items/Gems/SkillGemTriggeredSandDiskBloodGround'],
 ]);
 
 /** An item of an export in the slot, in the code the plan is exported to and in the plan that code becomes. */
@@ -538,7 +537,7 @@ function reexported(string $slot, string $text, string $more = ''): array
 it('keeps the base runeforging turned a unique\'s own into', function () {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Helmet', "Rarity: UNIQUE\nConstricting Command\nRunemastered Viper Cap\nEvasion: 167\nQuality: 20\nImplicits: 0\n+114 to maximum Life");
 
-    expect($item['runeforgedBase'])->toBe('Runemastered Viper Cap')
+    expect($item['runeforgedBase'])->toBe('Metadata/Items/Armours/Helmets/FourHelmetDex6VerisiumUnique1')
         ->and($again)->toBe($item)
         ->and($texts[0])->toContain("Constricting Command\nRunemastered Viper Cap");
 });
@@ -546,8 +545,9 @@ it('keeps the base runeforging turned a unique\'s own into', function () {
 it('has the line of a runeforged unique\'s base among its implicits', function () {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Weapon 2', "Rarity: UNIQUE\nSvalinn\nRunemastered Crucible Tower Shield\nImplicits: 2\nGrants Skill: Raise Shield\nRecover 21 Runic Ward when you Block\n228% increased Armour");
 
-    expect($texts[0])->toMatch('/Implicits: 2\nGrants Skill: Raise Shield\nRecover 21 Runic Ward when you Block\n/')
+    expect($texts[0])->toMatch('/Implicits: 2\nRecover 21 Runic Ward when you Block\nGrants Skill: Raise Shield\n/')
         ->and(substr_count($texts[0], 'Recover 21'))->toBe(1)
+        ->and(array_column($item['uniqueMods'], 'values', 'id'))->toHaveKey('SvalinnVerisiumImplicitRunicWardOnBlock1', [21])
         ->and($again['stats'])->toBe($item['stats']);
 });
 
@@ -585,8 +585,8 @@ it('leaves the line of a unique\'s sockets where the plan has none', function ()
 
 it('says what grants a skill the author added to an item\'s', function () {
     $plan = singlePlan([
-        'items' => ['slots' => ['belt' => ['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => 'Byrnabas'], 'picks' => ['group1' => '2']]]],
-        'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'SkillGemByrnabasTornadoCold', 'level' => 15]]]]],
+        'items' => ['slots' => ['belt' => ['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => 'Brynabas'], 'picks' => ['group1' => '2']]]],
+        'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemByrnabasTornadoCold', 'level' => 15]]]]],
     ]);
     $skill = exportedXml(exportPlan($plan)->code)->Skills->SkillSet->Skill;
 
@@ -595,7 +595,7 @@ it('says what grants a skill the author added to an item\'s', function () {
 });
 
 it('says which passive grants a skill only for a draft from before plans kept it', function (?int $version, string $source) {
-    $plan = singlePlan(['tree' => ['allocation' => ['allocated' => [26282]]], 'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'SkillGemExsanguinate']]]]]]);
+    $plan = singlePlan(['tree' => ['allocation' => ['allocated' => [26282]]], 'gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemExsanguinate']]]]]]);
     $plan['build']['ascendId'] = 'Blood Mage';
 
     $code = $this->postJson(route('planner.export'), ['title' => 'Mine', ...$plan, ...array_filter(['schemaVersion' => $version])])->assertOk()->json('code');
@@ -612,7 +612,7 @@ it('writes a granted skill\'s line once where it is among the item\'s own', func
 
     expect(substr_count($texts[0], 'Grants Skill: Level 18 Impurity'))->toBe(1)
         ->and($again['stats'])->toBe($item['stats'])
-        ->and($again['grantedLevels'])->toBe(['SkillGemImpurity' => 18]);
+        ->and($again['grantedLevels'])->toBe(['Metadata/Items/Gems/SkillGemImpurity' => 18]);
 });
 
 it('knows a Bloodforged modifier by its fractured line, and Path of Building gets it as its own custom one', function () {
@@ -677,7 +677,7 @@ it('has the sockets of a unique as sockets alone', function () {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Helmet', "Rarity: UNIQUE\nThe Bringer of Rain\nDecorated Helm\nSockets: S S S S\nRune: Rune of Foundations\nRune: None\nRune: None\nRune: None\nImplicits: 0\n799% increased Armour and Evasion");
 
     expect($texts[0])->toContain('Sockets: S S S S')->not->toContain('Augment Sockets')
-        ->and($item['sockets'])->toBe([['type' => 'rune', 'id' => 'Rune of Foundations'], null, null, null])
+        ->and($item['sockets'])->toBe([['type' => 'rune', 'id' => 'Metadata/Items/SoulCores/RuneOfTheAncients20'], null, null, null])
         ->and($again['sockets'])->toBe($item['sockets']);
 });
 
@@ -689,8 +689,8 @@ it('keeps the skill of a unique that has one of several', function (string $slot
         ->and($again['picks']['group1'])->toBe($item['picks']['group1'])
         ->and($texts[0])->toContain("Grants Skill: Level 15 {$skill}");
 })->with([
-    'by its option' => ['Weapon 1', 'The Unborn Lich', 'Ravenous Staff', 'His Scattering Calamity', 'SkillGemScatteringCalamity'],
-    'two gems of one name' => ['Belt', 'Byrnabas', 'Wide Belt', 'Storm Caster', 'SkillGemByrnabasTornadoCold'],
+    'by its option' => ['Weapon 1', 'The Unborn Lich', 'Ravenous Staff', 'His Scattering Calamity', 'Metadata/Items/Gems/SkillGemScatteringCalamity'],
+    'two gems of one name' => ['Belt', 'Byrnabas', 'Wide Belt', 'Storm Caster', 'Metadata/Items/Gems/SkillGemByrnabasTornadoCold'],
 ]);
 
 it('reads the lines of a unique\'s modifier the game has changed some numbers of', function () {
@@ -717,26 +717,27 @@ it('keeps the Catalyst of a jewel in an item', function () {
 });
 
 it('names a gem as Path of Building does, and knows it by either name', function () {
-    $code = exportPlan(singlePlan(['gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'SkillGemArc'], ['type' => 'gem', 'id' => 'SupportGemOisinsOath']]]]]]))->code;
+    $code = exportPlan(singlePlan(['gems' => ['groups' => [['gems' => [['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemArc'], ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SupportGemOisinsOath']]]]]]))->code;
 
     expect((string) exportedXml($code)->Skills->SkillSet->Skill->Gem[1]['nameSpec'])->toBe("Oisin's Oath")
-        ->and(app(IconResolver::class)->skillGemKey("Oisin's Oath"))->toBe('SupportGemOisinsOath')
-        ->and(app(IconResolver::class)->skillGemKey("Oisín's Oath"))->toBe('SupportGemOisinsOath');
+        ->and(app(IconResolver::class)->skillGemKey("Oisin's Oath"))->toBe('Metadata/Items/Gems/SupportGemOisinsOath')
+        ->and(app(IconResolver::class)->skillGemKey("Oisín's Oath"))->toBe('Metadata/Items/Gems/SupportGemOisinsOath');
 });
 
 it('names a rune as Path of Building does, without diacritics', function () {
     ['item' => $item, 'again' => $again, 'texts' => $texts] = reexported('Weapon 1', "Rarity: NORMAL\nFlanged Mace\nSockets: S\nRune: Legacy of Mjölner\nImplicits: 0");
 
-    expect($item['sockets'])->toBe([['type' => 'rune', 'id' => 'Legacy of Mjölner']])
+    expect($item['sockets'])->toBe([['type' => 'rune', 'id' => 'Metadata/Items/SoulCores/RuneOlrothsLegacyMjölner']])
         ->and($again['sockets'])->toBe($item['sockets'])
         ->and($texts[0])->toContain('Rune: Legacy of Mjolner');
 });
 
-it('keeps the roll of a unique\'s line no modifier of the game has', function () {
+it('keeps the roll of a unique\'s line Path of Building has as text', function () {
     ['item' => $item, 'again' => $again] = reexported('Boots', "Rarity: UNIQUE\nThunderstep\nStudded Boots\nImplicits: 0\n{range:0.6}(15-25)% increased Movement Speed\n{range:1}+(10-15) to Dexterity");
 
-    expect(array_column($item['stats'], 'text'))->toBe(['+15 to Dexterity'])
-        ->and($again['stats'])->toBe($item['stats'])
+    expect($item['stats'])->toBe([])
+        ->and(array_column($item['uniqueMods'], 'values', 'id'))->toHaveKey('UniqueDexterity50', [15])
+        ->and($again['stats'])->toBe([])
         ->and($again['uniqueMods'])->toBe($item['uniqueMods'])
         ->and($again['absentLines'])->toBe($item['absentLines']);
 });
@@ -789,7 +790,7 @@ it('keeps the items, runes and attribute options the planner does not draw', fun
 
     expect(array_keys($section['items']['slots']))->toBe(['charm5', 'arm2', 'coin1'])
         ->and($section['items']['offSlots'])->toBe(['charm5'])
-        ->and($section['items']['bodyRunes'])->toBe([null, null, ['type' => 'rune', 'id' => 'Perfect Body Rune'], null, null])
+        ->and($section['items']['bodyRunes'])->toBe([null, null, ['type' => 'rune', 'id' => 'Metadata/Items/SoulCores/RuneLifePerfect'], null, null])
         ->and($section['tree']['allocation']['variantChoices'])->toBe([2582 => 46793])
         ->and($section['tree'])->not->toHaveKey('attributeOptions')
         ->and($mapper->droppedMods())->toBe([])
@@ -826,5 +827,5 @@ it('leaves out the option of an attribute passive no longer allocated', function
 it('keeps the jewel of a unique on a Bejewelled base', function () {
     ['item' => $item, 'again' => $again] = reexported('Weapon 1', "Rarity: UNIQUE\nOro's Sacrifice\nTwilight Longsword\nSockets: J\nImplicits: 1\nBejewelled", "<Item id=\"2\">Rarity: MAGIC\nRuby\nImplicits: 0\n10% increased Fire Damage</Item>");
 
-    expect($item['jewels'][0]['base']['id'])->toBe('Ruby')->and($again['jewels'])->toBe($item['jewels']);
+    expect($item['jewels'][0]['base']['id'])->toBe('Metadata/Items/Jewels/JewelStr')->and($again['jewels'])->toBe($item['jewels']);
 });

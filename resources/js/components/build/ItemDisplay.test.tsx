@@ -14,8 +14,8 @@ function item(overrides: Partial<Item> = {}): Item {
         twoHanded: false,
         runes: [],
         tooltip: {
-            name: 'Expert Plate Vest',
-            item: UNKNOWN_ITEM,
+            base: 'Expert Plate Vest',
+            items: { 'Expert Plate Vest': UNKNOWN_ITEM },
             mods: {},
             rarity: 'rare',
             title: 'Doom Shell',

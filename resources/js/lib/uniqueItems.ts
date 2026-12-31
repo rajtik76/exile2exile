@@ -27,7 +27,7 @@ import type {
     TooltipItem,
 } from '@poe2-toolkit/tooltip-core';
 import { reportCaught } from '@/lib/errorReport';
-import { baseRow, itemEnchants } from '@/lib/itemTooltip';
+import { itemEnchants } from '@/lib/itemTooltip';
 import { marksOf } from '@/lib/modMarks';
 import { refKey } from '@/lib/planReferences';
 import type {
@@ -193,6 +193,7 @@ export function uniqueData(
 
     items[definition.unique] = {
         ...own,
+        name: reference.name,
         rarity: 'unique',
         flavourText: own.flavourText ?? reference.flavour?.split('\n') ?? null,
     } as TooltipItem & CoreBase;
@@ -225,14 +226,41 @@ export function pickedLine(
 }
 
 /**
- * The definition an item of the unique is read by: its own, or on Fists of Stone the one its
- * gloves have there (item-core's `itemDefinition`).
+ * The definition of a unique on another base than its own (one runeforging turned it into, or
+ * another of the same name): that base's implicits in place of its own base's.
+ */
+function onOtherBase(
+    definition: UniqueDefinition,
+    base: string,
+    { items }: UniqueData,
+): UniqueDefinition {
+    const before = items[definition.base]?.implicits ?? [];
+
+    return {
+        ...definition,
+        base,
+        implicits: [
+            ...(items[base].implicits ?? []).map((id) => ({ id })),
+            ...(definition.implicits ?? []).filter(
+                ({ id }) => id === undefined || !before.includes(id),
+            ),
+        ],
+    };
+}
+
+/**
+ * The definition an item of the unique is read by: its own, that of another base it is on, or
+ * on Fists of Stone the one its gloves have there (item-core's `itemDefinition`).
  */
 export function wornDefinition(
-    { wornAs }: Pick<ItemPlan, 'wornAs'>,
+    { wornAs, runeforgedBase }: Pick<ItemPlan, 'wornAs' | 'runeforgedBase'>,
     data: UniqueData,
 ): UniqueDefinition {
     const [definition] = data.uniques;
+
+    if (!wornAs && runeforgedBase && data.items[runeforgedBase]) {
+        return onOtherBase(definition, runeforgedBase, data);
+    }
 
     return (
         (wornAs &&
@@ -244,12 +272,12 @@ export function wornDefinition(
     );
 }
 
-/** The bases the unique turns into on a Martial Artist, by name; none for one that is no gloves. */
+/** The bases the unique turns into on a Martial Artist, each by id with its name; none for one that is no gloves. */
 export function transformedBases(
     reference: PlanReference | undefined,
-): string[] {
+): { id: string; name: string }[] {
     return Object.entries(reference?.baseItems ?? {}).flatMap(
-        ([name, { unmodifiable }]) => (unmodifiable ? [name] : []),
+        ([id, { name, unmodifiable }]) => (unmodifiable ? [{ id, name }] : []),
     );
 }
 
@@ -614,7 +642,7 @@ export function implicitRows(
     item: ItemPlan,
     reference: PlanReference | undefined,
 ): (UniqueRow & { id: string })[] {
-    const ids = baseRow(reference, item.baseVariant ?? null)?.implicits ?? [];
+    const ids = reference?.item?.implicits ?? [];
 
     return ids.flatMap((id) => {
         const mod = reference?.implicitMods?.[id];

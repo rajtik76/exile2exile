@@ -32,6 +32,7 @@ final class EnchantCatalog
     public function __construct(
         private readonly GameDataStore $store,
         private readonly UniqueModCatalog $mods,
+        private readonly ItemCatalog $items,
     ) {}
 
     /**
@@ -95,9 +96,19 @@ final class EnchantCatalog
     {
         return array_find_key(
             $this->qualityTypes(),
-            static fn (array $type): bool => in_array($itemClass, $type['itemClasses'], true)
-                && in_array($name, [$type['name'], preg_replace('/^Refined | Catalyst$/', '', $type['catalyst'])], true),
+            fn (array $type): bool => in_array($itemClass, $type['itemClasses'], true)
+                && in_array($name, [$type['name'], $this->catalystName($type)], true),
         );
+    }
+
+    /**
+     * The Catalyst of a kind of quality as Path of Building names it: "Neural".
+     *
+     * @param  QualityType  $type
+     */
+    public function catalystName(array $type): string
+    {
+        return (string) preg_replace('/^Refined | Catalyst$/', '', $this->items->name($type['catalyst']) ?? $type['catalyst']);
     }
 
     /**

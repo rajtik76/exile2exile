@@ -7,11 +7,11 @@ namespace App\Pob\GameData;
 use App\Pob\PobName;
 
 /**
- * The augment (rune / soul core / idol) catalogue keyed by display name, as the
+ * The augment (rune / soul core / idol) catalogue keyed by the game's id, as the
  * rune-extractor writes it to `ggpk/runes.json`.
  *
- * @phpstan-type Augment array{effectStats?: list<array{slot: string, stats: list<array{stat: string, value: int|float}>}>, levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>}
- * @phpstan-type StoredAugment array{levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>, icon?: ?string}
+ * @phpstan-type Augment array{name: string, effectStats?: list<array{slot: string, stats: list<array{stat: string, value: int|float}>}>, levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>}
+ * @phpstan-type StoredAugment array{name?: string, levelRequirement: ?int, effects: list<string>, bonded: list<string>, type?: ?string, limit?: ?array{count: int, label: string, labelMarkup?: string}, stackSize?: ?int, description?: ?string, flavourText?: ?string, socketBound?: bool, slotClasses?: array<string, list<string>>, slotFlags?: array<string, ?string>, itemTags?: list<array{slot: string, tags: list<string>}>, icon?: ?string}
  */
 final class RuneCatalog
 {
@@ -20,10 +20,13 @@ final class RuneCatalog
      */
     private ?array $runeIndex = null;
 
+    /** @var array<string, string>|null name => id */
+    private ?array $idsByName = null;
+
     public function __construct(private readonly GameDataStore $store) {}
 
     /**
-     * Every augment keyed by display name, for callers that scan the whole catalogue
+     * Every augment keyed by its id, for callers that scan the whole catalogue
      * (the reference-picker search).
      *
      * @return array<string, Augment>
@@ -38,38 +41,38 @@ final class RuneCatalog
      *
      * @return Augment|null
      */
-    public function data(?string $name): ?array
+    public function data(?string $id): ?array
     {
-        if ($name === null || $name === '') {
+        if ($id === null || $id === '') {
             return null;
         }
 
-        return $this->runes()[$name] ?? null;
+        return $this->runes()[$id] ?? null;
     }
 
-    /** The name of the augment Path of Building names so (see {@see PobName}); null for none. */
-    public function nameIn(string $pobName): ?string
+    /** The augment of the name, the game's or Path of Building's (see {@see PobName}); null for none. */
+    public function idOf(string $name): ?string
     {
-        $runes = $this->runes();
+        $this->idsByName ??= array_flip(array_reverse(array_map(static fn (array $rune): string => $rune['name'], $this->runes()), true));
 
-        return isset($runes[$pobName]) ? $pobName : PobName::find($pobName, array_map(strval(...), array_keys($runes)));
+        return $this->idsByName[$name] ?? $this->idsByName[PobName::find($name, array_map(strval(...), array_keys($this->idsByName))) ?? ''] ?? null;
     }
 
     /**
-     * The tags the named augments give an item of the base (item-core's `augmentTags`):
+     * The tags the augments give an item of the base (item-core's `augmentTags`):
      * those of their slots that apply to it, each once - a warping rune's `soul` on a body
-     * armour. A name the data lacks gives none.
+     * armour. An id the data lacks gives none.
      *
      * @param  array{itemClass: ?string, socketsAs: ?string, classFlags: list<string>|null}  $base
-     * @param  list<string>  $names
+     * @param  list<string>  $ids
      * @return list<string>
      */
-    public function augmentTags(array $base, array $names): array
+    public function augmentTags(array $base, array $ids): array
     {
         $tags = [];
 
-        foreach ($names as $name) {
-            $augment = $this->data($name);
+        foreach ($ids as $id) {
+            $augment = $this->data($id);
             $slots = $augment === null ? [] : self::augmentSlots($base, $augment);
 
             foreach ($augment['itemTags'] ?? [] as $given) {
@@ -83,19 +86,19 @@ final class RuneCatalog
     }
 
     /**
-     * The stats the named augments give an item of the base, those of their slots that apply
+     * The stats the augments give an item of the base, those of their slots that apply
      * to it, each as a roll of one value.
      *
      * @param  array{itemClass: ?string, socketsAs: ?string, classFlags: list<string>|null}  $base
-     * @param  list<string>  $names
+     * @param  list<string>  $ids
      * @return list<array{stat: string, min: int|float, max: int|float}>
      */
-    public function augmentRolls(array $base, array $names): array
+    public function augmentRolls(array $base, array $ids): array
     {
         $rolls = [];
 
-        foreach ($names as $name) {
-            $augment = $this->data($name);
+        foreach ($ids as $id) {
+            $augment = $this->data($id);
             $slots = $augment === null ? [] : self::augmentSlots($base, $augment);
 
             foreach ($augment['effectStats'] ?? [] as $given) {
@@ -147,9 +150,9 @@ final class RuneCatalog
             $decoded = $this->store->load('ggpk/runes.json');
             $index = [];
 
-            foreach ($decoded as $name => $rune) {
+            foreach ($decoded as $id => $rune) {
                 unset($rune['icon']);
-                $index[(string) $name] = $rune;
+                $index[(string) $id] = [...$rune, 'name' => $rune['name'] ?? (string) $id];
             }
 
             return $index;

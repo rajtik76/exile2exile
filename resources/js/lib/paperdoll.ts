@@ -146,7 +146,7 @@ function dollItem(
     };
 }
 
-/** The base and unique names an item is on, as item-core names them, or null for an item without a known base. */
+/** The ids of the base and the unique an item is on, as item-core names them, or null for an item without a known base. */
 export function instanceNames(
     item: ItemPlan,
     map: ReferenceMap,
@@ -161,13 +161,13 @@ export function instanceNames(
     // its entry the slot and size of a base of its kind.
     if (item.base.type === 'unique') {
         return {
-            base: reference.baseType ?? reference.name,
-            unique: reference.name,
+            base: reference.baseId ?? reference.id,
+            unique: reference.id,
             reference,
         };
     }
 
-    return { base: reference.name, reference };
+    return { base: reference.id, reference };
 }
 
 /**
@@ -221,7 +221,11 @@ export function equipmentData(
                 );
 
                 if (own) {
-                    data.items[names.unique] = { ...own, rarity: 'unique' };
+                    data.items[names.unique] = {
+                        ...own,
+                        name: reference.name,
+                        rarity: 'unique',
+                    };
                 }
 
                 Object.assign(data.mods, reference.uniqueMods ?? {});
@@ -233,7 +237,11 @@ export function equipmentData(
 
                 if (base) {
                     data.items[names.base] ??= base;
-                    data.items[names.unique] = { ...base, icon };
+                    data.items[names.unique] = {
+                        ...base,
+                        name: reference.name,
+                        icon,
+                    };
                 }
             } else {
                 const base = dollBase(reference, icon);
@@ -279,14 +287,14 @@ function addAugment(
     const rune = socket ? map[refKey('rune', socket.id)] : undefined;
 
     if (rune?.augment) {
-        augments[rune.name] = {
+        augments[rune.id] = {
             ...rune.augment,
             socketArtShown: rune.augment.socketArtShown ?? null,
         };
     }
 }
 
-/** The runes by name as the paper doll reads them, with those on the body; of data without a rune's slots it opens none. */
+/** The runes by id as the paper doll reads them, with those on the body; of data without a rune's slots it opens none. */
 export function dollAugments(
     augments: EquipmentData['augments'],
     bodyRunes: readonly (RuneRef | null)[],
@@ -312,7 +320,7 @@ export function dollAugments(
 
 /**
  * The planner's item as item-core holds it: its base (a unique by its base), rarity,
- * quality, corruption, the runes in its sockets by name and its catalogue mods at their
+ * quality, corruption, the runes in its sockets by id and its catalogue mods at their
  * raw values, read back through the stat descriptions. Null for an item without a known
  * base.
  */
@@ -354,7 +362,7 @@ function ownInstance(
     // A unique from its definition, as item-core builds it at its options picked.
     if (names.unique && names.reference.definition) {
         const sockets = item.sockets.map((socket) =>
-            socket ? (map[refKey('rune', socket.id)]?.name ?? socket.id) : null,
+            socket ? socket.id : null,
         );
         const data = uniqueData(
             names.reference,
@@ -408,12 +416,9 @@ function ownInstance(
         ...(item.corrupted ? { corrupted: true } : {}),
         ...(item.twiceCorrupted ? { twiceCorrupted: true } : {}),
         ...(item.sanctified ? { sanctified: true } : {}),
-        ...(item.baseVariant ? { baseVariant: item.baseVariant } : {}),
         ...(item.implicits?.length ? { implicits: item.implicits } : {}),
         ...(explicits.length > 0 ? { explicits } : {}),
-        sockets: item.sockets.map((socket) =>
-            socket ? (map[refKey('rune', socket.id)]?.name ?? socket.id) : null,
-        ),
+        sockets: item.sockets.map((socket) => (socket ? socket.id : null)),
     };
     const instance = asExceptional(planned, data);
     // Its jewel sockets as item-core counts them: a Bejewelled base's one, those an augment makes.

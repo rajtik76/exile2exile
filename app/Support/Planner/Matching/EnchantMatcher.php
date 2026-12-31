@@ -62,7 +62,7 @@ final readonly class EnchantMatcher
         $best = null;
 
         foreach ($this->enchants->corruptions() as $id => $record) {
-            if (str_starts_with($id, self::JEWEL_CORRUPTION) || ModLineText::template(implode("\n", $record['stats'])) !== $template) {
+            if ((str_starts_with($id, self::JEWEL_CORRUPTION) && ! in_array('jewel', $tags, true)) || ModLineText::template(implode("\n", $record['stats'])) !== $template) {
                 continue;
             }
 

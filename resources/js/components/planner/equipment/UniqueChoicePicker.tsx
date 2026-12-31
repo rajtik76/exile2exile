@@ -4,6 +4,9 @@ import { SelectInput } from '@/components/ui/field';
 import { validPicks } from '@/lib/uniqueItems';
 import type { ItemPlan } from '@/types/planner';
 
+/** The option of a choice that brings nothing (the server's VariableJewels), which any number may be on. */
+const NONE = 'None';
+
 const SECTION_LABEL = `${LABEL_CLASS} mb-1`;
 
 /**
@@ -44,6 +47,7 @@ export default function UniqueChoicePicker({
                                 value={option.id}
                                 disabled={
                                     definition.distinct &&
+                                    option.id !== NONE &&
                                     choices.some(
                                         (other) =>
                                             other !== choice &&

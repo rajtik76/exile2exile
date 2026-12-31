@@ -47,11 +47,9 @@ final readonly class TransformedGloves
         foreach ($definition['choices'] ?? [] as $c => $choice) {
             foreach (array_keys($choice['options']) as $o) {
                 // An option may name a base of its own, which the item is not on now.
-                unset($definition['choices'][$c]['options'][$o]['base'], $definition['choices'][$c]['options'][$o]['baseVariant']);
+                unset($definition['choices'][$c]['options'][$o]['base']);
             }
         }
-
-        unset($definition['baseVariant']);
 
         return $definition;
     }

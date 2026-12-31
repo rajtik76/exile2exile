@@ -21,7 +21,7 @@ it('keeps hand-kept unique definitions that fit the extracted data', function ()
 
         expect($shown)->toContain($key)
             ->and($definition['unique'])->toBe($key)
-            ->and($icons->isBaseType($definition['base']))->toBeTrue("{$key}: unknown base {$definition['base']}")
+            ->and($icons->basesNamed($definition['base']))->not->toBe([], "{$key}: unknown base {$definition['base']}")
             ->and(array_keys($icons->uniqueModRecords($definition)))->toEqualCanonicalizing($ids);
     }
 });

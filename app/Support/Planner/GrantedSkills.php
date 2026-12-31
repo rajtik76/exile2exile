@@ -17,7 +17,7 @@ final readonly class GrantedSkills
 {
     private GrantedSkillLines $lines;
 
-    public function __construct(private IconResolver $icons, private ClassCatalog $classes)
+    public function __construct(public IconResolver $icons, private ClassCatalog $classes)
     {
         $this->lines = new GrantedSkillLines($icons);
     }
@@ -108,14 +108,13 @@ final readonly class GrantedSkills
             return [];
         }
 
-        $row = $item['baseVariant'] ?? null;
         $definition = $this->icons->itemDefinition($item);
         $isBase = $item['base']['type'] === 'base';
         $skills = match (true) {
-            ! $isBase => $this->icons->grantedSkills($this->icons->uniqueBaseType($id) ?? '', null),
+            ! $isBase => $this->icons->grantedSkills($this->icons->itemBase($item) ?? ''),
             // Of a base that grants one of several, the item says which.
-            $this->icons->skillChoices($id, $row) !== [] => [],
-            default => $this->icons->grantedSkills($id, $row),
+            $this->icons->skillChoices($id) !== [] => [],
+            default => $this->icons->grantedSkills($id),
         };
 
         foreach ($definition === null ? [] : $this->icons->uniqueModRecords($definition) as $record) {

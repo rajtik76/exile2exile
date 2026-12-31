@@ -212,6 +212,19 @@ test('attributes come from the class, the passives of the set in hand, the quest
     expect(attributesOf(section, 2)).toEqual({ str: 22, dex: 15, int: 18 });
 });
 
+test('an item the paper doll has no slot for counts too', () => {
+    const section = phase(
+        { allocated: [] },
+        {
+            coin1: item('Test Helmet', {
+                enchants: [{ id: 'Dexterity', values: [4] }],
+            }),
+        },
+    );
+
+    expect(attributesOf(section)).toEqual({ str: 7, dex: 10, int: 15 });
+});
+
 test('a jewel counts in an allocated socket and in one an item opens', () => {
     const jewels = {
         4: {

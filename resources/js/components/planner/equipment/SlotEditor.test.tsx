@@ -49,6 +49,10 @@ vi.mock('@/lib/tooltipData', async (original) => ({
     }),
 }));
 
+const fetchReferences = vi.hoisted(() => vi.fn());
+
+vi.mock('@/lib/resolveReferences', () => ({ fetchReferences }));
+
 const slot = EQUIPMENT_SLOTS.find((s) => s.key === 'body')!;
 
 const VEST = baseReference('Strider Vest', {
@@ -165,6 +169,7 @@ const references: ReferenceMap = {
         },
         spirit: 0,
         item: {
+            name: 'Test Weapon',
             rarity: 'normal',
             req: { str: 0, dex: 0, int: 0 },
             armour: null,
@@ -814,4 +819,58 @@ test('a limb has the value of its implicit to give, and nothing it cannot have',
             implicits: [{ id: 'IncursionLeg3', values: [18] }],
         }),
     );
+});
+
+test('a picked base variant goes on the item as it is once it is loaded', async () => {
+    const variants = [
+        { id: 'Ring A', label: 'Fire' },
+        { id: 'Ring B', label: 'Cold' },
+    ];
+    const ring = (id: string) => ({
+        ...baseReference(id, { itemClass: 'Ring', inventoryType: 'Ring' }),
+        variants,
+    });
+    let load: (loaded: ReferenceMap | null) => void = () => {};
+    fetchReferences.mockImplementation(
+        () => new Promise((resolve) => (load = resolve)),
+    );
+    const onChange = vi.fn();
+    const item = itemWith({
+        rarity: 'rare',
+        base: { type: 'base', id: 'Ring A' },
+        uniqueMods: [],
+    });
+    const editor = (current: ItemPlan) => (
+        <ReferencesProvider
+            map={{ ...references, [refKey('base', 'Ring A')]: ring('Ring A') }}
+        >
+            <ModsProvider map={{}}>
+                <SlotEditor
+                    slot={slot}
+                    item={current}
+                    onChange={onChange}
+                    onClear={vi.fn()}
+                    onClose={vi.fn()}
+                />
+            </ModsProvider>
+        </ReferencesProvider>
+    );
+    const { rerender } = render(editor(item));
+    const select = screen.getByLabelText<HTMLSelectElement>('Base variant');
+
+    fireEvent.change(select, { target: { value: 'Ring B' } });
+    expect(select.disabled).toBe(true);
+
+    rerender(editor({ ...item, name: 'Edited meanwhile' }));
+    load({ [refKey('base', 'Ring B')]: ring('Ring B') });
+
+    await waitFor(() =>
+        expect(onChange).toHaveBeenCalledWith(
+            expect.objectContaining({
+                name: 'Edited meanwhile',
+                base: { type: 'base', id: 'Ring B' },
+            }),
+        ),
+    );
+    expect(select.disabled).toBe(false);
 });

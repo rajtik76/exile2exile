@@ -64,6 +64,7 @@ import {
     questRewardPickOptions,
     variantPickOptions,
 } from './nodeTooltip';
+import type { PassiveInput } from './nodeTooltip';
 import type { AttributePick, NodePick } from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
 import { exceededCap } from './treeBudgets';
@@ -1164,6 +1165,13 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         (data && shownNode(data, skill, viewAllocation)) ?? null;
     const passiveAsShown = (skill: number): TreeNode | QuestPassive | null =>
         nodeAsShown(skill) ?? questPassiveOf(skill) ?? null;
+    const inputOf = (skill: number): PassiveInput =>
+        ({
+            kind: nodeAsShown(skill) ? 'node' : 'questReward',
+            id: skill,
+            tree: data!,
+            allocation: viewAllocation,
+        }) as PassiveInput;
     const isTaken = (skill: number): boolean =>
         Boolean(
             allocation?.allocated.includes(skill) ||
@@ -1422,7 +1430,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     cursorNode &&
                     cursorNode.skill !== picker?.skill && (
                         <NodeTooltip
-                            node={cursorNode}
+                            passive={inputOf(cursorSkill!)}
                             tooltipData={tooltipData}
                             pointer={heldTip?.pointer ?? pointer}
                             stage={stageEl}
@@ -1443,7 +1451,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     tapNode &&
                     picker?.skill !== tapDetail.skill && (
                         <NodeTooltip
-                            node={tapNode}
+                            passive={inputOf(tapDetail.skill)}
                             tooltipData={tooltipData}
                             pointer={pointer}
                             stage={stageEl}
@@ -1473,7 +1481,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
 
                 {editable && picker && pickerReward && (
                     <NodeTooltip
-                        node={pickerReward}
+                        passive={inputOf(picker.skill)}
                         tooltipData={tooltipData}
                         pointer={pointer}
                         stage={stageEl}
@@ -1485,7 +1493,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
 
                 {editable && picker && pickerPassive && pickerBase && (
                     <NodeTooltip
-                        node={pickerPassive.node}
+                        passive={inputOf(picker.skill)}
                         tooltipData={tooltipData}
                         pointer={pointer}
                         stage={stageEl}

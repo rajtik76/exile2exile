@@ -11,7 +11,11 @@ import type { ItemPlan } from '@/types/planner';
  * it was made as. An imported one, or one saved before the editor, has the text alone.
  * Mirrors the backend's App\Tree\TreeJewels.
  */
-export type TreeJewel = JewelInfo & { item?: ItemPlan };
+export type TreeJewel = JewelInfo & {
+    /** The name of its base. */
+    baseType?: string;
+    item?: ItemPlan;
+};
 
 /**
  * The passive-tree selection every surface shares: the allocated node ids plus

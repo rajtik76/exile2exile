@@ -10,6 +10,7 @@ use App\Filter\Neversink\NeversinkStrictness;
 use App\Filter\Neversink\NeversinkStyle;
 use App\Http\Requests\DestroyPlanRequest;
 use App\Http\Requests\ImportPlanRequest;
+use App\Http\Requests\PlanRequest;
 use App\Http\Requests\StorePlanRequest;
 use App\Http\Requests\UpdatePlanRequest;
 use App\Models\BuildPlan;
@@ -41,6 +42,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -134,6 +136,24 @@ class PlannerController extends Controller
             'leftOut' => $mapper->leftOut(),
             'importId' => $codes->remember($request->resolvedCode()),
         ]);
+    }
+
+    /**
+     * A browser's draft of an older schema version in the current one, for the editor to show:
+     * nothing is stored, and saving it is validated as any other plan.
+     */
+    public function upgradeDraft(Request $request): JsonResponse
+    {
+        $request->validate([
+            'plan' => ['required', 'array'],
+            'schemaVersion' => ['required', 'integer', 'between:'.PlanSchema::FIRST_DRAFT_VERSION.','.PlanSchema::CURRENT_VERSION],
+            ...Arr::prependKeysWith(PlanRequest::contentRules(), 'plan.'),
+        ]);
+
+        $plan = $request->array('plan');
+        $plan['sections'] = PlanRequest::withConfigAsSent($plan['sections'] ?? [], json_decode($request->getContent(), true)['plan']['sections'] ?? []);
+
+        return response()->json(['plan' => PlanSchema::normalize($plan, $request->integer('schemaVersion'))]);
     }
 
     /**

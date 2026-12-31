@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Planner\Matching;
 
+use App\Pob\GameData\PickedRollLines;
 use App\Pob\ModCatalogue;
 
 /**
@@ -23,6 +24,9 @@ use App\Pob\ModCatalogue;
  */
 final readonly class AffixMatcher
 {
+    /** How the sentence of a radius jewel's affix ends, before what it grants. */
+    private const string RADIUS_SENTENCE = ' also grant ';
+
     private NamedAffixMatcher $named;
 
     public function __construct(
@@ -116,12 +120,43 @@ final readonly class AffixMatcher
             }
         }
 
+        if ($left !== []) {
+            [$context, $left] = $this->fewerLeft($lines, $candidates, $limits, $itemLevel, $placed, $magnitudes, $desecrated, $context, $left);
+        }
+
         return ['stats' => $this->snapshots($context), 'dropped' => $left, 'wordedAs' => self::wordedAs($left, $candidates)];
     }
 
     /**
-     * An affix each line is worded as, by the line, one of that line alone before one of
-     * more; none for a line no affix has.
+     * The item with the affixes that explain the most of its lines ({@see AffixAssignment}),
+     * its summed lines split, where that leaves fewer lines than there are left now.
+     *
+     * @param  list<string>  $lines
+     * @param  list<AffixCandidate>  $candidates
+     * @param  array{prefix: int, suffix: int, total?: int}  $limits
+     * @param  list<string>  $desecrated
+     * @param  list<string>  $left
+     * @return array{MatchContext, list<string>}
+     */
+    private function fewerLeft(array $lines, array $candidates, array $limits, ?int $itemLevel, MatchContext $placed, ModMagnitudes $magnitudes, array $desecrated, MatchContext $context, array $left): array
+    {
+        [$better, $unmatched] = AffixAssignment::of(
+            $lines,
+            $candidates,
+            $limits,
+            $placed,
+            fn (array $window, array $candidate): ?array => $this->matchOptions($window, 0, [$candidate], $magnitudes)['options'][$candidate['type']] ?? null,
+            static fn (string $line, array $candidate): bool => $candidate['crafted'] && ! (($candidate['desecrated'] ?? false) && in_array($line, $desecrated, true)),
+        );
+        $unmatched = $this->split($unmatched, $lines, $candidates, $limits, $better, $itemLevel, $magnitudes);
+
+        return count($unmatched) < count($left) ? [$better, $unmatched] : [$context, $left];
+    }
+
+    /**
+     * The affix each line is worded as, by the line: of several the one of that line alone
+     * whose range its value is nearest to. A line of a radius jewel may lack the sentence that
+     * says what it is granted to. None for a line no affix has.
      *
      * @param  list<string>  $lines
      * @param  list<AffixCandidate>  $candidates
@@ -133,15 +168,34 @@ final readonly class AffixMatcher
 
         foreach ($lines as $line) {
             $template = ModLineText::template($line);
-            $candidate = array_find($candidates, static fn (array $candidate): bool => $candidate['statTemplates'] === [$template])
-                ?? array_find($candidates, static fn (array $candidate): bool => in_array($template, $candidate['statTemplates'], true));
+            $value = ModLineText::numbers($line)[0] ?? 0;
+            $isWorded = static fn (array $candidate): bool => array_any(
+                $candidate['statTemplates'],
+                static fn (string $stat): bool => $stat === $template || str_ends_with($stat, self::RADIUS_SENTENCE.$template),
+            );
+            $worded = array_filter($candidates, $isWorded);
+            $alone = array_filter($worded, static fn (array $candidate): bool => $candidate['statCount'] === 1);
+            $worded = array_values($alone === [] ? $worded : $alone);
+            usort($worded, static fn (array $a, array $b): int => self::distance($a, $value) <=> self::distance($b, $value));
 
-            if ($candidate !== null) {
-                $ids[$line] = $candidate['id'];
+            if ($worded !== []) {
+                $ids[$line] = $worded[0]['id'];
             }
         }
 
         return $ids;
+    }
+
+    /**
+     * How far a value is from the first roll of an affix.
+     *
+     * @param  AffixCandidate  $candidate
+     */
+    private static function distance(array $candidate, int|float $value): float
+    {
+        $roll = $candidate['rolls'][0] ?? null;
+
+        return $roll === null ? 0.0 : (float) max(0, min($roll['min'], $roll['max']) - $value, $value - max($roll['min'], $roll['max']));
     }
 
     /**
@@ -313,7 +367,7 @@ final readonly class AffixMatcher
                 $mod = $magnitudes->isNone() ? [] : $this->mods->resolve($tier['id']) ?? [];
                 $statTemplates = array_map(ModLineText::template(...), $tier['stats']);
 
-                $candidates[] = [
+                $candidate = [
                     'id' => $tier['id'],
                     'type' => $group['type'],
                     'statCount' => count($tier['stats']),
@@ -332,10 +386,31 @@ final readonly class AffixMatcher
                     'bloodforged' => $tier['bloodforged'],
                     'crafted' => $tier['desecrated'] || $tier['bloodforged'] || $tier['essence'] || $tier['genesis'] || $tier['emotion'] || $tier['influence'],
                 ];
+                array_push($candidates, ...$this->byName($candidate));
             }
         }
 
         return $candidates;
+    }
+
+    /**
+     * The candidate, or one for each thing its roll picks by a number, worded with its name
+     * ("Legacy of Jade" for the seventh of "Legacy of (1-14)").
+     *
+     * @param  AffixCandidate  $candidate
+     * @return list<AffixCandidate>
+     */
+    private function byName(array $candidate): array
+    {
+        $roll = $candidate['rolls'][0] ?? null;
+        $names = $roll === null || $candidate['statCount'] !== 1 || count($candidate['rolls']) !== 1 ? [] : $this->mods->namesOf($roll['stat']);
+
+        return $names === [] ? [$candidate] : array_map(static function (int $value, string $name) use ($candidate, $roll): array {
+            $line = PickedRollLines::named($candidate['stats'][0] ?? '', $name);
+            $template = ModLineText::template($line);
+
+            return ['stats' => [$line], 'template' => $template, 'statTemplates' => [$template], 'rolls' => [['min' => $value, 'max' => $value] + $roll]] + $candidate;
+        }, array_keys($names), $names);
     }
 
     /**

@@ -103,12 +103,12 @@ final readonly class LegacyUniqueMods
      */
     private function keyOf(string $id): array
     {
-        $key = $this->icons->uniqueKey($id);
+        $key = $this->icons->uniqueId($id);
 
         if ($this->icons->uniqueDefinition($key) === null && str_contains($id, ', ')) {
             [$name, $base] = explode(', ', $id, 2);
 
-            return [$this->icons->uniqueKey($name), $base];
+            return [$this->icons->uniqueId($name), $this->icons->basesNamed($base)[0] ?? $base];
         }
 
         return [$key, null];

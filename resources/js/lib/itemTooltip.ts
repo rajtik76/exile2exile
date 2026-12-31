@@ -9,6 +9,7 @@ import type {
     ItemTooltipInput,
     ItemValue,
     Line,
+    TooltipAugment,
     TooltipData,
     TooltipItem,
     TooltipItemAugment,
@@ -55,6 +56,7 @@ interface ShownValues {
 
 /** A base nothing is known of: the tooltip shows the item's name alone. */
 export const UNKNOWN_ITEM: TooltipItem = {
+    name: '',
     rarity: 'normal',
     req: { str: 0, dex: 0, int: 0 },
     armour: null,
@@ -68,17 +70,18 @@ export const UNKNOWN_ITEM: TooltipItem = {
  * One mod line of an item: a mod tooltip-core rolls (with the values it rolled, on the
  * raw scale), a planned mod with the numbers its line shows (`shown`, turned raw by
  * {@link withRawValues}), or a line known only as text (a unique's Path of Building
- * line, an imported mod the catalogue does not match).
+ * line, an imported mod the catalogue does not match), which is marked as not certain but
+ * where `isCertain`: the lines an era's data has no mods for.
  */
 export type ItemModSource = (
     | { id: string; mod: TooltipMod; values?: number[] }
     | { id: string; mod: TooltipMod; shown: number[]; text: string }
-    | { text: string }
+    | { text: string; isCertain?: true }
 ) & { marks?: ModMarks };
 
 /**
- * The tooltip mod of a line known only as text: nothing to roll, it shows as written. The
- * advanced view groups it by its type: a unique's own mods, or no group for one not known.
+ * The tooltip mod of a line known only as text: nothing to roll, it shows as written.
+ * tooltip-core takes such a line on a unique alone (`{ text }`).
  */
 function textMod(text: string, generationType: string): TooltipMod {
     return {
@@ -89,6 +92,15 @@ function textMod(text: string, generationType: string): TooltipMod {
         rolls: [],
     };
 }
+
+/** A mod made of a line known only as text, which the data says nothing of: drawn as not certain. */
+export type UncertainMod = TooltipMod & { isUncertain?: true };
+
+/** Such a line as a mod, for an item tooltip-core takes no line of text on, or for its marks. */
+const uncertainMod = (text: string, generationType: string): UncertainMod => ({
+    ...textMod(text, generationType),
+    isUncertain: true,
+});
 
 /** What tells a desecrated mod no import marked (its domain), and one of the Genesis Tree (its spawn weights). */
 function poolOf({
@@ -103,10 +115,6 @@ function poolOf({
         ...(spawnWeights ? { spawnWeights } : {}),
     };
 }
-
-/** The type of a mod known only as text, by the item it is on. */
-const textModType = (rarity: TooltipRarity | undefined): string =>
-    rarity === 'unique' ? 'Unique' : '';
 
 /** A catalogue mod as tooltip-core reads one: its raw rolls, its keyword-linked lines and its pool. */
 export function tooltipMod(mod: ModInfo): TooltipMod {
@@ -149,7 +157,16 @@ export function planModSources(
         }
 
         if (stat.text) {
-            return [{ text: stat.text, ...marked }];
+            return [
+                {
+                    text: stat.text,
+                    // The mod is known, its raw scale or its roll is not.
+                    ...(mod || stat.wordedAs
+                        ? { isCertain: true as const }
+                        : {}),
+                    ...marked,
+                },
+            ];
         }
 
         return mod ? [{ id: mod.id, mod: tooltipMod(mod), ...marked }] : [];
@@ -159,10 +176,9 @@ export function planModSources(
 /** A base's implicits: its implicits' mods at the values rolled, or the lines of an era that has no ids. */
 export function baseImplicitSources(
     reference: PlanReference | undefined,
-    row: string | null = null,
     rolled: readonly UniqueModValue[] = [],
 ): ItemModSource[] {
-    const ids = baseRow(reference, row)?.implicits ?? [];
+    const ids = reference?.item?.implicits ?? [];
     const mods = reference?.implicitMods ?? {};
 
     if (ids.length > 0 && ids.every((id) => mods[id] !== undefined)) {
@@ -177,34 +193,17 @@ export function baseImplicitSources(
         });
     }
 
-    return (reference?.implicits ?? []).map((text) => ({ text }));
-}
-
-/**
- * The base an item is read as: its reference's, or the row of its base's name it names
- * (item-extractor's `baseVariants`), which is a whole base of its own.
- */
-export function baseRow(
-    reference: PlanReference | undefined,
-    row: string | null = null,
-): PlanReference['item'] {
-    const base = reference?.item;
-
-    // The server gives each row as the whole base it is (ItemCatalog::tooltipItem).
-    const variant = row
-        ? (base?.baseVariants?.find((candidate) => candidate.id === row) as
-              PlanReference['item'] | undefined)
-        : undefined;
-
-    return variant ?? base;
+    return (reference?.implicits ?? []).map((text) => ({
+        text,
+        isCertain: true,
+    }));
 }
 
 /** The skills a base grants one of (an Absent Amulet's); none for a base that grants what it grants. */
 export function skillChoices(
     reference: PlanReference | undefined,
-    row?: string | null,
 ): { gem: string; name: string }[] {
-    const inherent = (baseRow(reference, row)?.grantedSkills ?? []).flatMap(
+    const inherent = (reference?.item?.grantedSkills ?? []).flatMap(
         ({ gem, name, source }) =>
             gem && name && source !== 'implicit' ? [{ gem, name }] : [],
     );
@@ -213,22 +212,18 @@ export function skillChoices(
 }
 
 /** A line known only as text, with the marks it has on the item. */
-export type TextLine = { text: string } & ModMarks;
+export type TextLine = { text: string; wordedAs?: string } & ModMarks;
 
 /** Lines known only as text. */
-export function textSources(
-    lines: readonly (string | TextLine)[],
-): ItemModSource[] {
+export function textSources(lines: readonly TextLine[]): ItemModSource[] {
     return lines.map((line) => {
-        if (typeof line === 'string') {
-            return { text: line };
-        }
-
         const marks = marksOf(line);
 
-        return Object.keys(marks).length > 0
-            ? { text: line.text, marks }
-            : { text: line.text };
+        return {
+            text: line.text,
+            ...(line.wordedAs ? { isCertain: true as const } : {}),
+            ...(Object.keys(marks).length > 0 ? { marks } : {}),
+        };
     });
 }
 
@@ -237,8 +232,11 @@ type ModEntry = Exclude<TooltipItemMod, { text: string }>;
 
 /** What an item's tooltip is made of, its mods as {@link ItemModSource}s. */
 export interface ItemTooltipParts {
-    name: string;
+    /** The id of its base, or of a unique whose base is not known. */
+    id: string;
     item: TooltipItem;
+    /** The unique on the base, by id, and its own entry. */
+    unique?: { id: string; item: TooltipItem };
     rarity: TooltipRarity;
     title?: string;
     flavourText?: readonly string[] | null;
@@ -248,6 +246,7 @@ export interface ItemTooltipParts {
     implicits: ItemModSource[];
     explicits: ItemModSource[];
     augments?: TooltipItemAugment[];
+    augmentData?: Record<string, TooltipAugment>;
     augmentSlots?: string[];
     grantedSkills?: TooltipItemGrantedSkill[];
     itemLevel?: number;
@@ -259,8 +258,9 @@ export interface ItemTooltipParts {
  * stand in for its base's.
  */
 export function itemTooltipSource({
-    name,
+    id: base,
     item,
+    unique,
     rarity,
     title,
     flavourText,
@@ -270,6 +270,7 @@ export function itemTooltipSource({
     implicits,
     explicits,
     augments,
+    augmentData,
     augmentSlots,
     grantedSkills,
     itemLevel,
@@ -280,7 +281,12 @@ export function itemTooltipSource({
     const keyed = (source: ItemModSource): Exclude<ModEntry, string> => {
         if (!('id' in source)) {
             const key = `text:${source.text}`;
-            mods[key] = textMod(source.text, textModType(rarity));
+            mods[key] = source.isCertain
+                ? textMod(source.text, rarity === 'unique' ? 'Unique' : '')
+                : uncertainMod(
+                      source.text,
+                      rarity === 'unique' ? 'Unique' : '',
+                  );
 
             return { id: key };
         }
@@ -302,14 +308,28 @@ export function itemTooltipSource({
     };
     const named = (sources: ItemModSource[]): TooltipItemMod[] =>
         sources.map((source) => {
+            if (
+                rarity === 'unique' &&
+                'text' in source &&
+                !('id' in source) &&
+                !source.marks &&
+                !source.isCertain
+            ) {
+                return { text: source.text };
+            }
+
             const entry = { ...keyed(source), ...source.marks };
 
             return Object.keys(entry).length === 1 ? entry.id : entry;
         });
 
     return {
-        name,
-        item,
+        ...(rarity === 'unique' && !unique ? { unique: base } : { base }),
+        ...(unique ? { unique: unique.id } : {}),
+        items: {
+            [base]: item,
+            ...(unique ? { [unique.id]: unique.item } : {}),
+        },
         mods,
         rarity,
         title,
@@ -320,6 +340,7 @@ export function itemTooltipSource({
         implicits: named(implicits),
         explicits: named(explicits),
         augments,
+        augmentData,
         augmentSlots,
         grantedSkills,
         itemLevel,
@@ -327,7 +348,11 @@ export function itemTooltipSource({
     };
 }
 
-/** A made tooltip source with lines known only as text after its explicit mods. */
+/**
+ * A unique's tooltip source with lines known only as text after its explicit mods. One the item
+ * has marked (desecrated) goes as a mod, as does one worded as a mod the game has:
+ * tooltip-core's `{ text }` has no marks and is never certain.
+ */
 export function withTextLines(
     source: ItemTooltipSource,
     lines: readonly TextLine[],
@@ -336,24 +361,25 @@ export function withTextLines(
         return source;
     }
 
+    const mods: Record<string, TooltipMod> = { ...source.mods };
     const entries = lines.map((line): TooltipItemMod => {
-        const id = `text:${line.text}`;
         const marks = marksOf(line);
 
-        return Object.keys(marks).length > 0 ? { ...marks, id } : id;
+        if (Object.keys(marks).length === 0 && !line.wordedAs) {
+            return { text: line.text };
+        }
+
+        const id = `text:${line.text}`;
+        mods[id] = line.wordedAs
+            ? textMod(line.text, 'Unique')
+            : uncertainMod(line.text, 'Unique');
+
+        return { ...marks, id };
     });
 
     return {
         ...source,
-        mods: {
-            ...source.mods,
-            ...Object.fromEntries(
-                lines.map(({ text }) => [
-                    `text:${text}`,
-                    textMod(text, textModType(source.rarity)),
-                ]),
-            ),
-        },
+        mods,
         explicits: [...(source.explicits ?? []), ...entries],
     };
 }
@@ -363,7 +389,11 @@ export const INSTILLED = 'GrantedPassive';
 
 /** item-extractor's `qualityTypes` by their key: each with the Catalyst that gives it. */
 export type QualityTypes = Readonly<
-    Record<string, CoreQualityType & TooltipQualityType & { catalyst: string }>
+    Record<
+        string,
+        CoreQualityType &
+            TooltipQualityType & { catalyst: string; catalystName?: string }
+    >
 >;
 
 /** What was put on an item over its own mods, and how it was made, as its tooltip shows them. */
@@ -372,7 +402,9 @@ export function withItemExtras(
     item: ItemPlan,
     map: ReferenceMap,
 ): ItemTooltipSource {
-    const { enchants, mods, passives } = itemEnchants(item, map);
+    // One the data lacks is not left out here: its tooltip says so.
+    const enchants = item.enchants ?? [];
+    const { mods, passives } = itemEnchants(item, map);
 
     return {
         ...source,
@@ -440,10 +472,10 @@ export function itemEnchants(
  * for any other item. The plan has no attributes, and such an item requires none.
  */
 export function wearerOf(
-    { item }: Pick<ItemTooltipInput, 'item'>,
+    { base, items }: Pick<ItemTooltipInput, 'base' | 'items'>,
     level: number | null,
 ): Pick<ItemTooltipInput, 'character'> {
-    return item.unmodifiable && level !== null
+    return items[base ?? '']?.unmodifiable && level !== null
         ? { character: { level, str: 0, dex: 0, int: 0 } }
         : {};
 }
@@ -513,8 +545,8 @@ export function plannedRawValues(
 
 /**
  * The tooltip-core input of an item: its planned mods at their raw values
- * ({@link plannedRawValues}). A mod whose numbers no value of its range shows reads as
- * its stored line. Without descriptions, each planned mod shows its whole range.
+ * ({@link plannedRawValues}). A mod whose numbers no value of its range shows (a
+ * sanctified one's) reads as its stored line, certain as its id is known. Without descriptions, each planned mod shows its whole range.
  */
 export function withRawValues(
     source: Omit<ItemTooltipSource, 'qualityKey'> &

@@ -27,6 +27,7 @@ const map: ReferenceMap = {
         id: 'Greymake',
         name: 'Greymake',
         baseType: 'Test Helmet',
+        baseId: 'Test Helmet',
         icon: '/icons/poe2/Greymake.png',
     },
     [refKey('rune', 'Iron Rune')]: {
@@ -34,6 +35,7 @@ const map: ReferenceMap = {
         id: 'Iron Rune',
         name: 'Iron Rune',
         augment: {
+            name: 'Iron Rune',
             levelRequirement: null,
             effects: [],
             bonded: [],
@@ -64,7 +66,7 @@ function item(overrides: Partial<ItemPlan>): ItemPlan {
     };
 }
 
-test('a planned item becomes an item-core item: its base, quality, corruption and runes by name', () => {
+test('a planned item becomes an item-core item: its base, quality, corruption and runes by id', () => {
     expect(
         itemInstance(
             item({

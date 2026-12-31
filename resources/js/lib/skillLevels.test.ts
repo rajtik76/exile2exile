@@ -182,6 +182,7 @@ test('what the other weapon set or an empty socket holds does not count', () => 
     const jewel = {
         name: 'Prism',
         rarity: 'UNIQUE',
+        base: 'Diamond',
         baseType: 'Diamond',
         mods: ['Allocates Blizzard'],
     };

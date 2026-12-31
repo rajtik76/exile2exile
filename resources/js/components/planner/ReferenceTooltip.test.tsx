@@ -80,6 +80,7 @@ test('draws a notable reference from the node the server passes, keyword links, 
     const tooltip = toolkitTooltip(
         reference({
             node: {
+                skill: 1,
                 name: 'Gathering Winds',
                 stats: ['Gain Tailwind on Skill use'],
                 statsMarkup: ['Gain [Tailwind] on Skill use'],
@@ -102,7 +103,9 @@ test('draws a notable reference from the node the server passes, keyword links, 
 
 test('a keystone node draws the keystone header', () => {
     const tooltip = toolkitTooltip(
-        reference({ node: { name: 'K', stats: [], isKeystone: true } }),
+        reference({
+            node: { skill: 1, name: 'K', stats: [], isKeystone: true },
+        }),
         DATA,
     );
 
@@ -113,6 +116,7 @@ const RUNE = reference({
     type: 'rune',
     name: 'Lesser Desert Rune',
     augment: {
+        name: 'Lesser Desert Rune',
         levelRequirement: null,
         effects: ['Armour: +10% to Fire Resistance'],
         bonded: ['Armour: +20 to maximum Life'],
@@ -156,6 +160,7 @@ test('builds none for a reference without its toolkit data', () => {
 const NOTABLE = reference({
     name: 'Gathering Winds',
     node: {
+        skill: 1,
         name: 'Gathering Winds',
         stats: ['Gain Tailwind'],
         isNotable: true,
@@ -314,7 +319,12 @@ test('Alt holds only the tooltip that was open when it went down', () => {
             <ReferenceTooltip
                 reference={reference({
                     name: 'Other',
-                    node: { name: 'Other', stats: [], isNotable: true },
+                    node: {
+                        skill: 1,
+                        name: 'Other',
+                        stats: [],
+                        isNotable: true,
+                    },
                 })}
             >
                 <span>second</span>
@@ -345,6 +355,7 @@ test('draws a base reference as its item, its implicits from their mods', () => 
             type: 'base',
             name: 'Ruby Ring',
             item: {
+                name: 'Ruby Ring',
                 rarity: 'normal',
                 classLabel: 'Ring',
                 req: { str: 0, dex: 0, int: 0 },

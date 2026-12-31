@@ -29,6 +29,7 @@ export const CARESS: PlanReference = {
         'Stitched Gloves': OWN,
         'Fists of Stone': {
             ...OWN,
+            name: 'Fists of Stone',
             unmodifiable: true,
             implicits: ['HandWrapsImplicit'],
         },

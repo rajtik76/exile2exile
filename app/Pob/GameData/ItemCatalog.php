@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace App\Pob\GameData;
 
 /**
- * The item catalogue built from the GGPK-derived mapping, keyed by base type display
- * name: icons, equipment categories, mod-matching tags, implicits, requirements,
- * defensive stats and the item tooltip-core draws, for every base type and unique.
+ * The item catalogue built from the GGPK-derived mapping, keyed by the game's id (a base's
+ * `BaseItemTypes.Id`, a unique's `Words.Text`): names, icons, equipment categories,
+ * mod-matching tags, implicits, requirements, defensive stats and the item tooltip-core
+ * draws, for every base type and unique. A name is only read here, to find the ids it has.
  *
  * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float, scalable?: false, described?: false}>, tagIds?: list<string>, transformedFrom?: ?string}
- * @phpstan-type TooltipItem array{rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, canBeCorrupted?: ?bool, canBeTwiceCorrupted?: ?bool, canBeFractured?: ?bool, unmodifiable?: ?bool, limit?: ?int, origin?: array{id: string, format: string}|null, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<array<string, mixed>>, variants?: list<array{icon: ?string}>}
+ * @phpstan-type TooltipItem array{name: string, rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, canBeCorrupted?: ?bool, canBeTwiceCorrupted?: ?bool, canBeFractured?: ?bool, unmodifiable?: ?bool, limit?: ?int, origin?: array{id: string, format: string}|null, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<string>, uniqueOnly?: bool, variants?: list<array{icon: ?string}>}
  * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, canBeCorrupted: ?bool, canBeTwiceCorrupted: ?bool, canBeFractured: ?bool, unmodifiable: ?bool, limit: ?int, origin: array{id: string, format: string}|null, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
- * @phpstan-type BaseRow array{id: string, itemId: ?string, uniqueOnly: bool, icon: ?string, implicits: list<string>, grantedSkills: list<array<string, mixed>>, tags: list<string>, req: array{str: int, dex: int, int: int}|null, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, core: CoreFields}
- * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<BaseRow>, variants: list<?string>}
+ * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<string>, uniqueOnly: bool, variants: list<?string>}
  */
 final class ItemCatalog
 {
@@ -78,28 +78,38 @@ final class ItemCatalog
     ];
 
     /**
-     * @var array<string, ?string>|null Base type display name => icon web path (or null).
+     * @var array<string, string>|null Id => the name the game shows.
+     */
+    private ?array $nameIndex = null;
+
+    /**
+     * @var array<string, list<string>>|null Name => the bases that have it.
+     */
+    private ?array $basesByName = null;
+
+    /**
+     * @var array<string, ?string>|null Id => icon web path (or null).
      */
     private ?array $itemIndex = null;
 
     /**
-     * @var array<string, bool>|null Base type display name => is a two-handed weapon.
+     * @var array<string, bool>|null Id => is a two-handed weapon.
      */
     private ?array $twoHandedIndex = null;
 
     /**
-     * @var array<string, ?string>|null Base type display name => item class (e.g. "Crossbow").
+     * @var array<string, ?string>|null Id => item class (e.g. "Crossbow").
      */
     private ?array $classIndex = null;
 
     /**
-     * @var array<string, ?string>|null Display name => base category label (e.g. "Body
+     * @var array<string, ?string>|null Id => base category label (e.g. "Body
      *                                  Armour"), used for unique items whose own item class is not set.
      */
     private ?array $categoryIndex = null;
 
     /**
-     * @var array<string, ?string>|null Unique display name => flavour/lore text (lines
+     * @var array<string, ?string>|null Unique's id => flavour/lore text (lines
      *                                  joined by "\n"), or null. Only uniques carry it.
      */
     private ?array $flavourIndex = null;
@@ -120,32 +130,32 @@ final class ItemCatalog
     private ?array $weaponIndex = null;
 
     /**
-     * @var array<string, int>|null Base type display name => Spirit granted (sceptres; 0 elsewhere).
+     * @var array<string, int>|null Id => Spirit granted (sceptres; 0 elsewhere).
      */
     private ?array $spiritIndex = null;
 
     /**
-     * @var array<string, string>|null Display name => rarity ("normal" | "unique").
+     * @var array<string, string>|null Id => rarity ("normal" | "unique").
      */
     private ?array $rarityIndex = null;
 
     /**
-     * @var array<string, list<string>>|null Base type display name => its mod-matching tags.
+     * @var array<string, list<string>>|null Id => its mod-matching tags.
      */
     private ?array $tagIndex = null;
 
     /**
-     * @var array<string, list<string>>|null Base type display name => rendered implicit lines.
+     * @var array<string, list<string>>|null Id => rendered implicit lines.
      */
     private ?array $implicitIndex = null;
 
     /**
-     * @var array<string, TooltipFields>|null Display name => the tooltip fields no other index holds.
+     * @var array<string, TooltipFields>|null Id => the tooltip fields no other index holds.
      */
     private ?array $tooltipIndex = null;
 
     /**
-     * @var array<string, CoreFields>|null Display name => what item-core and the paper doll read of a base.
+     * @var array<string, CoreFields>|null Id => what item-core and the paper doll read of a base.
      */
     private ?array $coreIndex = null;
 
@@ -155,7 +165,7 @@ final class ItemCatalog
     private ?array $implicitModIndex = null;
 
     /**
-     * @var array<string, int|string|null>|null Base type display name => its GGPK mod domain
+     * @var array<string, int|string|null>|null Id => its GGPK mod domain
      *                                          (see {@see modDomain}). Joined domain-first to the mod catalogue.
      */
     private ?array $modDomainIndex = null;
@@ -163,14 +173,88 @@ final class ItemCatalog
     public function __construct(private readonly GameDataStore $store) {}
 
     /**
-     * Every display name in the item mapping (bases and uniques alike), for callers
-     * that scan the whole catalogue (the reference-picker search).
+     * Every id in the item mapping (bases and uniques alike), for callers that scan the
+     * whole catalogue (the reference-picker search).
      *
      * @return list<string>
      */
-    public function names(): array
+    public function ids(): array
     {
         return array_map(strval(...), array_keys($this->items()));
+    }
+
+    /** The name the game shows of a base or a unique, null for an unknown id. */
+    public function name(?string $id): ?string
+    {
+        $this->items();
+
+        return $this->nameIndex[$id ?? ''] ?? null;
+    }
+
+    /**
+     * The bases a name has, in the data's order: several share one (a Two-Stone Ring of each
+     * pair of resistances), and some of them only a unique is on.
+     *
+     * @return list<string>
+     */
+    public function basesNamed(?string $name): array
+    {
+        return $this->basesByName()[$name ?? ''] ?? [];
+    }
+
+    /** @return array<string, list<string>> */
+    private function basesByName(): array
+    {
+        if ($this->basesByName !== null) {
+            return $this->basesByName;
+        }
+
+        $this->items();
+        $bases = [];
+
+        foreach ($this->nameIndex ?? [] as $id => $name) {
+            if (($this->rarityIndex[$id] ?? null) === 'normal') {
+                // The game's own order of them, where it lists them.
+                $bases[$name] ??= $this->tooltipIndex[$id]['baseVariants'] ?? [];
+                $bases[$name] = in_array((string) $id, $bases[$name], true) ? $bases[$name] : [...$bases[$name], (string) $id];
+            }
+        }
+
+        return $this->basesByName = $bases;
+    }
+
+    /** What tells a base from the others of its name an author can pick, null where it is the only one. */
+    public function variantLabel(string $id): ?string
+    {
+        $others = array_filter($this->basesNamed($this->name($id)), $this->isBaseType(...));
+
+        if (count($others) < 2) {
+            return null;
+        }
+
+        $skills = array_map(static fn (array $skill): string => "Grants Skill: {$skill['name']}", $this->tooltipItem($id)['grantedSkills'] ?? []);
+
+        return implode(', ', [...$this->implicits($id), ...$skills]) ?: null;
+    }
+
+    /**
+     * The bases of a base's name an author can pick, itself among them; none where it is the only one.
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    public function variants(string $id): array
+    {
+        $variants = array_values(array_filter($this->basesNamed($this->name($id)), $this->isBaseType(...)));
+
+        return count($variants) < 2 ? [] : array_map(fn (string $base): array => ['id' => $base, 'label' => $this->variantLabel($base) ?? $base], $variants);
+    }
+
+    /** Whether only a unique is on the base. */
+    public function isUniqueOnly(?string $id): bool
+    {
+        $this->items();
+
+        return $this->tooltipIndex[$id ?? '']['uniqueOnly'] ?? false;
     }
 
     /**
@@ -201,12 +285,10 @@ final class ItemCatalog
 
         $best = null;
 
-        foreach (array_keys($this->items()) as $base) {
+        foreach (array_keys($this->basesByName()) as $base) {
             $base = (string) $base;
 
-            // Only real bases can be embedded in a magic item's affixed name;
-            // uniques share the same map since item-extractor 0.5.0, so skip them.
-            if ($base === '' || $this->isUnique($base) === true || ! str_contains($name, $base)) {
+            if ($base === '' || ! str_contains($name, $base)) {
                 continue;
             }
 
@@ -230,7 +312,7 @@ final class ItemCatalog
             return false;
         }
 
-        return array_key_exists($name, $this->items());
+        return $this->basesNamed($name) !== [];
     }
 
     /**
@@ -350,10 +432,7 @@ final class ItemCatalog
             return [];
         }
 
-        // Its rows' implicits too: an item on another row of its name has those.
-        $ids = [...$tooltip['implicits'], ...array_merge([], ...array_column($tooltip['baseVariants'] ?? [], 'implicits'))];
-
-        return array_intersect_key($this->implicitModIndex ?? [], array_flip($ids));
+        return array_intersect_key($this->implicitModIndex ?? [], array_flip($tooltip['implicits']));
     }
 
     /**
@@ -366,7 +445,7 @@ final class ItemCatalog
     }
 
     /**
-     * The bases an item of a class turns into, by name.
+     * The bases an item of a class turns into.
      *
      * @return list<string>
      */
@@ -463,6 +542,7 @@ final class ItemCatalog
         $label = $standInTooltip !== null && $tooltip['classLabel'] === null ? $standInTooltip : $tooltip;
 
         return [
+            'name' => $this->nameIndex[$name] ?? $name,
             'rarity' => $this->rarityIndex[$name] ?? 'normal',
             'classLabel' => $label['classLabel'],
             'classLabelMarkup' => $label['classLabelMarkup'],
@@ -482,27 +562,8 @@ final class ItemCatalog
             ...($standInCore !== null ? self::slotFields($standInCore) : []),
             // A unique's art variants, which an option of its definition picks (paperdoll-core).
             'variants' => array_map(fn (?string $icon): array => ['icon' => $this->store->webPathIfPresent($icon)], $tooltip['variants']),
-            // Each row of its name a whole base: its own art, implicits, skills and stats.
-            'baseVariants' => array_map(fn (array $row): array => [
-                'rarity' => $this->rarityIndex[$name] ?? 'normal',
-                'classLabel' => $label['classLabel'],
-                'classLabelMarkup' => $label['classLabelMarkup'],
-                'req' => $row['req'] ?? ['str' => 0, 'dex' => 0, 'int' => 0],
-                'armour' => $row['armour'],
-                'weapon' => $row['weapon'],
-                'spirit' => $row['spirit'],
-                'dropLevel' => $row['dropLevel'],
-                'flavourText' => null,
-                'implicits' => $row['implicits'],
-                'flask' => $tooltip['flask'],
-                'grantedSkills' => $row['grantedSkills'],
-                'tags' => $row['tags'],
-                ...$row['core'],
-                'id' => $row['id'],
-                'itemId' => $row['itemId'],
-                'uniqueOnly' => $row['uniqueOnly'],
-                'icon' => $this->store->webPathIfPresent($row['icon']),
-            ], $tooltip['baseVariants']),
+            'baseVariants' => $tooltip['baseVariants'],
+            'uniqueOnly' => $tooltip['uniqueOnly'],
         ];
     }
 
@@ -603,7 +664,7 @@ final class ItemCatalog
     }
 
     /**
-     * Whether the given name is a known non-unique base type (any rarity item the
+     * Whether the id is a base an item that is no unique can be on (any rarity item the
      * author can build on: normal/magic/rare gear).
      */
     public function isBaseType(?string $name): bool
@@ -614,7 +675,7 @@ final class ItemCatalog
 
         $this->items();
 
-        return ($this->rarityIndex[$name] ?? null) === 'normal';
+        return ($this->rarityIndex[$name] ?? null) === 'normal' && ! $this->isUniqueOnly($name);
     }
 
     /**
@@ -827,10 +888,9 @@ final class ItemCatalog
     }
 
     /**
-     * Build the item indices from the GGPK-derived mapping (keyed by base type
-     * display name).
+     * Build the item indices from the GGPK-derived mapping (keyed by the game's id).
      *
-     * @return array<string, ?string> Base type display name => Art/** png path (or null).
+     * @return array<string, ?string> Id => Art/** png path (or null).
      */
     private function items(): array
     {
@@ -840,6 +900,7 @@ final class ItemCatalog
 
         $built = $this->store->remembered('items', fn (): array => $this->buildItems());
 
+        $this->nameIndex = $built['name'];
         $this->twoHandedIndex = $built['twoHanded'];
         $this->classIndex = $built['class'];
         $this->categoryIndex = $built['category'];
@@ -866,6 +927,7 @@ final class ItemCatalog
      *
      * @return array{
      *     index: array<string, ?string>,
+     *     name: array<string, string>,
      *     twoHanded: array<string, bool>,
      *     class: array<string, ?string>,
      *     category: array<string, ?string>,
@@ -886,6 +948,7 @@ final class ItemCatalog
     private function buildItems(): array
     {
         $index = [];
+        $names = [];
         $twoHanded = [];
         $classes = [];
         $categories = [];
@@ -905,6 +968,7 @@ final class ItemCatalog
         foreach ($this->store->load('ggpk/items.json') as $name => $value) {
             $name = (string) $name;
 
+            $names[$name] = is_string($value['name'] ?? null) ? $value['name'] : $name;
             $index[$name] = is_string($value['icon'] ?? null) ? $value['icon'] : null;
             $twoHanded[$name] = (bool) ($value['twoHanded'] ?? false);
             $rarities[$name] = ($value['rarity'] ?? null) === 'unique' ? 'unique' : 'normal';
@@ -941,12 +1005,9 @@ final class ItemCatalog
                 'grantedSkills' => is_array($value['grantedSkills'] ?? null)
                     ? array_values(array_filter($value['grantedSkills'], is_array(...)))
                     : [],
-                // The rows of its name, each a base of its own (item-extractor's
-                // baseVariants): an item names its row (a Shrine Sceptre of Purity of Ice).
-                'baseVariants' => array_map(
-                    fn (array $row): array => $this->baseRow($row, $implicitMods),
-                    array_values(array_filter(is_array($value['baseVariants'] ?? null) ? $value['baseVariants'] : [], is_array(...))),
-                ),
+                // The bases of its name (a Shrine Sceptre of each Purity), it among them.
+                'baseVariants' => array_values(array_filter(is_array($value['baseVariants'] ?? null) ? $value['baseVariants'] : [], is_string(...))),
+                'uniqueOnly' => (bool) ($value['uniqueOnly'] ?? false),
                 // A unique's art variants (item-extractor's `variants`), each its art's PNG path.
                 'variants' => array_values(array_map(
                     static fn (array $variant): ?string => is_string($variant['icon'] ?? null) ? $variant['icon'] : null,
@@ -982,6 +1043,7 @@ final class ItemCatalog
 
         return [
             'index' => $index,
+            'name' => $names,
             'twoHanded' => $twoHanded,
             'class' => $classes,
             'category' => $categories,
@@ -997,39 +1059,6 @@ final class ItemCatalog
             'core' => $cores,
             'implicitMods' => $implicitMods,
             'modDomain' => $modDomains,
-        ];
-    }
-
-    /**
-     * One row of a base's name as the index keeps it: its id, whether only a unique is on
-     * it, its art (a PNG path), and what it has of its own (implicits by `Mods.Id`, granted
-     * skills, tags, drop level, requirements, defences, weapon, Spirit, slot fields).
-     *
-     * @param  array<string, mixed>  $row
-     * @param  array<string, ImplicitMod>  $implicitMods
-     * @return BaseRow
-     */
-    private function baseRow(array $row, array $implicitMods): array
-    {
-        $class = is_string($row['itemClass'] ?? null) && $row['itemClass'] !== '' ? $row['itemClass'] : null;
-
-        return [
-            'id' => (string) ($row['id'] ?? ''),
-            'itemId' => is_string($row['itemId'] ?? null) ? $row['itemId'] : null,
-            'uniqueOnly' => (bool) ($row['uniqueOnly'] ?? false),
-            'icon' => is_string($row['icon'] ?? null) ? $row['icon'] : null,
-            'implicits' => array_values(array_filter(
-                is_array($row['implicits'] ?? null) ? array_values(array_filter($row['implicits'], is_string(...))) : [],
-                static fn (string $id): bool => isset($implicitMods[$id]),
-            )),
-            'grantedSkills' => is_array($row['grantedSkills'] ?? null) ? array_values(array_filter($row['grantedSkills'], is_array(...))) : [],
-            'tags' => self::withCraftTags(is_array($row['tags'] ?? null) ? array_values(array_filter($row['tags'], is_string(...))) : []),
-            'req' => self::reqOf($row),
-            'armour' => self::armourOf($row),
-            'weapon' => self::weaponOf($row),
-            'spirit' => is_numeric($row['spirit'] ?? 0) ? (int) ($row['spirit'] ?? 0) : 0,
-            'dropLevel' => is_numeric($row['dropLevel'] ?? null) ? (int) $row['dropLevel'] : 0,
-            'core' => self::coreFields($row, $class, (bool) ($row['twoHanded'] ?? false)),
         ];
     }
 

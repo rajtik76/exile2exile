@@ -102,8 +102,7 @@ export function notableReference(
         color: null,
         sprite: resources && landmarkSprite(resources, node),
         skill,
-        // The shown node itself is what tooltip-react draws, links and all.
-        node,
+        passive: { id: skill, tree: data, allocation },
     };
 }
 
@@ -124,7 +123,7 @@ export function socketReference(
               id: node.name,
               name: node.name,
               skill,
-              node,
+              passive: { id: skill, tree: data, allocation },
               offTree: node.noRadius === true,
           }
         : null;

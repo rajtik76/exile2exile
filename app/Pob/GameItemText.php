@@ -138,6 +138,8 @@ final readonly class GameItemText
         // The advanced form gives the rolls: a header over each modifier, or a range after its value.
         $showsRaised = ! array_any($lines, static fn (string $line): bool => str_starts_with($line, '{ ') || preg_match('/\d\(-?[\d.]+--?[\d.]+\)/', $line) === 1);
 
+        $base = $this->icons->baseShown($baseType, $implicits, isUnique: $rarity === 'UNIQUE')['id'];
+
         return new EquippedItem(
             slot: '',
             rarity: $rarity,
@@ -146,8 +148,8 @@ final readonly class GameItemText
             itemLevel: self::number(self::meta($lines, 'Item Level:')),
             implicitsCount: count($implicits),
             mods: [...$implicits, ...$explicits ?? []],
-            twoHanded: $this->icons->isTwoHanded($baseType),
-            itemClass: $this->icons->itemClass($baseType),
+            twoHanded: $this->icons->isTwoHanded($base),
+            itemClass: $this->icons->itemClass($base),
             quality: self::number($quality[2] ?? null),
             armour: self::number(self::meta($lines, 'Armour:')),
             evasion: self::number(self::meta($lines, 'Evasion Rating:')),

@@ -16,14 +16,16 @@ const TreeJewelEditor = lazy(
 
 /** The editor's slot of a socket, by the jewels tree-core's `jewelSocketProblem` lets in it. */
 function socketSlot(data: TreeData, socket: number): SlotDef {
-    const takes = (rarity: string, baseType: string): boolean =>
-        jewelSocketProblem(data, socket, { rarity, baseType }) === null;
+    const takes = (rarity: string, base: string): boolean =>
+        jewelSocketProblem(data, socket, { rarity, base }) === null;
 
-    if (!takes('MAGIC', 'Time-Lost Ruby')) {
+    if (!takes('MAGIC', 'Metadata/Items/Jewels/JewelRadiusStr')) {
         return BASIC_JEWEL_SLOT;
     }
 
-    return takes('UNIQUE', 'Ruby') ? TREE_JEWEL_SLOT : JEWEL_SLOT;
+    return takes('UNIQUE', 'Metadata/Items/Jewels/JewelStr')
+        ? TREE_JEWEL_SLOT
+        : JEWEL_SLOT;
 }
 
 /**

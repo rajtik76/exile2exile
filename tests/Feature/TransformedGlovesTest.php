@@ -168,8 +168,8 @@ test('two desecrated mods tell that transformed gloves are corrupted', function 
 test('a stored item keeps the base it is worn as only where it is a unique', function () {
     $worn = fn (string $type, string $id, mixed $wornAs): ?array => PlanItemSchema::canonicalItem(['rarity' => $type === 'unique' ? 'unique' : 'normal', 'base' => ['type' => $type, 'id' => $id], 'wornAs' => $wornAs]);
 
-    expect($worn('unique', 'Caress', 'Fists of Stone'))->toHaveKey('wornAs', 'Fists of Stone')
+    expect($worn('unique', 'Caress', 'Metadata/Items/Armours/Gloves/FourGlovesDexIntAscendancy'))->toHaveKey('wornAs', 'Metadata/Items/Armours/Gloves/FourGlovesDexIntAscendancy')
         ->and($worn('unique', 'Caress', ''))->not->toHaveKey('wornAs')
-        ->and($worn('unique', 'Caress', ['Fists of Stone']))->not->toHaveKey('wornAs')
-        ->and($worn('base', 'Stitched Gloves', 'Fists of Stone'))->not->toHaveKey('wornAs');
+        ->and($worn('unique', 'Caress', ['Metadata/Items/Armours/Gloves/FourGlovesDexIntAscendancy']))->not->toHaveKey('wornAs')
+        ->and($worn('base', 'Stitched Gloves', 'Metadata/Items/Armours/Gloves/FourGlovesDexIntAscendancy'))->not->toHaveKey('wornAs');
 });

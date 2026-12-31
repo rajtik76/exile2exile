@@ -81,7 +81,7 @@ test('From Nothing brings the mod of its keystone, named by the passive\'s id', 
         'id' => 'JewelUniqueAllocateDisconnectedPassivesAroundKeystone',
         'rolls' => [[1, 1], [1000, 1000]],
         'shown' => "Passives in Radius of Iron Reflexes can be Allocated\nwithout being connected to your tree",
-        'when' => ['keystone' => ['Iron Reflexes']],
+        'when' => ['keystone' => ['1']],
     ]])->and($reference['passives'])->toBe([1 => ['name' => 'Iron Reflexes']]);
 });
 
@@ -98,8 +98,32 @@ test('Prism of Belief offers one to three levels of a skill, no support', functi
         ->and(app(IconResolver::class)->uniqueDefinition('Prism of Belief')['explicits'][0]['text'])->toBe('+3 to Level of all Spark Skills');
 });
 
-test('Heart of the Well takes four of its modifiers', function () {
-    expect(choiceLabels('Heart of the Well'))->toHaveCount(4);
+test('Heart of the Well takes four of its modifiers, a fifth or none', function () {
+    $choices = choiceLabels('Heart of the Well');
+
+    expect($choices)->toHaveCount(5)
+        ->and($choices['modifier4'])->not->toContain('None')
+        ->and($choices['modifier5'][0])->toBe('None');
+});
+
+test('a jewel goes by the numbers of the game\'s lists, where the data has their names', function () {
+    $rolls = static fn (array $stats): array => array_map(static fn (string $stat, array $roll): array => ['stat' => $stat, 'min' => $roll[0], 'max' => $roll[1], 'displayMin' => $roll[0], 'displayMax' => $roll[1]], array_keys($stats), $stats);
+    fakeGameData([
+        'resources/poe2/ggpk/unique_mods.json' => [
+            'UniqueRandomKeystoneFromTable1' => ['stats' => ['(1-2)'], 'rolls' => $rolls(['keystone_index' => [1, 2]])],
+            'UniqueVivisectionPriceLife1' => ['stats' => ['(10-20)% less maximum Life'], 'rolls' => []],
+            'UniqueJewelSpecificSkillLevelBonus1' => ['stats' => ['+(1-3) to Level of all 0 Skills'], 'rolls' => $rolls(['skill' => [0, 0], 'level' => [1, 3]])],
+        ],
+        'resources/poe2/ggpk/stat_names.json' => ['keystone_index' => ['1' => 'Iron Reflexes', '2' => 'Blood Magic'], 'skill' => ['7' => 'Spark', '8' => 'Arc', '9' => 'Spark']],
+    ]);
+    $icons = app(IconResolver::class);
+
+    expect($icons->uniqueDefinition('Flesh Crucible')['explicits'][0])->toBe(['id' => 'UniqueRandomKeystoneFromTable1', 'rolls' => [[2, 2]], 'shown' => 'Blood Magic', 'when' => ['keystone' => ['2']]])
+        ->and($icons->uniqueDefinition('Prism of Belief')['explicits'])->toBe([
+            ['id' => 'UniqueJewelSpecificSkillLevelBonus1', 'rolls' => [[8, 8], [1, 3]], 'shown' => '+(1-3) to Level of all Arc Skills', 'when' => ['skill' => ['8']]],
+            ['id' => 'UniqueJewelSpecificSkillLevelBonus1', 'rolls' => [[7, 7], [1, 3]], 'shown' => '+(1-3) to Level of all Spark Skills', 'when' => ['skill' => ['7']]],
+        ])
+        ->and(array_column($icons->uniqueDefinition('Prism of Belief')['choices'], 'id'))->toBe(['skill']);
 });
 
 test('a jewel whose pool the data lacks has no definition', function () {
@@ -115,7 +139,7 @@ test('a jewel has no modifier of its pool twice, a choice left open counting as 
     expect(UniquePicks::repeats($picks, $definition))->toBe($repeats);
 })->with([
     'nothing picked' => [[], false],
-    'two notables' => [['notable1' => 'Raw Power', 'notable2' => 'Beef'], false],
-    'the same twice' => [['notable1' => 'Beef', 'notable2' => 'Beef'], true],
-    'the other choice\'s first option' => [['notable1' => 'Raw Power'], true],
+    'two notables' => [['notable1' => '4', 'notable2' => '3'], false],
+    'the same twice' => [['notable1' => '3', 'notable2' => '3'], true],
+    'the other choice\'s first option' => [['notable1' => '4'], true],
 ]);

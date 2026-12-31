@@ -89,6 +89,9 @@ final class ModCatalogue
     /** @var list<array<string, mixed>>|null */
     private ?array $raising = null;
 
+    /** @var array<string, array<int, string>>|null */
+    private ?array $names = null;
+
     /**
      * The mod list is parsed from a 1.6 MB GGPK file. When a cache is given (the
      * container binding passes one, keyed by the data version) the parsed list is
@@ -849,6 +852,25 @@ final class ModCatalogue
                 $decoded,
             );
         });
+    }
+
+    /**
+     * What the game calls the values of a stat that picks something by its number, by value
+     * (see {@see StatNames}).
+     *
+     * @return array<int, string>
+     */
+    public function namesOf(string $stat): array
+    {
+        $this->names ??= $this->remembered('stat_names', function (): array {
+            $disk = $this->disk ?? Storage::disk('game-data');
+            $path = 'resources/poe2/ggpk/stat_names.json';
+            $decoded = $disk->exists($path) ? json_decode((string) $disk->get($path), true) : null;
+
+            return is_array($decoded) ? $decoded : [];
+        });
+
+        return $this->names[$stat] ?? [];
     }
 
     /**

@@ -38,11 +38,19 @@ test('a line known only as text shows as written in the tooltip', () => {
         {
             kind: 'item',
             ...itemTooltipSource({
-                name: 'Staunching Charm',
-                item: UNKNOWN_ITEM,
+                id: 'Staunching Charm',
+                item: {
+                    ...UNKNOWN_ITEM,
+                    name: 'Staunching Charm',
+                    rarity: 'unique',
+                },
                 rarity: 'unique',
-                implicits: textSources(['Used when you start Bleeding']),
-                explicits: textSources(['Creates Consecrated Ground on use']),
+                implicits: textSources([
+                    { text: 'Used when you start Bleeding' },
+                ]),
+                explicits: textSources([
+                    { text: 'Creates Consecrated Ground on use' },
+                ]),
             }),
             descriptions: NO_STAT_DESCRIPTIONS,
         },
@@ -137,8 +145,8 @@ function rawInput(
 ) {
     return withRawValues(
         itemTooltipSource({
-            name: 'Vaal Cuirass',
-            item: UNKNOWN_ITEM,
+            id: 'Vaal Cuirass',
+            item: { ...UNKNOWN_ITEM, name: 'Vaal Cuirass' },
             rarity: 'rare',
             implicits: [],
             explicits: planModSources(stats, {
@@ -183,18 +191,28 @@ test('a mod whose raw scale the catalogue does not know shows its stored text', 
         planModSources([planned(life, '+15 to maximum Life', [15])], {
             Life1: { ...life, rawRolls: null },
         }),
-    ).toEqual([{ text: '+15 to maximum Life' }]);
+    ).toEqual([{ text: '+15 to maximum Life', isCertain: true }]);
 });
 
 test('the skill lines are those the tooltip draws, none before its data loads', () => {
-    const source = itemTooltipSource({
-        name: 'Grasp',
-        item: UNKNOWN_ITEM,
-        rarity: 'unique',
-        implicits: [],
-        explicits: [],
-        grantedSkills: [{ name: 'Raise Husk', level: 5 }],
-    });
+    const source = {
+        gems: {
+            SkillGemRaiseHusk: {
+                name: 'Raise Husk',
+                skillName: null,
+                icon: null,
+                maxLevel: 20,
+            },
+        },
+        ...itemTooltipSource({
+            id: 'Grasp',
+            item: { ...UNKNOWN_ITEM, name: 'Grasp', rarity: 'unique' },
+            rarity: 'unique',
+            implicits: [],
+            explicits: [],
+            grantedSkills: [{ gem: 'SkillGemRaiseHusk', level: 5 }],
+        }),
+    };
     const data = {
         ...ITEM_TOOLTIP_DATA,
         strings: {
@@ -213,8 +231,8 @@ test('the skill lines are those the tooltip draws, none before its data loads', 
 
 test("a catalyst's quality raises the mods of its tags, a line known only as text as it is", () => {
     const source = {
-        name: 'Gold Amulet',
-        item: UNKNOWN_ITEM,
+        base: 'Gold Amulet',
+        items: { 'Gold Amulet': UNKNOWN_ITEM },
         mods: {
             'text:Odd line': {
                 name: null,
@@ -274,8 +292,8 @@ function bandsOf(mods: ModInfo[], shown: number) {
             kind: 'item',
             ...withRawValues(
                 itemTooltipSource({
-                    name: 'Vaal Cuirass',
-                    item: UNKNOWN_ITEM,
+                    id: 'Vaal Cuirass',
+                    item: { ...UNKNOWN_ITEM, name: 'Vaal Cuirass' },
                     rarity: 'rare',
                     implicits: [],
                     explicits: planModSources(
@@ -350,15 +368,19 @@ test('lines that read the same keep their own desecrated mark', () => {
     }
 });
 
-test('the advanced view labels a mod shown as text by its own type, one not known only on a unique', () => {
+test('the advanced view labels a mod shown as text by its own type, a line no mod is known of by none', () => {
     const labelsOf = (rarity: 'rare' | 'unique', explicits: ItemModSource[]) =>
         buildTooltip(
             {
                 kind: 'item',
                 ...withRawValues(
                     itemTooltipSource({
-                        name: 'Vaal Cuirass',
-                        item: UNKNOWN_ITEM,
+                        id: 'Vaal Cuirass',
+                        item: {
+                            ...UNKNOWN_ITEM,
+                            name: 'Vaal Cuirass',
+                            rarity: rarity === 'unique' ? 'unique' : 'normal',
+                        },
                         rarity,
                         implicits: [],
                         explicits,
@@ -389,19 +411,21 @@ test('the advanced view labels a mod shown as text by its own type, one not know
     expect(labelsOf('rare', pastRange)).toEqual([
         life.type === 'prefix' ? 'Prefix' : 'Suffix',
     ]);
-    expect(labelsOf('rare', textSources(['Odd line']))).toEqual([]);
-    expect(labelsOf('unique', textSources(['Odd line']))).toEqual([
-        'Unique',
-        'U',
-    ]);
+    expect(labelsOf('rare', textSources([{ text: 'Odd line' }]))).toEqual([]);
+    expect(labelsOf('unique', textSources([{ text: 'Odd line' }]))).toEqual([]);
 });
 
 test('only Fists of Stone go by the level of who wears them', () => {
-    const fists = { item: { ...UNKNOWN_ITEM, unmodifiable: true } };
+    const fists = {
+        base: 'Fists',
+        items: { Fists: { ...UNKNOWN_ITEM, unmodifiable: true } },
+    };
 
     expect(wearerOf(fists, 90)).toEqual({
         character: { level: 90, str: 0, dex: 0, int: 0 },
     });
     expect(wearerOf(fists, null)).toEqual({});
-    expect(wearerOf({ item: UNKNOWN_ITEM }, 90)).toEqual({});
+    expect(
+        wearerOf({ base: 'Ring', items: { Ring: UNKNOWN_ITEM } }, 90),
+    ).toEqual({});
 });

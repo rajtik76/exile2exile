@@ -59,10 +59,7 @@ describe('notableReference', () => {
             color: null,
             sprite: null,
             skill: 1,
-            node: expect.objectContaining({
-                name: 'Fire Mastery',
-                stats: ['+10% fire'],
-            }),
+            passive: { id: 1, tree: data, allocation: undefined },
         });
     });
 

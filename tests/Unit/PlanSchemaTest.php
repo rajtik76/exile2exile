@@ -3,6 +3,10 @@
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\Upgrades\PlanUpgrade;
 use App\Support\Planner\Upgrades\PlanUpgrades;
+use Tests\TestCase;
+
+// The upgrades read the game's data off its disk.
+uses(TestCase::class);
 
 test('a blank plan opens with only the first phase and its section set', function () {
     $blank = PlanSchema::blank();
@@ -248,7 +252,6 @@ test('canonicalize coerces equipment items and drops empty or unknown slots', fu
             // PlanItemSchema::rarityOf.
             'rarity' => 'rare',
             'base' => ['type' => 'base', 'id' => 'Advanced Plate Vest'],
-            'baseVariant' => null,
             'implicits' => [],
             'name' => '',
             'corrupted' => false,

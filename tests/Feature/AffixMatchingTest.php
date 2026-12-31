@@ -353,11 +353,32 @@ describe('AffixMatcher', function () {
             ->and($result['dropped'])->toBe([]);
     });
 
+    it('finds a hybrid whose lines are apart, where its first line alone fits another affix', function () {
+        $affix = static fn (string $id, string $type, array $stats, array $rolls): array => [
+            'id' => $id, 'name' => $id, 'domain' => 'Item', 'group' => $id, 'type' => $type, 'tier' => 1, 'level' => 1, 'stats' => $stats,
+            'rolls' => array_map(static fn (array $roll, string $stat): array => ['stat' => $stat, 'min' => $roll[0], 'max' => $roll[1]], $rolls, $stats),
+            'families' => [$id], 'spawnWeights' => [['tag' => 'default', 'weight' => 1000]],
+        ];
+        fakeGameData(['resources/poe2/ggpk/mods.json' => [
+            $affix('Armour', 'prefix', ['#% increased Armour'], [[20, 40]]),
+            $affix('ArmourStun', 'prefix', ['#% increased Armour', '+# to Stun Threshold'], [[27, 32], [41, 63]]),
+            $affix('Cold', 'suffix', ['+#% to Cold Resistance'], [[20, 30]]),
+        ]]);
+
+        $result = new AffixMatcher(new ModCatalogue)->match(
+            ['32% increased Armour', '+25% to Cold Resistance', '+58 to Stun Threshold'],
+            'Item', ['default'], null, RARE_LIMITS,
+        );
+
+        expect(array_column($result['stats'], 'values', 'modId'))->toEqual(['ArmourStun' => [32, 58], 'Cold' => [25]])
+            ->and($result['dropped'])->toBe([]);
+    });
+
     it('leaves a value over every tier to the item as text, not lowered to the top one', function () {
         $line = '+25% to Fire Resistance';
 
         expect($this->matcher->match([$line], 'Item', ['default'], null, RARE_LIMITS))
-            ->toBe(['stats' => [], 'dropped' => [$line], 'wordedAs' => [$line => 'FireResist1']]);
+            ->toBe(['stats' => [], 'dropped' => [$line], 'wordedAs' => [$line => 'FireResist2']]);
     });
 
     it("accepts PoB's alternate renderings: inverted, per-second and hidden-roll lines", function () {

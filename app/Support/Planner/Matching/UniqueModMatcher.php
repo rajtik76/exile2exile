@@ -40,14 +40,15 @@ final readonly class UniqueModMatcher
      * @param  list<string>  $rawLines
      * @param  bool  $clamp  whether a value outside its roll is kept within it (a stored line of
      *                       an older version) or kept as shown (a real item's)
-     * @param  ?string  $wornAs  the base a Martial Artist's gloves turned into, null for an item on its own
+     * @param  ?string  $onBase  the base the unique is on in place of its definition's, null for one on that
      * @param  array<string, list<list<string>>>  $marks  the marks the item's text gives its lines (see {@see ModMarks})
      * @param  list<VaalMod>  $vaal  the item's Vaal modifiers, whose lines are not among `$rawLines` (see {@see vaalMods})
+     * @param  list<string>  $known  the mods the item has already, whose lines are not among `$rawLines` either
      * @return array{mods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, unmatched: list<string>, absent: list<string>}
      */
-    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = [], ?string $wornAs = null, array $vaal = []): array
+    public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = [], ?string $onBase = null, array $vaal = [], array $known = []): array
     {
-        $definition = $this->icons->uniqueDefinition($unique, $wornAs);
+        $definition = $this->icons->uniqueDefinition($unique, $onBase);
 
         if ($definition === null) {
             return ['mods' => [], 'unmatched' => [], 'absent' => []];
@@ -57,7 +58,8 @@ final readonly class UniqueModMatcher
         // "Grants Skill: ..." line is the skill its mod grants, which the item draws apart.
         $lines = array_values(array_filter($rawLines, static fn (string $line): bool => ! str_starts_with($line, 'Bonded:') && ! str_starts_with($line, 'Grants Skill:')));
         $records = $this->icons->uniqueModRecords($definition);
-        $modLines = $this->withOwnWording([...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)], $records);
+        $active = [...UniqueCatalog::activeLines($definition, 'implicits', $picks), ...UniqueCatalog::activeLines($definition, 'explicits', $picks)];
+        $modLines = $this->withOwnWording(array_values(array_filter($active, static fn (array $line): bool => ! in_array($line['id'] ?? null, $known, true))), $records);
         $result = $this->matchLines($modLines, $records, $lines, $clamp);
         // A mod the unique has twice (Death's Harp's arrows) has its values in the definition's
         // lines: a plan keeps values by the mod's id, so one's would be the other's too.
@@ -462,11 +464,38 @@ final readonly class UniqueModMatcher
     {
         $stats = self::statLines($record);
 
+        // A line from before the mod's wording had more to say ("Freezes targets with Opening
+        // Blows", now "..., no more than once per enemy").
+        $earlier = count($stats) === 1 ? array_find_key($lines, static fn (string $line): bool => str_starts_with($stats[0], "{$line}, ")) : null;
+
+        if ($earlier !== null && ModLineText::numbers($stats[0]) === []) {
+            unset($lines[$earlier]);
+
+            return [array_map(static fn (array $roll): int|float => $roll['max'], $rolls), $lines];
+        }
+
         if (count($stats) !== 1 || $rolls === []) {
             return [null, $lines];
         }
 
         $written = ModLineText::numbers($stats[0]);
+        $only = self::onlyShownRoll($record['rolls'] ?? []);
+
+        if ($only !== null) {
+            foreach ($lines as $index => $line) {
+                $number = self::changedNumber($line, $stats[0], $rolls[$only]['displayMin'] ?? null);
+
+                if ($number !== null) {
+                    unset($lines[$index]);
+
+                    return [array_map(
+                        static fn (array $roll, int $place): int|float => $place === $only ? self::raw($roll, (float) $number, $clamp) : $roll['max'],
+                        $rolls,
+                        array_keys($rolls),
+                    ), $lines];
+                }
+            }
+        }
 
         // A fixed roll the data gives no shown value of has it in its line (8 seconds for 8000 ms).
         if (count($written) === count($rolls)) {
@@ -578,6 +607,38 @@ final readonly class UniqueModMatcher
         return $rolls === [] ? $places : [];
     }
 
+    /**
+     * The place of the one roll a mod's line shows, where it is fixed and shows no other.
+     *
+     * @param  list<array<string, mixed>>  $rolls
+     */
+    private static function onlyShownRoll(array $rolls): ?int
+    {
+        $shown = array_keys(array_filter($rolls, static fn (array $roll): bool => ($roll['described'] ?? true) !== false && ($roll['displayMin'] ?? null) !== null));
+
+        return count($shown) === 1 && $rolls[$shown[0]]['min'] === $rolls[$shown[0]]['max'] ? $shown[0] : null;
+    }
+
+    /**
+     * The one number of a line that differs from its mod's, where that is the mod's roll: the
+     * others are the wording's ("at 43% buildup instead of 100%" for a mod fixed at 50%).
+     */
+    private static function changedNumber(string $line, string $stat, int|float|null $roll): int|float|null
+    {
+        $written = ModLineText::numbers($stat);
+        $changed = array_diff_assoc(ModLineText::numbers($line), $written);
+        $place = array_key_first($changed);
+
+        return $place !== null && count($changed) === 1 && isset($written[$place]) && (float) $written[$place] === (float) $roll
+            && self::singular(self::wording($line)) === self::singular(self::wording($stat)) ? $changed[$place] : null;
+    }
+
+    /** A wording with a time in the one form it has for any number of seconds. */
+    private static function singular(string $wording): string
+    {
+        return str_replace('seconds', 'second', $wording);
+    }
+
     private static function wording(string $line): string
     {
         return str_replace('+', '', ModLineText::template($line));
@@ -586,17 +647,18 @@ final readonly class UniqueModMatcher
     /**
      * The options a unique's lines show, for the choices `$picks` leaves open (a PoB item
      * exported without its variant pick): each choice the option whose lines match the most
-     * lines no choice before it took (Mageblood's legacies, one per choice), the choice left
-     * to its default where no option's line shows. A line two choices bring together (Prism
-     * of Belief's skill and its levels) tells both.
+     * lines no choice before it took (Mageblood's legacies, one per choice), those within
+     * their range first, then the narrower range, of several rolls the one whose line comes
+     * first on the item, the choice left to its default where no option's line shows. A line two choices bring
+     * together tells both.
      *
      * @param  array<string, string>  $picks
      * @param  list<string>  $rawLines
      * @return array<string, string>
      */
-    public function inferPicks(string $unique, array $picks, array $rawLines, ?string $wornAs = null): array
+    public function inferPicks(string $unique, array $picks, array $rawLines, ?string $onBase = null): array
     {
-        $definition = $this->icons->uniqueDefinition($unique, $wornAs);
+        $definition = $this->icons->uniqueDefinition($unique, $onBase);
 
         if ($definition === null) {
             return $picks;
@@ -630,22 +692,32 @@ final readonly class UniqueModMatcher
 
             foreach ($choice['options'] as $option) {
                 $shown = [];
+                $inRange = 0;
+                $width = 0.0;
 
                 foreach ($linesOf[$option['id']] ?? [] as $line) {
                     foreach ([...self::templates($line, $records), ...self::skillTemplates($line, $records)] as $template) {
                         foreach ($rawLines as $index => $text) {
                             $isFree = ! isset($taken[$index]) || isset($line['when'][$taken[$index]]);
 
-                            if ($isFree && ! isset($shown[$index]) && $template->matchConcrete($text) !== null) {
+                            $values = $isFree && ! isset($shown[$index]) ? $template->matchConcrete($text) : null;
+
+                            if ($values !== null) {
                                 $shown[$index] = true;
+                                $inRange += (int) $template->isWithin($values);
+                                $width += array_sum(array_map(static fn (array $roll): float => $roll['max'] - $roll['min'], $template->rolls));
                                 break;
                             }
                         }
                     }
                 }
 
-                if ($shown !== [] && ($best === null || count($shown) > count($best['shown']))) {
-                    $best = ['option' => (string) $option['id'], 'shown' => $shown];
+                // Only choices that pick a roll have a mod each, whose order the item shows.
+                $isRoll = array_any($linesOf[$option['id']] ?? [], static fn (array $line): bool => isset($line['shown']));
+                $rank = $shown === [] ? null : [$inRange, count($shown), -$width, $isRoll ? -min(array_keys($shown)) : 0];
+
+                if ($rank !== null && ($best === null || $rank > $best['rank'])) {
+                    $best = ['option' => (string) $option['id'], 'shown' => $shown, 'rank' => $rank];
                 }
             }
 
@@ -666,7 +738,7 @@ final readonly class UniqueModMatcher
      */
     public function hasOpenOption(array $item): bool
     {
-        $definition = ($item['base']['type'] ?? null) === 'unique' ? $this->icons->uniqueDefinition($item['base']['id'], $item['wornAs'] ?? null) : null;
+        $definition = ($item['base']['type'] ?? null) === 'unique' ? $this->icons->uniqueDefinition($item['base']['id'], IconResolver::otherBase($item)) : null;
 
         if ($definition === null) {
             return false;

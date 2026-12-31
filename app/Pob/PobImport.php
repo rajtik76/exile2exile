@@ -182,7 +182,7 @@ final class PobImport implements BuildDecoder
             items: $this->parseItems($root, $itemSet),
             attributes: $this->parsePlayerAttributes($root->Build),
             attributeNodes: $this->parseAttributeOverrides($spec),
-            jewels: array_map(self::jewelText(...), $jewelItems),
+            jewels: array_map($this->jewelText(...), $jewelItems),
             jewelItems: array_map(static fn (array $jewel): EquippedItem => $jewel['item'], $jewelItems),
             weaponSets: $this->parseWeaponSets($spec),
             variantChoices: $this->parseVariantOverrides($spec),
@@ -431,15 +431,17 @@ final class PobImport implements BuildDecoder
      * first, as on any item: PoB has Megalomaniac's notables there.
      *
      * @param  array{item: EquippedItem, radius: ?string}  $jewel
-     * @return array{name: string, rarity: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}
+     * @return array{name: string, rarity: string, base?: string, baseType: string, mods: list<string>, icon: ?string, radius?: string}
      */
-    private static function jewelText(array $jewel): array
+    private function jewelText(array $jewel): array
     {
         ['item' => $item, 'radius' => $radius] = $jewel;
+        $base = $this->icons()->baseShown($item->baseType, $item->implicitMods(), $item->baseId, $item->baseRequirements, $item->rarity === 'UNIQUE')['id'];
 
         return [
             'name' => $item->name,
             'rarity' => $item->rarity,
+            ...($base === null ? [] : ['base' => $base]),
             'baseType' => $item->baseType,
             'mods' => [...$item->enchants, ...$item->mods],
             'icon' => $item->icon,
@@ -520,9 +522,7 @@ final class PobImport implements BuildDecoder
         $catalyst = $this->textMeta($lines, 'Catalyst:');
         $name = $lines[1] ?? '';
         $baseType = new ItemBaseNames($this->icons())->baseType($rarity, $name, $lines[2] ?? '');
-        $baseId = $this->textMeta($lines, 'Base Type Id:');
-        $requirements = $this->icons()->itemRequirements($baseType);
-
+        $baseId = $this->baseTypeId($lines);
         $implicitsCount = 0;
         $modStart = null;
 
@@ -622,6 +622,10 @@ final class PobImport implements BuildDecoder
         // PoB raises the lines of an item it knows the rolls of itself.
         $showsRaised = ! in_array('Crafted: true', $lines, true) && ! array_any($modLines, static fn (string $line): bool => str_contains($line, '{range:'));
 
+        $baseRequirements = $this->baseRequirements($lines);
+        $base = $this->icons()->baseShown($baseType, array_slice($mods, 0, max(0, $implicitsCount)), $baseId, $baseRequirements, $rarity === 'UNIQUE')['id'];
+        $requirements = $this->icons()->itemRequirements($base);
+
         return new EquippedItem(
             slot: $slot,
             rarity: $rarity,
@@ -630,9 +634,9 @@ final class PobImport implements BuildDecoder
             itemLevel: $this->intMeta($lines, 'Item Level:'),
             implicitsCount: $implicitsCount,
             mods: $mods,
-            icon: $this->resolveItemIcon($rarity, $name, $baseType),
-            twoHanded: $this->icons()->isTwoHanded($baseType),
-            itemClass: $this->icons()->itemClass($baseType),
+            icon: $this->resolveItemIcon($rarity, $name, $base),
+            twoHanded: $this->icons()->isTwoHanded($base),
+            itemClass: $this->icons()->itemClass($base),
             levelRequirement: $this->intMeta($lines, 'LevelReq:'),
             runes: $this->parseRunes($lines),
             requiredStrength: ($requirements['str'] ?? 0) > 0 ? $requirements['str'] : null,
@@ -655,7 +659,7 @@ final class PobImport implements BuildDecoder
             qualityKind: $catalyst,
             marks: $marks,
             baseId: $baseId === null ? null : MetadataPath::lastSegment($baseId),
-            baseRequirements: $this->baseRequirements($lines),
+            baseRequirements: $baseRequirements,
             magnitudesApplied: $showsRaised,
             lineTags: $lineTags,
             vaalLines: $vaalLines,
@@ -663,6 +667,34 @@ final class PobImport implements BuildDecoder
             rangedLines: $rangedLines,
             twiceCorrupted: in_array('Twice Corrupted', $rawModLines, true),
         );
+    }
+
+    /**
+     * The id of the item's base, which Path of Building writes where several share the name: of
+     * an item with base variants one for each ("2=<id>"), the selected one's then its own.
+     *
+     * @param  list<string>  $lines
+     */
+    private function baseTypeId(array $lines): ?string
+    {
+        $selected = $this->textMeta($lines, 'Selected Base Variant:');
+        $ofSelected = null;
+
+        foreach ($lines as $line) {
+            if (preg_match('/^Base Type Id: *(?:(\d+)=)?(.+)$/', $line, $match) !== 1) {
+                continue;
+            }
+
+            if ($match[1] === '') {
+                return trim($match[2]);
+            }
+
+            if ($match[1] === $selected) {
+                $ofSelected ??= trim($match[2]);
+            }
+        }
+
+        return $ofSelected;
     }
 
     /**
@@ -690,11 +722,11 @@ final class PobImport implements BuildDecoder
      * prefer it and fall back to the base type's generic icon when the unique art
      * is not vendored.
      */
-    private function resolveItemIcon(string $rarity, string $name, string $baseType): ?string
+    private function resolveItemIcon(string $rarity, string $name, ?string $base): ?string
     {
-        $icon = $rarity === 'UNIQUE' ? $this->icons()->itemIcon($name) : null;
+        $icon = $rarity === 'UNIQUE' ? $this->icons()->itemIcon($this->icons()->uniqueId($name)) : null;
 
-        return $icon ?? $this->icons()->itemIcon($baseType);
+        return $icon ?? $this->icons()->itemIcon($base);
     }
 
     /**
@@ -789,11 +821,12 @@ final class PobImport implements BuildDecoder
                     return $runes;
                 }
 
-                $data = $this->icons()->runeData($name);
+                $id = $this->icons()->runeNamed($name);
+                $data = $this->icons()->runeData($id);
 
                 $runes[] = [
                     'name' => $name,
-                    'icon' => $this->icons()->itemIcon($name),
+                    'icon' => $this->icons()->runeIcon($id),
                     'levelRequirement' => $data['levelRequirement'] ?? null,
                     'effects' => $data['effects'] ?? [],
                 ];

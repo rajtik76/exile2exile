@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Validator;
 final readonly class TreeJewelRules
 {
     /** The game's "Basic Jewels": those that affect no passives in a radius. */
-    private const array BASIC_JEWELS = ['Ruby', 'Emerald', 'Sapphire', 'Diamond'];
+    private const array BASIC_JEWELS = ['Metadata/Items/Jewels/JewelStr', 'Metadata/Items/Jewels/JewelDex', 'Metadata/Items/Jewels/JewelInt', 'Metadata/Items/Jewels/JewelDiamond'];
 
     public function __construct(
         private PlanItemRules $items,
@@ -96,7 +96,7 @@ final readonly class TreeJewelRules
             $count = $counts[$limit['group'] ?? ''] ?? 0;
 
             if ($limit !== null && $count > $limit['count']) {
-                $messages[] = "Limited to {$limit['count']}: the tree has {$count} {$limit['group']} jewels.";
+                $messages[] = "Limited to {$limit['count']}: the tree has {$count} {$this->icons->uniqueName($limit['group'])} jewels.";
             }
 
             if ($messages !== []) {
@@ -165,11 +165,11 @@ final readonly class TreeJewelRules
         if ($item !== null) {
             $id = $this->isUnique($item) ? ($item['base']['id'] ?? null) : null;
 
-            return is_string($id) ? $this->icons->uniqueJewelLimit($id, $this->icons->uniqueBaseType($id)) : null;
+            return is_string($id) ? $this->icons->uniqueJewelLimit($id, $this->icons->itemBase($item)) : null;
         }
 
         return ($jewel['rarity'] ?? null) === 'UNIQUE' && is_string($jewel['name'] ?? null)
-            ? $this->icons->uniqueJewelLimit($this->icons->uniqueKey($jewel['name']), is_string($jewel['baseType'] ?? null) ? $jewel['baseType'] : null)
+            ? $this->icons->uniqueJewelLimit($this->icons->uniqueId($jewel['name']), is_string($jewel['base'] ?? null) ? $jewel['base'] : null)
             : null;
     }
 
@@ -222,7 +222,7 @@ final readonly class TreeJewelRules
             return $this->icons->itemClass($id) === 'Jewel';
         }
 
-        $base = $this->icons->uniqueBaseType($id);
+        $base = $this->icons->itemBase($item);
 
         return $base === null || $this->icons->itemClass($base) === 'Jewel';
     }

@@ -11,8 +11,8 @@ use App\Pob\IconResolver;
 use App\Pob\ModCatalogue;
 use App\Pob\Uniques\UniquePicks;
 use App\Support\Markdown\RolledMods;
-use App\Support\Planner\Matching\AffixMatcher;
 use App\Support\Planner\Matching\EnchantMatcher;
+use App\Support\Planner\Matching\ItemAffixes;
 use App\Support\Planner\Matching\ModLineText;
 use App\Support\Planner\Matching\ModMagnitudes;
 use App\Support\Planner\Matching\UniqueModMatcher;
@@ -122,7 +122,7 @@ final class PobPlanMapper
     /** @var list<string> */
     private array $leftOut = [];
 
-    private readonly AffixMatcher $affixMatcher;
+    private readonly ItemAffixes $itemAffixes;
 
     private readonly UniqueModMatcher $uniqueMatcher;
 
@@ -140,7 +140,7 @@ final class PobPlanMapper
         private ?TreeJewelRules $jewelRules = null,
         private ?AttributePicks $attributePicks = null,
     ) {
-        $this->affixMatcher = new AffixMatcher($mods);
+        $this->itemAffixes = new ItemAffixes($icons, $mods);
         $this->uniqueMatcher = new UniqueModMatcher($icons);
         $this->enchantMatcher = new EnchantMatcher($icons->enchants(), $this->uniqueMatcher);
         $this->gemMapper = new PobGemMapper($icons);
@@ -414,7 +414,7 @@ final class PobPlanMapper
      */
     private function withOwnEnchants(EquippedItem $jewel): EquippedItem
     {
-        $definition = $jewel->rarity === 'UNIQUE' ? $this->icons->uniqueDefinition($this->icons->uniqueKey($jewel->name)) : null;
+        $definition = $jewel->rarity === 'UNIQUE' ? $this->icons->uniqueDefinition($this->icons->uniqueId($jewel->name)) : null;
         $own = array_values(array_intersect($jewel->enchants, array_column($definition['explicits'] ?? [], 'shown')));
 
         return $own === [] ? $jewel : new EquippedItem(...[
@@ -525,10 +525,10 @@ final class PobPlanMapper
             }
 
             $rarity = $this->rarity($item->rarity);
-            $base = $this->baseReference($item, $rarity === 'unique');
+            $base = $this->baseReference($item, $rarity === 'unique', $this->baseId($item), $slotKey);
 
             $index = (int) $match[2] - 1;
-            $sockets = $this->icons->jewelSockets($slots[$slotKey]['base'], PlanItemSchema::runeNames($slots[$slotKey]));
+            $sockets = $this->icons->jewelSockets($slots[$slotKey]['base'], PlanItemSchema::runeIds($slots[$slotKey]));
 
             if ($base === null || $base['type'] !== 'base' || $index >= $sockets) {
                 $this->recordDropped($slotKey, [$item->name]);
@@ -550,7 +550,7 @@ final class PobPlanMapper
                 'untagged' => $this->isUntagged($item, []),
                 'quality' => $item->quality ?? 0,
                 'qualityType' => $this->qualityType($item),
-                'stats' => [...$this->matchMods($item, $rarity, []), ...$this->plainTextStats($item->enchants)],
+                'stats' => [...$this->matchMods($item, $rarity, []), ...$this->enchantTexts($item, $item->enchants)],
             ];
         }
 
@@ -571,18 +571,23 @@ final class PobPlanMapper
      * Pelt" on a "Slipstrike Vest") and defensive properties (quality, armour, evasion,
      * energy shield, block) come across for every rarity.
      *
-     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, baseVariant: ?string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, untagged?: true, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
+     * @return array{rarity: string, base: array{type: string, id: string}|null, wornAs?: string, runeforgedBase?: string, grantedSkill?: string, grantedLevels?: array<string, int>, absentLines?: list<string>, implicits: list<array{id: string, values: list<int|float>}>, name: string, corrupted: bool, twiceCorrupted?: true, untagged?: true, sanctified: bool, mirrored: bool, foil: bool, qualityType: ?string, enchants: list<array{id: string, values: list<int|float>}>, itemLevel: ?int, props: array{quality: int, armour: int, evasion: int, energyShield: int, block: int}, stats: list<array{modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true, tags?: list<string>}>, uniqueMods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, picks: array<string, string>, sockets: list<array{type: string, id: string}|null>}
      */
     private function item(EquippedItem $item, string $slotKey): array
     {
         $rarity = $this->rarity($item->rarity);
         $isUnique = $rarity === 'unique';
         $sockets = $this->sockets($item, $slotKey);
-        $base = $this->baseReference($item, $isUnique);
-        $isTransformed = $this->icons->isTransformedBase($item->baseType);
+        $shownBase = $this->baseId($item);
+        $base = $this->baseReference($item, $isUnique, $shownBase, $slotKey);
+        $isTransformed = $this->icons->isTransformedBase($shownBase);
         // A unique pair of gloves on the base a Martial Artist's gloves turn into.
-        $wornAs = $isUnique && $isTransformed ? $item->baseType : null;
-        $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id'], $wornAs) : null;
+        $wornAs = $isUnique && $isTransformed ? $shownBase : null;
+        $selected = fn (?array $definition): array => $definition === null ? [] : UniquePicks::fromSelection($item->variantSelection, $this->icons->basesNamed($item->baseType)[0] ?? $item->baseType, $definition);
+        $runeforged = fn (array $picks): ?string => $isUnique && $wornAs === null && $base !== null && $shownBase !== null
+            && $this->icons->isOtherBaseOf($shownBase, $this->icons->itemBase(['base' => $base, 'picks' => $picks]), $this->shownBase($item)['certain']) ? $shownBase : null;
+        $onBase = $wornAs ?? ($base !== null && $base['type'] === 'unique' ? $runeforged($selected($this->icons->uniqueDefinition($base['id']))) : null);
+        $definition = $base !== null && $base['type'] === 'unique' ? $this->icons->uniqueDefinition($base['id'], $onBase) : null;
         $vaalLines = $definition !== null && $this->icons->takesVaalMods($base['id']) ? $item->vaalLines : [];
         $uniqueRecords = $definition === null ? [] : [...$this->icons->uniqueModRecords($definition), ...($vaalLines === [] ? [] : $this->icons->vaalMods($wornAs !== null))];
         $raised = $this->magnitudes($item, $uniqueRecords);
@@ -598,16 +603,15 @@ final class PobPlanMapper
         // The unique's own PoB variant pick (e.g. Guiding Palm's Cold variant) as its
         // definition's options, so the planner shows the lines the build has.
         $picks = $definition !== null
-            ? $this->uniqueMatcher->inferPicks($base['id'], UniquePicks::fromSelection($item->variantSelection, $item->baseType, $definition), $mods, $wornAs)
+            ? $this->uniqueMatcher->inferPicks($base['id'], $selected($definition), $mods, $onBase)
             : [];
-        $onBase = $base !== null && $base['type'] === 'base';
-        $baseVariant = $onBase ? $this->icons->baseRowShown($base['id'], $item->implicitMods(), $item->baseId, $item->baseRequirements) : null;
-        $rolled = $onBase ? $this->icons->baseImplicits($base['id'], $baseVariant) : null;
+        $isBase = $base !== null && $base['type'] === 'base';
+        $rolled = $isBase ? $this->icons->baseImplicits($base['id']) : null;
         $implicits = $rolled === null ? [] : $this->uniqueMatcher->implicits($rolled['ids'], $rolled['records'], array_map(static fn (string $line): string => $raised->rolledLine($line, $rolled['records'], $rolled['ids']), $item->implicitMods()));
         // A line no mod of its definition shows (a corrupted roll, a unique with no
         // definition) stays on the item as text.
         $uniqueMods = $definition !== null
-            ? $this->uniqueMatcher->match($base['id'], $picks, $mods, clamp: false, marks: self::marksOf($item->marks, $asRolled), wornAs: $wornAs, vaal: $vaal)
+            ? $this->uniqueMatcher->match($base['id'], $picks, $mods, clamp: false, marks: self::marksOf($item->marks, $asRolled), onBase: $onBase, vaal: $vaal)
             : ['mods' => [], 'unmatched' => $item->mods, 'absent' => []];
         // A Martial Artist's gloves have the lines of another definition, by other ids: what they
         // lack is told where a Vaal Cultivation Orb replaced it.
@@ -617,7 +621,7 @@ final class PobPlanMapper
             default => array_values(array_filter(array_map(static fn (string $id): ?string => $uniqueRecords[$id]['transformedFrom'] ?? null, $uniqueMods['absent']))),
         };
         // What the data does not know of them stays on the item as text too.
-        $enchants = $this->enchantMatcher->match($item->enchants, $this->icons->itemTags($item->baseType));
+        $enchants = $this->enchantMatcher->match($item->enchants, $this->icons->itemTags($shownBase));
         $marks = $isUnique ? self::marksOf($item->marks, $asRolled) : $item->marks;
         $stats = [
             ...array_map(
@@ -629,16 +633,13 @@ final class PobPlanMapper
                 },
                 $isUnique ? $this->uniqueTexts($item, $uniqueMods['unmatched'], $asRolled, $uniqueRecords) : $this->matchMods($item, $rarity, $sockets),
             ),
-            ...$this->plainTextStats($enchants['unmatched']),
+            ...$this->enchantTexts($item, $enchants['unmatched']),
         ];
 
         return [
             'rarity' => $rarity,
             'base' => $base,
-            // The row of its base's name its implicits show (a Two-Stone Ring's own pair of
-            // resistances, a Shrine Sceptre's Purity); a unique's is its definition's.
-            'baseVariant' => $baseVariant,
-            ...($onBase && ($skill = $this->grantedSkills->chosen($base['id'], $baseVariant, $item->mods)) !== null ? ['grantedSkill' => $skill] : []),
+            ...($isBase && ($skill = $this->grantedSkills->chosen($base['id'], $item->mods)) !== null ? ['grantedSkill' => $skill] : []),
             ...($base !== null && ($levels = $this->grantedSkills->levels($item->mods, $definition === null ? [] : $this->grantedSkills->ofUnique($definition, $picks))) !== [] ? ['grantedLevels' => $levels] : []),
             ...($absent !== [] ? ['absentLines' => $absent] : []),
             // Its base's implicits as rolled; a unique's are among its own mods.
@@ -651,7 +652,7 @@ final class PobPlanMapper
             ...($item->twiceCorrupted ? ['twiceCorrupted' => true] : []),
             ...($this->isUntagged($item, $uniqueRecords) ? ['untagged' => true] : []),
             ...($wornAs === null ? [] : ['wornAs' => $wornAs]),
-            ...($isUnique && $base !== null && $this->icons->isRuneforgedOf($item->baseType, $picks['base'] ?? $definition['base'] ?? '') ? ['runeforgedBase' => $item->baseType] : []),
+            ...(($runeforgedBase = $runeforged($picks)) === null ? [] : ['runeforgedBase' => $runeforgedBase]),
             'sanctified' => $item->sanctified,
             // The PoB export's "Item Level:" line; canonicalize() clamps it to 1..100.
             'itemLevel' => $item->itemLevel,
@@ -694,26 +695,42 @@ final class PobPlanMapper
     }
 
     /**
-     * The item's base/unique reference: a unique points at the unique by its key (the name
-     * the game shows, whichever name PoB gives it), everything else at its base type. Null
+     * The item's base/unique reference: a unique points at the unique by its id, whichever
+     * name PoB gives it, everything else at its base's. Null
      * when neither is a known GGPK item (a defunct or mis-parsed name), which drops the
      * reference but keeps any mods/runes the item has.
      *
      * @return array{type: string, id: string}|null
      */
-    private function baseReference(EquippedItem $item, bool $isUnique): ?array
+    private function baseReference(EquippedItem $item, bool $isUnique, ?string $base, string $slotKey): ?array
     {
-        $key = $this->icons->uniqueKey($item->name);
+        $key = $this->icons->uniqueId($item->name);
 
         if ($isUnique && $this->icons->knowsUnique($key)) {
             return ['type' => 'unique', 'id' => $key];
         }
 
-        if ($this->icons->isBaseType($item->baseType)) {
-            return ['type' => 'base', 'id' => $item->baseType];
+        if ($base === null || ! $this->icons->isBaseType($base)) {
+            return null;
         }
 
-        return null;
+        if (! $this->shownBase($item)['certain']) {
+            $this->recordDropped($slotKey, ["{$item->baseType}: which of the bases of this name it is"]);
+        }
+
+        return ['type' => 'base', 'id' => $base];
+    }
+
+    /** The id of the base an item is on, null for a name no base has. */
+    private function baseId(EquippedItem $item): ?string
+    {
+        return $this->shownBase($item)['id'];
+    }
+
+    /** @return array{id: ?string, certain: bool} */
+    private function shownBase(EquippedItem $item): array
+    {
+        return $this->icons->baseShown($item->baseType, $item->implicitMods(), $item->baseId, $item->baseRequirements, $item->rarity === 'UNIQUE');
     }
 
     /**
@@ -724,35 +741,36 @@ final class PobPlanMapper
      * actually carries is ever silently lost - only genuinely blank input produces an empty list.
      *
      * @param  list<array{type: string, id: string}|null>  $sockets  its runes, which give it tags
-     * @return list<array{shown?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
+     * @return list<array{shown?: string, wordedAs?: string, modId: ?string, text: string, name: ?string, type: ?string, family: ?string, tier: ?int, rolls: ?list<array{stat: string, min: int|float, max: int|float}>, values: list<int|float>}>
      */
     private function matchMods(EquippedItem $item, string $rarity, array $sockets): array
     {
-        $runes = PlanItemSchema::runeNames(['sockets' => $sockets]);
-        $result = $this->affixMatcher->match(
+        $base = $this->baseId($item);
+        $runes = PlanItemSchema::runeIds(['sockets' => $sockets]);
+        $result = $this->itemAffixes->read(
             $item->explicitMods(),
-            $this->icons->itemModDomain($item->baseType),
-            $this->icons->itemTags($item->baseType),
-            $this->icons->itemClass($item->baseType),
-            // Its rarity's prefixes and suffixes, its base's implicits' (a Dusk Amulet's) and
-            // its runes' (Serle's Triumph's).
-            $this->mods->affixLimits($rarity, [], $this->icons->itemImplicitRolls($item->baseType, $runes), $this->icons->itemClass($item->baseType), $item->corrupted),
-            $this->icons->augmentTags($item->baseType, $runes),
             $rarity,
+            $base,
+            $runes,
             $item->itemLevel,
-            $item->affixes,
-            $item->baseType,
-            $this->magnitudes($item, []),
-            self::linesMarked('desecrated', $item),
+            $item->corrupted,
             $item->sanctified,
+            self::linesMarked('desecrated', $item),
             self::linesMarked('fractured', $item),
+            $item->affixes,
+            $this->magnitudes($item, []),
         );
 
         $asText = array_map(function (string $line) use ($item, $result): array {
             $worded = $result['wordedAs'][$line] ?? null;
             $shown = $this->asShown($line, $worded === null ? null : $this->mods->resolve($worded), $item);
 
-            return [...$this->plainTextStats([$shown])[0], ...self::tagsOfText($line, $shown, $item), ...($shown === $line ? [] : ['shown' => $line])];
+            return [
+                ...$this->plainTextStats([$shown])[0],
+                ...($worded === null ? [] : ['wordedAs' => $worded]),
+                ...self::tagsOfText($line, $shown, $item),
+                ...($shown === $line ? [] : ['shown' => $line]),
+            ];
         }, $result['dropped']);
 
         return [...$result['stats'], ...$asText];
@@ -765,7 +783,7 @@ final class PobPlanMapper
      * @param  list<string>  $lines  as rolled
      * @param  \Closure(string): string  $asRolled
      * @param  array<string, array<string, mixed>>  $records  the mods of the unique
-     * @return list<array{shown?: string, modId: null, text: string, name: null, type: null, family: null, tier: null, rolls: null, values: list<int|float>}>
+     * @return list<array{shown?: string, wordedAs?: string, modId: null, text: string, name: null, type: null, family: null, tier: null, rolls: null, values: list<int|float>}>
      */
     private function uniqueTexts(EquippedItem $item, array $lines, \Closure $asRolled, array $records): array
     {
@@ -775,11 +793,17 @@ final class PobPlanMapper
             $original = $written[$line] ?? $line;
             $template = ModLineText::template($original);
             $ranged = $item->rangedLines[$original] ?? null;
-            $mod = array_find($records, static fn (array $record): bool => in_array($template, array_map(ModLineText::template(...), $record['stats'] ?? []), true))
-                ?? ($ranged === null ? null : ['stats' => [$ranged], 'rolls' => []]);
+            $id = array_find_key($records, static fn (array $record): bool => in_array($template, array_map(ModLineText::template(...), $record['stats'] ?? []), true));
+            $mod = $id !== null ? $records[$id] : ($ranged === null ? null : ['stats' => [$ranged], 'rolls' => []]);
             $shown = $this->asShown($original, $mod, $item);
+            $id ??= $this->itemAffixes->enchantOf($line, $this->baseId($item));
 
-            return [...$this->plainTextStats([$shown])[0], ...self::tagsOfText($original, $shown, $item), ...($shown === $line ? [] : ['shown' => $line])];
+            return [
+                ...$this->plainTextStats([$shown])[0],
+                ...($id === null ? [] : ['wordedAs' => $id]),
+                ...self::tagsOfText($original, $shown, $item),
+                ...($shown === $line ? [] : ['shown' => $line]),
+            ];
         }, $lines);
     }
 
@@ -899,7 +923,7 @@ final class PobPlanMapper
     /** The kind of quality the item's Catalyst gave it, null without one. */
     private function qualityType(EquippedItem $item): ?string
     {
-        return $item->qualityKind === null ? null : $this->icons->enchants()->qualityType($item->qualityKind, $this->icons->itemClass($item->baseType));
+        return $item->qualityKind === null ? null : $this->icons->enchants()->qualityType($item->qualityKind, $this->icons->itemClass($this->baseId($item)));
     }
 
     /**
@@ -926,6 +950,21 @@ final class PobPlanMapper
             ],
             $lines,
         );
+    }
+
+    /**
+     * Enchantments kept as text, each by the mod it is worded as.
+     *
+     * @param  list<string>  $lines
+     * @return list<array{wordedAs?: string, modId: null, text: string, name: null, type: null, family: null, tier: null, rolls: null, values: list<int|float>}>
+     */
+    private function enchantTexts(EquippedItem $item, array $lines): array
+    {
+        return array_map(function (array $stat) use ($item): array {
+            $id = $this->itemAffixes->enchantOf($stat['text'], $this->baseId($item));
+
+            return $id === null ? $stat : ['wordedAs' => $id] + $stat;
+        }, $this->plainTextStats($lines));
     }
 
     /**

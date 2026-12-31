@@ -7,6 +7,7 @@ import type { CoreAugment, CoreBase } from '@poe2-toolkit/item-core';
 import { itemInstanceInput } from '@poe2-toolkit/tooltip-core';
 import type {
     TooltipAugment,
+    TooltipItem,
     TooltipItemGrantedSkill,
     TooltipItemMod,
     TooltipRarity,
@@ -14,7 +15,6 @@ import type {
 import type { Item, Rune } from '@/components/build/ItemDisplay';
 import {
     baseImplicitSources,
-    baseRow,
     itemTooltipSource,
     planModSources,
     skillChoices,
@@ -29,7 +29,6 @@ import { dollBase, isCoreAugment } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import {
-    GRANTS_SKILL,
     itemReference,
     pickedLine,
     uniqueData,
@@ -92,6 +91,7 @@ export function resolveRunes(
             const augment = reference?.augment;
 
             return {
+                id: socket.id,
                 name: reference?.name ?? socket.id,
                 icon: reference?.icon ?? null,
                 reference,
@@ -170,45 +170,51 @@ function unrolled(
 }
 
 /**
- * A unique's tooltip with its "Grants Skill" text lines (a skill no gem of the data has,
- * so its definition keeps the line as text) drawn as its skills, named alone, a level only
- * where the line has a single one.
+ * A unique's tooltip with the mods the plan has that the data does not know, which its
+ * definition cannot have either: the tooltip says so in place of leaving them out.
  */
-function withTextSkills(source: ItemTooltipSource): ItemTooltipSource {
-    const skills: TooltipItemGrantedSkill[] = [];
-    const kept = (mods: readonly TooltipItemMod[] | undefined) =>
-        mods?.filter((mod) => {
-            const match =
-                typeof mod === 'object' && 'text' in mod
-                    ? GRANTS_SKILL.exec(mod.text)
-                    : null;
+function withUnknownMods(
+    source: ItemTooltipSource,
+    { uniqueMods }: ItemPlan,
+    known: Readonly<Record<string, unknown>>,
+): ItemTooltipSource {
+    const unknown = uniqueMods.filter(({ id }) => !known[id]);
 
-            if (match) {
-                const [, level, name] = match;
+    return unknown.length === 0
+        ? source
+        : {
+              ...source,
+              explicits: [
+                  ...(source.explicits ?? []),
+                  ...unknown.map(({ id, values }) => ({ id, values })),
+              ],
+          };
+}
 
-                skills.push({
-                    name,
-                    ...(level !== undefined && /^\d+$/.test(level)
-                        ? { level: Number(level) }
-                        : {}),
-                });
-            }
-
-            return !match;
-        });
-    const implicits = kept(source.implicits);
-    const explicits = kept(source.explicits);
-
-    if (skills.length === 0) {
-        return source;
-    }
-
-    return {
-        ...source,
-        implicits,
-        explicits,
-        grantedSkills: [...(source.grantedSkills ?? []), ...skills],
+/** The entries a unique without a definition is drawn from: its own, over its base where that is known. */
+function uniqueEntries(
+    reference: PlanReference | undefined,
+    fallbackName: string,
+): {
+    id: string;
+    item: TooltipItem;
+    unique?: { id: string; item: TooltipItem };
+} {
+    const own: TooltipItem = {
+        ...(reference?.uniqueItem ?? reference?.item ?? UNKNOWN_ITEM),
+        name: reference?.name ?? fallbackName,
+        rarity: 'unique',
+        flavourText: reference?.flavour?.split('\n') ?? null,
     };
+    const id = reference?.id ?? fallbackName;
+
+    return reference?.baseId && reference.item
+        ? {
+              id: reference.baseId,
+              item: reference.item,
+              unique: { id, item: own },
+          }
+        : { id, item: own };
 }
 
 /**
@@ -230,7 +236,7 @@ function uniqueTooltip(
         const augment = rune.reference?.augment;
 
         if (augment && isCoreAugment(augment)) {
-            augments[rune.name] = augment;
+            augments[rune.id] = augment;
         }
     }
 
@@ -245,7 +251,7 @@ function uniqueTooltip(
         ? uniqueInstance(
               planned,
               data,
-              runes.map((rune) => rune.name),
+              runes.map((rune) => rune.id),
           )
         : null;
     const input = data && instance ? itemInstanceInput(data, instance) : null;
@@ -253,22 +259,19 @@ function uniqueTooltip(
     if (data && instance && input) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { kind, descriptions, ...built } = input;
-        const source = withTextLines(withTextSkills(built), textLines);
+        const source = withTextLines(
+            withUnknownMods(built, planned, data.mods),
+            textLines,
+        );
 
         return item
             ? source
             : unrolled(source, uniqueLines(data.uniques[0], instance.picks));
     }
 
-    const name = reference?.name ?? fallbackName;
-    const overBase = reference?.baseType != null && reference.baseType !== name;
-
     return itemTooltipSource({
-        name: overBase ? (reference.baseType as string) : name,
-        item: reference?.item ?? { ...UNKNOWN_ITEM, rarity: 'unique' },
+        ...uniqueEntries(reference, fallbackName),
         rarity: 'unique',
-        title: overBase ? name : undefined,
-        flavourText: reference?.flavour?.split('\n') ?? null,
         implicits: [],
         explicits: textSources(textLines),
         quality: item?.props.quality || undefined,
@@ -341,11 +344,11 @@ function chosenSkill(
     item: ItemPlan,
     reference: PlanReference | undefined,
 ): TooltipItemGrantedSkill[] | undefined {
-    const skill = skillChoices(reference, item.baseVariant).find(
+    const skill = skillChoices(reference).find(
         ({ gem }) => gem === item.grantedSkill,
     );
 
-    return skill && [{ gem: skill.gem, name: skill.name }];
+    return skill && [{ gem: skill.gem }];
 }
 
 /** Adapt a planner item (plus live-resolved references and mods) to the shared display Item shape. */
@@ -357,15 +360,21 @@ export function toDisplayItem(
 ): Item {
     const baseRef = itemReference(item, map);
     const runes = resolveRunes(item.sockets, map, dollBase(baseRef, null));
-    const augments = runes.flatMap((rune) =>
-        rune.reference?.augment ? [{ augment: rune.reference.augment }] : [],
+    // One of data from before its effects had slots has no tooltip data to show.
+    const augments = runes.filter(
+        ({ reference }) => !reference || reference.augment,
     );
     const shared = {
         quality: item.props.quality || undefined,
         corrupted: item.corrupted,
         sanctified: item.sanctified,
         itemLevel: item.itemLevel ?? undefined,
-        augments,
+        augments: augments.map(({ id }) => ({ id })),
+        augmentData: Object.fromEntries(
+            augments.flatMap(({ id, reference }) =>
+                reference?.augment ? [[id, reference.augment]] : [],
+            ),
+        ),
         augmentSlots: socketedSlots(runes),
     };
     const baseName = baseRef?.name ?? slot.label;
@@ -390,17 +399,14 @@ export function toDisplayItem(
             item.base?.type === 'unique'
                 ? uniqueTooltip(baseRef, item.name || slot.label, item, runes)
                 : itemTooltipSource({
-                      name: baseName,
-                      item:
-                          baseRow(baseRef, item.baseVariant ?? null) ??
-                          UNKNOWN_ITEM,
+                      id: item.base?.id ?? baseName,
+                      item: baseRef?.item ?? {
+                          ...UNKNOWN_ITEM,
+                          name: baseName,
+                      },
                       rarity: item.rarity as TooltipRarity,
                       title: itemTitle(item, baseName),
-                      implicits: baseImplicitSources(
-                          baseRef,
-                          item.baseVariant ?? null,
-                          item.implicits,
-                      ),
+                      implicits: baseImplicitSources(baseRef, item.implicits),
                       explicits: planModSources(item.stats, mods),
                       grantedSkills: chosenSkill(item, baseRef),
                       ...shared,

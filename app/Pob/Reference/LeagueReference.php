@@ -22,7 +22,7 @@ final class LeagueReference implements BuildReference
      * so a deploy busts caches the old code populated even though the game data - and
      * thus the data version - is unchanged.
      */
-    public const string CACHE_SCHEMA = 'v1';
+    public const string CACHE_SCHEMA = 'v2';
 
     /** @var array<int, true>|null */
     private ?array $nodes = null;
@@ -88,16 +88,7 @@ final class LeagueReference implements BuildReference
      */
     private function buildGemSet(): array
     {
-        $set = [];
-
-        foreach (array_keys($this->readJson($this->gemDataPath)) as $key) {
-            $key = (string) $key;
-            $slash = strrpos($key, '/');
-            $segment = $slash === false ? $key : substr($key, $slash + 1);
-            $set[$segment] = true;
-        }
-
-        return $set;
+        return array_fill_keys(array_map(strval(...), array_keys($this->readJson($this->gemDataPath))), true);
     }
 
     /**

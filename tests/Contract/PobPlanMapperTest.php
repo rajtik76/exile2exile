@@ -125,7 +125,7 @@ it('maps equipment to known planner slots with base references', function () {
 
     expect($slots)->toHaveKey('belt')
         ->and($slots['belt']['rarity'])->toBe('rare')
-        ->and($slots['belt']['base'])->toBe(['type' => 'base', 'id' => 'Plate Belt'])
+        ->and($slots['belt']['base'])->toBe(['type' => 'base', 'id' => 'Metadata/Items/Belts/FourBelt5'])
         // Every mapped slot key is a real planner equipment slot.
         ->and(array_diff(array_keys($slots), PlanSchema::EQUIPMENT_SLOTS))->toBe([]);
 });
@@ -488,7 +488,7 @@ it('reads the options a unique exported without its variant pick shows', functio
     $slots = $data['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
 
     // Mageblood's four legacies, one per choice; Rite of Passage's Cat.
-    expect($slots['belt']['picks'])->toBe(['variant' => '5', 'alt1' => '7', 'alt2' => '11', 'alt3' => '13'])
+    expect($slots['belt']['picks'])->toBe(['variant' => '11', 'alt1' => '5', 'alt2' => '13', 'alt3' => '7'])
         ->and($slots['charm2']['picks'])->toBe(['variant' => '9'])
         ->and($slots['charm2']['uniqueMods'])->toContain(['id' => 'UniqueCharmCatPossess1', 'values' => [17]]);
 });
@@ -603,21 +603,21 @@ it('keeps both lines of a mod a unique has twice', function () {
 it('keeps the skill an item has of those its base grants one of', function () {
     $amulet = sectionWithItem('Amulet', "Rarity: NORMAL\nAbsent Amulet\nImplicits: 1\nGrants Skill: Level 20 Cast on Critical")['items']['slots']['amulet'];
 
-    expect($amulet['grantedSkill'])->toBe('SkillGemCastOnCritical')
+    expect($amulet['grantedSkill'])->toBe('Metadata/Items/Gems/SkillGemCastOnCritical')
         ->and(app(PlanItemRules::class)->errors('amulet', $amulet))->toBe([]);
 });
 
 it('keeps the levels of the skills an item grants', function () {
     $staff = sectionWithItem('Weapon 1', "Rarity: UNIQUE\nScreamcatcher\nRoaring Staff\nItem Level: 82\nImplicits: 2\nGrants Skill: Level 19 Unleash\nGrants Skill: Level 19 Eternal Screams\n+30 to Intelligence")['items']['slots']['weapon1'];
 
-    expect($staff['grantedLevels'])->toBe(['SkillGemStaffUnleash' => 19, 'SkillGemEternalScreams' => 19])
+    expect($staff['grantedLevels'])->toBe(['Metadata/items/Gems/SkillGemStaffUnleash' => 19, 'Metadata/Items/Gems/SkillGemEternalScreams' => 19])
         ->and(app(PlanItemRules::class)->errors('weapon1', $staff))->toBe([]);
 });
 
 it('keeps the item\'s own level of a skill its owner is too low for', function () {
     $staff = sectionWithItem('Weapon 1', "Rarity: UNIQUE\nScreamcatcher\nRoaring Staff\nItem Level: 82\nImplicits: 1\nGrants Skill: Level 12 Unleash (Max Level 19)\n+30 to Intelligence")['items']['slots']['weapon1'];
 
-    expect($staff['grantedLevels'])->toBe(['SkillGemStaffUnleash' => 19]);
+    expect($staff['grantedLevels'])->toBe(['Metadata/items/Gems/SkillGemStaffUnleash' => 19]);
 });
 
 /** The belt of issue #31, its lines raised by its own modifier or as rolled. */
@@ -714,15 +714,19 @@ it('keeps the rolls of an item Path of Building raises itself', function () {
     expect(array_column($belt['stats'], 'values', 'modId'))->toEqual(['AlloyEffectOfResistanceMods1' => [29], 'ColdResist8' => [41]]);
 });
 
-it('reads which base of a shared name an item is on', function (string $line, ?string $row) {
-    $body = sectionWithItem('Body Armour', "Rarity: NORMAL\nRuneforged Grasping Mail\n{$line}\nImplicits: 0")['items']['slots']['body'];
+it('reads which base of a shared name an item is on, and says so where the text does not tell', function (string $line, string $base, array $told) {
+    $xml = "<PathOfBuilding2><Build level=\"90\" className=\"Witch\" ascendClassName=\"None\" /><Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\" /></Tree><Skills /><Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nRuneforged Grasping Mail\n{$line}\nImplicits: 0</Item><ItemSet id=\"1\"><Slot name=\"Body Armour\" itemId=\"1\" /></ItemSet></Items></PathOfBuilding2>";
+    $mapper = new PobPlanMapper(new IconResolver, new ModCatalogue);
+    $plan = $mapper->map((new PobImport)->fromXml($xml));
 
-    expect($body['baseVariant'])->toBe($row);
+    expect($plan['sections'][PlanSchema::SINGLE_KEY]['items']['slots']['body']['base']['id'])->toBe($base)
+        ->and($mapper->droppedMods()['body'] ?? [])->toBe($told);
 })->with([
-    ['Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium3', 'FourBodyStrDexInt3Verisium3'],
-    ['Requires: Level 65, 61 Dex, 61 Int', 'FourBodyStrDexInt3Verisium2'],
-    ['Requires: Level 65, 61 Str, 61 Dex', null],
-    ['Quality: 0', null],
+    ['Base Type Id: Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium3', 'Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium3', []],
+    ["Base Type Id: 1=Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium1\nBase Type Id: 2=Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium3\nSelected Base Variant: 2", 'Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium3', []],
+    ['Requires: Level 65, 61 Dex, 61 Int', 'Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium2', []],
+    ['Requires: Level 65, 61 Str, 61 Dex', 'Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium1', []],
+    ['Quality: 0', 'Metadata/Items/Armours/BodyArmours/FourBodyStrDexInt3Verisium1', ['Runeforged Grasping Mail: which of the bases of this name it is']],
 ]);
 
 it('keeps the runes on the body and the attribute passives set to something else, and reports a rune it does not know', function () {
@@ -735,7 +739,7 @@ it('keeps the runes on the body and the attribute passives set to something else
         $mapper,
     );
 
-    expect($section['items']['bodyRunes'])->toBe([['type' => 'rune', 'id' => 'Greater Body Rune'], null, null, null, null])
+    expect($section['items']['bodyRunes'])->toBe([['type' => 'rune', 'id' => 'Metadata/Items/SoulCores/RuneLifeGreater'], null, null, null, null])
         ->and($section['tree']['allocation']['variantChoices'])->toBe([2582 => 46793, 7526 => 46793, 3446 => 44242])
         ->and($section['tree']['attributeOptions'])->toBe([12890 => 'Unheard-of'])
         ->and($mapper->droppedByPhase()[0]['slots'])->toBe(['Runes on the body' => ['Unheard-of Rune']]);
@@ -780,8 +784,8 @@ it('maps the third weapon set to its own slots', function () {
 
     $slots = app(PobPlanMapper::class)->map((new PobImport)->fromXml($xml))['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
 
-    expect($slots['weapon1set3']['base'])->toBe(['type' => 'base', 'id' => 'Rattling Sceptre'])
-        ->and($slots['weapon2set3']['base'])->toBe(['type' => 'base', 'id' => 'Splintered Tower Shield'])
+    expect($slots['weapon1set3']['base'])->toBe(['type' => 'base', 'id' => 'Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre1'])
+        ->and($slots['weapon2set3']['base'])->toBe(['type' => 'base', 'id' => 'Metadata/Items/Armours/Shields/FourShieldStr1'])
         ->and($slots)->not->toHaveKey('weapon1');
 });
 
@@ -805,7 +809,7 @@ it('maps the third ring only for a tree that grants the slot', function (string 
 
     $slots = PlanSchema::canonicalize(app(PobPlanMapper::class)->map((new PobImport)->fromXml($xml)))['sections'][PlanSchema::SINGLE_KEY]['items']['slots'];
 
-    expect(($slots['ring3']['base'] ?? null) === ['type' => 'base', 'id' => 'Iron Ring'])->toBe($mapped);
+    expect(($slots['ring3']['base'] ?? null) === ['type' => 'base', 'id' => 'Metadata/Items/Rings/FourRing1'])->toBe($mapped);
 })->with([
     // Unfurled Finger: "+1 Ring Slot".
     'the granting node allocated' => ['34785', true],
@@ -862,15 +866,15 @@ it('keeps two lines of one wording apart when a hybrid explains one of them', fu
 });
 
 test('an imported gem keeps its level, quality and corruption, and what it cannot have is reported', function () {
-    $gem = static fn (string $id, string $values): string => "<Skill enabled=\"true\"><Gem gemId=\"Metadata/Items/Gems/{$id}\" nameSpec=\"{$id}\" enabled=\"true\" {$values} /></Skill>";
+    $gem = static fn (string $id, string $values): string => "<Skill enabled=\"true\"><Gem gemId=\"{$id}\" nameSpec=\"".basename($id)."\" enabled=\"true\" {$values} /></Skill>";
     $xml = '<PathOfBuilding2><Build level="90" className="Witch" ascendClassName="None" /><Tree activeSpec="1"><Spec classId="1" nodes="" /></Tree><Skills activeSkillSet="1"><SkillSet id="1">'
-        .$gem('SkillGemArc', 'level="20" quality="23" corrupted="true" corruptLevel="1"')
-        .$gem('SkillGemIceNova', 'level="18" quality="0" corrupted="nil" corruptLevel="0"')
-        .$gem('SkillGemLeapSlam', '')
-        .$gem('SkillGemFrostBomb', 'level="25" quality="20" corrupted="false" corruptLevel="0"')
-        .$gem('SupportGemMartialTempo', 'level="1" quality="0" corrupted="nil" corruptLevel="nil"')
-        .$gem('SkillGemPinnacleOfPower', 'level="20" quality="0" corrupted="false" corruptLevel="0"')
-        .$gem('SkillGemPinnacleOfPower', 'level="21" quality="0" corrupted="false" corruptLevel="0"')
+        .$gem('Metadata/Items/Gems/SkillGemArc', 'level="20" quality="23" corrupted="true" corruptLevel="1"')
+        .$gem('Metadata/Items/Gems/SkillGemIceNova', 'level="18" quality="0" corrupted="nil" corruptLevel="0"')
+        .$gem('Metadata/Items/Gems/SkillGemLeapSlam', '')
+        .$gem('Metadata/Items/Gems/SkillGemFrostBomb', 'level="25" quality="20" corrupted="false" corruptLevel="0"')
+        .$gem('Metadata/Items/Gems/SupportGemMartialTempo', 'level="1" quality="0" corrupted="nil" corruptLevel="nil"')
+        .$gem('Metadata/Items/Gem/SkillGemPinnacleOfPower', 'level="20" quality="0" corrupted="false" corruptLevel="0"')
+        .$gem('Metadata/Items/Gem/SkillGemPinnacleOfPower', 'level="21" quality="0" corrupted="false" corruptLevel="0"')
         .'</SkillSet></Skills><Items /></PathOfBuilding2>';
     $mapper = new PobPlanMapper(new IconResolver, new ModCatalogue);
     $groups = PlanSchema::canonicalize($mapper->map((new PobImport)->fromXml($xml)))['sections'][PlanSchema::SINGLE_KEY]['gems']['groups'];
@@ -889,10 +893,10 @@ test('an imported gem keeps its level, quality and corruption, and what it canno
 test('the gem limits are those of gem-core', function () {
     $icons = new IconResolver;
 
-    expect($icons->gemLimits('SkillGemArc'))->toBe(['minLevel' => 1, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 0, 'quality' => 20])
-        ->and($icons->gemLimits('SkillGemArc', true))->toBe(['minLevel' => 1, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 1, 'quality' => 23])
-        ->and($icons->gemLimits('SupportGemMartialTempo', true))->toBe(['minLevel' => 1, 'level' => 1, 'corruptible' => false, 'levelFromCorruption' => 0, 'quality' => 0])
-        ->and($icons->gemLimits('SkillGemPinnacleOfPower', true))->toBe(['minLevel' => 20, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 0, 'quality' => 23]);
+    expect($icons->gemLimits('Metadata/Items/Gems/SkillGemArc'))->toBe(['minLevel' => 1, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 0, 'quality' => 20])
+        ->and($icons->gemLimits('Metadata/Items/Gems/SkillGemArc', true))->toBe(['minLevel' => 1, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 1, 'quality' => 23])
+        ->and($icons->gemLimits('Metadata/Items/Gems/SupportGemMartialTempo', true))->toBe(['minLevel' => 1, 'level' => 1, 'corruptible' => false, 'levelFromCorruption' => 0, 'quality' => 0])
+        ->and($icons->gemLimits('Metadata/Items/Gem/SkillGemPinnacleOfPower', true))->toBe(['minLevel' => 20, 'level' => 20, 'corruptible' => true, 'levelFromCorruption' => 0, 'quality' => 23]);
 });
 
 test("a jewel's affixes are matched within what the jewel takes", function (array $lines, bool $corrupted, int $matched) {
@@ -900,16 +904,16 @@ test("a jewel's affixes are matched within what the jewel takes", function (arra
     $icons = new IconResolver;
     $result = new AffixMatcher($catalogue)->match(
         $lines,
-        $icons->itemModDomain('Ruby'),
-        $icons->itemTags('Ruby'),
+        $icons->itemModDomain('Metadata/Items/Jewels/JewelStr'),
+        $icons->itemTags('Metadata/Items/Jewels/JewelStr'),
         'Jewel',
         $catalogue->affixLimits('rare', [], [], 'Jewel', $corrupted),
         rarity: 'rare',
-        base: 'Ruby',
+        base: 'Metadata/Items/Jewels/JewelStr',
     );
 
     expect($result['stats'])->toHaveCount($matched)
-        ->and($catalogue->modErrors('rare', $result['stats'], $icons->itemModDomain('Ruby'), $icons->itemTags('Ruby'), 'Jewel', corrupted: $corrupted, base: 'Ruby'))->toBe([]);
+        ->and($catalogue->modErrors('rare', $result['stats'], $icons->itemModDomain('Metadata/Items/Jewels/JewelStr'), $icons->itemTags('Metadata/Items/Jewels/JewelStr'), 'Jewel', corrupted: $corrupted, base: 'Metadata/Items/Jewels/JewelStr'))->toBe([]);
 })->with(function (): array {
     $prefixes = ['5% increased Area of Effect', 'Break 10% increased Armour', '10% increased Attack Damage'];
     $suffixes = ['15% increased Armour Break Duration', 'Banner Skills have 20% increased Duration', '15% increased Critical Damage Bonus'];
@@ -932,8 +936,8 @@ test('converting a build keeps the prefix a later mod of the jewel allows, in it
     ];
     $data = PlanSchema::blank();
     $data['sections']['act-1']['items']['slots']['weapon1'] = [
-        'base' => ['type' => 'base', 'id' => 'Twilight Longsword'],
-        'jewels' => [['base' => ['type' => 'base', 'id' => 'Ruby'], 'rarity' => 'rare', 'stats' => $stats]],
+        'base' => ['type' => 'base', 'id' => 'Metadata/Items/Weapons/TwoHandWeapons/TwoHandSwords/FourTwoHandSword12'],
+        'jewels' => [['base' => ['type' => 'base', 'id' => 'Metadata/Items/Jewels/JewelStr'], 'rarity' => 'rare', 'stats' => $stats]],
     ];
     $from = new ArchivedCatalogues('0.5', null, '4.5.0.0', 'old', $icons, $catalogue, app(ClassCatalog::class), app(TreeIndex::class));
 
@@ -946,8 +950,8 @@ test('converting a build keeps the prefix a later mod of the jewel allows, in it
 test('converting a build leaves out a granted skill the live base does not offer', function () {
     [$icons, $catalogue] = [new IconResolver, new ModCatalogue];
     $data = PlanSchema::blank();
-    $data['sections']['act-1']['items']['slots']['amulet'] = ['base' => ['type' => 'base', 'id' => 'Absent Amulet'], 'grantedSkill' => 'SkillGemHeraldOfAsh'];
-    $data['sections']['act-1']['items']['slots']['ring1'] = ['base' => ['type' => 'base', 'id' => 'Iron Ring']];
+    $data['sections']['act-1']['items']['slots']['amulet'] = ['base' => ['type' => 'base', 'id' => 'Metadata/Items/Amulets/FourAmuletB1c'], 'grantedSkill' => 'Metadata/Items/Gems/SkillGemHeraldOfAsh'];
+    $data['sections']['act-1']['items']['slots']['ring1'] = ['base' => ['type' => 'base', 'id' => 'Metadata/Items/Rings/FourRing1']];
     $from = new ArchivedCatalogues('0.5', null, '4.5.0.0', 'old', $icons, $catalogue, app(ClassCatalog::class), app(TreeIndex::class));
 
     $converted = new PlanConversion($from, $icons, $catalogue, app(TreeJewelRules::class))->convert(PlanSchema::canonicalize($data));
@@ -960,12 +964,12 @@ test('converting a build takes out the runes on the body the live data lacks, an
     [$icons, $catalogue] = [new IconResolver, new ModCatalogue];
     $rune = static fn (string $id): array => ['type' => 'rune', 'id' => $id];
     $data = PlanSchema::blank();
-    $data['sections']['act-1']['items']['bodyRunes'] = [$rune('Gone Rune'), $rune('Greater Body Rune'), null, null, null];
+    $data['sections']['act-1']['items']['bodyRunes'] = [$rune('Gone Rune'), $rune('Metadata/Items/SoulCores/RuneLifeGreater'), null, null, null];
     $from = new ArchivedCatalogues('0.5', null, '4.5.0.0', 'old', $icons, $catalogue, app(ClassCatalog::class), app(TreeIndex::class));
 
     $converted = new PlanConversion($from, $icons, $catalogue, app(TreeJewelRules::class))->convert(PlanSchema::canonicalize($data));
 
-    expect($converted['data']['sections']['act-1']['items']['bodyRunes'])->toBe([null, $rune('Greater Body Rune'), null, null, null])
+    expect($converted['data']['sections']['act-1']['items']['bodyRunes'])->toBe([null, $rune('Metadata/Items/SoulCores/RuneLifeGreater'), null, null, null])
         ->and($converted['report']['removed'])->toBe([['kind' => 'rune', 'name' => 'Gone Rune', 'phases' => ['Act I']]]);
 });
 
@@ -984,9 +988,9 @@ test('converting a build whose skill is gone does not take the support after it 
 
     expect(array_keys(array_diff_key($group, ['id' => 1, 'gems' => 1])))->toBe($kept);
 })->with([
-    'the skill gone' => [['SkillGemGone', 'SupportGemHeft'], ['main']],
-    'a support gone' => [['SkillGemArc', 'SupportGemGone'], ['source', 'main']],
-    'nothing gone' => [['SkillGemArc', 'SupportGemHeft'], ['source', 'main', 'mainSkill']],
+    'the skill gone' => [['SkillGemGone', 'Metadata/Items/Gem/SupportGemHeft'], ['main']],
+    'a support gone' => [['Metadata/Items/Gems/SkillGemArc', 'SupportGemGone'], ['source', 'main']],
+    'nothing gone' => [['Metadata/Items/Gems/SkillGemArc', 'Metadata/Items/Gem/SupportGemHeft'], ['source', 'main', 'mainSkill']],
 ]);
 
 test('an item is told without the lines of its unique it does not have', function () {
@@ -1004,8 +1008,8 @@ it('keeps a tree jewel whose option a Vaal modifier replaced, and leaves one of 
 
     expect($item === null ? null : array_column($item['uniqueMods'], 'id'))->toBe($ids);
 })->with([
-    'replaced' => [['20% less Damage', 'Whispers of Doom'], ['20% less Damage' => '(10-20)% less Damage'], ['UniqueMutatedVaalVivisectionPriceDamage']],
-    'its own' => [['20% less Damage', 'Whispers of Doom'], [], ['UniqueVivisectionPriceDamage1']],
+    'replaced' => [['20% less Damage', 'Whispers of Doom'], ['20% less Damage' => '(10-20)% less Damage'], ['UniqueMutatedVaalVivisectionPriceDamage', 'UniqueRandomKeystoneFromTable1']],
+    'its own' => [['20% less Damage', 'Whispers of Doom'], [], ['UniqueRandomKeystoneFromTable1', 'UniqueVivisectionPriceDamage1']],
     'an unknown keystone beside it' => [['20% less Damage', 'Not A Keystone'], ['20% less Damage' => '(10-20)% less Damage'], null],
 ]);
 
@@ -1058,7 +1062,7 @@ test('an imported skill keeps its minion, the build the monsters to pick from', 
 });
 
 it('keeps the main skill of the main one of two copies joined', function (array $own, array $granted, array $picked) {
-    $gems = [['type' => 'gem', 'id' => 'SkillGemExsanguinate']];
+    $gems = [['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemExsanguinate']];
     $joined = app(GrantedSkillPairs::class)->join([
         ['id' => 'own', 'gems' => $gems, ...$own],
         ['id' => 'granted', 'gems' => $gems, 'source' => ['type' => 'tree', 'node' => 26282], ...$granted],
@@ -1083,8 +1087,8 @@ function skillXml(string $skill, int $level = 20, string $attributes = '', strin
 /** The skills an import has, each as "skill level + supports @ where from [weapon sets]". */
 function importedSkills(string $skills): array
 {
-    return array_map(static fn (array $group): string => str_replace('SkillGem', '', $group['gems'][0]['id']).' '.$group['gems'][0]['level']
-        .implode('', array_map(static fn (array $gem): string => ' + '.str_replace('SupportGem', '', $gem['id']), array_slice($group['gems'], 1)))
+    return array_map(static fn (array $group): string => str_replace('SkillGem', '', basename($group['gems'][0]['id'])).' '.$group['gems'][0]['level']
+        .implode('', array_map(static fn (array $gem): string => ' + '.str_replace('SupportGem', '', basename($gem['id'])), array_slice($group['gems'], 1)))
         .(isset($group['source']) ? ' @ '.($group['source']['slot'] ?? $group['source']['node']) : '')
         .(isset($group['weaponSets']) ? ' ['.implode(',', $group['weaponSets']).']' : ''), groupsOfSkills($skills)['groups']);
 }
@@ -1152,10 +1156,11 @@ it('shows a line a unique\'s definition lacks with what its Catalyst adds, howev
     Item Level: 81
     Implicits: 0
     {tags:unveiled_mod,heart_unique_jewel_suffix,speed}{desecrated}{range:1}(1-2)% increased Movement Speed
-    {tags:elemental_damage,unveiled_mod,heart_unique_jewel_prefix,damage,elemental,lightning}{desecrated}{range:1}Gain (9-15)% of Damage as Extra Lightning Damage
     {tags:chaos_damage,unveiled_mod,heart_unique_jewel_prefix,damage,chaos}{desecrated}{range:0.5}Gain (7-13)% of Damage as Extra Chaos Damage
     {tags:unveiled_mod,heart_unique_jewel_suffix,attack,speed}{desecrated}{range:1}(2-3)% increased Attack Speed
     {tags:unveiled_mod,heart_unique_jewel_suffix,damage,critical}{desecrated}{range:0.833333}(6-12)% increased Critical Damage Bonus
+    {tags:caster_critical,unveiled_mod,heart_unique_jewel_suffix,caster,critical}{desecrated}{range:0.25}(4-8)% increased Critical Hit Chance for Spells
+    {tags:elemental_damage,unveiled_mod,heart_unique_jewel_prefix,damage,elemental,lightning}{desecrated}{range:1}Gain (9-15)% of Damage as Extra Lightning Damage
     TEXT;
 
     foreach (beltStatsTwice($jewel) as $stats) {
@@ -1195,7 +1200,7 @@ test('an import tells of a gem it does not know, and takes no other for the one 
 test('an imported skill without a gem is known by its name', function () {
     $groups = groupsOfSkills('<Skill enabled="true" source="Item:7:Empyrean Gnarl, Withered Wand" slot="Weapon 1"><Gem nameSpec="Elemental Discharge" skillId="TriggeredElementalDischargeOnConsumeIgnitePlayer" level="20" /><Gem gemId="Metadata/Items/Gems/SupportGemHeft" nameSpec="Heft" level="1" /></Skill>')['groups'];
 
-    expect(array_column($groups[0]['gems'], 'id'))->toBe(['SkillGemTriggeredElementalDischargeOnConsumeIgnite', 'SupportGemHeft']);
+    expect(array_column($groups[0]['gems'], 'id'))->toBe(['Metadata/Items/Gems/SkillGemTriggeredElementalDischargeOnConsumeIgnite', 'Metadata/Items/Gem/SupportGemHeft']);
 });
 
 it('reads an affix of a sanctified item past its range as the one the export names', function (bool $sanctified, array $expected) {
@@ -1204,7 +1209,7 @@ it('reads an affix of a sanctified item past its range as the one the export nam
 
     expect(array_map(static fn (array $stat): array => [$stat['modId'], $stat['values']], $stats))->toBe($expected)
         ->and($again)->toBe($stats)
-        ->and(app(PlanItemRules::class)->errors('ring1', ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Mnemonic Ring'], 'sanctified' => $sanctified, 'itemLevel' => 82, 'stats' => $stats]))->toBe([]);
+        ->and(app(PlanItemRules::class)->errors('ring1', ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Metadata/Items/Rings/FourRingB3'], 'sanctified' => $sanctified, 'itemLevel' => 82, 'stats' => $stats]))->toBe([]);
 })->with([
     'sanctified' => [true, [['IncreasedMana11', [138]]]],
     'not' => [false, [['IncreasedMana10', [138]]]],

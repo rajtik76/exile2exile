@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\BuildPlan;
+use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Rules\LiveGameEra;
 use App\Support\GameEra;
@@ -1667,24 +1668,59 @@ test('a Bejewelled base holds its one jewel, no more', function () {
     expect(BuildPlan::query()->latest('id')->first()->data['sections']['act-1']['items']['slots']['weapon1']['jewels'][0]['corrupted'])->toBeTrue();
 });
 
-test("an item names a row of its base's name, never one only a unique is on", function (string $row, bool $valid) {
-    Storage::disk('game-data')->put('resources/poe2/ggpk/items.json', (string) json_encode([
-        'Shrine Sceptre' => ['icon' => 'Sceptre.png', 'itemClass' => 'Sceptre', 'gearCategory' => 'Sceptre', 'baseVariants' => [
-            ['id' => 'FourSceptre6a', 'uniqueOnly' => false],
-            ['id' => 'FourSceptre6b', 'uniqueOnly' => false],
-            ['id' => 'FourSceptreUnique1', 'uniqueOnly' => true],
-        ]],
-    ]));
+test('an item is on a base of its name, never on one only a unique is on', function (string $base, bool $valid) {
+    $ids = ['Sceptres/FourSceptre6a', 'Sceptres/FourSceptre6b', 'Sceptres/FourSceptreUnique1'];
+    Storage::disk('game-data')->put('resources/poe2/ggpk/items.json', (string) json_encode(array_map(
+        static fn (string $id): array => ['name' => 'Shrine Sceptre', 'icon' => 'Sceptre.png', 'itemClass' => 'Sceptre', 'gearCategory' => 'Sceptre', 'baseVariants' => $ids, 'uniqueOnly' => str_ends_with($id, 'Unique1')],
+        array_combine($ids, $ids),
+    )));
+    $icons = new IconResolver;
 
-    $response = $this->post(route('planner.store'), planPayload([
-        'sections' => ['act-1' => ['items' => ['notes' => '', 'entries' => [], 'slots' => [
-            'weapon1' => ['base' => ['type' => 'base', 'id' => 'Shrine Sceptre'], 'baseVariant' => $row],
-        ]]]],
-    ]));
-
-    $valid ? $response->assertValid() : $response->assertInvalid(['sections.act-1.items.slots.weapon1']);
+    expect($icons->isBaseType($base))->toBe($valid)
+        ->and($icons->resolveReference('base', $base) !== null)->toBe($valid);
 })->with([
-    'a row of its own' => ['FourSceptre6b', true],
-    'a unique\'s row' => ['FourSceptreUnique1', false],
-    'no such row' => ['FourSceptre9z', false],
+    'one of its own' => ['Sceptres/FourSceptre6b', true],
+    'a unique\'s' => ['Sceptres/FourSceptreUnique1', false],
+    'none' => ['Sceptres/FourSceptre9z', false],
 ]);
+
+test('a draft of an older version comes back by the ids of the game', function () {
+    Storage::disk('game-data')->put('resources/poe2/ggpk/items.json', (string) json_encode([
+        'Rings/A' => ['name' => 'Two-Stone Ring', 'itemClass' => 'Ring', 'gearCategory' => 'Ring', 'baseVariants' => ['Rings/A', 'Rings/B']],
+        'Rings/B' => ['name' => 'Two-Stone Ring', 'itemClass' => 'Ring', 'gearCategory' => 'Ring', 'baseVariants' => ['Rings/A', 'Rings/B']],
+        'The Immortan' => ['name' => 'The Road Warrior', 'rarity' => 'unique', 'category' => 'Body Armour'],
+    ]));
+    Storage::disk('game-data')->put('resources/poe2/ggpk/uniques.json', (string) json_encode([['id' => 'The Immortan', 'name' => 'The Road Warrior']]));
+    Storage::disk('game-data')->put('resources/poe2/ggpk/runes.json', (string) json_encode(['Runes/Fire' => ['name' => 'Desert Rune', 'levelRequirement' => null, 'effects' => [], 'bonded' => []]]));
+    Storage::disk('game-data')->put('resources/poe2/ggpk/gems.json', (string) json_encode(['Gems/SkillGemArc' => ['name' => 'Arc', 'kind' => 'active']]));
+
+    $plan = $this->postJson(route('planner.drafts.upgrade'), ['schemaVersion' => 8, 'plan' => [
+        'mode' => 'single',
+        'description' => 'Wear {{unique:The Road Warrior|The Road Warrior}} with {{gem:SkillGemArc|Arc}}',
+        'sections' => ['single' => [
+            'items' => [
+                'slots' => [
+                    'ring1' => ['base' => ['type' => 'base', 'id' => 'Two-Stone Ring'], 'baseVariant' => 'B'],
+                    'ring2' => ['base' => ['type' => 'base', 'id' => 'Two-Stone Ring'], 'baseVariant' => null],
+                    'amulet' => ['base' => ['type' => 'base', 'id' => 'Gone Amulet']],
+                    'body' => ['base' => ['type' => 'unique', 'id' => 'The Road Warrior'], 'sockets' => [['type' => 'rune', 'id' => 'Desert Rune'], null], 'grantedLevels' => ['SkillGemArc' => 9]],
+                ],
+                'bodyRunes' => [['type' => 'rune', 'id' => 'Desert Rune']],
+            ],
+            'gems' => ['groups' => [['id' => 'g', 'gems' => [['type' => 'gem', 'id' => 'SkillGemArc']]]]],
+            'tree' => ['allocation' => ['jewels' => [7 => ['name' => 'X', 'rarity' => 'RARE', 'baseType' => 'Two-Stone Ring', 'mods' => []]]]],
+        ]],
+    ]])->assertOk()->json('plan');
+    ['items' => $items, 'gems' => $gems, 'tree' => $tree] = $plan['sections']['single'];
+
+    expect(array_map(static fn (array $item): string => $item['base']['id'], $items['slots']))->toEqual(['body' => 'The Immortan', 'amulet' => 'Gone Amulet', 'ring1' => 'Rings/B', 'ring2' => 'Rings/A'])
+        ->and($items['slots']['ring1'])->not->toHaveKey('baseVariant')
+        ->and($items['slots']['body']['sockets'])->toBe([['type' => 'rune', 'id' => 'Runes/Fire'], null])
+        ->and($items['slots']['body']['grantedLevels'])->toBe(['Gems/SkillGemArc' => 9])
+        ->and($items['bodyRunes'][0]['id'])->toBe('Runes/Fire')
+        ->and($gems['groups'][0]['gems'][0]['id'])->toBe('Gems/SkillGemArc')
+        ->and($tree['allocation']['jewels'][7]['base'])->toBe('Rings/A')
+        ->and($plan['description'])->toBe('Wear {{unique:The Immortan|The Road Warrior}} with {{gem:Gems/SkillGemArc|Arc}}')
+        // What already goes by ids stays as it is.
+        ->and($this->postJson(route('planner.drafts.upgrade'), ['schemaVersion' => 8, 'plan' => $plan])->json('plan'))->toBe($plan);
+});

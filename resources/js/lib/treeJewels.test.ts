@@ -74,6 +74,7 @@ const GRAND_SPECTRUM = {
     id: 'Grand Spectrum',
     name: 'Grand Spectrum',
     baseType: 'Ruby',
+    baseId: 'Ruby',
     item: itemOf('Ruby'),
     baseItems: { Ruby: itemOf('Ruby'), Emerald: itemOf('Emerald') },
     definition: {
@@ -153,6 +154,7 @@ test('a jewel on a base shows its text lines, its own name and its art, and keep
     expect(treeJewel(item, map, {}, texts)).toEqual({
         name: 'Dread Shine',
         rarity: 'RARE',
+        base: 'Ruby',
         baseType: 'Ruby',
         mods: ['7% increased Armour', '5% increased Damage'],
         icon: '/icons/poe2/Ruby.png',
@@ -207,8 +209,8 @@ test('a unique jewel is on the base its option puts it on', () => {
             map,
             {},
             texts,
-        )?.baseType,
-    ).toBe('Emerald');
+        ),
+    ).toMatchObject({ base: 'Emerald', baseType: 'Emerald' });
 });
 
 test('an item whose data has not loaded is not made a jewel', () => {

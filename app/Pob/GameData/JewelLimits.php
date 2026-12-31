@@ -13,7 +13,7 @@ namespace App\Pob\GameData;
 final readonly class JewelLimits
 {
     /** The base of the Historic jewels, and of them alone. */
-    private const string HISTORIC_BASE = 'Timeless Jewel';
+    private const string HISTORIC_BASE = 'Metadata/Items/Jewels/JewelTimeless';
 
     /** What the Historic jewels count as together: "You can only have one Historic Jewel socketed." */
     private const string HISTORIC = 'Historic';
@@ -21,7 +21,7 @@ final readonly class JewelLimits
     public function __construct(private ItemCatalog $items) {}
 
     /**
-     * The limit of a unique jewel by its shown name and its base; `group` is what counts
+     * The limit of a unique jewel by its id and its base's; `group` is what counts
      * towards it together. Null for a jewel without one.
      *
      * @return JewelLimit|null

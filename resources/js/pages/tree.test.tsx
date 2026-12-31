@@ -104,6 +104,7 @@ test('a saved jewel is opened with the data it names and its edit goes back to t
                     700: {
                         name: 'Ruby',
                         rarity: 'MAGIC',
+                        base: 'Ruby',
                         baseType: 'Ruby',
                         mods: [],
                         item: {

@@ -27,6 +27,7 @@ import {
     treeDraftKeyFor,
 } from '@/lib/treeDraft';
 import type { TreeDraft } from '@/lib/treeDraft';
+import { jewelReplacer, namedJewels, upgradedJewels } from '@/lib/upgradeDraft';
 import shared from '@/routes/shared';
 import type { PlannedTree, TreeSnapshot } from '@/types/tree';
 
@@ -350,6 +351,25 @@ export function usePlannerState(
             restore(draft);
         }
     }
+
+    // A draft from before bases had ids: its jewels get theirs from the server.
+    useEffect(() => {
+        const named = namedJewels(allocation?.jewels);
+
+        if (named.length === 0) {
+            return;
+        }
+
+        void upgradedJewels(named).then((jewels) => {
+            if (jewels) {
+                const replace = jewelReplacer(named, jewels);
+
+                setAllocation(replace);
+                // The saved copy too: the author changed nothing.
+                setLastSaved(replace);
+            }
+        });
+    }, [allocation?.jewels]);
 
     // Autosave every change. A tree with nothing on it, or exactly its saved copy,
     // leaves no draft behind.

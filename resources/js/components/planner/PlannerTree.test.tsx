@@ -224,6 +224,7 @@ const jewelReferences: ReferenceMap = {
 const madeRuby = {
     name: 'Ruby',
     rarity: 'MAGIC',
+    base: 'Ruby',
     baseType: 'Ruby',
     mods: [],
     item: {
@@ -341,10 +342,16 @@ test('the Crystalline Phylactery offers basic jewels alone', async () => {
                 new Response(
                     JSON.stringify({
                         results: ['Ruby', 'Time-Lost Ruby'].map((name) =>
-                            baseReference(name, {
-                                itemClass: 'Jewel',
-                                inventoryType: 'passivejewels',
-                            }),
+                            baseReference(
+                                name,
+                                {
+                                    itemClass: 'Jewel',
+                                    inventoryType: 'passivejewels',
+                                },
+                                name === 'Ruby'
+                                    ? 'Metadata/Items/Jewels/JewelStr'
+                                    : 'Metadata/Items/Jewels/JewelRadiusStr',
+                            ),
                         ),
                     }),
                 ),

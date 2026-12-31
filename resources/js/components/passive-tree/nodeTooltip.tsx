@@ -1,5 +1,7 @@
-import { buildTooltip } from '@poe2-toolkit/tooltip-core';
-import type { TooltipData } from '@poe2-toolkit/tooltip-core';
+import type {
+    PassiveTooltipInput,
+    TooltipData,
+} from '@poe2-toolkit/tooltip-core';
 import { TooltipView } from '@poe2-toolkit/tooltip-react';
 import type { TooltipPin } from '@poe2-toolkit/tooltip-react';
 import type {
@@ -18,6 +20,7 @@ import { SocketIcon } from '@/components/build/ItemDisplay';
 import { ModLines, SpriteIcon } from '@/components/build/tooltip';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useElementSize } from '@/hooks/use-element-size';
+import { drawTooltip } from '@/lib/drawTooltip';
 import type { ReferenceSprite } from '@/lib/planReferences';
 import { tooltipArtUrl } from '@/lib/tooltipData';
 import { atlasSprite } from '@/lib/tree-atlases';
@@ -187,6 +190,11 @@ export interface NodeTooltipAction {
     onAction: () => void;
 }
 
+/** A passive or a quest reward as tooltip-core draws one. */
+export type PassiveInput = {
+    kind: 'node' | 'questReward';
+} & PassiveTooltipInput;
+
 /**
  * A passive node's tooltip as tooltip-core builds it and tooltip-react draws it,
  * with the planner's own parts below (a socketed jewel, a picker, the tap
@@ -196,7 +204,7 @@ export interface NodeTooltipAction {
  * still works when `tooltips.json` is missing.
  */
 export function NodeTooltip({
-    node,
+    passive,
     tooltipData,
     pointer,
     stage,
@@ -208,8 +216,8 @@ export function NodeTooltip({
     tapped = false,
     action,
 }: {
-    /** The node as the build shows it (tree-core's `shownNode`), or a quest reward. */
-    node: TreeNode | QuestPassive;
+    /** The passive by its skill id, or a quest reward, with its tree and the build that shows it. */
+    passive: PassiveInput;
     tooltipData: TooltipData | null;
     pointer: { x: number; y: number };
     stage: HTMLElement | null;
@@ -230,17 +238,18 @@ export function NodeTooltip({
     const tip = useElementSize(tipRef);
     const width = stage?.clientWidth ?? 0;
     const height = stage?.clientHeight ?? 0;
+    const { kind, id, tree, allocation } = passive;
+    // By its parts: the caller makes the input anew with every move of the pointer.
     const tooltip = useMemo(
         () =>
             tooltipData
-                ? buildTooltip(
-                      'reward' in node
-                          ? { kind: 'questReward', ...node }
-                          : { kind: 'node', node },
+                ? drawTooltip(
+                      { kind, id, tree, allocation },
                       tooltipData,
+                      `passive ${id}`,
                   )
                 : null,
-        [node, tooltipData],
+        [kind, id, tree, allocation, tooltipData],
     );
 
     const { left, top } = placeTooltip({
@@ -429,7 +438,7 @@ export function JewelDetails({
 }
 
 /** A jewel known by its text: its art, name, base and modifiers. */
-function JewelText({ jewel }: { jewel: JewelInfo }) {
+function JewelText({ jewel }: { jewel: TreeJewel }) {
     return (
         <div className="mt-1.5 text-center">
             {jewel.icon && (

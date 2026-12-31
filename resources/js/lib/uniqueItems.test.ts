@@ -117,7 +117,9 @@ test('gloves worn as Fists of Stone have their transformed mods', () => {
         uniqueMods: [{ id: 'HandWrapsSpeed', values: [7] }],
     };
 
-    expect(transformedBases(CARESS)).toEqual(['Fists of Stone']);
+    expect(transformedBases(CARESS)).toEqual([
+        { id: 'Fists of Stone', name: 'Fists of Stone' },
+    ]);
     expect(transformedBases(FIXED)).toEqual([]);
     expect(wornDefinition(worn, data)).toMatchObject({
         base: 'Fists of Stone',

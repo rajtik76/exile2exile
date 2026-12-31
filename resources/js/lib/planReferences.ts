@@ -21,6 +21,7 @@ import type {
 import type { DollItem } from '@poe2-toolkit/paperdoll-core';
 import type { DollAugment } from '@poe2-toolkit/paperdoll-scene';
 import type {
+    PassiveTooltipInput,
     TooltipAugment,
     TooltipGemRequirement,
     TooltipItem,
@@ -94,6 +95,10 @@ export interface PlanReference {
      * unique tooltip. Absent for anything that isn't a unique, or an unsynced one.
      */
     baseType?: string | null;
+    /** The id of that base. */
+    baseId?: string | null;
+    /** The bases of a base's name an item can be on, where there are more, each by what it has of its own. */
+    variants?: { id: string; label: string }[];
     /** Whether a weapon base/unique is two-handed (fills the off-hand). */
     twoHanded?: boolean;
     /**
@@ -105,8 +110,10 @@ export interface PlanReference {
     skill?: number;
     /** A node the tree has no place for (a hidden Sinister Jewel Socket), so its tooltip shows no map. */
     offTree?: boolean;
-    /** A notable, a keystone or a jewel socket as tooltip-core draws its tooltip. Absent for anything else. */
+    /** A notable or a keystone as the server gives it alone, without its tree. Absent for anything else. */
     node?: TooltipNode;
+    /** A passive of the tree the page has, with the build that shows it: a notable, a keystone, a jewel socket. */
+    passive?: PassiveTooltipInput;
     /**
      * What tooltip-core draws a gem's tooltip from: the gem-extractor's own entries, the
      * gem without the fields the server leaves out. Absent for anything else.
@@ -218,6 +225,19 @@ export interface ReferenceSprite {
 
 /** Resolved references keyed by "type:id". */
 export type ReferenceMap = Record<string, PlanReference>;
+
+/** What tooltip-core draws a passive's reference from; null for any other. */
+export function passiveInput({
+    node,
+    passive,
+}: PlanReference): PassiveTooltipInput | null {
+    return (
+        passive ??
+        (node
+            ? { id: node.skill, tree: { nodes: { [node.skill]: node } } }
+            : null)
+    );
+}
 
 export function refKey(type: string, id: string): string {
     return `${type}:${id}`;

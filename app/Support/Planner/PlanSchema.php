@@ -30,7 +30,7 @@ final class PlanSchema
      * Current JSON schema version. Bump this (and add a step to {@see PlanUpgrades}) on any
      * change to the stored shape.
      */
-    public const int CURRENT_VERSION = 8;
+    public const int CURRENT_VERSION = 9;
 
     /** The version of a browser's draft written before drafts said theirs. */
     public const int FIRST_DRAFT_VERSION = 7;

@@ -24,14 +24,13 @@
         "unique": "Loreweave",
         "base": "Ornate Ringmail",
         "explicits": [
-            { "text": "Adds (1-4) to (8-12) Physical Damage to Attacks" },
-            { "text": "+(2-5)% to Quality of all Skills" },
-            { "text": "+(200-300) to Accuracy Rating" },
-            { "text": "+(20-30) to maximum Mana" },
-            { "text": "(6-15)% increased Rarity of Items found" },
-            { "text": "(7-10)% increased Cast Speed" },
-            { "text": "Your Maximum Resistances are (75-80)%" },
-            { "text": "Random 3 Unique Ring Modifiers" }
+            { "id": "UniqueAddedPhysicalDamage1" },
+            { "id": "UniqueAdditionalGemQuality1" },
+            { "id": "UniqueIncreasedAccuracy1" },
+            { "id": "UniqueIncreasedMana2" },
+            { "id": "UniqueItemFoundRarityIncrease6" },
+            { "id": "UniqueIncreasedCastSpeed2" },
+            { "id": "UniqueMaximumResistancesOverride1" }
         ]
     },
     "Requiem": {

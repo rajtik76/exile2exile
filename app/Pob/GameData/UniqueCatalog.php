@@ -19,27 +19,31 @@ use App\Pob\Uniques\PobUniqueStore;
  * from the game's data itself ({@see VariableJewels}).
  *
  * Both name a unique as they please, some by the name the game shows and some by its
- * internal one (PoB's Kingsguard is the game's The Biting Gale). A definition is keyed by
- * item-extractor's unique list (`uniques.json`: the shown name, beside its `internalName`),
- * the key the GGPK data and poe2-toolkit address a unique by.
+ * id (PoB's Kingsguard is the game's The Biting Gale), and its bases by their names. A
+ * definition is keyed by the game's id of the unique (`uniques.json`) and has its bases by
+ * theirs, as the GGPK data and poe2-toolkit address them.
  */
 final class UniqueCatalog
 {
-    private const string AFFINITY_MOD = '/^UniqueConquerorJewel\w+Affinity\d+$/';
-
-    private const string AFFINITY_LINE = 'Grants ';
-
     /** The affinity not every Pale Sovereign's Demand has. */
-    private const string OPTIONAL_AFFINITY = 'Greater ';
+    private const string OPTIONAL_AFFINITY = 'UniqueConquerorJewelGreaterAffinity1';
+
+    /**
+     * The lines Path of Building has as text of which the game has a mod: of those worded so
+     * the one no other unique has.
+     */
+    private const array TEXT_MODS = [
+        'Thunderstep' => ['+(10-15) to Dexterity' => 'UniqueDexterity50'],
+    ];
 
     /** @var array<string, array<string, mixed>>|null */
     private ?array $definitions = null;
 
-    /** @var array<string, array<string, mixed>|null> the definitions {@see VariableJewels} built, by name */
+    /** @var array<string, array<string, mixed>|null> the definitions {@see VariableJewels} built, by id */
     private array $variable = [];
 
-    /** @var array<string, string>|null internal or shown name => shown name */
-    private ?array $shownNames = null;
+    /** @var array<string, string>|null shown name or id => id */
+    private ?array $ids = null;
 
     public function __construct(
         private readonly ?PobUniqueStore $store = null,
@@ -54,7 +58,7 @@ final class UniqueCatalog
 
     /**
      * Every definition but those of {@see VariableJewels}, which {@see find()} alone gives,
-     * keyed by the unique's shown name. Read straight from the stores
+     * keyed by the unique's id. Read straight from the stores
      * rather than through {@see GameDataStore::remembered()}: the PoB sync moves on its own
      * daily cadence, unrelated to the GGPK data version that cache is keyed by.
      *
@@ -78,7 +82,7 @@ final class UniqueCatalog
                     continue;
                 }
 
-                $key = $this->shownName($unique['unique']);
+                $key = $this->idOf($unique['unique']);
                 $definitions[$key] = $this->definition($key, $unique);
             }
         }
@@ -101,7 +105,16 @@ final class UniqueCatalog
      */
     public function find(string $key): ?array
     {
-        return $this->definitions()[$key] ?? $this->variable[$key] ??= $this->variableJewels?->find($key);
+        if (isset($this->definitions()[$key])) {
+            return $this->definitions()[$key];
+        }
+
+        if (! array_key_exists($key, $this->variable)) {
+            $jewel = $this->variableJewels?->find($key);
+            $this->variable[$key] = $jewel === null ? null : $this->onBases($jewel);
+        }
+
+        return $this->variable[$key];
     }
 
     /**
@@ -120,49 +133,100 @@ final class UniqueCatalog
     }
 
     /**
-     * A unique's "Grants Skill: ..." lines (Path of Building writes the skill its base's row
-     * grants as text) as that row of its base (item-extractor's `baseVariants`): the row on
-     * the definition for a line every option has, on the options for a line that comes with
-     * them (Guiding Palm's Purity of Ice on a Shrine Sceptre's FourSceptre6b). A skill its
-     * base's first row grants needs no row; a skill no row grants stays a text line.
+     * A definition with its bases by their ids: of several of one name the one Path of
+     * Building says itself (`baseId`), else the one whose implicits are the unique's (Berek's
+     * Grip's Two-Stone Ring), else the first. Its bases' choice has their ids for options.
+     *
+     * @param  array<string, mixed>  $unique
+     * @return array<string, mixed>
+     */
+    private function onBases(array $unique): array
+    {
+        $implicits = array_values(array_filter(array_column($unique['implicits'] ?? [], 'id'), is_string(...)));
+        $unique['base'] = $this->baseOf((string) $unique['base'], $unique['baseId'] ?? null, $implicits);
+        $renamed = [];
+
+        foreach ($unique['choices'] ?? [] as $c => $choice) {
+            foreach ($choice['options'] as $o => $option) {
+                if (! is_string($option['base'] ?? null)) {
+                    continue;
+                }
+
+                $base = $this->baseOf($option['base'], null, []);
+                $unique['choices'][$c]['options'][$o]['base'] = $base;
+
+                if ($option['id'] === $option['base']) {
+                    $unique['choices'][$c]['options'][$o]['id'] = $base;
+                    $renamed[$choice['id']][$option['id']] = $base;
+                }
+            }
+        }
+
+        foreach ($renamed === [] ? [] : ['implicits', 'explicits'] as $kind) {
+            foreach ($unique[$kind] ?? [] as $l => $line) {
+                foreach (array_intersect_key($line['when'] ?? [], $renamed) as $choice => $options) {
+                    $unique[$kind][$l]['when'][$choice] = array_map(static fn (string $id): string => $renamed[$choice][$id] ?? $id, $options);
+                }
+            }
+        }
+
+        return $unique;
+    }
+
+    /**
+     * @param  list<string>  $implicits
+     */
+    private function baseOf(string $name, ?string $id, array $implicits): string
+    {
+        $bases = $this->items?->basesNamed($name) ?? [];
+
+        if ($id !== null && in_array($id, $bases, true)) {
+            return $id;
+        }
+
+        return array_find($bases, fn (string $base): bool => $implicits !== [] && array_diff($this->items?->tooltipItem($base)['implicits'] ?? [], $implicits) === [] && ($this->items?->tooltipItem($base)['implicits'] ?? []) !== [])
+            ?? $bases[0]
+            ?? $name;
+    }
+
+    /**
+     * A unique's "Grants Skill: ..." lines (Path of Building writes the skill its base grants
+     * as text) as the base of its name that grants the skill: the definition's base for a
+     * line every option has, the option's for a line that comes with it (Guiding Palm's
+     * Purity of Ice on FourSceptre6b). A skill no such base grants stays a text line.
      *
      * @param  array<string, mixed>  $unique
      * @param  list<array<string, mixed>>  $implicits
      * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>}
      */
-    private function withSkillRows(array $unique, array $implicits): array
+    private function withSkillBases(array $unique, array $implicits): array
     {
-        $item = $this->items?->tooltipItem((string) $unique['base']);
-        $rows = is_array($item['baseVariants'] ?? null) ? $item['baseVariants'] : [];
-        $first = array_column($item['grantedSkills'] ?? [], 'name');
+        $own = (string) $unique['base'];
+        $bases = array_values(array_unique([$own, ...$this->items?->tooltipItem($own)['baseVariants'] ?? []]));
         $kept = [];
 
         foreach ($implicits as $line) {
             $skill = is_string($line['text'] ?? null) && preg_match('/^Grants Skill: (?:Level \S+ )?(.+)$/', $line['text'], $match) === 1 ? $match[1] : null;
-            $row = array_find($rows, fn ($candidate) => in_array($skill, array_column($candidate['grantedSkills'] ?? [], 'name'), true));
+            $base = $skill === null ? null : array_find($bases, fn (string $id): bool => in_array($skill, array_column($this->items?->tooltipItem($id)['grantedSkills'] ?? [], 'name'), true));
 
-            if ($skill === null || ($row === null && ! in_array($skill, $first, true))) {
+            if ($base === null) {
                 $kept[] = $line;
 
                 continue;
             }
 
-            // The base's first row is the base itself: no row to name.
-            $id = $row !== null && $row !== $rows[0] ? (string) $row['id'] : null;
             $when = is_array($line['when'] ?? null) ? $line['when'] : [];
 
             if ($when === []) {
-                if ($id !== null) {
-                    $unique['baseVariant'] = $id;
-                }
+                $unique['base'] = $base;
 
                 continue;
             }
 
             foreach ($unique['choices'] ?? [] as $c => $choice) {
                 foreach ($choice['options'] as $o => $option) {
-                    if (in_array((string) $option['id'], $when[$choice['id']] ?? [], true) && $id !== null) {
-                        $unique['choices'][$c]['options'][$o]['baseVariant'] = $id;
+                    if ($base !== $own && in_array((string) $option['id'], $when[$choice['id']] ?? [], true)) {
+                        $unique['choices'][$c]['options'][$o]['base'] = $base;
                     }
                 }
             }
@@ -351,29 +415,54 @@ final class UniqueCatalog
     }
 
     /**
-     * The name the game shows for a unique named either way; the name itself when the
-     * unique list has neither (a unique the list lacks).
+     * The id of a unique by the name the game shows, by Path of Building's spelling of it or
+     * by the id itself; what was given where the unique list has neither.
      */
-    public function shownName(string $name): string
+    public function idOf(string $name): string
     {
-        if ($this->shownNames === null) {
-            $this->shownNames = [];
-
+        if ($this->ids === null) {
+            $this->ids = [];
             $list = $this->data?->load('ggpk/uniques.json') ?? [];
 
-            // A shown name is always its own unique's; an internal name only where no unique
-            // shows that name.
+            // A shown name is always its own unique's; an id only where no unique shows that name.
             foreach ($list as $unique) {
-                $this->shownNames[(string) $unique['name']] = (string) $unique['name'];
+                $this->ids[(string) $unique['name']] = (string) ($unique['id'] ?? $unique['name']);
             }
 
             foreach ($list as $unique) {
-                $this->shownNames[(string) ($unique['internalName'] ?? $unique['name'])] ??= (string) $unique['name'];
-                $this->shownNames[PobName::of((string) $unique['name'])] ??= (string) $unique['name'];
+                $id = (string) ($unique['id'] ?? $unique['name']);
+                $this->ids[$id] ??= $id;
+                $this->ids[PobName::of((string) $unique['name'])] ??= $id;
             }
         }
 
-        return $this->shownNames[$name] ?? $name;
+        return $this->ids[$name] ?? $name;
+    }
+
+    /** The name the game shows of a unique, the id itself for one it lacks. */
+    public function name(string $id): string
+    {
+        return $this->items?->name($id) ?? $id;
+    }
+
+    /**
+     * The base of the unique at the options picked: that of an option which has one of its
+     * own (Guiding Palm of Ice), else its definition's.
+     *
+     * @param  array<array-key, mixed>  $picks
+     */
+    public function baseAt(string $key, array $picks): ?string
+    {
+        foreach ($this->find($key)['choices'] ?? [] as $choice) {
+            $pick = $picks[$choice['id']] ?? $choice['options'][0]['id'] ?? null;
+            $base = array_find($choice['options'], static fn (array $option): bool => $option['id'] === $pick)['base'] ?? null;
+
+            if (is_string($base)) {
+                return $base;
+            }
+        }
+
+        return $this->baseType($key);
     }
 
     /**
@@ -386,6 +475,7 @@ final class UniqueCatalog
      */
     private function definition(string $key, array $unique): array
     {
+        $unique = $this->onBases($unique);
         $baseImplicits = ($unique['baseImplicits'] ?? false) === true ? $this->baseImplicits($unique) : [];
         $ownImplicits = is_array($unique['implicits'] ?? null) ? array_values(array_filter($unique['implicits'], is_array(...))) : [];
         $ownIds = array_column($ownImplicits, 'id');
@@ -394,16 +484,22 @@ final class UniqueCatalog
             ...$ownImplicits,
         ];
         unset($unique['baseImplicits'], $unique['implicits']);
-        [$unique, $implicits] = $this->withSkillRows($unique, $implicits);
+        [$unique, $implicits] = $this->withSkillBases($unique, $implicits);
         $explicits = is_array($unique['explicits'] ?? null) ? array_values(array_filter($unique['explicits'], is_array(...))) : [];
+        $explicits = array_map(function (array $line) use ($key): array {
+            $id = self::TEXT_MODS[$key][$line['text'] ?? ''] ?? null;
+
+            return $id === null || ($this->mods?->mods([$id]) ?? []) === [] ? $line : ['id' => $id] + array_diff_key($line, ['text' => true]);
+        }, $explicits);
+        unset($unique['baseId']);
         $unique['sockets'] ??= self::writtenSockets($explicits);
         $granted = $this->modSkills([...$implicits, ...$explicits]);
         $implicits = $this->skillLines($implicits, $granted);
-        $unique['explicits'] = self::affinityLines($this->skillLines($explicits, $granted), $unique['choices'] ?? []);
+        $unique['explicits'] = $this->skillLines($explicits, $granted);
         $unique['choices'] = self::withOptionalAffinity($unique['explicits'], $unique['choices'] ?? []);
         $unique = $this->withArtVariants($key, $unique);
         $unique = $this->pickedRolls?->of($key, $unique) ?? $unique;
-        $unique = $this->variableJewels?->withDesecrations($key, $unique) ?? $unique;
+        $unique = $this->variableJewels?->withDrawnMods($key, $unique) ?? $unique;
 
         return array_filter(
             [...$unique, 'unique' => $key, 'implicits' => $implicits],
@@ -422,37 +518,11 @@ final class UniqueCatalog
      */
     private static function withOptionalAffinity(array $lines, array $choices): array
     {
-        $line = array_find($lines, static fn (array $line): bool => str_starts_with($line['text'] ?? '', self::AFFINITY_LINE.self::OPTIONAL_AFFINITY));
+        $line = array_find($lines, static fn (array $line): bool => ($line['id'] ?? null) === self::OPTIONAL_AFFINITY);
 
         return array_map(static fn (array $choice): array => isset($line['when'][$choice['id']])
             ? ['options' => [['id' => 'None', 'label' => 'None'], ...$choice['options']]] + $choice
             : $choice, $choices);
-    }
-
-    /**
-     * The lines of a mod whose roll picks an affinity (Pale Sovereign's Demand) as the game
-     * writes them, by the affinity's name: the mod's own line has its number ("Grants 17"),
-     * the option that brings it has the name.
-     *
-     * @param  list<array<string, mixed>>  $lines
-     * @param  list<array{id: string, options: list<array{id: string, label: string}>}>  $choices
-     * @return list<array<string, mixed>>
-     */
-    private static function affinityLines(array $lines, array $choices): array
-    {
-        $labels = array_map(
-            static fn (array $choice): array => array_column($choice['options'], 'label', 'id'),
-            array_column($choices, null, 'id'),
-        );
-
-        return array_map(static function (array $line) use ($labels): array {
-            $choice = array_key_first($line['when'] ?? []);
-            $label = $labels[$choice][$line['when'][$choice][0] ?? ''] ?? null;
-
-            return $label !== null && preg_match(self::AFFINITY_MOD, (string) ($line['id'] ?? '')) === 1
-                ? ['text' => self::AFFINITY_LINE.$label, 'when' => $line['when']]
-                : $line;
-        }, $lines);
     }
 
     /**

@@ -63,7 +63,7 @@ test('the Parry gems the item bases grant are offered, each told apart by its la
     $parries = collect(getJson(route('planner.references', ['q' => 'parry', 'type' => 'gem', 'gemKind' => 'skill']))->assertOk()->json('results'))
         ->where('name', 'Parry');
 
-    expect($parries->pluck('id')->all())->toContain('SkillGemParry', 'SkillGemParrySword', 'SkillGemParryDagger', 'SkillGemParrySwordTwoHand')
+    expect($parries->pluck('id')->all())->toContain('Metadata/Items/Gem/SkillGemParry', 'Metadata/Items/Gem/SkillGemParrySword', 'Metadata/Items/Gem/SkillGemParryDagger', 'Metadata/Items/Gem/SkillGemParrySwordTwoHand')
         ->and($parries->pluck('variant')->filter()->unique())->toHaveCount($parries->count());
 });
 
@@ -298,7 +298,7 @@ test('a slot picker lists only base and unique items of the slot categories', fu
 
 test('the mod search returns the affix tier ladders a base can roll', function () {
     // A body armour rolls "+# to maximum Life" as a prefix, with many tiers.
-    $results = getJson(route('planner.mods', ['base' => 'Rusted Cuirass', 'q' => 'life']))
+    $results = getJson(route('planner.mods', ['base' => 'Metadata/Items/Armours/BodyArmours/FourBodyStr1', 'q' => 'life']))
         ->assertOk()
         ->assertJsonStructure(['results' => [['group', 'type', 'label', 'tiers' => [['id', 'tier', 'level', 'stats', 'rolls']]]]])
         ->json('results');
@@ -314,8 +314,8 @@ test('the mod search returns the affix tier ladders a base can roll', function (
 
 test('the mod search filters to what the base can roll', function () {
     // A wand cannot roll body-armour-only mods; its list differs from a chest's.
-    $wandLabels = collect(getJson(route('planner.mods', ['base' => 'Withered Wand']))->json('results'))->pluck('label');
-    $chestLabels = collect(getJson(route('planner.mods', ['base' => 'Rusted Cuirass']))->json('results'))->pluck('label');
+    $wandLabels = collect(getJson(route('planner.mods', ['base' => 'Metadata/Items/Weapons/OneHandWeapons/Wands/FourWand1']))->json('results'))->pluck('label');
+    $chestLabels = collect(getJson(route('planner.mods', ['base' => 'Metadata/Items/Armours/BodyArmours/FourBodyStr1']))->json('results'))->pluck('label');
 
     expect($wandLabels)->not->toBeEmpty()
         ->and($chestLabels)->not->toBeEmpty()
@@ -323,14 +323,14 @@ test('the mod search filters to what the base can roll', function () {
 });
 
 test('the mod search lets in the mods a socketed rune tags the item for, and desecration on a rare without one', function () {
-    $search = fn (array $query): Collection => collect(getJson(route('planner.mods', ['base' => 'Rusted Cuirass', ...$query]))->assertOk()->json('results'))
+    $search = fn (array $query): Collection => collect(getJson(route('planner.mods', ['base' => 'Metadata/Items/Armours/BodyArmours/FourBodyStr1', ...$query]))->assertOk()->json('results'))
         ->flatMap(fn (array $group): array => $group['tiers']);
     $desecrated = fn (Collection $tiers): bool => $tiers->contains('desecrated', true);
     $desecratedId = $search(['rarity' => 'rare'])->firstWhere('desecrated', true)['id'];
 
     // Medved's Tending gives a body armour the soul tag the Soul Influence mods roll on.
     expect($search([])->pluck('id'))->not->toContain('SoulInfluenceIncreasedLifeAndMana')
-        ->and($search(['runes' => "Medved's Tending"])->pluck('id'))->toContain('SoulInfluenceIncreasedLifeAndMana')
+        ->and($search(['runes' => 'Metadata/Items/SoulCores/RuneWarpingSoulInfluence'])->pluck('id'))->toContain('SoulInfluenceIncreasedLifeAndMana')
         ->and($desecrated($search(['rarity' => 'rare'])))->toBeTrue()
         ->and($desecrated($search(['rarity' => 'magic'])))->toBeFalse()
         ->and($desecrated($search(['rarity' => 'rare', 'mods' => $desecratedId])))->toBeFalse()
@@ -381,7 +381,7 @@ test('the item type returns both bases and uniques of a slot category', function
 test('resolve turns tokens into live reference data keyed by type:id', function () {
     $response = postJson(route('planner.references.resolve'), [
         'refs' => [
-            ['type' => 'gem', 'id' => 'SkillGemIceNova'],
+            ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemIceNova'],
             ['type' => 'unique', 'id' => 'Bramblejack'],
             ['type' => 'gem', 'id' => 'DoesNotExist'],
         ],
@@ -389,10 +389,10 @@ test('resolve turns tokens into live reference data keyed by type:id', function 
 
     $references = $response->json('references');
 
-    expect($references)->toHaveKey('gem:SkillGemIceNova')
+    expect($references)->toHaveKey('gem:Metadata/Items/Gems/SkillGemIceNova')
         ->and($references)->toHaveKey('unique:Bramblejack')
         ->and($references)->not->toHaveKey('gem:DoesNotExist')
-        ->and($references['gem:SkillGemIceNova']['name'])->toBe('Ice Nova')
+        ->and($references['gem:Metadata/Items/Gems/SkillGemIceNova']['name'])->toBe('Ice Nova')
         ->and($references['unique:Bramblejack']['flavour'])->not->toBeNull();
 });
 

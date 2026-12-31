@@ -88,8 +88,8 @@ test('Undying Hate offers what a desecration adds to it, none at first', functio
     $picks = $matcher->inferPicks('Undying Hate', [], $lines);
 
     expect(array_column($choices['desecrated1'], 'id'))->toBe(['None', 'HistoricAbyssJewelAttributesGrantExtraStrength'])
-        ->and(array_column($choices['desecrated3'], 'id'))->toBe(['None', 'Deep Venom'])
-        ->and($picks)->toBe(['desecrated1' => 'HistoricAbyssJewelAttributesGrantExtraStrength', 'desecrated3' => 'Deep Venom'])
+        ->and(array_column($choices['desecrated3'], 'id'))->toBe(['None', '90'])
+        ->and($picks)->toBe(['desecrated1' => 'HistoricAbyssJewelAttributesGrantExtraStrength', 'desecrated3' => '90'])
         ->and(array_column($matcher->match('Undying Hate', $picks, $lines)['mods'], 'values', 'id'))->toMatchArray([
             'HistoricAbyssJewelAttributesGrantExtraStrength' => [5],
             'HistoricAbyssJewelNotableOverride1' => [90],

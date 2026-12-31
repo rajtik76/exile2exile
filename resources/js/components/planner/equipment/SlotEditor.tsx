@@ -1,6 +1,7 @@
 import { TooltipText } from '@poe2-toolkit/tooltip-react';
 import { Pencil } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { SocketCluster } from '@/components/build/ItemDisplay';
 import AddButton from '@/components/planner/AddButton';
 import {
@@ -59,7 +60,6 @@ import { itemProblems, problemMessages } from '@/lib/itemAssembly';
 import { AFFIX_RARITIES, deriveRarity, itemRarity } from '@/lib/itemRarity';
 import { itemErrors } from '@/lib/itemRules';
 import {
-    baseRow,
     itemEnchants,
     skillChoices,
     skillLines as itemSkillLines,
@@ -68,6 +68,7 @@ import {
 import { dollBase, itemEnchantLimits, itemLimits } from '@/lib/paperdoll';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
+import { fetchReferences } from '@/lib/resolveReferences';
 import {
     tooltipArtUrl,
     useBones,
@@ -147,6 +148,19 @@ export default function SlotEditor({
     const { map, addReference } = useReferences();
     const [pickerOpen, setPickerOpen] = useState(!item.base);
     const [isPasting, setIsPasting] = useState(false);
+    // The base variant being loaded; none other is picked and the editor not done until it is.
+    const [loadingVariant, setLoadingVariant] = useState<string | null>(null);
+    // The item as it is once the variant arrives; null when the editor is closed.
+    const latestItem = useRef<ItemPlan | null>(item);
+
+    useEffect(() => {
+        latestItem.current = item;
+
+        return () => {
+            latestItem.current = null;
+        };
+    }, [item]);
+
     const canPaste = !slot.basesOnly && !slot.noPaste;
     const [modPickerOpen, setModPickerOpen] = useState(false);
     const [enchantPickerOpen, setEnchantPickerOpen] = useState(false);
@@ -246,44 +260,18 @@ export default function SlotEditor({
     const modCounts = countModTypes(item.stats);
 
     const rolledImplicits = isUnique ? [] : implicitRows(item, reference);
-    // The implicits of the row of its base's name it is, the base's own without one.
-    const rowImplicits = baseRow(
-        reference,
-        item.baseVariant ?? null,
-    )?.implicits;
-    const implicits =
-        item.baseVariant && rowImplicits
-            ? rowImplicits.flatMap(
-                  (id) => reference?.implicitMods?.[id]?.stats ?? [],
-              )
-            : (reference?.implicits ?? []);
-    // The rows of its base's name an item of its own can be (a Two-Stone Ring's pairs of
+    const implicits = reference?.implicits ?? [];
+    // The bases of its base's name an item of its own can be on (a Two-Stone Ring's pairs of
     // resistances, a Shrine Sceptre's Purities), each named by what it has of its own.
-    const baseRows = (reference?.item?.baseVariants ?? [])
-        .filter((row) => !row.uniqueOnly)
-        .map((row) => {
-            const own = [
-                ...(row.implicits ?? []).flatMap(
-                    (id) => reference?.implicitMods?.[id]?.stats ?? [],
-                ),
-                ...(
-                    (row as { grantedSkills?: { name?: string }[] })
-                        .grantedSkills ?? []
-                ).flatMap((skill) =>
-                    skill.name ? [`Grants Skill: ${skill.name}`] : [],
-                ),
-            ];
-
-            return { id: row.id, label: own.join(', ') || row.id };
-        });
-    const skills = skillChoices(reference, item.baseVariant);
+    const baseVariants = reference?.variants ?? [];
+    const skills = skillChoices(reference);
     // A unique's own mods, its definition's at its options picked - rendered with
     // editable value inputs instead of the base's plain-text `implicits` above (which
     // stays as read-only GGPK data for a non-unique). See UniqueModRow.
     const enchants = enchantRows(item, map);
     // What a corruption goes by: a unique's is its base's.
     const rollBase =
-        reference?.baseItems?.[reference.baseType ?? ''] ?? reference?.item;
+        reference?.baseItems?.[reference.baseId ?? ''] ?? reference?.item;
     const enchantRoom = slot.basesOnly
         ? null
         : itemEnchantLimits(item, map, mods);
@@ -345,7 +333,8 @@ export default function SlotEditor({
               ]
             : []),
     ];
-    const doneDisabled = errors.length > 0 || hasInvalidInput;
+    const doneDisabled =
+        errors.length > 0 || hasInvalidInput || loadingVariant !== null;
 
     // Unlike Done, closing (✕ / Esc / clicking the backdrop) always works - Cancel
     // should never be blocked by validation, that's what makes it Cancel. A pending
@@ -380,6 +369,38 @@ export default function SlotEditor({
         addReference(picked);
         commit(withBasePicked(item, picked));
         setPickerOpen(false);
+    }
+
+    /** Another base of the same name: the item keeps all but what its base gave it. */
+    function pickVariant(id: string): void {
+        const from = item.base?.id;
+
+        setLoadingVariant(id);
+        void fetchReferences([{ type: 'base', id }]).then((references) => {
+            const picked = references?.[refKey('base', id)];
+            const current = latestItem.current;
+
+            setLoadingVariant(null);
+
+            // Closed, or on another base by now.
+            if (current === null || current.base?.id !== from) {
+                return;
+            }
+
+            if (!picked) {
+                toast.error('The base variant could not be loaded. Try again.');
+
+                return;
+            }
+
+            addReference(picked);
+            commit({
+                ...current,
+                base: { type: 'base', id },
+                implicits: [],
+                grantedSkill: undefined,
+            });
+        });
     }
 
     function setName(value: string): void {
@@ -803,7 +824,8 @@ export default function SlotEditor({
                                                             key={key}
                                                             value={key}
                                                         >
-                                                            {type.catalyst}
+                                                            {type.catalystName ??
+                                                                type.name}
                                                         </option>
                                                     ),
                                                 )}
@@ -953,36 +975,30 @@ export default function SlotEditor({
                                             {reference?.baseType ?? 'Own base'}
                                         </option>
                                         {wornBases.map((base) => (
-                                            <option key={base} value={base}>
-                                                {base}
+                                            <option
+                                                key={base.id}
+                                                value={base.id}
+                                            >
+                                                {base.name}
                                             </option>
                                         ))}
                                     </SelectInput>
                                 </label>
                             )}
 
-                            {!isUnique && baseRows.length > 1 && (
+                            {!isUnique && baseVariants.length > 1 && (
                                 <label className="mt-4 flex min-w-0 flex-col">
                                     <span className={FIELD_LABEL}>
                                         Base variant
                                     </span>
                                     <SelectInput
-                                        value={
-                                            item.baseVariant ?? baseRows[0].id
-                                        }
+                                        value={loadingVariant ?? item.base?.id}
+                                        disabled={loadingVariant !== null}
                                         onChange={(event) =>
-                                            commit({
-                                                ...item,
-                                                baseVariant:
-                                                    event.target.value ===
-                                                    baseRows[0].id
-                                                        ? null
-                                                        : event.target.value,
-                                                implicits: [],
-                                            })
+                                            pickVariant(event.target.value)
                                         }
                                     >
-                                        {baseRows.map((row) => (
+                                        {baseVariants.map((row) => (
                                             <option key={row.id} value={row.id}>
                                                 {row.label}
                                             </option>

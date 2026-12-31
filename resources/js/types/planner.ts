@@ -87,6 +87,8 @@ export interface ItemMod extends ModMarks {
     /** One entry per rolled value, in text order; null when unmatched. */
     rolls: { stat: string; min: number; max: number }[] | null;
     values: number[];
+    /** The game's mod an unmatched line is worded as (its value is past the mod's range, or of two added together); absent where it has none. */
+    wordedAs?: string;
     /** The tags Path of Building's text gives an unmatched line, for the export; absent where it gives none. */
     tags?: string[];
 }
@@ -132,14 +134,8 @@ export interface ItemPlan {
      * as it dropped.
      */
     wornAs?: string;
-    /** The base runeforging turned a unique's own into ("Runemastered Viper Cap"); absent for its own. */
+    /** The base a unique is on where that is not its definition's: what runeforging made of it, or another of the same name. */
     runeforgedBase?: string;
-    /**
-     * The row of its base's name it is (item-extractor's `baseVariants`: a Two-Stone Ring of
-     * its own resistances, a Shrine Sceptre of Purity of Ice), by the row's id; absent or null
-     * for the base itself. A unique's row is its definition's.
-     */
-    baseVariant?: string | null;
     /** The one of the several skills its base grants one of (an Absent Amulet) it has, by gem; absent where not known. */
     grantedSkill?: string;
     /** The levels of the skills it grants, by gem; empty where its item level gives them, absent where not known. */
@@ -516,7 +512,12 @@ export const TREE_JEWEL_SLOT: EquipmentSlot = {
 /** The slot of a passive that holds a jewel (Crystalline Phylactery): the game's "non-Unique Basic Jewel". */
 export const BASIC_JEWEL_SLOT: EquipmentSlot = {
     ...JEWEL_SLOT,
-    baseIds: ['Ruby', 'Emerald', 'Sapphire', 'Diamond'],
+    baseIds: [
+        'Metadata/Items/Jewels/JewelStr',
+        'Metadata/Items/Jewels/JewelDex',
+        'Metadata/Items/Jewels/JewelInt',
+        'Metadata/Items/Jewels/JewelDiamond',
+    ],
 };
 
 /** A weapon pair on the doll's `weapon1`/`weapon2` cells under another set's keys and labels. */

@@ -47,9 +47,9 @@ final readonly class GameDataStore
      * `ascendancies`. v38: and `minLevel`, `maxLevel` and `maxQuality`; the tooltip item carries `canBeTwiceCorrupted`. v39: and
      * `canBeFractured`, `limit` and `origin`; notables carry `passive`; implicits' mods `tagIds` and
      * their rolls' flags, items `unmodifiable`. v41: a base's rows their own `dropLevel`. v42: a unique's mods `rollOrder`. v43: a base's rows
-     * their `itemId`, augments `effectStat`.
+     * their `itemId`, augments `effectStat`. v45: the variable jewels pick by the number of a roll.
      */
-    public const string CACHE_SCHEMA = 'v43';
+    public const string CACHE_SCHEMA = 'v45';
 
     /** How many times its size a JSON file takes at most while it is decoded (4.8 for the gem scaling). */
     private const int DECODED_SIZE = 5;

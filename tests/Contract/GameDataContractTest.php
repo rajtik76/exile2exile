@@ -197,7 +197,7 @@ it('gives every base what item-core and the paper doll read, every rune its sock
 
     expect($bases)->not->toBeEmpty()
         ->and($bases->reject(fn (array $item): bool => is_int($item['socketCap'] ?? null) && is_int($item['qualityCap'] ?? null) && is_array($item['rarities'] ?? null) && is_int($item['width'] ?? null))->keys()->all())->toBe([])
-        ->and($items['Vaal Cuirass']['inventoryType'] ?? null)->toBe('BodyArmour')
+        ->and($items['Metadata/Items/Armours/BodyArmours/FourBodyStr8']['inventoryType'] ?? null)->toBe('BodyArmour')
         ->and($runes->reject(fn (array $rune): bool => array_key_exists('socketArtShown', $rune) && is_array($rune['slotFlags'] ?? null))->keys()->all())->toBe([]);
 });
 
@@ -259,10 +259,10 @@ it('ships an image for every gem, its item art where it has no skill icon', func
 
 it('passes a gem reference the extractor entries tooltip-core draws it from', function () {
     $gems = gameData('resources/poe2/ggpk/gems.json');
-    $requirements = gameData('resources/poe2/ggpk/gem_requirements.json')['SkillGemIceNova']['levels'];
-    $iceNova = (new IconResolver)->resolveReference('gem', 'SkillGemIceNova');
+    $requirements = gameData('resources/poe2/ggpk/gem_requirements.json')['Metadata/Items/Gems/SkillGemIceNova']['levels'];
+    $iceNova = (new IconResolver)->resolveReference('gem', 'Metadata/Items/Gems/SkillGemIceNova');
 
-    expect($iceNova['gem']['name'] ?? null)->toBe($gems['SkillGemIceNova']['name'])
+    expect($iceNova['gem']['name'] ?? null)->toBe($gems['Metadata/Items/Gems/SkillGemIceNova']['name'])
         ->and($iceNova['gem']['kind'] ?? null)->toBe('active')
         ->and($iceNova['requirement']['levels'][20] ?? null)->toBe($requirements['20'])
         ->and($iceNova['scaling']['range']['to'] ?? null)->toBe(20);
@@ -279,63 +279,63 @@ it('gives every gem a natural max level, 1 for a support', function () {
         }
     }
 
-    expect($gems['SkillGemIceNova']['maxLevel'])->toBe(20);
+    expect($gems['Metadata/Items/Gems/SkillGemIceNova']['maxLevel'])->toBe(20);
 });
 
 it('ranges a multi-level gem across its levels and leaves a support at one level', function () {
     $resolver = new IconResolver;
 
-    $iceNova = $resolver->gemScaling('SkillGemIceNova');
-    $fireball = $resolver->gemScaling('SkillGemFireball');
+    $iceNova = $resolver->gemScaling('Metadata/Items/Gems/SkillGemIceNova');
+    $fireball = $resolver->gemScaling('Metadata/Items/Gem/SkillGemFireball');
 
     expect($iceNova['range']['to'] ?? null)->toBe(20)
         ->and($iceNova['range']['stats'] ?? [])->toContain('Deals (6-131) to (8-196) Cold Damage')
         ->and(array_column($iceNova['range']['additionalStatSets'] ?? [], 'label'))->toBe(['Cold-Infused'])
-        ->and($resolver->gemScaling('SkillGemArc')['range']['stats'] ?? [])->toContain('Deals (1-31) to (20-585) Lightning Damage')
+        ->and($resolver->gemScaling('Metadata/Items/Gems/SkillGemArc')['range']['stats'] ?? [])->toContain('Deals (1-31) to (20-585) Lightning Damage')
         ->and(array_column($fireball['range']['additionalStatSets'] ?? [], 'label'))->toBe(['Explosion', 'Firebolts'])
-        ->and($resolver->gemScaling('SupportGemArbitersReach'))->not->toHaveKey('range');
+        ->and($resolver->gemScaling('Metadata/Items/Gem/SupportGemArbitersReach'))->not->toHaveKey('range');
 });
 
 it('writes gem costs, support multipliers and quality ranges the way the game does', function () {
     $resolver = new IconResolver;
 
-    $volcano = $resolver->gemScaling('SkillGemVolcano')['levels'][0]['costs'] ?? [];
-    $acceleration = $resolver->gemScaling('SupportGemAcceleration')['levels'][0] ?? [];
+    $volcano = $resolver->gemScaling('Metadata/Items/Gems/SkillGemVolcano')['levels'][0]['costs'] ?? [];
+    $acceleration = $resolver->gemScaling('Metadata/Items/Gems/SupportGemAcceleration')['levels'][0] ?? [];
 
     expect(array_column($volcano, 'resource'))->toBe(['Mana', 'ManaPerMinute'])
         ->and($volcano[1]['text'] ?? null)->toEndWith('Mana per second')
         ->and($acceleration['costMultiplier'] ?? null)->toBe(120)
         ->and($acceleration)->toHaveKey('reservationMultiplier', null)
-        ->and($resolver->gemScaling('SkillGemArc')['qualityRange'] ?? [])->toBe(['Chains +(0-2) times']);
+        ->and($resolver->gemScaling('Metadata/Items/Gems/SkillGemArc')['qualityRange'] ?? [])->toBe(['Chains +(0-2) times']);
 });
 
 it('keeps a curse level limit at the level it is shown on, in its place', function () {
-    expect((new IconResolver)->gemScaling('SkillGemTemporalChains')['range']['stats'][1] ?? null)
+    expect((new IconResolver)->gemScaling('Metadata/Items/Gems/SkillGemTemporalChains')['range']['stats'][1] ?? null)
         ->toBe('Curse does not apply to enemies above level 20');
 });
 
 it('names support families and skill weapon requirements', function () {
     $resolver = new IconResolver;
 
-    expect(array_column($resolver->resolveReference('gem', 'SupportGemExpand')['gem']['families'] ?? [], 'name'))->toBe(['Seal', 'Increased Area of Effect'])
-        ->and($resolver->resolveReference('gem', 'SkillGemLeapSlam')['gem']['weaponRequirement']['text'] ?? null)->toBe('One Hand Mace, Two Hand Mace');
+    expect(array_column($resolver->resolveReference('gem', 'Metadata/Items/Gems/SupportGemExpand')['gem']['families'] ?? [], 'name'))->toBe(['Seal', 'Increased Area of Effect'])
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gems/SkillGemLeapSlam')['gem']['weaponRequirement']['text'] ?? null)->toBe('One Hand Mace, Two Hand Mace');
 });
 
 it('carries the skill types and support rules the support boxes read', function () {
     $resolver = new IconResolver;
 
-    $chargedMarkTrigger = $resolver->gemScaling('SupportGemChargedMark')['grantedSkills'][0]['skillTypes']['types'] ?? [];
+    $chargedMarkTrigger = $resolver->gemScaling('Metadata/Items/Gems/SupportGemChargedMark')['grantedSkills'][0]['skillTypes']['types'] ?? [];
 
-    expect($resolver->resolveReference('gem', 'SupportGemStripAway')['gem']['supportRule']['requires'] ?? null)->toBe(['Hit', 'Spell', 'DamageOverTime', 'Attack'])
-        ->and($resolver->resolveReference('gem', 'SkillGemFreezingMark')['gem']['skillTypes']['types'] ?? [])->toContain('Mark')->not->toContain('Hit')
+    expect($resolver->resolveReference('gem', 'Metadata/Items/Gem/SupportGemStripAway')['gem']['supportRule']['requires'] ?? null)->toBe(['Hit', 'Spell', 'DamageOverTime', 'Attack'])
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gem/SkillGemFreezingMark')['gem']['skillTypes']['types'] ?? [])->toContain('Mark')->not->toContain('Hit')
         ->and($chargedMarkTrigger)->toContain('Hit');
 });
 
 it('carries the attribute a support gem takes from the support requirements', function () {
     $resolver = new IconResolver;
 
-    expect($resolver->resolveReference('gem', 'SupportGemIceBite')['gem']['supportRequirement'] ?? null)->toBe(['str' => 0, 'dex' => 0, 'int' => 5])
-        ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem'])->toHaveKey('supportRequirement', null);
+    expect($resolver->resolveReference('gem', 'Metadata/Items/Gems/SupportGemIceBite')['gem']['supportRequirement'] ?? null)->toBe(['str' => 0, 'dex' => 0, 'int' => 5])
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gems/SkillGemIceNova')['gem'])->toHaveKey('supportRequirement', null);
 });
 
 /**
@@ -363,11 +363,11 @@ it('ships the skills window with every image it names and what its rules read of
 
     $limits = gameData('public/tree/current/kalguuran-support-limits.json');
     $resolver = new IconResolver;
-    $lineage = $resolver->resolveReference('gem', 'SupportGemDiallasDesire')['gem'];
+    $lineage = $resolver->resolveReference('gem', 'Metadata/Items/Gem/SupportGemDiallasDesire')['gem'];
 
     expect(array_column($limits, 'count', 'level')[80] ?? 0)->toBeGreaterThan(0)
-        ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem'])->toMatchArray(['type' => 'active', 'maxSupportSockets' => 5, 'socketArt' => null])
-        ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem']['origins'])->toContain('uncut')
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gems/SkillGemIceNova')['gem'])->toMatchArray(['type' => 'active', 'maxSupportSockets' => 5, 'socketArt' => null])
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gems/SkillGemIceNova')['gem']['origins'])->toContain('uncut')
         ->and($lineage['socketArt']['item'] ?? null)->toStartWith('/icons/poe2/');
 });
 
@@ -375,9 +375,9 @@ it('tells which ascendancy grants a skill, and its sockets by the level of the s
     $resolver = new IconResolver;
 
     expect(array_column(gameData('public/tree/current/granted-skill-sockets.json'), 'count', 'level'))->toBe([1 => 2, 10 => 3, 15 => 4, 20 => 5])
-        ->and($resolver->resolveReference('gem', 'SkillGemExsanguinate')['gem']['ascendancies'])->toBe([['id' => 'Witch2', 'name' => 'Blood Mage']])
-        ->and($resolver->resolveReference('gem', 'SkillGemAscendancyLifeRemnants')['gem']['ascendancies'])->toBe([['id' => 'Witch2', 'name' => 'Blood Mage']])
-        ->and($resolver->resolveReference('gem', 'SkillGemIceNova')['gem']['ascendancies'])->toBe([]);
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gems/SkillGemExsanguinate')['gem']['ascendancies'])->toBe([['id' => 'Witch2', 'name' => 'Blood Mage']])
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gem/SkillGemAscendancyLifeRemnants')['gem']['ascendancies'])->toBe([['id' => 'Witch2', 'name' => 'Blood Mage']])
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gems/SkillGemIceNova')['gem']['ascendancies'])->toBe([]);
 });
 
 it('names the gem each ascendancy passive grants', function () {
@@ -388,7 +388,7 @@ it('names the gem each ascendancy passive grants', function () {
         $skills,
     )));
 
-    expect(array_column($skills, 'gem', 'node'))->toMatchArray([8415 => 'SkillGemAscendancyLifeRemnants', 26282 => 'SkillGemExsanguinate']);
+    expect(array_column($skills, 'gem', 'node'))->toMatchArray([8415 => 'Metadata/Items/Gem/SkillGemAscendancyLifeRemnants', 26282 => 'Metadata/Items/Gems/SkillGemExsanguinate']);
 
     foreach (array_unique($gems) as $gem) {
         expect($resolver->resolveReference('gem', $gem))->not->toBeNull("unknown gem: {$gem}");
@@ -399,25 +399,25 @@ it('offers no gem the game no longer hands out, yet still resolves it for a plan
     $resolver = new IconResolver;
     $offered = static fn (string $query): array => array_column($resolver->searchReferences($query, ['gem']), 'id');
 
-    expect($offered('Ballistics'))->not->toContain('SupportGemAccelerationThree')
-        ->and($resolver->resolveReference('gem', 'SupportGemAccelerationThree'))->not->toBeNull()
-        ->and($offered('Ice Nova'))->toContain('SkillGemIceNova');
+    expect($offered('Ballistics'))->not->toContain('Metadata/Items/Gems/SupportGemAccelerationThree')
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gems/SupportGemAccelerationThree'))->not->toBeNull()
+        ->and($offered('Ice Nova'))->toContain('Metadata/Items/Gems/SkillGemIceNova');
 });
 
 it('tells apart the weapon default attacks sharing a name', function () {
     $variants = array_column((new IconResolver)->searchReferences('Axe Slash', ['gem']), 'variant', 'id');
 
     expect($variants)->toMatchArray([
-        'SkillGemPlayerDefault1HAxe' => 'One Hand Axe',
-        'SkillGemPlayerDefaultAxeAxe' => 'Dual wield',
-        'SkillGemPlayerDefault2HAxe' => 'Two Hand Axe',
+        'Metadata/Items/Gem/SkillGemPlayerDefault1HAxe' => 'One Hand Axe',
+        'Metadata/Items/Gem/SkillGemPlayerDefaultAxeAxe' => 'Dual wield',
+        'Metadata/Items/Gem/SkillGemPlayerDefault2HAxe' => 'Two Hand Axe',
     ]);
 });
 
 it('carries the level a lineage support requires', function () {
     $resolver = new IconResolver;
 
-    expect($resolver->resolveReference('gem', 'SupportGemSeraphsHeart')['gem']['req']['level'] ?? null)->toBe(65);
+    expect($resolver->resolveReference('gem', 'Metadata/Items/Gem/SupportGemSeraphsHeart')['gem']['req']['level'] ?? null)->toBe(65);
 });
 
 it('lists the skills a gem grants in the order the game shows them', function () {
@@ -432,16 +432,16 @@ it('lists the skills a gem grants in the order the game shows them', function ()
         );
     };
 
-    expect($names('SkillGemArcaneParry'))->toBe(['main', 'Arcane Wave'])
-        ->and($names('SkillGemWolfPounce'))->toBe(['main', "Predator's Mark", 'Summon Wolf', null])
-        ->and($names('SkillGemBlackPowderBlitz'))->toBe(['Black Powder Blitz', 'main']);
+    expect($names('Metadata/Items/Gem/SkillGemArcaneParry'))->toBe(['main', 'Arcane Wave'])
+        ->and($names('Metadata/Items/Gems/SkillGemWolfPounce'))->toBe(['main', "Predator's Mark", 'Summon Wolf', null])
+        ->and($names('Metadata/Items/Gem/SkillGemBlackPowderBlitz'))->toBe(['Black Powder Blitz', 'main']);
 });
 
 it('scales attack speed, time and damage per level, a stat set its own damage', function () {
     $resolver = new IconResolver;
 
-    $leapSlam = $resolver->gemScaling('SkillGemLeapSlam')['levels'][8];
-    $shieldCharge = $resolver->gemScaling('SkillGemShieldCharge')['levels'][8];
+    $leapSlam = $resolver->gemScaling('Metadata/Items/Gems/SkillGemLeapSlam')['levels'][8];
+    $shieldCharge = $resolver->gemScaling('Metadata/Items/Gems/SkillGemShieldCharge')['levels'][8];
 
     expect($leapSlam['attackDamage'] ?? null)->toEqual(212)
         ->and($shieldCharge['attackDamage'] ?? null)->toEqual(55)
@@ -452,35 +452,35 @@ it('scales attack speed, time and damage per level, a stat set its own damage', 
 it('shows gem tiers, stored uses and flavour text the way the game does', function () {
     $resolver = new IconResolver;
 
-    $grenade = $resolver->gemScaling('SkillGemExplosiveGrenade')['levels'][0];
+    $grenade = $resolver->gemScaling('Metadata/Items/Gem/SkillGemExplosiveGrenade')['levels'][0];
 
-    expect($resolver->resolveReference('gem', 'SkillGemArc')['gem']['tier'] ?? null)->toBe(5)
-        ->and($resolver->resolveReference('gem', 'SkillGemBladeVortex')['gem']['tier'] ?? null)->toBe(11)
+    expect($resolver->resolveReference('gem', 'Metadata/Items/Gems/SkillGemArc')['gem']['tier'] ?? null)->toBe(5)
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gems/SkillGemBladeVortex')['gem']['tier'] ?? null)->toBe(11)
         ->and($grenade['cooldown'] ?? null)->toEqual(5)
         ->and($grenade['storedUses'] ?? null)->toBe(3)
-        ->and($resolver->resolveReference('gem', 'SupportGemArbitersReach')['gem']['flavourText'] ?? null)
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gem/SupportGemArbitersReach')['gem']['flavourText'] ?? null)
         ->toStartWith('"They designed our salvation.')
-        ->and($resolver->resolveReference('gem', 'SupportGemAhuanasAid')['gem']['flavourText'] ?? null)
+        ->and($resolver->resolveReference('gem', 'Metadata/Items/Gem/SupportGemAhuanasAid')['gem']['flavourText'] ?? null)
         ->toStartWith('There is no battle you must face alone.');
 });
 
 it("ranges a skill's header values across its levels, granted skills and stat sets included", function () {
     $resolver = new IconResolver;
 
-    $shieldCharge = $resolver->gemScaling('SkillGemShieldCharge')['range'];
-    $grenade = $resolver->gemScaling('SkillGemExplosiveGrenade')['range'];
+    $shieldCharge = $resolver->gemScaling('Metadata/Items/Gems/SkillGemShieldCharge')['range'];
+    $grenade = $resolver->gemScaling('Metadata/Items/Gem/SkillGemExplosiveGrenade')['range'];
 
-    expect(array_column($resolver->gemScaling('SkillGemArc')['range']['costs'] ?? [], 'text'))->toBe(['(8-81) Mana'])
+    expect(array_column($resolver->gemScaling('Metadata/Items/Gems/SkillGemArc')['range']['costs'] ?? [], 'text'))->toBe(['(8-81) Mana'])
         ->and($shieldCharge['attackDamage'] ?? null)->toEqual(['from' => 30, 'to' => 94])
         ->and($shieldCharge['attackTime'] ?? null)->toEqual(['from' => 0.6, 'to' => 0.6])
         ->and($shieldCharge['additionalStatSets'][0]['attackDamage'] ?? null)->toEqual(['from' => 70, 'to' => 254])
-        ->and($resolver->gemScaling('SkillGemArcaneParry')['grantedSkills'][0]['range']['attackDamage'] ?? null)->toEqual(['from' => 110, 'to' => 398])
+        ->and($resolver->gemScaling('Metadata/Items/Gem/SkillGemArcaneParry')['grantedSkills'][0]['range']['attackDamage'] ?? null)->toEqual(['from' => 110, 'to' => 398])
         ->and($grenade['cooldown'] ?? null)->toEqual(['from' => 5, 'to' => 5])
         ->and($grenade['storedUses'] ?? null)->toEqual(['from' => 3, 'to' => 3]);
 });
 
 it('converts stat values the game shows converted', function () {
-    $blades = collect((new IconResolver)->gemScaling('SkillGemBladeVortex')['range']['additionalStatSets'] ?? [])->firstWhere('label', 'Blades');
+    $blades = collect((new IconResolver)->gemScaling('Metadata/Items/Gems/SkillGemBladeVortex')['range']['additionalStatSets'] ?? [])->firstWhere('label', 'Blades');
 
     expect($blades['stats'] ?? [])->toContain('Blades orbit you every 0.67 seconds');
 });
@@ -544,18 +544,19 @@ it('ships the bones the server and the browser check a desecrated mod by', funct
 it("writes a skill's quality bonus per level with the skill's own values in it", function () {
     $resolver = new IconResolver;
 
-    $arcticArmour = $resolver->gemScaling('SkillGemArcticArmour');
-    $predatorsMark = collect($resolver->gemScaling('SkillGemWolfPounce')['grantedSkills'] ?? [])->firstWhere('name', "Predator's Mark");
+    $arcticArmour = $resolver->gemScaling('Metadata/Items/Gems/SkillGemArcticArmour');
+    $predatorsMark = collect($resolver->gemScaling('Metadata/Items/Gems/SkillGemWolfPounce')['grantedSkills'] ?? [])->firstWhere('name', "Predator's Mark");
 
     expect($arcticArmour['qualityRange'] ?? [])->toBe(['Gains a Stage every 0.73 seconds, up to a maximum of (0-1) Stages'])
         ->and($arcticArmour['levels'][0]['qualityRange'] ?? [])->toBe(['Gains a Stage every 1.25 seconds, up to a maximum of (0-1) Stages'])
-        ->and($resolver->gemScaling('SkillGemLiguriumSelfSacrificePlayer')['qualityRange'][0] ?? '')->toEndWith('over 4 seconds')
+        ->and($resolver->gemScaling('Metadata/Items/Gems/SkillGemLiguriumSelfSacrificePlayer')['qualityRange'][0] ?? '')->toEndWith('over 4 seconds')
         ->and($predatorsMark['qualityRange'] ?? [])->toBe(['Marked target takes (0-1)% increased damage for each of its enemies within 6 metres of it, up to (0-15)%']);
 });
 
 it('has no two names Path of Building would write alike', function () {
     foreach (['items', 'runes'] as $file) {
-        $names = array_map(strval(...), array_keys(gameData("resources/poe2/ggpk/{$file}.json")));
+        // Several bases share a name.
+        $names = array_unique(array_column(gameData("resources/poe2/ggpk/{$file}.json"), 'name'));
 
         expect(count(array_unique(array_map(PobName::of(...), $names))))->toBe(count($names), "names of {$file} differ in diacritics alone");
     }
@@ -566,7 +567,7 @@ it('ships the unique list and the mods unique definitions name', function () {
     $mods = gameData('resources/poe2/ggpk/unique_mods.json');
 
     expect($uniques)->not->toBeEmpty()
-        ->and($uniques[0])->toHaveKeys(['name', 'internalName'])
+        ->and($uniques[0])->toHaveKeys(['id', 'name'])
         ->and($mods)->not->toBeEmpty()
         ->and(reset($mods))->toHaveKeys(['domain', 'generationType', 'stats', 'rolls']);
 });

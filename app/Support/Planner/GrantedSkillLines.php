@@ -20,9 +20,9 @@ final readonly class GrantedSkillLines
      *
      * @param  list<string>  $lines
      */
-    public function chosen(string $base, ?string $row, array $lines): ?string
+    public function chosen(string $base, array $lines): ?string
     {
-        foreach ($this->icons->skillChoices($base, $row) as $skill) {
+        foreach ($this->icons->skillChoices($base) as $skill) {
             if (array_any($lines, static fn (string $line): bool => preg_match('/^Grants Skill: (?:Level \S+ )?(.+?)(?: \(Max Level \d+\))?$/', $line, $match) === 1 && $match[1] === $skill['name'])) {
                 return $skill['gem'];
             }

@@ -66,7 +66,7 @@ final readonly class PobSkills
                 }
 
                 // A skill an item's modifier triggers is there by its name alone.
-                $normalizedGemId = $gemId !== '' ? MetadataPath::lastSegment($gemId) : $this->icons->skillGemKey($name);
+                $normalizedGemId = $gemId !== '' ? $this->icons->gemId($gemId) ?? $gemId : $this->icons->skillGemKey($name);
 
                 $gems[] = new Gem(
                     name: $name,

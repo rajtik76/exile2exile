@@ -156,4 +156,14 @@ final readonly class UniqueModLine
 
         return $values;
     }
+
+    /**
+     * Whether the values of a line (see {@see matchConcrete}) are within the ranges.
+     *
+     * @param  list<float>  $values
+     */
+    public function isWithin(array $values): bool
+    {
+        return array_all($values, fn (float $value, int $index): bool => $value >= $this->rolls[$index]['min'] && $value <= $this->rolls[$index]['max']);
+    }
 }

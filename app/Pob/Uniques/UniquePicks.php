@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Pob\Uniques;
 
+use App\Pob\GameData\VariableJewels;
+
 /**
  * The options a unique has picked (item-core's `UniquePicks`: a choice's id to the id of its
  * option), as {@see PobUniqueDefinitionParser} names them: `variant` and `alt1`..`alt5` for
@@ -66,7 +68,7 @@ final class UniquePicks
 
     /**
      * Whether a unique whose choices share one pool (`distinct`) has an option picked twice,
-     * a choice without a pick counting as its first option.
+     * a choice without a pick counting as its first option. One that brings nothing is none.
      *
      * @param  array<array-key, mixed>  $picks
      * @param  array<string, mixed>  $definition
@@ -77,7 +79,10 @@ final class UniquePicks
             return false;
         }
 
-        $picked = array_map(static fn (array $choice): mixed => $picks[$choice['id']] ?? $choice['options'][0]['id'] ?? null, $definition['choices'] ?? []);
+        $picked = array_filter(
+            array_map(static fn (array $choice): mixed => $picks[$choice['id']] ?? $choice['options'][0]['id'] ?? null, $definition['choices'] ?? []),
+            static fn (mixed $pick): bool => $pick !== VariableJewels::NONE,
+        );
 
         return count($picked) !== count(array_unique($picked));
     }

@@ -94,14 +94,16 @@ export function baseReference(
     name: string,
     base: Partial<ReferenceItemBase> &
         Pick<ReferenceItemBase, 'itemClass' | 'inventoryType'>,
+    id = name,
 ): PlanReference {
     return {
         type: 'base',
-        id: name,
+        id,
         name,
         icon: `/icons/poe2/${name}.png`,
         item: {
             ...UNKNOWN_ITEM,
+            name,
             classFlags: [],
             twoHanded: false,
             width: 2,

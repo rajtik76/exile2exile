@@ -15,6 +15,7 @@ use App\Support\Planner\GemMinion;
 use App\Support\Planner\GemValues;
 use App\Support\Planner\OffHandRule;
 use App\Support\Planner\PlanItemRules;
+use App\Support\Planner\PlanItemSchema;
 use App\Support\Planner\PlanSchema;
 use App\Support\Planner\PlanTabs;
 use App\Support\Planner\SkillSource;
@@ -68,15 +69,9 @@ abstract class PlanRequest extends FormRequest
 
         $itemRules = app(PlanItemRules::class);
         $jewelRules = app(TreeJewelRules::class);
-        $sent = $this->isJson() ? json_decode($this->getContent(), true)['sections'] ?? [] : [];
+        $sections = self::withConfigAsSent($sections, $this->isJson() ? json_decode($this->getContent(), true)['sections'] ?? [] : []);
 
         foreach ($sections as $sectionKey => $section) {
-            // As it was sent: Path of Building's own texts may be empty or end with a space,
-            // which the middleware for typed input takes away.
-            if (is_array($section) && isset($sent[$sectionKey]['config'])) {
-                $sections[$sectionKey]['config'] = $sent[$sectionKey]['config'];
-            }
-
             $slots = is_array($section) ? ($section['items']['slots'] ?? null) : null;
             $jewels = is_array($section) ? ($section['tree']['allocation']['jewels'] ?? null) : null;
 
@@ -114,6 +109,49 @@ abstract class PlanRequest extends FormRequest
             // The version of the draft the plan comes from, where that is an older one.
             'schemaVersion' => ['nullable', 'integer', 'between:'.PlanSchema::FIRST_DRAFT_VERSION.','.PlanSchema::CURRENT_VERSION],
 
+            ...self::contentRules(),
+
+            'tabs' => ['required', 'array', 'max:'.self::maxTabs()],
+            'tabs.*.id' => ['required', 'string', 'max:60'],
+            'tabs.*.label' => ['required', 'string', 'max:'.PlanTabs::MAX_LABEL_LENGTH],
+            'tabs.*.kind' => ['required', 'string', 'in:base,custom'],
+        ];
+    }
+
+    /** Most tabs a plan has. */
+    private static function maxTabs(): int
+    {
+        return count(PlanSchema::BASE_TABS) + PlanSchema::MAX_CUSTOM_TABS;
+    }
+
+    /**
+     * The sections with what Path of Building's Config tab has as it was sent: its own texts may
+     * be empty or end with a space, which the middleware for typed input takes away.
+     *
+     * @param  array<array-key, mixed>  $sections
+     * @param  mixed  $sent  the sections of the request's own body
+     * @return array<array-key, mixed>
+     */
+    public static function withConfigAsSent(array $sections, mixed $sent): array
+    {
+        foreach ($sections as $key => $section) {
+            if (is_array($section) && isset($sent[$key]['config'])) {
+                $sections[$key]['config'] = $sent[$key]['config'];
+            }
+        }
+
+        return $sections;
+    }
+
+    /**
+     * The field rules of what a plan holds, its build and sections: those of a draft too, which
+     * has to keep to them before anything reads it.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public static function contentRules(): array
+    {
+        return [
             // Build-level class + ascendancy (one per plan) for the visual tree.
             'build' => ['nullable', 'array'],
             'build.className' => ['nullable', 'string', 'max:50'],
@@ -132,7 +170,7 @@ abstract class PlanRequest extends FormRequest
             'sections.*.gems.groups.*.id' => ['nullable', 'string', 'max:60'],
             'sections.*.gems.groups.*.gems' => ['nullable', 'array', 'max:12'],
             'sections.*.gems.groups.*.gems.*.type' => ['required', 'string', 'in:gem'],
-            'sections.*.gems.groups.*.gems.*.id' => ['required', 'string', 'max:120'],
+            'sections.*.gems.groups.*.gems.*.id' => ['required', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             // Each only where the author gave it; how far it goes is validateGems()'.
             'sections.*.gems.groups.*.gems.*.level' => ['nullable', 'integer', 'min:1'],
             'sections.*.gems.groups.*.gems.*.quality' => ['nullable', 'integer', 'min:0'],
@@ -161,10 +199,10 @@ abstract class PlanRequest extends FormRequest
             'sections.*.config' => ['nullable', 'array:inputs,placeholders,modifiers'],
 
             // Per-phase equipment slots: each is a full item (only the items group).
-            'sections.*.items.slots' => ['nullable', 'array'],
+            'sections.*.items.slots' => ['nullable', 'array', 'max:'.count(PlanSchema::EQUIPMENT_SLOTS)],
             'sections.*.items.bodyRunes' => ['nullable', 'array', 'max:'.count(BodyRunes::POB_SLOTS)],
             'sections.*.items.bodyRunes.*.type' => ['nullable', 'string', 'in:rune'],
-            'sections.*.items.bodyRunes.*.id' => ['nullable', 'string', 'max:120'],
+            'sections.*.items.bodyRunes.*.id' => ['nullable', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             'sections.*.items.weaponSet' => ['nullable', 'integer', 'in:'.implode(',', TreeAllocation::WEAPON_SETS)],
             'sections.*.items.offSlots' => ['nullable', 'array', 'max:20'],
             'sections.*.items.offSlots.*' => ['string', 'in:'.implode(',', PlanSchema::EQUIPMENT_SLOTS)],
@@ -186,12 +224,8 @@ abstract class PlanRequest extends FormRequest
             'sections.*.tree.allocation.variantChoices' => ['nullable', 'array', 'max:600'],
             ...TreeJewelRules::shape('sections.*.tree.allocation.jewels'),
 
-            'tabs' => ['required', 'array', 'max:'.(count(PlanSchema::BASE_TABS) + PlanSchema::MAX_CUSTOM_TABS)],
-            'tabs.*.id' => ['required', 'string', 'max:60'],
-            'tabs.*.label' => ['required', 'string', 'max:'.PlanTabs::MAX_LABEL_LENGTH],
-            'tabs.*.kind' => ['required', 'string', 'in:base,custom'],
-
-            'sections' => ['nullable', 'array'],
+            // One set per tab, and as many again of tabs since removed.
+            'sections' => ['nullable', 'array', 'max:'.(2 * self::maxTabs())],
             'sections.*.items.notes' => ['nullable', 'string', 'max:20000'],
             'sections.*.gems.notes' => ['nullable', 'string', 'max:20000'],
             'sections.*.tree.notes' => ['nullable', 'string', 'max:20000'],
@@ -408,7 +442,7 @@ abstract class PlanRequest extends FormRequest
     /**
      * Clamp every item's armour/evasion/energy shield/block to 0 for a defence type its
      * resolved base (or, for a unique, its own synced base type - see
-     * {@see IconResolver::uniqueBaseType}) doesn't actually have. This is a silent
+     * {@see IconResolver::itemBase}) doesn't actually have. This is a silent
      * correction, not a rejection: `props` was free-typed with no validation at all
      * before this base defensive data existed, so a stored plan can already carry a
      * value GGPK now says is impossible (a stale value left over from a base swap that
@@ -459,7 +493,7 @@ abstract class PlanRequest extends FormRequest
 
         $armour = match ($type) {
             'base' => $icons->itemArmour($base['id']),
-            'unique' => $icons->itemArmour($icons->uniqueBaseType($base['id'])),
+            'unique' => $icons->itemArmour($icons->itemBase($item)),
             default => null,
         };
 

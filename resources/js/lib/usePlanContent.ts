@@ -11,6 +11,7 @@ import {
 import type { PlanContent, PlanDraft } from '@/lib/planner';
 import { samePlan } from '@/lib/samePlan';
 import type { GivenSkills } from '@/lib/samePlan';
+import { upgradedDraft } from '@/lib/upgradeDraft';
 import type { PlanData } from '@/types/planner';
 
 /**
@@ -100,6 +101,7 @@ export function usePlanContent({
     const [ascendancyName, setAscendancyName] = useState<string | null>(null);
     const [undecided, setUndecided] = useState<PlanDraft | null>(null);
     const [openedKey, setOpenedKey] = useState<string | null>(null);
+    const [isUpgrading, setIsUpgrading] = useState(false);
 
     const restore = (draft: PlanDraft): void => {
         setState((previous) => ({ ...previous, content: draftContent(draft) }));
@@ -125,28 +127,52 @@ export function usePlanContent({
     // leads from the create page to the editor without a remount).
     useEffect(() => {
         const copy = savedContent(plan, title);
-        const draft = loadDraft(draftKey, gameEra);
-        const standing =
-            draft === null
-                ? 'drop'
-                : draftStanding(
-                      draft.basedOn,
-                      savedVersion,
-                      samePlan(draftContent(draft), copy, givenSkills) === true,
-                  );
+        const open = (draft: PlanDraft | null): void => {
+            const standing =
+                draft === null
+                    ? 'drop'
+                    : draftStanding(
+                          draft.basedOn,
+                          savedVersion,
+                          samePlan(draftContent(draft), copy, givenSkills) ===
+                              true,
+                      );
 
+            setState({ content: copy, saved: copy });
+            setBasedOn(savedVersion);
+            setActiveTabId(firstTabId);
+            setAscendancyName(null);
+            setUndecided(standing === 'ask' ? draft : null);
+            setOpenedKey(draftKey);
+            setIsUpgrading(false);
+
+            if (draft !== null && standing === 'restore') {
+                restore(draft);
+            }
+        };
         // Reading localStorage after hydration is the point here, not a render-time
         // decision, so the rule's usual objection doesn't apply.
-        setState({ content: copy, saved: copy });
-        setBasedOn(savedVersion);
-        setActiveTabId(firstTabId);
-        setAscendancyName(null);
-        setUndecided(standing === 'ask' ? draft : null);
-        setOpenedKey(draftKey);
+        const draft = loadDraft(draftKey, gameEra);
+        const version = draft?.schemaVersion ?? FIRST_DRAFT_VERSION;
 
-        if (draft !== null && standing === 'restore') {
-            restore(draft);
+        if (draft === null || version >= PLAN_SCHEMA_VERSION) {
+            open(draft);
+
+            return;
         }
+
+        // Until it is in the current shape its items cannot be shown, nor compared.
+        let isCurrent = true;
+        setIsUpgrading(true);
+        void upgradedDraft(draft, version).then((upgraded) => {
+            if (isCurrent) {
+                open(upgraded);
+            }
+        });
+
+        return () => {
+            isCurrent = false;
+        };
         // Only another plan opens anew: a same-plan prop update (after a save) must not
         // clobber edits in progress.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -216,7 +242,7 @@ export function usePlanContent({
         setActiveTabId,
         ascendancyName,
         setAscendancyName,
-        isComparing: isUndecidedSame === null,
+        isComparing: isUpgrading || isUndecidedSame === null,
         decision:
             undecided === null || isUndecidedSame !== false
                 ? null

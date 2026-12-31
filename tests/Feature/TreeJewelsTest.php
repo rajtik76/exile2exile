@@ -33,9 +33,9 @@ beforeEach(function () {
             'classes' => [],
         ],
         'resources/poe2/ggpk/items.json' => [
-            'Ruby' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['magic', 'rare', 'unique']],
+            'Metadata/Items/Jewels/JewelStr' => ['name' => 'Ruby', 'rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['magic', 'rare', 'unique']],
             'Time-Lost Ruby' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['radius_jewel', 'jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['magic', 'rare', 'unique']],
-            'Timeless Jewel' => ['rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['unique']],
+            'Metadata/Items/Jewels/JewelTimeless' => ['name' => 'Timeless Jewel', 'rarity' => 'normal', 'itemClass' => 'Jewel', 'gearCategory' => 'Jewel', 'modDomain' => 'Item', 'tags' => ['jewel', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1, 'rarities' => ['unique']],
             'Red Nightmare' => ['rarity' => 'unique', 'limit' => 1],
             'Iron Ring' => ['rarity' => 'normal', 'itemClass' => 'Ring', 'gearCategory' => 'Ring', 'modDomain' => 'Item', 'tags' => ['ring', 'default'], 'socketCap' => 0, 'width' => 1, 'height' => 1],
         ],
@@ -48,7 +48,7 @@ beforeEach(function () {
 
     fakePobUniquesRoot();
     $unique = fn (string $name, string $base): array => ['unique' => $name, 'base' => $base, 'explicits' => [['text' => 'A line of its own']]];
-    app(PobUniqueStore::class)->write([$unique('Red Nightmare', 'Ruby'), $unique('Plain Band', 'Iron Ring'), $unique('Heroic Tragedy', 'Timeless Jewel'), $unique('Undying Hate', 'Timeless Jewel')], 'test');
+    app(PobUniqueStore::class)->write([$unique('Red Nightmare', 'Metadata/Items/Jewels/JewelStr'), $unique('Plain Band', 'Iron Ring'), $unique('Heroic Tragedy', 'Metadata/Items/Jewels/JewelTimeless'), $unique('Undying Hate', 'Metadata/Items/Jewels/JewelTimeless')], 'test');
 });
 
 /** A jewel of the tree made in the editor: its text and its item. */
@@ -57,11 +57,11 @@ function madeJewel(array $item = []): array
     return [
         'name' => 'Ruby',
         'rarity' => 'MAGIC',
-        'baseType' => 'Ruby',
+        'baseType' => 'Metadata/Items/Jewels/JewelStr',
         'mods' => ['7% increased Armour'],
         'item' => [
             'rarity' => 'magic',
-            'base' => ['type' => 'base', 'id' => 'Ruby'],
+            'base' => ['type' => 'base', 'id' => 'Metadata/Items/Jewels/JewelStr'],
             'stats' => [jewelAffix('JewelArmour1')],
             ...$item,
         ],
@@ -95,7 +95,7 @@ test('a shared tree keeps the item a jewel was made as beside its text', functio
     $jewel = SharedTree::sole()->build->allocation->jewels[700];
 
     expect($jewel['mods'])->toBe(['7% increased Armour'])
-        ->and($jewel['item']['base'])->toBe(['type' => 'base', 'id' => 'Ruby'])
+        ->and($jewel['item']['base'])->toBe(['type' => 'base', 'id' => 'Metadata/Items/Jewels/JewelStr'])
         ->and($jewel['item']['stats'][0]['modId'])->toBe('JewelArmour1')
         ->and($jewel['item']['stats'][0]['values'])->toEqual([7]);
 });
@@ -149,6 +149,7 @@ test('an item the game does not allow as a tree jewel is refused', function (arr
     'no base' => [['base' => null]],
     'an unknown base' => [['base' => ['type' => 'base', 'id' => 'Gone Base']]],
     'a unique that is no jewel' => [['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => 'Plain Band'], 'stats' => []]],
+    'a unique that is no jewel, said to be on a jewel base' => [['rarity' => 'unique', 'base' => ['type' => 'unique', 'id' => 'Plain Band'], 'runeforgedBase' => 'Metadata/Items/Jewels/JewelStr', 'stats' => []]],
     'a third prefix' => [['rarity' => 'rare', 'stats' => [jewelAffix('JewelArmour1'), jewelAffix('JewelDamage1'), jewelAffix('JewelLife1')]]],
     'a rarity a jewel does not come in' => [['rarity' => 'normal', 'stats' => []]],
     'a rune socket' => [['sockets' => [['type' => 'rune', 'id' => 'Iron Rune']]]],
@@ -189,7 +190,7 @@ test('a tree holds no more of a unique jewel than its limit', function (array $f
         ->and($errors[701][0])->toStartWith('Limited to 1: ');
 })->with([
     'two made ones' => fn () => [madeUnique('Red Nightmare'), madeUnique('Red Nightmare')],
-    'an imported one, known by its name' => fn () => [['name' => 'Red Nightmare', 'rarity' => 'UNIQUE', 'baseType' => 'Ruby', 'mods' => []], madeUnique('Red Nightmare')],
+    'an imported one, known by its name' => fn () => [['name' => 'Red Nightmare', 'rarity' => 'UNIQUE', 'baseType' => 'Metadata/Items/Jewels/JewelStr', 'mods' => []], madeUnique('Red Nightmare')],
     'the Historic jewels together' => fn () => [madeUnique('Heroic Tragedy'), madeUnique('Undying Hate')],
 ]);
 
@@ -200,7 +201,7 @@ test('a jewel in a socket that is not allocated does not count towards a limit',
 });
 
 test('imported jewels alone never block a save, over a limit or not', function () {
-    $imported = ['name' => 'Red Nightmare', 'rarity' => 'UNIQUE', 'baseType' => 'Ruby', 'mods' => []];
+    $imported = ['name' => 'Red Nightmare', 'rarity' => 'UNIQUE', 'baseType' => 'Metadata/Items/Jewels/JewelStr', 'mods' => []];
 
     expect(app(TreeJewelRules::class)->errors([700 => $imported, 701 => $imported], [700, 701]))->toBe([]);
 });

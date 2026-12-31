@@ -12,13 +12,14 @@ import { referenceToDisplayItem } from '@/components/planner/equipment/displayIt
 import NotableTreeMap from '@/components/planner/NotableTreeMap';
 import { useSocketedSupports } from '@/components/planner/SocketedSupportsContext';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
-import { useGemTooltip } from '@/lib/gemTooltip';
+import { drawTooltip } from '@/lib/drawTooltip';
+import { gemDataOf, useGemTooltip } from '@/lib/gemTooltip';
 import {
     baseImplicitSources,
     itemTooltipSource,
-    textSources,
     UNKNOWN_ITEM,
 } from '@/lib/itemTooltip';
+import { passiveInput } from '@/lib/planReferences';
 import type { PlanReference } from '@/lib/planReferences';
 import type { WorkingValues } from '@/lib/skillSlots';
 import { supportBracketsFor, supportPanelFor } from '@/lib/supportSkills';
@@ -67,17 +68,23 @@ export function toolkitTooltip(
     advanced = false,
     values: WorkingValues = {},
 ): Tooltip | null {
-    if (reference?.type === 'notable' && reference.node) {
-        return buildTooltip({ kind: 'node', node: reference.node }, data);
+    const passive = reference && passiveInput(reference);
+
+    if (reference && passive) {
+        return drawTooltip(
+            { kind: 'node', ...passive },
+            data,
+            reference.name,
+            reference.tooltip,
+        );
     }
 
     if (reference?.type === 'gem' && reference.gem) {
-        return buildTooltip(
+        return drawTooltip(
             {
                 kind: 'gem',
-                gem: reference.gem,
-                scaling: reference.scaling ?? undefined,
-                requirement: reference.requirement ?? undefined,
+                id: reference.id,
+                gemData: gemDataOf(reference, reference.gem),
                 ...values,
                 supportPanel: supportPanelFor(reference, skills) ?? undefined,
                 supportBrackets: supportBracketsFor(
@@ -86,39 +93,45 @@ export function toolkitTooltip(
                 ),
             },
             data,
+            reference.name,
+            reference.tooltip,
         );
     }
 
     if (reference?.type === 'rune' && reference.augment) {
-        return buildTooltip(
+        return drawTooltip(
             {
                 kind: 'augment',
-                name: reference.name,
-                augment: reference.augment,
+                id: reference.id,
+                augmentData: { [reference.id]: reference.augment },
                 socketed,
                 bonded: socketed === false,
             },
             data,
+            reference.name,
+            reference.tooltip,
         );
     }
 
     if (reference?.type === 'unique') {
-        return buildTooltip(
+        return drawTooltip(
             {
                 kind: 'item',
                 ...referenceToDisplayItem(reference).tooltip,
                 advanced,
             },
             data,
+            reference.name,
+            reference.tooltip,
         );
     }
 
     if (reference?.type === 'base' && reference.item) {
-        return buildTooltip(
+        return drawTooltip(
             {
                 kind: 'item',
                 ...itemTooltipSource({
-                    name: reference.name,
+                    id: reference.id,
                     item: reference.item,
                     rarity: 'normal',
                     implicits: baseImplicitSources(reference),
@@ -127,6 +140,8 @@ export function toolkitTooltip(
                 advanced,
             },
             data,
+            reference.name,
+            reference.tooltip,
         );
     }
 
@@ -145,14 +160,18 @@ export function plainTooltip(
         {
             kind: 'item',
             ...itemTooltipSource({
-                name: reference.name,
-                item: UNKNOWN_ITEM,
+                id: reference.id,
+                item: {
+                    ...UNKNOWN_ITEM,
+                    name: reference.name,
+                    rarity: reference.type === 'unique' ? 'unique' : 'normal',
+                    flavourText: reference.flavour?.split('\n') ?? null,
+                },
                 rarity: reference.type === 'unique' ? 'unique' : 'normal',
-                flavourText: reference.flavour?.split('\n') ?? null,
                 implicits: [],
-                explicits: textSources(
-                    reference.tooltip ? [reference.tooltip] : [],
-                ),
+                explicits: reference.tooltip
+                    ? [{ text: reference.tooltip, isCertain: true }]
+                    : [],
             }),
         },
         data,
@@ -274,7 +293,7 @@ export default function ReferenceTooltip({
     const type = reference?.type ?? 'gem';
     const isNotable = type === 'notable';
     const drawnByToolkit = Boolean(
-        (isNotable && reference?.node) ||
+        (reference && passiveInput(reference)) ||
         (type === 'gem' && reference?.gem) ||
         (type === 'rune' && reference?.augment) ||
         (type === 'base' && reference?.item) ||

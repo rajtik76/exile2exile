@@ -716,7 +716,13 @@ test('an edit that comes back from the page is not migrated again', async () => 
     );
 });
 
-const JEWEL = { name: 'Ruby', rarity: 'MAGIC', baseType: 'Ruby', mods: [] };
+const JEWEL = {
+    name: 'Ruby',
+    rarity: 'MAGIC',
+    base: 'Ruby',
+    baseType: 'Ruby',
+    mods: [],
+};
 
 /** An editable tree with its jewel socket allocated. */
 function renderSocket(jewels: Record<number, typeof JEWEL>) {

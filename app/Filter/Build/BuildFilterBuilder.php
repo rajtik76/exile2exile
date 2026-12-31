@@ -91,7 +91,7 @@ final readonly class BuildFilterBuilder
                 $base = is_array($slot['base'] ?? null) ? $slot['base'] : null;
 
                 if ($base !== null && ($base['type'] ?? null) === 'base' && is_string($base['id'] ?? null) && $base['id'] !== '') {
-                    $baseTypes[$base['id']] = true;
+                    $baseTypes[$this->items->baseName($base['id']) ?? $base['id']] = true;
                 }
 
                 foreach (is_array($slot['stats'] ?? null) ? $slot['stats'] : [] as $stat) {

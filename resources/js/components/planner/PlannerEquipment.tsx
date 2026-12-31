@@ -13,7 +13,6 @@ import type {
     SceneOptions,
     SceneSlot,
 } from '@poe2-toolkit/paperdoll-scene';
-import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -40,6 +39,7 @@ import UndrawnItems from '@/components/planner/UndrawnItems';
 import Button from '@/components/ui/button';
 import { useWidth } from '@/hooks/use-width';
 import { useBrokenReport, withoutBroken } from '@/lib/brokenParts';
+import { drawTooltip } from '@/lib/drawTooltip';
 import { useGemTooltip } from '@/lib/gemTooltip';
 import { wearerOf, withQualityType, withRawValues } from '@/lib/itemTooltip';
 import {
@@ -236,9 +236,7 @@ export default function PlannerEquipment({
                     offHandRules,
                     tattoos,
                     tattooedRunes: bodyRunes.map((rune) =>
-                        rune
-                            ? (map[refKey('rune', rune.id)]?.name ?? rune.id)
-                            : null,
+                        rune ? rune.id : null,
                     ),
                 };
                 // A charm in a slot nothing opens shows there, locked, rather than nowhere.
@@ -366,7 +364,7 @@ export default function PlannerEquipment({
                 mods,
             );
 
-            return buildTooltip(
+            return drawTooltip(
                 {
                     kind: 'item',
                     ...withRawValues(
@@ -382,6 +380,7 @@ export default function PlannerEquipment({
                     bones: bones ?? undefined,
                 },
                 tooltipData,
+                source.name,
             );
         } catch (error) {
             console.error(error);

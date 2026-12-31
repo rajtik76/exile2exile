@@ -207,7 +207,7 @@ export function socketFillings(
 
     const augments = Object.fromEntries(
         Object.values(runes).flatMap((rune) =>
-            rune.augment ? [[rune.name, rune.augment]] : [],
+            rune.augment ? [[rune.id, rune.augment]] : [],
         ),
     );
     const data = {

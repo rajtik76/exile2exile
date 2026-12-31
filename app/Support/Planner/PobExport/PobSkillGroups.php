@@ -47,7 +47,7 @@ final readonly class PobSkillGroups
             foreach ($group['gems'] as $gem) {
                 $gems[] = [
                     'name' => PobName::of($references->name($gem)),
-                    'itemId' => $this->icons->gemItemId($gem['id']) ?? self::GEM_PATH.$gem['id'],
+                    'itemId' => str_contains($gem['id'], '/') ? $gem['id'] : self::GEM_PATH.$gem['id'],
                     'level' => $gem['level'] ?? ($this->isSupport($gem['id']) ? 1 : $this->levels->usable($gem['id'], $section['characterLevel'])),
                     'quality' => $gem['quality'] ?? 0,
                     'corrupted' => $gem['corrupted'] ?? false,

@@ -56,7 +56,7 @@ export default function BodyRuneEditor({
             { [refKey('rune', reference.id)]: reference },
         );
 
-        return tattooProblem({ ...data, augments }, socket, reference.name)
+        return tattooProblem({ ...data, augments }, socket, reference.id)
             ? 'It does not go in this socket'
             : null;
     }

@@ -6,8 +6,9 @@ namespace App\Pob\GameData;
 
 /**
  * The definitions of the unique jewels whose modifiers are drawn from a whole pool of the
- * game's (any notable, any keystone, any skill), as {@see UniqueCatalog} takes them. The
- * pools are read from the game's data, so what a patch adds to one is offered by itself.
+ * game's (any notable, any keystone, any skill), as {@see UniqueCatalog} takes them, and the
+ * modifiers other uniques draw beside their own (Loreweave's of unique rings). The pools are
+ * read from the game's data, so what a patch adds to one is offered by itself.
  */
 final readonly class VariableJewels
 {
@@ -20,11 +21,23 @@ final readonly class VariableJewels
     /** The mod of From Nothing: its keystone, a passive's id. */
     private const string AROUND_KEYSTONE = 'JewelUniqueAllocateDisconnectedPassivesAroundKeystone';
 
+    /** The mod of Flesh Crucible: its keystone, by its number in the game's list. */
+    private const string LISTED_KEYSTONE = 'UniqueRandomKeystoneFromTable1';
+
+    /** The mod of Prism of Belief that rolls all of its levels: its skill, by its number in the game's list. */
+    private const string LISTED_SKILL = 'UniqueJewelSpecificSkillLevelBonus1';
+
     /** The mods of Megalomaniac's notables, numbered from 1. */
     private const string GRANTED_NOTABLE = 'UniqueJewelGrantedPassive';
 
     /** The option of a choice that may bring nothing. */
-    private const string NONE = 'None';
+    public const string NONE = 'None';
+
+    /** The uniques that draw modifiers beside their own: what the ids of these start with, and how many they have. */
+    private const array DRAWN_MODS = [
+        'Grip of Kulemak' => ['PassageUnique', 4],
+        'Loreweave' => ['UniqueLoreweave', 3],
+    ];
 
     /** The unique a desecration adds mods to, from four pools, one of each. */
     private const string DESECRATED_JEWEL = 'Undying Hate';
@@ -48,6 +61,7 @@ final readonly class VariableJewels
         private NotableCatalog $notables,
         private GemCatalog $gems,
         private UniqueModCatalog $mods,
+        private StatNames $names,
     ) {}
 
     /**
@@ -90,15 +104,17 @@ final readonly class VariableJewels
     }
 
     /**
-     * A keystone at a price. The keystone is a line of text: the data has a unique's mod for
-     * half of them only.
+     * A keystone at a price; the keystone a line of text in data without the names of the
+     * game's list.
      *
      * @return array<string, mixed>|null
      */
     private function fleshCrucible(): ?array
     {
+        $listed = $this->listed(self::LISTED_KEYSTONE);
+
         return self::definition('Flesh Crucible', 'Diamond', [
-            self::textPool('keystone', 'Keystone', array_map(static fn (string $name): array => [$name, $name], $this->keystones())),
+            $listed !== [] ? $this->rollPool('keystone', 'Keystone', self::LISTED_KEYSTONE, '%s', $listed) : self::textPool('keystone', 'Keystone', array_map(static fn (string $name): array => [$name, $name], $this->keystones())),
             ...self::modPools($this->modsNamed('UniqueVivisectionPrice'), 1, 'Price'),
         ]);
     }
@@ -111,10 +127,16 @@ final readonly class VariableJewels
         ]);
     }
 
-    /** @return array<string, mixed>|null */
+    /**
+     * Four modifiers, on some of them a fifth.
+     *
+     * @return array<string, mixed>|null
+     */
     private function heartOfTheWell(): ?array
     {
-        return self::definition('Heart of the Well', 'Diamond', self::modPools($this->modsNamed('UniqueHeart'), 4, 'Modifier'), isDistinct: true);
+        $mods = $this->modsNamed('UniqueHeart');
+
+        return self::definition('Heart of the Well', 'Diamond', [...self::modPools($mods, 4, 'Modifier'), self::optionalPool('modifier5', 'Modifier 5', $mods)], isDistinct: true);
     }
 
     /**
@@ -139,11 +161,26 @@ final readonly class VariableJewels
     }
 
     /**
-     * One to three levels of one skill.
+     * One to three levels of one skill, one the game's list has.
      *
      * @return array<string, mixed>|null
      */
     private function prismOfBelief(): ?array
+    {
+        $listed = $this->listed(self::LISTED_SKILL);
+
+        return $listed === []
+            ? $this->unlistedPrismOfBelief()
+            : self::definition('Prism of Belief', 'Diamond', [$this->rollPool('skill', 'Skill', self::LISTED_SKILL, '+(1-3) to Level of all %s Skills', $listed)]);
+    }
+
+    /**
+     * Prism of Belief in data without the names of the game's list: a line of text for each
+     * skill and level.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function unlistedPrismOfBelief(): ?array
     {
         $names = array_unique(array_column(array_filter(
             $this->gems->all(),
@@ -199,8 +236,7 @@ final readonly class VariableJewels
     }
 
     /**
-     * A choice of passives a mod names by their ids, each option with the line it shows;
-     * no lines where the data lacks the mod.
+     * A choice of passives a mod names by their ids.
      *
      * @param  list<string>  $names
      * @param  array<string, int>|null  $ids  by name; the tree's own passives' without
@@ -208,37 +244,104 @@ final readonly class VariableJewels
      */
     private function passivePool(string $choice, string $label, string $modId, string $line, array $names, bool $isOptional = false, ?array $ids = null): array
     {
-        $mod = $this->mods->mods([$modId])[$modId] ?? ['rolls' => []];
-        $stat = array_find($mod['rolls'], static fn (array $roll): bool => $roll['passive'] ?? false)['stat'] ?? null;
         $ids ??= array_map(static fn (array $notable): ?int => $notable['passive'], $this->notables->all());
-        $offered = $stat === null ? [] : array_values(array_filter($names, static fn (string $name): bool => isset($ids[$name])));
-        $lines = $stat === null ? [] : array_map(
-            static fn (string $name): array => PickedRollLines::line($modId, $mod, $stat, (int) $ids[$name], sprintf($line, $name), [$choice => [$name]]),
-            $offered,
-        );
+        $values = [];
 
-        return ['choice' => ['id' => $choice, 'label' => $label, 'options' => self::options($isOptional ? [self::NONE, ...$offered] : $offered)], 'lines' => $lines];
+        foreach ($names as $name) {
+            if (isset($ids[$name])) {
+                $values[(int) $ids[$name]] = $name;
+            }
+        }
+
+        return $this->rollPool($choice, $label, $modId, $line, $values, $isOptional);
     }
 
     /**
-     * A definition of Undying Hate with a choice for each mod a desecration may add, none by
-     * default; any other definition as it is.
+     * A choice of what a mod picks by a number, each option by that number, with the line it
+     * shows; no lines where the data lacks the mod.
+     *
+     * @param  array<int, string>  $values  what each number stands for
+     * @return array{choice: array<string, mixed>, lines: list<array<string, mixed>>}
+     */
+    private function rollPool(string $choice, string $label, string $modId, string $line, array $values, bool $isOptional = false): array
+    {
+        $mod = $this->mods->mods([$modId])[$modId] ?? null;
+        $stat = $mod === null ? null : $this->pickingStat($mod);
+        $values = $stat === null ? [] : $values;
+        $lines = [];
+
+        foreach ($values as $value => $name) {
+            $lines[] = PickedRollLines::line($modId, $mod, $stat, $value, sprintf($line, $name), [$choice => [(string) $value]]);
+        }
+
+        return ['choice' => ['id' => $choice, 'label' => $label, 'options' => [
+            ...($isOptional ? self::options([self::NONE]) : []),
+            ...array_map(static fn (int $value, string $name): array => ['id' => (string) $value, 'label' => $name], array_keys($values), $values),
+        ]], 'lines' => $lines];
+    }
+
+    /**
+     * The stat of a mod whose number picks something: a passive's id, or one the game has names for.
+     *
+     * @param  array<string, mixed>  $mod
+     */
+    private function pickingStat(array $mod): ?string
+    {
+        return array_find($mod['rolls'], fn (array $roll): bool => ($roll['passive'] ?? false) || $this->names->of($roll['stat']) !== [])['stat'] ?? null;
+    }
+
+    /**
+     * What the number of a mod stands for, by name: of two of one name the first, as no line
+     * tells them apart.
+     *
+     * @return array<int, string>
+     */
+    private function listed(string $modId): array
+    {
+        $mod = $this->mods->mods([$modId])[$modId] ?? null;
+        $stat = $mod === null ? null : $this->pickingStat($mod);
+        $names = $stat === null ? [] : array_unique($this->names->of($stat));
+        asort($names);
+
+        return $names;
+    }
+
+    /**
+     * A definition with a choice for each mod the unique draws beside its own, none by
+     * default: those a desecration may add to Undying Hate, those of {@see DRAWN_MODS}. Any
+     * other definition as it is.
      *
      * @param  array<string, mixed>  $definition
      * @return array<string, mixed>
      */
-    public function withDesecrations(string $unique, array $definition): array
+    public function withDrawnMods(string $unique, array $definition): array
     {
-        if ($unique !== self::DESECRATED_JEWEL) {
-            return $definition;
-        }
+        $pools = match (true) {
+            $unique === self::DESECRATED_JEWEL => $this->desecrationPools(),
+            isset(self::DRAWN_MODS[$unique]) => $this->drawnPools($unique),
+            default => [],
+        };
 
-        foreach ($this->desecrationPools() as $pool) {
+        foreach ($pools as $pool) {
             $definition['choices'][] = $pool['choice'];
             array_push($definition['explicits'], ...$pool['lines']);
         }
 
-        return $definition;
+        return $pools !== [] && isset(self::DRAWN_MODS[$unique]) ? ['distinct' => true] + $definition : $definition;
+    }
+
+    /** @return list<array{choice: array<string, mixed>, lines: list<array<string, mixed>>}> */
+    private function drawnPools(string $unique): array
+    {
+        return $this->store->remembered("drawn_pools.{$unique}", function () use ($unique): array {
+            [$prefix, $count] = self::DRAWN_MODS[$unique];
+            $mods = array_filter($this->modsNamed($prefix), static fn (array $mod): bool => $mod['stats'] !== []);
+
+            return $mods === [] ? [] : array_map(
+                static fn (int $number): array => self::optionalPool("drawn{$number}", "Modifier {$number}", $mods),
+                range(1, $count),
+            );
+        });
     }
 
     /** @return list<array{choice: array<string, mixed>, lines: list<array<string, mixed>>}> */

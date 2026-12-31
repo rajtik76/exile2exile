@@ -67,6 +67,11 @@ Route::post('build-planner/import', [PlannerController::class, 'import'])
 Route::post('build-planner/export', [PobExportController::class, 'planDraft'])
     ->middleware('throttle:30,1,pob-export')
     ->name('planner.export');
+// A draft a browser kept from before a change of the plan's shape, brought to the current one.
+Route::post('build-planner/drafts/upgrade', [PlannerController::class, 'upgradeDraft'])
+    ->middleware('throttle:30,1,planner-draft')
+    ->name('planner.drafts.upgrade');
+
 // An item copied from the game, read into the planner's shape for a slot.
 Route::post('build-planner/items/paste', [PlannerController::class, 'pasteItem'])
     ->middleware('throttle:30,1,item-read')

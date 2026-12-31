@@ -58,7 +58,7 @@ final readonly class RolledMods
     private static function modsOf(array $item, IconResolver $icons): array
     {
         if (($item['base']['type'] ?? null) === 'base') {
-            $implicits = $icons->baseImplicits($item['base']['id'], $item['baseVariant']);
+            $implicits = $icons->baseImplicits($item['base']['id']);
 
             return [array_map(static fn (string $id): array => ['id' => $id], $implicits['ids']), $implicits['records']];
         }

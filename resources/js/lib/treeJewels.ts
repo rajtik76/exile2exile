@@ -59,9 +59,10 @@ export function treeJewel(
         return null;
     }
 
+    const data = equipmentData([item], map, mods);
     const info = jewelInfo(
         {
-            ...equipmentData([item], map, mods),
+            ...data,
             descriptions,
             qualityTypes: qualityTypes ?? {},
         } as unknown as ItemInstanceData,
@@ -80,6 +81,7 @@ export function treeJewel(
         ...info,
         // A rare jewel's own name; the toolkit's item has none.
         name: item.name || info.name,
+        baseType: data.items[info.base]?.name ?? info.base,
         mods: [...info.mods, ...texted.flatMap(({ text }) => text.split('\n'))],
         ...(icon ? { icon } : {}),
         item,
@@ -87,7 +89,7 @@ export function treeJewel(
 }
 
 /** The base of the Historic jewels, which share one limit. Mirrors the server's JewelLimits. */
-const HISTORIC_BASE = 'Timeless Jewel';
+const HISTORIC_BASE = 'Metadata/Items/Jewels/JewelTimeless';
 
 /** What a jewel of the tree counts as towards a limit; null for one that is no unique. */
 function limitGroup(jewel: TreeJewel): string | null {
@@ -95,7 +97,7 @@ function limitGroup(jewel: TreeJewel): string | null {
         return null;
     }
 
-    return jewel.baseType === HISTORIC_BASE
+    return jewel.base === HISTORIC_BASE
         ? 'Historic'
         : (jewel.item?.base?.id ?? jewel.name);
 }
@@ -121,7 +123,7 @@ export function jewelLimitErrors(
 
     return count >= limit.count
         ? [
-              `Limited to ${limit.count}: the tree already has ${count} ${limit.group} jewel${count === 1 ? '' : 's'}.`,
+              `Limited to ${limit.count}: the tree already has ${count} ${map[refKey('unique', limit.group)]?.name ?? limit.group} jewel${count === 1 ? '' : 's'}.`,
           ]
         : [];
 }

@@ -199,7 +199,7 @@ it('filters loot-filter base names down to real GGPK bases', function () {
 it("resolves a rune's stats and its icon from the matching SoulCore base", function () {
     $resolver = new IconResolver;
 
-    expect($resolver->runeData('Desert Soul Core'))->toBe(['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage'], 'bonded' => [], 'type' => 'Soul Core'])
+    expect($resolver->runeData('Desert Soul Core'))->toBe(['levelRequirement' => 20, 'effects' => ['Adds 4 to 6 Fire damage'], 'bonded' => [], 'type' => 'Soul Core', 'name' => 'Desert Soul Core'])
         ->and($resolver->runeData('Not A Rune'))->toBeNull()
         ->and($resolver->runeData(null))->toBeNull()
         ->and($resolver->runeIcon('Desert Soul Core'))->toBe('/icons/poe2/Runes/Desert.png');

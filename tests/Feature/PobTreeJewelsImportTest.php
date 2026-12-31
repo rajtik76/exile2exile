@@ -118,7 +118,7 @@ test('Megalomaniac shows the notables it allocates and has them picked', functio
     $jewel = importedJewels(jewelText('UNIQUE', 'Megalomaniac', ['{enchant}Allocates Raw Power', '{enchant}Allocates Beef', 'Corrupted'], 'Diamond', 2))[700];
 
     expect($jewel['mods'])->toBe(['Allocates Raw Power', 'Allocates Beef'])
-        ->and($jewel['item']['picks'])->toEqual(['notable1' => 'Beef', 'notable2' => 'Raw Power'])
+        ->and($jewel['item']['picks'])->toEqual(['notable1' => '2', 'notable2' => '1'])
         ->and($jewel['item']['stats'])->toBe([]);
 });
 
@@ -131,7 +131,7 @@ test('Prism of Belief has both its skill and its levels picked', function () {
 test('From Nothing has its keystone picked off a line broken in two', function () {
     $jewel = importedJewels(jewelText('UNIQUE', 'From Nothing', ['Passives in Radius of Blood Magic can be Allocated', 'without being connected to your tree'], 'Diamond'))[700];
 
-    expect($jewel['item']['picks'])->toBe(['keystone' => 'Blood Magic'])
+    expect($jewel['item']['picks'])->toBe(['keystone' => '4'])
         ->and($jewel['item']['stats'])->toBe([]);
 });
 

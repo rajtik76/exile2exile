@@ -154,7 +154,7 @@ it('parses skill groups with active and support gems', function () {
 
     [$active, $support] = $first->gems;
     expect($active->isSupport)->toBeFalse()
-        ->and($active->gemId)->toBe('SkillGemFragmentationRounds')
+        ->and($active->gemId)->toBe('Metadata/Items/Gem/SkillGemFragmentationRounds')
         ->and($support->isSupport)->toBeTrue();
 });
 

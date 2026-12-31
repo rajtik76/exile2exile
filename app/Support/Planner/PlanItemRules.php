@@ -37,7 +37,7 @@ final readonly class PlanItemRules
             "{$item}.rarity" => ['nullable', 'string', 'in:'.implode(',', PlanSchema::ITEM_RARITIES)],
             "{$item}.base" => ['nullable', 'array'],
             "{$item}.base.type" => ['nullable', 'string', 'in:base,unique'],
-            "{$item}.base.id" => ['nullable', 'string', 'max:120'],
+            "{$item}.base.id" => ['nullable', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             "{$item}.name" => ['nullable', 'string', 'max:'.PlanSchema::MAX_ITEM_NAME_LENGTH],
             "{$item}.corrupted" => ['nullable', 'boolean'],
             "{$item}.twiceCorrupted" => ['nullable', 'boolean'],
@@ -51,19 +51,18 @@ final readonly class PlanItemRules
             "{$item}.enchants.*.id" => ['required', 'string', 'max:120'],
             "{$item}.enchants.*.values" => ['nullable', 'array', 'max:8'],
             "{$item}.enchants.*.values.*" => ['numeric', 'between:'.self::MOD_VALUE_BOUNDS],
-            "{$item}.baseVariant" => ['nullable', 'string', 'max:80'],
-            "{$item}.grantedSkill" => ['nullable', 'string', 'max:80'],
+            "{$item}.grantedSkill" => ['nullable', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             "{$item}.grantedLevels" => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_GRANTED_LEVELS],
             "{$item}.grantedLevels.*" => ['integer', 'between:1,'.PlanItemSchema::MAX_GRANTED_LEVEL],
             "{$item}.absentLines" => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_ABSENT_LINES],
             "{$item}.absentLines.*" => ['string', 'max:'.PlanItemSchema::MAX_ABSENT_LINE],
-            "{$item}.wornAs" => ['nullable', 'string', 'max:80'],
-            "{$item}.runeforgedBase" => ['nullable', 'string', 'max:80'],
+            "{$item}.wornAs" => ['nullable', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
+            "{$item}.runeforgedBase" => ['nullable', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             // The jewels in an item's jewel sockets: each empty, or a jewel base with its
             // affixes, the same frozen snapshots as an item's `stats`.
             "{$item}.jewels" => ['nullable', 'array', 'max:6'],
             "{$item}.jewels.*.base.type" => ['nullable', 'string', 'in:base'],
-            "{$item}.jewels.*.base.id" => ['nullable', 'string', 'max:120'],
+            "{$item}.jewels.*.base.id" => ['nullable', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             "{$item}.jewels.*.name" => ['nullable', 'string', 'max:'.PlanSchema::MAX_ITEM_NAME_LENGTH],
             "{$item}.jewels.*.itemLevel" => ['nullable', 'integer'],
             "{$item}.jewels.*.corrupted" => ['nullable', 'boolean'],
@@ -73,6 +72,7 @@ final readonly class PlanItemRules
             "{$item}.jewels.*.qualityType" => ['nullable', 'string', 'max:80'],
             "{$item}.jewels.*.stats" => ['nullable', 'array', 'max:8'],
             "{$item}.jewels.*.stats.*.modId" => ['nullable', 'string', 'max:120'],
+            "{$item}.jewels.*.stats.*.wordedAs" => ['nullable', 'string', 'max:120'],
             "{$item}.jewels.*.stats.*.text" => ['required', 'string', 'max:200'],
             // A stat is a frozen snapshot, not a live catalogue reference (see
             // ModCatalogue::modSnapshot): `text` is the only field that must always be
@@ -88,6 +88,8 @@ final readonly class PlanItemRules
             "{$item}.jewels.*.stats.*.tags" => ['nullable', 'array', 'max:'.LineTags::MAX_TAGS],
             "{$item}.jewels.*.stats.*.tags.*" => ['string', 'max:'.LineTags::MAX_LENGTH],
             "{$item}.stats.*.modId" => ['nullable', 'string', 'max:120'],
+            // The mod of the game a line kept as text is worded as.
+            "{$item}.stats.*.wordedAs" => ['nullable', 'string', 'max:120'],
             "{$item}.stats.*.text" => ['required', 'string', 'max:200'],
             "{$item}.stats.*.name" => ['nullable', 'string', 'max:120'],
             "{$item}.stats.*.type" => ['nullable', 'string', 'in:prefix,suffix'],
@@ -103,7 +105,7 @@ final readonly class PlanItemRules
             // roll) - distinct from `stats`, which is the author-picked affixes only a
             // base/rare/magic item carries.
             "{$item}.picks" => ['nullable', 'array', 'max:8'],
-            "{$item}.picks.*" => ['string', 'max:80'],
+            "{$item}.picks.*" => ['string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             // A base item's implicits as rolled, by mod id at their raw values.
             "{$item}.implicits" => ['nullable', 'array', 'max:20'],
             "{$item}.implicits.*.id" => ['required', 'string', 'max:120'],
@@ -116,7 +118,7 @@ final readonly class PlanItemRules
             "{$item}.sockets" => ['nullable', 'array', 'max:'.PlanItemSchema::MAX_ITEM_SOCKETS],
             "{$item}.sockets.*" => ['nullable', 'array'],
             "{$item}.sockets.*.type" => ['nullable', 'string', 'in:rune'],
-            "{$item}.sockets.*.id" => ['nullable', 'string', 'max:120'],
+            "{$item}.sockets.*.id" => ['nullable', 'string', 'max:'.PlanItemSchema::MAX_ID_LENGTH],
             "{$item}.priority" => ['nullable', 'integer', 'min:1', 'max:'.PlanSchema::MAX_PRIORITY],
         ];
     }
@@ -185,7 +187,6 @@ final readonly class PlanItemRules
             ),
             ...$this->uniqueModErrors($item),
             ...$this->jewelErrors($item),
-            ...$this->baseVariantErrors($item),
             ...$this->grantedSkillErrors($item),
             ...$this->enchantErrors($item),
             ...$this->qualityTypeErrors($item),
@@ -289,7 +290,7 @@ final readonly class PlanItemRules
             return [];
         }
 
-        return $this->icons->itemImplicitRolls($base['id'], PlanItemSchema::runeNames($item));
+        return $this->icons->itemImplicitRolls($base['id'], PlanItemSchema::runeIds($item));
     }
 
     /**
@@ -307,7 +308,7 @@ final readonly class PlanItemRules
             return [];
         }
 
-        return $this->icons->augmentTags($base['id'], PlanItemSchema::runeNames($item));
+        return $this->icons->augmentTags($base['id'], PlanItemSchema::runeIds($item));
     }
 
     /**
@@ -375,7 +376,7 @@ final readonly class PlanItemRules
         }
 
         if ($wornAs !== null && $definition['base'] !== $wornAs) {
-            return ["This item does not turn into {$wornAs}."];
+            return ['This item does not turn into '.($this->icons->baseName($wornAs) ?? $wornAs).'.'];
         }
 
         if (UniquePicks::valid($picks, $definition) != $picks) {
@@ -396,7 +397,7 @@ final readonly class PlanItemRules
         }
 
         // An option of the unique's own may bring one (The Adorned's), which is none of the item's.
-        $vaal = array_diff(UniqueModCatalog::idsOf($definition), UniqueModCatalog::idsOf($this->icons->uniqueDefinition($base['id'], $wornAs) ?? []));
+        $vaal = array_diff(UniqueModCatalog::idsOf($definition), UniqueModCatalog::idsOf($this->icons->uniqueDefinition($base['id'], IconResolver::otherBase($item)) ?? []));
 
         if ($vaal !== [] && empty($item['corrupted'])) {
             return ['Only a corrupted unique item has Vaal modifiers.'];
@@ -431,31 +432,6 @@ final readonly class PlanItemRules
     }
 
     /**
-     * The row of its base's name an item names: one of its base's rows (item-extractor's
-     * `baseVariants`), and not a row only a unique is on.
-     *
-     * @param  array<string, mixed>  $item
-     * @return list<string>
-     */
-    private function baseVariantErrors(array $item): array
-    {
-        $row = $item['baseVariant'] ?? null;
-        $base = is_array($item['base'] ?? null) ? $item['base'] : null;
-
-        if (! is_string($row) || $row === '' || ($base['type'] ?? null) !== 'base' || ! is_string($base['id'] ?? null)) {
-            return [];
-        }
-
-        foreach ($this->icons->baseRows($base['id']) as $candidate) {
-            if ($candidate['id'] === $row) {
-                return $candidate['uniqueOnly'] ? ['Only a unique item is on this base\'s row.'] : [];
-            }
-        }
-
-        return ['This base has no such row.'];
-    }
-
-    /**
      * The skill an item has of the several its base grants one of: one of those.
      *
      * @param  array<string, mixed>  $item
@@ -470,7 +446,7 @@ final readonly class PlanItemRules
             return [];
         }
 
-        return in_array($skill, array_column($this->icons->skillChoices($base['id'], is_string($item['baseVariant'] ?? null) ? $item['baseVariant'] : null), 'gem'), true)
+        return in_array($skill, array_column($this->icons->skillChoices($base['id']), 'gem'), true)
             ? []
             : ['This base does not grant that skill.'];
     }
@@ -490,7 +466,7 @@ final readonly class PlanItemRules
         $jewels = is_array($item['jewels'] ?? null) ? array_values($item['jewels']) : [];
         $filled = array_keys(array_filter($jewels, is_array(...)));
 
-        $sockets = $this->icons->jewelSockets(is_array($item['base'] ?? null) ? $item['base'] : null, PlanItemSchema::runeNames($item));
+        $sockets = $this->icons->jewelSockets(is_array($item['base'] ?? null) ? $item['base'] : null, PlanItemSchema::runeIds($item));
 
         if ($filled !== [] && max($filled) >= $sockets) {
             $errors[] = $sockets === 0 ? 'This item has no jewel sockets.' : "This item has {$sockets} jewel sockets.";
