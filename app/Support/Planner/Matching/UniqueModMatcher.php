@@ -44,14 +44,14 @@ final readonly class UniqueModMatcher
      * @param  array<string, list<list<string>>>  $marks  the marks the item's text gives its lines (see {@see ModMarks})
      * @param  list<VaalMod>  $vaal  the item's Vaal modifiers, whose lines are not among `$rawLines` (see {@see vaalMods})
      * @param  list<string>  $known  the mods the item has already, whose lines are not among `$rawLines` either
-     * @return array{mods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, unmatched: list<string>, absent: list<string>}
+     * @return array{mods: list<array{id: string, values: list<int|float>, fractured?: true, crafted?: true, desecrated?: true}>, unmatched: list<string>, absent: list<string>, shown: list<string>} `shown`: the mods a line was read as
      */
     public function match(string $unique, array $picks, array $rawLines, bool $clamp = true, array $marks = [], ?string $onBase = null, array $vaal = [], array $known = []): array
     {
         $definition = $this->icons->uniqueDefinition($unique, $onBase);
 
         if ($definition === null) {
-            return ['mods' => [], 'unmatched' => [], 'absent' => []];
+            return ['mods' => [], 'unmatched' => [], 'absent' => [], 'shown' => []];
         }
 
         // A socketed rune's "Bonded: ..." lines are the rune's, never the unique's; a
@@ -74,6 +74,7 @@ final readonly class UniqueModMatcher
             'unmatched' => [...$result['unmatched'], ...$result['kept']],
             // An item none of whose lines are the unique's says nothing of which it lacks.
             'absent' => count($result['unmatched']) === count($lines) && $vaal === [] ? [] : $result['absent'],
+            'shown' => array_column(array_filter($own, static fn (array $mod): bool => $mod['shown']), 'id'),
         ];
     }
 

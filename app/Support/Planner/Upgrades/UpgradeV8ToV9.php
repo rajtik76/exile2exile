@@ -113,6 +113,7 @@ final readonly class UpgradeV8ToV9 implements PlanUpgrade
         }
 
         if (($item['base']['type'] ?? null) === 'unique' && is_string($item['base']['id'] ?? null)) {
+            $item = $this->picksById($item, $icons->uniqueDefinition($item['base']['id'], IconResolver::otherBase($item)) ?? []);
             $item = $this->uniqueTexts($item, $icons);
             $item = $this->pickedMods($item, $icons->uniqueDefinition($item['base']['id'], IconResolver::otherBase($item)) ?? [], $icons);
             $item = $this->absentMods($item, $icons);
@@ -170,11 +171,13 @@ final readonly class UpgradeV8ToV9 implements PlanUpgrade
         $marks = self::marks($item);
         $tags = self::tags($item);
         $result = $matcher->match($id, $picks, $texts, clamp: false, marks: $marks, onBase: $base, known: array_column($mods, 'id'));
-        $found = array_values(array_filter($result['mods'], static fn (array $mod): bool => ! in_array($mod['id'], $result['absent'], true)));
 
-        if ($found === []) {
+        if ($result['shown'] === []) {
             return $item;
         }
+
+        $without = array_diff([...$result['absent'], ...is_array($item['absentLines'] ?? null) ? $item['absentLines'] : []], $result['shown']);
+        $found = array_values(array_filter($result['mods'], static fn (array $mod): bool => ! in_array($mod['id'], $without, true)));
 
         $item['picks'] = $picks;
         $item['uniqueMods'] = [...$mods, ...$found];
@@ -333,8 +336,58 @@ final readonly class UpgradeV8ToV9 implements PlanUpgrade
     }
 
     /**
-     * A unique with its options by their ids and the mods they pick a roll of among its own,
-     * each where its definition has it.
+     * A unique with its options by their ids. One named that its definition offers no more (a
+     * skill the game's list lacks) goes, its line kept as text in place of the mod's.
+     *
+     * @param  array<array-key, mixed>  $item
+     * @param  array<string, mixed>  $definition
+     * @return array<array-key, mixed>
+     */
+    private function picksById(array $item, array $definition): array
+    {
+        $picks = is_array($item['picks'] ?? null) ? $item['picks'] : [];
+
+        foreach ($definition['choices'] ?? [] as $choice) {
+            $pick = $picks[$choice['id']] ?? null;
+
+            if (! is_string($pick) || in_array($pick, array_column($choice['options'], 'id'), true)) {
+                continue;
+            }
+
+            $known = array_find($choice['options'], static fn (array $option): bool => $option['label'] === $pick);
+
+            if ($known !== null) {
+                $item['picks'][$choice['id']] = $known['id'];
+
+                continue;
+            }
+
+            $line = array_find($definition['explicits'], static fn (array $line): bool => isset($line['id'], $line['shown'], $line['when'][$choice['id']]));
+            $label = $line === null ? null : array_column($choice['options'], 'label', 'id')[$line['when'][$choice['id']][0]] ?? null;
+
+            // A number is an option of Path of Building's, whose line nothing tells.
+            if ($label === null || ctype_digit($pick)) {
+                continue;
+            }
+
+            $text = str_replace($label, $pick, (string) $line['shown']);
+
+            if (is_string($picks['level'] ?? null)) {
+                $text = (string) preg_replace('/\(\d+-\d+\)/', $picks['level'], $text);
+                unset($item['picks']['level']);
+            }
+
+            unset($item['picks'][$choice['id']]);
+            $item['stats'] = [...is_array($item['stats'] ?? null) ? $item['stats'] : [], self::asText($text)];
+            $item['absentLines'] = [...is_array($item['absentLines'] ?? null) ? $item['absentLines'] : [], $line['id']];
+        }
+
+        return $item;
+    }
+
+    /**
+     * A unique with the mods its options pick a roll of among its own, each where its
+     * definition has it.
      *
      * @param  array<array-key, mixed>  $item
      * @param  array<string, mixed>  $definition
@@ -346,14 +399,6 @@ final readonly class UpgradeV8ToV9 implements PlanUpgrade
 
         if ($picks === []) {
             return $item;
-        }
-
-        foreach ($definition['choices'] ?? [] as $choice) {
-            $pick = $picks[$choice['id']] ?? null;
-
-            if ($pick !== null && ! in_array($pick, array_column($choice['options'], 'id'), true)) {
-                $picks[$choice['id']] = array_find($choice['options'], static fn (array $option): bool => $option['label'] === $pick)['id'] ?? $pick;
-            }
         }
 
         // Prism of Belief's levels were a choice too, now they are what its mod rolled.

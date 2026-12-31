@@ -144,14 +144,14 @@ test("Path of Building's definition replaces the hand-kept one under the same ke
     expect($reference['tooltip'])->toBe('+(10-15) to all Attributes');
 });
 
-test('a unique named by its internal name is keyed by the name the game shows', function () {
+test('a unique goes by its id, found by the name the game shows too', function () {
     fakeGameData(
         files: [
             'resources/poe2/ggpk/items.json' => [
-                'The Biting Gale' => ['icon' => 'Uniques/Kingsguard.png', 'rarity' => 'unique', 'category' => 'BodyArmour'],
+                'Kingsguard' => ['name' => 'The Biting Gale', 'icon' => 'Uniques/Kingsguard.png', 'rarity' => 'unique', 'category' => 'BodyArmour'],
             ],
             'resources/poe2/ggpk/uniques.json' => [
-                ['name' => 'The Biting Gale', 'internalName' => 'Kingsguard', 'category' => 'BodyArmour', 'gearCategory' => 'BodyArmour', 'variants' => []],
+                ['id' => 'Kingsguard', 'name' => 'The Biting Gale', 'category' => 'BodyArmour', 'gearCategory' => 'BodyArmour', 'variants' => []],
             ],
             'resources/poe2/ggpk/unique_mods.json' => [
                 'UniqueIncreasedLife1' => ['domain' => 'Item', 'generationType' => 'Unique', 'level' => 1, 'stats' => ['+(80-120) to maximum Life'], 'rolls' => [['stat' => 'base_maximum_life', 'min' => 80, 'max' => 120]]],
@@ -164,11 +164,12 @@ test('a unique named by its internal name is keyed by the name the game shows', 
     ], 'repo@sha');
 
     $icons = app(IconResolver::class);
-    $reference = $icons->resolveReference('unique', 'The Biting Gale');
+    $reference = $icons->resolveReference('unique', 'Kingsguard');
 
-    expect($icons->uniqueKey('Kingsguard'))->toBe('The Biting Gale')
+    expect($icons->uniqueId('Kingsguard'))->toBe('Kingsguard')
+        ->and($icons->uniqueId('The Biting Gale'))->toBe('Kingsguard')
         ->and($reference['name'])->toBe('The Biting Gale')
-        ->and($reference['definition']['unique'] ?? null)->toBe('The Biting Gale')
+        ->and($reference['definition']['unique'] ?? null)->toBe('Kingsguard')
         ->and($reference['baseType'])->toBe('Fur Plate');
 });
 

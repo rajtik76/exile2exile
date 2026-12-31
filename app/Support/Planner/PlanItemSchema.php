@@ -705,7 +705,7 @@ final class PlanItemSchema
             'rolls' => self::canonicalRolls($stat['rolls'] ?? null),
             'values' => self::canonicalValues($stat['values'] ?? null),
             // The mod of the game a line kept as text is worded as.
-            ...($modId === '' && is_string($stat['wordedAs'] ?? null) && self::isId($stat['wordedAs']) ? ['wordedAs' => $stat['wordedAs']] : []),
+            ...($modId === '' && is_string($stat['wordedAs'] ?? null) && $stat['wordedAs'] !== '' && strlen($stat['wordedAs']) <= self::MAX_ID_LENGTH ? ['wordedAs' => $stat['wordedAs']] : []),
             ...ModMarks::of($stat),
             ...LineTags::of(['modId' => $modId !== '' ? $modId : null] + $stat),
         ];
