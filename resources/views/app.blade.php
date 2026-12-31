@@ -83,7 +83,7 @@
         <meta property="og:image" content="{{ \App\Support\CanonicalUrl::for('og-image.png') }}">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
-        <meta property="og:image:alt" content="Exile to Exile - Path of Exile 2 build planner, with a character's gear and runes">
+        <meta property="og:image:alt" content="Exile to Exile - Path of Exile 2 build planner, with a passive tree and a character's gear">
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:image" content="{{ \App\Support\CanonicalUrl::for('og-image.png') }}">
 
