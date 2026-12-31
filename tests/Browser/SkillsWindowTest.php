@@ -99,8 +99,8 @@ test('a guide shows each phase at its own character level', function () {
         'gems' => array_map(static fn (string $id): array => ['type' => 'gem', 'id' => $id], $ids),
     ];
     $gems = ['groups' => [
-        $group('SkillGemExsanguinate', 'SupportGemSupercritical', 'SupportGemPhysicalMastery', 'SupportGemControlledDestruction'),
-        $group('SkillGemAscendancyLifeRemnants', 'SupportGemPrecision', 'SupportGemClarity', 'SupportGemVitality'),
+        $group('Metadata/Items/Gems/SkillGemExsanguinate', 'Metadata/Items/Gems/SupportGemSupercritical', 'Metadata/Items/Gems/SupportGemPhysicalMastery', 'Metadata/Items/Gems/SupportGemControlledDestruction'),
+        $group('Metadata/Items/Gem/SkillGemAscendancyLifeRemnants', 'Metadata/Items/Gems/SupportGemPrecision', 'Metadata/Items/Gems/SupportGemClarity', 'Metadata/Items/Gems/SupportGemVitality'),
     ]];
     $data = PlanSchema::blank();
     $data['build'] = ['className' => 'Witch', 'ascendId' => 'Witch2'];
@@ -134,9 +134,9 @@ test('a character level marks the Kalguuran supports over its limit', function (
 
     foreach (['act-1' => 16, 'act-2' => 17] as $tab => $level) {
         $data['sections'][$tab]['gems'] = ['characterLevel' => $level, 'groups' => [['id' => 'g1', 'gems' => [
-            ['type' => 'gem', 'id' => 'SkillGemLeapSlam'],
-            ['type' => 'gem', 'id' => 'SupportGemConcussiveRunes'],
-            ['type' => 'gem', 'id' => 'SupportGemRunicInfusion'],
+            ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemLeapSlam'],
+            ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SupportGemConcussiveRunes'],
+            ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SupportGemRunicInfusion'],
         ]]]];
     }
 
@@ -200,10 +200,10 @@ test('an allocated passive adds its skill, and holds it in the plan', function (
 
 test('a skill is the ascendancy\'s while its passive is allocated, else the author\'s with its supports', function (array $allocated, bool $isHeld) {
     $url = bloodMageEditor($allocated, [
-        'items' => ['slots' => ['weapon1' => ['base' => ['type' => 'base', 'id' => 'Offering Wand']]]],
+        'items' => ['slots' => ['weapon1' => ['base' => ['type' => 'base', 'id' => 'Metadata/Items/Weapons/OneHandWeapons/Wands/FourWand8']]]],
         'gems' => ['characterLevel' => 33, 'groups' => [['id' => 'g1', 'gems' => [
-            ['type' => 'gem', 'id' => 'SkillGemExsanguinate'],
-            ['type' => 'gem', 'id' => 'SupportGemSupercritical'],
+            ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemExsanguinate'],
+            ['type' => 'gem', 'id' => 'Metadata/Items/Gems/SupportGemSupercritical'],
         ]]]],
     ]);
 

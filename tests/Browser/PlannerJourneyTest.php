@@ -16,7 +16,7 @@ function savedWitch(string $title = 'Saved witch'): BuildPlan
     $data['build'] = ['className' => 'Witch', 'ascendId' => 'Witch1'];
     $data['sections']['act-1']['gems'] = [
         ...$data['sections']['act-1']['gems'],
-        'groups' => [['id' => 'leap', 'gems' => [['type' => 'gem', 'id' => 'SkillGemLeapSlam']]]],
+        'groups' => [['id' => 'leap', 'gems' => [['type' => 'gem', 'id' => 'Metadata/Items/Gems/SkillGemLeapSlam']]]],
     ];
 
     return BuildPlan::create([
@@ -68,7 +68,7 @@ test('a build made from a class with an item from the game is saved and shown to
 
     expect($plan->title)->toBe('Journey witch')
         ->and($plan->data['build']['className'])->toBe('Witch')
-        ->and($plan->data['sections']['act-1']['items']['slots']['helmet']['base']['id'])->toBe('Gold Circlet');
+        ->and($plan->data['sections']['act-1']['items']['slots']['helmet']['base']['id'])->toBe('Metadata/Items/Armours/Helmets/FourHelmetInt6');
 
     visit(route('planner.show', ['plan' => $plan->slug]))
         ->assertSee('Journey witch')
