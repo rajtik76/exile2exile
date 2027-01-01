@@ -1303,7 +1303,9 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                           // flex-1 panel) and hands it down via `className`, in
                           // both modes - read-only never wants a fixed aspect
                           // ratio shrinking the canvas inside a taller box.
-                          'relative h-full overflow-hidden bg-void'
+                          // Isolated: the strip's layer would go over the tooltips
+                          // of the sections around it.
+                          'relative isolate h-full overflow-hidden bg-void'
                 }
             >
                 {/* The tool strip over the top of the canvas. It answers to its
