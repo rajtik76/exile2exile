@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import DeleteForm, { useDeleteForm } from '@/components/DeleteForm';
+import ManageForm, { useManageForm } from '@/components/ManageForm';
 import { useAbsoluteUrl } from '@/hooks/use-absolute-url';
 import { useCopy } from '@/hooks/use-copy';
 import { clearDraft, draftKeyFor } from '@/lib/planner';
@@ -10,7 +9,7 @@ const TOOL =
 
 /**
  * What an author may still want of a saved build, in a row under its main buttons: its
- * public link, its token and its end.
+ * public link, and its links, token and end in a form.
  */
 export default function PlanTools({
     slug,
@@ -19,11 +18,9 @@ export default function PlanTools({
     slug: string;
     token: string;
 }) {
-    const [isDeleting, setIsDeleting] = useDeleteForm();
-    const [isTokenShown, setIsTokenShown] = useState(false);
-    const link = useAbsoluteUrl(planner.show.url({ plan: slug }));
-    const [linkState, copyLink] = useCopy(link);
-    const [tokenState, copyToken] = useCopy(token);
+    const [isManaging, setIsManaging] = useManageForm();
+    const publicUrl = planner.show.url({ plan: slug });
+    const [linkState, copyLink] = useCopy(useAbsoluteUrl(publicUrl));
 
     return (
         <div className="mt-[18px] font-display text-[17px] leading-tight">
@@ -38,47 +35,22 @@ export default function PlanTools({
                 <Rule />
                 <button
                     type="button"
-                    aria-expanded={isTokenShown}
-                    onClick={() => setIsTokenShown((shown) => !shown)}
+                    onClick={() => setIsManaging(true)}
                     className={TOOL}
                 >
-                    {isTokenShown ? 'Hide token' : 'Show token'}
-                </button>
-                <Rule />
-                <button
-                    type="button"
-                    onClick={() => setIsDeleting(true)}
-                    className="cursor-pointer text-blood-lit transition-colors duration-[120ms] outline-none hover:text-[#ffab9f] focus-visible:text-[#ffab9f]"
-                >
-                    Delete build
+                    Manage build
                 </button>
             </div>
-            {isTokenShown && (
-                <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 lg:max-w-[min(640px,48vw)]">
-                    <span className="min-w-0 [overflow-wrap:anywhere] text-paper">
-                        {token}
-                    </span>
-                    <button
-                        type="button"
-                        aria-label="Copy edit token"
-                        onClick={copyToken}
-                        className="cursor-pointer text-ember-400 transition-colors duration-[120ms] outline-none hover:text-ember-300 focus-visible:text-ember-300"
-                    >
-                        {tokenState === 'copied'
-                            ? 'Copied'
-                            : tokenState === 'failed'
-                              ? 'Copy failed'
-                              : 'Copy'}
-                    </button>
-                </p>
-            )}
-            {isDeleting && (
-                <DeleteForm
+            {isManaging && (
+                <ManageForm
                     noun="build"
+                    publicUrl={publicUrl}
+                    editUrl={planner.edit.url({ plan: slug })}
+                    token={token}
+                    onClose={() => setIsManaging(false)}
                     destroyUrl={planner.destroy.url({ plan: slug })}
                     // The dead build must not come back from the local draft.
                     onDeleted={() => clearDraft(draftKeyFor(slug))}
-                    onClose={() => setIsDeleting(false)}
                 />
             )}
         </div>

@@ -18,6 +18,8 @@ interface FormSheetProps {
     children: ReactNode;
     /** Its answers, the main one first. */
     footer?: ReactNode;
+    /** What comes under the answers. */
+    after?: ReactNode;
 }
 
 function FormSheet({
@@ -27,6 +29,7 @@ function FormSheet({
     onClose,
     children,
     footer,
+    after,
     level: Heading,
 }: FormSheetProps & {
     titleId?: string;
@@ -61,6 +64,7 @@ function FormSheet({
                     {footer}
                 </div>
             )}
+            {after}
         </div>
     );
 }

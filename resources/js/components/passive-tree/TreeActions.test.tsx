@@ -83,12 +83,13 @@ test('the links open by themselves after the first save alone, then from the men
         <SavedTreeActions planner={planner()} slug="abc" token="s3cr3t" />,
     );
     screen.getByRole('dialog', { name: 'Your tree is saved' });
+    expect(screen.queryByRole('button', { name: 'Delete tree' })).toBeNull();
     unmount();
 
     page.flash = {};
     render(<SavedTreeActions planner={planner()} slug="abc" token="s3cr3t" />);
     expect(screen.queryByRole('dialog')).toBeNull();
-    pick('Show token');
+    pick('Manage tree');
     fireEvent.click(button('Show'));
     screen.getByText('s3cr3t');
 });
@@ -107,17 +108,18 @@ test('the export of a saved tree keeps its place while there is nothing to expor
     ).toBe('true');
 });
 
-test('deleting asks for the token, again after a refused one', () => {
+test('deleting asks for a confirmation, again after a refused one', () => {
     const { unmount } = render(
         <SavedTreeActions planner={planner()} slug="abc" token="s3cr3t" />,
     );
-    pick('Delete tree');
+    pick('Manage tree');
+    fireEvent.click(button('Delete tree'));
     expect(button('Delete for good').disabled).toBe(true);
     unmount();
 
     page.props.errors = { token: 'Wrong token.' };
     render(<SavedTreeActions planner={planner()} slug="abc" token="s3cr3t" />);
-    screen.getByRole('alertdialog', { name: 'Delete this tree?' });
+    screen.getByRole('dialog', { name: 'Manage tree' });
     screen.getByText('Wrong token.');
 });
 

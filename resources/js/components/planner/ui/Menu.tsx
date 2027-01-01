@@ -1,6 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronDown, Ellipsis } from 'lucide-react';
-import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { buttonClass } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -181,8 +180,6 @@ export function MenuChecks<T extends string>({
 interface MenuAction {
     label: string;
     run: () => void;
-    /** Parted from the others and red. */
-    isDanger?: boolean;
     /** Leaves the menu open, to say in its place how it went. */
     keepsOpen?: boolean;
     /** Keeps its place while there is nothing to run it on, so that the others do not move. */
@@ -191,29 +188,20 @@ interface MenuAction {
 
 function ActionItems({ actions }: { actions: MenuAction[] }) {
     return actions.map((action, index) => (
-        <Fragment key={index}>
-            {action.isDanger && (
-                <DropdownMenu.Separator className="my-1 h-px bg-pewter-900" />
-            )}
-            <DropdownMenu.Item
-                disabled={action.isDisabled}
-                onSelect={(event) => {
-                    if (action.keepsOpen) {
-                        event.preventDefault();
-                    }
+        <DropdownMenu.Item
+            key={index}
+            disabled={action.isDisabled}
+            onSelect={(event) => {
+                if (action.keepsOpen) {
+                    event.preventDefault();
+                }
 
-                    action.run();
-                }}
-                className={cn(
-                    ITEM,
-                    'pl-4',
-                    action.isDanger &&
-                        'text-blood-lit data-[highlighted]:text-[#ffab9f]',
-                )}
-            >
-                {action.label}
-            </DropdownMenu.Item>
-        </Fragment>
+                action.run();
+            }}
+            className={cn(ITEM, 'pl-4')}
+        >
+            {action.label}
+        </DropdownMenu.Item>
     ));
 }
 

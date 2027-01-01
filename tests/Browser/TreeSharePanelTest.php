@@ -40,10 +40,10 @@ test('the editor copies the public link, the edit link and the token', function 
         ->click('Unlock')
         // The author knows them by now: they come only from the menu.
         ->assertPresent('[aria-label="More for this tree"]')
-        ->assertDontSee('Links and token')
+        ->assertDontSee('The token is the only key')
         ->click('[aria-label="More for this tree"]')
-        ->click('Show token')
-        ->assertSee('Links and token');
+        ->click('Manage tree')
+        ->assertSee('The token is the only key');
 
     // Capture instead of the real clipboard (headless contexts deny the API).
     $page->script(<<<'JS'

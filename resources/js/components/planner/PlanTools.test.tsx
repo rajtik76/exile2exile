@@ -29,39 +29,46 @@ test('copies the public link as an absolute URL', () => {
     );
 });
 
-test('the token shows and copies only when asked for', () => {
+test('the token opens in the window of the first save, hidden until asked for, and copies', () => {
     render(<PlanTools slug="abc123" token="s3cr3t-token" />);
     expect(screen.queryByText('s3cr3t-token')).toBeNull();
 
-    fireEvent.click(button('Show token'));
-    screen.getByText('s3cr3t-token');
+    fireEvent.click(button('Manage build'));
+    screen.getByRole('dialog', { name: 'Manage build' });
+    expect(screen.queryByText('s3cr3t-token')).toBeNull();
+
     fireEvent.click(button('Copy edit token'));
     expect(writeText).toHaveBeenCalledWith('s3cr3t-token');
+    fireEvent.click(button('Show'));
+    screen.getByText('s3cr3t-token');
+
+    fireEvent.click(button('Got it'));
+    expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('deleting takes the token, which can be read back, and a final confirm', () => {
+test('deleting unfolds in the same form and takes DELETE typed in capitals', () => {
     render(<PlanTools slug="abc123" token="s3cr3t-token" />);
+    expect(screen.queryByRole('button', { name: 'Delete build' })).toBeNull();
+    fireEvent.click(button('Manage build'));
     fireEvent.click(button('Delete build'));
+    screen.getByRole('dialog', { name: 'Manage build' });
 
-    const input = screen.getByPlaceholderText<HTMLInputElement>('Edit token…');
+    const input = screen.getByLabelText('Type DELETE to confirm');
     expect(button('Delete for good').disabled).toBe(true);
-    fireEvent.change(input, { target: { value: 's3cr3t-token' } });
+    fireEvent.change(input, { target: { value: 'delete' } });
+    expect(button('Delete for good').disabled).toBe(true);
+    fireEvent.change(input, { target: { value: 'DELETE' } });
     expect(button('Delete for good').disabled).toBe(false);
 
-    expect(input.type).toBe('password');
-    fireEvent.click(button('Show'));
-    expect(input.type).toBe('text');
-
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    fireEvent.click(button('Delete for good'));
-    expect(confirm).toHaveBeenCalledOnce();
-    confirm.mockRestore();
+    // Enter neither deletes nor submits what is around.
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
 
     fireEvent.click(button('Cancel'));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByLabelText('Type DELETE to confirm')).toBeNull();
+    screen.getByRole('dialog', { name: 'Manage build' });
 });
 
-test('a refused token opens the dialog again after a reload', () => {
+test('a refused delete opens the form again after a reload', () => {
     page.errors = { token: 'Wrong token.' };
     render(<PlanTools slug="abc123" token="s3cr3t-token" />);
 

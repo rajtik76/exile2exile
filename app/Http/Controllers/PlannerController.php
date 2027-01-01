@@ -499,7 +499,7 @@ class PlannerController extends Controller
 
     /**
      * Delete a plan for good. Double-gated: {@see DestroyPlanRequest::authorize()}
-     * requires the unlocked session, and the token re-typed into the delete form must
+     * requires the unlocked session, and the edit token the delete form sends must
      * match - timing-safe, rate-limited like {@see unlock()} so a lingering unlock
      * can't be abused to guess a rotated token. The token arrives only in the POST
      * body and is never echoed, logged or flashed; the redirect carries none of it.

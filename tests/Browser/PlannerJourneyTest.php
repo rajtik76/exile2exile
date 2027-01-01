@@ -94,20 +94,17 @@ test('a saved build opens with its token and keeps the changes made to it', func
     expect($plan->refresh()->title)->toBe('Renamed witch');
 });
 
-test('a build is deleted only with its token', function () {
+test('a build is deleted only after a typed confirmation', function () {
     $plan = savedWitch();
 
     $page = visit(route('planner.edit', ['plan' => $plan->slug, 'token' => $plan->edit_token]));
 
-    $page->click('Delete build')
-        ->assertSee('Delete this build?')
+    $page->click('Manage build')
+        ->click('Delete build')
+        ->assertSee('There is no undo')
         ->assertButtonDisabled('Delete for good')
-        ->fill('[role="alertdialog"] input', $plan->edit_token);
-
-    // The browser's own confirm would be dismissed.
-    $page->script('window.confirm = () => true');
-
-    $page->click('Delete for good')
+        ->fill('[aria-label="Type DELETE to confirm"]', 'DELETE')
+        ->click('Delete for good')
         ->assertSee('Choose your class')
         ->assertNoJavaScriptErrors();
 

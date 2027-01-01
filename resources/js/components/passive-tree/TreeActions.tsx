@@ -1,10 +1,10 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
-import DeleteForm, { useDeleteForm } from '@/components/DeleteForm';
 import ImportForm from '@/components/ImportForm';
+import ManageForm, { useManageForm } from '@/components/ManageForm';
 import { MoreActions } from '@/components/planner/ui/Menu';
 import PobExportDialog from '@/components/PobExportDialog';
-import SavedLinks, { LinksForm } from '@/components/SavedLinks';
+import SavedLinks from '@/components/SavedLinks';
 import Button from '@/components/ui/button';
 import { useAbsoluteUrl } from '@/hooks/use-absolute-url';
 import { useCopy } from '@/hooks/use-copy';
@@ -118,9 +118,8 @@ export function SavedTreeActions({
 }) {
     const publicUrl = shared.show.url({ sharedTree: slug });
     const [linkState, copyLink] = useCopy(useAbsoluteUrl(publicUrl));
-    const [areLinksShown, setAreLinksShown] = useState(false);
+    const [isManaging, setIsManaging] = useManageForm();
     const [isExporting, setIsExporting] = useState(false);
-    const [isDeleting, setIsDeleting] = useDeleteForm();
     const links = {
         noun: 'tree' as const,
         publicUrl,
@@ -167,13 +166,8 @@ export function SavedTreeActions({
                         // None yet while the tree loads, nor of an empty one.
                         isDisabled: !planner.snapshot,
                     },
-                    { label: 'Show token', run: () => setAreLinksShown(true) },
+                    { label: 'Manage tree', run: () => setIsManaging(true) },
                     { label: 'New tree', run: () => router.visit(tree.url()) },
-                    {
-                        label: 'Delete tree',
-                        run: () => setIsDeleting(true),
-                        isDanger: true,
-                    },
                 ]}
             />
             <TreeExport
@@ -182,18 +176,11 @@ export function SavedTreeActions({
                 onClose={() => setIsExporting(false)}
             />
             <SavedLinks key={slug} {...links} />
-            {areLinksShown && (
-                <LinksForm
+            {isManaging && (
+                <ManageForm
                     {...links}
-                    title="Links and token"
-                    onClose={() => setAreLinksShown(false)}
-                />
-            )}
-            {isDeleting && (
-                <DeleteForm
-                    noun="tree"
+                    onClose={() => setIsManaging(false)}
                     destroyUrl={shared.destroy.url({ sharedTree: slug })}
-                    onClose={() => setIsDeleting(false)}
                 />
             )}
         </>

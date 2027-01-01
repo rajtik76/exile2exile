@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import Button from '@/components/ui/button';
 import { FormModal } from '@/components/ui/FormSheet';
 import { useAbsoluteUrl } from '@/hooks/use-absolute-url';
@@ -8,7 +9,7 @@ import { useCopy } from '@/hooks/use-copy';
 const ACTION =
     'cursor-pointer text-ember-400 transition-colors duration-[120ms] outline-none hover:text-ember-300 focus-visible:text-ember-300';
 
-interface SavedLinksProps {
+export interface SavedLinksProps {
     noun: 'build' | 'tree';
     publicUrl: string;
     editUrl: string;
@@ -59,7 +60,13 @@ export function LinksForm({
     editUrl,
     token,
     onClose,
-}: SavedLinksProps & { title: string; onClose: () => void }) {
+    after,
+}: SavedLinksProps & {
+    title: string;
+    onClose: () => void;
+    /** What comes under all the rest. */
+    after?: ReactNode;
+}) {
     const [isShown, setIsShown] = useState(false);
     const publicLink = useAbsoluteUrl(publicUrl);
     const editLink = useAbsoluteUrl(editUrl);
@@ -69,6 +76,7 @@ export function LinksForm({
             title={title}
             onClose={onClose}
             mustAnswer
+            after={after}
             footer={
                 <>
                     <p className="min-w-0 flex-1 basis-64 text-[17px] leading-[1.35] text-slate">
@@ -121,7 +129,7 @@ function Row({
     shown?: string;
     /** What the button copies, for a screen reader. */
     copies: string;
-    children?: React.ReactNode;
+    children?: ReactNode;
 }) {
     const [state, copy] = useCopy(value);
 

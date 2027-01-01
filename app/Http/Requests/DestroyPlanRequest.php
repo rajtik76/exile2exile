@@ -9,8 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Deleting a build is double-gated: the session must already be unlocked for the plan
- * (like every edit), AND the author must re-type the secret edit token into the delete
- * form - a destructive action should not ride on a lingering unlock alone.
+ * (like every edit), AND the delete form must send the secret edit token - a
+ * destructive action should not ride on a lingering unlock alone.
  *
  * The token travels only in this request's body (never a URL, so no server/proxy logs
  * or history), and it is excluded from the old-input session flash on a validation
