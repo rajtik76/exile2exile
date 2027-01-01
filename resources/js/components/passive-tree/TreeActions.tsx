@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import ImportForm from '@/components/ImportForm';
 import ManageForm, { useManageForm } from '@/components/ManageForm';
+import TooltipSizeItems from '@/components/passive-tree/TooltipSizeItems';
 import { MoreActions } from '@/components/planner/ui/Menu';
 import PobExportDialog from '@/components/PobExportDialog';
 import SavedLinks from '@/components/SavedLinks';
@@ -41,19 +42,20 @@ export function NewTreeActions({ planner }: { planner: PlannerState }) {
                     Import<span className="hidden @6xl:inline"> from PoB</span>
                 </span>
             </Button>
-            {planner.snapshot && (
-                <span className="@4xl:order-last">
-                    <MoreActions
-                        label="More for this tree"
-                        actions={[
-                            {
-                                label: 'PoB code',
-                                run: () => setIsExporting(true),
-                            },
-                        ]}
-                    />
-                </span>
-            )}
+            <span className="@4xl:order-last">
+                <MoreActions
+                    label="More for this tree"
+                    actions={[
+                        {
+                            label: 'PoB code',
+                            run: () => setIsExporting(true),
+                            isDisabled: !planner.snapshot,
+                        },
+                    ]}
+                >
+                    <TooltipSizeItems isParted />
+                </MoreActions>
+            </span>
             <TreeExport
                 planner={planner}
                 isOpen={isExporting}
@@ -169,7 +171,9 @@ export function SavedTreeActions({
                     { label: 'Manage tree', run: () => setIsManaging(true) },
                     { label: 'New tree', run: () => router.visit(tree.url()) },
                 ]}
-            />
+            >
+                <TooltipSizeItems isParted />
+            </MoreActions>
             <TreeExport
                 planner={planner}
                 isOpen={isExporting}

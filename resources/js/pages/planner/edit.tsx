@@ -934,7 +934,7 @@ function PlannerEdit({
                     )}
 
                     <div
-                        className={`planner-reading relative ${treeFullscreen ? 'z-[50]' : 'z-10'}`}
+                        className={`planner-reading relative ${build.className ? 'section-nav-room' : ''} ${treeFullscreen ? 'z-[50]' : 'z-10'}`}
                     >
                         {!build.className && alerts}
                         {slug && editToken && (

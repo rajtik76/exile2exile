@@ -131,9 +131,12 @@ test('a tree with something in it is exported, an empty one has no export', asyn
     });
     vi.stubGlobal('fetch', fetched);
     const { unmount } = render(<NewTreeActions planner={planner()} />);
+    pick('PoB code');
     expect(
-        screen.queryByRole('button', { name: 'More for this tree' }),
-    ).toBeNull();
+        screen
+            .getByRole('menuitem', { name: 'PoB code' })
+            .getAttribute('aria-disabled'),
+    ).toBe('true');
     unmount();
 
     const snapshot = { className: 'Witch', allocated: [4] };
@@ -147,4 +150,20 @@ test('a tree with something in it is exported, an empty one has no export', asyn
     expect(fetched.mock.calls[0][0]).toBe('/tree/export');
     expect(fetched.mock.calls[0][1].body).toBe(JSON.stringify(snapshot));
     vi.unstubAllGlobals();
+});
+
+test('the size of the tooltips is picked in the menu, which stays open for another try', () => {
+    window.localStorage.clear();
+    render(<NewTreeActions planner={planner()} />);
+    fireEvent.keyDown(button('More for this tree'), { key: 'Enter' });
+
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '175%' }));
+    expect(
+        screen
+            .getByRole('menuitemradio', { name: '175%' })
+            .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(
+        document.documentElement.style.getPropertyValue('--tooltip-size'),
+    ).toBe('1.75');
 });

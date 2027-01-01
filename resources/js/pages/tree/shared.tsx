@@ -5,8 +5,10 @@ import { gameVersionLabel, TreeVersion } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import { BAR_GUTTER } from '@/components/passive-tree/chrome';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
+import TooltipSizeItems from '@/components/passive-tree/TooltipSizeItems';
 import { ModsProvider } from '@/components/planner/ModsContext';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
+import { MoreActions } from '@/components/planner/ui/Menu';
 import PobExportDialog from '@/components/PobExportDialog';
 import Button, { buttonClass } from '@/components/ui/button';
 import Notch from '@/components/ui/Notch';
@@ -148,6 +150,11 @@ function SharedTreeView({
                                                     url={meta.alternateJson}
                                                 />
                                             )}
+                                            <span className="hidden pointer-fine:inline-flex">
+                                                <MoreActions label="More for this tree">
+                                                    <TooltipSizeItems />
+                                                </MoreActions>
+                                            </span>
                                         </>
                                     }
                                     banner={

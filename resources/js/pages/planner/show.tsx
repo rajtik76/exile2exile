@@ -229,7 +229,7 @@ export default function PlannerShow({
                         <PortraitBackdrop portrait={portrait} />
 
                         <div
-                            className={`planner-reading relative ${treeFullscreen ? 'z-[50]' : 'z-10'}`}
+                            className={`planner-reading relative section-nav-room ${treeFullscreen ? 'z-[50]' : 'z-10'}`}
                         >
                             <PlanHeader
                                 eyebrow="Build guide"

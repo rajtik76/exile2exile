@@ -94,14 +94,15 @@ export default function Privacy() {
                 <p>
                     The planners also save your work in progress in your
                     browser's local storage, so a refresh doesn't lose it, and
-                    the appearance setting is kept there too. The drafts stay on
-                    your device until you save or export the build or tree. The
-                    one exception is a draft from before I changed how builds
-                    are stored: when you open it, my server converts it to the
-                    current form and sends it back, without storing it. Once you
-                    close the notice about a new feature, that is remembered
-                    there as well, so the notice doesn't come back. Clearing the
-                    site's data in your browser removes all of it.
+                    the appearance setting and the tooltip size you pick are
+                    kept there too. The drafts stay on your device until you
+                    save or export the build or tree. The one exception is a
+                    draft from before I changed how builds are stored: when you
+                    open it, my server converts it to the current form and sends
+                    it back, without storing it. Once you close the notice about
+                    a new feature, that is remembered there as well, so the
+                    notice doesn't come back. Clearing the site's data in your
+                    browser removes all of it.
                 </p>
             </LegalSection>
 

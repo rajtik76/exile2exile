@@ -8,6 +8,7 @@ import PublicLayout from '@/layouts/public-layout';
 import { trackOutboundLinks } from '@/lib/analytics';
 import { primeAssetVersion } from '@/lib/assetVersion';
 import { fitTooltips } from '@/lib/fitTooltips';
+import { initializeTooltipSize } from '@/lib/tooltipSize';
 import { watchHistory } from '@/lib/useSavedCopy';
 
 // App name is server-rendered into a <meta> from config('app.name'), so the
@@ -62,4 +63,5 @@ createInertiaApp({
 initializeTheme();
 trackOutboundLinks();
 watchHistory();
+initializeTooltipSize();
 fitTooltips();

@@ -31,7 +31,7 @@ test('lists the sections it is given alone, by their names', () => {
         screen
             .getAllByRole('button')
             .map((item) => item.getAttribute('aria-label')),
-    ).toEqual(['Build', 'Items', 'Skills', 'Passive tree']);
+    ).toEqual(['Build', 'Items', 'Skills', 'Passive tree', 'Tooltip size']);
 });
 
 test('a jump unfolds the section and lights it until the reader scrolls', async () => {
@@ -79,4 +79,25 @@ test('a scroll of another making after the jump is left alone', async () => {
     fireEvent(window, new Event('scrollend'));
     await nextFrame();
     expect(scrollTo).not.toHaveBeenCalled();
+});
+
+test('the size of the tooltips is picked under the sections', () => {
+    window.localStorage.clear();
+    render(<SectionNav sections={['name']} />);
+    expect(screen.queryByRole('radio')).toBeNull();
+
+    fireEvent.click(button('Tooltip size'));
+    expect(
+        screen.getByRole<HTMLInputElement>('radio', { name: '150%' }).checked,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: '125%' }));
+    expect(
+        screen.getByRole<HTMLInputElement>('radio', { name: '125%' }).checked,
+    ).toBe(true);
+    expect(
+        document.documentElement.style.getPropertyValue('--tooltip-size'),
+    ).toBe('1.25');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('radio')).toBeNull();
 });

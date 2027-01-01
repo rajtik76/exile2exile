@@ -361,6 +361,17 @@
     height: var(--section-bar-h);
 }
 
+/* What the navigator of the sections (60px wide, 16px off the window's edge) needs of the
+   content beside it where the gutter and the margin of a page are too narrow for it. */
+@utility section-nav-room {
+    @media (width >= 64rem) {
+        padding-left: max(
+            0px,
+            90px - var(--page-gutter) - max(0px, (100vw - 1440px) / 2)
+        );
+    }
+}
+
 /* The width of a page: its masthead, content and footer. The tree pages fill the window. */
 @utility page-width {
     width: 100%;
@@ -1378,10 +1389,10 @@
     }
 }
 /* The game's text is small on a desktop screen. lib/fitTooltips.ts makes a tooltip that would
-   not fit the window's height smaller again. */
+   not fit the window's height smaller again. The reader's own size: lib/tooltipSize.ts. */
 @media (width >= 40rem) and (pointer: fine) {
     body {
-        --poe2-tooltip-scale: 1.5;
+        --poe2-tooltip-scale: var(--tooltip-size, 1.5);
     }
 }
 /* The tooltips of the toolkit's panels lie under the page's fixed bars: the phase switcher's

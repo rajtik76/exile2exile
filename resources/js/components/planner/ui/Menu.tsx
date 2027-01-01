@@ -231,10 +231,13 @@ export function MenuActions({
 /** The actions beside the main one, under three dots. */
 export function MoreActions({
     label,
-    actions,
+    actions = [],
+    children,
 }: {
     label: string;
-    actions: MenuAction[];
+    actions?: MenuAction[];
+    /** What the menu holds under the actions. */
+    children?: ReactNode;
 }) {
     return (
         <Menu
@@ -243,6 +246,7 @@ export function MoreActions({
             trigger={<Ellipsis aria-hidden className="size-6" />}
         >
             <ActionItems actions={actions} />
+            {children}
         </Menu>
     );
 }
