@@ -37,7 +37,6 @@ import type {
 import { TreeView } from '@poe2-toolkit/tree-react';
 import type {
     AllocationPreview,
-    HighlightStyle,
     TreeViewControls,
 } from '@poe2-toolkit/tree-react';
 import {
@@ -49,13 +48,12 @@ import type { Scene } from '@poe2-toolkit/tree-scene';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
+import { useFullscreen } from '@/hooks/use-fullscreen';
 import { centreSprites } from '@/lib/classCatalog';
 import { toggledQuestRewards } from '@/lib/questRewards';
 import { useTooltipData } from '@/lib/tooltipData';
 import { TREE_VERSION } from '@/lib/tree-scene';
 import { useTreeData } from '@/lib/useTreeData';
-import { cn } from '@/lib/utils';
-import { BAR_GUTTER, Divider } from './chrome';
 import { searchTreeNodes } from './nodeSearch';
 import {
     ATTRIBUTE_PICKS,
@@ -67,14 +65,10 @@ import {
 import type { PassiveInput } from './nodeTooltip';
 import type { AttributePick, NodePick } from './nodeTooltip';
 import { notifyPointLimit } from './pointLimitToast';
+import { SEARCH_HIGHLIGHT_STYLE } from './searchHighlight';
 import { exceededCap } from './treeBudgets';
-import {
-    BudgetBar,
-    ClearBuildButton,
-    SearchBox,
-    ToolsToggle,
-    ZoomBar,
-} from './treeControls';
+import { BudgetBar } from './treeControls';
+import TreeFrame from './TreeFrame';
 import { ascendancyPreviewFor, previewFor } from './treePreview';
 
 /** Caps used only until the GGPK-derived budget extract loads. */
@@ -119,21 +113,6 @@ const whenFilled = <K extends string, T>(
     Object.keys(record).length > 0
         ? ({ [key]: record } as Record<K, Record<number, T>>)
         : {};
-
-/**
- * Ember search-highlight rings with a stronger pulse than the renderer default -
- * a wider, faster, higher-contrast throb so name-search hits pop on the busy tree.
- */
-const SEARCH_HIGHLIGHT_STYLE: HighlightStyle = {
-    glowColor: 0xff6a00,
-    coreColor: 0xffba86,
-    glowWidth: 8,
-    coreWidth: 3,
-    radius: 6,
-    pulseMs: 200,
-    glowAlpha: [0.2, 0.85],
-    coreAlpha: [0.6, 1],
-};
 
 /**
  * Visibility of the canvas-bound chrome the caller toggles per surface: the node
@@ -288,7 +267,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     } | null>(null);
     // Whether a narrow tool strip shows its search and budgets; a wide one always does.
     const [toolsOpen, setToolsOpen] = useState(false);
-    const [fullscreen, setFullscreen] = useState(false);
+    const [fullscreen, setFullscreen] = useFullscreen(onFullscreenChange);
     // Chrome-flag overrides active only while fullscreen, sourced from
     // `onBeforeFullscreen` at the moment of entering.
     const [fullscreenOverride, setFullscreenOverride] = useState<
@@ -305,55 +284,12 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         }
 
         setFullscreen(next);
-        onFullscreenChange?.(next);
     };
-
-    // If this component unmounts (or remounts under a fresh `key`, e.g. the
-    // page switching phase tabs) while still fullscreen, nothing else ever
-    // tells the caller fullscreen ended - a caller hiding its own UI in
-    // response (see `PlannerTree`'s doc) would stay stuck in that state
-    // forever. Refs, not `fullscreen`/`onFullscreenChange` themselves, so the
-    // unmount effect below only ever runs its cleanup once, reading whatever
-    // was current at that moment rather than a stale closure - kept in sync
-    // via their own effects (a ref write belongs in an effect, not render).
-    const fullscreenRef = useRef(fullscreen);
-    const onFullscreenChangeRef = useRef(onFullscreenChange);
-
-    useEffect(() => {
-        fullscreenRef.current = fullscreen;
-        onFullscreenChangeRef.current = onFullscreenChange;
-    }, [fullscreen, onFullscreenChange]);
-
-    useEffect(() => {
-        return () => {
-            if (fullscreenRef.current) {
-                onFullscreenChangeRef.current?.(false);
-            }
-        };
-    }, []);
 
     // Windowed: the props. Fullscreen: the props with any override merged over.
     const chrome: TreeChromeFlags = fullscreen
         ? { showSearch, showPointsCounter, ...fullscreenOverride }
         : { showSearch, showPointsCounter };
-
-    // The fullscreen stage is a fixed overlay covering the whole viewport - the site
-    // header isn't sticky, so it may already be scrolled out of view by the time
-    // fullscreen opens; leaving room for it would either reserve a gap for nothing or
-    // sit at the wrong offset. Body scroll is locked so the page behind doesn't leave
-    // a scrollbar over nothing.
-    useEffect(() => {
-        if (!fullscreen) {
-            return;
-        }
-
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-
-        return () => {
-            document.body.style.overflow = previousOverflow;
-        };
-    }, [fullscreen]);
 
     const lastClickRef = useRef<{ skill: number; time: number } | null>(null);
 
@@ -1147,13 +1083,12 @@ export default function PassiveTreeView(props: PlanTreeProps) {
             if (fullscreen) {
                 setFullscreenOverride({});
                 setFullscreen(false);
-                onFullscreenChange?.(false);
             }
         };
         window.addEventListener('keydown', onKey);
 
         return () => window.removeEventListener('keydown', onKey);
-    }, [picker, fullscreen, onFullscreenChange, pin.pinned]);
+    }, [picker, fullscreen, setFullscreen, pin.pinned]);
 
     /* ------------------------------------------------------ derived view */
 
@@ -1192,25 +1127,6 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         ? (jewelPick(tapDetail.skill) ?? questRewardPick(tapDetail.skill))
         : undefined;
     const pickerReward = picker ? questPassiveOf(picker.skill) : undefined;
-
-    const zoomBar = (
-        <ZoomBar
-            onZoomIn={() => treeControls.current?.zoomIn()}
-            onZoomOut={() => treeControls.current?.zoomOut()}
-            fullscreen={fullscreen}
-            onToggleFullscreen={() => changeFullscreen(!fullscreen)}
-        />
-    );
-
-    // Search is offered in every mode (read-only compare included).
-    const searchBox = (
-        <SearchBox
-            value={search}
-            onValue={setSearch}
-            onSubmit={focusSearchMatches}
-            matchCount={searchMatches.size}
-        />
-    );
 
     // Live per-mode usage for the counters. Weapon-set counters show whenever a
     // set is in use, or always while editing so the budgets are visible up front.
@@ -1261,105 +1177,64 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         />
     ) : null;
 
-    // Wipe the whole build (basic, every weapon set, ascendancy) - shown only
-    // while editing once something is allocated.
-    const clearBar =
-        editable &&
-        onClearBuild &&
-        (allocation?.allocated.length ?? 0) + questRewards.length > 0 ? (
-            <ClearBuildButton onClear={onClearBuild} />
-        ) : null;
+    const hasPoints =
+        (allocation?.allocated.length ?? 0) + questRewards.length > 0;
 
     return (
         <div className={className}>
-            <div
-                ref={setStageEl}
-                onPointerMove={(event) => {
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    setPointer({
-                        x: event.clientX - rect.left,
-                        y: event.clientY - rect.top,
-                    });
-                }}
-                onPointerUp={() => {
-                    // Bubbles in after the canvas pointer-up (and its onNodeClick).
-                    // A press that landed on no node - empty tap or pan - fully
-                    // resets the touch arm, so the next tap on any node starts
-                    // fresh with its tooltip instead of committing straight away.
-                    if (coarsePointer && !nodeTappedRef.current) {
-                        armedRef.current = null;
-                        setTapDetail(null);
-                        setHovered(null);
-                    }
-
-                    nodeTappedRef.current = false;
-                }}
-                className={
-                    fullscreen
-                        ? // Covers the whole viewport - above the planner's sticky
-                          // phase switcher (z-41) so it doesn't overlap.
-                          'fixed inset-0 z-[120] overflow-hidden bg-black'
-                        : // Every caller sizes its own box (a fixed height or a
-                          // flex-1 panel) and hands it down via `className`, in
-                          // both modes - read-only never wants a fixed aspect
-                          // ratio shrinking the canvas inside a taller box.
-                          // Isolated: the strip's layer would go over the tooltips
-                          // of the sections around it.
-                          'relative isolate h-full overflow-hidden bg-void'
+            <TreeFrame
+                fullscreen={fullscreen}
+                onFullscreen={changeFullscreen}
+                controls={treeControls}
+                toolsOpen={toolsOpen}
+                onToolsOpen={setToolsOpen}
+                search={
+                    chrome.showSearch
+                        ? {
+                              value: search,
+                              onValue: setSearch,
+                              onSubmit: focusSearchMatches,
+                              matchCount: searchMatches.size,
+                          }
+                        : undefined
                 }
-            >
-                {/* The tool strip over the top of the canvas. It answers to its
-                    own width, not the window's: the build planner embeds the tree
-                    in a column. Narrow, search and the budgets stay folded behind
-                    the Tools toggle, and open the budgets take a second row.
-                    Chrome flags ({@link onBeforeFullscreen}) gate both. */}
-                <div className="@container absolute inset-x-0 top-0 z-10">
-                    <div
-                        className={cn(
-                            'tool-strip relative flex min-h-12 flex-wrap items-center justify-end gap-x-3 gap-y-1 py-1.5 @4xl:min-h-[76px] @4xl:flex-nowrap @4xl:gap-x-5 @4xl:py-0',
-                            BAR_GUTTER,
-                            notched &&
-                                !fullscreen &&
-                                'pt-9 pb-2.5 @4xl:min-h-[100px] @4xl:pt-6',
-                        )}
-                    >
-                        {chrome.showSearch && (
-                            <div
-                                className={`min-w-0 flex-1 @4xl:flex ${toolsOpen ? 'flex' : 'hidden'}`}
-                            >
-                                {searchBox}
-                            </div>
-                        )}
-                        {(chrome.showSearch || budgetBar) && (
-                            <div
-                                className={`flex items-center @4xl:order-none @4xl:mr-0 @4xl:w-auto ${toolsOpen ? 'order-last w-full' : 'mr-auto'}`}
-                            >
-                                <ToolsToggle
-                                    open={toolsOpen}
-                                    searching={search !== ''}
-                                    onToggle={() =>
-                                        setToolsOpen((open) => !open)
-                                    }
-                                />
-                                <div
-                                    className={`flex-1 justify-center @4xl:flex ${toolsOpen ? 'flex' : 'hidden'}`}
-                                >
-                                    {budgetBar}
-                                </div>
-                            </div>
-                        )}
-                        {budgetBar && <Divider className="hidden @4xl:block" />}
-                        {clearBar}
-                        {zoomBar}
-                        {actions && !fullscreen && (
-                            <div className="order-last flex w-full items-center gap-2.5 @4xl:w-auto @4xl:gap-3">
-                                {actions}
-                            </div>
-                        )}
-                    </div>
-                    {!fullscreen && banner}
-                </div>
+                gauges={budgetBar}
+                clear={
+                    editable && onClearBuild && hasPoints
+                        ? {
+                              label: 'Clear the whole build',
+                              onClear: onClearBuild,
+                          }
+                        : undefined
+                }
+                actions={actions}
+                banner={banner}
+                notched={notched}
+                stage={{
+                    ref: setStageEl,
+                    onPointerMove: (event) => {
+                        const rect =
+                            event.currentTarget.getBoundingClientRect();
+                        setPointer({
+                            x: event.clientX - rect.left,
+                            y: event.clientY - rect.top,
+                        });
+                    },
+                    onPointerUp: () => {
+                        // Bubbles in after the canvas pointer-up (and its onNodeClick).
+                        // A press that landed on no node - empty tap or pan - fully
+                        // resets the touch arm, so the next tap on any node starts
+                        // fresh with its tooltip instead of committing straight away.
+                        if (coarsePointer && !nodeTappedRef.current) {
+                            armedRef.current = null;
+                            setTapDetail(null);
+                            setHovered(null);
+                        }
 
+                        nodeTappedRef.current = false;
+                    },
+                }}
+            >
                 {scene ? (
                     <TreeView
                         scene={scene}
@@ -1567,7 +1442,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                         }
                     />
                 )}
-            </div>
+            </TreeFrame>
         </div>
     );
 }

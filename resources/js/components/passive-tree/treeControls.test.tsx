@@ -195,7 +195,9 @@ test('BudgetBar reads out without buttons when read-only, hiding unused sections
 test('ClearBuildButton wipes the build on click', function () {
     const onClear = vi.fn();
 
-    render(<ClearBuildButton onClear={onClear} />);
+    render(
+        <ClearBuildButton label="Clear the whole build" onClear={onClear} />,
+    );
     fireEvent.click(screen.getByLabelText('Clear the whole build'));
 
     expect(onClear).toHaveBeenCalledTimes(1);

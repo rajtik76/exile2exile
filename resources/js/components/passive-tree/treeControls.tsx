@@ -13,8 +13,10 @@ import {
     Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { COLOR } from '@/components/brand';
 import { TextField } from '@/components/ui/field';
+import { cn } from '@/lib/utils';
 import {
     ClearGlyph,
     FIELD_ICON_BUTTON,
@@ -53,11 +55,14 @@ export function SearchBox({
     onValue,
     onSubmit,
     matchCount,
+    isCompact = false,
 }: {
     value: string;
     onValue: (value: string) => void;
     onSubmit: () => void;
     matchCount: number;
+    /** For a strip with little room: a short prompt, and a count only once there is something to count. */
+    isCompact?: boolean;
 }) {
     return (
         <div className="flex min-w-0 flex-1 items-center gap-2 @4xl:gap-4">
@@ -81,7 +86,7 @@ export function SearchBox({
                         onSubmit();
                     }
                 }}
-                placeholder="Search name or stat…"
+                placeholder={isCompact ? 'Search…' : 'Search name or stat…'}
                 aria-label="Search passive nodes by name or stat"
                 spellCheck={false}
             >
@@ -103,10 +108,12 @@ export function SearchBox({
                 </span>
             </TextField>
             <span
-                className={`shrink-0 font-display text-base text-paper tabular-nums ${value === '' ? 'hidden @6xl:inline' : ''}`}
+                className={`shrink-0 font-display text-base text-paper tabular-nums ${value === '' ? (isCompact ? 'hidden' : 'hidden @6xl:inline') : ''}`}
             >
                 {matchCount}
-                <span className="hidden text-mist @6xl:inline">
+                <span
+                    className={`hidden text-mist ${isCompact ? '' : '@6xl:inline'}`}
+                >
                     {matchCount === 1 ? ' hit' : ' hits'}
                 </span>
             </span>
@@ -277,97 +284,126 @@ export function BudgetBar({
         });
     }
 
-    const segmentLabel = (
-        label: string,
-        color: string,
-        used: number,
-        limit: number,
-    ): React.JSX.Element => (
-        <>
-            <span
-                className="font-label text-[15px] leading-[1.1] tracking-[0.06em]"
-                style={{ color }}
-            >
-                {label}
-            </span>
-            <span
-                className={`font-display text-[21px] leading-[1.15] tabular-nums @4xl:text-2xl ${used > limit ? 'text-blood-lit' : ''}`}
-            >
-                {used}/{limit}
-            </span>
-        </>
-    );
-
-    const segmentShape =
-        'relative flex flex-col items-center px-2 pt-1 pb-2 @md:px-3 @5xl:px-5';
-
     return (
         <div
             className="flex items-center divide-x divide-pewter-700"
             role={onMode ? 'radiogroup' : undefined}
             aria-label="Point budgets"
         >
-            {segments.map((segment) => {
-                const label = segmentLabel(
-                    segment.label,
-                    segment.color,
-                    segment.used,
-                    segment.limit,
-                );
-
-                return onMode ? (
-                    <button
-                        key={segment.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={mode === segment.value}
-                        onClick={() => onMode(segment.value)}
-                        className={`${segmentShape} text-mist transition-colors duration-[120ms] after:absolute after:inset-x-3 after:bottom-0.5 after:h-0.5 after:bg-linear-to-r after:from-transparent after:via-ember-500 after:to-transparent after:opacity-0 hover:text-paper aria-checked:text-paper aria-checked:after:opacity-100 ${FOCUS_RING}`}
-                    >
-                        {label}
-                    </button>
-                ) : (
-                    <span
-                        key={segment.value}
-                        className={`${segmentShape} text-paper`}
-                    >
-                        {label}
-                    </span>
-                );
-            })}
+            {segments.map(({ value, ...segment }) => (
+                <Gauge
+                    key={value}
+                    {...segment}
+                    isPicked={mode === value}
+                    onPick={onMode ? () => onMode(value) : undefined}
+                />
+            ))}
 
             {ascendancy && (
-                <span
-                    className={`${segmentShape} text-paper`}
-                    aria-label="Ascendancy points"
-                >
-                    {segmentLabel(
-                        'Asc',
-                        ASCENDANCY_HEX,
-                        ascendancy.used,
-                        ascendancy.limit,
-                    )}
-                </span>
+                <Gauge
+                    label="Asc"
+                    description="Ascendancy points"
+                    color={ASCENDANCY_HEX}
+                    {...ascendancy}
+                />
             )}
         </div>
     );
 }
 
 /**
- * Clears every allocated node - basic, the weapon sets and the ascendancy - in
- * one click.
+ * One count of points in the strip, under its name. With `onPick` it is a radio button and
+ * the picked one carries the ember underline. With an `icon` the two stand beside it, or
+ * the name under both where the strip is narrow.
  */
-export function ClearBuildButton({ onClear }: { onClear: () => void }) {
+export function Gauge({
+    label,
+    description,
+    color,
+    used,
+    limit,
+    icon,
+    isPicked = false,
+    onPick,
+}: {
+    label: string;
+    /** The name for a screen reader, where the label is short for it. */
+    description?: string;
+    color: string;
+    used: number;
+    limit: number;
+    icon?: ReactNode;
+    isPicked?: boolean;
+    onPick?: () => void;
+}) {
+    const shape = icon
+        ? 'relative grid flex-1 grid-cols-[auto_auto] content-center items-center justify-center gap-x-2 px-1 pt-1 pb-2 @5xl:justify-items-start @[85rem]:flex-none @[85rem]:px-3'
+        : 'relative flex flex-col items-center px-2 pt-1 pb-2 @md:px-3 @5xl:px-5';
+    const body = (
+        <>
+            {icon && <span className="@5xl:row-span-2">{icon}</span>}
+            <span
+                className={cn(
+                    'font-label text-[15px] leading-[1.1] tracking-[0.06em]',
+                    icon &&
+                        'order-3 col-span-2 @5xl:order-none @5xl:col-span-1',
+                )}
+                style={{ color }}
+            >
+                {label}
+            </span>
+            <span
+                className={cn(
+                    'font-display tabular-nums',
+                    icon
+                        ? 'order-2 text-[20px] leading-[1.15] @5xl:order-none'
+                        : 'text-[21px] leading-[1.15] @4xl:text-2xl',
+                    used > limit && 'text-blood-lit',
+                )}
+            >
+                {used}/{limit}
+            </span>
+        </>
+    );
+
+    return onPick ? (
+        <button
+            type="button"
+            role="radio"
+            aria-checked={isPicked}
+            aria-label={`${description ?? label} ${used}/${limit}`}
+            onClick={onPick}
+            className={`${shape} text-mist transition-colors duration-[120ms] after:absolute after:inset-x-3 after:bottom-0.5 after:h-0.5 after:bg-linear-to-r after:from-transparent after:via-ember-500 after:to-transparent after:opacity-0 hover:text-paper aria-checked:text-paper aria-checked:after:opacity-100 ${FOCUS_RING}`}
+        >
+            {body}
+        </button>
+    ) : (
+        <span className={`${shape} text-paper`} aria-label={description}>
+            {body}
+        </span>
+    );
+}
+
+/** Gives back every point in one click; `label` says of what. */
+export function ClearBuildButton({
+    label,
+    onClear,
+    iconOnly = false,
+}: {
+    label: string;
+    onClear: () => void;
+    iconOnly?: boolean;
+}) {
     return (
         <button
             type="button"
             onClick={onClear}
-            title="Clear the whole build"
-            aria-label="Clear the whole build"
+            title={label}
+            aria-label={label}
             className={`flex h-9 shrink-0 items-center gap-2 px-2 font-display text-lg text-bone transition-colors duration-[120ms] hover:text-blood-lit ${FOCUS_RING}`}
         >
             <Trash2 size={17} strokeWidth={ICON_STROKE} aria-hidden="true" />
-            <span className="hidden @6xl:inline">Clear</span>
+            {!iconOnly && <span className="hidden @6xl:inline">Clear</span>}
         </button>
     );
 }
@@ -380,10 +416,13 @@ export function ToolsToggle({
     open,
     searching,
     onToggle,
+    className = '',
 }: {
     open: boolean;
     searching: boolean;
     onToggle: () => void;
+    /** From what width of the strip it is not needed. */
+    className?: string;
 }) {
     const Icon = open ? ChevronUp : SlidersHorizontal;
 
@@ -394,7 +433,7 @@ export function ToolsToggle({
             aria-expanded={open}
             aria-label="Tree tools"
             title={open ? 'Hide search and points' : 'Show search and points'}
-            className={`flex h-9 min-w-8 shrink-0 items-center gap-2 font-display text-lg transition-colors duration-[120ms] hover:text-ember-300 @4xl:hidden ${searching && !open ? 'text-ember-300' : 'text-bone'} ${FOCUS_RING}`}
+            className={`flex h-9 min-w-8 shrink-0 items-center gap-2 font-display text-lg transition-colors duration-[120ms] hover:text-ember-300 ${className} ${searching && !open ? 'text-ember-300' : 'text-bone'} ${FOCUS_RING}`}
         >
             <Icon size={18} strokeWidth={ICON_STROKE} aria-hidden="true" />
             {!open && 'Tools'}
