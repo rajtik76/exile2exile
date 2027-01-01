@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { searchTreeNodes } from '@/components/passive-tree/nodeSearch';
 import { NodeTooltip } from '@/components/passive-tree/nodeTooltip';
 import type { NodePick } from '@/components/passive-tree/nodeTooltip';
+import { notifyPointLimit } from '@/components/passive-tree/pointLimitToast';
 import { SEARCH_HIGHLIGHT_STYLE } from '@/components/passive-tree/searchHighlight';
 import TreeFrame from '@/components/passive-tree/TreeFrame';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
@@ -148,10 +149,26 @@ export default function AtlasTreeView() {
     const hasOptions = (skill: number) =>
         Boolean(data?.nodes[skill]?.isMultipleChoiceVariant);
 
-    const toggle = (skill: number) => {
-        if (data) {
-            setAllocation(toggleAtlasNode(data, allocation, skill));
+    /** Takes or gives back a node; false where its tree has not the points for the path to it. */
+    const toggle = (skill: number): boolean => {
+        if (!data) {
+            return false;
         }
+
+        const next = toggleAtlasNode(data, allocation, skill);
+        const overspent = atlasPoints(data, next).find(
+            ({ used, max }, index) => used > max && used > trees[index].used,
+        );
+
+        if (overspent) {
+            notifyPointLimit(`${overspent.id} tree point`, overspent.max);
+
+            return false;
+        }
+
+        setAllocation(next);
+
+        return true;
     };
 
     const showTree = (id: string) => {
@@ -219,11 +236,9 @@ export default function AtlasTreeView() {
             return;
         }
 
-        if (!isAllocated(skill)) {
-            toggle(skill);
+        if (isAllocated(skill) || toggle(skill)) {
+            setOpened({ skill, screen });
         }
-
-        setOpened({ skill, screen });
     };
 
     const pickOf = (skill: number): NodePick | undefined => {

@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { NodePick } from '@/components/passive-tree/nodeTooltip';
+import { notifyPointLimit } from '@/components/passive-tree/pointLimitToast';
 import AtlasTreeView from './AtlasTreeView';
 
 let coarsePointer = false;
@@ -20,6 +21,10 @@ const view = vi.hoisted(() => ({
 
 vi.mock('@/hooks/use-coarse-pointer', () => ({
     useCoarsePointer: () => coarsePointer,
+}));
+
+vi.mock('@/components/passive-tree/pointLimitToast', () => ({
+    notifyPointLimit: vi.fn(),
 }));
 
 vi.mock('@/lib/tooltipData', () => ({
@@ -89,7 +94,7 @@ const art = {
     counterOffset: { x: 0, y: 0 },
 };
 
-// Atlas: 1 (root) - 2 - 3 (a choice of 31 and 32). Breach: 11 (root) - 12.
+// Atlas: 1 (root) - 2 - 3 (a choice of 31 and 32). Breach: 11 (root) - 12 - 13.
 const DATA = {
     version: '1_0',
     constants: { centreInnerRadius: 0 },
@@ -106,7 +111,8 @@ const DATA = {
             ],
         }),
         11: node(11, 'Breach', [12]),
-        12: node(12, 'Breach', [11], { name: 'Hiveblood' }),
+        12: node(12, 'Breach', [11, 13], { name: 'Hiveblood' }),
+        13: node(13, 'Breach', [12]),
     },
     classes: [],
     jewelSlots: [],
@@ -128,6 +134,7 @@ const tab = (name: string) => screen.getByRole('radio', { name });
 
 beforeEach(() => {
     cleanup();
+    vi.clearAllMocks();
     coarsePointer = false;
     view.props = null;
     view.pick = undefined;
@@ -148,6 +155,19 @@ test('another tree keeps what was taken in the first', () => {
 
     expect(view.props?.scene.atlas?.id).toBe('Breach');
     expect(tab('Atlas 1/2')).toBeTruthy();
+    expect(tab('Breach 1/1')).toBeTruthy();
+});
+
+test('a path longer than the points of its tree is refused', () => {
+    fireEvent.click(tab('Breach 0/1'));
+    click(13);
+    expect(tab('Breach 0/1')).toBeTruthy();
+    expect(notifyPointLimit).toHaveBeenCalledExactlyOnceWith(
+        'Breach tree point',
+        1,
+    );
+
+    click(12);
     expect(tab('Breach 1/1')).toBeTruthy();
 });
 
