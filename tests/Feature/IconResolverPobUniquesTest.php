@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueStore;
+use Illuminate\Cache\Events\KeyWritten;
+use Illuminate\Cache\Events\RetrievingKey;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -272,4 +275,64 @@ test("a Grants Skill line several gems have names the one a mod grants, and stay
 
     expect(app(IconResolver::class)->resolveReference('unique', 'Constricting Command')['definition']['explicits'])
         ->toBe([['skill' => 'SkillGemUniqueSpark'], ['text' => 'Grants Skill: Storm Caster']]);
+});
+
+test('a sync replaces the cached definitions', function () {
+    config()->set('app.commit', str_repeat('a', 40));
+    $explicits = static function (): array {
+        app()->forgetInstance(IconResolver::class);
+
+        return app(IconResolver::class)->resolveReference('unique', 'Constricting Command')['definition']['explicits'];
+    };
+    app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand()], 'repo@old');
+    $before = $explicits();
+
+    app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand(['explicits' => [['id' => 'UniqueAllAttributes1']]])], 'repo@new');
+
+    expect($before)->toBe([['id' => 'UniqueIncreasedLife1'], ['id' => 'UniqueAllAttributes1']])
+        ->and($explicits())->toBe([['id' => 'UniqueAllAttributes1']]);
+});
+
+test('the definitions are built once for all requests', function () {
+    config()->set('app.commit', str_repeat('a', 40));
+    app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand()], 'repo@sha');
+    app(IconResolver::class)->resolveReference('unique', 'Constricting Command');
+    app()->forgetInstance(IconResolver::class);
+    $reads = [];
+    Event::listen(function (RetrievingKey $event) use (&$reads): void {
+        $reads[] = $event->key;
+    });
+
+    app(IconResolver::class)->uniqueDefinitions();
+
+    expect(array_filter($reads, static fn (string $key): bool => str_starts_with($key, 'icons.unique_mods.')))->toBe([]);
+});
+
+test('a deploy builds the definitions anew', function () {
+    app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand()], 'repo@sha');
+    $builds = 0;
+    Event::listen(function (KeyWritten $event) use (&$builds): void {
+        $builds += (int) str_starts_with($event->key, 'icons.unique_definitions.');
+    });
+
+    foreach (['a', 'a', 'b'] as $commit) {
+        config()->set('app.commit', str_repeat($commit, 40));
+        app()->forgetInstance(IconResolver::class);
+        app(IconResolver::class)->uniqueDefinitions();
+    }
+
+    expect($builds)->toBe(2);
+});
+
+test('the definitions are not cached without a deployed commit', function () {
+    config()->set('app.commit', 'unknown');
+    app(PobUniqueStore::class)->write(['Constricting Command' => constrictingCommand()], 'repo@sha');
+    $written = [];
+    Event::listen(function (KeyWritten $event) use (&$written): void {
+        $written[] = $event->key;
+    });
+
+    app(IconResolver::class)->uniqueDefinitions();
+
+    expect(array_filter($written, static fn (string $key): bool => str_starts_with($key, 'icons.unique_definitions.')))->toBe([]);
 });

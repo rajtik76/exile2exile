@@ -16,6 +16,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -124,7 +125,16 @@ class SyncPobUniques extends Command
         $store->write($uniques, $ref);
 
         $this->info(sprintf('%d unique(s) cached from %d file(s)%s.', count($uniques), count($files), $failed > 0 ? ", {$failed} file(s) failed, {$kept} unique(s) kept from the last sync" : ''));
-        $this->reportTextSkills($store);
+
+        try {
+            $this->reportTextSkills($store);
+        } catch (Throwable $e) {
+            report(new RuntimeException('The synced unique definitions could not be read.', previous: $e));
+        }
+
+        // The shared resolver may hold the definitions from before this sync.
+        $this->laravel->forgetInstance(IconResolver::class);
+        $this->laravel->make(IconResolver::class)->warmUniques();
 
         return self::SUCCESS;
     }

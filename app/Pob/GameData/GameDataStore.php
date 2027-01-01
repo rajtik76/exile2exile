@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Pob\GameData;
 
 use App\Jobs\WarmGameDataCache;
+use App\Services\ReleaseValidations;
 use Closure;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -91,6 +92,28 @@ final readonly class GameDataStore
         }
 
         return $this->cache->remember("icons.{$key}:{$this->dataVersion}:".self::CACHE_SCHEMA, $seconds, $build);
+    }
+
+    /**
+     * As {@see remembered()}, for what the code shapes as much as the data: the key carries
+     * the deployed commit, so a deploy needs no bump of {@see CACHE_SCHEMA}. Without a
+     * deployed commit (local development) the code changes unseen and nothing is cached.
+     *
+     * @template TValue
+     *
+     * @param  Closure(): TValue  $build
+     * @return TValue
+     */
+    public function rememberedForCommit(string $key, Closure $build, int $seconds): mixed
+    {
+        return $this->cachesForCommit()
+            ? $this->remembered($key.'.'.config()->string('app.commit'), $build, $seconds)
+            : $build();
+    }
+
+    public function cachesForCommit(): bool
+    {
+        return $this->cache !== null && ReleaseValidations::isValidCommit(config()->string('app.commit'));
     }
 
     /**

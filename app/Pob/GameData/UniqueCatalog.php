@@ -8,6 +8,8 @@ use App\Pob\PobName;
 use App\Pob\Uniques\ManualUniqueStore;
 use App\Pob\Uniques\PobUniqueDefinitionParser;
 use App\Pob\Uniques\PobUniqueStore;
+use RuntimeException;
+use Throwable;
 
 /**
  * The uniques' definitions as poe2-toolkit's item-core takes them (`UniqueDefinition`):
@@ -36,6 +38,9 @@ final class UniqueCatalog
         'Thunderstep' => ['+(10-15) to Dexterity' => 'UniqueDexterity50'],
     ];
 
+    /** A sync or a deploy moves the cached definitions to a new key, so the old ones have to expire. */
+    private const int CACHE_SECONDS = 7 * 86400;
+
     /** @var array<string, array<string, mixed>>|null */
     private ?array $definitions = null;
 
@@ -58,9 +63,9 @@ final class UniqueCatalog
 
     /**
      * Every definition but those of {@see VariableJewels}, which {@see find()} alone gives,
-     * keyed by the unique's id. Read straight from the stores
-     * rather than through {@see GameDataStore::remembered()}: the PoB sync moves on its own
-     * daily cadence, unrelated to the GGPK data version that cache is keyed by.
+     * keyed by the unique's id. Cached whole, as building them reads thousands of mods. The
+     * key carries both lists' fingerprints beside the GGPK data version: the PoB sync moves
+     * on its own daily cadence.
      *
      * A definition takes its base's implicits as its own where PoB gives them to it
      * (`baseImplicits`), the way PoB's own export does; a snapshot of an older shape (text
@@ -74,6 +79,37 @@ final class UniqueCatalog
             return $this->definitions;
         }
 
+        if ($this->data === null) {
+            return $this->definitions = $this->build();
+        }
+
+        $fingerprint = hash('sha256', $this->manual?->fingerprint().'|'.$this->store?->fingerprint());
+
+        return $this->definitions = $this->data->rememberedForCommit("unique_definitions.{$fingerprint}", $this->build(...), self::CACHE_SECONDS);
+    }
+
+    /**
+     * Builds the definitions into the cache. A broken entry of the lists is reported and no
+     * more: they come from outside, and neither a boot nor a sync may end on them.
+     */
+    public function warm(): void
+    {
+        if ($this->data?->cachesForCommit() !== true) {
+            return;
+        }
+
+        try {
+            $this->definitions();
+        } catch (Throwable $e) {
+            report(new RuntimeException('The unique definitions could not be built.', previous: $e));
+        }
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function build(): array
+    {
         $definitions = [];
 
         foreach ([$this->manual?->read() ?? [], $this->store?->read()['uniques'] ?? []] as $source) {
@@ -89,7 +125,7 @@ final class UniqueCatalog
 
         ksort($definitions);
 
-        return $this->definitions = $definitions;
+        return $definitions;
     }
 
     /** Whether a definition of the unique is known. */

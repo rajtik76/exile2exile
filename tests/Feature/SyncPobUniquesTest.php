@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueStore;
+use Illuminate\Cache\Events\CacheMissed;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
@@ -310,4 +313,21 @@ test('it reports the Grants Skill lines no single gem stands for', function () {
     $this->artisan('poe2:sync-pob-uniques')
         ->expectsOutputToContain('Constricting Command: Grants Skill: Storm Caster')
         ->assertSuccessful();
+});
+
+test('a sync leaves the definitions ready in the cache', function () {
+    config()->set('app.commit', str_repeat('a', 40));
+    fakeGameData();
+    fakePobUniquesRepo();
+    $this->artisan('poe2:sync-pob-uniques')->assertSuccessful();
+    app()->forgetInstance(IconResolver::class);
+    $missed = [];
+    Event::listen(function (CacheMissed $event) use (&$missed): void {
+        $missed[] = $event->key;
+    });
+
+    $definitions = app(IconResolver::class)->uniqueDefinitions();
+
+    expect($definitions)->toHaveKey('Constricting Command')
+        ->and($missed)->toBe([]);
 });

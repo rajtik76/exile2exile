@@ -6,7 +6,9 @@ use App\Jobs\WarmGameDataCache;
 use App\Pob\IconResolver;
 use App\Support\TreeDataVersion;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
@@ -118,3 +120,23 @@ test('the queue warms the cache in a process of its own, an archive by its patch
 test('the warm-up command refuses a patch no archive is kept of', function () {
     $this->artisan('poe2:warm-game-data', ['--archive' => '9.9.9.9'])->assertFailed();
 });
+
+test('a broken unique definition is reported and stops neither the warm-up nor a sync', function (string $command) {
+    Exceptions::fake();
+    config()->set('app.commit', str_repeat('a', 40));
+    fakeGameData();
+    File::ensureDirectoryExists(fakePobUniquesRoot());
+    File::put(config()->string('poe.pob_uniques.manual_path'), (string) json_encode([
+        'Broken' => ['unique' => 'Broken', 'base' => 'Viper Cap', 'explicits' => [], 'choices' => [['id' => 'no-options']]],
+    ]));
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.github.com/repos/*/contents/*' => Http::response([['type' => 'file', 'name' => 'helmet.lua', 'download_url' => 'https://raw.example/helmet.lua']]),
+        'api.github.com/repos/*/commits/*' => Http::response(['sha' => 'fakecommit123']),
+        'raw.example/helmet.lua' => Http::response("return {\n[[\nConstricting Command\nViper Cap\nUniqueIncreasedLife1\n]],\n}"),
+    ]);
+
+    $this->artisan($command)->assertSuccessful();
+
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'The unique definitions could not be built.');
+})->with(['poe2:warm-game-data', 'poe2:sync-pob-uniques']);

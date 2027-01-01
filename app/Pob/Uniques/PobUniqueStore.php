@@ -77,4 +77,10 @@ final readonly class PobUniqueStore
 
         return $decoded;
     }
+
+    /** Changes with every sync, for the cache keys of what is derived from the snapshot. */
+    public function fingerprint(): string
+    {
+        return File::exists($this->path()) ? (string) File::hash($this->path()) : '';
+    }
 }

@@ -164,6 +164,13 @@ final readonly class IconResolver
         $this->items->ids();
         $this->runes->all();
         $this->notables->all();
+        $this->warmUniques();
+    }
+
+    /** The part of {@see warm()} a sync of the unique definitions makes anew. */
+    public function warmUniques(): void
+    {
+        $this->uniques->warm();
     }
 
     /**

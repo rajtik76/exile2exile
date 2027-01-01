@@ -23,7 +23,7 @@ final readonly class ManualUniqueStore
      */
     public function read(): array
     {
-        $path = $this->path ?? config()->string('poe.pob_uniques.manual_path');
+        $path = $this->path();
 
         if (! File::exists($path)) {
             return [];
@@ -33,5 +33,16 @@ final readonly class ManualUniqueStore
         $uniques = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
 
         return $uniques;
+    }
+
+    /** Changes with the list, for the cache keys of what is derived from it. */
+    public function fingerprint(): string
+    {
+        return File::exists($this->path()) ? (string) File::hash($this->path()) : '';
+    }
+
+    private function path(): string
+    {
+        return $this->path ?? config()->string('poe.pob_uniques.manual_path');
     }
 }
