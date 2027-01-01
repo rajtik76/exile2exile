@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
  */
 beforeEach(function () {
     $bases = [
-        'Mirror of Kalandra', 'Divine Orb', 'Exalted Orb', 'Chance Shard', 'Scrap Shard',
+        'Omen of Light', 'Body Rune', 'Mind Rune', 'Stone Rune', 'Iron Rune',
         'Silk Robe', 'Sapphire', 'Verisium Cuffs',
     ];
 
@@ -45,11 +45,13 @@ function stubStyleTheme(): StyleTheme
 }
 
 /**
+ * At 100ex a Divine, so a highlight starts at 25ex and the loudest at 100ex.
+ *
  * @param  list<PricedItem>  $items
  */
 function economyFilter(array $items, ?CustomFilterResult $custom = null): string
 {
-    $book = new PriceBook('Runes of Aldur', $items);
+    $book = new PriceBook('Runes of Aldur', [new PricedItem('Divine Orb', 'Divine Orb', 'currency', 'currency', 100.0), ...$items]);
     $blocks = new EconomyFilterBuilder(PriceTierPolicy::default(), new IconResolver)->blocks($book, stubStyleTheme(), null, $custom);
 
     return implode("\n\n", array_map(static fn ($block): string => $block->render(), $blocks));
@@ -57,53 +59,53 @@ function economyFilter(array $items, ?CustomFilterResult $custom = null): string
 
 test('valuable currency and uniques are surfaced and tiered by price', function () {
     $filter = economyFilter([
-        new PricedItem('Mirror of Kalandra', 'Mirror of Kalandra', 'currency', 'currency', 600.0),
-        new PricedItem('Divine Orb', 'Divine Orb', 'currency', 'currency', 25.0),
-        new PricedItem('Scrap Shard', 'Scrap Shard', 'currency', 'currency', 0.2),
+        new PricedItem('Omen of Light', 'Omen of Light', 'currency', 'runes', 600.0),
+        new PricedItem('Body Rune', 'Body Rune', 'currency', 'runes', 30.0),
+        new PricedItem('Iron Rune', 'Iron Rune', 'currency', 'runes', 24.0),
         new PricedItem('Temporalis', 'Silk Robe', 'unique', 'armour', 700.0),
     ]);
 
     expect($filter)
         ->toContain('Show # currency T1')
-        ->toContain('BaseType == "Mirror of Kalandra"')
-        ->toContain('Show # currency T3')
-        ->toContain('BaseType == "Divine Orb"')
+        ->toContain('BaseType == "Omen of Light"')
+        ->toContain('Show # currency T2')
+        ->toContain('BaseType == "Body Rune"')
         ->toContain('Show # unique T1')
         ->toContain('BaseType == "Silk Robe"');
 
     // Below the floor: never surfaced.
-    expect($filter)->not->toContain('Scrap Shard');
+    expect($filter)->not->toContain('Iron Rune');
 });
 
-test('every priced tier is surfaced, dearest to cheapest', function () {
-    // The economy overlay highlights everything priced; the tier only sets how loud it
-    // looks (its NeverSink style), never whether it shows. Hiding clutter is the
-    // NeverSink base's job, not the highlight's.
-    $filter = economyFilter([
-        new PricedItem('Mirror of Kalandra', 'Mirror of Kalandra', 'currency', 'currency', 600.0), // T1
-        new PricedItem('Divine Orb', 'Divine Orb', 'currency', 'currency', 25.0), // T3
-        new PricedItem('Chance Shard', 'Chance Shard', 'currency', 'currency', 2.0), // T5
-    ]);
+test('the same price in Exalted is dear or cheap by what a Divine costs', function () {
+    $blocks = static fn (?float $divine): array => new EconomyFilterBuilder(PriceTierPolicy::default(), new IconResolver)->blocks(
+        new PriceBook('Runes of Aldur', [
+            new PricedItem('Body Rune', 'Body Rune', 'currency', 'runes', 50.0),
+            ...($divine === null ? [] : [new PricedItem('Divine Orb', 'Divine Orb', 'currency', 'currency', $divine)]),
+        ]),
+        stubStyleTheme(),
+    );
 
-    expect($filter)
-        ->toContain('Mirror of Kalandra')
-        ->toContain('Divine Orb')
-        ->toContain('Chance Shard');
+    expect($blocks(50.0)[0]->render())->toContain('currency T1')
+        ->and($blocks(150.0)[0]->render())->toContain('currency T2')
+        ->and($blocks(330.0))->toBe([])
+        // With no Divine price nothing tells what is dear.
+        ->and($blocks(null))->toBe([]);
 });
 
 test('a stacking currency is promoted by StackSize to a dearer tier', function () {
-    // A 10ex Exalted (per-unit tier 4) stacking to 20: a single one shows quietly at its own
-    // tier, a stack of ten is promoted to tier 2 (>= 100ex total) so it shouts.
+    // A 30ex rune stacking to 20: a single one shows at its own tier, a stack of four is
+    // promoted to tier 1 (>= 100ex total).
     $items = [
-        new PricedItem('Exalted Orb', 'Exalted Orb', 'currency', 'currency', 10.0, null, 20),
+        new PricedItem('Mind Rune', 'Mind Rune', 'currency', 'runes', 30.0, null, 20),
     ];
 
     expect(economyFilter($items))
-        ->toContain('# currency T2 stack x10')
-        ->toContain('StackSize >= 10')
-        ->toContain('BaseType == "Exalted Orb"')
+        ->toContain('# currency T1 stack x4')
+        ->toContain('StackSize >= 4')
+        ->toContain('BaseType == "Mind Rune"')
         // The plain per-unit block is still emitted for a single one.
-        ->toContain('# currency T4');
+        ->toContain('# currency T2');
 });
 
 test('excluded base types are dropped from every block, unique and stack promotion included', function () {
@@ -111,18 +113,18 @@ test('excluded base types are dropped from every block, unique and stack promoti
     // overlay: not as a per-unit currency block, not as a StackSize promotion, and not
     // as a unique highlight. Untouched items keep their blocks.
     $items = [
-        new PricedItem('Exalted Orb', 'Exalted Orb', 'currency', 'currency', 10.0, null, 20),
+        new PricedItem('Mind Rune', 'Mind Rune', 'currency', 'runes', 30.0, null, 20),
         new PricedItem('Temporalis', 'Silk Robe', 'unique', 'armour', 700.0),
-        new PricedItem('Divine Orb', 'Divine Orb', 'currency', 'currency', 25.0),
+        new PricedItem('Body Rune', 'Body Rune', 'currency', 'runes', 30.0),
     ];
 
-    $filter = economyFilter($items, new CustomFilterResult('', [], ['Exalted Orb', 'Silk Robe'], []));
+    $filter = economyFilter($items, new CustomFilterResult('', [], ['Mind Rune', 'Silk Robe'], []));
 
     expect($filter)
-        ->not->toContain('Exalted Orb')
+        ->not->toContain('Mind Rune')
         ->not->toContain('StackSize')
         ->not->toContain('Silk Robe')
-        ->toContain('BaseType == "Divine Orb"');
+        ->toContain('BaseType == "Body Rune"');
 });
 
 test('a substring name from a bare BaseType line hides every per-level variant', function () {
@@ -131,26 +133,51 @@ test('a substring name from a bare BaseType line hides every per-level variant',
     // The exclusion mirrors that substring semantic, so the priced variant stays hidden.
     fakeGameData([
         'resources/poe2/ggpk/items.json' => array_fill_keys(
-            ['Uncut Support Gem (Level 5)', 'Divine Orb'],
+            ['Uncut Support Gem (Level 5)', 'Body Rune'],
             ['rarity' => 'normal'],
         ),
     ]);
 
     $items = [
-        new PricedItem('Uncut Support Gem (Level 5)', 'Uncut Support Gem (Level 5)', 'currency', 'currency', 30.0),
-        new PricedItem('Divine Orb', 'Divine Orb', 'currency', 'currency', 25.0),
+        new PricedItem('Uncut Support Gem (Level 5)', 'Uncut Support Gem (Level 5)', 'currency', 'runes', 30.0),
+        new PricedItem('Body Rune', 'Body Rune', 'currency', 'runes', 30.0),
     ];
 
     $filter = economyFilter($items, new CustomFilterResult('', [], [], ['Uncut Support Gem']));
 
     expect($filter)
         ->not->toContain('Uncut Support Gem (Level 5)')
-        ->toContain('BaseType == "Divine Orb"');
+        ->toContain('BaseType == "Body Rune"');
+});
+
+test('orbs and their like are left to NeverSink, alone and in a stack', function () {
+    fakeGameData([
+        'resources/poe2/ggpk/items.json' => array_fill_keys(
+            ['Divine Orb', 'Orb of Transmutation', "Architect's Orb", 'Core Destabiliser', "Vaal Armourer's Infuser", 'Body Rune'],
+            ['rarity' => 'normal'],
+        ),
+    ]);
+
+    $filter = economyFilter([
+        new PricedItem('Divine Orb', 'Divine Orb', 'currency', 'currency', 350.0, null, 20),
+        new PricedItem('Orb of Transmutation', 'Orb of Transmutation', 'currency', 'currency', 0.2, null, 40),
+        // An orb poe2scout files under another category than the basic currency.
+        new PricedItem("Architect's Orb", "Architect's Orb", 'currency', 'incursion', 7000.0),
+        new PricedItem('Core Destabiliser', 'Core Destabiliser', 'currency', 'incursion', 340.0),
+        new PricedItem("Vaal Armourer's Infuser", "Vaal Armourer's Infuser", 'currency', 'vaal', 54.0, null, 20),
+        new PricedItem('Body Rune', 'Body Rune', 'currency', 'runes', 350.0),
+    ]);
+
+    expect($filter)
+        ->not->toContain('Orb')
+        ->not->toContain('Core Destabiliser')
+        ->not->toContain('Infuser')
+        ->toContain('BaseType == "Body Rune"');
 });
 
 test('a non-stacking currency gets no StackSize promotion', function () {
     $items = [
-        new PricedItem('Exalted Orb', 'Exalted Orb', 'currency', 'currency', 10.0, null, null),
+        new PricedItem('Mind Rune', 'Mind Rune', 'currency', 'runes', 30.0, null, null),
     ];
 
     expect(economyFilter($items))->not->toContain('StackSize');
@@ -162,7 +189,7 @@ test('a unique base is valued at its dearest unique and gated to Rarity Unique',
         new PricedItem('Voices', 'Sapphire', 'unique', 'jewel', 600.0),
     ]);
 
-    // One shared base, valued at its dearest unique (600 -> T1), gated to Rarity Unique.
+    // One shared base, valued at its dearest unique (600ex -> T1), gated to Rarity Unique.
     expect($filter)->toMatch('/Show # unique T1\n\tRarity Unique\n\tBaseType == "Sapphire"/');
 });
 
@@ -184,10 +211,10 @@ test('every emitted BaseType is a real GGPK base, whatever poe2scout labels leak
     // generic: it parses every emitted BaseType token and rejects any the GGPK doesn't know,
     // so a future junk label leaking through the sync is caught here, not in-game.
     $filter = economyFilter([
-        new PricedItem('Precursor Tablet', 'Precursor Tablet', 'currency', 'currency', 300.0),
+        new PricedItem('Precursor Tablet', 'Precursor Tablet', 'currency', 'runes', 300.0),
         new PricedItem('Abyss Precursor Tablet', 'Abyss Precursor Tablet', 'unique', 'tablet', 300.0),
         new PricedItem('Verisium Cuffs', 'Verisium Cuffs', 'unique', 'armour', 300.0),
-        new PricedItem('Divine Orb', 'Divine Orb', 'currency', 'currency', 25.0),
+        new PricedItem('Body Rune', 'Body Rune', 'currency', 'runes', 30.0),
         new PricedItem('Temporalis', 'Silk Robe', 'unique', 'armour', 700.0),
     ]);
 
@@ -200,7 +227,7 @@ test('every emitted BaseType is a real GGPK base, whatever poe2scout labels leak
     }
 
     // Sanity: the real bases did come through, so an empty list can't pass vacuously.
-    expect($emitted)->toContain('Divine Orb', 'Silk Robe');
+    expect($emitted)->toContain('Body Rune', 'Silk Robe');
 
     $known = knownGgpkBaseTypes();
     foreach ($emitted as $base) {
@@ -212,12 +239,12 @@ test('a base the game does not know is never emitted, so the filter stays loadab
     // "Precursor Tablet" is a poe2scout economy label, not a real GGPK base type: the game
     // rejects a whole filter that names an unknown base, so it must be dropped entirely.
     $filter = economyFilter([
-        new PricedItem('Precursor Tablet', 'Precursor Tablet', 'currency', 'currency', 300.0),
+        new PricedItem('Precursor Tablet', 'Precursor Tablet', 'currency', 'runes', 300.0),
         new PricedItem('Precursor Tablet', 'Precursor Tablet', 'unique', 'tablet', 300.0),
-        new PricedItem('Mirror of Kalandra', 'Mirror of Kalandra', 'currency', 'currency', 600.0),
+        new PricedItem('Omen of Light', 'Omen of Light', 'currency', 'runes', 600.0),
     ]);
 
     expect($filter)
         ->not->toContain('Precursor Tablet')
-        ->toContain('BaseType == "Mirror of Kalandra"');
+        ->toContain('BaseType == "Omen of Light"');
 });

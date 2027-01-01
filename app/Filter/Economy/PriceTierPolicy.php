@@ -7,7 +7,7 @@ namespace App\Filter\Economy;
 use InvalidArgumentException;
 
 /**
- * Maps an item's price (in Exalted Orbs) to a visual tier via an ascending ladder of
+ * Maps an item's price (in Divine Orbs) to a visual tier via an ascending ladder of
  * breakpoints. Tier 1 is the top (dearest); a price below the lowest breakpoint returns
  * null - "not valuable enough to surface". This is the algorithmic stand-in for
  * NeverSink's hand-maintained economy tierlists: the breakpoints are the whole policy, so
@@ -16,7 +16,7 @@ use InvalidArgumentException;
 final readonly class PriceTierPolicy
 {
     /**
-     * @param  list<float>  $breakpoints  ascending Exalted thresholds; index 0 is the floor
+     * @param  list<float>  $breakpoints  ascending Divine thresholds; index 0 is the floor
      */
     public function __construct(private array $breakpoints)
     {
@@ -33,12 +33,12 @@ final readonly class PriceTierPolicy
     }
 
     /**
-     * A sensible default ladder: floor at 1ex, then 5 / 20 / 100 / 500ex - five tiers of
-     * increasing value.
+     * A quarter of a Divine is worth a highlight, a whole one the loudest: NeverSink gives the
+     * Divine Orb itself that look. In Divine, as Exalted loses its worth over a league.
      */
     public static function default(): self
     {
-        return new self([1.0, 5.0, 20.0, 100.0, 500.0]);
+        return new self([0.25, 1.0]);
     }
 
     public function tierCount(): int

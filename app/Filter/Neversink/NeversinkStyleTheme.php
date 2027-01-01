@@ -18,28 +18,27 @@ use App\Filter\StyleTheme;
  */
 final readonly class NeversinkStyleTheme implements StyleTheme
 {
-    /** Currency price tier (1 = dearest) to the NeverSink currency markers to style it like. */
+    /** Price tier of a stackable (1 = dearest) to the NeverSink currency markers to style it like. */
     public const array CURRENCY_LADDER = [
         ['$type->currency $tier->s', '$type->currency $tier->a'],
         ['$type->currency $tier->a', '$type->currency $tier->b'],
-        ['$type->currency $tier->b', '$type->currency $tier->c'],
-        ['$type->currency $tier->c', '$type->currency $tier->d'],
-        ['$type->currency $tier->d', '$type->currency $tier->e', '$type->currency $tier->c'],
     ];
 
     /** Unique price tier (1 = dearest) to the NeverSink unique markers to style it like. */
     public const array UNIQUE_LADDER = [
         ['$type->uniques $tier->t1'],
         ['$type->uniques $tier->t2', '$type->uniques $tier->t1'],
-        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
-        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
-        ['$type->uniques $tier->t3', '$type->uniques $tier->t2'],
     ];
 
-    /** Build-overlay visual tiers: wanted mods loudest, base upgrades a notch below. */
+    /**
+     * Build-overlay visual tiers, each the look NeverSink gives the same kind of drop: an
+     * identified item with sought-after mods, then an unidentified rare of a high and of a low
+     * tier. The jewellery markers, as the gear ones are missing from the strict files.
+     */
     public const array BUILD_LADDER = [
-        ['$type->currency $tier->s', '$type->uniques $tier->t1'],
-        ['$type->uniques $tier->t2', '$type->currency $tier->b'],
+        ['$type->exoticmods $tier->cmboots', '$type->exoticmods $tier->cmamulets'],
+        ['$type->ut->rare $tier->j3a', '$type->ut->rare $tier->j4a'],
+        ['$type->ut->rare $tier->j2a', '$type->ut->rare $tier->j3a'],
     ];
 
     /** Every ladder the filter generator styles through, by name. */

@@ -60,3 +60,13 @@ test('the extractor falls back down the marker ladder', function () {
     expect($extractor->firstStyle(['$type->nope $tier->nope', '$type->currency $tier->s']))
         ->not->toBeEmpty();
 });
+
+test('the build overlay is no louder than NeverSink on the same kind of drop', function (NeversinkStyle $style, NeversinkStrictness $strictness) {
+    $body = new NeversinkFilterRepository(NeversinkFilterRepository::vendoredPath())->body($style, $strictness);
+    $extractor = new NeversinkStyleExtractor($body);
+    $theme = NeversinkStyleTheme::build($extractor);
+
+    expect($theme->styleFor(1))->not->toBeEmpty()->toEqual($extractor->style('$type->exoticmods $tier->cmboots'))
+        ->and($theme->styleFor(2))->not->toBeEmpty()->toEqual($extractor->style('$type->ut->rare $tier->j3a'))
+        ->and($theme->styleFor(3))->not->toBeEmpty()->toEqual($extractor->style('$type->ut->rare $tier->j2a'));
+})->with(NeversinkStyle::cases(), NeversinkStrictness::cases());

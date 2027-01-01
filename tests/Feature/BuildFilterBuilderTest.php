@@ -9,8 +9,8 @@ use App\Filter\StyleTheme;
 use App\Support\Planner\PlanSchema;
 
 /**
- * The build overlay's LOGIC: from a plan it emits a wanted-affix block (keyed on each
- * mod's display name) and a base-upgrade block (keyed on the bases the build wears), and
+ * The build overlay's LOGIC: from a plan it emits a wanted-affix block per item class (keyed
+ * on each mod's display name) and a base-upgrade block (keyed on the bases the build wears), and
  * it drops any base the GGPK doesn't know so the game never rejects the whole filter.
  *
  * Driven against a tiny arbitrary catalogue on the mocked `game-data` disk - one affix
@@ -24,7 +24,10 @@ beforeEach(function () {
         ],
         // "Amethyst Ring" is a real base the overlay may name; "Precursor Tablet" is absent
         // on purpose, so the known-base gate must drop it.
-        'resources/poe2/ggpk/items.json' => ['Amethyst Ring' => ['rarity' => 'normal']],
+        'resources/poe2/ggpk/items.json' => [
+            'Amethyst Ring' => ['rarity' => 'normal', 'itemClass' => 'Ring'],
+            'Vile Robe' => ['rarity' => 'normal', 'itemClass' => 'Body Armour'],
+        ],
     ]);
 });
 
@@ -58,14 +61,18 @@ test('the overlay highlights the build wanted affixes and its base upgrades', fu
         'ring1' => [
             'rarity' => 'rare',
             'base' => ['type' => 'base', 'id' => 'Amethyst Ring'],
-            'stats' => [['modId' => 'IncreasedLife9', 'text' => '+130 to maximum Life', 'name' => "Athlete's", 'values' => [130]]],
+            'stats' => [
+                ['modId' => 'IncreasedLife9', 'text' => '+130 to maximum Life', 'name' => "Athlete's", 'values' => [130]],
+                ['modId' => 'FireResist1', 'text' => '+10% to Fire Resistance', 'name' => 'of the Whelpling', 'values' => [10]],
+            ],
         ],
     ]);
 
-    // Identified anything carrying the build's affix (IncreasedLife9 -> "Athlete's").
+    // An identified ring carrying two of the affixes the build has on its rings.
     expect($filter)
         ->toContain('Identified True')
-        ->toContain('HasExplicitMod >=1 "Athlete\'s"');
+        ->toContain('Class == "Rings"')
+        ->toContain('HasExplicitMod >=2 "Athlete\'s" "of the Whelpling"');
 
     // Unidentified rares of the base the build wears.
     expect($filter)
@@ -73,12 +80,35 @@ test('the overlay highlights the build wanted affixes and its base upgrades', fu
         ->toContain('UnidentifiedItemTier >= 2');
 });
 
+test('affixes are wanted on their own item class only, and one alone highlights nothing', function () {
+    $stat = static fn (string $name): array => ['modId' => $name, 'text' => $name, 'name' => $name, 'values' => []];
+
+    $filter = buildFilter([
+        'ring1' => ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Amethyst Ring'], 'stats' => [$stat('Ring A'), $stat('Ring B')]],
+        'body' => ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Vile Robe'], 'stats' => [$stat('Body A')]],
+    ]);
+
+    expect($filter)
+        ->toContain('HasExplicitMod >=2 "Ring A" "Ring B"')
+        ->not->toContain('Body A')
+        ->not->toContain('Class == "Body Armours"');
+});
+
+test('the better unidentified bases come before the plain ones', function () {
+    $filter = buildFilter([
+        'ring1' => ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Amethyst Ring']],
+    ]);
+
+    expect($filter)->toMatch('/UnidentifiedItemTier >= 3.*UnidentifiedItemTier >= 2/s');
+});
+
 test('a higher floor raises the unidentified tier requirement', function () {
     $filter = buildFilter([
         'ring1' => ['rarity' => 'rare', 'base' => ['type' => 'base', 'id' => 'Amethyst Ring']],
     ], 4);
 
-    expect($filter)->toContain('UnidentifiedItemTier >= 4');
+    expect($filter)->toContain('UnidentifiedItemTier >= 4')
+        ->not->toContain('UnidentifiedItemTier >= 3');
 });
 
 test('a base the game does not know is dropped from the overlay', function () {

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filter\Build;
 
+use App\Filter\Action;
 use App\Filter\Conditions;
 use App\Filter\FilterBlock;
+use App\Filter\ItemClassName;
 use App\Filter\Operator;
 use App\Filter\Rarity;
 use App\Filter\StyleTheme;
@@ -22,13 +24,19 @@ use App\Pob\ModCatalogue;
  * straight off each stat's own frozen `name` snapshot (see
  * {@see ModCatalogue::modSnapshot}), never re-resolved against the live catalogue.
  * From those it emits:
- *  - an identified-item block (`HasExplicitMod`) that lights up anything carrying a mod the
- *    build wants;
- *  - an unidentified-rare block (`UnidentifiedItemTier`) for the base types the build uses,
+ *  - an identified-item block (`HasExplicitMod`) per item class, for an item carrying at least
+ *    {@see WANTED_AFFIXES} of the affixes the build has on that class;
+ *  - unidentified-rare blocks (`UnidentifiedItemTier`) for the base types the build uses,
  *    so potential upgrades stand out.
  */
 final readonly class BuildFilterBuilder
 {
+    /** One wanted affix alone is on every other drop, so it takes this many to highlight one. */
+    private const int WANTED_AFFIXES = 2;
+
+    /** The UnidentifiedItemTier from which a base upgrade gets the louder of its two looks. */
+    private const int HIGH_UNIDENTIFIED_TIER = 3;
+
     public function __construct(private IconResolver $items) {}
 
     /**
@@ -39,43 +47,64 @@ final readonly class BuildFilterBuilder
      */
     public function blocks(array $planData, StyleTheme $theme, int $unidentifiedFloor = 2): array
     {
-        [$baseTypes, $affixes] = $this->collect($planData);
+        [$baseTypes, $affixesByClass] = $this->collect($planData);
 
         $blocks = [];
 
-        // Anything identified that carries a mod this build wants.
-        if ($affixes !== []) {
-            $blocks[] = FilterBlock::show('build: wanted affixes')
+        foreach ($affixesByClass as $class => $affixes) {
+            if (count($affixes) < self::WANTED_AFFIXES) {
+                continue;
+            }
+
+            $blocks[] = FilterBlock::show("build: wanted affixes, {$class}")
                 ->when(
                     Conditions::identified(true),
                     Conditions::rarity(Rarity::Normal, Rarity::Magic, Rarity::Rare),
-                    Conditions::hasExplicitMod(Operator::AtLeast, 1, ...$affixes),
+                    Conditions::itemClass($class),
+                    Conditions::hasExplicitMod(Operator::AtLeast, self::WANTED_AFFIXES, ...$affixes),
                 )
                 ->style(...$theme->styleFor(1));
         }
 
-        // Unidentified rares of the base types the build wears, well-rolled enough to matter.
-        if ($baseTypes !== []) {
-            $blocks[] = FilterBlock::show('build: base upgrades')
-                ->when(
-                    Conditions::identified(false),
-                    Conditions::rarity(Rarity::Rare),
-                    Conditions::baseType(...$baseTypes),
-                    Conditions::unidentifiedItemTier(Operator::AtLeast, $unidentifiedFloor),
-                )
-                ->style(...$theme->styleFor(2));
+        if ($baseTypes === []) {
+            return $blocks;
+        }
+
+        // The higher tier first: the game takes the first block that matches.
+        $blocks[] = $this->baseUpgrades($baseTypes, max($unidentifiedFloor, self::HIGH_UNIDENTIFIED_TIER), $theme->styleFor(2));
+
+        if ($unidentifiedFloor < self::HIGH_UNIDENTIFIED_TIER) {
+            $blocks[] = $this->baseUpgrades($baseTypes, $unidentifiedFloor, $theme->styleFor(3));
         }
 
         return $blocks;
     }
 
     /**
-     * Collect the base types the build wears and the affix names its items carry, across
-     * every phase's equipment. Unique items are skipped for bases (they carry no rollable
-     * base upgrade); their author mods, and everyone's, feed the affix set.
+     * Unidentified rares of the base types the build wears, from an UnidentifiedItemTier up.
+     *
+     * @param  list<string>  $baseTypes
+     * @param  list<Action>  $style
+     */
+    private function baseUpgrades(array $baseTypes, int $tier, array $style): FilterBlock
+    {
+        return FilterBlock::show("build: base upgrades, tier {$tier}+")
+            ->when(
+                Conditions::identified(false),
+                Conditions::rarity(Rarity::Rare),
+                Conditions::baseType(...$baseTypes),
+                Conditions::unidentifiedItemTier(Operator::AtLeast, $tier),
+            )
+            ->style(...$style);
+    }
+
+    /**
+     * Collect the base types the build wears and, per item class the filter knows, the affix
+     * names its items of that class carry, across every phase's equipment. Uniques are
+     * skipped: they have no base to upgrade and no affixes.
      *
      * @param  array<string, mixed>  $planData
-     * @return array{0: list<string>, 1: list<string>}
+     * @return array{0: list<string>, 1: array<string, list<string>>}
      */
     private function collect(array $planData): array
     {
@@ -90,8 +119,15 @@ final readonly class BuildFilterBuilder
             foreach ($slots as $slot) {
                 $base = is_array($slot['base'] ?? null) ? $slot['base'] : null;
 
-                if ($base !== null && ($base['type'] ?? null) === 'base' && is_string($base['id'] ?? null) && $base['id'] !== '') {
-                    $baseTypes[$this->items->baseName($base['id']) ?? $base['id']] = true;
+                if ($base === null || ($base['type'] ?? null) !== 'base' || ! is_string($base['id'] ?? null) || $base['id'] === '') {
+                    continue;
+                }
+
+                $baseTypes[$this->items->baseName($base['id']) ?? $base['id']] = true;
+                $class = ItemClassName::of($this->items->itemClass($base['id']));
+
+                if ($class === null) {
+                    continue;
                 }
 
                 foreach (is_array($slot['stats'] ?? null) ? $slot['stats'] : [] as $stat) {
@@ -101,7 +137,7 @@ final readonly class BuildFilterBuilder
                     $name = is_array($stat) && is_string($stat['name'] ?? null) ? $stat['name'] : '';
 
                     if ($name !== '') {
-                        $affixes[$name] = true;
+                        $affixes[$class][$name] = true;
                     }
                 }
             }
@@ -110,10 +146,14 @@ final readonly class BuildFilterBuilder
         // Only reference bases the game actually knows: one unknown `BaseType` rule makes
         // the game reject the whole filter, so drop anything not in the GGPK base list.
         $baseTypes = $this->items->keepKnownBaseTypes(array_keys($baseTypes));
-        $affixNames = array_keys($affixes);
         sort($baseTypes);
-        sort($affixNames);
+        ksort($affixes);
 
-        return [$baseTypes, $affixNames];
+        return [$baseTypes, array_map(static function (array $names): array {
+            $names = array_keys($names);
+            sort($names);
+
+            return $names;
+        }, $affixes)];
     }
 }

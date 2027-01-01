@@ -84,7 +84,9 @@ Every saved build has its own in-game filter to download. It starts from
 and adds highlights on top:
 
 - the bases and modifiers your build looks for,
-- currency and uniques, tiered by the league's market prices.
+- runes, omens, essences, other stackables and uniques worth at least a quarter
+  of a Divine Orb at the league's market prices. Orbs and anything cheaper keep
+  NeverSink's own look and sound.
 
 You choose one of NeverSink's colour themes and seven strictness levels, see a
 preview, and can hide whole categories of drops. `/filter/economy` serves the
