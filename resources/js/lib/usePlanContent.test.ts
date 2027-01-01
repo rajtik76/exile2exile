@@ -411,3 +411,60 @@ test('a draft of the current version says so and restores as any other plan', ()
         'schemaVersion',
     );
 });
+
+/** The page of a saved build once it is deleted: the same one, on a new build. */
+function afterDelete(rerender: ReturnType<typeof open>['rerender']): void {
+    rerender({
+        plan: plan(''),
+        title: '',
+        draftKey: draftKeyFor(null),
+        savedVersion: null,
+        gameEra: '1.0',
+        givenSkills: GIVEN,
+    });
+    settle();
+}
+
+/** Leaves the draft of a new build in the browser. */
+function leaveNewDraft(description: string): void {
+    const { result, unmount } = open('', null, draftKeyFor(null));
+    describeAs(result, description);
+    unmount();
+}
+
+test('a deleted build does not come back from the draft it was made of', () => {
+    leaveNewDraft('deleted');
+    const { result, rerender } = open('deleted', 'v1');
+
+    afterDelete(rerender);
+
+    expect(result.current.decision).toBeNull();
+    expect(result.current.content.description).toBe('');
+    expect(loadDraft(draftKeyFor(null), '1.0')).toBeNull();
+});
+
+test('another unsaved build found after a delete is asked about', () => {
+    leaveNewDraft('another');
+    const { result, rerender } = open('deleted', 'v1');
+
+    afterDelete(rerender);
+
+    expect(result.current.content.description).toBe('');
+    expect(result.current.decision?.isUnsaved).toBe(true);
+    expect(loadDraft(draftKeyFor(null), '1.0')?.description).toBe('another');
+
+    act(() => result.current.decision?.openDraft());
+    expect(result.current.content.description).toBe('another');
+});
+
+test('a new build started after a delete drops the unsaved one', () => {
+    leaveNewDraft('another');
+    const { result, rerender } = open('deleted', 'v1');
+    afterDelete(rerender);
+
+    act(() => result.current.decision?.openSaved());
+    settle();
+
+    expect(result.current.content.description).toBe('');
+    expect(loadDraft(draftKeyFor(null), '1.0')).toBeNull();
+});

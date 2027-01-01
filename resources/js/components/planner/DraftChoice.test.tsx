@@ -25,3 +25,18 @@ test('only an answer closes it, never Escape or a click beside it', () => {
     expect(decision.openSaved).toHaveBeenCalledOnce();
     expect(decision.openDraft).toHaveBeenCalledOnce();
 });
+
+test('an unsaved build found after a delete is opened or dropped for a new one', () => {
+    const decision = {
+        openDraft: vi.fn(),
+        openSaved: vi.fn(),
+        isUnsaved: true,
+    };
+    render(<DraftChoice noun="build" decision={decision} />);
+
+    screen.getByRole('alertdialog', { name: 'You have an unsaved build' });
+    fireEvent.click(screen.getByRole('button', { name: 'Open unsaved build' }));
+    expect(decision.openDraft).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new build' }));
+    expect(decision.openSaved).toHaveBeenCalledOnce();
+});

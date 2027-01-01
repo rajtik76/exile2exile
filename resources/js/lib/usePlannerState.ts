@@ -19,6 +19,7 @@ import { isNumberArray, isRecord } from '@/lib/guards';
 import { draftStanding, sameContent, savedVersionOf } from '@/lib/localDraft';
 import type { SavedPage } from '@/lib/localDraft';
 import { isPobbinLink } from '@/lib/pobCode';
+import { noteSavingDraft } from '@/lib/savedDraft';
 import { TREE_VERSION } from '@/lib/tree-scene';
 import {
     clearTreeDraft,
@@ -331,19 +332,28 @@ export function usePlannerState(
         setBasedOn(savedVersion);
 
         const draft = loadTreeDraft(draftKey, gameEra, data);
+        // Only a delete leads from a tree's editor to a blank tree on the same page.
+        const isAfterDelete = restoredFor !== null && mode === 'create';
+        const isCopyOfDeleted =
+            isAfterDelete &&
+            draft?.allocation != null &&
+            lastSaved !== null &&
+            sameContent(savedPart(draft.allocation), savedPart(lastSaved));
         const standing =
-            draft === null
+            draft === null || isCopyOfDeleted
                 ? 'drop'
-                : draftStanding(
-                      draft.basedOn,
-                      savedVersion,
-                      initialBuild !== null &&
-                          draft.allocation !== null &&
-                          sameContent(
-                              savedPart(draft.allocation),
-                              allocationOf(data, initialBuild),
-                          ),
-                  );
+                : isAfterDelete
+                  ? 'ask'
+                  : draftStanding(
+                        draft.basedOn,
+                        savedVersion,
+                        initialBuild !== null &&
+                            draft.allocation !== null &&
+                            sameContent(
+                                savedPart(draft.allocation),
+                                allocationOf(data, initialBuild),
+                            ),
+                    );
 
         setUndecided(standing === 'ask' ? draft : null);
 
@@ -640,6 +650,7 @@ export function usePlannerState(
                 options,
             );
         } else {
+            noteSavingDraft(keepsDraft ? draftKey : null);
             router.post(shared.store.url(), payload, options);
         }
     };
@@ -684,6 +695,7 @@ export function usePlannerState(
                           setUndecided(null);
                       },
                       openSaved: () => setUndecided(null),
+                      isUnsaved: mode === 'create',
                   },
     };
 }

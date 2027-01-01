@@ -6,6 +6,8 @@ export interface DraftDecision {
     openDraft: () => void;
     /** Drops the draft. */
     openSaved: () => void;
+    /** Nothing is saved: the draft is of a new build, found after another one was deleted. */
+    isUnsaved?: boolean;
 }
 
 /**
@@ -20,10 +22,16 @@ export default function DraftChoice({
     noun: 'build' | 'tree';
     decision: DraftDecision;
 }) {
+    const { isUnsaved = false } = decision;
+
     return (
         <FormModal
             role="alertdialog"
-            title="Which version do you want to open?"
+            title={
+                isUnsaved
+                    ? `You have an unsaved ${noun}`
+                    : 'Which version do you want to open?'
+            }
             footer={
                 <>
                     <Button
@@ -32,22 +40,24 @@ export default function DraftChoice({
                         autoFocus
                         onClick={decision.openDraft}
                     >
-                        Open my changes
+                        {isUnsaved ? `Open unsaved ${noun}` : 'Open my changes'}
                     </Button>
                     <Button
                         variant="outline"
                         size="tall"
                         onClick={decision.openSaved}
                     >
-                        Open the saved {noun}
+                        {isUnsaved
+                            ? `Start a new ${noun}`
+                            : `Open the saved ${noun}`}
                     </Button>
                 </>
             }
         >
             <FormText>
-                This browser holds changes to this {noun} you have not saved.
-                The saved {noun} is a different version and may be newer.
-                Opening the saved one drops your changes.
+                {isUnsaved
+                    ? `This browser holds another ${noun} you have not saved. Starting a new one drops it.`
+                    : `This browser holds changes to this ${noun} you have not saved. The saved ${noun} is a different version and may be newer. Opening the saved one drops your changes.`}
             </FormText>
         </FormModal>
     );

@@ -730,6 +730,53 @@ describe('usePlannerState', () => {
             expect(result.current.ascendancy).toBe('Titan');
         });
 
+        /** The editor of a saved tree and the blank page its delete leads to. */
+        const deleteAfterLeaving = (left: typeof edited) => {
+            const blank = renderHook(() => usePlannerState(makeTreeData()));
+            act(() => blank.result.current.applyAllocation(left));
+            blank.unmount();
+
+            const initialProps: {
+                build: Parameters<typeof usePlannerState>[1];
+                options: Parameters<typeof usePlannerState>[2];
+            } = {
+                build: makeSnapshot({
+                    className: 'Warrior',
+                    ascendId: 'Titan',
+                    allocated: [100, 101, 200],
+                }),
+                options: { mode: 'edit', slug: 'abc123' },
+            };
+            const hook = renderHook(
+                ({ build, options }) =>
+                    usePlannerState(makeTreeData(), build, options),
+                { initialProps },
+            );
+            hook.rerender({
+                build: null,
+                options: { mode: 'create', slug: null },
+            });
+
+            return hook.result;
+        };
+
+        it('does not bring back the deleted tree it was made of', () => {
+            const result = deleteAfterLeaving(edited);
+
+            expect(result.current.allocation).toBeNull();
+            expect(result.current.decision).toBeNull();
+        });
+
+        it('of another tree is asked about after a delete', () => {
+            const result = deleteAfterLeaving({ ...edited, allocated: [100] });
+
+            expect(result.current.allocation).toBeNull();
+            expect(result.current.decision?.isUnsaved).toBe(true);
+
+            act(() => result.current.decision?.openDraft());
+            expect(result.current.allocation?.allocated).toEqual([100]);
+        });
+
         it('is gone after the Clear button', () => {
             const first = renderHook(() => usePlannerState(makeTreeData()));
 

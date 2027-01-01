@@ -111,6 +111,66 @@ test('a build is deleted only after a typed confirmation', function () {
     expect(BuildPlan::count())->toBe(0);
 });
 
+test('deleting a build just made leads back to the choice of a class', function () {
+    $page = visit(route('planner.create'));
+
+    $page->click('button[aria-pressed]:has-text("Witch")')
+        ->click('button:has-text("Infernalist")')
+        ->fill('[aria-label="Build name"]', 'Short-lived witch')
+        ->click('Add a description')
+        ->fill('textarea[placeholder^="What is this build about"]', 'Burns things.')
+        ->click('Done')
+        ->click('Save & get link')
+        ->assertSee('Your build is saved')
+        ->click('Got it')
+        ->click('Manage build')
+        ->click('Delete build')
+        ->fill('[aria-label="Type DELETE to confirm"]', 'DELETE')
+        ->click('Delete for good')
+        ->assertPathIs('/build-planner')
+        ->assertSee('Choose your class')
+        ->assertDontSee('Short-lived witch')
+        ->assertNoJavaScriptErrors();
+});
+
+test('a build saved by a page from before a deploy leaves no draft to come back after its delete', function () {
+    $page = visit(route('planner.create'));
+
+    $page->click('button[aria-pressed]:has-text("Witch")')
+        ->click('button:has-text("Infernalist")')
+        ->fill('[aria-label="Build name"]', 'Haunting witch')
+        ->click('Add a description')
+        ->fill('textarea[placeholder^="What is this build about"]', 'Burns things.')
+        ->click('Done')
+        // The draft is written a moment after the last change.
+        ->assertScript('Object.values(localStorage).some((value) => value.includes("Haunting witch"))');
+
+    // The page names an older version of the assets, so the server has it reload whole.
+    $page->script(<<<'JS'
+        (() => {
+            const setHeader = XMLHttpRequest.prototype.setRequestHeader;
+            XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                setHeader.call(this, name, name.toLowerCase() === 'x-inertia-version' ? 'before-the-deploy' : value);
+            };
+            window.isOldPage = true;
+        })()
+    JS);
+
+    $page->click('Save & get link')
+        ->assertSee('Your build is saved')
+        ->assertScript('window.isOldPage === undefined')
+        ->assertScript('localStorage.getItem("planner-draft:new") === null')
+        ->click('Got it')
+        ->click('Manage build')
+        ->click('Delete build')
+        ->fill('[aria-label="Type DELETE to confirm"]', 'DELETE')
+        ->click('Delete for good')
+        ->assertSee('Choose your class')
+        ->refresh()
+        ->assertSee('Choose your class')
+        ->assertNoJavaScriptErrors();
+});
+
 test('an unsaved build is still there after a refresh', function () {
     visit(route('planner.create'))
         ->click('button[aria-pressed]:has-text("Witch")')

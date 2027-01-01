@@ -48,6 +48,21 @@ function draftContent(draft: PlanDraft): PlanContent {
     };
 }
 
+/** Whether the draft of a new build is what was saved as `plan`. */
+function isCopyOf(
+    draft: PlanDraft,
+    plan: PlanContent,
+    givenSkills: GivenSkills | null,
+): boolean {
+    return (
+        samePlan(
+            { ...draftContent(draft), importId: undefined },
+            { ...plan, importId: undefined },
+            givenSkills,
+        ) === true
+    );
+}
+
 export function usePlanContent({
     plan,
     title,
@@ -127,16 +142,21 @@ export function usePlanContent({
     // leads from the create page to the editor without a remount).
     useEffect(() => {
         const copy = savedContent(plan, title);
+        // Only a delete leads from a build's editor to a new build on the same page.
+        const isAfterDelete = openedKey !== null && savedVersion === null;
         const open = (draft: PlanDraft | null): void => {
             const standing =
-                draft === null
+                draft === null ||
+                (isAfterDelete && isCopyOf(draft, saved, givenSkills))
                     ? 'drop'
-                    : draftStanding(
-                          draft.basedOn,
-                          savedVersion,
-                          samePlan(draftContent(draft), copy, givenSkills) ===
-                              true,
-                      );
+                    : isAfterDelete
+                      ? 'ask'
+                      : draftStanding(
+                            draft.basedOn,
+                            savedVersion,
+                            samePlan(draftContent(draft), copy, givenSkills) ===
+                                true,
+                        );
 
             setState({ content: copy, saved: copy });
             setBasedOn(savedVersion);
@@ -252,6 +272,7 @@ export function usePlanContent({
                           setUndecided(null);
                       },
                       openSaved: () => setUndecided(null),
+                      isUnsaved: basedOn === null,
                   },
     };
 }

@@ -1,10 +1,11 @@
 import { usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import Button from '@/components/ui/button';
 import { FormModal } from '@/components/ui/FormSheet';
 import { useAbsoluteUrl } from '@/hooks/use-absolute-url';
 import { useCopy } from '@/hooks/use-copy';
+import { dropSavedDraft } from '@/lib/savedDraft';
 
 const ACTION =
     'cursor-pointer text-ember-400 transition-colors duration-[120ms] outline-none hover:text-ember-300 focus-visible:text-ember-300';
@@ -35,6 +36,12 @@ export default function SavedLinks(props: SavedLinksProps) {
             setIsOpen(true);
         }
     }
+
+    useEffect(() => {
+        if (isFirstSave) {
+            dropSavedDraft();
+        }
+    }, [isFirstSave]);
 
     if (!isOpen) {
         return null;

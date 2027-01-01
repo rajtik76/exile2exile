@@ -74,6 +74,7 @@ import {
 import type { ReferenceMap } from '@/lib/planReferences';
 import { takePobCode } from '@/lib/pobCode';
 import type { GivenSkills } from '@/lib/samePlan';
+import { noteSavingDraft } from '@/lib/savedDraft';
 import { firstWeaponSet } from '@/lib/skillLevels';
 import type { SkillLevelPassive } from '@/lib/skillLevels';
 import { useAscendancySkillsLoad } from '@/lib/tooltipData';
@@ -865,6 +866,7 @@ function PlannerEdit({
         };
 
         if (pageMode === 'create') {
+            noteSavingDraft(draftKey);
             form.post(planner.store.url(), options);
 
             return;

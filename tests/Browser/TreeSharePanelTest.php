@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\SharedTree;
+use App\Support\GameEra;
 use Illuminate\Support\Str;
 
 /**
@@ -78,4 +79,30 @@ test('the editor copies the public link, the edit link and the token', function 
         ->and($copied[0])->toEndWith("/t/{$shared->slug}")
         ->and($copied[1])->toEndWith("/t/{$shared->slug}/edit")
         ->and($copied[2])->toBe($shared->edit_token);
+});
+
+test('a new tree opened from the editor of a saved one brings the unsaved tree back without asking', function () {
+    $shared = makeEditableTree();
+    $page = visit(route('shared.edit', ['sharedTree' => $shared->slug]));
+
+    $page->fill('token', $shared->edit_token)
+        ->click('Unlock')
+        ->assertPresent('[aria-label="More for this tree"]');
+
+    $draft = json_encode([
+        'gameEra' => app(GameEra::class)->current(),
+        'classId' => null,
+        'ascendancy' => null,
+        'imported' => false,
+        'allocation' => ['allocated' => [4, 16]],
+        'basedOn' => null,
+    ], JSON_THROW_ON_ERROR);
+    $page->script('localStorage.setItem("tree-draft:new", '.json_encode($draft, JSON_THROW_ON_ERROR).')');
+
+    $page->click('[aria-label="More for this tree"]')
+        ->click('New tree')
+        ->assertPathIs('/tree')
+        ->assertEnabled('Save & get link')
+        ->assertDontSee('You have an unsaved tree')
+        ->assertNoJavaScriptErrors();
 });
