@@ -841,10 +841,8 @@
         }
     }
 
-    /* It keeps to the bottom of the window where the frame is taller than that. */
     .tree-dock {
-        position: sticky;
-        bottom: var(--tree-dock-bottom, 0px);
+        position: relative;
         z-index: 10;
         margin-top: auto;
         padding-bottom: var(--tree-pad);
@@ -1360,12 +1358,6 @@
    then apply per element). */
 .planner-tree-frame {
     font-family: var(--font-ui);
-}
-/* Above the bar of the sections, which covers the bottom of a narrow window. */
-@media (width < 64rem) {
-    .planner-tree-frame {
-        --tree-dock-bottom: var(--section-bar-h);
-    }
 }
 
 /* Rendered Markdown in the build planner (descriptions / notes): prose in the

@@ -65,7 +65,7 @@ export default function TreeFrame({
                 // (z-41). In the page every caller sizes its own box; isolated, or its
                 // layers would go over the tooltips of the sections around it.
                 fullscreen
-                    ? 'fixed inset-0 z-[120] bg-black [--tree-dock-bottom:0px]'
+                    ? 'fixed inset-0 z-[120] bg-black'
                     : 'relative isolate h-full bg-void',
             )}
         >
