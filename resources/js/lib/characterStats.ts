@@ -1,4 +1,3 @@
-import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import { itemStats, uniqueLines } from '@poe2-toolkit/item-core';
 import type {
     ItemInstance,
@@ -13,6 +12,7 @@ import type {
     EquipmentStat,
     PaperdollCoreData,
 } from '@poe2-toolkit/paperdoll-core';
+import type { StatDescriptions } from '@poe2-toolkit/stat-descriptions';
 import { treeStats } from '@poe2-toolkit/tree-core';
 import type { TreeData, TreeStat } from '@poe2-toolkit/tree-core';
 import { resolveAscendancyName, resolveClassId } from '@/lib/classCatalog';

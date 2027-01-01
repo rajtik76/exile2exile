@@ -1,4 +1,4 @@
-import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { StatDescriptions } from '@poe2-toolkit/stat-descriptions';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type { TooltipData } from '@poe2-toolkit/tooltip-core';
 import { useMemo } from 'react';

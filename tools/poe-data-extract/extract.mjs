@@ -51,7 +51,7 @@ const { decoded, removed } = await withFreshSchema(exportTables, {
   tablesDir: join(toolDir, 'tables/English'),
   cacheDir: CACHE_DIR,
   // Tables decoded earlier leave a new cache without the schema, which the backup needs.
-  refreshSchema: !existsSync(join(CACHE_DIR, config.patch, 'schema.json')),
+  redecode: !existsSync(join(CACHE_DIR, config.patch, 'schema.json')),
 });
 
 console.log(`tables: ${decoded.length} decoded, ${removed.length} removed`);

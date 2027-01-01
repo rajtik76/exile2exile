@@ -11,7 +11,7 @@
  * ranged rolls, matched to their `(min-max)` tokens in text order.
  */
 
-import type { ModSource } from '@poe2-toolkit/mod-extractor/rolls';
+import type { ModSource } from '@poe2-toolkit/mod-core';
 
 /** One roll's numeric range (min == max for a fixed roll). */
 export interface ModRoll {

@@ -20,7 +20,7 @@ import type {
     UniqueDefinition,
     UniqueModLine as DefinitionLine,
 } from '@poe2-toolkit/item-core';
-import { isVaalUnique } from '@poe2-toolkit/mod-extractor/rolls';
+import { isVaalUnique } from '@poe2-toolkit/mod-core';
 import type {
     ItemInstanceData,
     TooltipAugment,

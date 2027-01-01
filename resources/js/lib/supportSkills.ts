@@ -1,10 +1,9 @@
-import { supportPanel } from '@poe2-toolkit/gem-extractor/skill-types';
+import { supportBrackets, supportPanel } from '@poe2-toolkit/gem-core';
 import type {
     PanelSkill,
+    SupportGemLike,
     SupportPanel,
-} from '@poe2-toolkit/gem-extractor/skill-types';
-import { supportBrackets } from '@poe2-toolkit/gem-extractor/support-requirement';
-import type { SupportGemLike } from '@poe2-toolkit/gem-extractor/support-requirement';
+} from '@poe2-toolkit/gem-core';
 import { refKey } from '@/lib/planReferences';
 import type { PlanReference, ReferenceMap } from '@/lib/planReferences';
 import type { GemGroup } from '@/types/planner';

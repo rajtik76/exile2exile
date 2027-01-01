@@ -9,7 +9,7 @@
 // numeric ranges, prefix/suffix generation type, mutual-exclusion families and the
 // spawn-weight gate the app joins to a base's tags.
 
-import { countedMod, essenceSources, genesisTreeSources, isBloodforged, isDesecrated, isVaalUnique, liquidEmotionSources, stonefistSources } from '@poe2-toolkit/mod-extractor/rolls';
+import { countedMod, essenceSources, genesisTreeSources, isBloodforged, isDesecrated, isVaalUnique, liquidEmotionSources, stonefistSources } from '@poe2-toolkit/mod-core';
 import { modLines } from '@poe2-toolkit/tooltip-core';
 
 /**
@@ -202,7 +202,7 @@ const TRADE_VERIFIED_SOURCE = {
  * Emotions' and Fists of Stone's (a Martial Artist's gloves) come from the data.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
- * @returns {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]}
+ * @returns {import('@poe2-toolkit/mod-core').ModSource[]}
  */
 export function appModSources(modData) {
     const sources = [];
@@ -228,7 +228,7 @@ export function appModSources(modData) {
  * Every source of the mods the catalogue carries: the data's (the essences', the genesis tree's, the Liquid Emotions', Fists of Stone's) and the app's.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
- * @returns {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]}
+ * @returns {import('@poe2-toolkit/mod-core').ModSource[]}
  */
 export function modSources(modData) {
     return [...essenceSources(modData), ...genesisTreeSources(modData), ...liquidEmotionSources(modData), ...stonefistSources(modData), ...appModSources(modData)];
@@ -314,7 +314,7 @@ function sameRolls(a, b) {
  * ({@link appModSources}), each mod's under it.
  *
  * @param {Record<string, import('@poe2-toolkit/mod-extractor').Mod>} modData
- * @param {import('@poe2-toolkit/mod-extractor/rolls').ModSource[]} sources
+ * @param {import('@poe2-toolkit/mod-core').ModSource[]} sources
  * @returns {{mods: Array<{id: string, name: string, domain: string, domainId: number|null, group: string|null, type: 'prefix'|'suffix', tier: number|null, level: number, spawnLevel: number, stats: string[], statsMarkup: string[], rolls: Array<{stat: string, min: number, max: number}>, rawRolls?: Array<{stat: string, min: number, max: number}>, families: string[], spawnWeights: Array<{tag: string, weight: number}>, sources?: Array<{itemClasses: string[], tags?: string[], source: string}>}>, skipped: string[]}}
  */
 export function buildModCatalogue(modData, sources = []) {

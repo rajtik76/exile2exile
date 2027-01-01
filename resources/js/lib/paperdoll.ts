@@ -1,4 +1,3 @@
-import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import {
     affixLimits,
     enchantLimits,
@@ -16,14 +15,15 @@ import type {
     SocketData,
     UniqueDefinition,
 } from '@poe2-toolkit/item-core';
-import { AFFIX_LIMITS } from '@poe2-toolkit/mod-extractor/rolls';
-import type { AffixLimits } from '@poe2-toolkit/mod-extractor/rolls';
+import { AFFIX_LIMITS } from '@poe2-toolkit/mod-core';
+import type { AffixLimits } from '@poe2-toolkit/mod-core';
 import type {
     DollItem,
     DollMod,
     Equipment,
 } from '@poe2-toolkit/paperdoll-core';
 import type { DollAugment, DollLayout } from '@poe2-toolkit/paperdoll-scene';
+import type { StatDescriptions } from '@poe2-toolkit/stat-descriptions';
 import type {
     TooltipAugment,
     TooltipItem,

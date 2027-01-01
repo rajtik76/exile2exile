@@ -11,7 +11,7 @@
 //   out: [["+75 to maximum Life"], ...], null for a mod the descriptions do not word
 
 import { readFileSync } from 'node:fs';
-import { renderRange, statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
+import { renderRange, statIndexOf } from '@poe2-toolkit/stat-descriptions';
 import { modLines } from '@poe2-toolkit/tooltip-core';
 
 const [descriptionsPath, tooltipsPath] = process.argv.slice(2);

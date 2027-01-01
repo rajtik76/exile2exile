@@ -24,10 +24,10 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
 import { createCdnSource } from '@poe2-toolkit/ggpk';
-import { statIndexOf, statValueNames } from '@poe2-toolkit/ggpk/stat-descriptions';
+import { statIndexOf, statValueNames } from '@poe2-toolkit/stat-descriptions';
 import { uniqueList } from '@poe2-toolkit/item-extractor';
 import { buildModDescriptions } from '@poe2-toolkit/mod-extractor';
-import { checkModSources, enchantmentKind } from '@poe2-toolkit/mod-extractor/rolls';
+import { checkModSources, enchantmentKind } from '@poe2-toolkit/mod-core';
 import { extractPaperdoll } from '@poe2-toolkit/paperdoll-extractor';
 import { extractSkillPanel } from '@poe2-toolkit/skillpanel-extractor';
 import { extractTooltips } from '@poe2-toolkit/tooltip-extractor';

@@ -1,7 +1,7 @@
 /**
- * Exports the tables, once more with the latest dat-schema where the one kept beside the
- * patch no longer serves: the toolkit then throws an error naming `refreshSchema`. The
- * cache and the raw backup outlive a deploy, so an old schema would fail every later run.
+ * Exports the tables, once more with the latest dat-schema where the one the toolkit ships
+ * does not fit the patch, which changed a table since: it then throws an error naming
+ * `refreshSchema`.
  *
  * @template {{ refreshSchema?: boolean }} Options
  * @template Result

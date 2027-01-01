@@ -1,6 +1,6 @@
 import type { EnchantLimits } from '@poe2-toolkit/item-core';
-import { canCorrupt } from '@poe2-toolkit/mod-extractor/rolls';
-import type { RollItem } from '@poe2-toolkit/mod-extractor/rolls';
+import { canCorrupt } from '@poe2-toolkit/mod-core';
+import type { RollItem } from '@poe2-toolkit/mod-core';
 import { INSTILLED } from '@/lib/itemTooltip';
 import type { PlanReference } from '@/lib/planReferences';
 import type { CorruptionMod, InstilledPassive } from '@/lib/tooltipData';

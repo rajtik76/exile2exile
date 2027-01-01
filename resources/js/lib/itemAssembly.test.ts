@@ -1,4 +1,4 @@
-import type { Bone } from '@poe2-toolkit/mod-extractor/rolls';
+import type { Bone } from '@poe2-toolkit/mod-core';
 import { expect, test } from 'vitest';
 import { baseReference } from '@/components/planner/paperdollLayout.fixture';
 import { CARESS } from '@/components/planner/transformedGloves.fixture';

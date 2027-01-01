@@ -1,6 +1,6 @@
 import { uniqueLines } from '@poe2-toolkit/item-core';
 import type { ModMarks } from '@poe2-toolkit/item-core';
-import type { AffixLimits } from '@poe2-toolkit/mod-extractor/rolls';
+import type { AffixLimits } from '@poe2-toolkit/mod-core';
 import { itemRarity } from '@/lib/itemRarity';
 import type { MagicCaps } from '@/lib/itemRarity';
 import { marksOf } from '@/lib/modMarks';

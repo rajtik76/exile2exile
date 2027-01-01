@@ -1,5 +1,5 @@
 import type { EnchantLimits } from '@poe2-toolkit/item-core';
-import type { RollItem } from '@poe2-toolkit/mod-extractor/rolls';
+import type { RollItem } from '@poe2-toolkit/mod-core';
 import { matchesTerms } from '@/components/planner/ModPicker';
 import SearchPicker from '@/components/planner/SearchPicker';
 import { enchantOptions } from '@/lib/enchantOptions';

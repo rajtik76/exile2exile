@@ -4,7 +4,6 @@
  * editor shows what does not fit; the toolkit holds the rules.
  */
 
-import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import { assembleItem, ItemPartsError } from '@poe2-toolkit/item-core';
 import type {
     AssembleData,
@@ -13,8 +12,9 @@ import type {
     ItemParts,
     ItemProblem,
 } from '@poe2-toolkit/item-core';
-import { isDesecrated } from '@poe2-toolkit/mod-extractor/rolls';
-import type { Bone, ModSource } from '@poe2-toolkit/mod-extractor/rolls';
+import { isDesecrated } from '@poe2-toolkit/mod-core';
+import type { Bone, ModSource } from '@poe2-toolkit/mod-core';
+import type { StatDescriptions } from '@poe2-toolkit/stat-descriptions';
 import { augmentsFromLines } from '@poe2-toolkit/tooltip-core';
 import type { ItemInstanceData } from '@poe2-toolkit/tooltip-core';
 import { reportCaught } from '@/lib/errorReport';

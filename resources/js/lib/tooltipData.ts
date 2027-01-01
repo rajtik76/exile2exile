@@ -1,8 +1,8 @@
 import { iconFile } from '@poe2-toolkit/ggpk/icon-file';
-import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
-import type { Bone, RollMod } from '@poe2-toolkit/mod-extractor/rolls';
+import type { Bone, RollMod } from '@poe2-toolkit/mod-core';
 import type { DollLayout } from '@poe2-toolkit/paperdoll-scene';
 import type { PanelLayout } from '@poe2-toolkit/skillpanel-scene';
+import type { StatDescriptions } from '@poe2-toolkit/stat-descriptions';
 import type { TooltipData, TooltipModRung } from '@poe2-toolkit/tooltip-core';
 import type { AscendancySkill } from '@poe2-toolkit/tree-core';
 import { useEffect, useState } from 'react';

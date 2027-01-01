@@ -1,7 +1,7 @@
-import { statIndexOf } from '@poe2-toolkit/ggpk/stat-descriptions';
-import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
 import type { CoreQualityType, ModMarks } from '@poe2-toolkit/item-core';
-import { rawModValues } from '@poe2-toolkit/mod-extractor/values';
+import { rawModValues } from '@poe2-toolkit/mod-core';
+import { statIndexOf } from '@poe2-toolkit/stat-descriptions';
+import type { StatDescriptions } from '@poe2-toolkit/stat-descriptions';
 import { itemProperties, itemSkillLines } from '@poe2-toolkit/tooltip-core';
 import type {
     ItemDamage,

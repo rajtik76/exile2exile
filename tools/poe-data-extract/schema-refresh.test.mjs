@@ -1,34 +1,21 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { exportTables } from '@poe2-toolkit/ggpk';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { withFreshSchema } from './schema-refresh.mjs';
 
-const PATCH = '1.0.1.2.2';
-
-let root;
-
 beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'schema-refresh-'));
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
     vi.restoreAllMocks();
 });
 
-it("refreshes a kept schema of a format the toolkit's own export refuses", async () => {
-    const cacheDir = join(root, 'cache');
-    mkdirSync(join(cacheDir, PATCH), { recursive: true });
-    writeFileSync(join(cacheDir, PATCH, 'schema.json'), JSON.stringify({ version: 1, createdAt: 0, tables: [] }));
+it('decodes again with the latest schema where the one of the toolkit does not fit the patch', async () => {
+    const exported = vi.fn(({ refreshSchema }) =>
+        refreshSchema ? Promise.resolve('decoded') : Promise.reject(new Error('table "Mods": decode with refreshSchema (--refresh-schema) to use the latest')),
+    );
 
-    const exported = vi.fn((options) => (options.refreshSchema ? Promise.resolve('decoded') : exportTables(options)));
-    const options = { patch: PATCH, tables: ['Mods'], tablesDir: join(root, 'tables'), cacheDir, refreshSchema: false };
-
-    await expect(withFreshSchema(exported, options)).resolves.toBe('decoded');
-    expect(exported).toHaveBeenCalledTimes(2);
+    await expect(withFreshSchema(exported, { patch: '1.0.1.2.2' })).resolves.toBe('decoded');
+    expect(exported.mock.calls).toEqual([[{ patch: '1.0.1.2.2' }], [{ patch: '1.0.1.2.2', refreshSchema: true }]]);
 });
 
 it('tries only once where a new schema would not help', async () => {

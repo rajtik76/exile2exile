@@ -1,4 +1,4 @@
-import type { SkillTypes } from '@poe2-toolkit/gem-extractor';
+import type { SkillTypes } from '@poe2-toolkit/gem-core';
 import { buildAscendancySkills } from '@poe2-toolkit/tree-core';
 import type { AscendancySkill } from '@poe2-toolkit/tree-core';
 import { gemGroupId } from '@/lib/gemGroups';

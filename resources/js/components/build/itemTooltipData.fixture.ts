@@ -1,4 +1,4 @@
-import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { StatDescriptions } from '@poe2-toolkit/stat-descriptions';
 import type { TooltipData } from '@poe2-toolkit/tooltip-core';
 
 const HEADER = { left: 'L', middle: 'M', right: 'R' };

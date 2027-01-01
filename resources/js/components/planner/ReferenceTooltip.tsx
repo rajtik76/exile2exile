@@ -1,4 +1,4 @@
-import type { PanelSkill } from '@poe2-toolkit/gem-extractor/skill-types';
+import type { PanelSkill } from '@poe2-toolkit/gem-core';
 import { buildTooltip } from '@poe2-toolkit/tooltip-core';
 import type {
     AugmentSocket,

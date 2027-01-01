@@ -1,4 +1,4 @@
-import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { StatDescriptions } from '@poe2-toolkit/stat-descriptions';
 import type { TooltipData } from '@poe2-toolkit/tooltip-core';
 import { expect, test } from 'vitest';
 import { ITEM_TOOLTIP_DATA } from '@/components/build/itemTooltipData.fixture';
