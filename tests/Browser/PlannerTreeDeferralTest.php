@@ -202,7 +202,15 @@ test('the fullscreen tree covers the phase switcher', function (bool $isEditor) 
     $page = visit($isEditor
         ? route('planner.edit', ['plan' => $plan->slug, 'token' => $plan->edit_token])
         : route('planner.show', ['plan' => $plan->slug]));
-    $page->script('window.scrollTo({ top: document.body.scrollHeight })');
+    // Again and again: the page grows under the first scroll as its items and gems load.
+    $page->script(<<<'JS'
+    (async () => {
+        for (let i = 0; i < 150 && !document.querySelector('[aria-label="Fullscreen"]'); i++) {
+            window.scrollTo({ top: document.body.scrollHeight });
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+    })()
+    JS);
 
     // What a click in the middle of the top edge would land on.
     $isTreeOnTop = 'document.elementFromPoint(innerWidth / 2, 12)?.closest(".fixed") !== null';
