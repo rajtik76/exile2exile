@@ -47,7 +47,7 @@ test('a static page carries its own title, description and a canonical url on th
     $response = $this->get('http://other-domain.test/tree');
 
     $response->assertOk();
-    $response->assertSee('>Passive tree - Exile to Exile</title>', false);
+    $response->assertSee('>PoE2 Passive Skill Tree - Exile to Exile</title>', false);
     $response->assertSee('<meta name="description" content="'.e(config('seo.pages.tree.description')).'">', false);
     $response->assertSee('<link rel="canonical" href="https://exile.test/tree">', false);
     $response->assertSee('<meta property="og:url" content="https://exile.test/tree">', false);

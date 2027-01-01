@@ -908,7 +908,9 @@ function PlannerEdit({
         <form onSubmit={submit} className="relative page-width pt-8 pb-28">
             <Head
                 title={
-                    pageMode === 'create' ? 'New build plan' : `Edit - ${title}`
+                    pageMode === 'create'
+                        ? 'PoE2 Build Planner'
+                        : `Edit - ${title}`
                 }
             />
 

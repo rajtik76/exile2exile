@@ -221,7 +221,7 @@ function TreeEditor({
     return (
         <ReferencesProvider map={refMap} addReference={addReference}>
             <ModsProvider map={modMap} addMod={addMod}>
-                <Head title="Passive tree" />
+                <Head title="PoE2 Passive Skill Tree" />
 
                 {planner.decision && (
                     <DraftChoice noun="tree" decision={planner.decision} />

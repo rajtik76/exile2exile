@@ -20,12 +20,12 @@ return [
             'description' => 'Free Path of Exile 2 tools: plan your build and passive tree, import from Path of Building and get a matching loot filter. No ads, no account.',
         ],
         'tree' => [
-            'title' => 'Passive tree',
+            'title' => 'PoE2 Passive Skill Tree',
             'description' => 'Plan a Path of Exile 2 passive skill tree: allocate nodes, pick a class and ascendancy, search the tree, import a Path of Building code and share a link. Free, no account.',
         ],
         'planner.create' => [
-            'title' => 'New build plan',
-            'description' => 'Plan a Path of Exile 2 build across the campaign: gear, skill gems, passive tree and notes. Import a Path of Building code, download a matching loot filter and share a read-only link.',
+            'title' => 'PoE2 Build Planner',
+            'description' => 'Plan a Path of Exile 2 build: gear, skill gems and passive tree. Import from Path of Building, get a matching loot filter and share it. Free, no account.',
         ],
         'patch-webhook' => [
             'title' => 'PoE2 patch alerts',
