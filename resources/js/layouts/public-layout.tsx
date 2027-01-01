@@ -69,9 +69,19 @@ const WIDTH_CAP =
     'mx-auto w-full max-w-[1440px] min-[1441px]:[mask-image:linear-gradient(90deg,transparent,black_2.5%,black_97.5%,transparent)]';
 
 /** The tool/section links shared by the desktop nav and the mobile menu. */
-const NAV_LINKS: { href: string; label: string; pages: RegExp }[] = [
+const NAV_LINKS: {
+    href: string;
+    label: string;
+    pages: RegExp;
+    isBeta?: boolean;
+}[] = [
     { href: '/tree', label: 'Tree', pages: /^\/(tree|t)(\/|$)/ },
-    { href: atlas.url(), label: 'Atlas', pages: /^\/atlas-tree$/ },
+    {
+        href: atlas.url(),
+        label: 'Atlas',
+        pages: /^\/atlas-tree$/,
+        isBeta: true,
+    },
     {
         href: planner.create.url(),
         label: 'Builds',
@@ -197,6 +207,17 @@ function MenuToggle({ open, onClick }: { open: boolean; onClick: () => void }) {
     );
 }
 
+/** Marks a section of the menu that is still being tried out. */
+function BetaBadge({ className }: { className: string }) {
+    return (
+        <span
+            className={`rounded-[3px] bg-ember-500 font-ui leading-none font-bold tracking-[0.05em] text-white ${className}`}
+        >
+            BETA
+        </span>
+    );
+}
+
 /** Hairline between two masthead nav entries. */
 function NavDivider() {
     return (
@@ -253,14 +274,19 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
                     aria-label="Main"
                     className="ml-auto hidden items-center gap-[1.15em] self-stretch text-[clamp(18px,1.52vw,22px)] sm:flex"
                 >
-                    {NAV_LINKS.map(({ href, label, pages }) => (
+                    {NAV_LINKS.map(({ href, label, pages, isBeta }) => (
                         <Fragment key={href}>
                             <Link
                                 href={href}
                                 aria-current={isCurrent(pages) || undefined}
                                 className="nav-current relative flex items-center self-stretch transition-colors duration-[120ms] hover:text-ember-300 aria-[current]:text-ember-400"
                             >
-                                {label}
+                                <span className="relative">
+                                    {label}
+                                    {isBeta && (
+                                        <BetaBadge className="absolute -top-[3px] -right-[17px] px-[3px] pt-[2px] pb-px text-[8px]" />
+                                    )}
+                                </span>
                             </Link>
                             <NavDivider />
                         </Fragment>
@@ -283,15 +309,18 @@ function TopBar({ landing, capped }: { landing: boolean; capped: boolean }) {
                     aria-label="Main"
                     className="sheet absolute inset-x-0 top-full max-h-[calc(100dvh-var(--masthead-h))] overflow-y-auto pt-2 pb-5 sm:hidden"
                 >
-                    {NAV_LINKS.map(({ href, label, pages }) => (
+                    {NAV_LINKS.map(({ href, label, pages, isBeta }) => (
                         <Link
                             key={href}
                             href={href}
                             aria-current={isCurrent(pages) || undefined}
                             onClick={closeMenu}
-                            className="mx-(--page-gutter) block border-b border-pewter-900 py-3 text-[22px] leading-snug transition-colors duration-[120ms] hover:text-ember-300 aria-[current]:mx-0 aria-[current]:bg-linear-to-r aria-[current]:from-transparent aria-[current]:via-[#33200f]/70 aria-[current]:to-[#4a2c12]/80 aria-[current]:px-(--page-gutter) aria-[current]:text-ember-400"
+                            className="mx-(--page-gutter) flex items-center border-b border-pewter-900 py-3 text-[22px] leading-snug transition-colors duration-[120ms] hover:text-ember-300 aria-[current]:mx-0 aria-[current]:bg-linear-to-r aria-[current]:from-transparent aria-[current]:via-[#33200f]/70 aria-[current]:to-[#4a2c12]/80 aria-[current]:px-(--page-gutter) aria-[current]:text-ember-400"
                         >
                             {label}
+                            {isBeta && (
+                                <BetaBadge className="ml-auto px-[6px] pt-[4px] pb-[3px] text-[12px]" />
+                            )}
                         </Link>
                     ))}
                     <div className="px-(--page-gutter) pt-[22px]">
