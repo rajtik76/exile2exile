@@ -22,6 +22,8 @@ use App\Support\Planner\PlanSchema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use RuntimeException;
+use ZipArchive;
 
 /**
  * Serves generated in-game loot filters. Every filter starts from a vendored NeverSink filter
@@ -29,7 +31,8 @@ use Illuminate\Http\Response;
  * NeverSink's - and the app then prepends override blocks that edit only what to highlight,
  * driven by the cached poe2scout economy ({@see EconomyPrice}) and, for a build's own filter,
  * the saved build. The overrides win via the game's first-match-wins rule; the rest of the
- * NeverSink file is untouched and styled 1:1 in the chosen NeverSink theme.
+ * NeverSink file is untouched and styled 1:1 in the chosen NeverSink theme. Several strictness
+ * levels at once download as a ZIP of their filters.
  */
 class FilterController extends Controller
 {
@@ -45,12 +48,16 @@ class FilterController extends Controller
         abort_if($league === null, 404, 'No economy data is available yet.');
 
         $style = $this->resolveStyle($request->query('theme'));
-        $strictness = $this->resolveStrictness($request->query('strictness'));
         $disabled = $this->resolveDisabledCategories($request->query('off'));
+        $prices = PriceBook::forLeague($league);
+        $files = [];
 
-        [$filter, $applied] = $this->compose($repo, $style, $strictness, $economy, $league, disabled: $disabled);
+        foreach ($this->resolveStrictnessLevels($request->query('strictness')) as $strictness) {
+            [$filter, $applied] = $this->compose($repo, $style, $strictness, $economy, $prices, disabled: $disabled);
+            $files[$this->filterName('Exile to Exile', null, $style, $strictness, $applied)] = $filter;
+        }
 
-        return $this->download($filter, $this->filterName('Exile to Exile', null, $style, $strictness, $applied));
+        return $this->download($files, $this->archiveName('Exile to Exile', null, $style));
     }
 
     /**
@@ -64,18 +71,21 @@ class FilterController extends Controller
         abort_unless($plan->isFromCurrentEra(), 404);
 
         $style = $this->resolveStyle($request->query('theme'));
-        $strictness = $this->resolveStrictness($request->query('strictness'));
         $league = $this->resolveLeague($request->query('league'));
         $disabled = $this->resolveDisabledCategories($request->query('off'));
 
         $planData = PlanSchema::normalize($plan->data, $plan->schema_version);
 
-        [$filter, $applied] = $this->compose($repo, $style, $strictness, $economy, $league, $buildAware, $planData, $plan->title, $disabled);
+        $prices = $league === null ? null : PriceBook::forLeague($league);
+        $phase = $request->query('phase');
+        $files = [];
 
-        return $this->download(
-            $filter,
-            $this->filterName($plan->title, $request->query('phase'), $style, $strictness, $applied),
-        );
+        foreach ($this->resolveStrictnessLevels($request->query('strictness')) as $strictness) {
+            [$filter, $applied] = $this->compose($repo, $style, $strictness, $economy, $prices, $buildAware, $planData, $plan->title, $disabled);
+            $files[$this->filterName($plan->title, $phase, $style, $strictness, $applied)] = $filter;
+        }
+
+        return $this->download($files, $this->archiveName($plan->title, $phase, $style));
     }
 
     /**
@@ -117,7 +127,7 @@ class FilterController extends Controller
         NeversinkStyle $style,
         NeversinkStrictness $strictness,
         EconomyFilterBuilder $economy,
-        ?string $league,
+        ?PriceBook $prices,
         ?BuildFilterBuilder $buildAware = null,
         ?array $planData = null,
         ?string $buildName = null,
@@ -143,14 +153,14 @@ class FilterController extends Controller
             ];
         }
 
-        if ($league !== null) {
+        if ($prices !== null) {
             $overlay = [
                 ...$overlay,
-                ...$economy->blocks(PriceBook::forLeague($league), $currencyTheme, $uniqueTheme, $custom),
+                ...$economy->blocks($prices, $currencyTheme, $uniqueTheme, $custom),
             ];
         }
 
-        $sections = [$this->overlayHeader($style, $strictness, $league, $buildName, $custom->applied)];
+        $sections = [$this->overlayHeader($style, $strictness, $prices?->league(), $buildName, $custom->applied)];
 
         foreach ($overlay as $block) {
             $sections[] = $block->render();
@@ -201,13 +211,49 @@ class FilterController extends Controller
         return implode("\n", $lines);
     }
 
-    /** A downloadable plain-text `.filter` response the player drops into their PoE2 config folder. */
-    private function download(string $filter, string $basename): Response
+    /**
+     * The one filter as the plain-text file the player drops into their PoE2 config folder,
+     * several as a ZIP of such files.
+     *
+     * @param  non-empty-array<string, string>  $files  filter name => filter text
+     */
+    private function download(array $files, string $archiveName): Response
     {
-        return response($filter, 200, [
+        if (count($files) > 1) {
+            return response($this->zip($files), 200, [
+                'Content-Type' => 'application/zip',
+                'Content-Disposition' => "attachment; filename=\"{$archiveName}.zip\"",
+            ]);
+        }
+
+        $name = array_key_first($files);
+
+        return response($files[$name], 200, [
             'Content-Type' => 'text/plain; charset=utf-8',
-            'Content-Disposition' => "attachment; filename=\"{$basename}.filter\"",
+            'Content-Disposition' => "attachment; filename=\"{$name}.filter\"",
         ]);
+    }
+
+    /** @param  non-empty-array<string, string>  $files  filter name => filter text */
+    private function zip(array $files): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'filters');
+        throw_if($path === false, RuntimeException::class, 'No temporary file for the filters.');
+
+        try {
+            $zip = new ZipArchive;
+            throw_if($zip->open($path, ZipArchive::OVERWRITE) !== true, RuntimeException::class, 'The ZIP of the filters cannot be opened.');
+
+            foreach ($files as $name => $filter) {
+                $zip->addFromString("{$name}.filter", $filter, ZipArchive::FL_ENC_UTF_8);
+            }
+
+            throw_if(! $zip->close(), RuntimeException::class, 'The ZIP of the filters cannot be written.');
+
+            return (string) file_get_contents($path);
+        } finally {
+            unlink($path);
+        }
     }
 
     /**
@@ -219,16 +265,26 @@ class FilterController extends Controller
      */
     private function filterName(string $title, mixed $phase, NeversinkStyle $style, NeversinkStrictness $strictness, array $disabled = []): string
     {
+        $strictnessLabel = $strictness->label().($disabled === [] ? '' : ' custom');
+
+        return $this->fileName($title, $phase, "{$style->label()}, {$strictnessLabel}");
+    }
+
+    /** The name of the ZIP of several strictness levels: the filters' own, less the strictness. */
+    private function archiveName(string $title, mixed $phase, NeversinkStyle $style): string
+    {
+        return $this->fileName($title, $phase, $style->label());
+    }
+
+    private function fileName(string $title, mixed $phase, string $variant): string
+    {
         $name = trim($title) !== '' ? trim($title) : 'Exile to Exile';
 
         if (is_string($phase) && trim($phase) !== '') {
             $name .= ' - '.trim($phase);
         }
 
-        $strictnessLabel = $strictness->label().($disabled === [] ? '' : ' custom');
-        $name .= " ({$style->label()}, {$strictnessLabel})";
-
-        return trim((string) preg_replace('#[/\\\\:*?"<>|]+#', ' ', $name));
+        return trim((string) preg_replace('#[/\\\\:*?"<>|]+#', ' ', "{$name} ({$variant})"));
     }
 
     private function resolveStyle(mixed $requested): NeversinkStyle
@@ -239,6 +295,24 @@ class FilterController extends Controller
     private function resolveStrictness(mixed $requested): NeversinkStrictness
     {
         return is_string($requested) ? NeversinkStrictness::tryFrom($requested) ?? NeversinkStrictness::default() : NeversinkStrictness::default();
+    }
+
+    /**
+     * The strictness levels to download: `?strictness=` is a comma-separated list of slugs.
+     * Unknown ones are ignored; with none left it is the default level.
+     *
+     * @return non-empty-list<NeversinkStrictness>
+     */
+    private function resolveStrictnessLevels(mixed $requested): array
+    {
+        $slugs = is_string($requested) ? array_map(trim(...), explode(',', $requested)) : [];
+
+        $levels = array_values(array_filter(
+            NeversinkStrictness::cases(),
+            static fn (NeversinkStrictness $level): bool => in_array($level->value, $slugs, true),
+        ));
+
+        return $levels === [] ? [NeversinkStrictness::default()] : $levels;
     }
 
     /**

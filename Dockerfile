@@ -36,9 +36,9 @@ RUN --mount=type=cache,id=fontin,target=/app/resources/fonts/fontin \
 # database before migrations; its major version has to be the server's.
 FROM php:8.4.29-fpm-alpine AS run
 
-RUN apk add --no-cache tini nginx supervisor libpq postgresql18-client nodejs npm \
-    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS libpq-dev \
-    && docker-php-ext-install -j"$(nproc)" pdo_pgsql opcache pcntl \
+RUN apk add --no-cache tini nginx supervisor libpq libzip postgresql18-client nodejs npm \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS libpq-dev libzip-dev \
+    && docker-php-ext-install -j"$(nproc)" pdo_pgsql opcache pcntl zip \
     && apk del .build-deps
 
 # The queue worker runs npm as www-data, which has no writable home.

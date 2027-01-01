@@ -26,7 +26,7 @@ export type FilterCategoryPayload = {
  * Downloads an in-game loot filter for this build: the build-aware overlay (bases and mods
  * the build wants) on top of the economy value layer. The player picks a colour theme and
  * how strict to be, then downloads the `.filter` file (named after the build, phase, theme
- * and strictness by the server).
+ * and strictness by the server), or a ZIP of one file per strictness when several are ticked.
  */
 export default function FilterPanel({
     themes,
@@ -45,7 +45,10 @@ export default function FilterPanel({
     className?: string;
 }) {
     const [theme, setTheme] = useState(themes[0]?.value ?? 'default');
-    const [level, setLevel] = useState(strictness[1]?.value ?? '1-regular');
+    // In the order ticked: the preview shows the last one.
+    const [levels, setLevels] = useState<string[]>([
+        strictness[1]?.value ?? '1-regular',
+    ]);
     const [hidden, setHidden] = useState<string[]>([]);
 
     const toggleCategory = (value: string) =>
@@ -55,23 +58,46 @@ export default function FilterPanel({
                 : [...current, value],
         );
 
+    // The last one stays ticked: there is always a filter to download.
+    const toggleLevel = (value: string) =>
+        setLevels((current) => {
+            if (!current.includes(value)) {
+                return [...current, value];
+            }
+
+            return current.length === 1
+                ? current
+                : current.filter((item) => item !== value);
+        });
+
     const activeTheme =
         themes.find((item) => item.value === theme) ?? themes[0];
-    const activeLevel =
-        strictness.find((item) => item.value === level) ?? strictness[0];
+    const activeLevels = strictness.filter((item) =>
+        levels.includes(item.value),
+    );
+    const previewLevel =
+        strictness.find((item) => item.value === levels.at(-1)) ??
+        activeLevels[0];
 
-    if (!activeTheme || !activeLevel) {
+    if (!activeTheme || !previewLevel) {
         return null;
     }
 
-    // Only the categories this strictness level can still toggle; picks for categories the
-    // level no longer has are kept in state but dropped from the URL.
-    const availableCategories = categories[activeLevel.value] ?? [];
+    // Only the categories a ticked strictness can still toggle; picks for categories none of
+    // them has are kept in state but dropped from the URL.
+    const availableCategories = [
+        ...new Map(
+            activeLevels
+                .flatMap((item) => categories[item.value] ?? [])
+                .map((item) => [item.value, item]),
+        ).values(),
+    ];
     const off = hidden.filter((value) =>
         availableCategories.some((item) => item.value === value),
     );
+    const levelSlugs = activeLevels.map((item) => item.value).join(',');
     const downloadUrl =
-        `/filter/build/${buildSlug}?theme=${activeTheme.value}&strictness=${activeLevel.value}` +
+        `/filter/build/${buildSlug}?theme=${activeTheme.value}&strictness=${levelSlugs}` +
         (phase ? `&phase=${encodeURIComponent(phase)}` : '') +
         (off.length > 0 ? `&off=${encodeURIComponent(off.join(','))}` : '');
 
@@ -98,11 +124,16 @@ export default function FilterPanel({
                             />
                         </Field>
                         <Field label="Strictness">
-                            <MenuSelect
+                            <MenuChecks
                                 label="Strictness"
-                                value={level}
+                                summary={
+                                    activeLevels.length === 1
+                                        ? previewLevel.label
+                                        : `${activeLevels.length} levels`
+                                }
                                 options={strictness}
-                                onChange={setLevel}
+                                isOn={(value) => levels.includes(value)}
+                                onToggle={toggleLevel}
                             />
                         </Field>
                         <Field label="Categories">
@@ -125,7 +156,7 @@ export default function FilterPanel({
                         onClick={() =>
                             track('filter-download', {
                                 theme: activeTheme.value,
-                                strictness: activeLevel.value,
+                                strictness: levelSlugs,
                             })
                         }
                         className={buttonClass({
@@ -134,15 +165,17 @@ export default function FilterPanel({
                             className: 'mt-7',
                         })}
                     >
-                        Download filter
+                        {activeLevels.length === 1
+                            ? 'Download filter'
+                            : `Download ${activeLevels.length} filters (ZIP)`}
                     </a>
                 </div>
             }
         >
-            {/* Real labels from the chosen NeverSink theme and strictness. */}
+            {/* Real labels from the chosen NeverSink theme and the strictness ticked last. */}
             <FilterPreview
                 theme={activeTheme.value}
-                strictness={activeLevel.value}
+                strictness={previewLevel.value}
                 off={off}
             />
         </Panel>

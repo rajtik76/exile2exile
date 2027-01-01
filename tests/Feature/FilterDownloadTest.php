@@ -97,6 +97,34 @@ test('a strictness query selects that NeverSink level and names the file after i
         ->toContain('Stone Rune');
 });
 
+test('several strictness levels download as a ZIP of their filters', function () {
+    EconomyPrice::factory()->create(['league' => 'Runes of Aldur', 'price' => 50.0]);
+
+    $response = $this->get(route('filter.economy', ['strictness' => '3-strict,0-soft,no-such-level', 'theme' => 'cobalt']));
+
+    $response->assertOk()
+        ->assertHeader('Content-Type', 'application/zip')
+        ->assertHeader('Content-Disposition', 'attachment; filename="Exile to Exile (Cobalt).zip"');
+
+    $path = (string) tempnam(sys_get_temp_dir(), 'zip');
+    file_put_contents($path, $response->getContent());
+    $zip = new ZipArchive;
+    expect($zip->open($path))->toBeTrue()
+        ->and($zip->numFiles)->toBe(2)
+        ->and($zip->getFromName('Exile to Exile (Cobalt, Soft).filter'))->toContain('TYPE:     0-SOFT')
+        ->and($zip->getFromName('Exile to Exile (Cobalt, Strict).filter'))->toContain('TYPE:     3-STRICT');
+    $zip->close();
+    unlink($path);
+});
+
+test('only unknown strictness levels fall back to the default one, uncompressed', function () {
+    EconomyPrice::factory()->create(['league' => 'Runes of Aldur', 'price' => 50.0]);
+
+    $this->get(route('filter.economy', ['strictness' => 'no-such-level,']))
+        ->assertOk()
+        ->assertHeader('Content-Disposition', 'attachment; filename="Exile to Exile (Default, Regular).filter"');
+});
+
 test('an explicit league selects that snapshot', function () {
     priceDivine('HC Runes of Aldur');
 

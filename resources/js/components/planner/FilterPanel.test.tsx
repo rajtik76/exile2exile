@@ -41,9 +41,7 @@ const renderPanel = () =>
     );
 
 const downloadHref = (): string =>
-    screen
-        .getByRole('link', { name: 'Download filter' })
-        .getAttribute('href') ?? '';
+    screen.getByRole('link', { name: /^Download/ }).getAttribute('href') ?? '';
 
 const open = (field: RegExp): void => {
     fireEvent.keyDown(screen.getByRole('button', { name: field }), {
@@ -75,14 +73,37 @@ test('only the categories of the chosen strictness are listed, and stale picks l
     // The strictest level has no gold blocks left: the pick no longer reaches the URL.
     open(/^Strictness: Regular/);
     fireEvent.click(
-        screen.getByRole('menuitemradio', { name: 'Uber-plus strict' }),
+        screen.getByRole('menuitemcheckbox', { name: 'Uber-plus strict' }),
     );
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Regular' }));
     expect(downloadHref()).not.toContain('off=');
     expect(downloadHref()).toContain('strictness=6-uber-plus-strict');
     expect(screen.getByText('All shown')).toBeTruthy();
 
     // Back on a permissive level the pick transparently returns.
-    open(/^Strictness/);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Regular' }));
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Regular' }));
     expect(downloadHref()).toContain('off=gold-piles');
+});
+
+test('several strictness levels go in one download, and the last one cannot be unticked', () => {
+    renderPanel();
+    open(/^Strictness: Regular/);
+    const tick = (name: string) =>
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name }));
+
+    tick('Regular');
+    expect(downloadHref()).toContain('strictness=1-regular');
+
+    tick('Uber-plus strict');
+    tick('Soft');
+    expect(downloadHref()).toContain(
+        'strictness=0-soft,1-regular,6-uber-plus-strict',
+    );
+    expect(screen.getByText('3 levels')).toBeTruthy();
+    expect(screen.getByText('Download 3 filters (ZIP)')).toBeTruthy();
+
+    tick('Regular');
+    tick('Uber-plus strict');
+    expect(downloadHref()).toMatch(/strictness=0-soft$/);
+    expect(screen.getByText('Download filter')).toBeTruthy();
 });

@@ -88,9 +88,10 @@ and adds highlights on top:
   of a Divine Orb at the league's market prices. Orbs and anything cheaper keep
   NeverSink's own look and sound.
 
-You choose one of NeverSink's colour themes and seven strictness levels, see a
-preview, and can hide whole categories of drops. `/filter/economy` serves the
-same filter with the price highlights only.
+You choose one of NeverSink's colour themes and any of its seven strictness
+levels, see a preview, and can hide whole categories of drops. One level
+downloads as a `.filter` file, several as a ZIP of them. `/filter/economy`
+serves the same filter with the price highlights only.
 
 ### Sharing
 
