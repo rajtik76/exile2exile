@@ -293,11 +293,8 @@ export default function AtlasTreeView() {
                 }}
                 title={{
                     name: current,
-                    note: (
-                        <span className="text-ember-400">
-                            Beta: your points are not saved
-                        </span>
-                    ),
+                    note: 'Beta: your points are not saved',
+                    noteTint: 'var(--color-ember-400)',
                 }}
                 fullscreen={fullscreen}
                 onFullscreen={setFullscreen}

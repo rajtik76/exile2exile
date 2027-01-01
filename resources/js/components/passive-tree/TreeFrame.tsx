@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import { useRef } from 'react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
 import { flushSync } from 'react-dom';
+import { opticalIndent } from '@/lib/opticalIndent';
 import { cn } from '@/lib/utils';
 import { ICON_STROKE, ROUND_BUTTON } from './chrome';
 import { SearchBox, TreeTools } from './treeControls';
@@ -40,7 +41,8 @@ export default function TreeFrame({
         name: string;
         /** The colour of the name, the plain one without it. */
         tint?: string;
-        note?: ReactNode;
+        note?: string | null;
+        noteTint?: string;
         isHeading?: boolean;
     };
     fullscreen: boolean;
@@ -108,12 +110,21 @@ export default function TreeFrame({
                                     className="text-[32px] leading-none text-balance @[36rem]/tree:text-[42px] @[70rem]/tree:text-[54px]"
                                     style={{
                                         color: title.tint,
+                                        textIndent: opticalIndent(title.name),
                                     }}
                                 >
                                     {title.name}
                                 </Name>
                                 {title.note && (
-                                    <p className="mt-2 text-[17px] leading-tight @[36rem]/tree:text-[20px]">
+                                    <p
+                                        className="mt-2 text-[17px] leading-tight @[36rem]/tree:text-[20px]"
+                                        style={{
+                                            color: title.noteTint,
+                                            textIndent: opticalIndent(
+                                                title.note,
+                                            ),
+                                        }}
+                                    >
                                         {title.note}
                                     </p>
                                 )}
