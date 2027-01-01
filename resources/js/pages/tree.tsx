@@ -18,6 +18,7 @@ import DraftChoice from '@/components/planner/DraftChoice';
 import { ModsProvider } from '@/components/planner/ModsContext';
 import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { useTreeJewels } from '@/components/planner/useTreeJewels';
+import { ascendancyTint } from '@/lib/ascendancyTint';
 import { reportCaught } from '@/lib/errorReport';
 import { loadTreeData, patchTree } from '@/lib/tree-scene';
 import { migrateTree } from '@/lib/treeMigration';
@@ -278,6 +279,9 @@ function TreeEditor({
                                     activeClass && {
                                         name:
                                             ascendancyName ?? activeClass.name,
+                                        tint: ascendancyTint(
+                                            ascendancyName ?? null,
+                                        ),
                                         note:
                                             ascendancyName && activeClass.name,
                                         isHeading: true,

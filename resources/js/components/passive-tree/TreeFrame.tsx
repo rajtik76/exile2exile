@@ -36,7 +36,13 @@ export default function TreeFrame({
     /** More points than a phone has room for at their full size. */
     isCrowded?: boolean;
     /** The name of the tree, with a line under it; not in fullscreen. */
-    title?: { name: string; note?: ReactNode; isHeading?: boolean };
+    title?: {
+        name: string;
+        /** The colour of the name, the plain one without it. */
+        tint?: string;
+        note?: ReactNode;
+        isHeading?: boolean;
+    };
     fullscreen: boolean;
     onFullscreen: (next: boolean) => void;
     controls: RefObject<TreeViewControls | null>;
@@ -98,7 +104,12 @@ export default function TreeFrame({
                                     searchOpen && 'hidden @[36rem]/tree:block',
                                 )}
                             >
-                                <Name className="text-[32px] leading-none text-balance @[36rem]/tree:text-[42px] @[70rem]/tree:text-[54px]">
+                                <Name
+                                    className="text-[32px] leading-none text-balance @[36rem]/tree:text-[42px] @[70rem]/tree:text-[54px]"
+                                    style={{
+                                        color: title.tint,
+                                    }}
+                                >
                                     {title.name}
                                 </Name>
                                 {title.note && (

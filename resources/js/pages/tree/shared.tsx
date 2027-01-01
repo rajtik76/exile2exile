@@ -12,6 +12,7 @@ import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { MoreActions } from '@/components/planner/ui/Menu';
 import PobExportDialog from '@/components/PobExportDialog';
 import Button, { buttonClass } from '@/components/ui/button';
+import { ascendancyTint } from '@/lib/ascendancyTint';
 import { resolveClassId } from '@/lib/classCatalog';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
@@ -130,6 +131,7 @@ function SharedTreeView({
                                     frameToken={data ? 1 : 0}
                                     title={{
                                         name: ascendancyName ?? build.className,
+                                        tint: ascendancyTint(ascendancyName),
                                         note: ascendancyName && build.className,
                                         isHeading: true,
                                     }}
