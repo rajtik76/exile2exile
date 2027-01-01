@@ -89,12 +89,20 @@ test('nothing is added past the levels the skill has', () => {
     expect(added(['-30 to Level of all Skills'])).toBe(-19);
 });
 
-test('a support, a gem without a level and a skill of a single one get none', () => {
+test('a gem of one fixed level gets them all, where the data calls it fixed', () => {
+    const lines = ['+3 to Level of all Skills'];
+    const limits = { minLevel: 20, maxLevel: 20 };
+
+    expect(added(lines, {}, gem(limits, 1))).toBe(3);
+    expect(added(lines, {}, gem({}, 1))).toBe(0);
+});
+
+test('a support, a gem without a level and one without data of any get none', () => {
     const lines = ['+3 to Level of all Skills'];
 
     expect(added(lines, {}, gem({ kind: 'support' }))).toBe(0);
     expect(added(lines, { level: undefined })).toBe(0);
-    expect(added(lines, {}, gem({}, 1))).toBe(0);
+    expect(added(lines, {}, gem({}, 0))).toBe(0);
 });
 
 const item = (values: Partial<ItemPlan> = {}) =>

@@ -11,6 +11,7 @@ import {
 import type {
     GemCoreData,
     GrantedSkillData,
+    LimitedGem,
     SkillInstance,
     SkillMoveProblem,
     SkillSlot,
@@ -284,6 +285,7 @@ export function judged<T extends string>(
 /** The gem with the fields data from before gem-extractor 2.14 lacks. */
 function panelGem(gem: NonNullable<PlanReference['gem']>): PanelGem {
     const partial: Partial<typeof gem> = gem;
+    const { minLevel, maxLevel }: Partial<LimitedGem> = gem;
 
     return {
         name: gem.name,
@@ -301,6 +303,8 @@ function panelGem(gem: NonNullable<PlanReference['gem']>): PanelGem {
         maxSupportSockets:
             partial.maxSupportSockets ??
             (gem.kind === 'support' ? 0 : MAX_SUPPORTS),
+        ...(minLevel !== undefined && { minLevel }),
+        ...(maxLevel !== undefined && { maxLevel }),
     };
 }
 

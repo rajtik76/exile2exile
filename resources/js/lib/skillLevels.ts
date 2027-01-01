@@ -1,3 +1,5 @@
+import { fixedLevel } from '@poe2-toolkit/gem-core';
+import type { LimitedGem } from '@poe2-toolkit/gem-core';
 import type { Tooltip } from '@poe2-toolkit/tooltip-core';
 import { plainText } from '@poe2-toolkit/tree-core';
 import { INSTILLED } from '@/lib/itemTooltip';
@@ -200,9 +202,10 @@ function appliesTo(
 }
 
 /**
- * The levels the bonuses add to a planned gem, held to the levels its skill has data of;
- * 0 for a support, a gem without a level given and a skill of a single level, whose tooltip
- * the toolkit cannot draw with any (rajtik76/poe2-toolkit#152).
+ * The levels the bonuses add to a planned gem, held to the levels its skill has data of,
+ * but for a gem of one fixed level: its tooltip lists them, its values stay. 0 for a support,
+ * a gem without a level given and a skill of a single level the data does not call fixed (an
+ * older era's).
  */
 export function levelFromGlobalModifiers(
     { level, corrupted = false, levelFromCorruption = 0 }: ItemSlot,
@@ -218,7 +221,7 @@ export function levelFromGlobalModifiers(
         !gem ||
         gem.kind === 'support' ||
         level === undefined ||
-        levels.length < 2
+        levels.length === 0
     ) {
         return 0;
     }
@@ -227,6 +230,12 @@ export function levelFromGlobalModifiers(
     const added = bonuses
         .filter((bonus) => appliesTo(bonus, gem, corrupted))
         .reduce((sum, bonus) => sum + bonus.levels, 0);
+
+    if (levels.length === 1) {
+        const limits: Partial<LimitedGem> = gem;
+
+        return fixedLevel(limits) === undefined ? 0 : added;
+    }
 
     return (
         Math.min(

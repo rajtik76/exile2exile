@@ -663,3 +663,13 @@ test("the levels the character adds stay apart from the gem's own", () => {
         skillSlots(groups, skillSlotData(groups, map, null))[0],
     ).not.toHaveProperty('levelFromGlobalModifiers');
 });
+
+test('a gem of one fixed level says so to the window, which then shows none', () => {
+    const limits = { minLevel: 20, maxLevel: 20 };
+    const map: ReferenceMap = {
+        'gem:Pinnacle': skill('Pinnacle', ['Spell'], limits),
+    };
+    const { gems } = skillSlotData([group('a', 'Pinnacle')], map, null);
+
+    expect(gems.Pinnacle).toMatchObject(limits);
+});
