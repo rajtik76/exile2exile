@@ -21,9 +21,21 @@ interface SavedLinksProps {
  */
 export default function SavedLinks(props: SavedLinksProps) {
     const { flash } = usePage();
-    const [isClosed, setIsClosed] = useState(false);
+    const isFirstSave = flash?.firstSave === true;
+    const [wasFirstSave, setWasFirstSave] = useState(isFirstSave);
+    const [isOpen, setIsOpen] = useState(isFirstSave);
 
-    if (flash?.firstSave !== true || isClosed) {
+    // The flash only opens it: the next response of the server, such as the poll of the
+    // patch status, comes without one, and the author may not have the token yet.
+    if (isFirstSave !== wasFirstSave) {
+        setWasFirstSave(isFirstSave);
+
+        if (isFirstSave) {
+            setIsOpen(true);
+        }
+    }
+
+    if (!isOpen) {
         return null;
     }
 
@@ -31,7 +43,7 @@ export default function SavedLinks(props: SavedLinksProps) {
         <LinksForm
             {...props}
             title={`Your ${props.noun} is saved`}
-            onClose={() => setIsClosed(true)}
+            onClose={() => setIsOpen(false)}
         />
     );
 }

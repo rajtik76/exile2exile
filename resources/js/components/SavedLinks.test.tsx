@@ -9,15 +9,16 @@ vi.mock('@inertiajs/react', async (importOriginal) => ({
     usePage: () => ({ props: {}, flash: page.flash }),
 }));
 
-const show = () =>
-    render(
-        <SavedLinks
-            noun="build"
-            publicUrl="/build-planner/abc123"
-            editUrl="/build-planner/abc123/edit"
-            token="s3cr3t-token"
-        />,
-    );
+const links = () => (
+    <SavedLinks
+        noun="build"
+        publicUrl="/build-planner/abc123"
+        editUrl="/build-planner/abc123/edit"
+        token="s3cr3t-token"
+    />
+);
+
+const show = () => render(links());
 
 beforeEach(() => {
     page.flash = { firstSave: true };
@@ -54,6 +55,27 @@ test('only an answer closes it', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('it stays open when a later response comes without the flash, until answered', () => {
+    const { rerender } = show();
+
+    page.flash = {};
+    rerender(links());
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    rerender(links());
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('it opens when the flash comes to a page already open', () => {
+    page.flash = {};
+    const { rerender } = show();
+
+    page.flash = { firstSave: true };
+    rerender(links());
+    screen.getByRole('dialog');
 });
 
 test('nothing shows on any other visit', () => {
