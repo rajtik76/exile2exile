@@ -94,7 +94,7 @@ class PlannerController extends Controller
             'mods' => (object) [],
             // A blank plan has no class yet, so there is nothing to label.
             'ascendancyName' => null,
-            'skillLevelPassives' => $tree->skillLevelPassives(),
+            'skillLevelPassives' => $tree->skillLevelPassives(...),
         ]);
     }
 
@@ -268,16 +268,18 @@ class PlannerController extends Controller
             [$icons, $catalogue, $classes] = [$archive->icons, $archive->mods, $archive->classes];
         }
 
+        // The costly props are closures: an open page polls the patch status every minute
+        // (usePatchStatus), a partial reload that must not resolve the whole build again.
         return Inertia::render('planner/show', [
             'slug' => $plan->slug,
             'title' => $plan->title,
             'archive' => $archive?->toArray(),
             'plan' => $data,
-            'references' => (object) PlanReferences::resolveMap($data, $icons),
-            'mods' => (object) PlanReferences::resolveModMap($data, $catalogue),
-            'phaseEquipment' => $this->phaseEquipment($data, new PhaseEquipment($archive->tree ?? $tree)),
-            'thirdWeaponSets' => $this->sectionsWhereTree($data, ($archive === null ? $weaponSets : new WeaponSets($archive->tree, new AllocatedGrants($archive->tree)))->hasThirdSet(...)),
-            'skillLevelPassives' => ($archive->tree ?? $tree)->skillLevelPassives(),
+            'references' => fn (): object => (object) PlanReferences::resolveMap($data, $icons),
+            'mods' => fn (): object => (object) PlanReferences::resolveModMap($data, $catalogue),
+            'phaseEquipment' => fn (): object => $this->phaseEquipment($data, new PhaseEquipment($archive->tree ?? $tree)),
+            'thirdWeaponSets' => fn (): array => $this->sectionsWhereTree($data, ($archive === null ? $weaponSets : new WeaponSets($archive->tree, new AllocatedGrants($archive->tree)))->hasThirdSet(...)),
+            'skillLevelPassives' => ($archive->tree ?? $tree)->skillLevelPassives(...),
             // Resolved here, not in the browser: the class/ascendancy label and its
             // backdrop art are above the fold, and the frontend's own lookup would
             // have to download the whole passive tree first (~450 kB gzipped) just to
@@ -289,7 +291,7 @@ class PlannerController extends Controller
             // An old-era guide gets no loot filter: its item tiers belong to the live game.
             'filterThemes' => $archive === null ? NeversinkStyle::all() : [],
             'filterStrictness' => $archive === null ? NeversinkStrictness::all() : [],
-            'filterCategories' => $archive === null ? $this->filterCategoriesByStrictness($filters) : (object) [],
+            'filterCategories' => fn (): array|object => $archive === null ? $this->filterCategoriesByStrictness($filters) : (object) [],
             'meta' => [
                 'title' => $archive === null ? $plan->title : "{$plan->title} (PoE2 {$archive->gameEra})",
                 'description' => $description,
@@ -327,10 +329,10 @@ class PlannerController extends Controller
             'editToken' => null,
             'title' => $plan->title,
             'plan' => $data,
-            'references' => (object) PlanReferences::resolveMap($data, $icons),
-            'mods' => (object) PlanReferences::resolveModMap($data, $catalogue),
+            'references' => fn (): object => (object) PlanReferences::resolveMap($data, $icons),
+            'mods' => fn (): object => (object) PlanReferences::resolveModMap($data, $catalogue),
             'ascendancyName' => $classes->ascendancyName($data['build']['className'], $data['build']['ascendId']),
-            'skillLevelPassives' => $tree->skillLevelPassives(),
+            'skillLevelPassives' => $tree->skillLevelPassives(...),
             'conversion' => [...$archive->toArray(), 'slug' => $plan->slug, 'gear' => $report],
         ]);
     }
@@ -381,19 +383,19 @@ class PlannerController extends Controller
             'savedVersion' => $plan->savedVersion(),
             'title' => $plan->title,
             'plan' => $data,
-            'references' => (object) PlanReferences::resolveMap($data, $icons),
-            'mods' => (object) PlanReferences::resolveModMap($data, $catalogue),
+            'references' => fn (): object => (object) PlanReferences::resolveMap($data, $icons),
+            'mods' => fn (): object => (object) PlanReferences::resolveModMap($data, $catalogue),
             // The stored build's label, resolved server-side for the same reason as in
             // {@see show()}. The editor keeps it in state from here on, since a gallery
             // pick or a PoB import changes the build without a page load.
             'ascendancyName' => $classes->ascendancyName($data['build']['className'], $data['build']['ascendId']),
             // Phases whose stored tree grants a third weapon set, so the gear section
             // offers it before the (lazily loaded) tree arrives.
-            'thirdWeaponSets' => $this->sectionsWhereTree($data, $weaponSets->hasThirdSet(...)),
+            'thirdWeaponSets' => fn (): array => $this->sectionsWhereTree($data, $weaponSets->hasThirdSet(...)),
             // Likewise the phases whose stored tree grants a third ring slot.
-            'thirdRings' => $this->sectionsWhereTree($data, $ringSlots->hasThirdRing(...)),
-            'phaseEquipment' => $this->phaseEquipment($data, new PhaseEquipment($tree)),
-            'skillLevelPassives' => $tree->skillLevelPassives(),
+            'thirdRings' => fn (): array => $this->sectionsWhereTree($data, $ringSlots->hasThirdRing(...)),
+            'phaseEquipment' => fn (): object => $this->phaseEquipment($data, new PhaseEquipment($tree)),
+            'skillLevelPassives' => $tree->skillLevelPassives(...),
         ]);
     }
 

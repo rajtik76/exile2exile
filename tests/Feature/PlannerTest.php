@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\BuildPlan;
 use App\Pob\IconResolver;
 use App\Pob\Uniques\PobUniqueStore;
 use App\Rules\LiveGameEra;
 use App\Support\GameEra;
 use App\Support\Planner\PlanSchema;
+use Illuminate\Cache\Events\RetrievingKey;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 
@@ -910,6 +913,26 @@ test('the viewer resolves inline reference tokens into a references prop', funct
             ->where('references.gem:SkillGemIceNova.name', 'Ice Nova')
             ->where('references.gem:SkillGemIceNova.type', 'gem')
         );
+});
+
+test('the minute poll of an open guide resolves none of its references', function () {
+    $data = PlanSchema::blank();
+    $data['description'] = 'Open with {{gem:SkillGemIceNova|Ice Nova}}.';
+    $plan = makePlan(['data' => $data]);
+    $reads = [];
+    Event::listen(function (RetrievingKey $event) use (&$reads): void {
+        $reads[] = $event->key;
+    });
+
+    $response = $this->get(route('planner.show', $plan), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+        'X-Inertia-Partial-Component' => 'planner/show',
+        'X-Inertia-Partial-Data' => 'patch,dataProgress,siteRelease',
+    ]);
+
+    $response->assertOk()->assertJsonMissingPath('props.references')->assertJsonStructure(['props' => ['siteRelease']]);
+    expect(array_filter($reads, static fn (string $key): bool => str_starts_with($key, 'icons.')))->toBe([]);
 });
 
 test('viewing a plan records the visit', function () {
