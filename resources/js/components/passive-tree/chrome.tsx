@@ -16,24 +16,18 @@ export const FOCUS_RING =
 /** A small icon button sitting inside a text field (clear, hint). */
 export const FIELD_ICON_BUTTON = `grid size-6 shrink-0 place-items-center rounded-[2px] text-mist transition-colors duration-[120ms] hover:text-paper ${FOCUS_RING}`;
 
-/** An icon button standing free on the tool strip - zoom, fullscreen, clear. */
-export const STRIP_ICON_BUTTON = `grid size-8 place-items-center text-pewter-300 @4xl:size-9 transition-[color,filter] duration-[120ms] hover:text-ember-300 hover:drop-shadow-[0_0_6px_rgba(255,106,0,0.65)] ${FOCUS_RING}`;
+/** A round button over the tree: search, clear, zoom, fullscreen. */
+export const ROUND_BUTTON = `grid size-(--tree-tool) shrink-0 cursor-pointer place-items-center rounded-full border border-pewter-700 bg-ink/85 text-pewter-300 transition-[color,border-color,filter] duration-[120ms] hover:border-ember-400 hover:text-ember-300 ${FOCUS_RING}`;
+
+/** The three dots of a tree's page: on a phone round, as the buttons beside them. */
+export const TREE_MENU =
+    'max-sm:size-11 max-sm:rounded-full max-sm:border-pewter-700 max-sm:bg-ink/85 max-sm:text-pewter-300';
 
 /** Side padding of the bars above the canvas, matching the masthead's. */
 export const BAR_GUTTER = 'px-[min(3.4%,76px)] max-[820px]:px-[6%]';
 
 /** Section label in the face's own small caps. */
 export const LABEL = 'font-label text-[15px] tracking-[0.06em] text-pewter-300';
-
-/** Hairline between groups of controls, like the one between the masthead links. */
-export function Divider({ className = '' }: { className?: string }) {
-    return (
-        <span
-            className={`h-6 w-px shrink-0 bg-pewter-700 ${className}`}
-            aria-hidden="true"
-        />
-    );
-}
 
 /** Small cross to wipe an input field or close a panel. */
 export function ClearGlyph() {

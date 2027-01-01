@@ -32,13 +32,15 @@ test('a tap on a passive shows it, and its button takes the path to it', functio
 
     // Enter brings the passive found to the middle of the tree.
     $page->assertPresent('canvas:visible')
-        ->click('[aria-label="Tree tools"]')
+        ->click('No ascendancy')
+        ->click('[aria-label="Search the tree"]')
         ->fill('node-search', 'Pure Energy')
         ->keys('[name="node-search"]', 'Enter')
         ->click('canvas:visible')
         ->assertSee('30% increased maximum Energy Shield')
         ->click('Allocate')
-        ->click('Save & get link')
+        ->click('[aria-label="More for this tree"]')
+        ->click('[role="menuitem"]:has-text("Save & get link")')
         ->assertSee('Your tree is saved')
         ->assertNoJavaScriptErrors();
 

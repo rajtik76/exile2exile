@@ -184,6 +184,8 @@ interface MenuAction {
     keepsOpen?: boolean;
     /** Keeps its place while there is nothing to run it on, so that the others do not move. */
     isDisabled?: boolean;
+    /** What a wider window has as a button beside the menu. */
+    isPhoneOnly?: boolean;
 }
 
 function ActionItems({ actions }: { actions: MenuAction[] }) {
@@ -198,7 +200,7 @@ function ActionItems({ actions }: { actions: MenuAction[] }) {
 
                 action.run();
             }}
-            className={cn(ITEM, 'pl-4')}
+            className={cn(ITEM, 'pl-4', action.isPhoneOnly && 'sm:hidden')}
         >
             {action.label}
         </DropdownMenu.Item>
@@ -232,10 +234,12 @@ export function MenuActions({
 export function MoreActions({
     label,
     actions = [],
+    className,
     children,
 }: {
     label: string;
     actions?: MenuAction[];
+    className?: string;
     /** What the menu holds under the actions. */
     children?: ReactNode;
 }) {
@@ -243,6 +247,7 @@ export function MoreActions({
         <Menu
             label={label}
             look="dots"
+            className={className}
             trigger={<Ellipsis aria-hidden className="size-6" />}
         >
             <ActionItems actions={actions} />

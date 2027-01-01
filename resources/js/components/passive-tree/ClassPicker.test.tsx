@@ -2,11 +2,15 @@ import type { ClassDef } from '@poe2-toolkit/tree-core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { expect, test, vi } from 'vitest';
-import ClassNotch from '@/components/passive-tree/ClassNotch';
+import ClassPicker from '@/components/passive-tree/ClassPicker';
 
 vi.mock('@/lib/classCatalog', () => ({
     useClassCatalog: () => ({ classes: null, failed: false }),
     classPortraitUrl: () => null,
+    centreArtUrl: (name: string) => name,
+    findClass: (_: unknown, name: string) => ({ name, portrait: '' }),
+    findAscendancy: (_: unknown, __: unknown, name: string | null) =>
+        name && { name, portrait: '' },
 }));
 
 const CLASSES = [
@@ -25,14 +29,15 @@ const CLASSES = [
     },
 ] as unknown as ClassDef[];
 
-function show(props: Partial<ComponentProps<typeof ClassNotch>> = {}) {
+function show(props: Partial<ComponentProps<typeof ClassPicker>> = {}) {
     const onPick = vi.fn();
     render(
-        <ClassNotch
+        <ClassPicker
             classes={CLASSES}
             classId={0}
             ascendancy="Lich"
             isLocked={false}
+            points={0}
             onPick={onPick}
             {...props}
         />,
@@ -81,7 +86,7 @@ test('Escape and a press elsewhere close it with nothing picked', () => {
 
 test('an imported build only shows its class', () => {
     show({ isLocked: true });
-    screen.getByText('Lich');
+    screen.getByRole('img', { name: 'Witch, Lich' });
     expect(screen.queryByRole('button')).toBeNull();
 });
 
@@ -90,4 +95,37 @@ test('a tree of an unknown class can be given one', () => {
     fireEvent.click(button('Class: Choose a class'));
     fireEvent.click(button('Lich'));
     expect(onPick).toHaveBeenCalledExactlyOnceWith(0, 'Lich');
+});
+
+test('an untouched tree asks for the class by itself, with nothing to clear', () => {
+    const onPick = show({ startsOpen: true, ascendancy: null });
+    screen.getByRole('heading', { name: 'Choose your class' });
+    expect(screen.queryByText(/Another class starts/)).toBeNull();
+
+    fireEvent.click(button('Blood Mage'));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(0, 'Blood Mage');
+    expect(screen.queryByRole('heading', { name: 'Class' })).toBeNull();
+});
+
+test('a tree with points warns that another class clears them', () => {
+    show({ points: 12 });
+    fireEvent.click(button('Class: Lich'));
+    screen.getByText(/your 12 points are cleared/);
+});
+
+test('the medallion shows the class opened and the ascendancy pointed at', () => {
+    show();
+    fireEvent.click(button('Class: Lich'));
+    screen.getByRole('img', { name: 'Witch, Lich' });
+    fireEvent.click(button('Ranger'));
+    screen.getByRole('img', { name: 'Ranger' });
+
+    fireEvent.pointerEnter(button('Deadeye'));
+    screen.getByRole('img', { name: 'Ranger, Deadeye' });
+    fireEvent.pointerLeave(button('Deadeye'));
+    screen.getByRole('img', { name: 'Ranger' });
+
+    // Nothing was picked.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    screen.getByRole('img', { name: 'Witch, Lich' });
 });

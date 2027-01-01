@@ -11,7 +11,7 @@ const originalClipboard = Object.getOwnPropertyDescriptor(
     navigator,
     'clipboard',
 );
-import { JsonCopyButton } from './shared';
+import { SharedTreeActions } from './shared';
 
 vi.mock('@/components/passive-tree/PassiveTreeView', () => ({
     default: () => null,
@@ -44,7 +44,7 @@ test('copies the JSON document and hides confirmation after three seconds', asyn
         configurable: true,
         value: { writeText },
     });
-    render(<JsonCopyButton url="/t/abc.json" />);
+    render(<SharedTreeActions slug={null} jsonUrl="/t/abc.json" />);
 
     await act(async () => {
         fireEvent.click(
@@ -68,7 +68,7 @@ test('shows failure when the JSON document cannot be loaded', async () => {
         configurable: true,
         value: { writeText },
     });
-    render(<JsonCopyButton url="/t/missing.json" />);
+    render(<SharedTreeActions slug={null} jsonUrl="/t/missing.json" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy build JSON' }));
 
@@ -90,7 +90,7 @@ test('shows failure when clipboard access is denied', async () => {
         configurable: true,
         value: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) },
     });
-    render(<JsonCopyButton url="/t/abc.json" />);
+    render(<SharedTreeActions slug={null} jsonUrl="/t/abc.json" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy build JSON' }));
 

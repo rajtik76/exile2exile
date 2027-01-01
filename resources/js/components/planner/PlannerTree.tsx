@@ -1,9 +1,11 @@
 import type { BuildAllocation, TreeData } from '@poe2-toolkit/tree-core';
 import { memo, useMemo } from 'react';
 import LazyMount from '@/components/LazyMount';
+import ClassMedallion from '@/components/passive-tree/ClassMedallion';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
 import { useTreeJewels } from '@/components/planner/useTreeJewels';
 import { resolveAscendancyName, resolveClassId } from '@/lib/classCatalog';
+import { TREE_VERSION } from '@/lib/tree-scene';
 import { useTreeData } from '@/lib/useTreeData';
 import type { PlanBuild } from '@/types/planner';
 import type { TreeAllocation } from '@/types/tree';
@@ -168,9 +170,14 @@ function PlannerTreeCanvas({
         );
     };
 
+    const clearTree = (): void => {
+        handleAllocationChange({ allocated: [], treeVersion: TREE_VERSION });
+        onQuestRewardsChange?.([]);
+    };
+
     return (
         <div
-            className={`planner-tree-frame ${FRAME} overflow-hidden border border-pewter-900`}
+            className={`planner-tree-frame ${FRAME} overflow-clip border border-pewter-900`}
         >
             <PassiveTreeView
                 editable={editable}
@@ -183,7 +190,14 @@ function PlannerTreeCanvas({
                 questRewards={questRewards}
                 onQuestRewardsChange={onQuestRewardsChange}
                 jewelEditing={jewelEditing}
+                onClearBuild={clearTree}
                 onFullscreenChange={onFullscreenChange}
+                hub={
+                    <ClassMedallion
+                        className={build.className}
+                        ascendancy={build.ascendId}
+                    />
+                }
                 className="h-full"
             />
             {editable && jewelEditor}

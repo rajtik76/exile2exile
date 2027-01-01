@@ -7,14 +7,14 @@ test('the passive tree planner renders with its editing controls', function () {
 
     $page->assertNoJavaScriptErrors()
         ->assertNoConsoleLogs()
-        // Editable-mode chrome: the importer, the class in the masthead's notch and the
-        // basic point-budget gauge read-out (GGPK-derived 123-point cap).
+        // Editable-mode chrome: the importer, the class over the tree and the
+        // main point-budget gauge read-out (GGPK-derived 123-point cap).
         ->assertSee('Save & get link')
         ->assertSee('Witch')
         ->assertSee('/123')
-        // The point budgets: the basic count, the paint segments and
+        // The point budgets: the main count, the paint segments and
         // the weapon-set counters (24-point cap, shown for set I and II).
-        ->assertSee('Set II')
+        ->assertSee('Weapon set II')
         ->assertSee('/24');
 });
 
@@ -22,7 +22,8 @@ test('searching by node name reports matches and stays error-free', function () 
     $page = visit(route('tree'));
 
     // Wait for the async tree data, then search a name common in the tree.
-    $page->assertSee('Witch')
+    $page->assertSee('Choose your class')
+        ->click('No ascendancy')
         ->fill('node-search', 'Life')
         ->assertSee('hits')
         ->assertNoJavaScriptErrors();
@@ -33,6 +34,7 @@ test('a click on a passive takes the path to it, and the saved tree keeps it', f
 
     // Enter brings the passive found to the middle of the tree.
     $page->assertSee('0/123')
+        ->click('No ascendancy')
         ->fill('node-search', 'Pure Energy')
         ->assertSee('1 hit')
         ->keys('[name="node-search"]', 'Enter')
@@ -63,6 +65,7 @@ test('the default tree view matches its visual snapshot', function () {
     visit(route('tree'))
         ->assertNoJavaScriptErrors()
         ->assertSee('/123')
+        ->click('No ascendancy')
         ->wait(3)
         ->assertScreenshotMatches();
 });

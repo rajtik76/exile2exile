@@ -46,7 +46,7 @@ import {
 } from '@poe2-toolkit/tree-scene';
 import type { Scene } from '@poe2-toolkit/tree-scene';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { centreSprites } from '@/lib/classCatalog';
@@ -145,12 +145,14 @@ interface SharedTreeProps {
     ) => Partial<TreeChromeFlags> | void;
     /** Fired whenever the canvas enters or leaves fullscreen. */
     onFullscreenChange?: (fullscreen: boolean) => void;
-    /** What the page itself offers, at the end of the tool strip; not in fullscreen. */
+    /** What the page itself offers, beside the search; not in fullscreen. */
     actions?: ReactNode;
-    /** What the page has to say, under the tool strip; not in fullscreen. */
+    /** What the page has to say, over the tree; not in fullscreen. */
     banner?: ReactNode;
-    /** Leaves room at the top of the strip for the page's {@link Notch}. */
-    notched?: boolean;
+    /** The name of the tree over its corner; not in fullscreen. */
+    title?: ComponentProps<typeof TreeFrame>['title'];
+    /** The class medallion in the middle of the dock. */
+    hub?: ReactNode;
     /** Bump to frame the current allocation (the page does this after an import). */
     frameToken?: number;
     className?: string;
@@ -185,7 +187,7 @@ interface PlanTreeProps extends SharedTreeProps {
  * single allocation and, when `editable`, edits it.
  *
  * The class / ascendancy pickers and the Path of Building importer live with the
- * page now ({@link ClassNotch}, {@link TreeActions}); this component keeps only the chrome bound
+ * page now ({@link ClassPicker}, {@link TreeActions}); this component keeps only the chrome bound
  * to the canvas: search, the point gauge and the zoom rail. Pathing comes from
  * `@poe2-toolkit/tree-core`, geometry and the scene from
  * `@poe2-toolkit/tree-scene`; the chrome bars live in
@@ -202,7 +204,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         onFullscreenChange,
         actions,
         banner,
-        notched = false,
+        title,
+        hub,
         frameToken,
         className = '',
     } = props;
@@ -265,8 +268,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
         skill: number;
         screen: { x: number; y: number };
     } | null>(null);
-    // Whether a narrow tool strip shows its search and budgets; a wide one always does.
-    const [toolsOpen, setToolsOpen] = useState(false);
+    // Whether a phone shows the search; a wider tree always does.
+    const [searchOpen, setSearchOpen] = useState(false);
     const [fullscreen, setFullscreen] = useFullscreen(onFullscreenChange);
     // Chrome-flag overrides active only while fullscreen, sourced from
     // `onBeforeFullscreen` at the moment of entering.
@@ -1145,7 +1148,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
     const showAscendancy =
         ascendancy !== null && (editable || ascendancyUsed > 0);
 
-    // Budgets in one bar: the paint segments (Basic / I / II / III) double as the point
+    // Budgets in one dock: the paint segments (Main / I / II / III) double as the point
     // counters - each shows its `used/limit` - so there's a single compact control
     // instead of a toggle plus separate ring gauges. The active segment is the
     // paint target while editing; read-only just reads the numbers out. Ascendancy
@@ -1174,8 +1177,11 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                     ? { used: ascendancyUsed, limit: ASCENDANCY_POINT_LIMIT }
                     : null
             }
+            hub={hub}
         />
-    ) : null;
+    ) : (
+        hub
+    );
 
     const hasPoints =
         (allocation?.allocated.length ?? 0) + questRewards.length > 0;
@@ -1186,8 +1192,8 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 fullscreen={fullscreen}
                 onFullscreen={changeFullscreen}
                 controls={treeControls}
-                toolsOpen={toolsOpen}
-                onToolsOpen={setToolsOpen}
+                searchOpen={searchOpen}
+                onSearchOpen={setSearchOpen}
                 search={
                     chrome.showSearch
                         ? {
@@ -1198,7 +1204,9 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                           }
                         : undefined
                 }
-                gauges={budgetBar}
+                dock={{ kind: 'points', content: budgetBar }}
+                isCrowded={showWeaponSets && shownSets.length > 2}
+                title={title}
                 clear={
                     editable && onClearBuild && hasPoints
                         ? {
@@ -1209,7 +1217,6 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                 }
                 actions={actions}
                 banner={banner}
-                notched={notched}
                 stage={{
                     ref: setStageEl,
                     onPointerMove: (event) => {
@@ -1270,7 +1277,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                       // reports the hover gone).
                                       setPicker(null);
                                       setTapDetail(null);
-                                      setToolsOpen(false);
+                                      setSearchOpen(false);
 
                                       if (coarsePointer) {
                                           setHovered(null);
@@ -1280,7 +1287,7 @@ export default function PassiveTreeView(props: PlanTreeProps) {
                                   ? () => {
                                         setTapDetail(null);
                                         setHovered(null);
-                                        setToolsOpen(false);
+                                        setSearchOpen(false);
                                     }
                                   : undefined
                         }

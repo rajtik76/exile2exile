@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import ImportForm from '@/components/ImportForm';
 import ManageForm, { useManageForm } from '@/components/ManageForm';
+import { TREE_MENU } from '@/components/passive-tree/chrome';
 import TooltipSizeItems from '@/components/passive-tree/TooltipSizeItems';
 import { MoreActions } from '@/components/planner/ui/Menu';
 import PobExportDialog from '@/components/PobExportDialog';
@@ -22,40 +23,54 @@ export function NewTreeActions({ planner }: { planner: PlannerState }) {
     return (
         <>
             <Button
+                variant="outline"
+                size="tall"
+                aria-label="Import from Path of Building"
+                onClick={() => setIsImporting(true)}
+                className="max-sm:hidden"
+            >
+                <span>
+                    Import
+                    <span className="hidden @[56rem]/tree:inline">
+                        {' '}
+                        from PoB
+                    </span>
+                </span>
+            </Button>
+            <Button
                 variant="primary"
                 size="tall"
                 onClick={planner.save}
                 disabled={!planner.canSave || planner.saving}
                 title="Save this tree and get its public link and edit token"
-                className="flex-[1.4] @4xl:order-last @4xl:flex-none @4xl:px-3.5 @6xl:px-5"
+                className="max-sm:hidden"
             >
                 {planner.saving ? 'Saving…' : 'Save & get link'}
             </Button>
-            <Button
-                variant="outline"
-                size="tall"
-                aria-label="Import from Path of Building"
-                onClick={() => setIsImporting(true)}
-                className="flex-1 px-2 @4xl:flex-none @4xl:px-3.5 @6xl:px-5"
+            <MoreActions
+                label="More for this tree"
+                className={TREE_MENU}
+                actions={[
+                    {
+                        label: planner.saving ? 'Saving…' : 'Save & get link',
+                        run: planner.save,
+                        isDisabled: !planner.canSave || planner.saving,
+                        isPhoneOnly: true,
+                    },
+                    {
+                        label: 'Import from PoB',
+                        run: () => setIsImporting(true),
+                        isPhoneOnly: true,
+                    },
+                    {
+                        label: 'PoB code',
+                        run: () => setIsExporting(true),
+                        isDisabled: !planner.snapshot,
+                    },
+                ]}
             >
-                <span>
-                    Import<span className="hidden @6xl:inline"> from PoB</span>
-                </span>
-            </Button>
-            <span className="@4xl:order-last">
-                <MoreActions
-                    label="More for this tree"
-                    actions={[
-                        {
-                            label: 'PoB code',
-                            run: () => setIsExporting(true),
-                            isDisabled: !planner.snapshot,
-                        },
-                    ]}
-                >
-                    <TooltipSizeItems isParted />
-                </MoreActions>
-            </span>
+                <TooltipSizeItems isParted />
+            </MoreActions>
             <TreeExport
                 planner={planner}
                 isOpen={isExporting}
@@ -122,6 +137,15 @@ export function SavedTreeActions({
     const [linkState, copyLink] = useCopy(useAbsoluteUrl(publicUrl));
     const [isManaging, setIsManaging] = useManageForm();
     const [isExporting, setIsExporting] = useState(false);
+    const hasChanges =
+        !planner.saving &&
+        planner.canSave &&
+        (planner.dirty || Boolean(planner.saveError));
+    const saveLabel = planner.saving
+        ? 'Saving…'
+        : planner.saved
+          ? 'Saved ✓'
+          : 'Save changes';
     const links = {
         noun: 'tree' as const,
         publicUrl,
@@ -135,22 +159,23 @@ export function SavedTreeActions({
                 variant="primary"
                 size="tall"
                 onClick={planner.save}
-                disabled={
-                    planner.saving ||
-                    !planner.canSave ||
-                    (!planner.dirty && !planner.saveError)
-                }
-                className="flex-1 @4xl:flex-none"
+                disabled={!hasChanges}
+                className="max-sm:hidden"
             >
-                {planner.saving
-                    ? 'Saving…'
-                    : planner.saved
-                      ? 'Saved ✓'
-                      : 'Save changes'}
+                {saveLabel}
             </Button>
             <MoreActions
                 label="More for this tree"
+                className={TREE_MENU}
                 actions={[
+                    {
+                        label: saveLabel,
+                        run: planner.save,
+                        isDisabled: !hasChanges,
+                        isPhoneOnly: true,
+                        // It says in its place how it went.
+                        keepsOpen: true,
+                    },
                     {
                         label:
                             linkState === 'copied'

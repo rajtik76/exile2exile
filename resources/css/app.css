@@ -729,27 +729,174 @@
         color: var(--color-mist);
     }
 
-    /* The strip of tools over the top of the passive tree: near-opaque void
-       closed by the masthead's pewter rule, fading into the tree below it. */
-    .tool-strip {
-        background: linear-gradient(#05080cf7, #05080cdb);
+    /* What stands over a passive tree, sized by the width of its own frame, as the
+       build planner has it in a column: a phone, a step smaller, full size. */
+    .tree-frame {
+        container: tree / inline-size;
     }
 
-    .tool-strip::before {
-        content: '';
-        position: absolute;
-        inset: 100% 0 auto;
-        height: 34px;
-        background: linear-gradient(#05080cb3, transparent);
+    .tree-body {
+        --tree-edge: 14px;
+        --tree-top: 14px;
+        --tree-tool: 44px;
+        --tree-pad: 6px;
+        --tree-hub: 82px;
+        --tree-ring: 3px;
+        --tree-ring-gap: 2px;
+        --tree-label: 15px;
+        --tree-value: 19px;
+        /* Six cells and the medallion fill the narrowest phone. */
+        --tree-gap: clamp(8px, 16.7cqw - 41px, 24px);
+        --tree-line: 61px;
+        --tree-end: 56px;
+        --tree-shade: 190px;
+        --tree-tools: 116px;
+    }
+
+    .tree-body[data-crowded] {
+        --tree-hub: 74px;
+        --tree-label: 14px;
+        --tree-value: 17px;
+        --tree-gap: clamp(6px, 13cqw - 36px, 13px);
+    }
+
+    @container tree (width >= 36rem) {
+        .tree-body,
+        .tree-body[data-crowded] {
+            --tree-edge: 20px;
+            --tree-top: 20px;
+            --tree-tool: 40px;
+            --tree-hub: 104px;
+            --tree-ring: 4px;
+            --tree-ring-gap: 3px;
+            --tree-label: 17px;
+            --tree-value: 26px;
+            --tree-gap: 24px;
+            --tree-line: 70px;
+            --tree-end: 62px;
+            --tree-shade: 192px;
+            --tree-tools: 124px;
+        }
+    }
+
+    @container tree (width >= 54rem) {
+        .tree-body:not([data-crowded]) {
+            --tree-gap: 34px;
+        }
+    }
+
+    @container tree (width >= 70rem) {
+        .tree-body,
+        .tree-body[data-crowded],
+        .tree-body:not([data-crowded]) {
+            --tree-edge: 48px;
+            --tree-top: 30px;
+            --tree-tool: 44px;
+            --tree-pad: 8px;
+            --tree-hub: 120px;
+            --tree-label: 18px;
+            --tree-value: 29px;
+            --tree-gap: 46px;
+            --tree-line: 80px;
+            --tree-end: 70px;
+            --tree-shade: 250px;
+            --tree-tools: 150px;
+        }
+    }
+
+    /* The Atlas: a medallion for each of its trees, and the tree seen whole, above them. */
+    .tree-body[data-dock='trees'] {
+        --tree-big: 58px;
+        --tree-small: 42px;
+        --tree-name: 17px;
+        --tree-pad: 9px;
+        --tree-name-gap: 5px;
+        --tree-line: calc(
+            var(--tree-pad) + var(--tree-name) + var(--tree-name-gap) +
+                var(--tree-big) / 2
+        );
+        --tree-end: calc(var(--tree-line) + var(--tree-big) / 2);
+        --tree-shade: calc(var(--tree-end) + 46px);
+        --tree-tools: calc(var(--tree-end) + 14px);
+    }
+
+    @container tree (width >= 36rem) {
+        .tree-body[data-dock='trees'] {
+            --tree-big: 78px;
+            --tree-small: 54px;
+            --tree-name: 22px;
+            --tree-pad: 10px;
+            --tree-name-gap: 6px;
+        }
+    }
+
+    @container tree (width >= 70rem) {
+        .tree-body[data-dock='trees'] {
+            --tree-big: 96px;
+            --tree-small: 66px;
+            --tree-name: 26px;
+            --tree-pad: 12px;
+            --tree-name-gap: 7px;
+            --tree-tools: calc(var(--tree-end) + 22px);
+        }
+    }
+
+    /* It keeps to the bottom of the window where the frame is taller than that. */
+    .tree-dock {
+        position: sticky;
+        bottom: var(--tree-dock-bottom, 0px);
+        z-index: 10;
+        margin-top: auto;
+        padding-bottom: var(--tree-pad);
         pointer-events: none;
     }
 
-    .tool-strip::after {
+    .tree-dock::before {
         content: '';
         position: absolute;
-        inset: auto 1.5% 0;
+        inset: auto 0 0;
+        z-index: -1;
+        height: var(--tree-shade);
+        background: linear-gradient(
+            transparent,
+            #05080cd9 50%,
+            var(--color-void) 78%
+        );
+    }
+
+    .tree-body[data-dock='trees'] .tree-dock::before {
+        background: linear-gradient(transparent, var(--color-void) 46px);
+    }
+
+    .tree-dock::after {
+        content: '';
+        position: absolute;
+        inset: auto 3% var(--tree-line);
+        z-index: -1;
         height: 2px;
-        background: var(--rule-pewter);
+        background: linear-gradient(
+            90deg,
+            transparent,
+            var(--color-pewter-500) 20%,
+            var(--color-pewter-500) 80%,
+            transparent
+        );
+    }
+
+    /* Darkens the corner its name stands in. */
+    .tree-head-shade::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: -1;
+        width: min(620px, 80%);
+        height: 210px;
+        background: radial-gradient(
+            ellipse at 0 0,
+            #05080cf0 30%,
+            transparent 72%
+        );
     }
 
     /* A message with a coloured left edge: ember by default, blood for a
@@ -1213,6 +1360,12 @@
    then apply per element). */
 .planner-tree-frame {
     font-family: var(--font-ui);
+}
+/* Above the bar of the sections, which covers the bottom of a narrow window. */
+@media (width < 64rem) {
+    .planner-tree-frame {
+        --tree-dock-bottom: var(--section-bar-h);
+    }
 }
 
 /* Rendered Markdown in the build planner (descriptions / notes): prose in the

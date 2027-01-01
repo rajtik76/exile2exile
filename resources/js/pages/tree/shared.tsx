@@ -1,9 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import type { BuildAllocation } from '@poe2-toolkit/tree-core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { gameVersionLabel, TreeVersion } from '@/components/build/GameVersion';
+import { gameVersionLabel } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
-import { BAR_GUTTER } from '@/components/passive-tree/chrome';
+import { BAR_GUTTER, TREE_MENU } from '@/components/passive-tree/chrome';
+import ClassMedallion from '@/components/passive-tree/ClassMedallion';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
 import TooltipSizeItems from '@/components/passive-tree/TooltipSizeItems';
 import { ModsProvider } from '@/components/planner/ModsContext';
@@ -11,7 +12,6 @@ import { ReferencesProvider } from '@/components/planner/ReferencesContext';
 import { MoreActions } from '@/components/planner/ui/Menu';
 import PobExportDialog from '@/components/PobExportDialog';
 import Button, { buttonClass } from '@/components/ui/button';
-import Notch from '@/components/ui/Notch';
 import { resolveClassId } from '@/lib/classCatalog';
 import { TreeSourceProvider } from '@/lib/treeSource';
 import type { TreeSnapshotRef } from '@/lib/treeSource';
@@ -30,8 +30,8 @@ export interface ArchivedTree extends TreeSnapshotRef {
 
 /**
  * The read-only viewer for a shared passive tree (/t/{slug}). It drops the
- * planner's class/ascendancy pickers and PoB importer entirely: its name in the
- * masthead's notch over a full-screen, non-editable tree. There is deliberately no way in: like
+ * planner's class/ascendancy pickers and PoB importer entirely: its name over
+ * a full-screen, non-editable tree. There is deliberately no way in: like
  * a build-planner guide, editing starts from the edit link the author saved,
  * never from the public page.
  */
@@ -115,17 +115,6 @@ function SharedTreeView({
             />
 
             <div className="relative flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
-                <h1 className="absolute -top-0.5 left-1/2 z-[41] -translate-x-1/2">
-                    <Notch name={ascendancyName ?? build.className} />
-                </h1>
-                <TreeVersion
-                    version={
-                        archive
-                            ? { era: archive.gameEra, name: archive.eraName }
-                            : undefined
-                    }
-                />
-
                 <div className="min-h-0 flex-1">
                     <PartBoundary part="passive tree" className="m-4">
                         <ReferencesProvider map={refMap}>
@@ -139,23 +128,22 @@ function SharedTreeView({
                                     showSearch
                                     showPointsCounter
                                     frameToken={data ? 1 : 0}
-                                    notched
+                                    title={{
+                                        name: ascendancyName ?? build.className,
+                                        note: ascendancyName && build.className,
+                                        isHeading: true,
+                                    }}
+                                    hub={
+                                        <ClassMedallion
+                                            className={build.className}
+                                            ascendancy={build.ascendId}
+                                        />
+                                    }
                                     actions={
-                                        <>
-                                            {archive === null && (
-                                                <PobExportButton slug={slug} />
-                                            )}
-                                            {meta?.alternateJson && (
-                                                <JsonCopyButton
-                                                    url={meta.alternateJson}
-                                                />
-                                            )}
-                                            <span className="hidden pointer-fine:inline-flex">
-                                                <MoreActions label="More for this tree">
-                                                    <TooltipSizeItems />
-                                                </MoreActions>
-                                            </span>
-                                        </>
+                                        <SharedTreeActions
+                                            slug={archive ? null : slug}
+                                            jsonUrl={meta?.alternateJson}
+                                        />
                                     }
                                     banner={
                                         archive && (
@@ -176,33 +164,109 @@ function SharedTreeView({
     );
 }
 
-export function PobExportButton({ slug }: { slug: string }) {
-    const [isOpen, setIsOpen] = useState(false);
+/** What a shared tree offers; a phone has it all under the three dots. */
+export function SharedTreeActions({
+    slug,
+    jsonUrl,
+}: {
+    /** Null for an archived tree, which has no export. */
+    slug: string | null;
+    jsonUrl?: string;
+}) {
+    const [isExporting, setIsExporting] = useState(false);
+    const json = useJsonCopy(jsonUrl ?? '');
 
     return (
         <>
-            <Button
-                variant="outline"
-                size="tall"
-                onClick={() => setIsOpen(true)}
-                className="flex-1 @4xl:flex-none @4xl:px-3.5 @6xl:px-5"
+            {slug && (
+                <Button
+                    variant="outline"
+                    size="tall"
+                    onClick={() => setIsExporting(true)}
+                    className="max-sm:hidden"
+                >
+                    PoB code
+                </Button>
+            )}
+            {jsonUrl && (
+                <span className="relative inline-flex max-sm:hidden">
+                    <Button
+                        variant="outline"
+                        size="tall"
+                        onClick={json.copy}
+                        disabled={json.isCopying}
+                        aria-label="Copy build JSON"
+                        className="disabled:cursor-wait"
+                    >
+                        JSON
+                    </Button>
+                    {json.feedback !== null && (
+                        <span
+                            role="status"
+                            className={`notice absolute top-full right-0 z-30 mt-2 w-max px-3 py-2 text-base text-paper shadow-lg shadow-black/45 ${json.feedback === 'copied' ? 'notice-ok' : 'notice-bad'}`}
+                        >
+                            {FEEDBACK[json.feedback]}
+                        </span>
+                    )}
+                </span>
+            )}
+            {/* With a mouse it holds the size of the tooltips too, on a phone only the actions. */}
+            <span
+                className={
+                    slug || jsonUrl
+                        ? 'inline-flex sm:pointer-coarse:hidden'
+                        : 'hidden pointer-fine:inline-flex'
+                }
             >
-                PoB code
-            </Button>
-            {isOpen && (
+                <MoreActions
+                    label="More for this tree"
+                    className={TREE_MENU}
+                    actions={[
+                        ...(slug
+                            ? [
+                                  {
+                                      label: 'PoB code',
+                                      run: () => setIsExporting(true),
+                                      isPhoneOnly: true,
+                                  },
+                              ]
+                            : []),
+                        ...(jsonUrl
+                            ? [
+                                  {
+                                      label: json.feedback
+                                          ? FEEDBACK[json.feedback]
+                                          : 'Copy JSON',
+                                      run: json.copy,
+                                      isPhoneOnly: true,
+                                      keepsOpen: true,
+                                  },
+                              ]
+                            : []),
+                    ]}
+                >
+                    <TooltipSizeItems />
+                </MoreActions>
+            </span>
+            {slug && isExporting && (
                 <PobExportDialog
                     noun="tree"
                     source={{ url: shared.pob.url({ sharedTree: slug }) }}
-                    onClose={() => setIsOpen(false)}
+                    onClose={() => setIsExporting(false)}
                 />
             )}
         </>
     );
 }
 
-export function JsonCopyButton({ url }: { url: string }) {
-    const [feedback, setFeedback] = useState<'copied' | 'failed' | null>(null);
-    const [copying, setCopying] = useState(false);
+const FEEDBACK = { copied: 'JSON copied', failed: 'Copy failed' };
+
+/** Copies the JSON document at `url` and says for three seconds how it went. */
+function useJsonCopy(url: string) {
+    const [feedback, setFeedback] = useState<keyof typeof FEEDBACK | null>(
+        null,
+    );
+    const [isCopying, setIsCopying] = useState(false);
     const feedbackTimer = useRef<number | null>(null);
 
     useEffect(() => {
@@ -213,8 +277,8 @@ export function JsonCopyButton({ url }: { url: string }) {
         };
     }, []);
 
-    async function copyJson(): Promise<void> {
-        setCopying(true);
+    async function copy(): Promise<void> {
+        setIsCopying(true);
 
         try {
             const response = await fetch(url);
@@ -228,7 +292,7 @@ export function JsonCopyButton({ url }: { url: string }) {
         } catch {
             setFeedback('failed');
         } finally {
-            setCopying(false);
+            setIsCopying(false);
 
             if (feedbackTimer.current !== null) {
                 window.clearTimeout(feedbackTimer.current);
@@ -241,28 +305,7 @@ export function JsonCopyButton({ url }: { url: string }) {
         }
     }
 
-    return (
-        <span className="relative inline-flex">
-            <Button
-                variant="outline"
-                size="tall"
-                onClick={copyJson}
-                disabled={copying}
-                aria-label="Copy build JSON"
-                className="disabled:cursor-wait"
-            >
-                JSON
-            </Button>
-            {feedback !== null && (
-                <span
-                    role="status"
-                    className={`notice absolute top-full right-0 z-30 mt-2 w-max px-3 py-2 text-base text-paper shadow-lg shadow-black/45 ${feedback === 'copied' ? 'notice-ok' : 'notice-bad'}`}
-                >
-                    {feedback === 'copied' ? 'JSON copied' : 'Copy failed'}
-                </span>
-            )}
-        </span>
-    );
+    return { feedback, isCopying, copy };
 }
 
 function ArchiveNotice({

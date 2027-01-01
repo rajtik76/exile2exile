@@ -22,8 +22,6 @@ vi.mock('@/hooks/use-coarse-pointer', () => ({
     useCoarsePointer: () => coarsePointer,
 }));
 
-vi.mock('@/components/build/GameVersion', () => ({ TreeVersion: () => null }));
-
 vi.mock('@/lib/tooltipData', () => ({
     useTooltipData: () => ({}),
     tooltipArtUrl: (reference: string) => reference,
@@ -173,6 +171,15 @@ test('a node with options is taken with them open, and a second click does not g
 
     act(() => view.pick?.kind === 'listed' && view.pick.onClear());
     expect(tab('Atlas 1/2')).toBeTruthy();
+});
+
+test('a search marks the trees it finds something in', () => {
+    fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'Hiveblood' },
+    });
+
+    expect(tab('Breach 0/1, 1 found')).toBeTruthy();
+    expect(tab('Atlas 0/2')).toBeTruthy();
 });
 
 test('Enter goes to the tree the searched node is on', () => {

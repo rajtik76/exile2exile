@@ -25,6 +25,8 @@ export function useDismiss<T extends HTMLElement>(
         };
         const onKeyDown = (event: KeyboardEvent): void => {
             if (event.key === 'Escape') {
+                // Spent on this: what lies under it (a fullscreen tree) stays.
+                event.preventDefault();
                 onCloseRef.current();
             }
         };

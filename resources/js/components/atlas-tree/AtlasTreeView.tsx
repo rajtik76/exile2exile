@@ -10,7 +10,6 @@ import { allocationPreview, TreeView } from '@poe2-toolkit/tree-react';
 import type { TreeViewControls } from '@poe2-toolkit/tree-react';
 import { buildAtlasScene, nodeBounds } from '@poe2-toolkit/tree-scene';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { TreeVersion } from '@/components/build/GameVersion';
 import { searchTreeNodes } from '@/components/passive-tree/nodeSearch';
 import { NodeTooltip } from '@/components/passive-tree/nodeTooltip';
 import type { NodePick } from '@/components/passive-tree/nodeTooltip';
@@ -20,7 +19,7 @@ import { useCoarsePointer } from '@/hooks/use-coarse-pointer';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { atlasBackgroundUrl, useAtlasTree } from '@/lib/atlas-tree';
 import { useTooltipData } from '@/lib/tooltipData';
-import { AtlasTreeNotch, AtlasTreeTabs } from './AtlasTreePicker';
+import AtlasTreePicker from './AtlasTreePicker';
 
 const NOTHING: AtlasAllocation = { allocated: [] };
 
@@ -48,7 +47,7 @@ export default function AtlasTreeView() {
     const [search, setSearch] = useState('');
     const [focus, setFocus] = useState<WorldRect | null>(null);
     const [fullscreen, setFullscreen] = useFullscreen();
-    const [toolsOpen, setToolsOpen] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
     const [stage, setStage] = useState<HTMLDivElement | null>(null);
     const [pointer, setPointer] = useState({ x: 0, y: 0 });
     const [hovered, setHovered] = useState<number | null>(null);
@@ -94,6 +93,19 @@ export default function AtlasTreeView() {
             ),
         [allMatches, data, tree],
     );
+    const found = useMemo(() => {
+        const counts = new Map<string, number>();
+
+        for (const skill of allMatches) {
+            const id = data?.nodes[skill]?.atlasTree;
+
+            if (id) {
+                counts.set(id, (counts.get(id) ?? 0) + 1);
+            }
+        }
+
+        return counts;
+    }, [allMatches, data]);
     // A tap on a node not taken yet shows the path to it; one just taken is not shown as going away.
     const previewed = !isTouch
         ? hovered
@@ -247,37 +259,47 @@ export default function AtlasTreeView() {
     });
     const openedPick = opened ? pickOf(opened.skill) : undefined;
     const cursorSkill = held?.skill ?? hovered;
-    const picker = {
-        trees,
-        current: tree ?? 'Atlas',
-        onPick: showTree,
-        resources,
-    };
+    const current = tree ?? 'Atlas';
 
     return (
         <div className="relative h-full">
-            {!fullscreen && <AtlasTreeNotch {...picker} />}
             <TreeFrame
-                layout="rows"
+                dock={{
+                    kind: 'trees',
+                    content: (
+                        <AtlasTreePicker
+                            trees={trees}
+                            current={current}
+                            found={found}
+                            onPick={showTree}
+                            resources={resources}
+                        />
+                    ),
+                }}
+                title={{
+                    name: current,
+                    note: (
+                        <span className="text-ember-400">
+                            Beta: your points are not saved
+                        </span>
+                    ),
+                }}
                 fullscreen={fullscreen}
                 onFullscreen={setFullscreen}
                 controls={controls}
-                toolsOpen={toolsOpen}
-                onToolsOpen={setToolsOpen}
+                searchOpen={searchOpen}
+                onSearchOpen={setSearchOpen}
                 search={{
                     value: search,
                     onValue: setSearch,
                     onSubmit: showMatches,
                     matchCount: allMatches.size,
-                    isCompact: true,
                 }}
-                gauges={<AtlasTreeTabs {...picker} />}
                 clear={
                     hasPoints
                         ? { label: 'Clear this tree', onClear: clearTree }
                         : undefined
                 }
-                notched
                 stage={{
                     ref: setStage,
                     onPointerMove: (event) => {
@@ -309,7 +331,7 @@ export default function AtlasTreeView() {
                         onNodeHover={isTouch ? undefined : setHovered}
                         onNodeClick={clickNode}
                         onInteractStart={() => {
-                            setToolsOpen(false);
+                            setSearchOpen(false);
 
                             if (!isTouch) {
                                 setOpened(null);
@@ -331,11 +353,6 @@ export default function AtlasTreeView() {
                         </p>
                     </div>
                 )}
-
-                <p className="pointer-events-none absolute z-10 font-label text-[15px] tracking-[0.06em] whitespace-nowrap text-ember-400 [text-shadow:0_0_6px_#000,0_0_3px_#000] max-sm:inset-x-0 max-sm:top-2 max-sm:text-center sm:right-4 sm:bottom-3.5 lg:right-12">
-                    Beta: your points are not saved
-                </p>
-                <TreeVersion />
 
                 {data &&
                     tooltipData &&

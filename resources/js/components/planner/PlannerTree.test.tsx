@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
 // The loaders are mocked, not `useTreeData` itself: the point is to observe whether the
 // fetches happen at all, which a mocked hook would hide.
 vi.mock('@/lib/tree-scene', () => ({
+    TREE_VERSION: '1_0',
     LIVE_TREE: { base: '/tree/current', version: null },
     patchTree: (patch: string, version: string) => ({
         base: `/tree/patches/${patch}`,
@@ -64,6 +65,7 @@ vi.mock('@/lib/tooltipData', async () => {
 let latestPassiveTreeViewProps: {
     jewelEditing?: JewelEditing;
     onFullscreenChange?: (fullscreen: boolean) => void;
+    onClearBuild?: () => void;
 } = {};
 
 // The real canvas boots a WebGL renderer, which jsdom has none of; these tests only
@@ -372,4 +374,28 @@ test('the Crystalline Phylactery offers basic jewels alone', async () => {
     expect(
         screen.getByRole('button', { name: /Time-Lost/ }).textContent,
     ).toContain(refusal);
+});
+
+test('clearing gives back every passive, with its jewels, and the quest rewards', async () => {
+    const onAllocationChange = vi.fn();
+    const onQuestRewardsChange = vi.fn();
+    render(
+        <PlannerTree
+            editable
+            build={build}
+            allocation={{ ...allocation, allocated: [700, 701] }}
+            onAllocationChange={onAllocationChange}
+            questRewards={[40]}
+            onQuestRewardsChange={onQuestRewardsChange}
+        />,
+    );
+    await scrollIntoView();
+
+    act(() => latestPassiveTreeViewProps.onClearBuild?.());
+    expect(onAllocationChange.mock.calls[0][0]).toMatchObject({
+        allocated: [],
+        weaponSets: {},
+        jewels: {},
+    });
+    expect(onQuestRewardsChange).toHaveBeenCalledExactlyOnceWith([]);
 });

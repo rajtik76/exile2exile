@@ -1,11 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
-import {
-    BudgetBar,
-    ClearBuildButton,
-    SearchBox,
-    ZoomBar,
-} from './treeControls';
+import { BudgetBar, SearchBox, TreeTools } from './treeControls';
 
 test('SearchBox reports typing, submits on Enter and clears itself', function () {
     const onValue = vi.fn();
@@ -36,7 +31,7 @@ test('SearchBox reports typing, submits on Enter and clears itself', function ()
     expect(onValue).toHaveBeenCalledWith('');
 });
 
-test('SearchBox pluralises the match count and hides Clear when empty', function () {
+test('SearchBox pluralises the match count and hides it with Clear when empty', function () {
     const { rerender } = render(
         <SearchBox
             value=""
@@ -46,8 +41,18 @@ test('SearchBox pluralises the match count and hides Clear when empty', function
         />,
     );
 
-    expect(screen.getByText('hit')).toBeTruthy();
+    expect(screen.queryByText('hit')).toBeNull();
     expect(screen.queryByLabelText('Clear search')).toBeNull();
+
+    rerender(
+        <SearchBox
+            value="x"
+            onValue={() => {}}
+            onSubmit={() => {}}
+            matchCount={1}
+        />,
+    );
+    expect(screen.getByText('hit')).toBeTruthy();
 
     rerender(
         <SearchBox
@@ -139,7 +144,7 @@ test('BudgetBar picks the paint mode while editing', function () {
 
     const radios = screen.getAllByRole('radio');
 
-    // Basic + set I + set II; the active segment is checked.
+    // Main + set I + set II; the active segment is checked.
     expect(radios).toHaveLength(3);
     expect(radios[0].getAttribute('aria-checked')).toBe('true');
 
@@ -192,24 +197,31 @@ test('BudgetBar reads out without buttons when read-only, hiding unused sections
     expect(screen.queryByLabelText('Ascendancy points')).toBeNull();
 });
 
-test('ClearBuildButton wipes the build on click', function () {
+test('TreeTools clears on click, and only what there is to clear', function () {
     const onClear = vi.fn();
-
-    render(
-        <ClearBuildButton label="Clear the whole build" onClear={onClear} />,
+    const tools = {
+        onZoomIn: () => {},
+        onZoomOut: () => {},
+        fullscreen: false,
+        onToggleFullscreen: () => {},
+    };
+    const { rerender } = render(
+        <TreeTools {...tools} clear={{ label: 'Clear the build', onClear }} />,
     );
-    fireEvent.click(screen.getByLabelText('Clear the whole build'));
-
+    fireEvent.click(screen.getByLabelText('Clear the build'));
     expect(onClear).toHaveBeenCalledTimes(1);
+
+    rerender(<TreeTools {...tools} />);
+    expect(screen.queryByLabelText('Clear the build')).toBeNull();
 });
 
-test('ZoomBar zooms and toggles fullscreen', function () {
+test('TreeTools zooms and toggles fullscreen', function () {
     const onZoomIn = vi.fn();
     const onZoomOut = vi.fn();
     const onToggleFullscreen = vi.fn();
 
     const { rerender } = render(
-        <ZoomBar
+        <TreeTools
             onZoomIn={onZoomIn}
             onZoomOut={onZoomOut}
             fullscreen={false}
@@ -226,7 +238,7 @@ test('ZoomBar zooms and toggles fullscreen', function () {
     expect(onToggleFullscreen).toHaveBeenCalledTimes(1);
 
     rerender(
-        <ZoomBar
+        <TreeTools
             onZoomIn={onZoomIn}
             onZoomOut={onZoomOut}
             fullscreen

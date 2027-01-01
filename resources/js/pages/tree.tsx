@@ -1,12 +1,12 @@
 import { Head } from '@inertiajs/react';
+import { pointUsage } from '@poe2-toolkit/tree-core';
 import type { TreeData } from '@poe2-toolkit/tree-core';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { TreeVersion } from '@/components/build/GameVersion';
 import { PartBoundary } from '@/components/ErrorBoundary';
 import LazyMount from '@/components/LazyMount';
 import { BAR_GUTTER } from '@/components/passive-tree/chrome';
-import ClassNotch from '@/components/passive-tree/ClassNotch';
+import ClassPicker from '@/components/passive-tree/ClassPicker';
 import PassiveTreeView from '@/components/passive-tree/PassiveTreeView';
 import {
     NewTreeActions,
@@ -49,16 +49,15 @@ interface TreeProps {
 
 /**
  * The passive-tree planner. The page owns the build (class, ascendancy,
- * allocation) via {@link usePlannerState}: the masthead's {@link ClassNotch} picks
- * the first two, and the {@link PassiveTreeView} canvas is a controlled view that
- * draws it, reports node edits back and carries the page's actions in its strip.
+ * allocation) via {@link usePlannerState}: the {@link ClassPicker} in its dock
+ * picks the first two, and the {@link PassiveTreeView} canvas is a controlled view that
+ * draws it, reports node edits back and carries the page's actions.
  *
  * The same component serves two routes: /tree authors a new build (`create`),
  * and /t/{slug}/edit - reached through the unlock gate - edits a saved one
  * (`edit`).
  *
- * In fullscreen the canvas keeps only its own tools: zoom, search and the point
- * gauge.
+ * In fullscreen the canvas keeps only its own tools: zoom, search and the dock.
  */
 export default function Tree({
     conversion = null,
@@ -203,9 +202,31 @@ function TreeEditor({
         savedVersion,
         lockSeed,
     });
-    const [fullscreen, setFullscreen] = useState(false);
 
     const allocation = planner.allocation;
+    const activeClass = planner.classes.find(
+        (cls) => cls.id === planner.classId,
+    );
+    const ascendancyName = activeClass?.ascendancies.find(
+        (asc) => asc.id === planner.ascendancy,
+    )?.name;
+    const pointsToClear = useMemo(() => {
+        if (!data || !allocation) {
+            return 0;
+        }
+
+        const usage = pointUsage(data, {
+            allocated: allocation.allocated,
+            weaponSets: allocation.weaponSets ?? {},
+            ascendId: allocation.ascendId,
+        });
+
+        // The number the dock counts as Main; without any, whatever else is taken.
+        return (
+            usage.basic ||
+            Math.max(usage.ascendancy, ...Object.values(usage.weaponSets))
+        );
+    }, [data, allocation]);
     const jewels = allocation?.jewels as TreeAllocation['jewels'] | undefined;
     const { refMap, modMap, addReference, addMod } = useJewelItemData(jewels);
 
@@ -228,17 +249,6 @@ function TreeEditor({
                 )}
 
                 <div className="relative flex h-[calc(100dvh-var(--masthead-h))] w-full flex-col">
-                    {!fullscreen && (
-                        <ClassNotch
-                            classes={planner.classes}
-                            classId={planner.classId}
-                            ascendancy={planner.ascendancy}
-                            isLocked={planner.imported}
-                            onPick={planner.selectBuild}
-                        />
-                    )}
-                    <TreeVersion />
-
                     <LazyMount
                         className="min-h-0 flex-1"
                         fallback={
@@ -264,8 +274,35 @@ function TreeEditor({
                                 onQuestRewardsChange={planner.applyQuestRewards}
                                 jewelEditing={jewelEditing}
                                 onClearBuild={planner.clearBuild}
-                                onFullscreenChange={setFullscreen}
-                                notched
+                                title={
+                                    activeClass && {
+                                        name:
+                                            ascendancyName ?? activeClass.name,
+                                        note:
+                                            ascendancyName && activeClass.name,
+                                        isHeading: true,
+                                    }
+                                }
+                                hub={
+                                    planner.classes.length > 0 && (
+                                        <ClassPicker
+                                            // Another tree asks anew.
+                                            key={slug}
+                                            classes={planner.classes}
+                                            classId={planner.classId}
+                                            ascendancy={planner.ascendancy}
+                                            isLocked={planner.imported}
+                                            points={pointsToClear}
+                                            startsOpen={
+                                                mode === 'create' &&
+                                                initialBuild === null &&
+                                                allocation === null &&
+                                                planner.decision === null
+                                            }
+                                            onPick={planner.selectBuild}
+                                        />
+                                    )
+                                }
                                 actions={
                                     mode === 'edit' && slug && editToken ? (
                                         <SavedTreeActions
