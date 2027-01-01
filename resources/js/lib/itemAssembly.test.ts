@@ -115,6 +115,20 @@ test('a magic item with a second prefix is past what it takes, said of that mod'
     ]);
 });
 
+test('a desecrated mod marked as crafted is said to be both', () => {
+    const problems = itemProblems(
+        vest('rare', [{ ...stat('Bone1'), crafted: true }]),
+        MAP,
+        MODS,
+        null,
+        BONES,
+    );
+
+    expect(problemMessages(problems ?? [], MODS)).toEqual([
+        'Modifier "+(10-19) to Bone" cannot be both crafted and desecrated.',
+    ]);
+});
+
 test('an item whose mods do not say where they roll cannot be checked', () => {
     const { domain, ...old } = MODS.Life1;
 

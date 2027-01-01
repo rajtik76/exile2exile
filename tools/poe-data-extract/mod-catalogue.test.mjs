@@ -210,6 +210,14 @@ describe('raw rolls', () => {
         expect(mods[0].rawRolls).toEqual([{ stat: 'a', min: 1, max: 1, described: false }]);
     });
 
+    it('say that a value stands for a name, which nothing multiplies', () => {
+        const { mods } = buildModCatalogue({
+            Legacy: { domainId: 1, generationType: 'Prefix', stats: ['Legacy of (1-14)'], rolls: [{ stat: 'a', min: 1, max: 14, displayMin: 1, displayMax: 14, named: true }] },
+        });
+
+        expect(mods[0].rawRolls).toEqual([{ stat: 'a', min: 1, max: 14, named: true }]);
+    });
+
     it('say which other mods one raises', () => {
         const raises = { tags: ['resistance'], implicits: false, explicits: true };
         const { mods } = buildModCatalogue({

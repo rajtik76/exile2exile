@@ -51,7 +51,7 @@ final readonly class NamedAffixMatcher
                 continue;
             }
 
-            $match = $this->closest($lines, $mod['stats'], $mod['rolls'], $affix['positions'], $sanctified);
+            $match = $this->closest($lines, $mod['stats'], $mod['rolls'], $affix['positions'], $sanctified ? Sanctified::rolls($mod) : null);
 
             if ($match === null) {
                 continue;
@@ -77,15 +77,16 @@ final readonly class NamedAffixMatcher
      * @param  list<string>  $stats
      * @param  list<array{stat: string, min: int, max: int}>  $rolls
      * @param  list<float>  $positions
+     * @param  list<array{stat: string, min: int, max: int}>|null  $sanctified  the rolls as far as sanctifying takes them, null where it did not
      * @return array{lines: list<int>, values: list<int|float>}|null
      */
-    private function closest(array $lines, array $stats, array $rolls, array $positions, bool $sanctified): ?array
+    private function closest(array $lines, array $stats, array $rolls, array $positions, ?array $sanctified): ?array
     {
         $best = null;
 
         foreach ($this->arrangements($lines, array_map(ModLineText::template(...), $stats)) as $arrangement) {
             $shown = ModLineText::rolledNumbers(implode("\n", array_map(static fn (int $line): string => $lines[$line], $arrangement)), $stats, count($rolls));
-            $values = AffixMatcher::canonicalValues($rolls, $shown) ?? ($sanctified ? AffixMatcher::canonicalValues(Sanctified::rolls($rolls), $shown) : null);
+            $values = AffixMatcher::canonicalValues($rolls, $shown) ?? ($sanctified === null ? null : AffixMatcher::canonicalValues($sanctified, $shown));
 
             if ($values === null) {
                 continue;

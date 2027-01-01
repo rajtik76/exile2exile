@@ -256,6 +256,7 @@ const PROBLEMS: Record<string, string> = {
     'not-fracturable': 'cannot be fractured',
     'not-fractured': 'is Bloodforged and has to be marked as fractured',
     'not-explicit': 'cannot be marked',
+    'not-craftable': 'cannot be both crafted and desecrated',
 };
 
 /** The lines of the mods a problem can name: the catalogue's, a unique's own. */

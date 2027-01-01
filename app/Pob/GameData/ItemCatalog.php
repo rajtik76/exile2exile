@@ -10,7 +10,7 @@ namespace App\Pob\GameData;
  * mod-matching tags, implicits, requirements, defensive stats and the item tooltip-core
  * draws, for every base type and unique. A name is only read here, to find the ids it has.
  *
- * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float, scalable?: false, described?: false}>, tagIds?: list<string>, transformedFrom?: ?string}
+ * @phpstan-type ImplicitMod array{name: ?string, generationType: string, level: int, stats: list<string>, statsMarkup: list<string>, rolls: list<array{stat: string, min: int|float, max: int|float, scalable?: false, described?: false, named?: true}>, tagIds?: list<string>, transformedFrom?: ?string}
  * @phpstan-type TooltipItem array{name: string, rarity: string, classLabel: ?string, classLabelMarkup: ?string, req: array{str: int, dex: int, int: int}, armour: array{armour: int, evasion: int, energyShield: int, ward: int, block: int}|null, weapon: array{damageMin: int, damageMax: int, critical: int, attackTime: int, rangeMax: int, reloadTime: int}|null, spirit: int, dropLevel: int, flavourText: list<string>|null, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, tags: list<string>, itemClass?: ?string, inventoryType?: ?string, classFlags?: list<string>|null, twoHanded?: bool, width?: ?int, height?: ?int, maxSockets?: ?int, maxQuality?: ?int, socketCap?: ?int, qualityCap?: ?int, socketsAs?: ?string, jewelSockets?: ?int, canBeCorrupted?: ?bool, canBeTwiceCorrupted?: ?bool, canBeFractured?: ?bool, unmodifiable?: ?bool, limit?: ?int, origin?: array{id: string, format: string}|null, rarities?: list<string>|null, modDomain?: ?string, modDomainId?: ?int, baseVariants?: list<string>, uniqueOnly?: bool, variants?: list<array{icon: ?string}>}
  * @phpstan-type CoreFields array{itemClass: ?string, inventoryType: ?string, classFlags: list<string>|null, twoHanded: bool, width: ?int, height: ?int, maxSockets: ?int, maxQuality: ?int, socketCap: ?int, qualityCap: ?int, socketsAs: ?string, jewelSockets: ?int, canBeCorrupted: ?bool, canBeTwiceCorrupted: ?bool, canBeFractured: ?bool, unmodifiable: ?bool, limit: ?int, origin: array{id: string, format: string}|null, rarities: list<string>|null, modDomain: ?string, modDomainId: ?int}
  * @phpstan-type TooltipFields array{classLabel: ?string, classLabelMarkup: ?string, dropLevel: int, implicits: list<string>, flask: array<string, mixed>|null, grantedSkills: list<array<string, mixed>>, baseVariants: list<string>, uniqueOnly: bool, variants: list<?string>}
@@ -1183,6 +1183,7 @@ final class ItemCatalog
                         'max' => $roll['max'] + 0,
                         ...(($roll['scalable'] ?? null) === false ? ['scalable' => false] : []),
                         ...(($roll['described'] ?? null) === false ? ['described' => false] : []),
+                        ...(($roll['named'] ?? null) === true ? ['named' => true] : []),
                     ];
                 }
             }

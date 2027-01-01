@@ -419,7 +419,7 @@ final class ModCatalogue
 
             $values = is_array($stat['values'] ?? null) ? array_values($stat['values']) : [];
 
-            if (! self::valuesInRange($sanctified ? Sanctified::rolls($mod['rolls']) : $mod['rolls'], $values)) {
+            if (! self::valuesInRange($sanctified ? Sanctified::rolls($mod) : $mod['rolls'], $values)) {
                 $errors[] = "A modifier's value is outside its tier's range.";
             }
 
@@ -676,9 +676,15 @@ final class ModCatalogue
      */
     public function fitValues(string $modId, array $values, bool $sanctified = false): array
     {
-        $rolls = $this->index()[$modId]['rolls'] ?? null;
+        $mod = $this->index()[$modId] ?? null;
 
-        if ($rolls === null || count($rolls) !== count($values) || ($sanctified && self::valuesInRange(Sanctified::rolls($rolls), $values))) {
+        if ($mod === null) {
+            return $values;
+        }
+
+        $rolls = $mod['rolls'];
+
+        if (count($rolls) !== count($values) || ($sanctified && self::valuesInRange(Sanctified::rolls($mod), $values))) {
             return $values;
         }
 
