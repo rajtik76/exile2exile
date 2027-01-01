@@ -29,6 +29,11 @@ export function clampPos(value: number, size: number, extent: number): number {
     );
 }
 
+/** The widest a tooltip can be and still stand beside `anchor`, on the side with more room. */
+export function roomBeside(anchorX: number, stageWidth: number): number {
+    return Math.max(anchorX, stageWidth - anchorX) - BESIDE_GAP - MARGIN;
+}
+
 /**
  * Place the tooltip and clamp it to the stage. Anchored (touch / picker): pin
  * above the node, flipping below when there's no room, or to a side of it where

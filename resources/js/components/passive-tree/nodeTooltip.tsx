@@ -25,7 +25,7 @@ import type { ReferenceSprite } from '@/lib/planReferences';
 import { tooltipArtUrl } from '@/lib/tooltipData';
 import { atlasSprite } from '@/lib/tree-atlases';
 import type { TreeJewel } from '@/types/tree';
-import { placeTooltip } from './tooltipPlacement';
+import { placeTooltip, roomBeside } from './tooltipPlacement';
 
 // The item's data code is large, and a tree page needs it only once a jewel is shown.
 const JewelCard = lazy(() => import('./JewelCard'));
@@ -201,6 +201,9 @@ export type PassiveInput = {
     kind: 'node' | 'questReward';
 } & PassiveTooltipInput;
 
+/** How wide the game lets a passive's tooltip get: 45 times its text, which is 16px at scale 1. */
+const GAME_WIDTH = 'calc(720px * var(--poe2-tooltip-scale, 1))';
+
 /**
  * A passive node's tooltip as tooltip-core builds it and tooltip-react draws it,
  * with the planner's own parts below (a socketed jewel, a picker, the tap
@@ -275,7 +278,12 @@ export function NodeTooltip({
     // stage is measured (width === 0); invisible either way (see opacity).
     const maxWidth =
         width > 0
-            ? `min(calc(${pick?.kind === 'listed' ? 400 : 672}px * var(--poe2-tooltip-scale, 1)), ${width * 0.92}px)`
+            ? `min(${GAME_WIDTH}, ${width * 0.92}px${
+                  // Beside its node as far as that leaves it room to be read.
+                  pick?.kind === 'listed' && anchor
+                      ? `, max(calc(400px * var(--poe2-tooltip-scale, 1)), ${roomBeside(anchor.x, width)}px)`
+                      : ''
+              })`
             : undefined;
 
     // Keyword links need the pointer: a picker's anchored tooltip, a held one and

@@ -237,7 +237,7 @@ export function CursorTooltip({
     // min-width - so a title that grows the card past the min never gets
     // placed against a too-small estimate and overflows the viewport for a
     // frame before the real measurement corrects it.
-    const tipWidth = width || Math.min(512, window.innerWidth * 0.88);
+    const tipWidth = width || Math.min(720, window.innerWidth * 0.88);
     const fitsRight = x + gap + tipWidth <= window.innerWidth;
 
     // Clamp horizontally into the viewport, same as the vertical clamp below -
@@ -267,13 +267,14 @@ export function CursorTooltip({
                     rootRef.current = element;
                 }
             }}
+            // max-w is the game's for a passive, the widest of the tooltips.
             // min-w matches max-w's 88vw ceiling - a plain min-w-[26rem] (416px)
             // wins over max-w on any viewport narrower than that (CSS min-width
             // always overrides a conflicting max-width), forcing the card wider
             // than the screen on mobile regardless of the max-w cap below.
             // z-[220] keeps it over the planner's modal dialogs (Overlay, z-[200])
             // and their pickers (z-[210]): a socketed rune hovered in the slot editor.
-            className={`tooltip-popup fixed z-[220] w-max max-w-[min(calc(32rem*var(--poe2-tooltip-scale,1)),88vw)] min-w-[min(calc(26rem*var(--poe2-tooltip-scale,1)),88vw)] ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+            className={`tooltip-popup fixed z-[220] w-max max-w-[min(calc(45rem*var(--poe2-tooltip-scale,1)),88vw)] min-w-[min(calc(26rem*var(--poe2-tooltip-scale,1)),88vw)] ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={{ left, top }}
         >
             <ErrorBoundary
