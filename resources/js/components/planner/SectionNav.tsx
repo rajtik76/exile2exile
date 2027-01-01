@@ -2,7 +2,7 @@ import { Filter, Gem, ScrollText, Shield, Waypoints } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { ICON_STROKE } from '@/components/passive-tree/chrome';
-import TooltipSizePicker from '@/components/planner/TooltipSizePicker';
+import SettingsMenu from '@/components/planner/SettingsMenu';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { usePageSections } from '@/hooks/use-page-sections';
 import type { PageSection } from '@/lib/pageSections';
@@ -24,7 +24,7 @@ const SECTIONS: Record<
 
 /**
  * The way around a long build: its sections at the left edge of the window, with the one
- * being read lit, and the size of the tooltips under them. A narrow window has the sections
+ * being read lit, and the settings of the site under them. A narrow window has the sections
  * in a bar along its bottom.
  *
  * Rendered straight into `<body>`, as the page's own layers would hide it under the footer.
@@ -58,7 +58,7 @@ export default function SectionNav({ sections }: { sections: PageSection[] }) {
                         onGo={() => goTo(section)}
                     />
                 ))}
-                <TooltipSizePicker className={ITEM} />
+                <SettingsMenu className={ITEM} />
             </nav>
         </>,
         document.body,
