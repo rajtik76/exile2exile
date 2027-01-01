@@ -89,6 +89,7 @@ export default function ClassPicker({
             {isOpen && (
                 <div
                     aria-hidden
+                    onClick={close}
                     className="pointer-events-auto absolute inset-x-0 bottom-(--tree-line) z-10 h-[200dvh] bg-void/72"
                 />
             )}

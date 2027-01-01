@@ -74,6 +74,11 @@ test('Escape and a press elsewhere close it with nothing picked', () => {
     for (const close of [
         () => fireEvent.keyDown(document.body, { key: 'Escape' }),
         () => fireEvent.pointerDown(document.body),
+        // The shade over the tree.
+        () =>
+            fireEvent.click(
+                button('Class: Lich').parentElement!.firstElementChild!,
+            ),
     ]) {
         fireEvent.click(button('Class: Lich'));
         button('Ranger');
