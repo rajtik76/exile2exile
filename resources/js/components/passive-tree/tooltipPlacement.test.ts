@@ -68,3 +68,17 @@ test('an anchored tooltip near the stage edge stays fully on screen', function (
 
     expect(placed.left).toBe(8);
 });
+
+test('a tooltip beside its anchor leaves it uncovered, on the side with the room', function () {
+    const place = (x: number) =>
+        placeTooltip({
+            tip: TIP,
+            stage: STAGE,
+            pointer: { x: 0, y: 0 },
+            anchor: { x, y: 300 },
+            isBeside: true,
+        });
+
+    expect(place(200)).toEqual({ left: 270, top: 300 - TIP.h / 2 });
+    expect(place(STAGE.w - 50).left).toBe(STAGE.w - 50 - 70 - TIP.w);
+});

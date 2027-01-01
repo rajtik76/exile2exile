@@ -8,6 +8,7 @@ Exile to Exile is an unofficial community project. It is not affiliated with, en
 
 - [Build planner]({{ route('planner.create') }}): plan a Path of Exile 2 build across campaign phases - gear, skill gems, passive tree and notes - import a Path of Building 2 code, generate a matching loot filter, and share a read-only link.
 - [Passive tree planner]({{ route('tree') }}): plan a Path of Exile 2 passive skill tree - click to allocate, switch class and ascendancy, search nodes, and import a Path of Building 2 code.
+- [Atlas tree planner]({{ route('atlas') }}): plan the Path of Exile 2 Atlas passive tree (beta) - its seven trees (Atlas, Breach, Expedition, Delirium, Ritual, Abyss, Incursion), every node with its effects and options, and search over all of them. Nothing is saved yet.
 
 ## Reading a shared build
 

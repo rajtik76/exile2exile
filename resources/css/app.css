@@ -1360,6 +1360,20 @@
     .poe2-tooltip__title {
     font-family: 'Fontin', Georgia, serif;
 }
+/* A tooltip whose options are picked in it stands beside its node, so it is narrow, and its
+   title grows by the picked option's name: small enough for two lines in the header. */
+[data-picking] > .game-tooltip[data-frame] {
+    --poe2-tooltip-title-size: 1.15em;
+    --poe2-tooltip-title-padding: 0.5em;
+    --poe2-tooltip-title-white-space: normal;
+}
+/* The options a tooltip lists, where a click picks one. */
+[data-picking] .poe2-tooltip__option {
+    cursor: pointer;
+}
+[data-picking] .poe2-tooltip__option:hover {
+    filter: brightness(1.35);
+}
 /* An image inside a tooltip line (a granted skill's icon) flows with the text:
    Tailwind's preflight would make it a block on a line of its own. */
 .game-tooltip .poe2-tooltip__image {

@@ -58,6 +58,14 @@ The whole build in one guide: gear, skills, passive tree and notes.
 - Works on its own page, no build plan needed, or as a part of every phase of a
   build.
 
+### Atlas tree (beta)
+
+- The Atlas' own passive tree: all seven of its trees (Atlas, Breach, Expedition,
+  Delirium, Ritual, Abyss, Incursion), each with its own points.
+- The game's tooltip on every node; where a node offers options, pick one in it.
+- Search over all seven trees at once.
+- Nothing is saved yet: the points are gone once the page is closed.
+
 ### Path of Building import
 
 Paste a Path of Building 2 export code or a [pobb.in](https://pobb.in) link. The

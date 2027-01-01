@@ -7,7 +7,7 @@ import { BAR_GUTTER, ICON_STROKE } from '@/components/passive-tree/chrome';
 import { PatchStatusWidget } from '@/components/patch-status';
 import { useDismiss } from '@/hooks/use-dismiss';
 import { reportedPage, ReportedPageContext } from '@/lib/errorReport';
-import { contact, home, news } from '@/routes';
+import { atlas, contact, home, news } from '@/routes';
 import planner from '@/routes/planner';
 import makerWordmark from '../../images/brand/rajtmajer-wordmark-white.svg';
 import darkTile from '../../images/landing/dark-tile.webp';
@@ -61,7 +61,7 @@ function useIsLanding(): boolean {
  * On every other page the masthead and footer keep to the width of the content.
  */
 function useIsFullWindow(): boolean {
-    return ['tree', 'tree/shared'].includes(usePage().component);
+    return ['atlas', 'tree', 'tree/shared'].includes(usePage().component);
 }
 
 /** Caps the ground of the masthead and the footer at the page's width and fades its edges beyond. */
@@ -71,6 +71,7 @@ const WIDTH_CAP =
 /** The tool/section links shared by the desktop nav and the mobile menu. */
 const NAV_LINKS: { href: string; label: string; pages: RegExp }[] = [
     { href: '/tree', label: 'Tree', pages: /^\/(tree|t)(\/|$)/ },
+    { href: atlas.url(), label: 'Atlas', pages: /^\/atlas-tree$/ },
     {
         href: planner.create.url(),
         label: 'Builds',
@@ -426,6 +427,11 @@ function Footer({ capped }: { capped: boolean }) {
                             <li>
                                 <FooterLink href="/tree" spa>
                                     Tree planner
+                                </FooterLink>
+                            </li>
+                            <li>
+                                <FooterLink href={atlas.url()} spa>
+                                    Atlas tree planner
                                 </FooterLink>
                             </li>
                             <li>

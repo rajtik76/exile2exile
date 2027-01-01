@@ -66,14 +66,15 @@ export default function Credits() {
             <LegalSection heading="Game content">
                 <p>
                     Path of Exile 2, all game data, gem and item icons, class
-                    and ascendancy portraits, the passive skill tree and its
-                    nodes, and the art of the tooltips, equipment and skills
-                    windows are © Grinding Gear Games, also where the landing
-                    page, the What's new page and the preview image of shared
-                    links show them, in pictures and videos. They are used here
-                    for a free, non-commercial community tool, in line with
-                    GGG's fan content terms. {appName} is not affiliated with,
-                    endorsed by, or sponsored by Grinding Gear Games.
+                    and ascendancy portraits, the passive skill tree and the
+                    Atlas tree with their nodes, and the art of the tooltips,
+                    equipment and skills windows are © Grinding Gear Games, also
+                    where the landing page, the What's new page and the preview
+                    image of shared links show them, in pictures and videos.
+                    They are used here for a free, non-commercial community
+                    tool, in line with GGG's fan content terms. {appName} is not
+                    affiliated with, endorsed by, or sponsored by Grinding Gear
+                    Games.
                 </p>
             </LegalSection>
 

@@ -15,7 +15,7 @@ import { iconKeyFor, questRewardIconKeyFor } from '@poe2-toolkit/tree-react';
 import type { RenderResources } from '@poe2-toolkit/tree-react';
 import { X } from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { SocketIcon } from '@/components/build/ItemDisplay';
 import { ModLines, SpriteIcon } from '@/components/build/tooltip';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -57,7 +57,7 @@ export interface VariantPickOption {
     icon?: ReferenceSprite;
 }
 
-/** The chooser under an allocated node's tooltip: an attribute, a variant effect, a quest reward's option or a socket's jewel. */
+/** What an allocated node's tooltip offers: an attribute, a variant effect, a quest reward's option, a socket's jewel, or one of the options the tooltip lists itself. */
 export type NodePick =
     | {
           kind: 'attribute';
@@ -86,6 +86,12 @@ export type NodePick =
           onPick: (option: number) => void;
           /** Gives the reward back; absent on one not taken. */
           onClear?: () => void;
+      }
+    | {
+          kind: 'listed';
+          /** Takes the option's place in the list. */
+          onPick: (index: number) => void;
+          onClear: () => void;
       }
     | {
           kind: 'jewel';
@@ -257,6 +263,7 @@ export function NodeTooltip({
         stage: { w: width, h: height },
         pointer,
         anchor,
+        isBeside: pick?.kind === 'listed',
     });
 
     // Capped to the *stage*, not the viewport - this tooltip is `position:
@@ -268,7 +275,7 @@ export function NodeTooltip({
     // stage is measured (width === 0); invisible either way (see opacity).
     const maxWidth =
         width > 0
-            ? `min(calc(672px * var(--poe2-tooltip-scale, 1)), ${width * 0.92}px)`
+            ? `min(calc(${pick?.kind === 'listed' ? 400 : 672}px * var(--poe2-tooltip-scale, 1)), ${width * 0.92}px)`
             : undefined;
 
     // Keyword links need the pointer: a picker's anchored tooltip, a held one and
@@ -336,7 +343,7 @@ export function NodeTooltip({
                                 </JewelButton>
                             )}
                         </div>
-                    ) : (
+                    ) : pick.kind === 'listed' ? null : (
                         <div className="flex flex-wrap justify-center gap-0.5">
                             {pick.options.map((option) => (
                                 <ChoiceSocket
@@ -380,6 +387,13 @@ export function NodeTooltip({
             ref={tipRef}
             className={`tooltip-popup absolute z-20 w-max max-w-[92vw] transition-opacity duration-75 ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
             style={style}
+            data-picking={pick?.kind === 'listed' || undefined}
+            // In the capture phase: tooltip-react keeps the clicks inside it to itself.
+            onClickCapture={
+                pick?.kind === 'listed'
+                    ? (event) => pickListed(event, pick.onPick)
+                    : undefined
+            }
             // The stage's own pointer-up reads a press that missed every node as
             // a tap into empty space and drops the tooltip; a tap on it is not one.
             onPointerUp={
@@ -403,6 +417,18 @@ export function NodeTooltip({
             )}
         </div>
     );
+}
+
+/** Picks the option of the tooltip's own list that was clicked; its rows take no handler of their own. */
+function pickListed(
+    event: MouseEvent<HTMLElement>,
+    onPick: (index: number) => void,
+): void {
+    const row = (event.target as Element).closest('.poe2-tooltip__option');
+
+    if (row?.parentElement) {
+        onPick([...row.parentElement.children].indexOf(row));
+    }
 }
 
 /**

@@ -23,6 +23,10 @@ return [
             'title' => 'PoE2 Passive Skill Tree',
             'description' => 'Plan a Path of Exile 2 passive skill tree: allocate nodes, pick a class and ascendancy, search the tree, import a Path of Building code and share a link. Free, no account.',
         ],
+        'atlas' => [
+            'title' => 'PoE2 Atlas Tree Planner',
+            'description' => 'Plan your Path of Exile 2 Atlas passive tree: Atlas, Breach, Expedition, Delirium, Ritual, Abyss and Incursion with every node, option and point count. Free, no account.',
+        ],
         'planner.create' => [
             'title' => 'PoE2 Build Planner',
             'description' => 'Plan a Path of Exile 2 build: gear, skill gems and passive tree. Import from Path of Building, get a matching loot filter and share it. Free, no account.',

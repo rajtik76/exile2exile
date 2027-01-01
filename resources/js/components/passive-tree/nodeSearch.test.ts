@@ -53,7 +53,12 @@ const DATA = {
             ascendancyName: 'Stormweaver',
         },
         // No name - only the stat line can match it.
-        6: { skill: 6, group: 1, stats: ['Regenerate 2% of Life per second'] },
+        6: {
+            skill: 6,
+            group: 1,
+            name: '',
+            stats: ['Regenerate 2% of Life per second'],
+        },
         // No stats - only the name can match it.
         7: { skill: 7, group: 1, name: 'Bare Socket', stats: [] },
         // Attribute node whose only option carries no stats.

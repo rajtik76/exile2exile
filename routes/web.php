@@ -146,6 +146,8 @@ Route::get('stats', [StatsController::class, 'index'])
 // Public page for building the new data-driven passive-tree renderer. `?from={slug}`
 // seeds it with a shared build's allocation so the user can edit it as a snapshot.
 Route::get('tree', [TreeController::class, 'index'])->name('tree');
+// The passive tree of the Atlas: nothing of it is stored yet.
+Route::inertia('atlas-tree', 'atlas')->name('atlas');
 // Decode a PoB code/pobb.in link into the renderer's allocation (class +
 // ascendancy + allocated node ids).
 Route::post('tree/allocation', [TreeController::class, 'allocation'])->name('tree.allocation');

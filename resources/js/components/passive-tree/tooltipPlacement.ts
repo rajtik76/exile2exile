@@ -18,6 +18,8 @@ export interface TooltipPlacement {
 const MARGIN = 8;
 const ANCHOR_GAP = 14;
 const POINTER_OFFSET = 18;
+/** Clears the largest node at the closest zoom a search leaves. */
+const BESIDE_GAP = 70;
 
 /** Clamp a position so `size` fits inside `extent` with the standard margin. */
 export function clampPos(value: number, size: number, extent: number): number {
@@ -29,7 +31,8 @@ export function clampPos(value: number, size: number, extent: number): number {
 
 /**
  * Place the tooltip and clamp it to the stage. Anchored (touch / picker): pin
- * above the node, flipping below when there's no room. Cursor (desktop hover):
+ * above the node, flipping below when there's no room, or to a side of it where
+ * `isBeside` and the side has the room. Cursor (desktop hover):
  * offset from the pointer, flipping side/edge before it would spill out.
  */
 export function placeTooltip(args: {
@@ -37,8 +40,22 @@ export function placeTooltip(args: {
     stage: TooltipBox;
     pointer: { x: number; y: number };
     anchor?: { x: number; y: number };
+    isBeside?: boolean;
 }): TooltipPlacement {
-    const { tip, stage, pointer, anchor } = args;
+    const { tip, stage, pointer, anchor, isBeside = false } = args;
+
+    if (anchor && isBeside) {
+        const right = anchor.x + BESIDE_GAP;
+        const left = anchor.x - BESIDE_GAP - tip.w;
+        const fitsRight = right + tip.w <= stage.w - MARGIN;
+
+        if (fitsRight || left >= MARGIN) {
+            return {
+                left: fitsRight ? right : left,
+                top: clampPos(anchor.y - tip.h / 2, tip.h, stage.h),
+            };
+        }
+    }
 
     if (anchor) {
         const left = clampPos(anchor.x - tip.w / 2, tip.w, stage.w);

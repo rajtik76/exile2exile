@@ -54,6 +54,20 @@ test('a static page carries its own title, description and a canonical url on th
     $response->assertDontSee('noindex', false);
 });
 
+test('the Atlas tree page carries its own title and description', function () {
+    config()->set('app.url', 'https://exile.test');
+
+    $this->get('/atlas-tree')
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('atlas'))
+        ->assertSee('>PoE2 Atlas Tree Planner - Exile to Exile</title>', false)
+        ->assertSee('<meta name="description" content="'.e(config('seo.pages.atlas.description')).'">', false)
+        ->assertSee('<link rel="canonical" href="https://exile.test/atlas-tree">', false)
+        ->assertDontSee('noindex', false);
+    $this->get('/sitemap.xml')->assertSee('<loc>https://exile.test/atlas-tree</loc>', false);
+    $this->get('/llms.txt')->assertSee(route('atlas'), false);
+});
+
 test("the what's new page is served with its own title", function () {
     $this->get(route('news'))
         ->assertOk()
