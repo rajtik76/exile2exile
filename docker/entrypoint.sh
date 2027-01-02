@@ -52,6 +52,12 @@ if [ "$CONTAINER_ROLE" = web ]; then
 
     # Backfills the passive trees of the archived eras.
     php artisan poe2:snapshot-trees || true
+
+    # nginx looks there for the frontend files this build no longer has.
+    install -d -o www-data -g www-data "$DATA_ROOT/previous-builds"
+    ln -sfn "$(realpath "$DATA_ROOT")/previous-builds" public/previous
+    su -s /bin/sh www-data -c docker/keep-build-assets.sh \
+        || echo "The frontend files of this build were not kept" >&2
 fi
 
 # Everything above runs as root, while php-fpm, the scheduler and the queue

@@ -222,6 +222,9 @@ How it holds together:
   (`poe2:attach-game-data`) and serves it for its whole life. Without one it does not
   start, and the previous container keeps serving. So does a failed backup, migration or
   cache warm-up.
+- The frontend files of a replaced build stay on the volume for 30 days
+  (`previous-builds/`, [`docker/keep-build-assets.sh`](docker/keep-build-assets.sh)), so a
+  page opened before a deploy keeps working.
 - Every extraction is a release of its own (`<version>-<time>`), so re-extracting the live
   patch goes live the same way a new patch does.
 - The Contract suite ([`tests/Contract`](tests/Contract)) guards the app <-> data contract

@@ -49,6 +49,12 @@ Schedule::command('poe2:prune-database-backups')
     ->daily()
     ->onOneServer();
 
+// Keep the frontend files of the running build from expiring while it serves. During a deploy
+// two containers run, each with a build of its own, so not on one server only.
+Schedule::exec(base_path('docker/keep-build-assets.sh'))
+    ->daily()
+    ->environments(['production']);
+
 // Failed jobs can hold a message of the contact form; the privacy policy promises 30 days.
 Schedule::command('queue:prune-failed --hours=720')
     ->daily()

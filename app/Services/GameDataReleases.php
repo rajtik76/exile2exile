@@ -30,6 +30,7 @@ use Throwable;
  *                                   build's; one archive per era, never pruned
  *   trees/<patch>/                  see TreeSnapshots
  *   raw/, cache/                    see RawPatchBackups
+ *   previous-builds/                see docker/keep-build-assets.sh
  *   era-icons/<patch>               link to an archive's icons, served as /icons/eras/<patch>
  *
  * A release is named `<version>-<extraction time>`, so re-extracting a patch that is
