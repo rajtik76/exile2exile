@@ -132,7 +132,8 @@ email to `MAIL_CONTACT_TO`; nothing else is stored.
 An item, a gem or a whole section that cannot be drawn never takes the page down:
 a short message stands in its place and the rest of the build stays. The browser
 sends the error to `POST /api/client-errors`, which passes it on to the error
-tracker with the page, the part and the game patch.
+tracker with the page, the part and the game patch. Reports from crawlers are
+dropped.
 
 ### Patch alerts
 

@@ -44,6 +44,14 @@ test('the same error of a page is reported once, that of another page again', fu
     Exceptions::assertReportedCount(2);
 });
 
+test('an error of a crawler is not reported', function () {
+    $this->withHeader('User-Agent', 'Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)')
+        ->postJson(route('client-errors.store'), clientError())
+        ->assertNoContent();
+
+    Exceptions::assertNothingReported();
+});
+
 test('only what a page sends is taken', function (array $overrides, string $field) {
     $this->postJson(route('client-errors.store'), clientError($overrides))
         ->assertJsonValidationErrorFor($field);
